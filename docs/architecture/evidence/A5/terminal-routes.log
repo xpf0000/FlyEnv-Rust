@@ -1,0 +1,9 @@
+   Compiling flyenv-application v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 0.44s
+     Running unittests src/lib.rs (target/debug/build/flyenv-application/f5b92c687ba3f983/out/flyenv_application-f5b92c687ba3f983)
+
+running 2 tests
+test terminal::tests::package_operations_require_a_registered_formula_and_reject_caller_commands ... ok
+test terminal::tests::scoped_packages_resume_legacy_sessions_and_scope_each_module_independently ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.10s

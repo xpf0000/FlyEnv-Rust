@@ -60,7 +60,7 @@ export interface ConfigFile {
 export interface LogChunk {
   path: string
   text: string
-  cursor: Record<string, unknown>
+  cursor: Record<string, unknown> | null
   reset: boolean
   exists: boolean
 }

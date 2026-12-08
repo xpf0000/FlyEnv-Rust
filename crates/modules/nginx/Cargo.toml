@@ -5,10 +5,10 @@ edition = "2024"
 publish = false
 
 [dependencies]
-flyenv-module-api = { path = "../module-api" }
-flyenv-platform = { path = "../platform" }
-flyenv-shared = { path = "../shared" }
-flyenv-core = { path = "../core" }
+flyenv-module-api = { path = "../../module-api" }
+flyenv-platform = { path = "../../platform" }
+flyenv-shared = { path = "../../shared" }
+flyenv-core = { path = "../../core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "stream"] }
@@ -16,6 +16,3 @@ tokio = { version = "1", features = ["rt", "time", "net", "macros", "sync", "fs"
 tempfile = "3"
 html5ever = "0.27"
 markup5ever_rcdom = "0.3"
-
-[target.'cfg(unix)'.dev-dependencies]
-nix = { version = "0.32", default-features = false, features = ["resource"] }

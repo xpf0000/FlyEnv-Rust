@@ -7,9 +7,8 @@ publish = false
 [dependencies]
 nsh-core = "=0.8.1"
 serde_json = "1"
-serde = { version = "1", features = ["derive"] }
-tempfile = "3"
 nsh-base = { version = "=0.8.1", default-features = false, features = ["editor", "term"] }
-flyenv-nginx = { path = "../../crates/nginx" }
-flyenv-terminal = { path = "../../crates/terminal" }
-flyenv-core = { path = "../../crates/core" }
+flyenv-application = { path = "../../crates/application" }
+
+[dev-dependencies]
+tempfile = "3"

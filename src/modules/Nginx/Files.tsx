@@ -1,7 +1,6 @@
 import { Configuration as ConfigEditor } from "../../components/Conf"
 import { LogView } from "../../components/Log"
 import { DocumentController } from "../../core/Module/DocumentController"
-import { type ConfigFile, type LogChunk } from "../../bridge"
 import { nginx } from "./Api"
 import { t } from "../../lang/index"
 import { notify } from "../../core/Notification"
@@ -10,8 +9,8 @@ import { confirm } from "../../components/UI/index"
 import { CommonFields } from "./CommonFields"
 
 const document = new DocumentController({
-  read: () => nginx<ConfigFile>("configRead"),
-  save: (text, revision) => nginx<ConfigFile>("configSave", { text, revision }),
+  read: nginx.readConfig,
+  save: nginx.saveConfig,
   discard: () => confirm(t("reload"), t("discard")),
   saved: (file) => notify("saved", file.path),
   fail,
@@ -38,8 +37,8 @@ export function Logs(p: { kind: "access" | "error" }) {
     <LogView
       editorId={"nginx-" + p.kind + "-log"}
       label={t(p.kind === "access" ? "accessPath" : "errorPath")}
-      read={(cursor) => nginx<LogChunk>("logs", { kind: p.kind, cursor })}
-      clear={() => nginx("logClear", { kind: p.kind })}
+      read={(cursor) => nginx.readLog(p.kind, cursor)}
+      clear={() => nginx.clearLog(p.kind)}
       fail={fail}
     />
   )

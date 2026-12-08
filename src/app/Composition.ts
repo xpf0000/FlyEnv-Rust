@@ -20,7 +20,7 @@ export const modules: AppModules = new AppModules(
 )
 modules.reset("nginx")
 
-export const closeSessions = () => request("terminal.closeAll", {})
+export const closeSessions = () => request("application.shutdown", {})
 export const requestExit = createExitHandler(
   () => modules.all(),
   (dirty) =>

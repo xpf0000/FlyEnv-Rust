@@ -1,19 +1,7 @@
 use super::*;
 use std::{env, process::Command};
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct Installed {
-    pub bin: PathBuf,
-    version: String,
-    source: &'static str,
-    in_path: bool,
-    aliases: Vec<String>,
-    install_dir: PathBuf,
-    config_path: PathBuf,
-    access_log: PathBuf,
-    error_log: PathBuf,
-}
+use flyenv_module_api::service::Installation;
 
 pub(crate) fn version(bin: &Path) -> Result<String> {
     let (success, text) = flyenv_platform::process::version_output(bin, "-v")?;
@@ -141,8 +129,8 @@ fn existing_aliases(roots: &[PathBuf]) -> BTreeMap<PathBuf, Vec<String>> {
     aliases
 }
 
-impl Backend {
-    pub(crate) fn scan(&self, args: &Value) -> Result<Value> {
+impl NginxModule {
+    pub(crate) fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
         let mut bins = BTreeMap::new();
         package_dirs(&mut bins, &self.packages(), "PoC");
         let mut roots = Vec::new();
@@ -224,13 +212,10 @@ impl Backend {
         for dir in path {
             candidates(&mut bins, &dir, "PATH");
         }
-        if let Some(list) = args["dirs"].as_array() {
-            for item in list.iter().filter_map(Value::as_str) {
-                let root = Path::new(item);
-                candidates(&mut bins, root, "Custom");
-                for dir in dirs(root) {
-                    candidates(&mut bins, &dir, "Custom");
-                }
+        for root in directories {
+            candidates(&mut bins, root, "Custom");
+            for dir in dirs(root) {
+                candidates(&mut bins, &dir, "Custom");
             }
         }
         let mut list = vec![];
@@ -244,16 +229,18 @@ impl Backend {
             } else {
                 dir
             };
-            list.push(Installed {
+            list.push(Installation {
                 install_dir: install.to_owned(),
                 in_path: path_command.as_ref() == Some(&bin),
                 aliases: aliases.remove(&bin).unwrap_or_default(),
                 bin,
                 version,
-                source,
-                config_path: self.config(),
-                access_log: self.prefix().join("logs/access.log"),
-                error_log: self.prefix().join("logs/error.log"),
+                source: source.into(),
+                paths: BTreeMap::from([
+                    ("configPath".into(), self.config()),
+                    ("accessLog".into(), self.prefix().join("logs/access.log")),
+                    ("errorLog".into(), self.prefix().join("logs/error.log")),
+                ]),
             });
         }
         let parts = |v: &str| {
@@ -263,10 +250,10 @@ impl Backend {
         };
         list.sort_by_key(|v| (std::cmp::Reverse(parts(&v.version)), v.source != "PoC"));
         *lock(&self.versions)? = list.iter().map(|v| (v.bin.clone(), v.clone())).collect();
-        Ok(json!(list))
+        Ok(list)
     }
-    pub(crate) fn selected(&self, args: &Value) -> Result<PathBuf> {
-        let bin = Path::new(arg(args, "bin")?).canonicalize()?;
+    pub(crate) fn selected(&self, executable: &Path) -> Result<PathBuf> {
+        let bin = executable.canonicalize()?;
         if !lock(&self.versions)?.contains_key(&bin) {
             return Err(Error::new(
                 "selection",

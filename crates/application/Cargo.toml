@@ -1,0 +1,21 @@
+[package]
+name = "flyenv-application"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+flyenv-core = { path = "../core" }
+flyenv-module-api = { path = "../module-api" }
+flyenv-nginx = { path = "../modules/nginx" }
+flyenv-platform = { path = "../platform" }
+flyenv-shared = { path = "../shared" }
+flyenv-terminal = { path = "../terminal" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(unix)'.dev-dependencies]
+nix = { version = "0.32", default-features = false, features = ["resource"] }

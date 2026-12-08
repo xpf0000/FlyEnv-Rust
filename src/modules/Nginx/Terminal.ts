@@ -20,6 +20,7 @@ export function nginxPackageTerminal(
     open: async (size) => {
       try {
         return await request<TerminalOpened>("terminal.open", {
+          module: "nginx",
           action,
           key,
           ...size,

@@ -1,0 +1,12 @@
+{"command": ["nsh", "check"], "code": 0, "at": "2026-12-08T16:01:58.704980+00:00", "log": "check-nsh.log"}
+{"command": ["cargo", "fmt", "--all", "--check"], "code": 0, "at": "2026-12-08T16:02:19.151335+00:00", "log": "rustfmt.log"}
+{"command": ["cargo", "clippy", "--locked", "--workspace", "--all-targets", "--", "-D", "warnings"], "code": 0, "at": "2026-12-08T16:02:20.882446+00:00", "log": "clippy.log"}
+{"command": ["cargo", "test", "--workspace", "--locked"], "code": 0, "at": "2026-12-08T16:02:30.156571+00:00", "log": "rust-tests.log"}
+{"command": ["python3", "scripts/verify-workflow.py", "--screenshots-dir", "docs/architecture/evidence/A5/screens"], "code": 0, "at": "2026-12-08T16:02:37.033627+00:00", "log": "workflow.log"}
+{"command": ["nsh", "test", "tests/architecture/Subscription.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:02:37.785395+00:00", "log": "subscription.log"}
+{"command": ["../FlyEnv/node_modules/.bin/tsc", "-p", "tsconfig.json"], "code": 0, "at": "2026-12-08T16:02:37.871328+00:00", "log": "types.log"}
+{"command": ["python3", "scripts/verify-workflow.py", "--screenshots-dir", "docs/architecture/evidence/A5/screens"], "code": 0, "at": "2026-12-08T16:03:47.215083+00:00", "log": "final-ui.log"}
+{"command": ["../FlyEnv/node_modules/.bin/tsc", "-p", "tsconfig.json"], "code": 0, "at": "2026-12-08T16:03:47.986192+00:00", "log": "final-types.log"}
+{"command": ["ohmyrust", "audit", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--json"], "code": 0, "at": "2026-12-08T16:04:01.022306+00:00", "log": "audit.log"}
+{"command": ["ohmyrust", "gate", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--strict", "--json"], "code": 2, "at": "2026-12-08T16:04:10.070497+00:00", "log": "strict.log"}
+{"command": ["cargo", "test", "--locked", "-p", "flyenv-application", "--test", "runtime"], "code": 0, "at": "2026-12-08T16:04:43.433748+00:00", "log": "runtime.log"}

@@ -1209,6 +1209,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "flyenv-application"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-nginx",
+ "flyenv-platform",
+ "flyenv-shared",
+ "flyenv-terminal",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "flyenv-core"
 version = "0.1.0"
 dependencies = [
@@ -1226,6 +1240,7 @@ dependencies = [
 name = "flyenv-module-api"
 version = "0.1.0"
 dependencies = [
+ "flyenv-shared",
  "serde",
 ]
 
@@ -1233,14 +1248,10 @@ dependencies = [
 name = "flyenv-native"
 version = "0.1.0"
 dependencies = [
- "flyenv-core",
- "flyenv-nginx",
- "flyenv-terminal",
+ "flyenv-application",
  "nsh-base",
  "nsh-core",
- "serde",
  "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -1270,6 +1281,7 @@ version = "0.1.0"
 dependencies = [
  "fs2",
  "serde",
+ "serde_json",
  "tar",
  "tempfile",
  "xz2",

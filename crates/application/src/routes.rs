@@ -1,0 +1,105 @@
+use flyenv_module_api::{files::LogCursor, module::SoftwareModule, service::ServiceAction};
+use flyenv_shared::{Error, Result};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use std::path::{Path, PathBuf};
+
+pub(crate) fn parse<T: DeserializeOwned>(body: &str) -> Result<T> {
+    serde_json::from_str(body).map_err(|error| {
+        Error::new(
+            if error.is_syntax() || error.is_eof() {
+                "json"
+            } else {
+                "argument"
+            },
+            error,
+        )
+    })
+}
+pub(crate) fn encode<T: Serialize>(value: T) -> Result<String> {
+    serde_json::to_string(&value).map_err(|error| Error::new("json", error))
+}
+
+#[derive(Deserialize, Default)]
+struct Args {
+    #[serde(default)]
+    dirs: Vec<PathBuf>,
+    bin: Option<PathBuf>,
+    version: Option<String>,
+    kind: Option<String>,
+    text: Option<String>,
+    revision: Option<String>,
+    #[serde(default, deserialize_with = "log_cursor")]
+    cursor: Option<LogCursor>,
+    #[serde(default)]
+    confirmed: bool,
+}
+// Older clients can retain an obsolete cursor after a restart or rotation.
+fn log_cursor<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> std::result::Result<Option<LogCursor>, D::Error> {
+    let raw = serde_json::Value::deserialize(input)?;
+    Ok(serde_json::from_value(raw).ok())
+}
+
+impl Args {
+    fn executable(&self) -> Result<&Path> {
+        self.bin
+            .as_deref()
+            .ok_or_else(|| Error::new("argument", "bin"))
+    }
+    fn version(&self) -> Result<&str> {
+        required(&self.version, "version")
+    }
+    fn kind(&self) -> Result<&str> {
+        required(&self.kind, "kind")
+    }
+}
+fn required<'a>(value: &'a Option<String>, key: &str) -> Result<&'a str> {
+    value.as_deref().ok_or_else(|| Error::new("argument", key))
+}
+
+pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -> Result<String> {
+    let args = parse::<Option<Args>>(body)?.unwrap_or_default();
+    let unsupported = || Error::new("unsupported_capability", operation);
+    let service = || module.service().ok_or_else(unsupported);
+    let versions = || module.versions().ok_or_else(unsupported);
+    let config = || module.config().ok_or_else(unsupported);
+    let logs = || module.logs().ok_or_else(unsupported);
+    match operation {
+        "scan" => encode(service()?.scan(&args.dirs)?),
+        "status" => encode(service()?.status()?),
+        "start" | "restart" => {
+            let action = if operation == "start" {
+                ServiceAction::Start
+            } else {
+                ServiceAction::Restart
+            };
+            encode(service()?.control(action, Some(args.executable()?))?)
+        }
+        "stop" => encode(service()?.control(ServiceAction::Stop, None)?),
+        "check" => encode(serde_json::json!({ "output": service()?.check(args.executable()?)? })),
+        "catalog" => encode(versions()?.catalog()?),
+        "download" => encode(versions()?.install(args.version()?)?),
+        "downloadStatus" => encode(versions()?.progress()?),
+        "cancel" => encode(versions()?.cancel()?),
+        "uninstall" => {
+            if !args.confirmed {
+                return Err(Error::new(
+                    "confirmation",
+                    "Confirm removal of this PoC installation",
+                ));
+            }
+            let version = args.version()?;
+            versions()?.uninstall(version)?;
+            encode(serde_json::json!({ "removed": version }))
+        }
+        "configRead" => encode(config()?.read()?),
+        "configSave" => encode(config()?.save(
+            required(&args.text, "text")?,
+            required(&args.revision, "revision")?,
+        )?),
+        "logs" => encode(logs()?.read_log(args.kind()?, args.cursor.as_ref())?),
+        "logClear" => encode(logs()?.clear(args.kind()?)?),
+        _ => Err(Error::new("method", operation)),
+    }
+}

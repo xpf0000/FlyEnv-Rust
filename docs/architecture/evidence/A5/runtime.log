@@ -1,0 +1,10 @@
+    Blocking waiting for file lock on build directory
+   Compiling flyenv-application v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 3.24s
+     Running tests/runtime.rs (target/debug/build/flyenv-application/1fc6bfc78fbcb081/out/runtime-1fc6bfc78fbcb081)
+
+running 2 tests
+test concurrent_clients_share_one_instance_and_shutdown_can_be_retried ... ok
+test module_open_failure_is_local_and_a_failed_factory_can_retry ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

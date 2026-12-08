@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-") as directory:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    template = (root / "crates/nginx/src/nginx.conf").read_text()
+    template = (root / "crates/modules/nginx/src/nginx.conf").read_text()
     draft = "# UI verification\n" + template.replace(":18088", f":{port}")
     env = dict(os.environ, FLYENV_POC_HOME=str(home))
     received = threading.Event()

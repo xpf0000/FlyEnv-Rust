@@ -5,7 +5,7 @@ use flyenv_core::download::{network, parse_sha256, read_bounded};
 use html5ever::{parse_document, tendril::TendrilSink};
 use markup5ever_rcdom::{Handle, NodeData, RcDom};
 use reqwest::{Client, StatusCode, Url};
-use serde_json::Value;
+use serde::Deserialize;
 use std::collections::BTreeSet;
 
 const REPO: &str = "jingjingxyk/build-static-nginx";
@@ -44,25 +44,24 @@ fn check_sidecar(name: &str) -> Result<()> {
     }
     Ok(())
 }
-fn api_metadata(meta: &Value, asset: &str) -> Result<Option<String>> {
-    let assets = meta["assets"]
-        .as_array()
-        .ok_or_else(|| invalid("Release has no assets"))?;
+#[derive(Deserialize)]
+struct GithubAsset {
+    name: String,
+    digest: Option<String>,
+}
+#[derive(Deserialize)]
+struct GithubRelease {
+    assets: Vec<GithubAsset>,
+}
+fn api_metadata(meta: &GithubRelease, asset: &str) -> Result<Option<String>> {
     let mut selected = None;
-    for entry in assets {
-        let name = entry["name"]
-            .as_str()
-            .ok_or_else(|| invalid("Malformed release asset"))?;
-        check_sidecar(name)?;
-        if name == asset {
+    for entry in &meta.assets {
+        check_sidecar(&entry.name)?;
+        if entry.name == asset {
             if selected.is_some() {
                 return Err(invalid("Duplicate release asset"));
             }
-            selected = Some(match &entry["digest"] {
-                Value::Null => None,
-                Value::String(s) => Some(parse_sha256(s)?),
-                _ => return Err(invalid("Malformed asset digest")),
-            });
+            selected = Some(entry.digest.as_deref().map(parse_sha256).transpose()?);
         }
     }
     selected.ok_or_else(|| invalid("Asset missing from release"))
@@ -332,6 +331,11 @@ mod tests {
             "checksum"
         );
         let meta = json!({"assets":[{"name":ASSET,"digest":format!("sha256:{HASH}")},{"name":"SHA256SUMS.asc"}]});
-        assert_eq!(api_metadata(&meta, ASSET).unwrap_err().code, "checksum");
+        assert_eq!(
+            api_metadata(&serde_json::from_value(meta).unwrap(), ASSET)
+                .unwrap_err()
+                .code,
+            "checksum"
+        );
     }
 }

@@ -1,18 +1,19 @@
 //! Nginx operations on a dedicated, exclusively locked application prefix.
-//! Call dispatch on native worker threads. Service state and download progress
-//! can be queried concurrently with slow operations.
-pub const HOMEBREW_FORMULA: &str = "nginx";
+//! The application invokes typed capabilities on worker threads. Service state
+//! and download progress can be queried concurrently with slow operations.
+const HOMEBREW_FORMULA: &str = "nginx";
 pub use flyenv_shared::Error;
 use flyenv_shared::{Result, lock};
 mod download;
+mod module;
+pub use module::MANIFEST;
 mod files;
 mod github;
+mod preferences;
 mod scan;
 mod service;
 
 use flyenv_shared::managed::ManagedDirectory;
-use serde::Serialize;
-use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
@@ -21,16 +22,10 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-fn arg<'a>(args: &'a Value, name: &str) -> Result<&'a str> {
-    args[name]
-        .as_str()
-        .ok_or_else(|| Error::new("argument", name))
-}
-
-pub struct Backend {
+pub struct NginxModule {
     root: PathBuf,
     instance: Arc<File>,
-    versions: Mutex<BTreeMap<PathBuf, scan::Installed>>,
+    versions: Mutex<BTreeMap<PathBuf, flyenv_module_api::service::Installation>>,
     catalog: Mutex<Vec<download::Release>>,
     transfer: Arc<flyenv_core::download::Transfer>,
     service: Mutex<service::Service>,
@@ -38,7 +33,7 @@ pub struct Backend {
     file_write: Mutex<()>,
 }
 
-impl Backend {
+impl NginxModule {
     pub fn open(root: PathBuf) -> Result<Self> {
         let owned = ManagedDirectory::open(&root, "nginx")?;
         let root = owned.path.clone();
@@ -97,36 +92,5 @@ impl Backend {
     }
     fn checked_log(&self, path: &Path) -> Result<PathBuf> {
         flyenv_core::files::checked_private_file(path, &self.prefix().join("logs"))
-    }
-    pub fn dispatch(&self, method: &str, args: Value) -> Result<Value> {
-        match method {
-            "scan" => self.scan(&args),
-            "status" => Ok(json!(self.status()?)),
-            "start" | "stop" | "restart" | "check" => self.control(method, &args),
-            "configRead" => Ok(json!(self.read_config()?)),
-            "configSave" => Ok(json!(
-                self.save_config(arg(&args, "text")?, arg(&args, "revision")?)?
-            )),
-            "logs" => {
-                // Unknown or malformed cursors request a fresh tail, as in the legacy wire protocol.
-                let cursor = args
-                    .get("cursor")
-                    .and_then(|value| serde_json::from_value(value.clone()).ok());
-                Ok(json!(self.logs(arg(&args, "kind")?, cursor.as_ref())?))
-            }
-            "logClear" => Ok(json!(self.clear_log(arg(&args, "kind")?)?)),
-            "catalog" => self.fetch_catalog().map(|value| json!(value)),
-            "download" => self
-                .download(arg(&args, "version")?)
-                .map(|value| json!(value)),
-            "downloadStatus" => self.transfer.snapshot().map(|value| json!(value)),
-            "cancel" => self.transfer.cancel().map(|value| json!(value)),
-            "uninstall" if args["confirmed"] == true => self.uninstall(arg(&args, "version")?),
-            "uninstall" => Err(Error::new(
-                "confirmation",
-                "Confirm removal of this PoC installation",
-            )),
-            _ => Err(Error::new("method", method)),
-        }
     }
 }

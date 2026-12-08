@@ -2,7 +2,7 @@ use super::*;
 use flyenv_core::download::{
     InstallContext, Progress, client, network, read_bounded, runtime, write_verified,
 };
-use flyenv_module_api::download::ReleaseInfo;
+use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider, service::Phase};
 use flyenv_shared::archive::{Format, unpack};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
@@ -10,6 +10,32 @@ use std::process::Command;
 
 const CATALOG: &str = "https://api.one-env.com/api/version/fetch";
 const MAX_PACKAGE: u64 = 128 * 1024 * 1024;
+
+#[derive(Deserialize)]
+struct Catalog {
+    code: u32,
+    #[serde(default)]
+    msg: Option<String>,
+    data: Option<CatalogData>,
+}
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CatalogData {
+    Releases(Vec<Release>),
+    Other(serde::de::IgnoredAny),
+}
+#[derive(Serialize)]
+struct CatalogRequest<'a> {
+    app: &'a str,
+    os: &'a str,
+    arch: &'a str,
+}
+#[derive(Serialize)]
+struct InstallReceipt<'a> {
+    url: &'a str,
+    version: &'a str,
+    sha256: &'a str,
+}
 
 #[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct Release {
@@ -40,8 +66,8 @@ fn descriptor(release: &Release) -> Result<Url> {
     }
     Ok(url)
 }
-impl Backend {
-    pub(crate) fn fetch_catalog(&self) -> Result<Vec<ReleaseInfo>> {
+impl VersionProvider for NginxModule {
+    fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
         let os = match std::env::consts::OS {
             "macos" => "mac",
             "windows" => "win",
@@ -57,10 +83,14 @@ impl Backend {
                 p => return Err(Error::new("platform", p)),
             }
         };
-        let raw: Value = runtime()?.block_on(async {
+        let raw: Catalog = runtime()?.block_on(async {
             client()?
                 .post(CATALOG)
-                .json(&json!({"app":"nginx","os":os,"arch":arch}))
+                .json(&CatalogRequest {
+                    app: "nginx",
+                    os,
+                    arch,
+                })
                 .send()
                 .await
                 .map_err(network)?
@@ -70,11 +100,18 @@ impl Backend {
                 .await
                 .map_err(network)
         })?;
-        if raw["code"] != 200 {
-            return Err(Error::new("catalog", &raw["msg"]));
+        if raw.code != 200 {
+            return Err(Error::new(
+                "catalog",
+                raw.msg.as_deref().unwrap_or("Catalog request failed"),
+            ));
         }
-        let releases: Vec<Release> =
-            serde_json::from_value(raw["data"].clone()).map_err(|e| Error::new("catalog", e))?;
+        let Some(CatalogData::Releases(releases)) = raw.data else {
+            return Err(Error::new(
+                "catalog",
+                "Catalog response has no release list",
+            ));
+        };
         let mut result = vec![];
         for r in &releases {
             descriptor(r)?;
@@ -91,7 +128,7 @@ impl Backend {
         *lock(&self.catalog)? = releases;
         Ok(result)
     }
-    pub(crate) fn download(&self, version: &str) -> Result<Progress> {
+    fn install(&self, version: &str) -> Result<Progress> {
         let release = lock(&self.catalog)?
             .iter()
             .find(|r| r.version == version)
@@ -105,7 +142,7 @@ impl Backend {
             install_release(&release, context)
         })
     }
-    pub(crate) fn uninstall(&self, version: &str) -> Result<Value> {
+    fn uninstall(&self, version: &str) -> Result<()> {
         let _operation = lock(&self.operations)?;
         if !super::scan::valid_version(version) {
             return Err(Error::new("version", version));
@@ -113,7 +150,15 @@ impl Backend {
         self.transfer
             .while_idle(|| self.remove_installation(version))
     }
-    fn remove_installation(&self, version: &str) -> Result<Value> {
+    fn progress(&self) -> Result<Progress> {
+        self.transfer.snapshot()
+    }
+    fn cancel(&self) -> Result<Progress> {
+        self.transfer.cancel()
+    }
+}
+impl NginxModule {
+    fn remove_installation(&self, version: &str) -> Result<()> {
         let dir = self.packages().join(format!("nginx-{version}"));
         if dir.symlink_metadata()?.file_type().is_symlink()
             || !dir.join(".flyenv-install.json").is_file()
@@ -124,11 +169,10 @@ impl Backend {
             ));
         }
         let state = self.status()?;
-        use flyenv_core::service::Phase;
         if matches!(
             state.state,
             Phase::Starting | Phase::Running | Phase::Stopping
-        ) && state.bin.as_deref().is_some_and(|b| b.starts_with(&dir))
+        ) && state.bin.as_ref().is_some_and(|bin| bin.starts_with(&dir))
         {
             return Err(Error::new("running", "Stop this Nginx version first"));
         }
@@ -138,7 +182,7 @@ impl Backend {
             .tempdir_in(self.packages())?;
         fs::rename(&dir, trash.path().join("package"))?;
         trash.close()?;
-        Ok(json!({"removed":version}))
+        Ok(())
     }
 }
 
@@ -235,7 +279,12 @@ fn install_release(release: &Release, context: &InstallContext) -> Result<()> {
     }
     fs::write(
         root.join(".flyenv-install.json"),
-        json!({"url":release.url,"version":release.version,"sha256":hash}).to_string(),
+        serde_json::to_vec(&InstallReceipt {
+            url: &release.url,
+            version: &release.version,
+            sha256: &hash,
+        })
+        .map_err(|e| Error::new("receipt", e))?,
     )?;
     context.publish(staging, &root)
 }

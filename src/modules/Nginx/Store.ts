@@ -1,5 +1,5 @@
 import { signal } from "nsh"
-import { BackendError, request, type Service } from "../../bridge"
+import { BackendError, request } from "../../bridge"
 import { nginx, type Installation } from "./Api"
 import { fail as notifyFailure, notify } from "../../core/Notification"
 import { InstalledController } from "../../core/Module/ModuleInstalledItem"
@@ -73,10 +73,10 @@ export function fail(err: unknown) {
 
 // The module owns its binary selection, service controller and persisted profile.
 const installed = new InstalledController<Installation>({
-  scan: () => nginx<Installation[]>("scan", { dirs: profile().dirs }),
-  status: () => nginx<Service>("status"),
-  control: (action, bin) => nginx<Service>(action, { bin }),
-  check: (bin) => nginx<{ output: string }>("check", { bin }),
+  scan: () => nginx.scan(profile().dirs),
+  status: nginx.status,
+  control: nginx.control,
+  check: nginx.check,
   checked: (output) => notify("checkOk", output),
   fail,
 })

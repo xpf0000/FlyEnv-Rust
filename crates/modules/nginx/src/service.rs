@@ -8,6 +8,7 @@ use std::{
 
 pub(crate) use flyenv_core::service::OwnedService as Service;
 use flyenv_core::service::{Phase, ServiceStatus};
+use flyenv_module_api::service::ServiceAction;
 use flyenv_platform::process::{OwnedProcess, StopSignal};
 #[cfg(unix)]
 use std::process::Stdio;
@@ -34,7 +35,7 @@ fn tail(path: &Path, from: u64) -> Result<String> {
     Ok(String::from_utf8_lossy(&bytes).trim().to_owned())
 }
 
-impl Backend {
+impl NginxModule {
     fn arguments(&self) -> Vec<std::ffi::OsString> {
         // Relative PID and log paths resolve under -p, including prefixes
         // containing spaces or non-ASCII characters. Always own the master.
@@ -49,7 +50,7 @@ impl Backend {
             "pid logs/nginx.pid; error_log logs/error.log; daemon off;".into(),
         ]
     }
-    fn validate(&self, bin: &Path) -> Result<Value> {
+    fn validate(&self, bin: &Path) -> Result<String> {
         self.checked_file(&self.config())?;
         for name in ["nginx.pid", "access.log", "error.log"] {
             let log = self.prefix().join("logs").join(name);
@@ -67,7 +68,7 @@ impl Backend {
             String::from_utf8_lossy(&out.stdout)
         );
         if out.status.success() {
-            Ok(json!({"output":text.trim()}))
+            Ok(text.trim().to_owned())
         } else {
             Err(service_error(text))
         }
@@ -75,19 +76,28 @@ impl Backend {
     pub(crate) fn status(&self) -> Result<ServiceStatus> {
         Ok(lock(&self.service)?.observe("Nginx")?)
     }
-    pub(crate) fn control(&self, method: &str, args: &Value) -> Result<Value> {
-        let _operation = self
-            .operations
-            .try_lock()
-            .map_err(|_| Error::new("busy", "Service operation already in progress"))?;
+    pub(crate) fn check_config(&self, executable: &Path) -> Result<String> {
+        let _operation = self.service_operation()?;
         self.status()?;
-        if method == "stop" {
-            return self.stop().map(|state| json!(state));
+        self.validate(&self.selected(executable)?)
+    }
+    fn service_operation(&self) -> Result<std::sync::MutexGuard<'_, ()>> {
+        self.operations
+            .try_lock()
+            .map_err(|_| Error::new("busy", "Service operation already in progress"))
+    }
+    pub(crate) fn control(
+        &self,
+        action: ServiceAction,
+        executable: Option<&Path>,
+    ) -> Result<ServiceStatus> {
+        let _operation = self.service_operation()?;
+        self.status()?;
+        if action == ServiceAction::Stop {
+            return self.stop();
         }
-        let bin = self.selected(args)?;
-        if method == "check" {
-            return self.validate(&bin);
-        }
+        let executable = executable.ok_or_else(|| Error::new("argument", "bin"))?;
+        let bin = self.selected(executable)?;
         // Check before stopping a running service on restart.
         self.validate(&bin).inspect_err(|e| {
             if let Ok(mut s) = self.service.lock()
@@ -96,7 +106,7 @@ impl Backend {
                 s.failed(e.message.clone());
             }
         })?;
-        if method == "restart" {
+        if action == ServiceAction::Restart {
             self.stop()?;
         }
         if lock(&self.service)?.has_child() {
@@ -109,7 +119,7 @@ impl Backend {
             s.failed(error.message.clone());
             return Err(error);
         }
-        Ok(json!(self.status()?))
+        self.status()
     }
     fn spawn(&self, bin: &Path) -> Result<()> {
         let pidfile = self.prefix().join("logs/nginx.pid");
@@ -181,7 +191,7 @@ impl Backend {
             thread::sleep(Duration::from_millis(35));
         }
     }
-    fn stop(&self) -> Result<ServiceStatus> {
+    pub(crate) fn stop(&self) -> Result<ServiceStatus> {
         lock(&self.service)?.request_stop(|bin| {
             let out = Command::new(bin)
                 .args(self.arguments())
@@ -210,13 +220,10 @@ impl Backend {
     }
 }
 
-impl Drop for Backend {
+impl Drop for NginxModule {
     fn drop(&mut self) {
-        if let Err(e) = self.transfer.cancel() {
-            eprintln!("Nginx download shutdown: {e}");
-        }
-        if let Err(e) = self.stop() {
-            eprintln!("Nginx shutdown: {e}");
+        if let Err(error) = self.shutdown_operations() {
+            eprintln!("Nginx shutdown: {error}");
         }
     }
 }

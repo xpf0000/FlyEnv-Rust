@@ -1,9 +1,5 @@
-import { nginx, watchDownload } from "./Api"
-import {
-  StaticController,
-  type Transfer,
-  type ModuleStaticItem,
-} from "../../core/Module/ModuleStaticItem"
+import { nginx } from "./Api"
+import { StaticController } from "../../core/Module/ModuleStaticItem"
 import { t } from "../../lang/index"
 import { fail, notify } from "../../core/Notification"
 import { scan } from "./Store"
@@ -12,16 +8,14 @@ import type { VersionManagerProvider } from "../../components/VersionManager/Pro
 
 export function createVersionProvider(brew?: VersionManagerProvider["brew"]) {
   const source = new StaticController({
-    catalog: () => nginx<ModuleStaticItem[]>("catalog"),
-    watch: watchDownload,
-    download: (request) => nginx<Transfer>("download", request),
-    cancel: () => nginx<Transfer>("cancel"),
-    uninstall: (request) => nginx("uninstall", request),
-    confirmUninstall: (version) =>
-      confirm(t("uninstall"), t("confirmRemove", { version })),
+    catalog: nginx.catalog,
+    watch: nginx.watchDownload,
+    download: nginx.download,
+    cancel: nginx.cancel,
+    uninstall: nginx.uninstall,
+    confirmUninstall: (version) => confirm(t("uninstall"), t("confirmRemove", { version })),
     refreshInstalled: scan,
-    partial: (version) =>
-      notify("refreshIncomplete", undefined, true, { version }),
+    partial: (version) => notify("refreshIncomplete", undefined, true, { version }),
     fail,
   })
   return {

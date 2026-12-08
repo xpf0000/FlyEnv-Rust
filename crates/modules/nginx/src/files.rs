@@ -2,7 +2,7 @@ use super::*;
 use flyenv_core::files;
 use flyenv_module_api::files::{ConfigFile, LogChunk, LogCursor};
 
-impl Backend {
+impl NginxModule {
     pub(crate) fn read_config(&self) -> Result<ConfigFile> {
         files::read_config(&self.config(), &self.root)
     }

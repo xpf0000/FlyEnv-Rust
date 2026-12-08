@@ -1,0 +1,22 @@
+use std::path::PathBuf;
+
+pub fn data_dir() -> Result<PathBuf, String> {
+    if let Some(root) = std::env::var_os("FLYENV_POC_HOME") {
+        let root = PathBuf::from(root);
+        if !root.is_absolute() {
+            return Err("FLYENV_POC_HOME must be absolute".into());
+        }
+        return Ok(root);
+    }
+    #[cfg(target_os = "macos")]
+    let base = std::env::var_os("HOME")
+        .map(|home| PathBuf::from(home).join("Library/Application Support"));
+    #[cfg(target_os = "windows")]
+    let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")));
+    base.map(|base| base.join("FlyEnv-Native-PoC"))
+        .ok_or_else(|| "Missing user data directory".to_string())
+}

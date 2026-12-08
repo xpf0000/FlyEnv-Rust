@@ -1,16 +1,32 @@
-use flyenv_nginx::Backend;
+use flyenv_application::AppContext;
+use flyenv_shared::{Error, Result};
 use serde_json::{Value, json};
 use std::{
     fs,
     io::{Read, Seek, SeekFrom, Write},
     net::{TcpListener, TcpStream},
-    path::Path,
+    path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},
 };
 use tempfile::tempdir;
 
-fn call(b: &Backend, method: &str, args: Value) -> Value {
+/// Observe the same JSON responses and errors as a Native Shell client.
+struct TestClient(AppContext);
+impl TestClient {
+    fn open(root: PathBuf) -> Result<Self> {
+        let client = Self(AppContext::open(root)?);
+        client.dispatch("status", Value::Null)?;
+        Ok(client)
+    }
+    fn dispatch(&self, method: &str, args: Value) -> Result<Value> {
+        let body = self
+            .0
+            .request(&format!("nginx.{method}"), &args.to_string())?;
+        serde_json::from_str(&body).map_err(|e| Error::new("response", e))
+    }
+}
+fn call(b: &TestClient, method: &str, args: Value) -> Value {
     b.dispatch(method, args)
         .unwrap_or_else(|e| panic!("{method}: {e}"))
 }
@@ -21,7 +37,7 @@ fn available() -> u16 {
         .unwrap()
         .port()
 }
-fn with_port(b: &Backend, port: u16) -> Value {
+fn with_port(b: &TestClient, port: u16) -> Value {
     let c = call(b, "configRead", json!({}));
     call(
         b,
@@ -42,8 +58,8 @@ fn request(port: u16) -> String {
 #[test]
 fn config_preserves_encoding_permissions_and_detects_external_edits() {
     let temp = tempdir().unwrap();
-    let b = Backend::open(temp.path().into()).unwrap();
-    assert!(Backend::open(temp.path().into()).is_err());
+    let b = TestClient::open(temp.path().into()).unwrap();
+    assert!(TestClient::open(temp.path().into()).is_err());
     let c = call(&b, "configRead", Value::Null);
     let path = Path::new(c["path"].as_str().unwrap());
     #[cfg(unix)]
@@ -113,7 +129,7 @@ fn config_preserves_encoding_permissions_and_detects_external_edits() {
     }
     fs::remove_file(path).unwrap();
     drop(b);
-    let reopened = Backend::open(temp.path().into()).unwrap();
+    let reopened = TestClient::open(temp.path().into()).unwrap();
     assert_eq!(
         reopened
             .dispatch("configRead", Value::Null)
@@ -126,7 +142,7 @@ fn config_preserves_encoding_permissions_and_detects_external_edits() {
 #[test]
 fn log_cursor_tracks_rotation_truncation_utf8_and_large_files() {
     let temp = tempdir().unwrap();
-    let b = Backend::open(temp.path().into()).unwrap();
+    let b = TestClient::open(temp.path().into()).unwrap();
     let q = json!({"kind":"access"});
     let empty = call(&b, "logs", q.clone());
     assert_eq!(empty["exists"], false);
@@ -182,7 +198,7 @@ fn log_cursor_tracks_rotation_truncation_utf8_and_large_files() {
 #[ignore = "requires a locally installed nginx"]
 fn service_uses_its_own_process_http_logs_and_conflict_errors() {
     let temp = tempdir().unwrap();
-    let b = Backend::open(temp.path().into()).unwrap();
+    let b = TestClient::open(temp.path().into()).unwrap();
     let versions = call(&b, "scan", Value::Null);
     println!("scan: {versions}");
     let bin = &versions[0]["bin"];
@@ -246,7 +262,7 @@ fn service_uses_its_own_process_http_logs_and_conflict_errors() {
 #[ignore = "queries live catalog and downloads a real upstream package"]
 fn live_install_cancel_retry_serve_uninstall() {
     let temp = tempdir().unwrap();
-    let b = Backend::open(temp.path().into()).unwrap();
+    let b = TestClient::open(temp.path().into()).unwrap();
     let port = available();
     with_port(&b, port);
     let all = call(&b, "catalog", Value::Null);
@@ -267,7 +283,7 @@ fn live_install_cancel_retry_serve_uninstall() {
         thread::sleep(Duration::from_millis(2));
     }
     call(&b, "cancel", Value::Null);
-    fn finished(b: &Backend) -> Value {
+    fn finished(b: &TestClient) -> Value {
         let until = Instant::now() + Duration::from_secs(100);
         let mut prev = Value::Null;
         loop {
@@ -379,7 +395,7 @@ fn abrupt_host_exit_releases_own_listener() {
             .parse()
             .unwrap();
         let root = std::path::PathBuf::from(root);
-        let b = Backend::open(root.clone()).unwrap();
+        let b = TestClient::open(root.clone()).unwrap();
         let versions = call(&b, "scan", Value::Null);
         with_port(&b, port);
         let started = call(&b, "start", json!({"bin":versions[0]["bin"]}));
@@ -433,7 +449,7 @@ fn abrupt_host_exit_releases_own_listener() {
 #[test]
 fn measures_bounded_read_of_large_log() {
     let root = tempdir().unwrap();
-    let b = Backend::open(root.path().into()).unwrap();
+    let b = TestClient::open(root.path().into()).unwrap();
     let q = json!({"kind":"access"});
     let log = call(&b, "logs", q.clone());
     let mut file = fs::File::create(log["path"].as_str().unwrap()).unwrap();
@@ -471,7 +487,7 @@ fn existing_unowned_directories_are_preserved() {
     fs::create_dir_all(&foreign).unwrap();
     let path = foreign.join("nginx.conf");
     fs::write(&path, "preserve\n").unwrap();
-    let opened = Backend::open(root.path().into());
+    let opened = TestClient::open(root.path().into());
     assert!(opened.is_err());
     assert_eq!(fs::read_to_string(path).unwrap(), "preserve\n");
     assert!(!root.path().join("nginx/instance.lock").exists());

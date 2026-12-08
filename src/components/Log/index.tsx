@@ -46,7 +46,7 @@ export function LogView(p: {
     try {
       const result = await p.read(cursor)
       if (!alive || gen !== generation) return
-      cursor = result.cursor
+      cursor = result.cursor ?? undefined
       path.set(result.path)
       exists.set(result.exists)
       loaded.set(true)

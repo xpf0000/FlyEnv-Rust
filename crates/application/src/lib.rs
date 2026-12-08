@@ -1,0 +1,108 @@
+//! Resource ownership and composition for a single application data root.
+mod composition;
+pub mod registry;
+mod routes;
+mod settings;
+mod terminal;
+
+pub use composition::legacy_transfer_route;
+use flyenv_shared::{Error, Result};
+use registry::ModuleRegistry;
+pub use settings::data_dir;
+use std::{path::PathBuf, sync::RwLock};
+use terminal::TerminalRuntime;
+
+pub struct AppContext {
+    root: PathBuf,
+    modules: ModuleRegistry,
+    terminal: TerminalRuntime,
+    closed: RwLock<bool>,
+}
+
+impl AppContext {
+    pub fn open(root: PathBuf) -> Result<Self> {
+        let modules = composition::register(&root)?;
+        Ok(Self::with_registry(root, modules))
+    }
+
+    pub fn with_registry(root: PathBuf, modules: ModuleRegistry) -> Self {
+        Self {
+            root,
+            modules,
+            terminal: TerminalRuntime::new(),
+            closed: RwLock::new(false),
+        }
+    }
+
+    pub fn request(&self, route: &str, body: &str) -> Result<String> {
+        if matches!(
+            route,
+            "application.shutdown" | "application.modules" | "settings.get" | "terminal.closeAll"
+        ) || route.ends_with("Preferences.get")
+        {
+            routes::parse::<serde::de::IgnoredAny>(body)?;
+        }
+        if route == "application.shutdown" {
+            self.shutdown()?;
+            return Ok("null".into());
+        }
+        let closed = self.closed.read().map_err(|e| Error::new("internal", e))?;
+        if *closed {
+            return Err(Error::new("closed", "Application has stopped"));
+        }
+        let (name, operation) = route
+            .split_once('.')
+            .ok_or_else(|| Error::new("unknown_operation", route))?;
+        match (name, operation) {
+            ("application", "modules") => routes::encode(self.modules.manifests()),
+            ("settings", "get") => {
+                routes::encode(settings::get(&self.root).map_err(|e| Error::new("settings", e))?)
+            }
+            ("settings", "save") => routes::encode(
+                settings::save(&self.root, routes::parse(body)?)
+                    .map_err(|e| Error::new("settings", e))?,
+            ),
+            ("terminal", op) => self.terminal.request(op, body, |id| {
+                self.modules
+                    .get(composition::terminal_owner(id))
+                    .ok()?
+                    .homebrew_formula()
+            }),
+            (group, op) if group.ends_with("Preferences") => {
+                let module = self
+                    .modules
+                    .get(group.strip_suffix("Preferences").unwrap_or(group))?;
+                let prefs = module
+                    .preferences()
+                    .ok_or_else(|| Error::new("unsupported_capability", name))?;
+                match op {
+                    "get" => routes::encode(prefs.get_preferences()?),
+                    "save" => routes::encode(prefs.save_preferences(routes::parse(body)?)?),
+                    _ => Err(Error::new("unknown_operation", route)),
+                }
+            }
+            ("settings" | "application", _) => Err(Error::new("unknown_operation", route)),
+            _ => routes::invoke(self.modules.get(name)?.as_ref(), operation, body),
+        }
+    }
+
+    pub fn shutdown(&self) -> Result<()> {
+        let mut closed = self.closed.write().map_err(|e| Error::new("internal", e))?;
+        if *closed {
+            return Ok(());
+        }
+        let modules = self.modules.shutdown();
+        let terminal = self.terminal.shutdown();
+        modules.and(terminal)?;
+        *closed = true;
+        Ok(())
+    }
+}
+
+impl Drop for AppContext {
+    fn drop(&mut self) {
+        if let Err(error) = self.shutdown() {
+            eprintln!("Application shutdown: {error}");
+        }
+    }
+}

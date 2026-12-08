@@ -1,0 +1,16 @@
+   Compiling flyenv-shared v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/shared)
+   Compiling flyenv-module-api v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/module-api)
+   Compiling flyenv-core v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/core)
+   Compiling flyenv-nginx v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/modules/nginx)
+   Compiling flyenv-application v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/application)
+   Compiling flyenv-native v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/ext/flyenv-native)
+    Finished `test` profile [unoptimized] target(s) in 2.81s
+     Running tests/terminal.rs (target/debug/build/flyenv-native/2cab241ff9a0fc87/out/terminal-2cab241ff9a0fc87)
+
+running 3 tests
+test mutation_requires_explicit_confirmation ... ok
+test real_pty_drives_the_shipped_nsh_emulator_with_scrollback_sgr_and_cursor_moves ... ok
+Homebrew 7.0.17
+test installed_homebrew_reports_version_through_pty ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
