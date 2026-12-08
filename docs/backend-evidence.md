@@ -42,3 +42,21 @@ ohmyrust audit --cwd crates/nginx --json
 ```
 
 4 个单元测试和 7 个集成测试，包括 3 个需明确选入的本机/网络工作流。独立 crate 的 ohmyrust audit 报告 score 100、warnings 0、errors 0。工作区工具链 gate、前端联调、其他平台和安装包另见项目总报告。
+
+## 本机终端摘录
+
+以下为最终回归的输出节选，临时目录名省略。两个测试组在同一次开启 ignored 测试的运行中执行。
+
+```text
+test archive::tests::reads_regular_deflated_zip ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored
+test abrupt_host_exit_releases_own_listener ... ok
+test service_uses_its_own_process_http_logs_and_conflict_errors ... ok
+cancel after 2742 actual bytes
+transfer: state=installed bytes=1825696 total=1825696 percent=100
+serving: pid=76691 state=running
+test live_install_cancel_retry_serve_uninstall ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored
+```
+
+传输及服务两行提取了原 JSON 的相关字段。本次启动、停止和外部终止均作用于同一临时测试前缀；下载任务最终回收暂存目录。另一次 Release 性能测试的输出为 `128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=60 median=61 p95=68 max=79`。
