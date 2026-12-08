@@ -1,0 +1,19 @@
+# FlyEnv 原生迁移对照
+
+对照本机 FlyEnv 提交 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。原项目路径均相对于该仓库。下列「入口」指本项目源码。验证结果由各 Gate 报告记录。
+
+| 用户操作 | 原 FlyEnv | PoC 入口与边界 |
+| --- | --- | --- |
+| 窗口、侧栏、折叠、分类及设置 | `src/render/App.vue`、`components/Native/TitleBar.vue`、`components/Aside/Index.vue`、`core/type.ts`、`core/AppModules.ts` | `App.tsx`、`src/FlyEnv.tsx`、`src/navigation.ts`。71 个内置模块按平台筛选和原分组排序，17 个分类，低于 960 pt 时折叠。其他模块在点击后显示未迁移说明。原用户的自定义分组、插件、模块显隐设置均未导入。 |
+| 模块和程序图标 | `src/render/svg/`、`build/icons/` | `assets/icons/`、`assets/flyenv.png`、`src/icons.ts`。由原生 Image 读取打包资源。 |
+| Nginx 五个页面 | `src/render/components/Nginx/Index.vue`、`Module.ts`、`aside.vue` | `src/FlyEnv.tsx`、`src/ui.tsx`。依次为服务、版本、配置、错误日志、日志。最后一项读取 access.log。 |
+| 已安装版本、目录、备注、当前版本 | `components/ServiceManager/index.vue`、`components/ServiceManager/EXT/`、`src/fork/module/Nginx/index.ts` | `src/NginxService.tsx`、`src/store.ts`、`crates/nginx/src/scan.rs`。用户自选目录、版本备注和当前二进制路径保存在验证版目录。详情可查看二进制文件、安装目录、配置和日志路径。 |
+| Nginx 启动、停止、重启、配置检查 | `components/ServiceManager/setup.ts`、`core/ASide.ts`、`components/Aside/ServiceSwitch.vue`、`src/fork/module/Nginx/index.ts` | `src/store.ts`、`src/ui.tsx`、`crates/nginx/src/service.rs`。侧栏和表格使用同一状态；只控制独立前缀下的进程。保留 PID 和程序诊断。 |
+| 版本查询、二进制下载与卸载 | `components/VersionManager/index.vue`、`static/index.vue`、`static/setup.ts`、`src/fork/module/Nginx/index.ts` | `src/Versions.tsx`、`ext/flyenv-native/src/lib.rs`、`crates/nginx/src/download.rs`、`archive.rs`。源于真实目录 API；下载、取消、重试、安装结果和卸载经 Rust。Rust 通过 watchDownload 推送有变化的传输快照。 |
+| Homebrew 操作及交互终端 | `components/VersionManager/brew/PackageTerminal.vue`、`Controller.ts`、`src/fork/module/Nginx/index.ts` | `src/Versions.tsx`、`src/Terminal.tsx`、`crates/terminal/`。用户确认后在可见终端执行受限的软件包动作，支持隐藏及重新连接。MacPorts 的独立安装/卸载页面未迁移。 |
+| 源码与常用配置 | `components/Nginx/Config.vue`、`components/Conf/index.vue`、`common.vue` | `src/Files.tsx`、`ext/flyenv-native/src/highlight.rs`、`crates/nginx/src/files.rs`。Editor 的受控草稿独立于已保存版本；原文件修订号用于冲突检查。常用设置为原九种指令的 http 块直接子项，其余内容使用源码编辑。 |
+| 错误日志和访问日志 | `components/Nginx/Logs.vue`、`components/Log/index.vue`、`tool.vue` | `src/Files.tsx`、`crates/nginx/src/files.rs`。显示文件路径；按游标增量读取，支持跟随、搜索、复制、刷新、确认清空；只读 Editor 负责显示和选择。 |
+| 主题、语言、活动记录 | `src/render/util/Theme.ts`、`components/Setup/{Theme,LangSet}/`、`src/render/style/`、`src/lang/{en,zh}/` | `src/theme.json`、`src/preferences.ts`、`src/i18n.ts`、`src/FlyEnv.tsx`、`ext/flyenv-native/src/settings.rs`。系统、亮色、暗色和中英文即时更新；后端错误码本地化并附带程序诊断。 |
+| UI 通信 | `src/render/util/IPC.ts`、Electron main、fork 消息处理 | `src/bridge.ts` → `flyenv-native` → Rust worker / subscriber。渲染侧不启动系统进程。 |
+
+除显式的 `src/` 路径外，表中 `components/` 及 `core/` 均位于原项目 `src/render/`。当前 PoC 仅复刻内置模块注册表，原运行实例中可见的第三方模块（例如 frp）需经后续插件架构单独集成。

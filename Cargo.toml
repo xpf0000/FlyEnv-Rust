@@ -1,0 +1,7 @@
+[workspace]
+members = ["ext/flyenv-native", "crates/*"]
+resolver = "3"
+
+[profile.dev]
+debug = 0
+incremental = false

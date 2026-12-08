@@ -1,0 +1,189 @@
+use std::{
+    io::Write,
+    sync::{Arc, Mutex, MutexGuard},
+    thread,
+    time::Duration,
+};
+
+use portable_pty::{Child, MasterPty, PtySize, native_pty_system};
+use serde_json::Value;
+
+use crate::{
+    command::{Action, Open},
+    output::{Output, drain},
+};
+
+pub(crate) fn size(cols: u16, rows: u16) -> Result<PtySize, String> {
+    if !(1..=1000).contains(&cols) || !(1..=500).contains(&rows) {
+        return Err("terminal.invalid_size".into());
+    }
+    Ok(PtySize {
+        cols,
+        rows,
+        pixel_width: 0,
+        pixel_height: 0,
+    })
+}
+
+pub(crate) fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
+    value.lock().unwrap_or_else(|poison| poison.into_inner())
+}
+
+struct Process {
+    child: Box<dyn Child + Send + Sync>,
+    exit: Option<(u32, Option<String>)>,
+    error: Option<String>,
+}
+
+impl Process {
+    fn poll(&mut self) -> Result<bool, String> {
+        if self.exit.is_none()
+            && let Some(status) = self.child.try_wait().map_err(|e| e.to_string())?
+        {
+            self.exit = Some((status.exit_code(), status.signal().map(str::to_owned)));
+        }
+        Ok(self.exit.is_some())
+    }
+}
+
+pub(crate) struct Session {
+    pub id: u64,
+    pub key: String,
+    pub action: Action,
+    pub pid: Option<u32>,
+    master: Mutex<Box<dyn MasterPty + Send>>,
+    input: Mutex<Box<dyn Write + Send>>,
+    process: Arc<Mutex<Process>>,
+    output: Arc<Mutex<Output>>,
+}
+
+impl Session {
+    pub fn start(id: u64, request: Open) -> Result<Self, String> {
+        let command = request.command()?;
+        let dims = size(request.cols.unwrap_or(80), request.rows.unwrap_or(24))?;
+        let pair = native_pty_system()
+            .openpty(dims)
+            .map_err(|e| e.to_string())?;
+        let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
+        let input = pair.master.take_writer().map_err(|e| e.to_string())?;
+        let child = pair
+            .slave
+            .spawn_command(command)
+            .map_err(|e| e.to_string())?;
+        drop(pair.slave);
+
+        let pid = child.process_id();
+        let process = Arc::new(Mutex::new(Process {
+            child,
+            exit: None,
+            error: None,
+        }));
+        let output = Arc::new(Mutex::new(Output::default()));
+        let shared_output = Arc::clone(&output);
+        thread::spawn(move || drain(reader, shared_output));
+        let watched = Arc::clone(&process);
+        // Reap even when no view is attached. Closing and reaping share the
+        // child lock, so a later close never signals an already-reused PID.
+        thread::spawn(move || {
+            loop {
+                {
+                    let mut proc = lock(&watched);
+                    match proc.poll() {
+                        Ok(true) => break,
+                        Ok(false) => {}
+                        Err(err) => {
+                            proc.error = Some(err);
+                            break;
+                        }
+                    }
+                }
+                thread::sleep(Duration::from_millis(100));
+            }
+        });
+        Ok(Self {
+            id,
+            key: request.key,
+            action: request.action,
+            pid,
+            master: Mutex::new(pair.master),
+            input: Mutex::new(input),
+            process,
+            output,
+        })
+    }
+
+    pub fn running(&self) -> Result<bool, String> {
+        lock(&self.process).poll().map(|exited| !exited)
+    }
+
+    pub fn read(&self, after: u64) -> Result<Value, String> {
+        let proc = lock(&self.process);
+        if let Some(error) = &proc.error {
+            return Err(error.clone());
+        }
+        let code = proc.exit.as_ref().map(|s| s.0);
+        let signal = proc.exit.as_ref().and_then(|s| s.1.as_deref());
+        Ok(lock(&self.output).read(after, code, signal))
+    }
+
+    pub fn write(&self, data: &str) -> Result<(), String> {
+        if data.len() > 1024 * 1024 {
+            return Err("terminal.input_too_large".into());
+        }
+        let mut input = lock(&self.input);
+        input
+            .write_all(data.as_bytes())
+            .and_then(|()| input.flush())
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn resize(&self, cols: u16, rows: u16) -> Result<(), String> {
+        lock(&self.master)
+            .resize(size(cols, rows)?)
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn close(&self) -> Result<(), String> {
+        let mut proc = lock(&self.process);
+        if proc.poll()? {
+            return Ok(());
+        }
+        #[cfg(unix)]
+        self.close_foreground()?;
+        if proc.poll()? {
+            return Ok(());
+        }
+        proc.child.kill().map_err(|e| e.to_string())?;
+        let status = proc.child.wait().map_err(|e| e.to_string())?;
+        proc.exit = Some((status.exit_code(), status.signal().map(str::to_owned)));
+        Ok(())
+    }
+    #[cfg(unix)]
+    fn close_foreground(&self) -> Result<(), String> {
+        use nix::{
+            errno::Errno,
+            sys::signal::{Signal, killpg},
+            unistd::Pid,
+        };
+        let master = lock(&self.master);
+        let Some(group) = master.process_group_leader() else {
+            return Ok(());
+        };
+        let signal_group = |sig| match killpg(Pid::from_raw(group), sig) {
+            Ok(()) | Err(Errno::ESRCH) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        };
+        // Signal only the foreground group identified by THIS controlling TTY.
+        // Give ordinary jobs time to release resources. A job ignoring hangup
+        // must not survive End session. Check the current terminal ownership
+        // again before escalating, as the shell may already own the TTY again.
+        signal_group(Signal::SIGHUP)?;
+        for _ in 0..6 {
+            thread::sleep(Duration::from_millis(40));
+            if master.process_group_leader() != Some(group) {
+                return Ok(());
+            }
+        }
+        signal_group(Signal::SIGKILL)
+    }
+}

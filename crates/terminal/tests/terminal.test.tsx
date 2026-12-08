@@ -1,0 +1,21 @@
+import { expect, open, test } from "nsh/test"
+
+test("native Terminal receives real PTY output, keyboard and paste, and resumes its shell", async () => {
+  const app = await open("./TerminalHarness.tsx", { width: 820, height: 480 })
+  await app.press("Test shell")
+  await app.waitUntil(() => app.texts().some(value => value.includes("$")), { timeout: 10000 })
+  await app.paste("id:terminal-surface", { text: "printf '\\n\\033[32m%s\\033[0m\\n' '终端在线'; token=retained" })
+  await app.submit("id:terminal-surface")
+  await app.waitUntil(() => app.texts().some(value => value.trim() === "终端在线"), { timeout: 10000 })
+  await app.press("id:terminal-hide")
+  await app.press("Test shell")
+  await app.waitUntil(() => app.texts().some(value => value.trim() === "终端在线"))
+  await app.type("id:terminal-surface", "echo $token")
+  await app.submit("id:terminal-surface")
+  await app.waitUntil(() => app.texts().some(value => value.trim() === "retained"))
+  await app.type("id:terminal-surface", "exit 17")
+  await app.submit("id:terminal-surface")
+  await app.waitFor("Exited (17)")
+  expect(app.texts()).toContain("Exited (17)")
+  await app.press("id:terminal-end")
+})

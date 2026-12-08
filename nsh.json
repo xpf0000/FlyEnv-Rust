@@ -1,0 +1,13 @@
+{
+  "name": "FlyEnv Native PoC",
+  "id": "com.flyenv.native.poc",
+  "version": "0.1.0",
+  "build": 1,
+  "dependencies": {
+    "flyenv-native": {
+      "path": "ext/flyenv-native"
+    }
+  },
+  "icon": "assets/flyenv.png",
+  "theme": "src/theme.json"
+}

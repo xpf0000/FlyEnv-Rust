@@ -1,0 +1,31 @@
+# Starter cargo-deny configuration for AI-assisted Rust projects
+# Run: cargo deny check
+
+[advisories]
+yanked = "warn"
+
+[licenses]
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "warn"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+# The PoC's three unpublished workspace crates are application code. Dependency licenses are checked above.
+[licenses.private]
+ignore = true
