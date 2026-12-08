@@ -1,6 +1,43 @@
-**/.nsh/
+# Native Shell generates a runner workspace. Keep its dependency lock.
+.nsh/
+!/.nsh/
+/.nsh/*
+!/.nsh/rust/
+/.nsh/rust/*
+!/.nsh/rust/Cargo.lock
+
+# Build output, local QA state and release archives
+target/
 /dist/
-/target/
-**/target/
-.DS_Store
 /.ohmyrust/
+*.nshpkg
+
+# Temporary suite created by scripts/verify-workflow.py
+/VerifyWorkflow*.test.tsx
+__pycache__/
+*.py[cod]
+.venv/
+
+# Optional local data root for FLYENV_POC_HOME
+/.flyenv-poc/
+
+# Environment overrides and private signing material
+.env
+.env.*
+!.env.example
+!.env.template
+*.secret
+*.key
+*.pem
+*.p8
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+
+# Local OS and editor state
+.DS_Store
+Thumbs.db
+xcuserdata/
+*.swp
+*.swo
