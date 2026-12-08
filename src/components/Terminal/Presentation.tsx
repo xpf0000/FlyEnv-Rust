@@ -12,13 +12,20 @@ export function SessionView(p: { sessions: TerminalSessions }) {
       {(item) => {
         const target = item().target
         const active = item()
+        const epoch = p.sessions.lifecycleGeneration
         return (
           <TerminalPanel
             target={target}
             resumeOnly={active.resume}
-            onOpened={(id) => p.sessions.opened(target, id)}
-            onEnd={(id) => p.sessions.ended(target.key, id)}
-            onExit={(id, code) => p.sessions.exited(target.key, id, code)}
+            onOpened={(id) => {
+              if (epoch === p.sessions.lifecycleGeneration) p.sessions.opened(target, id)
+            }}
+            onEnd={(id) => {
+              if (epoch === p.sessions.lifecycleGeneration) p.sessions.ended(target.key, id)
+            }}
+            onExit={(id, code) => {
+              if (epoch === p.sessions.lifecycleGeneration) p.sessions.exited(target.key, id, code)
+            }}
             onClose={() => {
               if (p.sessions.current() === active) p.sessions.hide()
             }}

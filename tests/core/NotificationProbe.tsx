@@ -2,7 +2,7 @@ import { mount, Text, View } from "nsh"
 import { Button } from "nsh/base"
 import { Window } from "nsh/desktop"
 import { BackendError } from "../../src/bridge"
-import { fail as domainFailure } from "../../src/store"
+import { fail as domainFailure } from "../../src/modules/Nginx/Store"
 import { fail, message, notice, notices, notify } from "../../src/core/Notification"
 import { locale } from "../../src/lang/index"
 

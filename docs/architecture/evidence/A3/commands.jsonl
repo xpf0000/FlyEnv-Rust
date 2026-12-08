@@ -1,0 +1,9 @@
+{"command": ["nsh", "test", "tests/architecture/Installed.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T15:51:30.766594+00:00", "log": "installed.log"}
+{"command": ["nsh", "test", "tests/architecture/Document.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T15:51:33.415431+00:00", "log": "document.log"}
+{"command": ["nsh", "test", "tests/core/Notification.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T15:51:36.921269+00:00", "log": "notification.log"}
+{"command": ["../FlyEnv/node_modules/.bin/tsc", "-p", "tsconfig.json"], "code": 0, "at": "2026-12-08T15:52:59.688760+00:00", "log": "types.log"}
+{"command": ["nsh", "test", "tests/architecture/StaticController.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T15:54:22.051755+00:00", "log": "static-controller.log"}
+{"command": ["python3", "scripts/verify-workflow.py", "--screenshots-dir", "docs/architecture/evidence/A3/screens"], "code": 0, "at": "2026-12-08T15:54:22.347521+00:00", "log": "workflow.log"}
+{"command": ["nsh", "test", "tests/ui/Lifecycle.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T15:54:23.060059+00:00", "log": "lifecycle.log"}
+{"command": ["../FlyEnv/node_modules/.bin/tsc", "-p", "tsconfig.json"], "code": 0, "at": "2026-12-08T15:54:58.913490+00:00", "log": "final-types.log"}
+{"command": ["nsh", "check"], "code": 0, "at": "2026-12-08T15:54:59.740235+00:00", "log": "check.log"}

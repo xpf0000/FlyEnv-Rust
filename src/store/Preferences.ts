@@ -1,8 +1,8 @@
 import { signal } from "nsh"
 import { setLocale } from "nsh/i18n"
-import { locale, type Locale } from "./lang/index"
-import { request } from "./bridge"
-import { accents, applyAppearance, type ColorScheme } from "./theme/index"
+import { locale, type Locale } from "../lang/index"
+import { request } from "../bridge"
+import { accents, applyAppearance, type ColorScheme } from "../theme/index"
 
 export interface Preferences {
   locale: Locale

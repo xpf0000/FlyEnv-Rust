@@ -12,28 +12,57 @@ import {
   serviceAction,
   serviceBusy,
   toggleService,
-} from "../../store"
+} from "./Store"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
-import { loadCatalog, createVersionProvider } from "./VersionProvider"
-import type { PackageCommand } from "../../components/VersionManager/Provider"
+import { createVersionProvider } from "./VersionProvider"
+import { HomebrewController } from "../../components/VersionManager/brew/Controller"
+import { confirm } from "../../components/UI"
+import { platform } from "nsh"
+import { t } from "../../lang"
 import NginxPage from "./Index"
 import { nginxPackageTerminal } from "./Terminal"
 
 export function createNginxModule(sessions: TerminalSessions): ModuleDefinition {
-  function openTerminal(action: PackageCommand) {
-    if (action === "shell") {
-      sessions.show(sessions.shell)
-      return
-    }
-    const changesPackage = action === "install" || action === "uninstall"
-    // The Versions page already obtained explicit confirmation for the initial operation.
-    sessions.show(nginxPackageTerminal(action, changesPackage, code => {
-      notify("packageChanged", undefined, code !== 0, { code })
-      void loadCatalog()
-      void scan()
-    }))
-  }
-  const versions = createVersionProvider(openTerminal)
+  const packages = new HomebrewController({
+    sessions,
+    request: (action) => nginxPackageTerminal(action, action !== "version"),
+    confirm: (command) => confirm("Homebrew", t("confirmBrew", { command })),
+    refresh: [
+      {
+        get name() {
+          return t("installed")
+        },
+        run: scan,
+      },
+      {
+        get name() {
+          return t("versions")
+        },
+        run: () => versions.static.refresh(),
+      },
+    ],
+    busy: () => notify("busy"),
+    complete: (result) => {
+      if (result.outcome === "openFailed") {
+        notify("operationFailed", result.error, true)
+        return
+      }
+      const detail = result.refreshErrors.length
+        ? t("packageRefreshFailed", { sources: result.refreshErrors.join(", ") })
+        : undefined
+      notify("packageChanged", detail, result.outcome !== "succeeded", { code: result.code })
+    },
+  })
+  const versions = createVersionProvider(
+    platform.os === "windows"
+      ? undefined
+      : {
+          formula: "nginx",
+          run: (action) => {
+            void packages.run(action)
+          },
+        },
+  )
   return {
     typeFlag: "nginx",
     moduleType: "webServer",
@@ -50,6 +79,7 @@ export function createNginxModule(sessions: TerminalSessions): ModuleDefinition 
       toggle: toggleService,
     },
     initialize: () => {
+      packages.activate()
       void refreshStatus()
       void loadProfile()
     },
@@ -58,6 +88,10 @@ export function createNginxModule(sessions: TerminalSessions): ModuleDefinition 
     },
     refreshInstalled: () => {
       void scan()
+    },
+    dispose: () => {
+      packages.dispose()
+      versions.static.dispose()
     },
     dirty,
     stopForExit: async () => {

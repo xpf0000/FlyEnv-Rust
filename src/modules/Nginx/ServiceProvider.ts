@@ -1,4 +1,4 @@
-import type { Installation } from "../../bridge"
+import type { Installation } from "./Api"
 import type { ServiceManagerProvider } from "../../components/ServiceManager/Provider"
 import {
   fetching,
@@ -12,7 +12,7 @@ import {
   service,
   serviceAction,
   serviceBusy,
-} from "../../store"
+} from "./Store"
 
 export const installedProvider: ServiceManagerProvider<Installation> = {
   name: "Nginx",

@@ -145,8 +145,13 @@ export const commonMessages = {
     "Stop the managed service and close this window?",
     "停止此验证版管理的服务并关闭窗口？",
   ],
+  refreshIncomplete: [
+    "Version {version} changed on disk. Refresh the installed list and catalog to update the display.",
+    "版本 {version} 的本地文件已变更。请刷新已安装列表和在线版本列表。",
+  ],
   downloadSize: ["{bytes} downloaded · {speed}/s", "已下载 {bytes} · {speed}/秒"],
   checkOk: ["Configuration check passed.", "配置检查通过。"],
+  packageRefreshFailed: ["Could not refresh {sources}.", "未能刷新{sources}。"],
   packageChanged: [
     "Homebrew command exited with code {code}.",
     "Homebrew 命令已退出，退出码 {code}。",

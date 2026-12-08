@@ -1,18 +1,9 @@
+import type {
+  ModuleStaticItem as StaticVersion,
+  Transfer,
+} from "../../core/Module/ModuleStaticItem"
+export type { StaticVersion, Transfer }
 export type PackageCommand = "shell" | "version" | "install" | "uninstall"
-export interface StaticVersion {
-  version: string
-  url: string
-  installed: boolean
-}
-export interface Transfer {
-  state: string
-  version: string
-  bytes: number
-  total: number | null
-  speed: number
-  percent: number | null
-  error: string | null
-}
 export interface StaticSource {
   catalog(): StaticVersion[]
   transfer(): Transfer | null
@@ -21,7 +12,7 @@ export interface StaticSource {
   active(): boolean
   error(): string
   enter(): () => void
-  refresh(): Promise<void>
+  refresh(): Promise<unknown>
   download(item: StaticVersion): Promise<void>
   uninstall(item: StaticVersion): Promise<void>
   cancel(): Promise<void>

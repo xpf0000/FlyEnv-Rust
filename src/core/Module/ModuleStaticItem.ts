@@ -1,0 +1,193 @@
+import { signal } from "nsh"
+
+import type {
+  Version as ModuleStaticItem,
+  Download as Transfer,
+} from "../../bridge"
+export type { ModuleStaticItem, Transfer }
+
+export interface StaticOperations {
+  catalog(): Promise<ModuleStaticItem[]>
+  watch(update: (next: Transfer) => void): () => void
+  download(request: Readonly<{ version: string }>): Promise<Transfer>
+  cancel(): Promise<Transfer>
+  uninstall(
+    request: Readonly<{ version: string; confirmed: true }>,
+  ): Promise<unknown>
+  confirmUninstall(version: string): Promise<boolean>
+  refreshInstalled(): Promise<boolean>
+  partial(version: string): void
+  fail(error: unknown): void
+}
+
+const inProgress = (state?: string) =>
+  state === "downloading" || state === "verifying" || state === "installing"
+
+export class StaticController {
+  readonly catalog = signal<ModuleStaticItem[]>([])
+  readonly transfer = signal<Transfer | null>(null)
+  readonly loading = signal(false)
+  readonly busy = signal(false)
+  readonly error = signal("")
+  readonly active = () => inProgress(this.transfer()?.state)
+  private loaded = false
+  private catalogRequest?: Promise<boolean>
+  private views = 0
+  private starting = false
+  private stopWatching?: () => void
+  private generation = 0
+  private event = 0
+  private disposed = false
+
+  constructor(private readonly provider: StaticOperations) {}
+
+  refresh(): Promise<boolean> {
+    if (this.disposed) return Promise.resolve(false)
+    if (this.catalogRequest) return this.catalogRequest
+    this.loading.set(true)
+    this.error.set("")
+    this.catalogRequest = Promise.resolve()
+      .then(() => this.provider.catalog())
+      .then((items) => {
+        if (this.disposed) return false
+        this.catalog.set(items)
+        this.loaded = true
+        return true
+      })
+      .catch((error) => {
+        if (!this.disposed)
+          this.error.set(error instanceof Error ? error.message : String(error))
+        return false
+      })
+      .finally(() => {
+        this.loading.set(false)
+        this.catalogRequest = undefined
+      })
+    return this.catalogRequest
+  }
+
+  enter(): () => void {
+    if (this.disposed) return () => {}
+    this.views++
+    if (!this.loaded) void this.refresh()
+    if (!this.starting) this.watch()
+    let left = false
+    return () => {
+      if (left) return
+      left = true
+      this.views--
+      this.releaseIfIdle()
+    }
+  }
+  private watch() {
+    if (this.stopWatching) return
+    const generation = ++this.generation
+    const stop = this.provider.watch((next) => {
+      if (this.disposed || this.generation !== generation) return
+      this.event++
+      this.update(next)
+      if (!this.active()) this.release()
+    })
+    if (this.generation === generation) this.stopWatching = stop
+    else stop()
+  }
+  private update(next: Transfer) {
+    const previous = this.transfer()
+    this.transfer.set(next)
+    if (
+      next.state === "installed" &&
+      (previous?.state !== "installed" || previous.version !== next.version)
+    )
+      void this.refreshAfterChange(next.version)
+    if (
+      next.state === "error" &&
+      next.error &&
+      (previous?.state !== "error" || previous.version !== next.version)
+    )
+      this.provider.fail(next.error)
+  }
+  private async refreshAfterChange(version: string) {
+    // A catalog read initiated before installation may still describe the old package tree.
+    const olderCatalog = this.catalogRequest
+    const refreshCatalog = async () => {
+      if (olderCatalog) await olderCatalog
+      return this.refresh()
+    }
+    const results = await Promise.allSettled([
+      this.provider.refreshInstalled(),
+      refreshCatalog(),
+    ])
+    if (
+      !this.disposed &&
+      results.some((result) => result.status === "rejected" || !result.value)
+    )
+      this.provider.partial(version)
+  }
+  private releaseIfIdle() {
+    if (!this.views && !this.busy() && !this.active()) this.release()
+  }
+  private release() {
+    this.generation++
+    const stop = this.stopWatching
+    this.stopWatching = undefined
+    stop?.()
+  }
+  private async change(work: () => Promise<void>) {
+    if (this.disposed || this.busy()) return
+    this.busy.set(true)
+    try {
+      await work()
+    } catch (error) {
+      if (!this.disposed) this.provider.fail(error)
+    } finally {
+      this.busy.set(false)
+      this.releaseIfIdle()
+    }
+  }
+  async download(item: ModuleStaticItem) {
+    if (this.active() || item.installed) return
+    const request = Object.freeze({ version: item.version })
+    await this.change(async () => {
+      this.starting = true
+      this.release()
+      try {
+        const response = await this.provider.download(request)
+        if (!this.disposed) this.update(response)
+      } finally {
+        this.starting = false
+        if (!this.disposed && (this.active() || this.views)) this.watch()
+      }
+    })
+  }
+  async cancel() {
+    if (!this.active()) return
+    await this.change(async () => {
+      const started = this.event
+      const response = await this.provider.cancel()
+      if (!this.disposed && this.event === started) {
+        this.update(response)
+        if (!this.active()) this.release()
+      }
+    })
+  }
+  async uninstall(item: ModuleStaticItem) {
+    if (this.active() || !item.installed) return
+    const request = Object.freeze({
+      version: item.version,
+      confirmed: true as const,
+    })
+    await this.change(async () => {
+      if (
+        !(await this.provider.confirmUninstall(request.version)) ||
+        this.disposed
+      )
+        return
+      await this.provider.uninstall(request)
+      if (!this.disposed) await this.refreshAfterChange(request.version)
+    })
+  }
+  dispose() {
+    this.disposed = true
+    this.release()
+  }
+}

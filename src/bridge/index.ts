@@ -24,8 +24,6 @@ export async function request<T>(route: string, args: Record<string, unknown> = 
     throw new BackendError(parsed.code || "native_error", parsed.message || raw)
   }
 }
-export const nginx = <T>(route: string, args: Record<string, unknown> = {}) =>
-  request<T>("nginx." + route, args)
 export interface Installation {
   bin: string
   version: string
@@ -33,9 +31,6 @@ export interface Installation {
   inPath: boolean
   aliases: string[]
   installDir: string
-  configPath: string
-  accessLog: string
-  errorLog: string
 }
 export interface Service {
   state: string
@@ -68,8 +63,4 @@ export interface LogChunk {
   cursor: Record<string, unknown>
   reset: boolean
   exists: boolean
-}
-
-export function watchDownload(listener: (snapshot: Download) => void): () => void {
-  return FlyEnv.watchDownload((raw) => listener(JSON.parse(raw) as Download))
 }

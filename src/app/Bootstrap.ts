@@ -1,7 +1,7 @@
 import { cleanup, effect } from "nsh"
 import type { AppModules, ModuleDefinition } from "../core/AppModules"
 import { request } from "../bridge"
-import { applySettings, type Preferences } from "../preferences"
+import { applySettings, type Preferences } from "../store/Preferences"
 import { fail } from "../core/Notification"
 import type { TerminalSessions } from "../components/Terminal/Sessions"
 

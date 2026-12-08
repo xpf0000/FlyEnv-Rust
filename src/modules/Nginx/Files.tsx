@@ -1,10 +1,11 @@
 import { Configuration as ConfigEditor } from "../../components/Conf"
 import { LogView } from "../../components/Log"
 import { DocumentController } from "../../core/Module/DocumentController"
-import { nginx, type ConfigFile, type LogChunk } from "../../bridge"
+import { type ConfigFile, type LogChunk } from "../../bridge"
+import { nginx } from "./Api"
 import { t } from "../../lang/index"
 import { notify } from "../../core/Notification"
-import { fail, selected, serviceAction, serviceBusy } from "../../store"
+import { fail, selected, serviceAction, serviceBusy } from "./Store"
 import { confirm } from "../../components/UI/index"
 import { CommonFields } from "./CommonFields"
 

@@ -3,7 +3,7 @@ import { Button } from "nsh/base"
 import { t, locale, localeOptions } from "../../lang/index"
 import { images } from "../../components/UI/icons"
 import { fail } from "../../core/Notification"
-import { saveSettings, settings, type Preferences } from "../../preferences"
+import { saveSettings, settings, type Preferences } from "../../store/Preferences"
 import { accents } from "../../theme/index"
 import { ChoiceField, font, Header, panel, Tip } from "../../components/UI/index"
 

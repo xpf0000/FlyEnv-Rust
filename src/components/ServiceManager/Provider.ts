@@ -20,7 +20,7 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   selected(): string
   selectVersion(bin: string): void
   fetching(): boolean
-  scan(): Promise<void>
+  scan(): Promise<unknown>
   service?: {
     status(): ProcessStatus | null
     busy(): boolean

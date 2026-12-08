@@ -13,6 +13,10 @@ export class TerminalSessions {
   readonly chooser = signal(false)
   readonly shell: TerminalRequest
   private disposed = false
+  private generation = 0
+  get lifecycleGeneration() {
+    return this.generation
+  }
 
   constructor(
     onShellExit: () => void,
@@ -89,6 +93,7 @@ export class TerminalSessions {
     }
   }
   dispose() {
+    this.generation++
     this.disposed = true
     this.known.set([])
     this.hide()
