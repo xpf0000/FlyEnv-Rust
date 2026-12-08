@@ -1,0 +1,76 @@
+# FlyEnv Native PoC
+
+FlyEnv 基础界面与 Nginx 模块的原生迁移验证。桌面 UI 使用 Native Shell TSX，系统操作位于 Rust。当前参考环境为 Apple M1、macOS 15.0.1、FlyEnv 4.21.2。技术选型见 [最终报告](docs/FINAL-REPORT.md)，验收记录见 [综合验证](docs/GATE-6.md)。
+
+本机发行包可直接解压后打开。[macOS arm64 ZIP](dist/FlyEnv-Native-PoC-macOS-arm64.zip) · [签名与校验值](docs/evidence/macos-release.txt)
+
+## 开发与启动
+
+安装 Xcode Command Line Tools、rustup 和 Native Shell 0.8.1。当前工具链实测 Rust 1.100.1，NSH 的 Rust crate 要求 Rust 1.97 或更高。AppKit 要求 macOS 14 或更高。运行打包好的应用无需 Cargo、Node.js 或 Electron。Homebrew 功能需要本机已有 brew。
+
+```sh
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+rustup toolchain install stable --profile minimal --component clippy --component rustfmt --no-self-update
+curl -fsSLo /tmp/nsh-install.sh https://nsh.dev/install.sh
+NSH_VERSION=v0.8.1 sh /tmp/nsh-install.sh
+nsh check
+nsh run --target macos
+```
+
+目录内的 rust-toolchain.toml 选用 rustup stable。PATH 中若有 MacPorts 等来源的旧 rustc，应把 rustup 放在前面。生成的 .nsh/ 包含类型声明与 runner workspace。仓库同时提交业务 Cargo.lock 与 .nsh/rust/Cargo.lock，以复用验证过的依赖版本。可在资源有限的机器上设置 CARGO_BUILD_JOBS=2，或用绝对路径 CARGO_TARGET_DIR 在同一 checkout 的构建之间复用缓存。无需配置全局 RUSTC_WRAPPER。
+
+```sh
+nsh package --target macos -o dist
+python3 scripts/archive-macos.py
+```
+
+发行应用位于 `dist/FlyEnv Native PoC.app`。归档脚本验证签名，再将本机架构的应用、FlyEnv 许可证、Rust 依赖授权清单和可用的许可证文本整理为 ZIP。此次产物为 macOS arm64，使用 ad hoc 签名。源码图标和原版素材的授权见 [FlyEnv BSD 许可证](docs/LICENSE-FlyEnv.txt)。本地发行与 Apple Developer ID 签名、公证及商店发布是独立步骤。
+
+## 使用
+
+启动后进入 Nginx 服务标签。扫描结果列出从磁盘找到的二进制。版本页从 FlyEnv 数据源获取安装包；下载后在 PoC 专属目录核验并安装。配置页读取独立 nginx.conf，可编辑、保存、运行配置检查。服务页可选择二进制并启动、停止和重启。默认配置监听 127.0.0.1:18088，监听地址以实际配置为准。日志页按增量读取 error.log 和 access.log。
+
+Homebrew 页中的版本查询仅运行 brew --version。安装和卸载会修改用户的 Homebrew 环境，分别通过 UI 确认后在内嵌 PTY 中运行。终端面板可返回现有会话，结束按钮关闭所属会话。尚未迁移的模块通过导航入口显示迁移状态。
+
+## 数据与隔离
+
+可设置绝对路径 FLYENV_POC_HOME，便于隔离实机测试。默认根在 macOS 的 ~/Library/Application Support/FlyEnv-Native-PoC、Windows 的 %LOCALAPPDATA%/FlyEnv-Native-PoC，Linux 的 XDG_DATA_HOME/FlyEnv-Native-PoC（默认 ~/.local/share/FlyEnv-Native-PoC）。
+
+- settings.json 存储语言、外观和主题色。nginx-preferences.json 存储扫描目录、备注与选中路径。
+- nginx/common/conf、logs、run 分别存放工作配置、日志/PID 与临时目录。nginx/packages 属于 PoC 的下载和版本安装管理。
+- 可以扫描并使用已有 Nginx 的可执行文件。PoC 服务使用自己的前缀、配置和进程，原 FlyEnv 的安装、许可证、服务和配置保持独立。
+- 使用其他监听地址或自定义配置时，按实际错误处理端口或文件权限。应用不会自动申请 root 权限。
+
+## 自动化验证
+
+在项目根目录启动，原生 UI 测试需 WindowServer 会话。在线下载测试需能访问版本接口和包源。用新的绝对路径隔离所有交互式测试。
+
+```sh
+export FLYENV_POC_HOME="$(mktemp -d)"
+cargo fmt --check
+cargo check --workspace --all-targets --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo test -p flyenv-nginx --test workflow -- --include-ignored --nocapture
+nsh check
+nsh test tests/Gate0.test.tsx --target macos
+nsh test crates/terminal/tests/terminal.test.tsx --target macos
+python3 scripts/verify-workflow.py
+```
+
+原生 Editor 快捷键可单独运行 `nsh test tests/ui/EditorCommands.test.tsx --target macos`。脚本使用独立目录、临时回环端口和只读 Homebrew 版本查询。测试流程见 docs/evidence/workflow.steps。手动验证 Homebrew 安装/卸载时，请使用允许变更的测试账户。中文输入法、系统剪贴板和跨平台检查见各 Gate 报告。
+
+## ohmyrust
+
+```sh
+cargo install --git https://github.com/agnogad/ohmyrust --locked
+ohmyrust install --project "$PWD"
+ohmyrust port --cwd ../FlyEnv --json
+ohmyrust doctor --cwd "$PWD" --json
+ohmyrust init --cwd "$PWD" --dry-run
+ohmyrust audit --cwd "$PWD" --json
+ohmyrust gate --cwd "$PWD" --strict --json
+ohmyrust deps --cwd "$PWD" --json
+```
+
+工程使用官方 mixed 模板。项目技能位于 .agents/skills/。cargo-deny 和 cargo-machete 参与严格检查，可单独安装。原版对照、原生终端、编辑器差异及当前平台限制分别见 [功能映射](docs/FEATURE-MAPPING.md)、[终端验证](docs/TERMINAL-FEASIBILITY.md)、[配置与日志](docs/GATE-4.md) 和 [平台兼容性](docs/PLATFORM-COMPATIBILITY.md)。

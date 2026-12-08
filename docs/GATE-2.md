@@ -9,3 +9,5 @@
 **权限与差异**　PoC 使用普通用户、私有配置和日志，同一前缀由文件锁独占。正常停止通过该会话持有的控制管道通知 Unix 看护进程。现有 FlyEnv 共用配置、旧服务的启停恢复、PHP 虚拟主机、特权 Helper、MacPorts 安装操作及系统 PATH 修改均未迁移。读取可执行文件不要求现有 FlyEnv 停机。
 
 复现命令和后端证据见 [backend-evidence.md](backend-evidence.md)。
+
+桌面补测已在真实 AppKit 窗口选中此次下载的版本，启动后通过独立回环请求读取响应，停止后开关恢复。详见[综合工作流](evidence/native-workflow.txt)。

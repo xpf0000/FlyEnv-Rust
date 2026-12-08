@@ -9,3 +9,5 @@
 **差异与限制**　初次显示日志从尾部读取，过往大文件的全量历史不载入界面。配置保存与外部写入者之间没有跨应用的系统级写锁；写入期间与最终 rename 前均校验修订，极短的跨进程竞争仍有可能。混合换行文章保存时统一为既有 CRLF 或 LF 风格。中文输入和桌面组合键需结合实际桌面截图/交互补充。
 
 命令与测量口径见 [backend-evidence.md](backend-evidence.md)。
+
+AppKit 真机补测已通过粘贴、Cmd+S 到磁盘、查找替换、Tab 缩进、撤销及重做。原先使用 Cmd+H 导致 macOS 拒绝绑定并中断配置页挂载，已修正为 macOS Cmd+Option+F；其他平台保留 Ctrl+H。实测结果见[独立编辑器测试](evidence/editor-commands-appkit.txt)及[业务界面保存和 HTTP 测试](evidence/native-workflow.txt)。

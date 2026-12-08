@@ -1,0 +1,26 @@
+{
+  "advisories": {
+    "errors": 0,
+    "helps": 0,
+    "notes": 0,
+    "warnings": 0
+  },
+  "bans": {
+    "errors": 0,
+    "helps": 0,
+    "notes": 0,
+    "warnings": 15
+  },
+  "licenses": {
+    "errors": 0,
+    "helps": 295,
+    "notes": 3,
+    "warnings": 1
+  },
+  "sources": {
+    "errors": 0,
+    "helps": 0,
+    "notes": 0,
+    "warnings": 0
+  }
+}

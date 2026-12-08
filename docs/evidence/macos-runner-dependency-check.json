@@ -1,0 +1,31 @@
+[
+  {
+    "fields": {
+      "advisories": {
+        "errors": 0,
+        "helps": 0,
+        "notes": 0,
+        "warnings": 0
+      },
+      "bans": {
+        "errors": 0,
+        "helps": 0,
+        "notes": 0,
+        "warnings": 25
+      },
+      "licenses": {
+        "errors": 0,
+        "helps": 373,
+        "notes": 4,
+        "warnings": 0
+      },
+      "sources": {
+        "errors": 0,
+        "helps": 0,
+        "notes": 0,
+        "warnings": 0
+      }
+    },
+    "type": "summary"
+  }
+]

@@ -1,0 +1,22 @@
+/tmp/flyenv-release-verify.ALT8fo/FlyEnv Native PoC.app/Contents/MacOS/FlyEnvNativePoC: Mach-O 64-bit executable arm64
+/tmp/flyenv-release-verify.ALT8fo/FlyEnv Native PoC.app: valid on disk
+/tmp/flyenv-release-verify.ALT8fo/FlyEnv Native PoC.app: satisfies its Designated Requirement
+Identifier=com.flyenv.native.poc
+Format=app bundle with Mach-O thin (arm64)
+Signature=adhoc
+TeamIdentifier=not set
+37584	dist/FlyEnv Native PoC.app
+perl: warning: Setting locale failed.
+perl: warning: Please check that your locale settings:
+	LC_ALL = "C.UTF-8",
+	LC_CTYPE = "en_US.UTF-8",
+	LANG = "en_US.UTF-8"
+    are supported and installed on your system.
+perl: warning: Falling back to a fallback locale ("en_US.UTF-8").
+0d071d42146a4c8bfd94c8ab319195f898f5b0b6ce5e4a052522e31068419f59  dist/FlyEnv-Native-PoC-macOS-arm64.zip
+     349 /tmp/flyenv-release-verify.ALT8fo/Licenses/Rust-dependencies.txt
+zip-bytes: 18128051
+sample,window_ms
+1,771.5
+2,188.7
+3,208.8
