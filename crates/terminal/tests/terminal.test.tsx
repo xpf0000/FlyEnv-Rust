@@ -1,21 +1,28 @@
-import { expect, open, test } from "nsh/test"
+import { expect, open, test, type App } from "nsh/test"
 
-test("native Terminal receives real PTY output, keyboard and paste, and resumes its shell", async () => {
+async function command(app: App, line: string) {
+  for (const ch of line) await app.keyboard.press(ch === " " ? "space" : ch)
+  await app.keyboard.press("enter")
+}
+
+test("native Terminal forwards focused keys and Ctrl+C, resumes its live shell and reports exit", async () => {
   const app = await open("./TerminalHarness.tsx", { width: 820, height: 480 })
   await app.press("Test shell")
   await app.waitUntil(() => app.texts().some(value => value.includes("$")), { timeout: 10000 })
-  await app.paste("id:terminal-surface", { text: "printf '\\n\\033[32m%s\\033[0m\\n' '终端在线'; token=retained" })
-  await app.submit("id:terminal-surface")
-  await app.waitUntil(() => app.texts().some(value => value.trim() === "终端在线"), { timeout: 10000 })
+  await command(app, "cd /")
+  await command(app, "echo 4136")
+  await app.waitFor("text:4136")
   await app.press("id:terminal-hide")
   await app.press("Test shell")
-  await app.waitUntil(() => app.texts().some(value => value.trim() === "终端在线"))
-  await app.type("id:terminal-surface", "echo $token")
-  await app.submit("id:terminal-surface")
-  await app.waitUntil(() => app.texts().some(value => value.trim() === "retained"))
-  await app.type("id:terminal-surface", "exit 17")
-  await app.submit("id:terminal-surface")
-  await app.waitFor("Exited (17)")
+  await app.waitFor("text:4136")
+  await command(app, "pwd")
+  await app.waitFor("text:/")
+  await command(app, "sleep 15")
+  await app.wait(150)
+  await app.keyboard.press("ctrl+c")
+  await app.wait(150)
+  await command(app, "exit 17")
+  await app.waitFor("Exited (17)", {timeout: 5000})
   expect(app.texts()).toContain("Exited (17)")
   await app.press("id:terminal-end")
-})
+}, 60000)

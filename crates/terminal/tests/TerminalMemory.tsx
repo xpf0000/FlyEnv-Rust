@@ -9,7 +9,10 @@ import { Action } from "../../../src/ui"
 function MemoryMeasurement() {
   const keys = signal<number[]>([])
   return <View class="flex-1 gap-1 bg-background p-2">
-    <Action label="Add terminal" onPress={() => keys.update(all => [...all, all.length + 1])}/>
+    <View class="flex-row gap-2">
+      <Action label="Add terminal" onPress={() => keys.update(all => [...all, all.length + 1])}/>
+      <Action label="End all terminals" onPress={() => { void request("terminal.closeAll").then(() => keys.set([])) }}/>
+    </View>
     <Each of={keys()} key={id => id}>{id => <TerminalPanel action="shell" locale="en" theme="light"
       invoke={request} cwd="/tmp" env={{ SHELL: "/bin/sh", HOME: "/tmp", HISTFILE: "/dev/null", LC_ALL: "en_US.UTF-8", PS1: "$ " }}
       sessionKey={"memory-" + id()} onClose={() => {}} onExit={() => {}}/>}</Each>

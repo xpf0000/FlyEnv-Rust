@@ -14,10 +14,10 @@ Native Shell 0.8.1 自带桌面可嵌入的 `nsh/base.Terminal`。它用 Rust �
 
 ## 实现和行为
 
-- 打开 Shell 使用用户登录 shell，调用方可提交绝对工作目录和环境变量。Homebrew 使用用户登录环境，在该环境中查找 brew，随后尝试用户配置的 Homebrew 前缀和平台默认位置，两种 Mac 架构分别确定回退优先级。Windows 走 portable-pty 的 ConPTY 路径，包管理入口仅在 Unix 提供。[portable-pty](https://docs.rs/portable-pty/0.9.0/portable_pty/)
+- Unix 打开 Shell 使用用户登录 shell，调用方可提交绝对工作目录和环境变量。Homebrew 使用用户登录环境，在该环境中查找 brew，随后尝试用户配置的 Homebrew 前缀和平台默认位置，两种 Mac 架构分别确定回退优先级。Windows 走 portable-pty 的 ConPTY 路径，包管理入口仅在 Unix 提供。[portable-pty](https://docs.rs/portable-pty/0.9.0/portable_pty/)
 - Homebrew 操作固定为 `brew --version`、`brew install nginx`、`brew uninstall nginx`。后两项经过 UI 确认，服务端要求明确的确认字段。同一时间允许一个安装或卸载任务。固定脚本按实参执行 brew，操作状态来自该进程的退出码。
 - 每个会话持有真实子进程、主 PTY 与后台读取线程。视图卸载时停掉自己的读取定时器。用同一个 key 回到对应入口可恢复会话。恢复请求携带 resumeOnly，已结束会话的旧入口只能返回会话不存在，不能重新触发系统包操作。同一应用进程中限制为 16 个会话。关闭窗口前可用 `terminal.closeAll` 清理。“结束会话”释放一个会话。“隐藏”保留正在运行的前台作业。
-- 当前桥按 UTF-8 字符边界将数据送入 Terminal。一个活跃视图空闲时每 45 ms 取一次增量，落后时连续分批追赶，每批约 64 KiB。每个会话保留最多 2 MiB 最近输出用于重连，控件保留 3,000 行滚动历史。超出重放容量时明确显示提示。长时间离开后，只有完整历史能精确重建任意交互程序的原屏幕状态。缩放历史也不会逐次重演。
+- 当前桥按 UTF-8 字符边界将数据送入 Terminal。一个活跃视图空闲时每 45 ms 取一次增量，落后时连续分批追赶，每批约 64 KiB。每个会话保留最多 2 MiB 最近输出用于重连，控件保留 3,000 行滚动历史。超出重放容量时明确显示提示。长时间离开后，只有完整历史能精确重建任意交互程序的原屏幕状态。缩放历史也不会逐次重演。历史中的设备查询会再次经过控件的模拟器，全屏应用离开后恢复需逐个验证。
 - AppKit 输入、选区、粘贴和光标属于 NSH 控件。官方源码将虚拟行包装为可跨行选择的区域，并用原生输入法控件处理 composition 和 bracketed paste。终端在呈现控制序列时自行回复设备查询。跨平台一次搜索或读取一行无法代替真实键鼠验证。
 
 ## 备选方案
@@ -37,6 +37,7 @@ Native Shell 0.8.1 自带桌面可嵌入的 `nsh/base.Terminal`。它用 Rust �
 
 ```sh
 cargo test -p flyenv-terminal -- --include-ignored --nocapture
+nsh test crates/terminal/tests/TerminalHarness.tsx < docs/evidence/terminal-paste-headless.steps
 nsh test --target macos crates/terminal/tests/terminal.test.tsx
 nsh test --target macos crates/terminal/tests/TerminalHarness.tsx < docs/evidence/terminal-macos.steps
 ```
@@ -48,9 +49,23 @@ nsh test --target macos crates/terminal/tests/TerminalHarness.tsx < docs/evidenc
 | PTY → 实际 NSH 模拟器 | 真实 PTY 输出送入生产版本 VtEmulator，验证超出三行的历史、SGR 红色属性、中文、CR、清行和光标移动。[自动化测试](../crates/terminal/tests/pty.rs) |
 | 实际 Homebrew | 本机 PTY 执行 `brew --version` 返回 `Homebrew 7.0.17`，退出码 0。系统软件的实际安装和卸载留给已获授权的人工验收。[运行日志](evidence/terminal-pty.txt) |
 | 未确认的系统修改 | Rust 拒绝未带确认字段的 install/uninstall。测试在创建子进程之前结束操作 |
-| 出现原生窗口后的端到端交互 | [测试文件](../crates/terminal/tests/terminal.test.tsx)复用生产 TerminalPanel 和 nshm 桥。AppKit 运行结果以生成的测试日志和截图为准 |
+| 出现原生窗口后的端到端交互 | [测试文件](../crates/terminal/tests/terminal.test.tsx)复用生产 TerminalPanel 和 nshm 桥。AppKit 已实际通过键盘输入、Ctrl+C 中断、隐藏/恢复后工作目录和历史保留、进程退出码 17。视觉确认了真实 Homebrew 输出与退出码 0。[AppKit 日志](evidence/terminal-ui-macos.txt) · [Homebrew 截图](evidence/terminal-homebrew-macos.png) · [截图对应日志](evidence/terminal-homebrew-macos.txt) |
+
+headless 驱动已将中文命令粘贴进生产终端，经真实 shell 执行并核对格式化结果。[复现步骤](evidence/terminal-paste-headless.steps) · [运行记录](evidence/terminal-paste-headless.txt)。AppKit 驱动的粘贴选择器在当前 NSH 版本会被绘制行覆盖。点击式自动化不能定位内部 1 点宽的输入法控件，已验证的硬件按键测试采用聚焦终端后的键盘输入。鼠标拖选、系统剪贴板复制粘贴及真实中文 IME 候选位置仍需设备人工验收。
 
 用户可在 Nginx 的「版本管理 → Homebrew → 检查 Homebrew」打开只读版本检查。点「终端」进入登录 shell。在独立且明确允许改动的 Homebrew 环境点击安装，核对确认对话框、实时输出、成功退出码及刷新后的已安装列表。卸载测试限于同一环境内刚才安装的 Nginx，核对取消确认以及确认后的实际结果。需要人工验证真实系统安装/卸载、密码交互、鼠标长选区跨视口、系统复制菜单和不同输入法候选窗。
+
+## AppKit 进程内存
+
+同一个 1000 × 800 点窗口按顺序挂载 0、1、5 个实际可见的 TerminalPanel。每个终端运行独立的 /bin/sh，工作目录为 /tmp，禁用历史。每档静置约 2 秒后每隔 0.5 秒测一次，共 5 次，报告中位数。这是 Apple M1、8 GB、macOS 15.0.1 的同一次开发宿主运行。统计宿主和全部子进程，排除 CLI、测试驱动、编译器与 Nginx。同期机器还在构建发布包，RSS 会随内存回收波动。[测量入口](../crates/terminal/tests/TerminalMemory.tsx) · [采样脚本](evidence/terminal-memory.py) · [全部 15 个样本](evidence/terminal-memory-macos.csv)
+
+| 真实终端 | Darwin physical footprint 合计 | 相对同一宿主零终端 | `ps` RSS 合计 |
+| --- | ---: | ---: | ---: |
+| 0 | 18.25 MiB | 基准 | 68.53 MiB |
+| 1 | 23.77 MiB | +5.52 MiB | 66.78 MiB |
+| 5 | 37.08 MiB | +18.83 MiB | 75.48 MiB |
+
+physical footprint 来自 `proc_pid_rusage(RUSAGE_INFO_V0).ri_phys_footprint`。两项指标各自独立统计。测试完成后关闭五个会话并结束测试宿主。重做时启动 `nsh run crates/terminal/tests/TerminalMemory.tsx --target macos --port 0`，找到该 host 的 PID。用「Add terminal」增加会话，每档执行 `python3 docs/evidence/terminal-memory.py <PID> <会话数>`。最后点「End all terminals」。
 
 ## 选型边界
 

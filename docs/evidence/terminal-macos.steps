@@ -1,0 +1,5 @@
+await app.press("Check Homebrew")
+await app.waitFor("Exited (0)", {timeout: 15000})
+console.log(app.texts())
+await app.screenshot("docs/evidence/terminal-homebrew-macos.png")
+await app.press("id:terminal-end")

@@ -41,7 +41,14 @@ export function TerminalPanel(props: Props) {
   const failure = (reason: unknown) => {
     if (disposed) return
     const raw = reason instanceof Error ? reason.message : String(reason)
-    error.set(raw === "terminal.brew_busy" ? t("busy") : raw)
+    if (raw === "terminal.brew_busy") {
+      error.set(t("busy"))
+    } else if (raw.startsWith("terminal.")) {
+      const message = t(raw)
+      error.set(message === raw ? t("error") + " · " + raw : message)
+    } else {
+      error.set(raw)
+    }
   }
   function send(route: string, data: Args) {
     if (disposed || closing || id === undefined || exit() !== null) return

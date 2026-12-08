@@ -1,0 +1,7 @@
+await app.press("Test shell")
+await app.waitUntil(() => app.texts().some(row => row.endsWith("$")), {timeout: 10000})
+await app.paste("id:terminal-surface >> label:Terminal", {text:"printf '已粘贴%04d\\n' 39"})
+await app.keyboard.press("enter")
+await app.waitUntil(() => app.texts().join("").includes("已粘贴0039"), {timeout: 5000})
+console.log(app.texts().filter(row => row === "已粘贴" || row === "0039"))
+await app.press("id:terminal-end")

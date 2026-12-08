@@ -1,13 +1,18 @@
+#[cfg(unix)]
 use std::{
     thread,
     time::{Duration, Instant},
 };
 
 use flyenv_terminal::dispatch;
-use serde_json::{Value, json};
+#[cfg(unix)]
+use serde_json::Value;
+use serde_json::json;
 
+#[cfg(unix)]
 struct OpenSession(u64);
 
+#[cfg(unix)]
 impl OpenSession {
     fn open(request: Value) -> Self {
         Self(
@@ -41,6 +46,7 @@ impl OpenSession {
     }
 }
 
+#[cfg(unix)]
 impl Drop for OpenSession {
     fn drop(&mut self) {
         dispatch("terminal.close", json!({"id":self.0})).unwrap();
