@@ -1,9 +1,9 @@
 import { colorScheme, computed, List, Text, View, type JSX } from "nsh"
 import { Button } from "nsh/base"
 import type { AppModules, ModuleDefinition } from "../../core/AppModules"
-import { locale, t } from "../../i18n"
+import { locale, t } from "../../lang/index"
 import { groups } from "../../navigation"
-import { faint, Glyph, Tip, Toggle } from "../../ui"
+import { faint, Glyph, Tip, Toggle } from "../../components/UI/index"
 
 type NavRow = {
   id: string
@@ -77,7 +77,7 @@ export default function Aside(p: {
           id={"switch-" + v().id}
           checked={v().service?.running() ?? false}
           disabled={v().service?.disabled() ?? true}
-          label={v().service ? t("group") : t("unmigrated", { module: label(v()) })}
+          label={v().service ? t("toggleModuleService", { module: label(v()) }) : t("unmigrated", { module: label(v()) })}
           onChange={() => v().service?.toggle()}
         />
       </If>

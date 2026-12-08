@@ -9,5 +9,5 @@
     }
   },
   "icon": "assets/flyenv.png",
-  "theme": "src/theme.json"
+  "theme": "src/theme/tokens.json"
 }

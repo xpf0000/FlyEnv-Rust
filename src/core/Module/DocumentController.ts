@@ -1,0 +1,62 @@
+import { signal } from "nsh"
+import type { ConfigFile } from "../../bridge"
+
+export interface DocumentProvider {
+  read(): Promise<ConfigFile>
+  save(text: string, revision: string): Promise<ConfigFile>
+  discard(): Promise<boolean>
+  saved(file: ConfigFile): void
+  fail(error: unknown): void
+}
+
+function normalized(file: ConfigFile): ConfigFile {
+  return { ...file, text: file.text.replace(/\r\n?/g, "\n") }
+}
+
+export class DocumentController {
+  readonly file = signal<ConfigFile | null>(null)
+  readonly draft = signal("")
+  readonly loading = signal(false)
+  readonly saving = signal(false)
+  private confirming = false
+
+  constructor(private readonly provider: DocumentProvider) {}
+
+  dirty = () => !!this.file() && this.draft() !== this.file()!.text
+
+  async load() {
+    if (this.loading() || this.saving() || this.confirming) return
+    const before = this.draft()
+    this.confirming = true
+    try {
+      if (this.dirty() && !(await this.provider.discard())) return
+      if (this.draft() !== before) return
+      this.loading.set(true)
+      const next = normalized(await this.provider.read())
+      this.file.set(next)
+      if (this.draft() === before) this.draft.set(next.text)
+    } catch (error) {
+      this.provider.fail(error)
+    } finally {
+      this.loading.set(false)
+      this.confirming = false
+    }
+  }
+
+  async save() {
+    const original = this.file()
+    if (!original || !this.dirty() || this.saving() || this.confirming || this.loading()) return
+    const text = this.draft()
+    this.saving.set(true)
+    try {
+      const next = normalized(await this.provider.save(text, original.revision))
+      this.file.set(next)
+      if (this.draft() === text) this.draft.set(next.text)
+      this.provider.saved(next)
+    } catch (error) {
+      this.provider.fail(error)
+    } finally {
+      this.saving.set(false)
+    }
+  }
+}

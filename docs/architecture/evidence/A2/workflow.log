@@ -1,0 +1,50 @@
+Starting AppKit workflow in empty data directory /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/flyenv-ui-e08gdqyw
+✓ built the Rust crate flyenv-native (242ms)
+✓ built the development host for macOS (346ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+error bundle failed: Error: not a function
+          at bootstrap (src/app/Bootstrap.ts:10:12)
+          at AppShell (src/app/AppShell.tsx:24:24)
+          at component (native)
+          at get children (bundle.js:5236:20)
+          at <anonymous> (native)
+          at Window (native)
+          at component (native)
+          at <anonymous> (App.tsx:10:5)
+          at mount (native)
+          at <anonymous> (App.tsx:9:1)
+error Error: not a function
+          at bootstrap (src/app/Bootstrap.ts:10:12)
+          at AppShell (src/app/AppShell.tsx:24:24)
+          at component (native)
+          at get children (bundle.js:5236:20)
+          at <anonymous> (native)
+          at Window (native)
+          at component (native)
+          at <anonymous> (App.tsx:10:5)
+          at mount (native)
+          at <anonymous> (App.tsx:9:1)
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+✗ VerifyWorkflow0xms2ifd.test.tsx › download, configure, serve HTTP, inspect logs, switch appearance (1.3s)
+    the app threw: Error: not a function
+        at bootstrap (src/app/Bootstrap.ts:10:12)
+        at AppShell (src/app/AppShell.tsx:24:24)
+        at component (native)
+        at get children (bundle.js:5236:20)
+        at <anonymous> (native)
+        at Window (native)
+        at component (native)
+        at <anonymous> (App.tsx:10:5)
+        at mount (native)
+        at <anonymous> (App.tsx:9:1)
+error 1 test: 0 passed, 1 failed (1.7s)
+Traceback (most recent call last):
+  File "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/scripts/verify-workflow.py", line 63, in <module>
+    run_steps(lines, env, "download, configure, serve HTTP, inspect logs, switch appearance")
+  File "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/scripts/verify-workflow.py", line 32, in run_steps
+    subprocess.run(["nsh", "test", "--target", "macos", Path(entry.name).name],
+  File "/opt/homebrew/Cellar/python@3.12/3.12.12_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['nsh', 'test', '--target', 'macos', 'VerifyWorkflow0xms2ifd.test.tsx']' returned non-zero exit status 1.

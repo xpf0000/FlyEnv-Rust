@@ -1,0 +1,8 @@
+✓ built the Rust crate flyenv-native (233ms)
+✓ built the development host for macOS (331ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+✓ crates/terminal/tests/terminal.test.tsx › native Terminal forwards focused keys and Ctrl+C, resumes its live shell and reports exit (9.8s)
+✓ 1 test: 1 passed, 0 failed (10.2s)

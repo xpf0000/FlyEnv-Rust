@@ -1,37 +1,30 @@
 import { signal } from "nsh"
-import { Segments } from "../../ui"
-import { t } from "../../i18n"
-import Service from "../../NginxService"
-import { Configuration, Logs } from "../../Files"
-import Versions, { type TerminalAction } from "../../Versions"
+import { t } from "../../lang/index"
+import ServiceManager from "../../components/ServiceManager/Index"
+import VersionManager from "../../components/VersionManager/Index"
+import { Configuration, Logs } from "./Files"
+import ModulePage, { type ModuleTab } from "../../components/ModulePage/Index"
+import { installedProvider } from "./ServiceProvider"
+import type { VersionManagerProvider } from "../../components/VersionManager/Provider"
 
 const tab = signal("service")
-const ngTabs = ["service", "versions", "config", "errorLog", "accessLog"]
-
-export default function NginxPage(p: { onTerminal: (action: TerminalAction) => void }) {
-  return (
-    <>
-      <Segments
-        id="nginx-tabs"
-        value={tab()}
-        items={ngTabs.map((value) => ({ value, title: t(value) }))}
-        onChange={(v) => tab.set(v)}
-      />
-      <If when={tab() === "service"}>
-        <Service onVersions={() => tab.set("versions")} />
-      </If>
-      <If when={tab() === "versions"}>
-        <Versions onTerminal={p.onTerminal} />
-      </If>
-      <If when={tab() === "config"}>
-        <Configuration />
-      </If>
-      <If when={tab() === "errorLog"}>
-        <Logs kind="error" />
-      </If>
-      <If when={tab() === "accessLog"}>
-        <Logs kind="access" />
-      </If>
-    </>
-  )
+export default function NginxPage(p: { versions: VersionManagerProvider }) {
+  const tabs: ModuleTab[] = [
+    {
+      id: "service",
+      title: () => t("service"),
+      page: () => (
+        <ServiceManager provider={installedProvider} onVersions={() => tab.set("versions")} />
+      ),
+    },
+    {
+      id: "versions",
+      title: () => t("versions"),
+      page: () => <VersionManager provider={p.versions} />,
+    },
+    { id: "config", title: () => t("config"), page: Configuration },
+    { id: "errorLog", title: () => t("errorLog"), page: () => <Logs kind="error" /> },
+    { id: "accessLog", title: () => t("accessLog"), page: () => <Logs kind="access" /> },
+  ]
+  return <ModulePage id="nginx-tabs" tabs={tabs} selected={tab()} onChange={(id) => tab.set(id)} />
 }

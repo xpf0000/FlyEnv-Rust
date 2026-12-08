@@ -1,13 +1,4 @@
-import { signal } from "nsh"
-
-export type Locale = "en" | "zh-CN"
-export const locale = signal<Locale>("en")
-export const localeOptions = [
-  { value: "en", title: "English" },
-  { value: "zh-CN", title: "简体中文" },
-]
-// Keep product names and raw process output in their original form.
-const messages: Record<string, readonly [string, string]> = {
+export const commonMessages = {
   operationFailed: ["Operation failed", "操作失败"],
   portInUse: ["The configured port is in use.", "配置的端口已被占用。"],
   permission: [
@@ -15,7 +6,6 @@ const messages: Record<string, readonly [string, string]> = {
     "权限不足，请检查文件及端口权限。",
   ],
   missing: ["The requested file or executable is missing.", "未找到所需的文件或可执行程序。"],
-  invalidConfig: ["Nginx reported an error.", "Nginx 报告了错误。"],
   wrongBinary: [
     "Refresh the installed versions and select an executable.",
     "请刷新已安装版本并选择可执行文件。",
@@ -84,7 +74,6 @@ const messages: Record<string, readonly [string, string]> = {
   loading: ["Loading…", "加载中…"],
   unmigrated: ["{module} has not been migrated to this PoC.", "{module} 尚未迁移到此验证版。"],
   empty: ["No data", "暂无数据"],
-  noVersion: ["No installed Nginx version found.", "未发现已安装的 Nginx 版本。"],
   confirm: ["Confirm", "确定"],
   cancel: ["Cancel", "取消"],
   close: ["Close", "关闭"],
@@ -99,10 +88,6 @@ const messages: Record<string, readonly [string, string]> = {
   installing: ["Installing", "安装中"],
   cancelled: ["Cancelled", "已取消"],
   idle: ["Idle", "空闲"],
-  confirmRemove: [
-    "Uninstall Nginx {version} from the PoC installation directory?",
-    "从验证版的安装目录卸载 Nginx {version}？",
-  ],
   confirmBrew: [
     "Run {command} in your Homebrew installation?",
     "在你的 Homebrew 安装中执行 {command}？",
@@ -148,13 +133,8 @@ const messages: Record<string, readonly [string, string]> = {
   notSelected: ["Select an installed version first.", "请先选择已安装的版本。"],
   code: ["Source", "源码"],
   common: ["Common settings", "常用设置"],
-  commonHint: [
-    "Changes apply to directives in the http block. Save to write the file.",
-    "修改作用于 http 块中的指令，保存后写入文件。",
-  ],
   name: ["Name", "名称"],
   value: ["Value", "值"],
-  noHttp: ["No http block found.", "未找到 http 配置块。"],
   conflict: [
     "The file changed on disk. Reload to review the current version.",
     "磁盘上的文件已被修改，请重新加载以查看当前版本。",
@@ -173,7 +153,6 @@ const messages: Record<string, readonly [string, string]> = {
   ],
   busy: ["An operation is in progress.", "正在执行操作。"],
   note: ["Remark", "备注"],
-  group: ["Start or stop the selected Nginx service", "启停选中的 Nginx 服务"],
   modules: ["Modules", "模块"],
   allModules: ["All modules", "所有模块"],
   favorite: ["Web development", "Web 开发"],
@@ -181,10 +160,7 @@ const messages: Record<string, readonly [string, string]> = {
   localFile: ["Configuration on disk", "磁盘上的配置"],
   unsavedCheck: ["Save your edits to test the new configuration.", "保存修改后可以检查新配置。"],
   files: ["Files", "文件"],
+  toggleModuleService: ["Start or stop the selected {module} service", "启停选中的 {module} 服务"],
+  noInstallations: ["No installed {module} version found.", "未发现已安装的 {module} 版本。"],
   noResults: ["No matches", "没有匹配项"],
-}
-export function t(key: string, params: Record<string, string | number> = {}): string {
-  const entry = messages[key]
-  const text = entry?.[locale() === "zh-CN" ? 1 : 0] || entry?.[0] || key
-  return text.replace(/\{(\w+)\}/g, (original, name: string) => String(params[name] ?? original))
-}
+} as const

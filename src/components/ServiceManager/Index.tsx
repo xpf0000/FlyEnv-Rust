@@ -9,26 +9,30 @@ import {
   TableHeader,
   TableRow,
 } from "nsh/base"
-import { t } from "./i18n"
-import { Action, Badge, Empty, faint, Field, font, Header, IconButton, panel, row, Tip } from "./ui"
+import { t } from "../../lang/index"
 import {
-  fetching,
-  installations,
-  running,
-  scan,
-  selected,
-  selectVersion,
-  profile,
-  saveNote,
-  saveDirs,
-  service,
-  serviceAction,
-  serviceBusy,
-} from "./store"
-import type { Installation } from "./bridge"
+  Action,
+  Badge,
+  Empty,
+  faint,
+  Field,
+  font,
+  Header,
+  IconButton,
+  panel,
+  row,
+  Tip,
+} from "../UI/index"
+import type { InstalledVersion, ServiceManagerProvider } from "./Provider"
 
-export default function NginxService(p: { onVersions: () => void }) {
-  const detail = signal<Installation | null>(null)
+export default function ServiceManager<Item extends InstalledVersion>(p: {
+  provider: ServiceManagerProvider<Item>
+  onVersions?: () => void
+}) {
+  const service = () => p.provider.service?.status()
+  const running = () => service()?.state === "running"
+  const busy = () => p.provider.service?.busy() ?? false
+  const detail = signal<Item | null>(null)
   const wide = () => {
     const width = windowSize().width
     return width >= 1150 || (width < 960 && width >= 880)
@@ -37,12 +41,12 @@ export default function NginxService(p: { onVersions: () => void }) {
     dirs = signal<string[]>([]),
     directory = signal(""),
     note = signal("")
-  const openDetail = (v: Installation) => {
-    note.set(profile().notes[v.bin] || "")
+  const openDetail = (v: Item) => {
+    note.set(p.provider.notes?.get(v.bin) ?? "")
     detail.set(v)
   }
   const editDirs = () => {
-    dirs.set([...profile().dirs])
+    dirs.set([...(p.provider.directories?.get() ?? [])])
     directory.set("")
     directories.set(true)
   }
@@ -54,23 +58,25 @@ export default function NginxService(p: { onVersions: () => void }) {
   return (
     <View class={panel}>
       <Header
-        label="Nginx"
+        label={p.provider.name}
         right={
           <IconButton
             id="service-refresh"
             label={t("refresh")}
             name="icon_refresh"
-            disabled={fetching()}
-            onPress={() => void scan()}
+            disabled={p.provider.fetching()}
+            onPress={() => void p.provider.scan()}
           />
         }
       >
-        <IconButton
-          name="folder"
-          id="service-directories"
-          label={t("customDirs")}
-          onPress={editDirs}
-        />
+        <If when={!!p.provider.directories}>
+          <IconButton
+            name="folder"
+            id="service-directories"
+            label={t("customDirs")}
+            onPress={editDirs}
+          />
+        </If>
       </Header>
       <Scroll class="flex-1">
         <Table accessibilityLabel={t("installedDir")}>
@@ -83,9 +89,11 @@ export default function NginxService(p: { onVersions: () => void }) {
                 <Text class="text-sm text-muted-foreground">{t("path")}</Text>
               </TableHead>
               <If when={wide()}>
-                <TableHead class="w-[140px] px-3">
-                  <Text class="text-sm text-muted-foreground">{t("note")}</Text>
-                </TableHead>
+                <If when={!!p.provider.notes}>
+                  <TableHead class="w-[140px] px-3">
+                    <Text class="text-sm text-muted-foreground">{t("note")}</Text>
+                  </TableHead>
+                </If>
                 <TableHead class="w-[100px] items-center">
                   <Text class="text-sm text-muted-foreground">{t("env")}</Text>
                 </TableHead>
@@ -93,26 +101,28 @@ export default function NginxService(p: { onVersions: () => void }) {
                   <Text class="text-sm text-muted-foreground">{t("alias")}</Text>
                 </TableHead>
               </If>
-              <TableHead class="w-[110px] pl-3">
-                <Text class="text-sm text-muted-foreground">{t("service")}</Text>
-              </TableHead>
+              <If when={!!p.provider.service}>
+                <TableHead class="w-[110px] pl-3">
+                  <Text class="text-sm text-muted-foreground">{t("service")}</Text>
+                </TableHead>
+              </If>
               <TableHead class="w-[100px] items-center">
                 <Text class="text-sm text-muted-foreground">{t("action")}</Text>
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            <Each of={installations()} key={(v) => v.bin}>
+            <Each of={p.provider.installations()} key={(v) => v.bin}>
               {(item) => {
                 const versionClass = () =>
-                  selected() === item().bin ? "text-sm text-primary" : font
+                  p.provider.selected() === item().bin ? "text-sm text-primary" : font
                 const live = () => running() && service()?.bin === item().bin
                 const testSuffix = () =>
                   item().source === "PoC" ? "poc-" + item().version : encodeURIComponent(item().bin)
-                const pick = () => selectVersion(item().bin)
+                const pick = () => p.provider.selectVersion(item().bin)
                 const act = (action: "start" | "stop" | "restart") => {
                   pick()
-                  void serviceAction(action, item().bin)
+                  void p.provider.service?.run(action, item().bin)
                 }
                 return (
                   <TableRow class="min-h-[59px] items-center border-b border-border hover:bg-accent">
@@ -138,17 +148,19 @@ export default function NginxService(p: { onVersions: () => void }) {
                       </Button>
                     </TableCell>
                     <If when={wide()}>
-                      <TableCell class="w-[140px] px-3">
-                        <Button
-                          onPress={() => openDetail(item())}
-                          accessibilityLabel={t("editNote")}
-                          class="h-8 justify-center"
-                        >
-                          <Text class={faint} style={{ numberOfLines: 1 }}>
-                            {profile().notes[item().bin] || ""}
-                          </Text>
-                        </Button>
-                      </TableCell>
+                      <If when={!!p.provider.notes}>
+                        <TableCell class="w-[140px] px-3">
+                          <Button
+                            onPress={() => openDetail(item())}
+                            accessibilityLabel={t("editNote")}
+                            class="h-8 justify-center"
+                          >
+                            <Text class={faint} style={{ numberOfLines: 1 }}>
+                              {p.provider.notes?.get(item().bin) ?? ""}
+                            </Text>
+                          </Button>
+                        </TableCell>
+                      </If>
                       <TableCell class="w-[100px] items-center">
                         <Text class="text-sm text-success">{item().inPath ? "✓" : ""}</Text>
                       </TableCell>
@@ -158,25 +170,27 @@ export default function NginxService(p: { onVersions: () => void }) {
                         </Text>
                       </TableCell>
                     </If>
-                    <TableCell class="w-[110px] pl-2">
-                      <View class={row}>
-                        <IconButton
-                          name={live() ? "stop2" : "play"}
-                          id={"service-" + (live() ? "stop" : "start") + "-" + testSuffix()}
-                          disabled={serviceBusy() || (!live() && running())}
-                          label={live() ? t("stop") : t("start")}
-                          onPress={() => act(live() ? "stop" : "start")}
-                        />
-                        <If when={live()}>
+                    <If when={!!p.provider.service}>
+                      <TableCell class="w-[110px] pl-2">
+                        <View class={row}>
                           <IconButton
-                            name="icon_refresh"
-                            label={t("restart")}
-                            disabled={serviceBusy()}
-                            onPress={() => act("restart")}
+                            name={live() ? "stop2" : "play"}
+                            id={"service-" + (live() ? "stop" : "start") + "-" + testSuffix()}
+                            disabled={busy() || (!live() && running())}
+                            label={live() ? t("stop") : t("start")}
+                            onPress={() => act(live() ? "stop" : "start")}
                           />
-                        </If>
-                      </View>
-                    </TableCell>
+                          <If when={live()}>
+                            <IconButton
+                              name="icon_refresh"
+                              label={t("restart")}
+                              disabled={busy()}
+                              onPress={() => act("restart")}
+                            />
+                          </If>
+                        </View>
+                      </TableCell>
+                    </If>
                     <TableCell class="w-[100px] items-center">
                       <IconButton
                         name="more1"
@@ -190,12 +204,12 @@ export default function NginxService(p: { onVersions: () => void }) {
             </Each>
           </TableBody>
         </Table>
-        <If when={!installations().length}>
+        <If when={!p.provider.installations().length}>
           <Empty
-            label={t(fetching() ? "loading" : "noVersion")}
+            label={t(p.provider.fetching() ? "loading" : "noInstallations", { module: p.provider.name })}
             action={
-              <If when={!fetching()}>
-                <Action label={t("browseVersions")} onPress={p.onVersions} />
+              <If when={!p.provider.fetching() && !!p.onVersions}>
+                <Action label={t("browseVersions")} onPress={() => p.onVersions?.()} />
               </If>
             }
           />
@@ -204,12 +218,14 @@ export default function NginxService(p: { onVersions: () => void }) {
       <If when={service()?.error}>
         <Text class="select-text px-3 py-2 text-sm text-destructive">{service()?.error}</Text>
       </If>
-      <View class="h-10 flex-row items-center gap-2 border-t border-border px-3">
-        <Badge label={t(service()?.state ?? "unknown")} ok={running()} />
-        <If when={service()?.pid}>
-          <Text class={faint}>PID {service()?.pid}</Text>
-        </If>
-      </View>
+      <If when={!!p.provider.service}>
+        <View class="h-10 flex-row items-center gap-2 border-t border-border px-3">
+          <Badge label={t(service()?.state ?? "unknown")} ok={running()} />
+          <If when={service()?.pid}>
+            <Text class={faint}>PID {service()?.pid}</Text>
+          </If>
+        </View>
+      </If>
       <Dialog
         open={!!detail()}
         onOpenChange={() => detail.set(null)}
@@ -219,7 +235,9 @@ export default function NginxService(p: { onVersions: () => void }) {
         class="rounded-lg border border-border bg-card p-5"
       >
         <View class="gap-3" style={{ width: Math.min(520, windowSize().width - 70) }}>
-          <Text class="text-base font-semibold text-foreground">Nginx {detail()?.version}</Text>
+          <Text class="text-base font-semibold text-foreground">
+            {p.provider.name} {detail()?.version}
+          </Text>
           <Each
             of={[
               ["binary", detail()?.bin],
@@ -227,9 +245,7 @@ export default function NginxService(p: { onVersions: () => void }) {
               ["source", detail()?.source],
               ["env", detail()?.inPath ? "PATH" : "—"],
               ["alias", detail()?.aliases?.join(", ") || "—"],
-              ["config", detail()?.configPath],
-              ["accessPath", detail()?.accessLog],
-              ["errorPath", detail()?.errorLog],
+              ...(detail() ? (p.provider.extraDetails?.(detail()!) ?? []) : []),
             ]}
           >
             {(v) => (
@@ -239,19 +255,22 @@ export default function NginxService(p: { onVersions: () => void }) {
               </View>
             )}
           </Each>
-          <View class="flex-row items-center gap-2">
-            <Field placeholder={t("note")} value={note()} onChange={(v) => note.set(v)} />
-            <Action
-              label={t("save")}
-              onPress={() => {
-                const bin = detail()?.bin
-                if (bin)
-                  void saveNote(bin, note())
-                    .then(() => detail.set(null))
-                    .catch(() => {})
-              }}
-            />
-          </View>
+          <If when={!!p.provider.notes}>
+            <View class="flex-row items-center gap-2">
+              <Field placeholder={t("note")} value={note()} onChange={(v) => note.set(v)} />
+              <Action
+                label={t("save")}
+                onPress={() => {
+                  const bin = detail()?.bin
+                  if (bin)
+                    void p.provider.notes
+                      ?.save(bin, note())
+                      .then(() => detail.set(null))
+                      .catch(() => {})
+                }}
+              />
+            </View>
+          </If>
           <View class="flex-row justify-end">
             <Action label={t("close")} onPress={() => detail.set(null)} />
           </View>
@@ -294,7 +313,8 @@ export default function NginxService(p: { onVersions: () => void }) {
               label={t("save")}
               onPress={() => {
                 if (directory().trim()) add()
-                void saveDirs(dirs())
+                void p.provider.directories
+                  ?.save(dirs())
                   .then(() => directories.set(false))
                   .catch(() => {})
               }}

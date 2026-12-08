@@ -1,9 +1,8 @@
-import { colorScheme, View } from "nsh"
+import { View } from "nsh"
 import { Dialog } from "nsh/base"
-import { request } from "../../bridge"
-import { t, locale } from "../../i18n"
-import TerminalPanel from "../../Terminal"
-import { Action, Header, IconButton } from "../../ui"
+import { t } from "../../lang/index"
+import TerminalPanel from "./index"
+import { Action, Header, IconButton } from "../UI/index"
 import type { TerminalSessions } from "./Sessions"
 
 export function SessionView(p: { sessions: TerminalSessions }) {
@@ -12,28 +11,17 @@ export function SessionView(p: { sessions: TerminalSessions }) {
     <Each of={active()} key={(session) => session.target.key}>
       {(item) => {
         const target = item().target
-        let id: number | undefined
+        const active = item()
         return (
           <TerminalPanel
-            action={target.action}
-            sessionKey={target.key}
-            title={target.title()}
-            theme={() => (colorScheme() === "dark" ? "dark" : "light")}
-            locale={locale}
-            invoke={request}
-            resumeOnly={item().resume}
-            confirmed={!item().resume && target.confirmed === true}
-            onOpened={(newId) => {
-              id = newId
-              p.sessions.opened(target, newId)
+            target={target}
+            resumeOnly={active.resume}
+            onOpened={(id) => p.sessions.opened(target, id)}
+            onEnd={(id) => p.sessions.ended(target.key, id)}
+            onExit={(id, code) => p.sessions.exited(target.key, id, code)}
+            onClose={() => {
+              if (p.sessions.current() === active) p.sessions.hide()
             }}
-            onEnd={() => {
-              if (id !== undefined) p.sessions.ended(id)
-            }}
-            onExit={(code) => {
-              if (id !== undefined) p.sessions.exited(id, code)
-            }}
-            onClose={() => p.sessions.hide()}
           />
         )
       }}
@@ -61,7 +49,7 @@ export function SessionChooser(p: { sessions: TerminalSessions }) {
             />
           }
         />
-        <Each of={p.sessions.known()} key={(item) => item.id}>
+        <Each of={p.sessions.known()} key={(item) => item.target.key}>
           {(item) => (
             <Action
               label={item().target.title()}

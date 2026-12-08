@@ -1,5 +1,6 @@
+import "./lang"
 import type { ModuleDefinition } from "../../core/AppModules"
-import { dirty } from "../../Files"
+import { dirty } from "./Files"
 import { notify } from "../../core/Notification"
 import {
   loadProfile,
@@ -13,30 +14,26 @@ import {
   toggleService,
 } from "../../store"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
-import { loadCatalog, type TerminalAction } from "../../Versions"
+import { loadCatalog, createVersionProvider } from "./VersionProvider"
+import type { PackageCommand } from "../../components/VersionManager/Provider"
 import NginxPage from "./Index"
+import { nginxPackageTerminal } from "./Terminal"
 
 export function createNginxModule(sessions: TerminalSessions): ModuleDefinition {
-  function openTerminal(action: TerminalAction) {
+  function openTerminal(action: PackageCommand) {
     if (action === "shell") {
       sessions.show(sessions.shell)
       return
     }
     const changesPackage = action === "install" || action === "uninstall"
     // The Versions page already obtained explicit confirmation for the initial operation.
-    sessions.show({
-      key: "flyenv-" + action,
-      action,
-      title: () => (action === "version" ? "brew --version" : "brew " + action + " nginx"),
-      confirmed: changesPackage,
-      observeWhileHidden: changesPackage,
-      onExit: (code) => {
-        notify("packageChanged", undefined, code !== 0, { code })
-        void loadCatalog()
-        void scan()
-      },
-    })
+    sessions.show(nginxPackageTerminal(action, changesPackage, code => {
+      notify("packageChanged", undefined, code !== 0, { code })
+      void loadCatalog()
+      void scan()
+    }))
   }
+  const versions = createVersionProvider(openTerminal)
   return {
     typeFlag: "nginx",
     moduleType: "webServer",
@@ -46,7 +43,7 @@ export function createNginxModule(sessions: TerminalSessions): ModuleDefinition 
     isService: true,
     isTray: true,
     capabilities: ["service", "versions", "config", "logs", "terminal"],
-    page: () => <NginxPage onTerminal={openTerminal} />,
+    page: () => <NginxPage versions={versions} />,
     service: {
       running,
       disabled: () => !selected() || serviceBusy() || !service(),

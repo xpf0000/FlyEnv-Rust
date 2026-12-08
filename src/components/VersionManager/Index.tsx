@@ -1,11 +1,9 @@
-import { cleanup, openUrl, platform, Scroll, signal, Text, View } from "nsh"
+import { effect, untracked, openUrl, Scroll, signal, Text, View } from "nsh"
 import { Progress, Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "nsh/base"
-import { nginx, watchDownload, type Download, type Version } from "./bridge"
-import { t } from "./i18n"
-import { fail, scan } from "./store"
+import { t } from "../../lang/index"
+import { fail } from "../../core/Notification"
 import {
   Action,
-  confirm,
   Empty,
   faint,
   Field,
@@ -15,28 +13,9 @@ import {
   IconButton,
   panel,
   Segments,
-} from "./ui"
+} from "../UI/index"
+import type { VersionManagerProvider } from "./Provider"
 
-export type TerminalAction = "shell" | "install" | "uninstall" | "version"
-const catalog = signal<Version[]>([])
-const transfer = signal<Download | null>(null)
-const loading = signal(false)
-const catalogError = signal("")
-let loaded = false
-export async function loadCatalog() {
-  if (loading()) return
-  loading.set(true)
-  catalogError.set("")
-  try {
-    catalog.set(await nginx<Version[]>("catalog"))
-    loaded = true
-  } catch (err) {
-    catalogError.set(err instanceof Error ? err.message : String(err))
-  } finally {
-    loading.set(false)
-  }
-}
-const active = () => ["downloading", "verifying", "installing"].includes(transfer()?.state ?? "")
 function bytes(n: number) {
   const units = ["B", "KiB", "MiB", "GiB"]
   let size = n,
@@ -47,103 +26,80 @@ function bytes(n: number) {
   }
   return size.toFixed(unit ? 1 : 0) + " " + units[unit]
 }
-export default function Versions(p: { onTerminal: (action: TerminalAction) => void }) {
-  const source = signal("static"),
-    search = signal(""),
-    mutating = signal(false)
-  if (!loaded) void loadCatalog()
-  const stopWatching = watchDownload((next) => {
-    const before = transfer()
-    transfer.set(next)
-    if (next.state === "installed" && before?.state !== "installed") {
-      void scan()
-      void loadCatalog()
-    }
+export default function VersionManager(p: { provider: VersionManagerProvider }) {
+  const source = signal(p.provider.static ? "static" : "brew")
+  const search = signal("")
+  const transfer = () => p.provider.static?.transfer()
+  effect(() => {
+    const data = p.provider.static
+    const brew = p.provider.brew
+    return untracked(() => {
+      if ((source() === "static" && !data) || (source() === "brew" && !brew))
+        source.set(data ? "static" : "brew")
+      return data?.enter()
+    })
   })
-  cleanup(stopWatching)
-  const download = async (v: Version) => {
-    if (mutating() || active()) return
-    mutating.set(true)
-    try {
-      transfer.set(await nginx<Download>("download", { version: v.version }))
-    } catch (err) {
-      fail(err)
-    } finally {
-      mutating.set(false)
-    }
-  }
-  const remove = async (v: Version) => {
-    if (mutating() || !(await confirm(t("uninstall"), t("confirmRemove", { version: v.version }))))
-      return
-    mutating.set(true)
-    try {
-      await nginx("uninstall", { version: v.version, confirmed: true })
-      await Promise.all([scan(), loadCatalog()])
-    } catch (err) {
-      fail(err)
-    } finally {
-      mutating.set(false)
-    }
-  }
-  const brew = async (action: "install" | "uninstall" | "version") => {
-    if (
-      action === "version" ||
-      (await confirm("Homebrew", t("confirmBrew", { command: "brew " + action + " nginx" })))
-    )
-      p.onTerminal(action)
-  }
-  const filtered = () => catalog().filter((v) => v.version.includes(search().trim()))
+  const filtered = () =>
+    (p.provider.static?.catalog() ?? []).filter((v) => v.version.includes(search().trim()))
   return (
     <View class={panel}>
       <Header
         right={
-          <IconButton
-            id="catalog-refresh"
-            name="icon_refresh"
-            label={t("refresh")}
-            disabled={loading()}
-            onPress={() => void loadCatalog()}
-          />
+          <If when={!!p.provider.static}>
+            <IconButton
+              id="catalog-refresh"
+              name="icon_refresh"
+              label={t("refresh")}
+              disabled={p.provider.static?.loading() ?? true}
+              onPress={() => void p.provider.static?.refresh()}
+            />
+          </If>
         }
       >
         <Segments
           value={source()}
           onChange={(v) => source.set(v)}
-          items={
-            platform.os === "windows"
-              ? [{ value: "static", title: "Static" }]
-              : [
-                  { value: "static", title: "Static" },
-                  { value: "brew", title: "Homebrew" },
-                ]
-          }
+          items={[
+            ...(p.provider.static ? [{ value: "static", title: "Static" }] : []),
+            ...(p.provider.brew ? [{ value: "brew", title: "Homebrew" }] : []),
+          ]}
         />
-        <IconButton
-          name="http"
-          label="nginx.org"
-          onPress={() => {
-            void openUrl("https://nginx.org/en/download.html").catch(fail)
-          }}
-        />
+        <If when={p.provider.homepage}>
+          <IconButton
+            name="http"
+            label={p.provider.homepage!.label}
+            onPress={() => {
+              void openUrl(p.provider.homepage!.url).catch(fail)
+            }}
+          />
+        </If>
       </Header>
       <If
         when={source() === "static"}
         else={
           <View class="gap-4 p-4">
-            <Text class={font}>Homebrew · nginx</Text>
+            <Text class={font}>Homebrew · {p.provider.brew?.formula}</Text>
             <View class="flex-row flex-wrap gap-2">
               <Action
                 id="brew-version"
                 label={t("brewVersion")}
-                onPress={() => void brew("version")}
+                onPress={() => p.provider.brew?.run("version")}
               />
-              <Action id="brew-install" label={t("install")} onPress={() => void brew("install")} />
+              <Action
+                id="brew-install"
+                label={t("install")}
+                onPress={() => p.provider.brew?.run("install")}
+              />
               <Action
                 id="brew-uninstall"
                 label={t("uninstall")}
-                onPress={() => void brew("uninstall")}
+                onPress={() => p.provider.brew?.run("uninstall")}
               />
-              <Action id="brew-shell" label={t("terminal")} onPress={() => p.onTerminal("shell")} />
+              <Action
+                id="brew-shell"
+                label={t("terminal")}
+                onPress={() => p.provider.brew?.run("shell")}
+              />
             </View>
           </View>
         }
@@ -193,8 +149,12 @@ export default function Versions(p: { onTerminal: (action: TerminalAction) => vo
                       <Action
                         id={"package-" + v().version}
                         label={t(v().installed ? "uninstall" : "download")}
-                        disabled={mutating() || active()}
-                        onPress={() => void (v().installed ? remove(v()) : download(v()))}
+                        disabled={!!p.provider.static?.busy() || !!p.provider.static?.active()}
+                        onPress={() =>
+                          void (v().installed
+                            ? p.provider.static?.uninstall(v())
+                            : p.provider.static?.download(v()))
+                        }
                       />
                     </TableCell>
                   </TableRow>
@@ -202,14 +162,16 @@ export default function Versions(p: { onTerminal: (action: TerminalAction) => vo
               </Each>
             </TableBody>
           </Table>
-          <If when={!!catalogError()}>
+          <If when={!!p.provider.static?.error()}>
             <View class="items-start gap-2 p-4">
-              <Text class="select-text text-sm text-destructive">{catalogError()}</Text>
-              <Action label={t("retry")} onPress={() => void loadCatalog()} />
+              <Text class="select-text text-sm text-destructive">{p.provider.static?.error()}</Text>
+              <Action label={t("retry")} onPress={() => void p.provider.static?.refresh()} />
             </View>
           </If>
-          <If when={!filtered().length && !catalogError()}>
-            <Empty label={t(loading() ? "loading" : search() ? "noResults" : "empty")} />
+          <If when={!filtered().length && !p.provider.static?.error()}>
+            <Empty
+              label={t(p.provider.static?.loading() ? "loading" : search() ? "noResults" : "empty")}
+            />
           </If>
         </Scroll>
         <If when={transfer() && transfer()?.state !== "idle"}>
@@ -236,22 +198,17 @@ export default function Versions(p: { onTerminal: (action: TerminalAction) => vo
                 <Text class="select-text text-xs text-destructive">{transfer()?.error}</Text>
               </If>
             </View>
-            <If when={active()}>
-              <Action
-                label={t("cancel")}
-                onPress={() =>
-                  void nginx<Download>("cancel")
-                    .then((v) => transfer.set(v))
-                    .catch(fail)
-                }
-              />
+            <If when={p.provider.static?.active()}>
+              <Action label={t("cancel")} onPress={() => void p.provider.static?.cancel()} />
             </If>
             <If when={["error", "cancelled"].includes(transfer()?.state ?? "")}>
               <Action
                 label={t("retry")}
                 onPress={() => {
-                  const v = catalog().find((v) => v.version === transfer()?.version)
-                  if (v) void download(v)
+                  const v = p.provider.static
+                    ?.catalog()
+                    .find((v) => v.version === transfer()?.version)
+                  if (v) void p.provider.static?.download(v)
                 }}
               />
             </If>

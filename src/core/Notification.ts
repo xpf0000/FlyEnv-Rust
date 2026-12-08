@@ -1,5 +1,5 @@
 import { signal } from "nsh"
-import { t } from "../i18n"
+import { t } from "../lang/index"
 
 export interface Notice {
   key?: string

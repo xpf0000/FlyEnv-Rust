@@ -1,7 +1,7 @@
 import { mount, setColorScheme, signal, Text, token, View } from "nsh"
 import { Window } from "nsh/desktop"
-import { Action, ChoiceField, Segments, Toggle } from "../../src/ui"
-import { locale, localeOptions, t, type Locale } from "../../src/i18n"
+import { Action, ChoiceField, Segments, Toggle } from "../../src/components/UI/index"
+import { locale, localeOptions, t, type Locale } from "../../src/lang/index"
 function Probe() {
   const tab = signal("service"),
     enabled = signal(false)

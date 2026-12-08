@@ -1,8 +1,8 @@
 import { Scroll, Text, View, windowSize } from "nsh"
 import { Dialog, Toast } from "nsh/base"
-import { t } from "../../i18n"
+import { t } from "../../lang/index"
 import { message, notice, notices } from "../../core/Notification"
-import { Empty, faint, font, Header, IconButton } from "../../ui"
+import { Empty, faint, font, Header, IconButton } from "../../components/UI/index"
 
 export function Activity(p: { open: boolean; close: () => void }) {
   return (

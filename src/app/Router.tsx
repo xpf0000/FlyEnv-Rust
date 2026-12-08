@@ -1,7 +1,7 @@
 import { View } from "nsh"
 import type { AppModules, ModuleDefinition } from "../core/AppModules"
-import { locale, t } from "../i18n"
-import { Empty, Header, panel } from "../ui"
+import { locale, t } from "../lang/index"
+import { Empty, Header, panel } from "../components/UI/index"
 
 export default function Router(p: { modules: AppModules }) {
   const route = (): ModuleDefinition[] => {

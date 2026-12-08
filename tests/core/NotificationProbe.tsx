@@ -4,7 +4,7 @@ import { Window } from "nsh/desktop"
 import { BackendError } from "../../src/bridge"
 import { fail as domainFailure } from "../../src/store"
 import { fail, message, notice, notices, notify } from "../../src/core/Notification"
-import { locale } from "../../src/i18n"
+import { locale } from "../../src/lang/index"
 
 function summary() {
   const history = notices()

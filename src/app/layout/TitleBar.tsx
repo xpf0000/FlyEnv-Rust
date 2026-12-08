@@ -1,7 +1,7 @@
 import { View, windowSize } from "nsh"
 import type { ModuleDefinition } from "../../core/AppModules"
-import { t } from "../../i18n"
-import { IconButton } from "../../ui"
+import { t } from "../../lang/index"
+import { IconButton } from "../../components/UI/index"
 
 export default function TitleBar(p: {
   folded: boolean
@@ -21,7 +21,7 @@ export default function TitleBar(p: {
       <IconButton name="log" label={t("lastAction")} onPress={() => p.activity()} />
       <IconButton
         name="switch"
-        label={t("group")}
+        label={t("nginx.group")}
         disabled={p.service?.disabled() ?? true}
         onPress={() => p.service?.toggle()}
       />

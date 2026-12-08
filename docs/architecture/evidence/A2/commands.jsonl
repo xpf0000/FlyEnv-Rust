@@ -1,0 +1,9 @@
+{"command": ["nsh", "test", "tests/architecture/Document.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T15:47:28.334147+00:00", "log": "document.log"}
+{"command": ["python3", "scripts/verify-workflow.py", "--screenshots-dir", "docs/architecture/evidence/A2/screens"], "code": 1, "at": "2026-12-08T15:48:03.278389+00:00", "log": "workflow.log"}
+{"command": ["nsh", "test", "tests/core/Localization.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T15:48:06.237466+00:00", "log": "localization.log"}
+{"command": ["nsh", "test", "tests/ui/EditorCommands.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T15:48:11.454430+00:00", "log": "editor.log"}
+{"command": ["nsh", "test", "tests/ui/Appearance.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T15:48:15.020497+00:00", "log": "appearance.log"}
+{"command": ["python3", "scripts/verify-workflow.py", "--screenshots-dir", "docs/architecture/evidence/A2/screens"], "code": 0, "at": "2026-12-08T15:49:10.022966+00:00", "log": "workflow-final.log"}
+{"command": ["nsh", "check"], "code": 0, "at": "2026-12-08T15:49:10.864047+00:00", "log": "check.log"}
+{"command": ["../FlyEnv/node_modules/.bin/tsc", "-p", "tsconfig.json"], "code": 0, "at": "2026-12-08T15:50:17.344909+00:00", "log": "types.log"}
+{"command": ["python3", "scripts/verify-workflow.py", "--screenshots-dir", "docs/architecture/evidence/A2/screens"], "code": 0, "at": "2026-12-08T15:50:36.123417+00:00", "log": "final-layout.log"}

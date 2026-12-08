@@ -1,0 +1,126 @@
+import { Text, View } from "nsh"
+import { Checkbox, Input, Select, Switch, Tab, Tabs } from "nsh/base"
+import { faint, font, row } from "./styles"
+
+export function Toggle(p: {
+  checked: boolean
+  disabled?: boolean
+  label: string
+  onChange: () => void
+  id?: string
+}) {
+  return (
+    <Switch
+      testID={p.id}
+      accessibilityLabel={p.label}
+      checked={p.checked}
+      disabled={p.disabled}
+      onChange={p.onChange}
+      class="justify-center disabled:opacity-50"
+      trackClass="h-5 w-10 p-0.5 rounded-full bg-track transition-colors checked:bg-success"
+      thumbClass="size-4 rounded-full bg-knob transition-transform checked:translate-x-5"
+    />
+  )
+}
+export function Check(p: { checked: boolean; label: string; onChange: (v: boolean) => void }) {
+  return (
+    <Checkbox
+      checked={p.checked}
+      accessibilityLabel={p.label}
+      onChange={({ checked }) => p.onChange(checked === true)}
+      class={row}
+      indicatorClass="size-4 rounded border border-input items-center justify-center checked:bg-primary checked:border-primary"
+      indicator={<Text class="text-xs text-primary-foreground">{p.checked ? "✓" : ""}</Text>}
+    >
+      <Text class={font}>{p.label}</Text>
+    </Checkbox>
+  )
+}
+export interface Choice {
+  value: string
+  title: string
+}
+export function Segments(p: {
+  items: Choice[]
+  value: string
+  onChange: (v: string) => void
+  id?: string
+}) {
+  return (
+    <Tabs
+      testID={p.id}
+      class="self-start flex-row flex-wrap gap-0.5 rounded-lg border border-border bg-muted p-1"
+    >
+      <Each of={p.items} key={(item) => item.value}>
+        {(item) => (
+          <Tab
+            testID={"tab-" + item().value}
+            accessibilityLabel={item().title}
+            selected={p.value === item().value}
+            onPress={() => p.onChange(item().value)}
+            class={
+              "h-7 justify-center rounded-lg px-3 active:opacity-75 focus-visible:ring-2 focus-visible:ring-ring " +
+              (p.value === item().value ? "bg-primary hover:bg-primary" : "hover:bg-accent")
+            }
+          >
+            <Text
+              class={
+                p.value === item().value
+                  ? "text-xs text-primary-foreground"
+                  : "text-xs text-muted-foreground"
+              }
+            >
+              {item().title}
+            </Text>
+          </Tab>
+        )}
+      </Each>
+    </Tabs>
+  )
+}
+export function ChoiceField(p: {
+  items: Choice[]
+  value: string
+  label: string
+  onChange: (v: string) => void
+  id?: string
+}) {
+  return (
+    <Select
+      testID={p.id}
+      value={p.value}
+      items={p.items}
+      accessibilityLabel={p.label}
+      onChange={({ value }) => {
+        if (value) p.onChange(value)
+      }}
+      popupClass="rounded-md border border-border bg-popover p-1 text-popover-foreground"
+      itemClass="rounded px-3 py-2 text-sm text-foreground focus:bg-accent"
+      trigger={
+        <View class="h-8 w-48 flex-row items-center justify-between rounded-md border border-input bg-card px-3 hover:bg-accent">
+          <Text class={font}>{p.items.find((i) => i.value === p.value)?.title ?? p.value}</Text>
+          <Text class={faint}>⌄</Text>
+        </View>
+      }
+    />
+  )
+}
+export function Field(p: {
+  value: string
+  onChange: (v: string) => void
+  placeholder: string
+  id?: string
+  onSubmit?: () => void
+}) {
+  return (
+    <Input
+      testID={p.id}
+      accessibilityLabel={p.placeholder}
+      placeholder={p.placeholder}
+      value={p.value}
+      onChange={({ value }) => p.onChange(value)}
+      onSubmit={p.onSubmit}
+      class="h-8 min-w-20 flex-1 rounded-md border border-input bg-card px-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary"
+    />
+  )
+}

@@ -1,0 +1,134 @@
+import { signal } from "nsh"
+import { t } from "../../lang/index"
+import type { TerminalRequest, TerminalSize } from "./Provider"
+
+/** A view's connection to a PTY. Detaching releases the poll timer and keeps the process alive. */
+export class TerminalSession {
+  readonly ready = signal(false)
+  readonly error = signal("")
+  readonly exitCode = signal<number | null>(null)
+  readonly truncated = signal(false)
+  private id?: number
+  private after = 0
+  private detached = false
+  private closing = false
+  private epoch = 0
+  private timer?: ReturnType<typeof setTimeout>
+  private size: TerminalSize = { cols: 80, rows: 24 }
+  private input = Promise.resolve()
+
+  constructor(
+    private readonly target: TerminalRequest,
+    private readonly events: {
+      opened?: (id: number) => void
+      exited?: (id: number, code: number) => void
+      ended?: (id: number) => void
+      focus: () => void
+      reset: () => void
+      output: (data: string) => void
+    },
+  ) {}
+
+  async attach(resumeOnly: boolean) {
+    try {
+      const { id } = await this.target.open({ ...this.size, resumeOnly })
+      this.id = id
+      // Register accepted commands even when their initiating view has already hidden.
+      this.events.opened?.(id)
+      if (this.detached) return
+      this.ready.set(true)
+      this.resize(this.size)
+      this.events.focus()
+      await this.poll(id, this.epoch)
+    } catch (error) {
+      this.fail(error)
+    }
+  }
+
+  write(data: string) {
+    this.send((id) => this.target.channel.write(id, data))
+  }
+
+  resize({ cols, rows }: TerminalSize) {
+    const size = { cols: Math.min(1000, Math.max(1, cols)), rows: Math.min(500, Math.max(1, rows)) }
+    this.size = size
+    this.send((id) => this.target.channel.resize(id, size))
+  }
+
+  private send(operation: (id: number) => Promise<unknown>) {
+    const id = this.id
+    if (id === undefined || this.detached || this.closing || this.exitCode() !== null) return
+    // Bridge requests execute on workers. Preserve the order of keyboard input and resizes.
+    this.input = this.input
+      .then(async () => {
+        if (!this.closing) await operation(id)
+      })
+      .catch((error) => this.fail(error))
+  }
+
+  private async poll(id: number, epoch: number) {
+    try {
+      const batch = await this.target.channel.read(id, this.after)
+      if (epoch !== this.epoch) return
+      if (batch.truncated) {
+        this.events.reset()
+        this.truncated.set(true)
+      }
+      if (batch.data) this.events.output(batch.data)
+      this.after = batch.next
+      if (batch.error) this.error.set(batch.error)
+      this.recordExit(id, batch.code)
+      if (!batch.finished && epoch === this.epoch) {
+        this.timer = setTimeout(
+          () => {
+            void this.poll(id, epoch)
+          },
+          batch.more ? 0 : 45,
+        )
+      }
+    } catch (error) {
+      if (epoch === this.epoch) this.fail(error)
+    }
+  }
+
+  async end() {
+    const id = this.id
+    if (id === undefined || this.closing || this.detached) return
+    this.closing = true
+    this.cancelPoll()
+    try {
+      const batch = await this.target.channel.close(id)
+      this.recordExit(id, batch.code)
+      this.events.ended?.(id)
+    } catch (error) {
+      this.closing = false
+      this.fail(error)
+      if (!this.detached) void this.poll(id, this.epoch)
+    }
+  }
+
+  detach() {
+    this.detached = true
+    this.cancelPoll()
+  }
+
+  private recordExit(id: number, code: number | null) {
+    if (code === null || this.exitCode() !== null) return
+    this.exitCode.set(code)
+    this.events.exited?.(id, code)
+  }
+
+  private cancelPoll() {
+    this.epoch++
+    if (this.timer !== undefined) clearTimeout(this.timer)
+  }
+
+  private fail(reason: unknown) {
+    if (this.detached) return
+    const raw = reason instanceof Error ? reason.message : String(reason)
+    const message = t(raw)
+    this.error.set(
+      raw.startsWith("terminal.") && message === raw ? t("error") + " · " + raw : message,
+    )
+  }
+}

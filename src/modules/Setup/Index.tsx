@@ -1,10 +1,11 @@
 import { Image, Scroll, Text, View } from "nsh"
 import { Button } from "nsh/base"
-import { t, locale, localeOptions } from "../../i18n"
-import { images } from "../../icons"
+import { t, locale, localeOptions } from "../../lang/index"
+import { images } from "../../components/UI/icons"
 import { fail } from "../../core/Notification"
-import { accents, saveSettings, settings, type Preferences } from "../../preferences"
-import { ChoiceField, font, Header, panel, Tip } from "../../ui"
+import { saveSettings, settings, type Preferences } from "../../preferences"
+import { accents } from "../../theme/index"
+import { ChoiceField, font, Header, panel, Tip } from "../../components/UI/index"
 
 export default function Settings() {
   const update = (changes: Partial<Preferences>) =>
