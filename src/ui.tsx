@@ -142,7 +142,10 @@ export function Segments(p: {
             accessibilityLabel={item().title}
             selected={p.value === item().value}
             onPress={() => p.onChange(item().value)}
-            class="h-7 justify-center rounded-lg px-3 hover:bg-accent active:opacity-75 selected:bg-primary focus-visible:ring-2 focus-visible:ring-ring"
+            class={
+              "h-7 justify-center rounded-lg px-3 active:opacity-75 focus-visible:ring-2 focus-visible:ring-ring " +
+              (p.value === item().value ? "bg-primary hover:bg-primary" : "hover:bg-accent")
+            }
           >
             <Text
               class={
@@ -207,7 +210,7 @@ export function Field(p: {
 }
 export function Header(p: { label?: string; children?: JSX.Element; right?: JSX.Element }) {
   return (
-    <View class="min-h-12 flex-row items-center justify-between gap-2 border-b border-border px-3 py-2">
+    <View class="min-h-[58px] flex-row items-center justify-between gap-2 border-b border-border px-3 py-2">
       <View class={row + " min-w-0 flex-1"}>
         <If when={p.label}>
           <Text class={font + " font-medium"}>{p.label}</Text>

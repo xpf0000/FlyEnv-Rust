@@ -29,7 +29,10 @@ import type { Installation } from "./bridge"
 
 export default function NginxService(p: { onVersions: () => void }) {
   const detail = signal<Installation | null>(null)
-  const wide = () => windowSize().width >= 850
+  const wide = () => {
+    const width = windowSize().width
+    return width >= 1150 || (width < 960 && width >= 880)
+  }
   const directories = signal(false),
     dirs = signal<string[]>([]),
     directory = signal(""),
@@ -63,7 +66,7 @@ export default function NginxService(p: { onVersions: () => void }) {
         }
       >
         <IconButton
-          name="dirpath"
+          name="folder"
           id="service-directories"
           label={t("customDirs")}
           onPress={editDirs}
@@ -72,35 +75,36 @@ export default function NginxService(p: { onVersions: () => void }) {
       <Scroll class="flex-1">
         <Table accessibilityLabel={t("installedDir")}>
           <TableHeader>
-            <TableRow class="h-14 items-center border-b border-border">
-              <TableHead class="w-28 pl-6">
-                <Text class={faint}>{t("version")}</Text>
+            <TableRow class="h-[58px] items-center border-b border-border">
+              <TableHead class="w-[140px] pl-9">
+                <Text class="text-sm text-muted-foreground">{t("version")}</Text>
               </TableHead>
-              <TableHead class="flex-1 px-2">
-                <Text class={faint}>{t("path")}</Text>
+              <TableHead class="flex-1 px-3">
+                <Text class="text-sm text-muted-foreground">{t("path")}</Text>
               </TableHead>
               <If when={wide()}>
-                <TableHead class="w-28">
-                  <Text class={faint}>{t("note")}</Text>
+                <TableHead class="w-[140px] px-3">
+                  <Text class="text-sm text-muted-foreground">{t("note")}</Text>
                 </TableHead>
-                <TableHead class="w-16">
-                  <Text class={faint}>{t("env")}</Text>
+                <TableHead class="w-[100px] items-center">
+                  <Text class="text-sm text-muted-foreground">{t("env")}</Text>
                 </TableHead>
-                <TableHead class="w-16">
-                  <Text class={faint}>{t("alias")}</Text>
+                <TableHead class="w-[120px] px-3">
+                  <Text class="text-sm text-muted-foreground">{t("alias")}</Text>
                 </TableHead>
               </If>
-              <TableHead class="w-24">
-                <Text class={faint}>{t("service")}</Text>
+              <TableHead class="w-[110px] pl-3">
+                <Text class="text-sm text-muted-foreground">{t("service")}</Text>
               </TableHead>
-              <TableHead class="w-16">
-                <Text class={faint}>{t("action")}</Text>
+              <TableHead class="w-[100px] items-center">
+                <Text class="text-sm text-muted-foreground">{t("action")}</Text>
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <Each of={installations()} key={(v) => v.bin}>
               {(item) => {
+                const versionClass = () => selected() === item().bin ? "text-sm text-primary" : font
                 const live = () => running() && service()?.bin === item().bin
                 const testSuffix = () =>
                   item().source === "PoC" ? "poc-" + item().version : encodeURIComponent(item().bin)
@@ -110,8 +114,8 @@ export default function NginxService(p: { onVersions: () => void }) {
                   void serviceAction(action, item().bin)
                 }
                 return (
-                  <TableRow class="min-h-14 items-center border-b border-border hover:bg-accent">
-                    <TableCell class="w-28 pl-6">
+                  <TableRow class="min-h-[59px] items-center border-b border-border hover:bg-accent">
+                    <TableCell class="w-[140px] pl-9">
                       <Button
                         testID={"select-" + testSuffix()}
                         onPress={pick}
@@ -119,29 +123,25 @@ export default function NginxService(p: { onVersions: () => void }) {
                         class="h-10 justify-center"
                       >
                         <Text
-                          class={
-                            selected() === item().bin
-                              ? "text-sm text-primary"
-                              : "text-sm text-foreground"
-                          }
+                          class={versionClass()}
                         >
                           {item().version}
                         </Text>
                       </Button>
                     </TableCell>
-                    <TableCell class="flex-1 min-w-0 px-2">
+                    <TableCell class="flex-1 min-w-0 px-3">
                       <Button
                         onPress={() => openDetail(item())}
                         tooltip={<Tip text={item().bin} />}
                         class="h-10 justify-center"
                       >
-                        <Text class={font} style={{ numberOfLines: 1 }}>
+                        <Text class={versionClass()} style={{ numberOfLines: 1 }}>
                           {item().installDir}
                         </Text>
                       </Button>
                     </TableCell>
                     <If when={wide()}>
-                      <TableCell class="w-28 pr-2">
+                      <TableCell class="w-[140px] px-3">
                         <Button
                           onPress={() => openDetail(item())}
                           accessibilityLabel={t("editNote")}
@@ -152,16 +152,16 @@ export default function NginxService(p: { onVersions: () => void }) {
                           </Text>
                         </Button>
                       </TableCell>
-                      <TableCell class="w-16">
+                      <TableCell class="w-[100px] items-center">
                         <Text class="text-sm text-success">{item().inPath ? "✓" : ""}</Text>
                       </TableCell>
-                      <TableCell class="w-16">
+                      <TableCell class="w-[120px] px-3">
                         <Text class={faint} style={{ numberOfLines: 1 }}>
                           {item().aliases?.join(", ")}
                         </Text>
                       </TableCell>
                     </If>
-                    <TableCell class="w-24">
+                    <TableCell class="w-[110px] pl-2">
                       <View class={row}>
                         <IconButton
                           name={live() ? "stop2" : "play"}
@@ -180,9 +180,9 @@ export default function NginxService(p: { onVersions: () => void }) {
                         </If>
                       </View>
                     </TableCell>
-                    <TableCell class="w-16">
+                    <TableCell class="w-[100px] items-center">
                       <IconButton
-                        name="config"
+                        name="more1"
                         label={t("details")}
                         onPress={() => openDetail(item())}
                       />
