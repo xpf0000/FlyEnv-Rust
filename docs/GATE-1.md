@@ -8,7 +8,7 @@
 
 ## 源码和实测
 
-- Native Shell 0.8.1 的窗口由 `App.tsx` 创建；隐藏标题栏顶部保留 18 pt 原生 `desktop.windowDrag` 区域。标签和按钮位于拖动区之外。
+- Native Shell 0.8.1 的窗口由 `App.tsx` 创建；隐藏标题栏顶部保留 18 pt 原生 `desktop.windowDrag` 区域。标签和按钮位于拖动区之外。使用同样 18 pt 拖动区的独立 AppKit 窗口实测，系统鼠标拖动将窗口从 (660, 156) 移到 (680, 164)，宽高保持 600 × 400 pt。[拖动实测记录](evidence/ui-titlebar-appkit.txt)
 - `src/navigation.ts` 静态映射原项目 71 个内置模块、17 个分类。实际窗口以 `platform.os` 过滤，仅渲染当前滚动范围内的导航项。其他模块的入口可打开并显示具体的未迁移模块名。导航按钮、表格及文件操作使用原生文本、按钮、列表、菜单、确认框、开关和可选择文本。
 - `src/NginxService.tsx` 以真实扫描结果绘制版本、路径、备注、环境变量、别名、服务、操作列。窗口变窄时，辅助列转入详情。环境/别名反映已有发现结果，本 PoC 不提供修改用户 shell 配置的入口。
 - 检查原版同机实际窗口，参考 [Nginx 服务页](screenshots/flyenv-nginx-service.png) 与 [错误日志页](screenshots/flyenv-nginx-error-log.png)。其窗口保留真实用户的模块筛选与插件；PoC 展示自己的内置实例和受管理状态，因此列表内容、当前版本、终端按钮会有差别。
