@@ -1,0 +1,6 @@
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ bundled App.tsx (15614 B in 112.6 ms)
+✓ Controls.test.tsx › FlyEnv controls preserve their value while language and theme change (130ms)
+✓ 1 test: 1 passed, 0 failed (137ms)

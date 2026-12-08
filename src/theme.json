@@ -1,6 +1,8 @@
 {
   "cssVars": {
-    "theme": { "radius": "6px" },
+    "theme": {
+      "radius": "6px"
+    },
     "light": {
       "background": "#f4f8fd",
       "card": "#ffffff",
@@ -26,7 +28,8 @@
       "track": "#c4cfdd",
       "knob": "#ffffff",
       "primary-hover": "#0f65ca",
-      "overlay": "#52677966"
+      "overlay": "#52677966",
+      "editor": "#ffffff"
     },
     "dark": {
       "background": "#1d2033",
@@ -53,7 +56,8 @@
       "track": "#525668",
       "knob": "#ffffff",
       "primary-hover": "#66b1ff",
-      "overlay": "#12132099"
+      "overlay": "#12132099",
+      "editor": "#1e1e1e"
     }
   }
 }

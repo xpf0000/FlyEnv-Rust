@@ -8,6 +8,7 @@ import {
   Check,
   confirm,
   Empty,
+  editorLook,
   faint,
   Field,
   font,
@@ -137,8 +138,12 @@ function CommonFields() {
     if (!remove && (!val || /[;{}#\r\n]/.test(val))) return
     if (hit) {
       const previous = lines[hit.index]
-      if (remove) lines.splice(hit.index, 1)
-      else
+      if (remove) {
+        const trailingComment = previous.slice(previous.indexOf(";") + 1).trimStart()
+        if (trailingComment.startsWith("#"))
+          lines[hit.index] = (previous.match(/^\s*/)?.[0] || "") + trailingComment
+        else lines.splice(hit.index, 1)
+      } else
         lines[hit.index] = previous.replace(/^(\s*\w+\s+)[^;]+(;.*)$/, (all, a, b) => a + val + b)
     } else if (!remove) lines.splice(http + 1, 0, "    " + key + " " + val + ";")
     draft.set(lines.join("\n"))
@@ -260,7 +265,7 @@ export function Configuration() {
           <Editor
             testID="nginx-config-editor"
             ref={editor}
-            class="flex-1 min-h-0 bg-card"
+            {...editorLook}
             value={draft()}
             onChange={({ value }) => draft.set(value)}
             readOnly={loading()}
@@ -400,7 +405,7 @@ export function Logs(p: { kind: "access" | "error" }) {
             softWrap
             search={{ query: query() }}
             accessibilityLabel={t(p.kind === "access" ? "accessPath" : "errorPath")}
-            class="flex-1 bg-card"
+            {...editorLook}
           />
         </If>
       </View>

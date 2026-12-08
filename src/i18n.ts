@@ -2,7 +2,10 @@ import { signal } from "nsh"
 
 export type Locale = "en" | "zh-CN"
 export const locale = signal<Locale>("en")
-export const localeOptions=[{value:"en",title:"English"},{value:"zh-CN",title:"简体中文"}]
+export const localeOptions = [
+  { value: "en", title: "English" },
+  { value: "zh-CN", title: "简体中文" },
+]
 // Keep product names and raw process output in their original form.
 const messages: Record<string, readonly [string, string]> = {
   operationFailed: ["Operation failed", "操作失败"],
@@ -31,6 +34,18 @@ const messages: Record<string, readonly [string, string]> = {
   directory: ["Directory path", "目录路径"],
   editNote: ["Edit remark", "编辑备注"],
   newTerminal: ["New shell", "新建 Shell"],
+  "terminal.session_missing": ["Session has ended.", "会话已结束。"],
+  "terminal.invalid_directory": ["Working directory is unavailable.", "工作目录不可用。"],
+  "terminal.input_too_large": ["Paste up to 1 MiB at a time.", "每次最多粘贴 1 MiB。"],
+  "terminal.session_limit": ["End a session before opening another.", "请先结束一个会话。"],
+  "terminal.confirmation_required": [
+    "Confirm this Homebrew operation first.",
+    "请先确认此 Homebrew 操作。",
+  ],
+  "terminal.brew_unsupported": [
+    "Homebrew is unavailable on this platform.",
+    "当前平台不支持 Homebrew。",
+  ],
   terminalHide: ["Hide", "隐藏"],
   terminalEnd: ["End session", "结束会话"],
   terminalExit: ["Exited ({code})", "已退出（{code}）"],

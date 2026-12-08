@@ -1,0 +1,15 @@
+import { open, test, expect } from "nsh/test"
+test("FlyEnv controls preserve their value while language and theme change", async () => {
+  const app = await open("./AppearanceProbe.tsx", { width: 1200, height: 800, platform: "macos" })
+  await app.waitFor("text:Service / Stopped")
+  await app.press("id:service-toggle")
+  await app.waitFor("text:Service / Running")
+  await app.press("id:tab-config")
+  await app.waitFor("text:Configuration / Running")
+  await app.press("id:language")
+  await app.press("text:简体中文")
+  await app.waitFor("text:配置文件 / 运行中")
+  await app.waitFor("text:3 处匹配")
+  await app.press("id:dark")
+  expect(app.texts()).toContain("#1d2033ff")
+})

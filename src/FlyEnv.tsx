@@ -284,7 +284,12 @@ export default function FlyEnv() {
           )}
         </List>
         <View class="border-t border-border pb-2" style={{ paddingHorizontal: folded() ? 0 : 12 }}>
-          {menuButton(() => ({ id: "settings", en: t("settings"), zh: t("settings"), icon: "setup" }))}
+          {menuButton(() => ({
+            id: "settings",
+            en: t("settings"),
+            zh: t("settings"),
+            icon: "setup",
+          }))}
         </View>
       </View>
       <View
@@ -467,7 +472,7 @@ export default function FlyEnv() {
               {(n) => (
                 <View class="gap-1 border-b border-border py-2">
                   <Text class={faint}>{n().time}</Text>
-                  <Text class={"select-text " + n().bad ? "text-sm text-destructive" : font}>
+                  <Text class={"select-text " + (n().bad ? "text-sm text-destructive" : font)}>
                     {message(n())}
                   </Text>
                 </View>
@@ -479,6 +484,11 @@ export default function FlyEnv() {
           </Scroll>
         </View>
       </Dialog>
+      <View
+        testID="window-drag-region"
+        desktop={{ windowDrag: true }}
+        class="absolute top-0 left-0 right-0 h-[18px]"
+      />
     </View>
   )
 }
