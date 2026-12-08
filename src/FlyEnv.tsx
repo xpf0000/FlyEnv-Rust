@@ -167,6 +167,43 @@ export default function FlyEnv() {
   const chooseSession = signal(false),
     resumeOnly = signal(false)
   let alive = true
+  const packages = new Map<TerminalAction, { id: number; reading: boolean; done: boolean }>()
+  const packageFinished = (action: TerminalAction, id: number, code: number) => {
+    const session = packages.get(action)
+    if (!session || session.id !== id || session.done || !alive) return
+    session.done = true
+    notify("packageChanged", undefined, code !== 0, { code })
+    void loadCatalog()
+    void scan()
+  }
+  const checkHiddenPackages = () => {
+    for (const [action, session] of packages) {
+      if (action === terminal() || session.done || session.reading) continue
+      session.reading = true
+      // A cursor past the last frame reads only the exit status, preserving all PTY output.
+      void request<{ code: number | null }>("terminal.read", {
+        id: session.id,
+        after: Number.MAX_SAFE_INTEGER,
+      })
+        .then(({ code }) => {
+          if (code !== null) packageFinished(action, session.id, code)
+        })
+        .catch((err) => {
+          if (
+            alive &&
+            err instanceof Error &&
+            err.message === "terminal.session_missing" &&
+            packages.get(action) === session
+          ) {
+            packages.delete(action)
+            knownSessions.update((items) => items.filter((item) => item !== action))
+          }
+        })
+        .finally(() => {
+          session.reading = false
+        })
+    }
+  }
   const showTerminal = (action: TerminalAction, resume = false) => {
     chooseSession.set(false)
     resumeOnly.set(resume)
@@ -188,7 +225,10 @@ export default function FlyEnv() {
     .catch(fail)
   void refreshStatus()
   void loadProfile()
-  const clock = setInterval(() => void refreshStatus(), 1500)
+  const clock = setInterval(() => {
+    void refreshStatus()
+    checkHiddenPackages()
+  }, 1500)
   cleanup(() => {
     alive = false
     clearInterval(clock)
@@ -347,6 +387,8 @@ export default function FlyEnv() {
         >
           {(action) => {
             const sessionAction = action()
+            let sessionId: number | undefined
+            const isPackage = sessionAction === "install" || sessionAction === "uninstall"
             return (
               <TerminalPanel
                 action={sessionAction}
@@ -357,16 +399,24 @@ export default function FlyEnv() {
                 confirmed={
                   !resumeOnly() && (sessionAction === "install" || sessionAction === "uninstall")
                 }
-                onOpened={() => {
+                onOpened={(id) => {
                   const key = sessionAction
+                  sessionId = id
+                  if (isPackage && packages.get(key)?.id !== id)
+                    packages.set(key, { id, reading: false, done: false })
                   knownSessions.update((s) => (s.includes(key) ? s : [...s, key]))
                 }}
                 onEnd={() => {
                   const key = sessionAction
+                  if (packages.get(key)?.id === sessionId) packages.delete(key)
                   knownSessions.update((s) => s.filter((v) => v !== key))
                 }}
                 onClose={() => terminal.set(null)}
                 onExit={(code) => {
+                  if (isPackage && sessionId !== undefined) {
+                    packageFinished(sessionAction, sessionId, code)
+                    return
+                  }
                   if (sessionAction !== "shell") {
                     notify("packageChanged", undefined, code !== 0, { code })
                     void loadCatalog()

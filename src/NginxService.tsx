@@ -104,7 +104,8 @@ export default function NginxService(p: { onVersions: () => void }) {
           <TableBody>
             <Each of={installations()} key={(v) => v.bin}>
               {(item) => {
-                const versionClass = () => selected() === item().bin ? "text-sm text-primary" : font
+                const versionClass = () =>
+                  selected() === item().bin ? "text-sm text-primary" : font
                 const live = () => running() && service()?.bin === item().bin
                 const testSuffix = () =>
                   item().source === "PoC" ? "poc-" + item().version : encodeURIComponent(item().bin)
@@ -122,11 +123,7 @@ export default function NginxService(p: { onVersions: () => void }) {
                         accessibilityLabel={item().version}
                         class="h-10 justify-center"
                       >
-                        <Text
-                          class={versionClass()}
-                        >
-                          {item().version}
-                        </Text>
+                        <Text class={versionClass()}>{item().version}</Text>
                       </Button>
                     </TableCell>
                     <TableCell class="flex-1 min-w-0 px-3">
