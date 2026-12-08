@@ -10,27 +10,30 @@ use std::{
     time::Duration,
 };
 
+/// FlyEnv desktop operations and live transfer notifications.
 #[module]
 pub struct FlyEnv;
 
 #[module]
 impl FlyEnv {
     /// Subscribe to changed transfer snapshots until the page closes or stops listening.
-    pub fn watch_download(#[args(snapshot)] listener: Callback<String>) -> Stop {
-        let task = spawn(async move {
+    pub fn watch_download(#[args(snapshot)] listener: Callback<String>, cx: CallCx<'_>) -> Stop {
+        let active = std::rc::Rc::new(std::cell::Cell::new(true));
+        let observing = active.clone();
+        cx.start(async move {
             let mut previous = None;
-            loop {
+            while observing.get() {
                 let snapshot = Self::request("nginx.downloadStatus".into(), "{}".into())
                     .await
                     .unwrap_or_else(|err| json!({"state":"error","error":err}).to_string());
-                if previous.as_ref() != Some(&snapshot) {
+                if observing.get() && previous.as_ref() != Some(&snapshot) {
                     listener.post(snapshot.clone());
                     previous = Some(snapshot);
                 }
                 timer(Duration::from_millis(250)).await;
             }
         });
-        Stop::new(move || task.cancel())
+        Stop::new(move || active.set(false))
     }
 
     /// Runs a FlyEnv operation off the native UI thread and returns its JSON result.

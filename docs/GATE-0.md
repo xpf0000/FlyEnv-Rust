@@ -13,3 +13,5 @@
 | Rust 工具 | 官方 ohmyrust 0.2.1 CLI 与项目/用户技能安装完成。port 建议分模块迁移；doctor 列出缺失的可选工具；init 仅 dry-run。保留实际输出于 evidence/ |
 
 原版的共享配置、管理员 Helper、全机服务处理被隔离前缀和进程所有权控制替代。此处验证选型所需最小链路，完整交互与跨平台结论以 Gate 6 为准。
+
+AppKit 实测暴露了异步订阅的线程约束。在同步导出方法中直接调用 spawn 会因缺少响应式运行时而退出。扩展改用调用上下文 CallCx.start 调度，访问文件和进程的工作仍在 blocking 线程执行，视图卸载会停止订阅。修复后在 macOS 窗口运行 Gate0.test.tsx，Rust 快照回调、原生控件输入和主题断言通过，1 项通过、0 项失败。技术验证通过，插件宿主隔离及其他平台验证转入后续选型条件。[AppKit 原始日志](evidence/gate0-appkit.txt)
