@@ -1,0 +1,6 @@
+    Checking flyenv-terminal v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/terminal)
+    Checking flyenv-platform v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/platform)
+    Checking flyenv-core v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/core)
+    Checking flyenv-nginx v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/nginx)
+    Checking flyenv-native v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/ext/flyenv-native)
+    Finished `dev` profile [unoptimized] target(s) in 0.82s

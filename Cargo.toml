@@ -1,5 +1,13 @@
 [workspace]
-members = ["ext/flyenv-native", "crates/*"]
+members = [
+    "ext/flyenv-native",
+    "crates/core",
+    "crates/module-api",
+    "crates/nginx",
+    "crates/platform",
+    "crates/shared",
+    "crates/terminal",
+]
 resolver = "3"
 
 [profile.dev]

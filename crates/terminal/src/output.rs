@@ -4,7 +4,19 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use serde_json::{Value, json};
+use serde::Serialize;
+
+#[derive(Debug, Serialize)]
+pub struct TerminalBatch {
+    pub data: String,
+    pub next: u64,
+    pub more: bool,
+    pub truncated: bool,
+    pub error: Option<String>,
+    pub code: Option<u32>,
+    pub finished: bool,
+    pub signal: Option<String>,
+}
 
 const RETAIN: usize = 2 * 1024 * 1024;
 const BATCH: usize = 64 * 1024;
@@ -33,7 +45,7 @@ impl Output {
         }
     }
 
-    pub fn read(&self, after: u64, exit: Option<u32>, signal: Option<&str>) -> Value {
+    pub fn read(&self, after: u64, exit: Option<u32>, signal: Option<&str>) -> TerminalBatch {
         let end = self.first + self.frames.len() as u64;
         let start = after.clamp(self.first, end);
         let mut data = String::new();
@@ -46,11 +58,16 @@ impl Output {
             }
         }
         let finished = self.eof && next == end;
-        json!({
-            "data": data, "next": next, "more": next < end,
-            "truncated": after < self.first, "error": self.error,
-            "code": exit, "finished": finished && exit.is_some(), "signal": signal,
-        })
+        TerminalBatch {
+            data,
+            next,
+            more: next < end,
+            truncated: after < self.first,
+            error: self.error.clone(),
+            code: exit,
+            finished: finished && exit.is_some(),
+            signal: signal.map(str::to_owned),
+        }
     }
 }
 
@@ -147,8 +164,8 @@ mod tests {
             output.push(format!("{i}{}", "x".repeat(8192)));
         }
         let first = output.read(0, None, None);
-        assert_eq!(first["truncated"], true);
-        assert_eq!(first["more"], true);
-        assert!(first["data"].as_str().unwrap().len() < BATCH + 8200);
+        assert!(first.truncated);
+        assert!(first.more);
+        assert!(first.data.len() < BATCH + 8200);
     }
 }

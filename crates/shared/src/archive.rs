@@ -1,14 +1,15 @@
-use super::*;
+use crate::{Error, Result};
 use std::{
     collections::BTreeSet,
-    io::{BufReader, Read},
-    path::Component,
+    fs::{self, File},
+    io::{self, BufReader, Read},
+    path::{Component, Path, PathBuf},
 };
 
 const UNPACK_LIMIT: u64 = 512 * 1024 * 1024;
 const ENTRY_LIMIT: usize = 10_000;
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum Format {
+pub enum Format {
     TarXz,
     Zip,
 }
@@ -65,18 +66,22 @@ impl Extraction<'_> {
             return Err(Error::new("archive", "Unexpected uncompressed file length"));
         }
         self.remaining -= actual;
-        #[cfg(unix)]
-        if path.file_name().is_some_and(|n| n == "nginx")
-            && path.parent().is_some_and(|p| p.ends_with("sbin"))
-        {
-            use std::os::unix::fs::PermissionsExt;
-            out.set_permissions(fs::Permissions::from_mode(0o755))?;
-        }
         Ok(())
     }
 }
 
-pub(crate) fn unpack(input: &Path, dest: &Path, format: Format) -> Result<()> {
+/// Decode into a new private directory. Partial trees are discarded on failure.
+pub fn unpack(
+    input: &Path,
+    staging: &tempfile::TempDir,
+    format: Format,
+) -> Result<tempfile::TempDir> {
+    let tree = tempfile::tempdir_in(staging.path())?;
+    decode(input, tree.path(), format)?;
+    Ok(tree)
+}
+
+fn decode(input: &Path, dest: &Path, format: Format) -> Result<()> {
     let mut extract = Extraction {
         dest,
         seen: BTreeSet::new(),
@@ -133,22 +138,21 @@ pub(crate) fn unpack(input: &Path, dest: &Path, format: Format) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
     #[test]
     fn reads_regular_deflated_zip() {
         let temp = tempfile::tempdir().unwrap();
         let file = temp.path().join("sample.zip");
-        let out = temp.path().join("out");
-        fs::create_dir(&out).unwrap();
         let mut zip = zip::ZipWriter::new(File::create(&file).unwrap());
         let opts = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated);
-        zip.add_directory("nginx/conf/", opts).unwrap();
-        zip.start_file("nginx/conf/nginx.conf", opts).unwrap();
+        zip.add_directory("example/config/", opts).unwrap();
+        zip.start_file("example/config/app.conf", opts).unwrap();
         zip.write_all(b"events {}").unwrap();
         zip.finish().unwrap();
-        unpack(&file, &out, Format::Zip).unwrap();
+        let out = unpack(&file, &temp, Format::Zip).unwrap();
         assert_eq!(
-            fs::read(out.join("nginx/conf/nginx.conf")).unwrap(),
+            fs::read(out.path().join("example/config/app.conf")).unwrap(),
             b"events {}"
         );
     }
@@ -176,7 +180,7 @@ mod tests {
         tar.append_data(&mut header, "link", io::empty()).unwrap();
         tar.into_inner().unwrap().finish().unwrap();
         assert_eq!(
-            unpack(&pkg, temp.path(), Format::TarXz).unwrap_err().code,
+            unpack(&pkg, &temp, Format::TarXz).unwrap_err().code,
             "archive"
         );
         let mut extraction = Extraction {

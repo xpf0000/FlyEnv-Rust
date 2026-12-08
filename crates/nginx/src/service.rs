@@ -1,36 +1,16 @@
 use super::*;
 use std::{
     io::{Read, Seek, SeekFrom},
-    process::{Child, Command, Stdio},
+    process::Command,
     thread,
     time::{Duration, Instant},
 };
 
-#[derive(Default)]
-pub(crate) struct Service {
-    child: Option<Child>,
-    bin: Option<PathBuf>,
-    pid: Option<u32>,
-    phase: Option<&'static str>,
-    error: Option<String>,
-}
-
+pub(crate) use flyenv_core::service::OwnedService as Service;
+use flyenv_core::service::{Phase, ServiceStatus};
+use flyenv_platform::process::{OwnedProcess, StopSignal};
 #[cfg(unix)]
-// All variable arguments arrive as separate argv entries. A pipe held by the
-// host closes on normal exit, SIGKILL or crash. The watcher then asks the
-// supervised nginx master to quit. Only its own child PID is ever signalled.
-const SUPERVISE: &str = r#"
-"$@" </dev/null &
-master=$!
-exec 3<&0
-( IFS= read -r signal <&3; kill -QUIT "$master" 2>/dev/null ) &
-watcher=$!
-wait "$master"
-code=$?
-kill "$watcher" 2>/dev/null
-wait "$watcher" 2>/dev/null
-exit "$code"
-"#;
+use std::process::Stdio;
 
 fn service_error(message: impl Into<String>) -> Error {
     let text = message.into();
@@ -92,21 +72,8 @@ impl Backend {
             Err(service_error(text))
         }
     }
-    pub(crate) fn status(&self) -> Result<Value> {
-        let mut s = lock(&self.service)?;
-        if let Some(child) = &mut s.child
-            && let Some(exit) = child.try_wait()?
-        {
-            s.child = None;
-            s.pid = None;
-            if s.phase == Some("stopping") {
-                s.phase = None;
-            } else {
-                s.phase = Some("error");
-                s.error = Some(format!("Nginx exited ({exit})"));
-            }
-        }
-        Ok(json!({"state":s.phase.unwrap_or("stopped"),"pid":s.pid,"bin":s.bin,"error":s.error}))
+    pub(crate) fn status(&self) -> Result<ServiceStatus> {
+        Ok(lock(&self.service)?.observe("Nginx")?)
     }
     pub(crate) fn control(&self, method: &str, args: &Value) -> Result<Value> {
         let _operation = self
@@ -115,7 +82,7 @@ impl Backend {
             .map_err(|_| Error::new("busy", "Service operation already in progress"))?;
         self.status()?;
         if method == "stop" {
-            return self.stop();
+            return self.stop().map(|state| json!(state));
         }
         let bin = self.selected(args)?;
         if method == "check" {
@@ -124,32 +91,25 @@ impl Backend {
         // Check before stopping a running service on restart.
         self.validate(&bin).inspect_err(|e| {
             if let Ok(mut s) = self.service.lock()
-                && s.child.is_none()
+                && !s.has_child()
             {
-                s.phase = Some("error");
-                s.error = Some(e.message.clone());
+                s.failed(e.message.clone());
             }
         })?;
         if method == "restart" {
             self.stop()?;
         }
-        if lock(&self.service)?.child.is_some() {
+        if lock(&self.service)?.has_child() {
             return Err(Error::new("running", "Stop the active version first"));
         }
-        {
-            let mut s = lock(&self.service)?;
-            s.phase = Some("starting");
-            s.bin = Some(bin.clone());
-            s.error = None;
-        }
+        lock(&self.service)?.starting(&bin);
         if let Err(error) = self.spawn(&bin) {
             self.stop()?;
             let mut s = lock(&self.service)?;
-            s.phase = Some("error");
-            s.error = Some(error.message.clone());
+            s.failed(error.message.clone());
             return Err(error);
         }
-        self.status()
+        Ok(json!(self.status()?))
     }
     fn spawn(&self, bin: &Path) -> Result<()> {
         let pidfile = self.prefix().join("logs/nginx.pid");
@@ -185,29 +145,21 @@ impl Backend {
         opts.create(true).append(true);
         let err = opts.open(&error_log)?;
         let offset = err.metadata()?.len();
-        #[cfg(unix)]
-        let mut cmd = {
-            let mut c = Command::new("/bin/sh");
-            c.args(["-c", SUPERVISE, "flyenv-nginx"]).arg(bin);
-            c
-        };
-        #[cfg(not(unix))]
-        let mut cmd = Command::new(bin);
-        let child = cmd
-            .args(self.arguments())
-            .current_dir(self.prefix())
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(err)
-            .spawn()?;
-        lock(&self.service)?.child = Some(child);
+        let child = OwnedProcess::start(
+            bin,
+            &self.arguments(),
+            &self.prefix(),
+            err,
+            StopSignal::Quit,
+        )?;
+        lock(&self.service)?.attach(child);
         let until = Instant::now() + Duration::from_secs(8);
         loop {
             let state = self.status()?;
-            if state["state"] == "error" {
+            if state.state == Phase::Error {
                 let text = tail(&error_log, offset)?;
                 return Err(service_error(if text.is_empty() {
-                    state["error"].to_string()
+                    state.error.unwrap_or_default()
                 } else {
                     text
                 }));
@@ -217,8 +169,7 @@ impl Backend {
                 && pid > 1
             {
                 let mut s = lock(&self.service)?;
-                s.pid = Some(pid);
-                s.phase = Some("running");
+                s.ready(pid);
                 return Ok(());
             }
             if Instant::now() >= until {
@@ -230,40 +181,22 @@ impl Backend {
             thread::sleep(Duration::from_millis(35));
         }
     }
-    fn stop(&self) -> Result<Value> {
-        {
-            let mut s = lock(&self.service)?;
-            s.phase = Some("stopping");
-            s.error = None;
-            let Some(child) = &mut s.child else {
-                s.phase = None;
-                drop(s);
-                return self.status();
-            };
-            #[cfg(unix)]
-            drop(child.stdin.take());
-            #[cfg(not(unix))]
-            {
-                let _handle_id = child.id();
-                let bin = s
-                    .bin
-                    .as_ref()
-                    .ok_or_else(|| Error::new("internal", "Missing active binary"))?;
-                let out = Command::new(bin)
-                    .args(self.arguments())
-                    .args(["-s", "quit"])
-                    .output()?;
-                if !out.status.success() {
-                    return Err(service_error(
-                        String::from_utf8_lossy(&out.stderr).to_string(),
-                    ));
-                }
+    fn stop(&self) -> Result<ServiceStatus> {
+        lock(&self.service)?.request_stop(|bin| {
+            let out = Command::new(bin)
+                .args(self.arguments())
+                .args(["-s", "quit"])
+                .output()?;
+            if out.status.success() {
+                Ok(())
+            } else {
+                Err(service_error(String::from_utf8_lossy(&out.stderr)))
             }
-        }
+        })?;
         let limit = Instant::now() + Duration::from_secs(8);
         loop {
             let state = self.status()?;
-            if state["state"] != "stopping" {
+            if state.state != Phase::Stopping {
                 return Ok(state);
             }
             if Instant::now() >= limit {

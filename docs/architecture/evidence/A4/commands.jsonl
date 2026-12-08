@@ -1,0 +1,12 @@
+{"command": ["cargo", "check", "--locked", "--workspace"], "code": 0, "at": "2026-12-08T15:57:19.177512+00:00", "log": "check.log"}
+{"command": ["cargo", "fmt", "--all", "--check"], "code": 0, "at": "2026-12-08T15:57:19.372249+00:00", "log": "fmt.log"}
+{"command": ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"], "code": 0, "at": "2026-12-08T15:57:20.636931+00:00", "log": "clippy.log"}
+{"command": ["cargo", "test", "--workspace", "--locked"], "code": 0, "at": "2026-12-08T15:57:29.187556+00:00", "log": "tests.log"}
+{"command": ["ohmyrust", "audit", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--json"], "code": 2, "at": "2026-12-08T15:57:56.482540+00:00", "log": "audit.log"}
+{"command": ["nsh", "check"], "code": 0, "at": "2026-12-08T15:58:05.780260+00:00", "log": "nsh-check.log"}
+{"command": ["ohmyrust", "gate", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--strict", "--json"], "code": 2, "at": "2026-12-08T15:58:08.079931+00:00", "log": "strict.log"}
+{"command": ["ohmyrust", "audit", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--json"], "code": 0, "at": "2026-12-08T15:58:36.679582+00:00", "log": "final-audit.log"}
+{"command": ["python3", "scripts/verify-workflow.py", "--screenshots-dir", "docs/architecture/evidence/A4/screens"], "code": 0, "at": "2026-12-08T15:58:37.474283+00:00", "log": "workflow.log"}
+{"command": ["ohmyrust", "gate", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--strict", "--json"], "code": 2, "at": "2026-12-08T15:58:43.135687+00:00", "log": "final-strict.log"}
+{"command": ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"], "code": 0, "at": "2026-12-08T15:58:43.457430+00:00", "log": "final-clippy.log"}
+{"command": ["cargo", "test", "--workspace", "--locked"], "code": 0, "at": "2026-12-08T15:58:44.802408+00:00", "log": "final-tests.log"}

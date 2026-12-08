@@ -1,17 +1,51 @@
-//! Native pseudo-terminal sessions, independent of the lifetime of a UI panel.
+//! Native pseudo-terminal sessions. Views attach, detach, and resume by a provider's stable key.
 mod command;
 mod output;
 mod session;
 
+pub use command::{CommandSpec, Program};
+pub use output::TerminalBatch;
+use serde::Serialize;
+use session::{Session, lock};
 use std::{
     collections::HashMap,
-    sync::{Arc, LazyLock, Mutex},
+    sync::{Arc, Mutex},
 };
 
-use command::{Action, Open};
-use serde::Deserialize;
-use serde_json::{Value, json};
-use session::{Session, lock};
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum OpenMode {
+    #[default]
+    CreateOrResume,
+    ResumeOnly,
+}
+
+#[derive(Clone, Debug)]
+pub struct SessionOptions {
+    pub namespace: Option<String>,
+    pub key: String,
+    pub cols: u16,
+    pub rows: u16,
+    pub mode: OpenMode,
+}
+
+impl SessionOptions {
+    pub fn new(key: impl Into<String>) -> Self {
+        Self {
+            namespace: None,
+            key: key.into(),
+            cols: 80,
+            rows: 24,
+            mode: OpenMode::CreateOrResume,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct Opened {
+    pub id: u64,
+    pub pid: Option<u32>,
+    pub resumed: bool,
+}
 
 #[derive(Default)]
 struct Registry {
@@ -19,23 +53,99 @@ struct Registry {
     sessions: HashMap<u64, Arc<Session>>,
 }
 
-static SESSIONS: LazyLock<Mutex<Registry>> = LazyLock::new(Mutex::default);
-
-#[derive(Deserialize)]
-struct Request {
-    id: u64,
-    #[serde(default)]
-    after: u64,
-    #[serde(default)]
-    data: String,
-    cols: Option<u16>,
-    rows: Option<u16>,
+impl Registry {
+    fn find(&self, options: &SessionOptions, owner: &str) -> Result<Option<Opened>, String> {
+        if options.key.is_empty() || options.key.len() > 128 {
+            return Err("terminal.invalid_session_key".into());
+        }
+        let Some(existing) = self
+            .sessions
+            .values()
+            .find(|session| session.key == options.key && session.namespace == options.namespace)
+        else {
+            return Ok(None);
+        };
+        if existing.owner != owner {
+            return Err("terminal.session_action_mismatch".into());
+        }
+        Ok(Some(Opened {
+            id: existing.id,
+            pid: existing.pid,
+            resumed: true,
+        }))
+    }
 }
 
-/// Dispatch a terminal operation from the host's blocking-worker pool.
-pub fn dispatch(action: &str, args: Value) -> Result<Value, String> {
-    if action == "terminal.closeAll" {
-        let mut state = lock(&SESSIONS);
+#[derive(Default)]
+pub struct TerminalManager {
+    state: Mutex<Registry>,
+}
+
+impl TerminalManager {
+    pub fn existing(
+        &self,
+        options: &SessionOptions,
+        owner: &str,
+    ) -> Result<Option<Opened>, String> {
+        lock(&self.state).find(options, owner)
+    }
+    pub fn open(
+        &self,
+        options: SessionOptions,
+        owner: &str,
+        command: CommandSpec,
+    ) -> Result<Opened, String> {
+        let mut state = lock(&self.state);
+        if let Some(existing) = state.find(&options, owner)? {
+            return Ok(existing);
+        }
+        if options.mode == OpenMode::ResumeOnly {
+            return Err("terminal.session_missing".into());
+        }
+        if state.sessions.len() >= 16 {
+            return Err("terminal.session_limit".into());
+        }
+        state.next = state.next.checked_add(1).ok_or("terminal.id_exhausted")?;
+        let session = Session::start(state.next, options, owner, command)?;
+        let result = Opened {
+            id: session.id,
+            pid: session.pid,
+            resumed: false,
+        };
+        state.sessions.insert(session.id, Arc::new(session));
+        Ok(result)
+    }
+    fn session(&self, id: u64) -> Result<Arc<Session>, String> {
+        lock(&self.state)
+            .sessions
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| "terminal.session_missing".into())
+    }
+    pub fn running(&self, id: u64) -> Result<Option<bool>, String> {
+        let session = lock(&self.state).sessions.get(&id).cloned();
+        session.map(|session| session.running()).transpose()
+    }
+    pub fn read(&self, id: u64, after: u64) -> Result<TerminalBatch, String> {
+        self.session(id)?.read(after)
+    }
+    pub fn write(&self, id: u64, data: &str) -> Result<(), String> {
+        self.session(id)?.write(data)
+    }
+    pub fn resize(&self, id: u64, cols: u16, rows: u16) -> Result<(), String> {
+        self.session(id)?.resize(cols, rows)
+    }
+    pub fn close(&self, id: u64) -> Result<TerminalBatch, String> {
+        // Serialize teardown with reopen-by-key.
+        let mut state = lock(&self.state);
+        let session = state.sessions.get(&id).ok_or("terminal.session_missing")?;
+        session.close()?;
+        let result = session.read(u64::MAX);
+        state.sessions.remove(&id);
+        result
+    }
+    pub fn close_all(&self) -> Result<(), String> {
+        let mut state = lock(&self.state);
         let mut errors = Vec::new();
         state.sessions.retain(|_, session| match session.close() {
             Ok(()) => false,
@@ -44,73 +154,17 @@ pub fn dispatch(action: &str, args: Value) -> Result<Value, String> {
                 true
             }
         });
-        if !errors.is_empty() {
-            return Err(errors.join("\n"));
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("\n"))
         }
-        return Ok(Value::Null);
     }
-    if action == "terminal.open" {
-        return open(serde_json::from_value(args).map_err(|e| e.to_string())?);
-    }
-    let req: Request = serde_json::from_value(args).map_err(|e| e.to_string())?;
-    if action == "terminal.close" {
-        // Serialize close with reopen-by-key, so open never returns an id
-        // whose close has already started.
-        let mut state = lock(&SESSIONS);
-        let session = state
-            .sessions
-            .get(&req.id)
-            .ok_or("terminal.session_missing")?;
-        session.close()?;
-        let result = session.read(u64::MAX);
-        state.sessions.remove(&req.id);
-        return result;
-    }
-    let session = lock(&SESSIONS)
-        .sessions
-        .get(&req.id)
-        .cloned()
-        .ok_or_else(|| String::from("terminal.session_missing"))?;
-    match action {
-        "terminal.read" => return session.read(req.after),
-        "terminal.write" => session.write(&req.data)?,
-        "terminal.resize" => {
-            let cols = req.cols.ok_or("terminal.invalid_size")?;
-            let rows = req.rows.ok_or("terminal.invalid_size")?;
-            session.resize(cols, rows)?;
-        }
-        _ => return Err("terminal.unknown_action".into()),
-    }
-    Ok(Value::Null)
 }
 
-fn open(request: Open) -> Result<Value, String> {
-    if request.key.is_empty() || request.key.len() > 128 {
-        return Err("terminal.invalid_session_key".into());
+impl Drop for TerminalManager {
+    fn drop(&mut self) {
+        // The application explicitly closes all sessions so it can surface errors.
+        let _ = self.close_all();
     }
-    let mut state = lock(&SESSIONS);
-    if let Some(existing) = state.sessions.values().find(|s| s.key == request.key) {
-        if existing.action != request.action {
-            return Err("terminal.session_action_mismatch".into());
-        }
-        return Ok(json!({"id":existing.id, "pid":existing.pid, "resumed":true}));
-    }
-    if request.resume_only {
-        return Err("terminal.session_missing".into());
-    }
-    if matches!(request.action, Action::Install | Action::Uninstall) {
-        for session in state.sessions.values() {
-            if matches!(session.action, Action::Install | Action::Uninstall) && session.running()? {
-                return Err("terminal.brew_busy".into());
-            }
-        }
-    }
-    if state.sessions.len() >= 16 {
-        return Err("terminal.session_limit".into());
-    }
-    state.next = state.next.checked_add(1).ok_or("terminal.id_exhausted")?;
-    let session = Session::start(state.next, request)?;
-    let result = json!({"id":session.id, "pid":session.pid, "resumed":false});
-    state.sessions.insert(session.id, Arc::new(session));
-    Ok(result)
 }

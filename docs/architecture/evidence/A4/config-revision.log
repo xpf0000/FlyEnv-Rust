@@ -1,0 +1,11 @@
+    Blocking waiting for file lock on build directory
+   Compiling flyenv-shared v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/shared)
+   Compiling flyenv-core v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/core)
+   Compiling flyenv-nginx v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/nginx)
+    Finished `test` profile [unoptimized] target(s) in 5.05s
+     Running tests/workflow.rs (target/debug/build/flyenv-nginx/d7e8cbc6458c3658/out/workflow-d7e8cbc6458c3658)
+
+running 1 test
+test config_preserves_encoding_permissions_and_detects_external_edits ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.03s

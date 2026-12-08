@@ -1,27 +1,18 @@
 //! GitHub exposes the same release on its REST API and its expanded assets
 //! page. The public page is used only when the REST response is rate-limited.
 use super::{Error, Result};
+use flyenv_core::download::{network, parse_sha256, read_bounded};
 use html5ever::{parse_document, tendril::TendrilSink};
 use markup5ever_rcdom::{Handle, NodeData, RcDom};
-use reqwest::{Client, Response, StatusCode, Url};
+use reqwest::{Client, StatusCode, Url};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
 const REPO: &str = "jingjingxyk/build-static-nginx";
 const LIMIT: usize = 2 * 1024 * 1024;
 
-fn network(e: reqwest::Error) -> Error {
-    Error::new("network", e)
-}
 fn invalid(message: impl ToString) -> Error {
     Error::new("metadata", message)
-}
-fn hash(value: &str) -> Result<String> {
-    let digest = value
-        .strip_prefix("sha256:")
-        .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
-        .ok_or_else(|| Error::new("checksum", "Unsupported or malformed publisher digest"))?;
-    Ok(digest.to_ascii_lowercase())
 }
 fn check_sidecar(name: &str) -> Result<()> {
     if name.contains('%') {
@@ -69,7 +60,7 @@ fn api_metadata(meta: &Value, asset: &str) -> Result<Option<String>> {
             }
             selected = Some(match &entry["digest"] {
                 Value::Null => None,
-                Value::String(s) => Some(hash(s)?),
+                Value::String(s) => Some(parse_sha256(s)?),
                 _ => return Err(invalid("Malformed asset digest")),
             });
         }
@@ -108,13 +99,13 @@ fn row_digest(nodes: &[Handle]) -> Result<Option<String>> {
         if tag(node) == Some("clipboard-copy") {
             let v =
                 attribute(node, "value").ok_or_else(|| invalid("Missing digest control value"))?;
-            hashes.insert(hash(&v)?);
+            hashes.insert(parse_sha256(&v)?);
         }
         if let NodeData::Text { contents } = &node.data {
             let text = contents.borrow();
             let text = text.trim();
             if text.starts_with("sha") && text.contains(':') {
-                hashes.insert(hash(text)?);
+                hashes.insert(parse_sha256(text)?);
             }
         }
     }
@@ -194,16 +185,6 @@ fn limited(status: StatusCode, headers: &reqwest::header::HeaderMap) -> bool {
                 .is_some_and(|v| v == "0")
                 || headers.contains_key("retry-after")))
 }
-async fn bounded(mut response: Response) -> Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(network)? {
-        if bytes.len() + chunk.len() > LIMIT {
-            return Err(invalid("Oversized release metadata"));
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Ok(bytes)
-}
 pub(crate) struct Metadata {
     pub digest: Option<String>,
     pub source: &'static str,
@@ -224,7 +205,12 @@ pub(crate) async fn metadata(client: &Client, url: &Url) -> Result<Metadata> {
     let api = format!("https://api.github.com/repos/{REPO}/releases/tags/{tag_name}");
     let response = client.get(api).send().await.map_err(network)?;
     if !limited(response.status(), response.headers()) {
-        let data = bounded(response.error_for_status().map_err(network)?).await?;
+        let data = read_bounded(
+            response.error_for_status().map_err(network)?,
+            LIMIT,
+            invalid("Oversized release metadata"),
+        )
+        .await?;
         return Ok(Metadata {
             digest: api_metadata(&serde_json::from_slice(&data).map_err(invalid)?, asset)?,
             source: "github-api",
@@ -241,7 +227,7 @@ pub(crate) async fn metadata(client: &Client, url: &Url) -> Result<Metadata> {
     if response.url().as_str() != page {
         return Err(invalid("Redirected release metadata page"));
     }
-    let bytes = bounded(response).await?;
+    let bytes = read_bounded(response, LIMIT, invalid("Oversized release metadata")).await?;
     Ok(Metadata {
         digest: page_metadata(std::str::from_utf8(&bytes).map_err(invalid)?, url, tag_name)?,
         source: "github-release-page",

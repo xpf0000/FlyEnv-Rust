@@ -1,5 +1,6 @@
 mod highlight;
 mod settings;
+mod terminal;
 
 use flyenv_nginx::Backend;
 use nsh_core::prelude::*;
@@ -76,8 +77,11 @@ fn dispatch(route: &str, body: &str) -> Result<String, String> {
             json!(settings::save(&root, settings).map_err(|e| failure("settings", e))?)
         }
         r if r.starts_with("terminal.") => {
-            flyenv_terminal::dispatch(r, args).map_err(|e| failure("terminal", e))?
+            static TERMINAL: std::sync::LazyLock<terminal::TerminalBridge> =
+                std::sync::LazyLock::new(terminal::TerminalBridge::default);
+            TERMINAL.dispatch(r, args, flyenv_nginx::HOMEBREW_FORMULA)
         }
+        .map_err(|e| failure("terminal", e))?,
         r if r.starts_with("nginx.") => nginx(&root)?
             .dispatch(&r["nginx.".len()..], args)
             .map_err(|e| failure(e.code, e.message))?,

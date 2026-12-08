@@ -1,0 +1,309 @@
+//! Bounded, revision-checked documents and incremental logs under a module-owned root.
+use flyenv_module_api::files::{ConfigFile, LogChunk, LogCursor};
+use flyenv_shared::{Error, Result};
+use sha2::{Digest, Sha256};
+use std::{
+    fs::File,
+    io::{Read, Seek, SeekFrom, Write},
+    path::{Path, PathBuf},
+};
+
+/// `root` is an absolute, canonical allowlisted directory chosen by the module.
+pub fn checked_file(path: &Path, root: &Path) -> Result<PathBuf> {
+    let target = path.canonicalize()?;
+    if !target.starts_with(root) || !target.is_file() {
+        return Err(Error::new("outsideRoot", path.display()));
+    }
+    Ok(target)
+}
+pub fn checked_private_file(path: &Path, root: &Path) -> Result<PathBuf> {
+    let target = checked_file(path, root)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if target.metadata()?.nlink() != 1 {
+            return Err(Error::new(
+                "ownership",
+                "Refusing a multiply linked private file",
+            ));
+        }
+    }
+    Ok(target)
+}
+
+const LOG_CHUNK: u64 = 64 * 1024;
+const MAX_CONFIG: u64 = 8 * 1024 * 1024;
+fn digest(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+#[derive(Clone, Copy)]
+enum Encoding {
+    Utf8,
+    Utf8Bom,
+    Utf16Le,
+    Utf16Be,
+}
+fn decode(bytes: &[u8]) -> Result<(Encoding, String)> {
+    let encoding = if bytes.starts_with(&[255, 254]) {
+        Encoding::Utf16Le
+    } else if bytes.starts_with(&[254, 255]) {
+        Encoding::Utf16Be
+    } else if bytes.starts_with(&[239, 187, 191]) {
+        Encoding::Utf8Bom
+    } else {
+        Encoding::Utf8
+    };
+    let text = match encoding {
+        Encoding::Utf16Le | Encoding::Utf16Be => {
+            if !bytes.len().is_multiple_of(2) {
+                return Err(Error::new("encoding", "Incomplete UTF-16 code unit"));
+            }
+            let units: Vec<_> = bytes[2..]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| {
+                    if matches!(encoding, Encoding::Utf16Le) {
+                        u16::from_le_bytes([c[0], c[1]])
+                    } else {
+                        u16::from_be_bytes([c[0], c[1]])
+                    }
+                })
+                .collect();
+            String::from_utf16(&units).map_err(|e| Error::new("encoding", e))?
+        }
+        _ => std::str::from_utf8(if matches!(encoding, Encoding::Utf8Bom) {
+            &bytes[3..]
+        } else {
+            bytes
+        })
+        .map_err(|e| Error::new("encoding", e))?
+        .to_owned(),
+    };
+    Ok((encoding, text))
+}
+fn encode(text: &str, encoding: Encoding) -> Vec<u8> {
+    match encoding {
+        Encoding::Utf8 => text.as_bytes().to_vec(),
+        Encoding::Utf8Bom => [b"\xef\xbb\xbf".as_slice(), text.as_bytes()].concat(),
+        Encoding::Utf16Le => [0xff, 0xfe]
+            .into_iter()
+            .chain(text.encode_utf16().flat_map(u16::to_le_bytes))
+            .collect(),
+        Encoding::Utf16Be => [0xfe, 0xff]
+            .into_iter()
+            .chain(text.encode_utf16().flat_map(u16::to_be_bytes))
+            .collect(),
+    }
+}
+fn read_bounded(file: &Path) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open(file)?
+        .take(MAX_CONFIG + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_CONFIG {
+        return Err(Error::new("size", "Configuration exceeds 8 MiB"));
+    }
+    Ok(bytes)
+}
+fn anchor(file: &mut File, offset: u64) -> Result<String> {
+    let size = 32.min(offset);
+    file.seek(SeekFrom::Start(offset - size))?;
+    let mut bytes = vec![0; size as usize];
+    file.read_exact(&mut bytes)?;
+    Ok(digest(&bytes))
+}
+
+pub fn read_config(path: &Path, root: &Path) -> Result<ConfigFile> {
+    let bytes = read_bounded(&checked_file(path, root)?)?;
+    let (_, text) = decode(&bytes)?;
+    Ok(ConfigFile {
+        path: path.to_owned(),
+        text,
+        revision: digest(&bytes),
+    })
+}
+pub fn save_config(path: &Path, root: &Path, text: &str, revision: &str) -> Result<ConfigFile> {
+    let target = checked_file(path, root)?;
+    let original = read_bounded(&target)?;
+    if digest(&original) != revision {
+        return Err(Error::new(
+            "conflict",
+            "Configuration changed on disk; reload before saving",
+        ));
+    }
+    let (enc, old) = decode(&original)?;
+    // Respect read-only files even when atomic replacement in their directory is possible.
+    let permissions = File::options()
+        .write(true)
+        .open(&target)?
+        .metadata()?
+        .permissions();
+    let unix = text.replace("\r\n", "\n");
+    let formatted = if old.contains("\r\n") {
+        unix.replace('\n', "\r\n")
+    } else {
+        unix
+    };
+    let bytes = encode(&formatted, enc);
+    if bytes.len() as u64 > MAX_CONFIG {
+        return Err(Error::new("size", "Configuration exceeds 8 MiB"));
+    }
+    let parent = target
+        .parent()
+        .ok_or_else(|| Error::new("path", "Missing config directory"))?;
+    let mut out = tempfile::NamedTempFile::new_in(parent)?;
+    out.write_all(&bytes)?;
+    out.as_file().set_permissions(permissions)?;
+    out.as_file().sync_all()?;
+    if checked_file(path, root)? != target || digest(&read_bounded(&target)?) != revision {
+        return Err(Error::new("conflict", "Configuration changed during save"));
+    }
+    out.persist(target).map_err(|e| e.error)?;
+    Ok(ConfigFile {
+        path: path.to_owned(),
+        text: formatted,
+        revision: digest(&bytes),
+    })
+}
+
+pub fn clear_log(path: &Path, root: &Path, kind: &str) -> Result<LogChunk> {
+    File::options()
+        .write(true)
+        .open(checked_private_file(path, root)?)?
+        .set_len(0)?;
+    read_log(path, root, kind, None)
+}
+pub fn read_log(
+    path: &Path,
+    root: &Path,
+    kind: &str,
+    cursor: Option<&LogCursor>,
+) -> Result<LogChunk> {
+    if !path.try_exists()? {
+        return Ok(LogChunk {
+            path: path.to_owned(),
+            text: String::new(),
+            reset: true,
+            exists: false,
+            cursor: None,
+        });
+    }
+    let mut file = File::open(checked_private_file(path, root)?)?;
+    let meta = file.metadata()?;
+    #[cfg(unix)]
+    let id = {
+        use std::os::unix::fs::MetadataExt;
+        format!("{}-{}", meta.dev(), meta.ino())
+    };
+    #[cfg(not(unix))]
+    let id = format!("{:?}", meta.created()?);
+    let len = meta.len();
+
+    let offset = cursor.map_or(0, |c| c.offset);
+    let valid = if let Some(c) = cursor {
+        c.id == id && c.kind == kind && offset <= len && c.anchor == anchor(&mut file, offset)?
+    } else {
+        false
+    };
+    let start = if valid {
+        offset
+    } else {
+        len.saturating_sub(LOG_CHUNK)
+    };
+    file.seek(SeekFrom::Start(start))?;
+    let mut bytes = Vec::new();
+    (&mut file).take(LOG_CHUNK).read_to_end(&mut bytes)?;
+    let skip = if !valid && start > 0 {
+        bytes
+            .iter()
+            .take(3)
+            .take_while(|b| **b & 0xc0 == 0x80)
+            .count()
+    } else {
+        0
+    };
+    // Defer a split UTF-8 sequence until the next chunk arrives.
+    let mut end = bytes.len();
+    for n in 1..=3.min(end - skip) {
+        let tail = &bytes[end - n..];
+        if let Err(e) = std::str::from_utf8(tail)
+            && e.valid_up_to() == 0
+            && e.error_len().is_none()
+        {
+            end -= n;
+            break;
+        }
+    }
+    let text = String::from_utf8_lossy(&bytes[skip..end]);
+    let next = start + end as u64;
+    Ok(LogChunk {
+        path: path.to_owned(),
+        text: text.into_owned(),
+        reset: !valid,
+        exists: true,
+        cursor: Some(LogCursor {
+            kind: kind.to_owned(),
+            id,
+            offset: next,
+            anchor: anchor(&mut file, next)?,
+        }),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn independent_roots_preserve_utf16be_bom_and_reload_conflicts() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let first = root.join("first");
+        let second = root.join("second");
+        fs::create_dir(&first).unwrap();
+        fs::create_dir(&second).unwrap();
+        let path = first.join("example.conf");
+        let other = second.join("example.conf");
+        let original = encode("設定\r\n", Encoding::Utf16Be);
+        fs::write(&path, &original).unwrap();
+        fs::write(&other, b"other").unwrap();
+        let doc = read_config(&path, &first).unwrap();
+        let result = save_config(&path, &first, "変更\n", &doc.revision).unwrap();
+        assert_eq!(result.text, "変更\r\n");
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            encode(&result.text, Encoding::Utf16Be)
+        );
+        assert_eq!(
+            save_config(&path, &first, "stale", &doc.revision)
+                .unwrap_err()
+                .code,
+            "conflict"
+        );
+        assert_eq!(read_config(&other, &first).unwrap_err().code, "outsideRoot");
+        assert_eq!(read_config(&other, &second).unwrap().text, "other");
+    }
+
+    #[test]
+    fn different_file_or_kind_resets_cursor_and_does_not_modify_either_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let first = root.join("first.log");
+        let second = root.join("second.log");
+        fs::write(&first, "first").unwrap();
+        fs::write(&second, "second").unwrap();
+        let first_chunk = read_log(&first, &root, "server", None).unwrap();
+        let next = read_log(&second, &root, "server", first_chunk.cursor.as_ref()).unwrap();
+        assert!(next.reset);
+        assert_eq!(next.text, "second");
+        let changed_kind = read_log(&first, &root, "audit", first_chunk.cursor.as_ref()).unwrap();
+        assert!(changed_kind.reset);
+        assert_eq!(changed_kind.text, "first");
+        let unchanged = read_log(&first, &root, "server", first_chunk.cursor.as_ref()).unwrap();
+        assert!(!unchanged.reset);
+        assert!(unchanged.text.is_empty());
+    }
+}

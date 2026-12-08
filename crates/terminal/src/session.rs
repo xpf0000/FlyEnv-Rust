@@ -6,10 +6,9 @@ use std::{
 };
 
 use portable_pty::{Child, MasterPty, PtySize, native_pty_system};
-use serde_json::Value;
 
 use crate::{
-    command::{Action, Open},
+    CommandSpec, SessionOptions, TerminalBatch,
     output::{Output, drain},
 };
 
@@ -48,8 +47,9 @@ impl Process {
 
 pub(crate) struct Session {
     pub id: u64,
+    pub namespace: Option<String>,
     pub key: String,
-    pub action: Action,
+    pub owner: String,
     pub pid: Option<u32>,
     master: Mutex<Box<dyn MasterPty + Send>>,
     input: Mutex<Box<dyn Write + Send>>,
@@ -58,9 +58,14 @@ pub(crate) struct Session {
 }
 
 impl Session {
-    pub fn start(id: u64, request: Open) -> Result<Self, String> {
-        let command = request.command()?;
-        let dims = size(request.cols.unwrap_or(80), request.rows.unwrap_or(24))?;
+    pub fn start(
+        id: u64,
+        request: SessionOptions,
+        owner: &str,
+        spec: CommandSpec,
+    ) -> Result<Self, String> {
+        let command = spec.build()?;
+        let dims = size(request.cols, request.rows)?;
         let pair = native_pty_system()
             .openpty(dims)
             .map_err(|e| e.to_string())?;
@@ -102,8 +107,9 @@ impl Session {
         });
         Ok(Self {
             id,
+            namespace: request.namespace,
             key: request.key,
-            action: request.action,
+            owner: owner.to_owned(),
             pid,
             master: Mutex::new(pair.master),
             input: Mutex::new(input),
@@ -116,7 +122,7 @@ impl Session {
         lock(&self.process).poll().map(|exited| !exited)
     }
 
-    pub fn read(&self, after: u64) -> Result<Value, String> {
+    pub fn read(&self, after: u64) -> Result<TerminalBatch, String> {
         let proc = lock(&self.process);
         if let Some(error) = &proc.error {
             return Err(error.clone());

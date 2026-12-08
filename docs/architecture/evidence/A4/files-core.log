@@ -1,0 +1,15 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+   Compiling flyenv-terminal v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/terminal)
+   Compiling flyenv-module-api v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/module-api)
+   Compiling flyenv-platform v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/platform)
+   Compiling flyenv-shared v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/shared)
+   Compiling flyenv-core v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/core)
+    Finished `test` profile [unoptimized] target(s) in 2.05s
+     Running unittests src/lib.rs (target/debug/build/flyenv-core/c65cf415dc821c5b/out/flyenv_core-c65cf415dc821c5b)
+
+running 2 tests
+test files::tests::different_file_or_kind_resets_cursor_and_does_not_modify_either_file ... ok
+test files::tests::independent_roots_preserve_utf16be_bom_and_reload_conflicts ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.02s

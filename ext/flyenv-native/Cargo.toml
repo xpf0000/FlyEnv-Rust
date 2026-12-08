@@ -12,3 +12,4 @@ tempfile = "3"
 nsh-base = { version = "=0.8.1", default-features = false, features = ["editor", "term"] }
 flyenv-nginx = { path = "../../crates/nginx" }
 flyenv-terminal = { path = "../../crates/terminal" }
+flyenv-core = { path = "../../crates/core" }

@@ -19,7 +19,7 @@ if [ ! -x "$brew_path" ]; then
 fi
 case "$FLYENV_BREW_ACTION" in
     version) exec "$brew_path" --version ;;
-    install) exec "$brew_path" install nginx ;;
-    uninstall) exec "$brew_path" uninstall nginx ;;
+    install) exec "$brew_path" install "$FLYENV_BREW_FORMULA" ;;
+    uninstall) exec "$brew_path" uninstall "$FLYENV_BREW_FORMULA" ;;
     *) exit 64 ;;
 esac

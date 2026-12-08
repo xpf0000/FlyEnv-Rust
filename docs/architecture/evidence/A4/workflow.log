@@ -1,0 +1,35 @@
+Starting AppKit workflow in empty data directory /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/flyenv-ui-0dhi20ea
+✓ built the Rust crate flyenv-native (493ms)
+✓ built the development host for macOS (12.3s)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+Entering tab-versions
+Entering tab-service
+Entering tab-config
+Entering config-check
+Entering tab-service
+Entering service-start-poc-1.28.0
+Entering tab-accessLog
+Entering tab-service
+Entering service-stop-poc-1.28.0
+Entering tab-versions
+Entering brew-version
+Entering nav-settings
+✓ VerifyWorkflowgg96y6lf.test.tsx › download, configure, serve HTTP, inspect logs, switch appearance (13.6s)
+✓ 1 test: 1 passed, 0 failed (25.9s)
+Verified HTTP 200 and body, saved configuration, access log and preference JSON.
+✓ built the Rust crate flyenv-native (524ms)
+✓ built the development host for macOS (609ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ VerifyWorkflowvcuejwfx.test.tsx › relaunch the application with saved preferences (3.0s)
+✓ 1 test: 1 passed, 0 failed (3.6s)
+Relaunched app in the same directory and verified Chinese and dark mode.

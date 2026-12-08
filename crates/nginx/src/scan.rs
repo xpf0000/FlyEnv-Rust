@@ -16,16 +16,11 @@ pub(crate) struct Installed {
 }
 
 pub(crate) fn version(bin: &Path) -> Result<String> {
-    let output = Command::new(bin).arg("-v").output()?;
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stderr),
-        String::from_utf8_lossy(&output.stdout)
-    );
+    let (success, text) = flyenv_platform::process::version_output(bin, "-v")?;
     text.split("nginx/")
         .nth(1)
         .and_then(|s| s.split_whitespace().next())
-        .filter(|v| output.status.success() && valid_version(v))
+        .filter(|v| success && valid_version(v))
         .map(str::to_owned)
         .ok_or_else(|| Error::new("version", text))
 }
