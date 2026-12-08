@@ -1,0 +1,5 @@
+✓ built the Rust crate flyenv-native (400ms)
+✓ built the development host for macOS (11m 15s)
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+✓ tests/Gate0.test.tsx › native controls, Rust callback, editor and dynamic appearance (2.7s)
+✓ 1 test: 1 passed, 0 failed (11m 18s)

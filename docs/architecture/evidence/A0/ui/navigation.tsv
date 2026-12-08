@@ -1,0 +1,72 @@
+id	group	en	zh	service	platforms
+startup-group	console	Startup Groups	启动组	false	*
+hosts	site	Site	站点	false	*
+mkcert	site	MkCert	MkCert	false	*
+antigravity	aiCoding	Antigravity CLI	Antigravity CLI	false	*
+claudeCode	aiCoding	Claude Code	Claude Code	false	*
+codex	aiCoding	Codex	Codex	false	*
+copilotCli	aiCoding	GitHub Copilot CLI	GitHub Copilot CLI	false	*
+kimi	aiCoding	Kimi	Kimi	false	*
+openCode	aiCoding	OpenCode	OpenCode	false	*
+cliproxyapi	ai	CLIProxyAPI	CLIProxyAPI	true	*
+hermes	ai	Hermes	Hermes	false	*
+mcp	ai	FlyEnv MCP Server	FlyEnv MCP Server	true	*
+n8n	ai	n8n	n8n	true	*
+ollama	ai	Ollama	Ollama	true	*
+openclaw	ai	OpenClaw	OpenClaw	false	*
+podman	containerRuntime	Podman	Podman	false	*
+cloudflare-tunnel	networkTunnel	Cloudflare Tunnel	Cloudflare Tunnel	true	*
+cloudflared	networkTunnel	Cloudflared	Cloudflared	false	*
+apache	webServer	Apache	Apache	true	*
+caddy	webServer	Caddy	Caddy	true	*
+frankenphp	webServer	FrankenPHP	FrankenPHP	true	*
+httpserver	webServer	Http Serve	Http Serve	false	*
+nginx	webServer	Nginx	Nginx	true	*
+tomcat	webServer	Tomcat	Tomcat	true	*
+bun	language	Bun	Bun	true	*
+deno	language	Deno	Deno	true	*
+dotnet	language	.NET	.NET	true	*
+erlang	language	Erlang	Erlang	true	*
+flutter	language	Flutter	Flutter	true	*
+golang	language	Go	Go	true	*
+gradle	language	Gradle	Gradle	false	*
+java	language	Java	Java	true	*
+node	language	NodeJS	NodeJS	true	*
+perl	language	Perl	Perl	true	*
+php	language	PHP	PHP	true	*
+php-fpm	language	PHP-FPM	PHP-FPM	true	*
+python	language	Python	Python	true	*
+roadrunner	language	RoadRunner	RoadRunner	true	*
+ruby	language	Ruby	Ruby	true	*
+rust	language	Rust	Rust	true	*
+swoole-cli	language	Swoole CLI	Swoole CLI	true	*
+zig	language	Zig	Zig	true	*
+clickhouse	dataBaseServer	ClickHouse	ClickHouse	true	macOS,Linux
+mariadb	dataBaseServer	MariaDB	MariaDB	true	*
+mongodb	dataBaseServer	MongoDB	MongoDB	true	*
+mysql	dataBaseServer	MySQL	MySQL	true	*
+neo4j	dataBaseServer	Neo4j	Neo4j	true	*
+postgresql	dataBaseServer	PostgreSQL	PostgreSQL	true	*
+qdrant	dataBaseServer	Qdrant	Qdrant	true	*
+memcached	cacheAndQueue	Memcached	Memcached	true	*
+rabbitmq	cacheAndQueue	RabbitMQ	RabbitMQ	true	*
+redis	cacheAndQueue	Redis	Redis	true	*
+consul	serviceGovernance	Consul	Consul	true	*
+etcd	serviceGovernance	Etcd	Etcd	true	*
+rnacos	serviceGovernance	R-Nacos	R-Nacos	true	*
+temporal	serviceGovernance	Temporal	Temporal	true	*
+temporal-cli	serviceGovernance	Temporal CLI	Temporal CLI	true	*
+mailpit	emailServer	Mailpit	Mailpit	true	*
+dns	dnsServer	DNS Server	DNS Server	false	*
+numa	dnsServer	Numa	Numa	true	*
+ftp-srv	ftpServer	ftp-srv	ftp-srv	true	*
+pure-ftpd	ftpServer	Pure-FTPd	Pure-FTPd	true	macOS,Linux
+elasticsearch	searchEngine	Elasticsearch	Elasticsearch	true	*
+meilisearch	searchEngine	Meilisearch	Meilisearch	true	*
+typesense	searchEngine	Typesense	Typesense	true	macOS,Linux
+zincsearch	searchEngine	ZincSearch	ZincSearch	true	*
+minio	objectStorage	MinIO	MinIO	true	*
+rustfs	objectStorage	RustFS	RustFS	true	*
+cron	other	Cron Jobs	定时任务	false	*
+git	other	Git	Git	false	*
+tools	other	Tools	工具箱	false	*

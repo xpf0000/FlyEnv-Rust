@@ -1,0 +1,119 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling proc-macro2 v1.0.107
+   Compiling rustix v1.1.6
+   Compiling quote v1.0.47
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling synstructure v0.14.0
+   Compiling zerovec-derive v0.11.7
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerofrom v0.1.8
+   Compiling displaydoc v0.2.7
+   Compiling yoke v0.8.4
+   Compiling tokio-macros v2.7.2
+   Compiling zerovec v0.11.9
+   Compiling tokio v1.54.1
+   Compiling tinystr v0.8.5
+   Compiling icu_locale_core v2.4.0
+   Compiling potential_utf v0.1.6
+   Compiling zerotrie v0.2.5
+   Compiling serde_derive v1.0.229
+   Compiling serde v1.0.229
+   Compiling icu_collections v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling string_cache_codegen v0.5.4
+   Compiling slab v0.4.12
+   Compiling futures-util v0.3.34
+   Compiling markup5ever v0.12.1
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling typenum v1.20.1
+   Compiling idna_adapter v1.2.2
+   Compiling string_cache v0.8.9
+   Compiling tempfile v3.27.0
+   Compiling generic-array v0.14.7
+   Compiling zeroize_derive v1.5.0
+   Compiling hyper v1.13.1
+   Compiling zeroize v1.9.2
+   Compiling native-tls v0.2.18
+   Compiling idna v1.1.0
+   Compiling html5ever v0.27.0
+   Compiling hyper-util v0.1.21
+   Compiling tower v0.5.3
+   Compiling url v2.5.9
+   Compiling tokio-native-tls v0.3.1
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling zlib-rs v0.6.9
+   Compiling tokio-util v0.7.20
+   Compiling tower-http v0.6.11
+   Compiling serde_urlencoded v0.7.1
+   Compiling hyper-tls v0.6.0
+   Compiling digest v0.10.7
+   Compiling xml5ever v0.18.1
+   Compiling rustls-pki-types v1.16.0
+   Compiling xattr v1.7.0
+   Compiling reqwest v0.12.28
+   Compiling flate2 v1.1.11
+   Compiling zip v9.9.0
+   Compiling sha2 v0.10.9
+   Compiling tar v0.4.46
+   Compiling markup5ever_rcdom v0.3.0
+   Compiling flyenv-nginx v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/nginx)
+    Finished `test` profile [unoptimized] target(s) in 18.77s
+     Running tests/workflow.rs (target/debug/build/flyenv-nginx/78a53c0c92fbba04/out/workflow-78a53c0c92fbba04)
+
+running 7 tests
+test existing_unowned_directories_are_preserved ... ok
+100 MiB sparse-log initial read: 673 µs
+test log_cursor_tracks_rotation_truncation_utf8_and_large_files ... ok
+test config_preserves_encoding_permissions_and_detects_external_edits ... ok
+scan: [{"accessLog":"/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/.tmp0O3y4I/nginx/common/logs/access.log","aliases":[],"bin":"/Users/x/Library/PhpWebStudy/app/nginx-1.28.0/sbin/nginx","configPath":"/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/.tmp0O3y4I/nginx/common/conf/nginx.conf","errorLog":"/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/.tmp0O3y4I/nginx/common/logs/error.log","inPath":false,"installDir":"/Users/x/Library/PhpWebStudy/app/nginx-1.28.0","source":"FlyEnv","version":"1.28.0"},{"accessLog":"/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/.tmp0O3y4I/nginx/common/logs/access.log","aliases":[],"bin":"/opt/homebrew/Cellar/nginx/1.27.5/bin/nginx","configPath":"/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/.tmp0O3y4I/nginx/common/conf/nginx.conf","errorLog":"/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/.tmp0O3y4I/nginx/common/logs/error.log","inPath":true,"installDir":"/opt/homebrew/Cellar/nginx/1.27.5","source":"Homebrew","version":"1.27.5"},{"accessLog":"/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/.tmp0O3y4I/nginx/common/logs/access.log","aliases":[],"bin":"/Users/x/Library/PhpWebStudy/app/nginx-1.27.4/sbin/nginx","configPath":"/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/.tmp0O3y4I/nginx/common/conf/nginx.conf","errorLog":"/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/.tmp0O3y4I/nginx/common/logs/error.log","inPath":false,"installDir":"/Users/x/Library/PhpWebStudy/app/nginx-1.27.4","source":"FlyEnv","version":"1.27.4"}]
+128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=70 median=72 p95=84 max=154
+test measures_bounded_read_of_large_log ... ok
+start {"bin":"/Users/x/Library/PhpWebStudy/app/nginx-1.28.0/sbin/nginx","error":null,"pid":10651,"state":"running"}
+test abrupt_host_exit_releases_own_listener ... ok
+release: {"installed":false,"url":"https://github.com/jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-macos-arm64.tar.xz","version":"1.28.0"}
+port conflict: portInUse: 2026/12/08 23:27:07 [emerg] 10670#66269178: bind() to 127.0.0.1:59450 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:59450 failed (48: Address already in use)
+2026/12/08 23:27:07 [emerg] 10670#66269178: bind() to 127.0.0.1:59450 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:59450 failed (48: Address already in use)
+2026/12/08 23:27:07 [emerg] 10670#66269178: bind() to 127.0.0.1:59450 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:59450 failed (48: Address already in use)
+2026/12/08 23:27:07 [emerg] 10670#66269178: bind() to 127.0.0.1:59450 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:59450 failed (48: Address already in use)
+2026/12/08 23:27:07 [emerg] 10670#66269178: bind() to 127.0.0.1:59450 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:59450 failed (48: Address already in use)
+2026/12/08 23:27:07 [emerg] 10670#66269178: still could not bind()
+nginx: [emerg] still could not bind()
+test service_uses_its_own_process_http_logs_and_conflict_errors ... ok
+cancel after 1371 actual bytes
+transfer {"bytes":2742,"error":null,"metadataSource":"github-api","percent":0.150189297670587,"sha256":null,"speed":1371000.0,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":2742,"error":"Download cancelled","metadataSource":"github-api","percent":0.150189297670587,"sha256":null,"speed":0.0,"state":"cancelled","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":0,"error":null,"metadataSource":null,"percent":null,"sha256":null,"speed":0.0,"state":"downloading","total":null,"version":"1.28.0","warning":null}
+transfer {"bytes":16384,"error":null,"metadataSource":"github-api","percent":0.8974111790791018,"sha256":null,"speed":104533.29590279117,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":32768,"error":null,"metadataSource":"github-api","percent":1.7948223581582037,"sha256":null,"speed":104533.29590279117,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":49152,"error":null,"metadataSource":"github-api","percent":2.6922335372373056,"sha256":null,"speed":104533.29590279117,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":65536,"error":null,"metadataSource":"github-api","percent":3.5896447163164074,"sha256":null,"speed":265095.8553771928,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":98304,"error":null,"metadataSource":"github-api","percent":5.384467074474611,"sha256":null,"speed":265095.8553771928,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":114688,"error":null,"metadataSource":"github-api","percent":6.281878253553713,"sha256":null,"speed":265095.8553771928,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":147456,"error":null,"metadataSource":"github-api","percent":8.076700611711917,"sha256":null,"speed":265095.8553771928,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":196608,"error":null,"metadataSource":"github-api","percent":10.768934148949223,"sha256":null,"speed":565876.3551677392,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":245760,"error":null,"metadataSource":"github-api","percent":13.461167686186528,"sha256":null,"speed":565876.3551677392,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":327680,"error":null,"metadataSource":"github-api","percent":17.948223581582038,"sha256":null,"speed":565876.3551677392,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":393216,"error":null,"metadataSource":"github-api","percent":21.537868297898445,"sha256":null,"speed":565876.3551677392,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":507904,"error":null,"metadataSource":"github-api","percent":27.81974655145216,"sha256":null,"speed":1498111.6956960617,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":638976,"error":null,"metadataSource":"github-api","percent":34.999035984084976,"sha256":null,"speed":1498111.6956960617,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":786432,"error":null,"metadataSource":"github-api","percent":43.07573659579689,"sha256":null,"speed":1498111.6956960617,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1004352,"error":null,"metadataSource":"github-api","percent":55.0120063800326,"sha256":null,"speed":1498111.6956960617,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1233728,"error":null,"metadataSource":"github-api","percent":67.57576288714003,"sha256":null,"speed":3669211.7565102517,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1572672,"error":null,"metadataSource":"github-api","percent":86.14095665433895,"sha256":null,"speed":3669211.7565102517,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1825696,"error":null,"metadataSource":"github-api","percent":100.0,"sha256":"aa32d069d22999442c9afe68e6a9ec7f3594abde5c52adc273f0e58f6639aad7","speed":3669211.7565102517,"state":"installing","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1825696,"error":null,"metadataSource":"github-api","percent":100.0,"sha256":"aa32d069d22999442c9afe68e6a9ec7f3594abde5c52adc273f0e58f6639aad7","speed":0.0,"state":"installed","total":1825696,"version":"1.28.0","warning":null}
+Download through install: bytes=1825696 wall_s=3.654751 cpu_user_us=164502 cpu_system_us=22185 cpu_one_core_pct=5.108
+serving {"bin":"/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/.tmpogeq7k/nginx/packages/nginx-1.28.0/sbin/nginx","error":null,"pid":10825,"state":"running"}
+test live_install_cancel_retry_serve_uninstall ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.71s

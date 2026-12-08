@@ -1,0 +1,13 @@
+refactor/architecture-foundation
+679d43e76334b5a41e18682ae73b8e6fc83e3aa7
+master
+c39c72dfa6bbfcd61c65fae29231b99460e8bc7c
+Darwin 24.0.0 arm64
+ProductName:		macOS
+ProductVersion:		15.0.1
+BuildVersion:		24A348
+nsh 0.8.1 (98b97b1)
+rustc 1.100.1 (20ddd0171 2026-11-25)
+11f9dfaef09c6037412c4983e8514f3046f487c253ffb23205e103ec611f5291  nsh.lock
+21e79dc3d78004754d67cd8a3fd0a4075d2c41ff8b24f7c2ca0c8060fc1e2b99  Cargo.lock
+eed9fe817e2765f8419983dc5f070777cf9361f52ee06c291f3b27dadf9eea04  .nsh/rust/Cargo.lock

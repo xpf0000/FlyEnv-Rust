@@ -1,0 +1,3 @@
+flyenv-native: flyenv-nginx, flyenv-terminal, nsh-base, nsh-core, serde, serde_json, tempfile
+flyenv-nginx: fs2, html5ever, markup5ever_rcdom, reqwest, serde, serde_json, sha2, tar, tempfile, tokio, xz2, zip, nix
+flyenv-terminal: portable-pty, serde, serde_json, nsh-base, nix

@@ -1,0 +1,13 @@
+✓ built the Rust crate flyenv-native (754ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ built crates/terminal/tests/TerminalMemory.tsx (64.1 KB js, 53.7 KB bytecode, 255ms)
+✓ built the development host for macOS (587ms)
+• macOS (xupengfeideMac-M1) connected, build 1
+warn macOS: macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ rebuilt crates/terminal/tests/TerminalMemory.tsx (18ms), 1 device
+• macOS (xupengfeideMac-M1) disconnected

@@ -1,0 +1,160 @@
+{
+  "blocking": [],
+  "core": {
+    "cargo": {
+      "installed": true,
+      "version": "cargo 1.100.1 (3acc79c0c 2026-11-05)"
+    },
+    "clippy": {
+      "installed": true,
+      "version": "clippy 0.1.100 (20ddd01716 2026-11-25)"
+    },
+    "rustc": {
+      "installed": true,
+      "version": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+    },
+    "rustfmt": {
+      "installed": true,
+      "version": "rustfmt 1.11.0-stable (20ddd01716 2026-11-25)"
+    }
+  },
+  "degraded": [
+    "build_and_cache.kache",
+    "build_and_cache.cargo_gc",
+    "build_and_cache.cargo_steward",
+    "build_and_cache.cargo_hakari",
+    "build_and_cache.sccache",
+    "build_and_cache.mold",
+    "build_and_cache.lld",
+    "fast_iteration.blaze",
+    "fast_iteration.relax",
+    "fast_iteration.bacon",
+    "fast_iteration.cargo_nextest",
+    "fast_iteration.just",
+    "fast_iteration.rust_analyzer",
+    "quality_and_security.cargo_audit",
+    "quality_and_security.cargo_llvm_cov",
+    "quality_and_security.cargo_mutants",
+    "quality_and_security.cargo_semver_checks",
+    "porting.rust_anything",
+    "porting.fast_anything"
+  ],
+  "exit_code": 0,
+  "project": {
+    "ci_cache": null,
+    "cwd": "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust",
+    "edition": null,
+    "has_cargo_lock": true,
+    "has_clippy_toml": false,
+    "has_deny_toml": true,
+    "has_justfile": false,
+    "has_lints_section": false,
+    "has_rust_toolchain": true,
+    "is_rust_project": true,
+    "is_workspace": true,
+    "project_memory": null,
+    "rustc_wrapper_conflict": false,
+    "rustc_wrappers": [],
+    "tokio_full_in_lib": false
+  },
+  "recommendations": [
+    "Add clippy.toml (ohmyrust init) for BeautifulRust rules.",
+    "Add [lints] section (ohmyrust init) to Cargo.toml.",
+    "Workspace detected; consider cargo-hakari if feature unification slows builds."
+  ],
+  "status": "ok",
+  "tooling": {
+    "build_and_cache": {
+      "cargo_gc": {
+        "installed": false,
+        "version": null
+      },
+      "cargo_hakari": {
+        "installed": false,
+        "version": null
+      },
+      "cargo_steward": {
+        "installed": false,
+        "version": null
+      },
+      "kache": {
+        "installed": false,
+        "version": null
+      },
+      "lld": {
+        "installed": false,
+        "version": null
+      },
+      "mold": {
+        "installed": false,
+        "version": null
+      },
+      "sccache": {
+        "installed": false,
+        "version": null
+      }
+    },
+    "fast_iteration": {
+      "bacon": {
+        "installed": false,
+        "version": null
+      },
+      "blaze": {
+        "installed": false,
+        "version": null
+      },
+      "cargo_nextest": {
+        "installed": false,
+        "version": null
+      },
+      "just": {
+        "installed": false,
+        "version": null
+      },
+      "relax": {
+        "installed": false,
+        "version": null
+      },
+      "rust_analyzer": {
+        "installed": false,
+        "version": null
+      }
+    },
+    "porting": {
+      "fast_anything": {
+        "installed": false,
+        "version": null
+      },
+      "rust_anything": {
+        "installed": false,
+        "version": null
+      }
+    },
+    "quality_and_security": {
+      "cargo_audit": {
+        "installed": false,
+        "version": null
+      },
+      "cargo_deny": {
+        "installed": true,
+        "version": "cargo-deny 0.22.3"
+      },
+      "cargo_llvm_cov": {
+        "installed": false,
+        "version": null
+      },
+      "cargo_machete": {
+        "installed": true,
+        "version": "0.10.1"
+      },
+      "cargo_mutants": {
+        "installed": false,
+        "version": null
+      },
+      "cargo_semver_checks": {
+        "installed": false,
+        "version": null
+      }
+    }
+  }
+}

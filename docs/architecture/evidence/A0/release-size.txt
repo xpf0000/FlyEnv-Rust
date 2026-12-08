@@ -1,0 +1,1 @@
+37584	/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/dist/FlyEnv Native PoC.app

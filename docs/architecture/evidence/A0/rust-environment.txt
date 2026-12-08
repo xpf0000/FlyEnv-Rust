@@ -1,0 +1,75 @@
+Started 2026-12-08T15:24:36.372211+00:00
+RUSTUP_TOOLCHAIN=stable
+CARGO_BUILD_JOBS=2
+CARGO_INCREMENTAL=0
+CARGO_TARGET_DIR=/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/target
+RUSTC_WRAPPER=<unset>
+$ git status --short --branch
+## refactor/architecture-foundation
+?? FlyEnv-Rust-Architecture-Refactor.md
+?? docs/architecture/
+
+exit=0
+
+$ git rev-parse HEAD
+679d43e76334b5a41e18682ae73b8e6fc83e3aa7
+
+exit=0
+
+$ git -C ../FlyEnv status --short --branch
+## master...origin/master
+
+exit=0
+
+$ git -C ../FlyEnv rev-parse HEAD
+c39c72dfa6bbfcd61c65fae29231b99460e8bc7c
+
+exit=0
+
+$ rustup show active-toolchain
+stable-aarch64-apple-darwin (overridden by environment variable RUSTUP_TOOLCHAIN)
+
+exit=0
+
+$ rustc -Vv
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: aarch64-apple-darwin
+release: 1.100.1
+LLVM version: 23.1.5
+
+exit=0
+
+$ cargo -V
+cargo 1.100.1 (3acc79c0c 2026-11-05)
+
+exit=0
+
+$ cargo clippy --version
+clippy 0.1.100 (20ddd01716 2026-11-25)
+
+exit=0
+
+$ rustfmt --version
+rustfmt 1.11.0-stable (20ddd01716 2026-11-25)
+
+exit=0
+
+$ ohmyrust --version
+ohmyrust v0.2.1
+
+exit=0
+
+$ uname -ms
+Darwin arm64
+
+exit=0
+
+$ sw_vers
+ProductName:		macOS
+ProductVersion:		15.0.1
+BuildVersion:		24A348
+
+exit=0

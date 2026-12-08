@@ -1,0 +1,31 @@
+source	line	production testID or supplied id prop
+src/Files.tsx	209	"config-reload"
+src/Files.tsx	238	"config-find"
+src/Files.tsx	266	"nginx-config-editor"
+src/Files.tsx	288	"config-save"
+src/Files.tsx	295	"config-check"
+src/Files.tsx	401	{"nginx-" + p.kind + "-log"}
+src/FlyEnv.tsx	91	"settings-language"
+src/FlyEnv.tsx	101	"settings-theme"
+src/FlyEnv.tsx	114	{"accent-" + v()[0]}
+src/FlyEnv.tsx	245	{"nav-" + v().id}
+src/FlyEnv.tsx	274	{"switch-" + v().id}
+src/FlyEnv.tsx	365	"nginx-tabs"
+src/FlyEnv.tsx	434	"terminal-open"
+src/FlyEnv.tsx	457	"notice-close"
+src/FlyEnv.tsx	539	"window-drag-region"
+src/NginxService.tsx	60	"service-refresh"
+src/NginxService.tsx	70	"service-directories"
+src/NginxService.tsx	121	{"select-" + testSuffix()}
+src/NginxService.tsx	165	{"service-" + (live() ? "stop" : "start") + "-" + testSuffix()}
+src/Terminal.tsx	122	"terminal-hide"
+src/Terminal.tsx	123	"terminal-end"
+src/Terminal.tsx	127	"terminal-surface"
+src/Versions.tsx	101	"catalog-refresh"
+src/Versions.tsx	136	"brew-version"
+src/Versions.tsx	140	"brew-install"
+src/Versions.tsx	142	"brew-uninstall"
+src/Versions.tsx	146	"brew-shell"
+src/Versions.tsx	153	"catalog-search"
+src/Versions.tsx	194	{"package-" + v().version}
+src/ui.tsx	141	{"tab-" + item().value}

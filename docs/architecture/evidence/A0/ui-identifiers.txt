@@ -1,0 +1,27 @@
+App.tsx:10:    <Window id="main" title="FlyEnv Native PoC" defaultSize={{ width: 1200, height: 800 }}
+src/FlyEnv.tsx:91:              id="settings-language"
+src/FlyEnv.tsx:101:              id="settings-theme"
+src/FlyEnv.tsx:114:                    testID={"accent-" + v()[0]}
+src/FlyEnv.tsx:245:        testID={"nav-" + v().id}
+src/FlyEnv.tsx:365:                id="nginx-tabs"
+src/FlyEnv.tsx:434:              id="terminal-open"
+src/FlyEnv.tsx:457:              <IconButton id="notice-close" name="close" label={t("close")} onPress={() => notice.set(null)} />
+src/FlyEnv.tsx:539:        testID="window-drag-region"
+src/Files.tsx:209:            id="config-reload"
+src/Files.tsx:238:                id="config-find"
+src/Files.tsx:266:            testID="nginx-config-editor"
+src/Files.tsx:288:          id="config-save"
+src/Files.tsx:295:          id="config-check"
+src/Files.tsx:401:            testID={"nginx-" + p.kind + "-log"}
+src/NginxService.tsx:60:            id="service-refresh"
+src/NginxService.tsx:70:          id="service-directories"
+src/NginxService.tsx:121:                        testID={"select-" + testSuffix()}
+src/Versions.tsx:101:            id="catalog-refresh"
+src/Versions.tsx:136:                id="brew-version"
+src/Versions.tsx:140:              <Action id="brew-install" label={t("install")} onPress={() => void brew("install")} />
+src/Versions.tsx:142:                id="brew-uninstall"
+src/Versions.tsx:146:              <Action id="brew-shell" label={t("terminal")} onPress={() => p.onTerminal("shell")} />
+src/Versions.tsx:153:            id="catalog-search"
+src/Terminal.tsx:122:      <Action id="terminal-hide" label={t("terminalHide")} onPress={props.onClose}/>
+src/Terminal.tsx:123:      <Action id="terminal-end" label={t("terminalEnd")} disabled={!ready()} onPress={() => { void end() }}/>
+src/Terminal.tsx:127:    <Terminal testID="terminal-surface" accessibilityLabel={t("terminal")} scrollback={3000}

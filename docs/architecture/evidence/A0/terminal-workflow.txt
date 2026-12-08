@@ -1,0 +1,60 @@
+   Compiling smallvec v1.16.6
+   Compiling syn v2.0.119
+   Compiling memchr v2.8.4
+   Compiling parking_lot_core v0.9.12
+   Compiling parking_lot v0.12.5
+   Compiling string_cache v0.8.9
+   Compiling icu_normalizer v2.4.0
+   Compiling markup5ever v0.12.1
+   Compiling idna_adapter v1.2.2
+   Compiling form_urlencoded v1.2.3
+   Compiling flate2 v1.1.11
+   Compiling idna v1.1.0
+   Compiling serde_json v1.0.157
+   Compiling thiserror-impl v1.0.69
+   Compiling html5ever v0.27.0
+   Compiling thiserror v1.0.69
+   Compiling rust-i18n-macro v4.2.4
+   Compiling aho-corasick v1.1.5
+   Compiling nsh-macros v0.8.1
+   Compiling regex-automata v0.4.19
+   Compiling tokio v1.54.1
+   Compiling rust-i18n v4.2.4
+   Compiling filedescriptor v0.8.3
+   Compiling url v2.5.9
+   Compiling wuff v0.2.10
+   Compiling xml5ever v0.18.1
+   Compiling taffy v0.16.1
+   Compiling portable-pty v0.9.0
+   Compiling vte v0.15.0
+   Compiling markup5ever_rcdom v0.3.0
+   Compiling regex v1.13.2
+   Compiling flyenv-terminal v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/terminal)
+   Compiling nsh-core v0.8.1
+   Compiling nsh-base v0.8.1
+    Finished `test` profile [unoptimized] target(s) in 37.16s
+     Running unittests src/lib.rs (target/debug/build/flyenv-terminal/8585e3a256d81c32/out/flyenv_terminal-8585e3a256d81c32)
+
+running 2 tests
+test output::tests::split_utf8_and_invalid_bytes ... ok
+test output::tests::lagging_view_gets_truncation_and_can_catch_up ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pty.rs (target/debug/build/flyenv-terminal/9be36bda2bda2511/out/pty-9be36bda2bda2511)
+
+running 5 tests
+test mutation_requires_explicit_confirmation ... ok
+test ending_a_session_removes_its_stubborn_foreground_job ... ok
+Homebrew 7.0.17
+test tty_resize_environment_unicode_ctrl_c_and_exit_status ... ok
+test real_pty_drives_the_shipped_nsh_emulator_with_scrollback_sgr_and_cursor_moves ... ok
+test installed_homebrew_reports_version_through_pty ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+   Doc-tests flyenv_terminal
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

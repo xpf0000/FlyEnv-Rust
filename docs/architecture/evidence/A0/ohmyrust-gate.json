@@ -1,0 +1,55 @@
+{
+  "cwd": "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust",
+  "exit_code": 2,
+  "gates": [
+    {
+      "errors": 0,
+      "name": "static_audit",
+      "output": ".nsh/rust/ios-app/main.rs:14 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/ios-app/main.rs:21 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/ios-app/main.rs:28 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/ios-app/main.rs:36 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/macos-app/main.rs:14 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/macos-app/main.rs:21 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/macos-app/main.rs:28 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/macos-app/main.rs:36 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/test/main.rs:10 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/test/main.rs:16 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "status": "fail",
+      "warnings": 42
+    },
+    {
+      "command": "cargo fmt --check",
+      "duration_ms": 171,
+      "exit_code": 0,
+      "name": "fmt",
+      "status": "pass",
+      "timed_out": false
+    },
+    {
+      "command": "cargo clippy --all-targets --all-features -- -D warnings",
+      "duration_ms": 652,
+      "exit_code": 0,
+      "name": "clippy",
+      "status": "pass",
+      "timed_out": false
+    },
+    {
+      "command": "cargo test",
+      "duration_ms": 1159,
+      "exit_code": 0,
+      "name": "test",
+      "status": "pass",
+      "timed_out": false
+    },
+    {
+      "command": "cargo deny check",
+      "duration_ms": 1758,
+      "exit_code": 0,
+      "name": "deny",
+      "status": "pass",
+      "timed_out": false
+    },
+    {
+      "command": "cargo machete",
+      "duration_ms": 96,
+      "exit_code": 0,
+      "name": "machete",
+      "status": "pass",
+      "timed_out": false
+    }
+  ],
+  "score": 0,
+  "status": "fail"
+}

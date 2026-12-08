@@ -1,0 +1,2 @@
+0d071d42146a4c8bfd94c8ab319195f898f5b0b6ce5e4a052522e31068419f59  dist/FlyEnv-Native-PoC-macOS-arm64.zip
+Validated against docs/evidence/macos-release.txt. codesign --verify --deep --strict exited 0.
