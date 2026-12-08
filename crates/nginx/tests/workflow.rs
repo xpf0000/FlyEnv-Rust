@@ -1,0 +1,446 @@
+use flyenv_nginx::Backend;
+use serde_json::{Value, json};
+use std::{
+    fs,
+    io::{Read, Seek, SeekFrom, Write},
+    net::{TcpListener, TcpStream},
+    path::Path,
+    thread,
+    time::{Duration, Instant},
+};
+use tempfile::tempdir;
+
+fn call(b: &Backend, method: &str, args: Value) -> Value {
+    b.dispatch(method, args)
+        .unwrap_or_else(|e| panic!("{method}: {e}"))
+}
+fn available() -> u16 {
+    TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+fn with_port(b: &Backend, port: u16) -> Value {
+    let c = call(b, "configRead", json!({}));
+    call(
+        b,
+        "configSave",
+        json!({"text":c["text"].as_str().unwrap().replace("127.0.0.1:18088",&format!("127.0.0.1:{port}")),"revision":c["revision"]}),
+    )
+}
+fn request(port: u16) -> String {
+    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    s.write_all(b"GET /flyenv-evidence HTTP/1.0\r\nHost: localhost\r\n\r\n")
+        .unwrap();
+    let mut reply = String::new();
+    s.read_to_string(&mut reply).unwrap();
+    reply
+}
+
+#[test]
+fn config_preserves_encoding_permissions_and_detects_external_edits() {
+    let temp = tempdir().unwrap();
+    let b = Backend::open(temp.path().into()).unwrap();
+    assert!(Backend::open(temp.path().into()).is_err());
+    let c = call(&b, "configRead", Value::Null);
+    let path = Path::new(c["path"].as_str().unwrap());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let original = fs::metadata(path).unwrap().permissions();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o400)).unwrap();
+        let denied = b
+            .dispatch(
+                "configSave",
+                json!({"text":"should fail","revision":c["revision"]}),
+            )
+            .unwrap_err();
+        assert_eq!(denied.code, "permission");
+        fs::set_permissions(path, original).unwrap();
+    }
+    let text = "中文\r\n";
+    let bytes: Vec<_> = [0xff, 0xfe]
+        .into_iter()
+        .chain(text.encode_utf16().flat_map(u16::to_le_bytes))
+        .collect();
+    fs::write(path, &bytes).unwrap();
+    assert_eq!(
+        b.dispatch(
+            "configSave",
+            json!({"text":"discarded","revision":c["revision"]})
+        )
+        .unwrap_err()
+        .code,
+        "conflict"
+    );
+    let c = call(&b, "configRead", Value::Null);
+    assert_eq!(c["text"], text);
+    let saved = call(
+        &b,
+        "configSave",
+        json!({"text":"中文!\n","revision":c["revision"]}),
+    );
+    assert_eq!(saved["text"], "中文!\r\n");
+    assert!(fs::read(path).unwrap().starts_with(&[255, 254]));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let target = path.with_file_name("local.conf");
+        fs::rename(path, &target).unwrap();
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o640)).unwrap();
+        symlink(&target, path).unwrap();
+        call(
+            &b,
+            "configSave",
+            json!({"text":"ok\n","revision":saved["revision"]}),
+        );
+        assert!(path.is_symlink());
+        assert_eq!(
+            fs::metadata(&target).unwrap().permissions().mode() & 0o777,
+            0o640
+        );
+        let outside = temp.path().join("external");
+        fs::write(&outside, "preserve").unwrap();
+        fs::remove_file(path).unwrap();
+        symlink(&outside, path).unwrap();
+        assert_eq!(
+            b.dispatch("configRead", Value::Null).unwrap_err().code,
+            "outsideRoot"
+        );
+        assert_eq!(fs::read_to_string(outside).unwrap(), "preserve");
+    }
+    fs::remove_file(path).unwrap();
+    drop(b);
+    let reopened = Backend::open(temp.path().into()).unwrap();
+    assert_eq!(
+        reopened
+            .dispatch("configRead", Value::Null)
+            .unwrap_err()
+            .code,
+        "missing"
+    );
+}
+
+#[test]
+fn log_cursor_tracks_rotation_truncation_utf8_and_large_files() {
+    let temp = tempdir().unwrap();
+    let b = Backend::open(temp.path().into()).unwrap();
+    let q = json!({"kind":"access"});
+    let empty = call(&b, "logs", q.clone());
+    assert_eq!(empty["exists"], false);
+    let path = Path::new(empty["path"].as_str().unwrap());
+    let mut file = fs::File::create(path).unwrap();
+    file.seek(SeekFrom::Start(100 * 1024 * 1024)).unwrap();
+    file.write_all("tail\n".as_bytes()).unwrap();
+    let t = Instant::now();
+    let a = call(&b, "logs", q.clone());
+    println!(
+        "100 MiB sparse-log initial read: {} µs",
+        t.elapsed().as_micros()
+    );
+    assert_eq!(a["text"].as_str().unwrap().len(), 65536);
+    file.write_all(&[0xe4, 0xb8]).unwrap();
+    let part = call(&b, "logs", json!({"kind":"access","cursor":a["cursor"]}));
+    assert_eq!(part["text"], "");
+    file.write_all(&[0xad]).unwrap();
+    let b1 = call(&b, "logs", json!({"kind":"access","cursor":part["cursor"]}));
+    assert_eq!(b1["text"], "中");
+    fs::rename(path, path.with_extension("old")).unwrap();
+    fs::write(path, "rotated").unwrap();
+    let rotated = call(&b, "logs", json!({"kind":"access","cursor":b1["cursor"]}));
+    assert_eq!(rotated["reset"], true);
+    fs::write(path, "new file after truncation").unwrap();
+    let trunc = call(
+        &b,
+        "logs",
+        json!({"kind":"access","cursor":rotated["cursor"]}),
+    );
+    assert_eq!(trunc["text"], "new file after truncation");
+    assert_eq!(trunc["reset"], true);
+    let clear = call(&b, "logClear", q);
+    assert_eq!(clear["text"], "");
+    assert_eq!(fs::metadata(path).unwrap().len(), 0);
+    #[cfg(unix)]
+    {
+        let outside = temp.path().join("untouched.log");
+        fs::write(&outside, "untouched").unwrap();
+        fs::remove_file(path).unwrap();
+        fs::hard_link(&outside, path).unwrap();
+        assert_eq!(
+            b.dispatch("logClear", json!({"kind":"access"}))
+                .unwrap_err()
+                .code,
+            "ownership"
+        );
+        assert_eq!(fs::read_to_string(outside).unwrap(), "untouched");
+    }
+}
+
+#[test]
+#[ignore = "requires a locally installed nginx"]
+fn service_uses_its_own_process_http_logs_and_conflict_errors() {
+    let temp = tempdir().unwrap();
+    let b = Backend::open(temp.path().into()).unwrap();
+    let versions = call(&b, "scan", Value::Null);
+    println!("scan: {versions}");
+    let bin = &versions[0]["bin"];
+    assert!(bin.is_string());
+    let port = available();
+    let c = with_port(&b, port);
+    let args = json!({"bin":bin});
+    let check = call(&b, "check", args.clone());
+    assert!(check["output"].as_str().unwrap().contains("successful"));
+    let started = call(&b, "start", args.clone());
+    println!("start {started}");
+    assert_eq!(started["state"], "running");
+    assert!(request(port).contains("FlyEnv Native PoC"));
+    assert!(
+        call(&b, "logs", json!({"kind":"access"}))["text"]
+            .as_str()
+            .unwrap()
+            .contains("GET /flyenv-evidence")
+    );
+    let restart = call(&b, "restart", args.clone());
+    assert_ne!(restart["pid"], started["pid"]);
+    assert!(request(port).contains("200 OK"));
+    #[cfg(unix)]
+    {
+        let pid = restart["pid"].as_u64().unwrap().to_string();
+        let result = std::process::Command::new("/bin/kill")
+            .args(["-TERM", &pid])
+            .status()
+            .unwrap();
+        assert!(result.success());
+        let until = Instant::now() + Duration::from_secs(5);
+        while call(&b, "status", Value::Null)["state"] == "running" {
+            assert!(Instant::now() < until);
+            thread::sleep(Duration::from_millis(25));
+        }
+        assert_eq!(call(&b, "status", Value::Null)["state"], "error");
+    }
+    call(&b, "stop", Value::Null);
+    let occupied = TcpListener::bind(("127.0.0.1", port)).unwrap();
+    let err = b.dispatch("start", args.clone()).unwrap_err();
+    println!("port conflict: {err}");
+    assert_eq!(err.code, "portInUse");
+    drop(occupied);
+    call(&b, "start", args.clone());
+    assert_eq!(call(&b, "stop", Value::Null)["state"], "stopped");
+    assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    call(
+        &b,
+        "configSave",
+        json!({"text":"not_a_real_directive;","revision":c["revision"]}),
+    );
+    assert!(
+        b.dispatch("start", args)
+            .unwrap_err()
+            .message
+            .contains("unknown directive")
+    );
+}
+
+#[test]
+#[ignore = "queries live catalog and downloads a real upstream package"]
+fn live_install_cancel_retry_serve_uninstall() {
+    let temp = tempdir().unwrap();
+    let b = Backend::open(temp.path().into()).unwrap();
+    let port = available();
+    with_port(&b, port);
+    let all = call(&b, "catalog", Value::Null);
+    let first = &all[0];
+    println!("release: {first}");
+    assert_eq!(first["installed"], false);
+    let args = json!({"version":first["version"]});
+    call(&b, "download", args.clone());
+    let limit = Instant::now() + Duration::from_secs(40);
+    loop {
+        let p = call(&b, "downloadStatus", Value::Null);
+        if p["bytes"].as_u64().unwrap() > 0 && p["state"] == "downloading" {
+            println!("cancel after {} actual bytes", p["bytes"]);
+            break;
+        }
+        assert_eq!(p["state"], "downloading");
+        assert!(Instant::now() < limit);
+        thread::sleep(Duration::from_millis(2));
+    }
+    call(&b, "cancel", Value::Null);
+    fn finished(b: &Backend) -> Value {
+        let until = Instant::now() + Duration::from_secs(100);
+        let mut prev = Value::Null;
+        loop {
+            let p = call(b, "downloadStatus", Value::Null);
+            if p["bytes"] != prev["bytes"] || p["state"] != prev["state"] {
+                println!("transfer {p}");
+                prev = p.clone();
+            }
+            if ["error", "cancelled", "installed"].contains(&p["state"].as_str().unwrap()) {
+                return p;
+            }
+            assert!(Instant::now() < until);
+            thread::sleep(Duration::from_millis(45));
+        }
+    }
+    assert_eq!(finished(&b)["state"], "cancelled");
+    assert_eq!(
+        fs::read_dir(temp.path().join("nginx/packages"))
+            .unwrap()
+            .count(),
+        0
+    );
+    call(&b, "download", args.clone());
+    let installed = finished(&b);
+    assert_eq!(installed["state"], "installed");
+    assert!(installed["bytes"].as_u64().unwrap() > 0);
+    let versions = call(&b, "scan", Value::Null);
+    let row = versions
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["source"] == "PoC")
+        .unwrap();
+    let selected = json!({"bin":row["bin"]});
+    call(&b, "check", selected.clone());
+    let active = call(&b, "start", selected);
+    println!("serving {active}");
+    assert!(request(port).contains("FlyEnv Native PoC"));
+    assert!(
+        call(&b, "logs", json!({"kind":"access"}))["text"]
+            .as_str()
+            .unwrap()
+            .contains("flyenv-evidence")
+    );
+    assert!(
+        call(&b, "logs", json!({"kind":"error"}))["exists"]
+            .as_bool()
+            .unwrap()
+    );
+    assert_eq!(
+        b.dispatch("uninstall", args.clone()).unwrap_err().code,
+        "confirmation"
+    );
+    let confirmed = json!({"version":first["version"],"confirmed":true});
+    assert_eq!(
+        b.dispatch("uninstall", confirmed.clone()).unwrap_err().code,
+        "running"
+    );
+    call(&b, "stop", Value::Null);
+    call(&b, "uninstall", confirmed);
+    assert_eq!(
+        fs::read_dir(temp.path().join("nginx/packages"))
+            .unwrap()
+            .count(),
+        0
+    );
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "starts a real temporary nginx and kills only the child test host"]
+fn abrupt_host_exit_releases_own_listener() {
+    const HOME_KEY: &str = "FLYENV_NGINX_CRASH_TEST_ROOT";
+    if let Some(root) = std::env::var_os(HOME_KEY) {
+        let port = std::env::var("FLYENV_NGINX_CRASH_TEST_PORT")
+            .unwrap()
+            .parse()
+            .unwrap();
+        let root = std::path::PathBuf::from(root);
+        let b = Backend::open(root.clone()).unwrap();
+        let versions = call(&b, "scan", Value::Null);
+        with_port(&b, port);
+        let started = call(&b, "start", json!({"bin":versions[0]["bin"]}));
+        fs::write(root.join("started-pid"), started["pid"].to_string()).unwrap();
+        loop {
+            thread::park();
+        }
+    }
+    let root = tempdir().unwrap();
+    let port = available();
+    let unrelated = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let mut host = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--ignored",
+            "--exact",
+            "abrupt_host_exit_releases_own_listener",
+        ])
+        .env(HOME_KEY, root.path())
+        .env("FLYENV_NGINX_CRASH_TEST_PORT", port.to_string())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let ready = root.path().join("started-pid");
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while !ready.exists() {
+        assert!(
+            host.try_wait().unwrap().is_none(),
+            "child test host exited early"
+        );
+        if Instant::now() >= deadline {
+            host.kill().unwrap();
+            host.wait().unwrap();
+            panic!("timed out waiting for child host");
+        }
+        thread::sleep(Duration::from_millis(30));
+    }
+    assert!(request(port).contains("200 OK"));
+    host.kill().unwrap();
+    host.wait().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while TcpStream::connect(("127.0.0.1", port)).is_ok() {
+        assert!(
+            Instant::now() < deadline,
+            "Nginx listener survived host crash"
+        );
+        thread::sleep(Duration::from_millis(50));
+    }
+    assert!(TcpStream::connect(unrelated.local_addr().unwrap()).is_ok());
+}
+
+#[test]
+fn measures_bounded_read_of_large_log() {
+    let root = tempdir().unwrap();
+    let b = Backend::open(root.path().into()).unwrap();
+    let q = json!({"kind":"access"});
+    let log = call(&b, "logs", q.clone());
+    let mut file = fs::File::create(log["path"].as_str().unwrap()).unwrap();
+    let block = b"127.0.0.1 - GET /flyenv-native-evidence HTTP/1.1 200 OK\n".repeat(2048);
+    let target = 128 * 1024 * 1024;
+    let mut remaining = target;
+    while remaining > 0 {
+        let n = remaining.min(block.len());
+        file.write_all(&block[..n]).unwrap();
+        remaining -= n;
+    }
+    file.sync_all().unwrap();
+    drop(file);
+    let first = call(&b, "logs", q.clone());
+    assert_eq!(first["text"].as_str().unwrap().len(), 65536);
+    let mut samples = Vec::new();
+    for _ in 0..31 {
+        let t = Instant::now();
+        let tail = call(&b, "logs", q.clone());
+        let micros = t.elapsed().as_micros();
+        assert_eq!(tail["text"].as_str().unwrap().len(), 65536);
+        samples.push(micros);
+    }
+    samples.sort();
+    println!(
+        "128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min={} median={} p95={} max={}",
+        samples[0], samples[15], samples[29], samples[30]
+    );
+}
+
+#[test]
+fn existing_unowned_directories_are_preserved() {
+    let root = tempdir().unwrap();
+    let foreign = root.path().join("nginx/common/conf");
+    fs::create_dir_all(&foreign).unwrap();
+    let path = foreign.join("nginx.conf");
+    fs::write(&path, "preserve\n").unwrap();
+    let opened = Backend::open(root.path().into());
+    assert!(opened.is_err());
+    assert_eq!(fs::read_to_string(path).unwrap(), "preserve\n");
+    assert!(!root.path().join("nginx/instance.lock").exists());
+}
