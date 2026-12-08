@@ -1,0 +1,8 @@
+29439f3a63c022ae318757c01e61bba7e3bc187dfaeb693dbf0457708e70ac88  /jingjingxyk/build-static-nginx/releases/download/v1.2.0/nginx-1.27.4-linux-arm64.tar.xz
+21b248d269ada057d97daa6a4770fac1ae0928ea1528f9de592584cdc9329b7c  /jingjingxyk/build-static-nginx/releases/download/v1.2.0/nginx-1.27.4-linux-x64.tar.xz
+ce980959fbfe05ff2d8859dbb8374a98ea0260edff5eacd535d9dbea25bd4990  /jingjingxyk/build-static-nginx/releases/download/v1.2.0/nginx-1.27.4-macos-arm64.tar.xz
+285ae3cd88b98394bbb47a7c0f362e8af1e8f040454619cfcf3163534ab39c1a  /jingjingxyk/build-static-nginx/releases/download/v1.2.0/nginx-1.27.4-macos-x64.tar.xz
+98d3984eaff4474f9e55d8eeced41fb5461d70e9c8e4c6aefd53b49569f28357  /jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-linux-arm64.tar.xz
+f9487c3283e3a24e5ec3a62bec7b7e3a40efd6ef1a7c97202d63fb001de8f24e  /jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-linux-x64.tar.xz
+aa32d069d22999442c9afe68e6a9ec7f3594abde5c52adc273f0e58f6639aad7  /jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-macos-arm64.tar.xz
+58245b43dcd1d912e36c6438a5fba71c61604c20208ece4ec96bd942d6625656  /jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-macos-x64.tar.xz

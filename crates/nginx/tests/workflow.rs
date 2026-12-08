@@ -290,8 +290,40 @@ fn live_install_cancel_retry_serve_uninstall() {
             .count(),
         0
     );
+    #[cfg(unix)]
+    fn cpu_times() -> (i64, i64) {
+        use nix::sys::{
+            resource::{UsageWho, getrusage},
+            time::TimeValLike,
+        };
+        let usage = getrusage(UsageWho::RUSAGE_SELF).unwrap();
+        (
+            usage.user_time().num_microseconds(),
+            usage.system_time().num_microseconds(),
+        )
+    }
+    #[cfg(unix)]
+    let before = cpu_times();
+    let started = Instant::now();
     call(&b, "download", args.clone());
     let installed = finished(&b);
+    let elapsed = started.elapsed().as_secs_f64();
+    #[cfg(unix)]
+    {
+        let after = cpu_times();
+        let user = after.0 - before.0;
+        let system = after.1 - before.1;
+        println!(
+            "Download through install: bytes={} wall_s={elapsed:.6} cpu_user_us={user} cpu_system_us={system} cpu_one_core_pct={:.3}",
+            installed["bytes"],
+            (user + system) as f64 / (elapsed * 10_000.0)
+        );
+    }
+    #[cfg(not(unix))]
+    println!(
+        "Download through install: bytes={} wall_s={elapsed:.6}",
+        installed["bytes"]
+    );
     assert_eq!(installed["state"], "installed");
     assert!(installed["bytes"].as_u64().unwrap() > 0);
     let versions = call(&b, "scan", Value::Null);

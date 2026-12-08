@@ -30,6 +30,8 @@ struct Progress {
     error: Option<String>,
     sha256: Option<String>,
     warning: Option<String>,
+    #[serde(rename = "metadataSource")]
+    metadata_source: Option<&'static str>,
 }
 struct Task {
     progress: Progress,
@@ -114,54 +116,6 @@ fn ensure_active(rx: &tokio::sync::watch::Receiver<bool>) -> Result<()> {
         Ok(())
     }
 }
-async fn metadata(client: &Client, url: &Url) -> Result<Option<String>> {
-    let mut segments = url.path_segments().ok_or_else(|| Error::new("url", url))?;
-    let asset = segments.next_back().ok_or_else(|| Error::new("url", url))?;
-    let tag = segments.next_back().ok_or_else(|| Error::new("url", url))?;
-    let api =
-        format!("https://api.github.com/repos/jingjingxyk/build-static-nginx/releases/tags/{tag}");
-    let meta: Value = client
-        .get(api)
-        .send()
-        .await
-        .map_err(network)?
-        .error_for_status()
-        .map_err(network)?
-        .json()
-        .await
-        .map_err(network)?;
-    let assets = meta["assets"]
-        .as_array()
-        .ok_or_else(|| Error::new("metadata", "Release has no assets"))?;
-    let item = assets
-        .iter()
-        .find(|a| a["name"] == asset)
-        .ok_or_else(|| Error::new("metadata", "Asset missing from release"))?;
-    if let Some(d) = item["digest"].as_str() {
-        return d
-            .strip_prefix("sha256:")
-            .map(|s| Some(s.to_owned()))
-            .ok_or_else(|| Error::new("checksum", "Unsupported publisher digest"));
-    }
-    if assets
-        .iter()
-        .filter_map(|a| a["name"].as_str())
-        .any(|name| {
-            let n = name.to_ascii_lowercase();
-            n.contains("checksum")
-                || n.contains("sha256")
-                || n == format!("{asset}.sig")
-                || n == format!("{asset}.asc")
-        })
-    {
-        return Err(Error::new(
-            "checksum",
-            "Release supplies a separate integrity file; cannot verify this format",
-        ));
-    }
-    Ok(None)
-}
-
 impl Backend {
     pub(crate) fn fetch_catalog(&self) -> Result<Value> {
         let os = match std::env::consts::OS {
@@ -414,7 +368,9 @@ async fn stream_and_verify(
     transfer: &Transfer,
 ) -> Result<String> {
     let expected = if url.host_str() == Some("github.com") {
-        metadata(client, url).await?
+        let metadata = super::github::metadata(client, url).await?;
+        lock(&transfer.0)?.progress.metadata_source = Some(metadata.source);
+        metadata.digest
     } else {
         None
     };

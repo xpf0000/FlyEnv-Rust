@@ -4,6 +4,7 @@
 mod archive;
 mod download;
 mod files;
+mod github;
 mod scan;
 mod service;
 

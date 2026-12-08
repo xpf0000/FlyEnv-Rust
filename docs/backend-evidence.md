@@ -41,11 +41,11 @@ cargo test -p flyenv-nginx -- --include-ignored --nocapture
 ohmyrust audit --cwd crates/nginx --json
 ```
 
-4 个单元测试和 7 个集成测试，包括 3 个需明确选入的本机/网络工作流。独立 crate 的 ohmyrust audit 报告 score 100、warnings 0、errors 0。工作区工具链 gate、前端联调、其他平台和安装包另见项目总报告。
+7 个单元测试和 7 个集成测试，包括 3 个需明确选入的本机/网络工作流。独立 crate 的 ohmyrust audit 报告 score 100、warnings 0、errors 0。工作区工具链 gate、前端联调、其他平台和安装包另见项目总报告。
 
 ## 本机终端摘录
 
-以下为最终回归的输出节选，临时目录名省略。两个测试组在同一次开启 ignored 测试的运行中执行。
+以下为首次完整后端回归的输出节选，临时目录名省略。两个测试组在同一次开启 ignored 测试的运行中执行。
 
 ```text
 test archive::tests::reads_regular_deflated_zip ... ok
@@ -60,3 +60,14 @@ test result: ok. 7 passed; 0 failed; 0 ignored
 ```
 
 传输及服务两行提取了原 JSON 的相关字段。本次启动、停止和外部终止均作用于同一临时测试前缀；下载任务最终回收暂存目录。另一次 Release 性能测试的输出为 `128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=60 median=61 p95=68 max=79`。
+
+
+## GitHub 匿名元数据限流复测
+
+2026-12-08 14:17 UTC，REST 返回 HTTP 403，响应头为 `x-ratelimit-limit: 60`、`x-ratelimit-used: 60`、`x-ratelimit-remaining: 0`、`x-ratelimit-reset: 1796740520`。在配额恢复之前执行 `live_install_cancel_retry_serve_uninstall`，结果记录 `metadataSource=github-release-page`，先在 2,742 字节后取消，再以 1,825,696 字节完成下载，SHA-256 为 `aa32d069d22999442c9afe68e6a9ec7f3594abde5c52adc273f0e58f6639aad7`，安装后的 nginx PID 91255 实际提供 HTTP 并写入访问日志。
+
+`crates/nginx/src/github.rs` 仅对 429、或带限流响应头的 403 切换到同一 GitHub 仓库和 tag 的 expanded_assets。两个渠道都检查独立校验与签名文件；页面路径、条目完整性、目标资产及所展示的 SHA-256 经核验后才允许发布。历史无摘要的 v1.2.0、v1.3.0 共八个资产使用一次性从官方资产测得、纳入版本控制的 SHA-256。它们是历史文件指纹，不是发布者签名。无已知指纹的新无摘要包等待 REST 配额恢复。Windows 的 nginx.org ASC 流程保持单独验证。对应页面为 [v1.2.0 附件清单](https://github.com/jingjingxyk/build-static-nginx/releases/expanded_assets/v1.2.0) 和 [v1.3.0 附件清单](https://github.com/jingjingxyk/build-static-nginx/releases/expanded_assets/v1.3.0)。
+
+## 下载时 CPU
+
+Release 单独运行 `cargo test -p flyenv-nginx --release --test workflow live_install_cancel_retry_serve_uninstall -- --ignored --nocapture --test-threads=1`。同机样本数 1，响应的 metadataSource 为 github-release-page。开始点为取消后再次调用 download 前，结束点为首次轮询到 installed。单调墙钟 2.783397 秒，进程 RUSAGE_SELF 的用户 CPU 增量 99.922 ms、内核 70.351 ms，合计 170.273 ms，占单个逻辑核平均 6.117%。这一段含元数据查询、网络和磁盘 I/O、SHA、解包、等待版本探测、发布与 45 ms 轮询；排除前置查询、首次取消、桌面渲染、后续服务启动及派生进程自身的 CPU。传输了 1,825,696 字节。
