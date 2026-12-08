@@ -1,0 +1,32 @@
+{
+  "cwd": "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv",
+  "detected_bridges": [],
+  "exit_code": 0,
+  "has_cargo_toml": false,
+  "languages": {
+    "go": {
+      "files": 417,
+      "lines": 55549
+    },
+    "javascript": {
+      "files": 71,
+      "lines": 1251807
+    },
+    "python": {
+      "files": 5,
+      "lines": 194
+    },
+    "typescript": {
+      "files": 3885,
+      "lines": 597709
+    }
+  },
+  "next_steps": [
+    "Bootstrap a Cargo workspace via `ohmyrust new workspace <name>`.",
+    "Use `rust-anything` to port one leaf module at a time and record golden parity tests.",
+    "Gate each migrated module with `ohmyrust gate --strict`."
+  ],
+  "rationale": "Large non-Rust codebase (4378 files, 1905259 lines); migrate module-by-module with recorded parity checks.",
+  "recommended_strategy": "rust-anything",
+  "status": "ok"
+}

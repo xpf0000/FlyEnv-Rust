@@ -1,0 +1,7 @@
+ohmyrust init (DRY-RUN) — /Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust
+  - CREATE: /Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/clippy.toml
+  - CREATE: /Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/deny.toml
+  - CREATE: /Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/justfile
+  - APPEND: /Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/Cargo.toml
+  - CREATE: /Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/.ohmyrust/project.json
+  - APPEND: /Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/.gitignore

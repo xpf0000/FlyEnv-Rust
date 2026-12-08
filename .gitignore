@@ -1,0 +1,6 @@
+/.nsh/
+/dist/
+/target/
+**/target/
+.DS_Store
+/.ohmyrust/

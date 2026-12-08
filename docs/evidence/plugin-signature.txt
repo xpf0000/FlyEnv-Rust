@@ -1,0 +1,11 @@
+✓ created /private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/tmp.KJPr5vFr3S/ui: .gitignore, App.tsx, App.test.tsx, tsconfig.json, nsh.json
+→ run it with `nsh run /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/tmp.KJPr5vFr3S/ui`
+key e4c9a018266b79c1: /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/tmp.KJPr5vFr3S/root.secret (keep it secret), /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/tmp.KJPr5vFr3S/root.pub
+key 01d23a5f1614ab6e: /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/tmp.KJPr5vFr3S/release.secret (keep it secret), /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/tmp.KJPr5vFr3S/release.pub
+/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/tmp.KJPr5vFr3S/cert: key 01d23a5f1614ab6e certified by root e4c9a018266b79c1 for com.flyenv.probe until 365 days from now
+✓ built /private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/tmp.KJPr5vFr3S/ui/App.tsx (900 B js, 1.3 KB bytecode, 31ms)
+/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/tmp.KJPr5vFr3S/ui.nshpkg: com.flyenv.probe 1.0.0 (build 1), 0 assets, 5 KB, signed by 01d23a5f1614ab6e, for runtime 0.8.1 or newer
+valid: com.flyenv.probe 1.0.0 (build 1), release key 01d23a5f1614ab6e, sha256 d529cacbc55c0d34ad1d4c6422dda67969b40f6fcf50ff1f31a73b04b484995f, 0 assets, bytecode for this runtime
+key 3adb115e8c54f1ec: /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/tmp.KJPr5vFr3S/untrusted.secret (keep it secret), /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/tmp.KJPr5vFr3S/untrusted.pub
+error signed by key `e4c9a018266b79c1`, which is not trusted
+Trusted and untrusted root checks passed.
