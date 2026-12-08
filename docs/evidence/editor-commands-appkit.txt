@@ -1,0 +1,15 @@
+✓ built the Rust crate flyenv-native (522ms)
+✓ built the development host for macOS (592ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+Tab indented the selected lines by four spaces
+Undo restored the original indentation
+Redo restored the four-space indentation
+Find found the single occurrence
+Replace all changed the native editor contents and match count
+✓ tests/ui/EditorCommands.test.tsx › Nginx Editor indent, undo, redo, find and replace (4.6s)
+✓ 1 test: 1 passed, 0 failed (5.2s)
