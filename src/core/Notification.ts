@@ -1,0 +1,27 @@
+import { signal } from "nsh"
+import { t } from "../i18n"
+
+export interface Notice {
+  key?: string
+  detail?: string
+  params?: Record<string, string | number>
+  time: string
+  bad: boolean
+}
+export const notices = signal<Notice[]>([])
+export const notice = signal<Notice | null>(null)
+let timeout: ReturnType<typeof setTimeout> | undefined
+export function notify(key?: string, detail?: string, bad = false, params?: Notice["params"]) {
+  const event = { key, detail, params, bad, time: new Date().toLocaleTimeString() }
+  notices.update((items) => [event, ...items].slice(0, 60))
+  notice.set(event)
+  clearTimeout(timeout)
+  timeout = setTimeout(() => notice.set(null), bad ? 12000 : 4000)
+}
+export function message(e: Notice): string {
+  return [e.key ? t(e.key, e.params) : "", e.detail].filter(Boolean).join(" · ")
+}
+
+export function fail(error: unknown, key = "operationFailed") {
+  notify(key, error instanceof Error ? error.message : String(error), true)
+}

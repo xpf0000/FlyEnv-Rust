@@ -1,0 +1,11 @@
+page	pixels_different	RMSE_normalized
+a0-error-log.png	15167	0.0145881
+a0-narrow.png	5371	0.000304429
+a0-placeholder.png	7405	0.000250184
+a0-service.png	7405	0.000250184
+a0-versions.png	7405	0.000250184
+poc-access-log.png	13485	0.012061
+poc-config.png	20621	0.0160613
+poc-homebrew.png	7675	0.00028174
+poc-relaunch-zh.png	9956	0.000144697
+poc-settings-zh.png	6704	0.000108912

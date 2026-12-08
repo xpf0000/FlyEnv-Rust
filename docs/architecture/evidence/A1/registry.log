@@ -1,0 +1,5 @@
+✓ built the Rust crate flyenv-native (8.5s)
+✓ built the development host for macOS (9.8s)
+✗ tests/architecture/Registry.test.tsx › registry preserves navigation and module identity (11.2s)
+    the app rendered nothing in 10 s
+error 1 test: 0 passed, 1 failed (21.0s)

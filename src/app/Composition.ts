@@ -1,0 +1,33 @@
+import { platform } from "nsh"
+import { Application } from "nsh/desktop"
+import { AppModules, buildNavigation } from "../core/AppModules"
+import { fail } from "../core/Notification"
+import { createNginxModule } from "../modules/Nginx/Module"
+import { setupModule } from "../modules/Setup/Module"
+import { request } from "../bridge"
+import { TerminalSessions } from "../components/Terminal/Sessions"
+import { t } from "../i18n"
+import { confirm } from "../ui"
+import { createExitHandler } from "./Lifecycle"
+
+const osName = platform.os === "macos" ? "macOS" : platform.os === "windows" ? "Windows" : "Linux"
+export const sessions: TerminalSessions = new TerminalSessions(() => {
+  for (const module of modules.all()) module.refreshInstalled?.()
+})
+export const modules: AppModules = new AppModules(
+  osName,
+  buildNavigation([createNginxModule(sessions), setupModule]),
+)
+modules.reset("nginx")
+
+export const closeSessions = () => request("terminal.closeAll", {})
+export const requestExit = createExitHandler(
+  () => modules.all(),
+  (dirty) =>
+    confirm(t("exit"), dirty ? t("modified") + " · " + t("exitConfirm") : t("exitConfirm")),
+  async () => {
+    await closeSessions()
+    Application.quit()
+  },
+  fail,
+)

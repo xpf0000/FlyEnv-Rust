@@ -1,0 +1,16 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+    Finished `dev` profile [unoptimized] target(s) in 13.78s
+✓ built the Rust crate flyenv-native (13.9s)
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+    Finished `dev` profile [unoptimized] target(s) in 0.96s
+✓ built the development host for macOS (1.1s)
+ info platform_macos::dev loading build 1
+ warn core::platform macos: Tokens(Tokens is not supported on this platform and is ignored
+2026-12-08 23:46:15.950 nsh-app-flyenv-native-macos-host[18329:66340189] +[IMKClient subclass]: chose IMKClient_Legacy
+debug dev::server dev client disconnected: WebSocket protocol error: Connection reset without closing handshake
+✓ tests/architecture/Registry.test.tsx › registry preserves navigation and module identity (1.7s)
+✓ 1 test: 1 passed, 0 failed (2.8s)

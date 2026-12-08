@@ -1,0 +1,67 @@
+import { Image, Scroll, Text, View } from "nsh"
+import { Button } from "nsh/base"
+import { t, locale, localeOptions } from "../../i18n"
+import { images } from "../../icons"
+import { fail } from "../../core/Notification"
+import { accents, saveSettings, settings, type Preferences } from "../../preferences"
+import { ChoiceField, font, Header, panel, Tip } from "../../ui"
+
+export default function Settings() {
+  const update = (changes: Partial<Preferences>) =>
+    void saveSettings({ ...settings(), ...changes }).catch(fail)
+  return (
+    <View class={panel}>
+      <Header label={t("general")} />
+      <Scroll class="flex-1">
+        <View class="gap-6 p-5">
+          <View class="flex-row items-center gap-3">
+            <Image src={images.logo} class="size-10" />
+            <Text class="text-lg font-semibold text-foreground">FlyEnv</Text>
+          </View>
+          <View class="gap-2">
+            <Text class={font}>{t("language")}</Text>
+            <ChoiceField
+              id="settings-language"
+              label={t("language")}
+              items={localeOptions}
+              value={locale()}
+              onChange={(v) => update({ locale: v as Preferences["locale"] })}
+            />
+          </View>
+          <View class="gap-2">
+            <Text class={font}>{t("theme")}</Text>
+            <ChoiceField
+              id="settings-theme"
+              label={t("theme")}
+              items={["system", "light", "dark"].map((value) => ({ value, title: t(value) }))}
+              value={settings().theme}
+              onChange={(v) => update({ theme: v as Preferences["theme"] })}
+            />
+          </View>
+          <View class="gap-2">
+            <Text class={font}>{t("accent")}</Text>
+            <View class="flex-row gap-2">
+              <Each of={Object.entries(accents)} key={(v) => v[0]}>
+                {(v) => (
+                  <Button
+                    testID={"accent-" + v()[0]}
+                    accessibilityLabel={t(v()[0])}
+                    tooltip={<Tip text={t(v()[0])} />}
+                    selected={v()[1] === settings().accent}
+                    class="size-8 items-center justify-center rounded-full border border-border active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring"
+                    style={{ backgroundColor: v()[1] }}
+                    onPress={() => update({ accent: v()[1] })}
+                  >
+                    <Text class="text-sm text-primary-foreground">
+                      {settings().accent === v()[1] ? "✓" : ""}
+                    </Text>
+                  </Button>
+                )}
+              </Each>
+            </View>
+          </View>
+        </View>
+      </Scroll>
+    </View>
+  )
+}

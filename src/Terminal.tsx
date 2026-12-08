@@ -7,6 +7,7 @@ export type TerminalAction = "shell" | "version" | "install" | "uninstall"
 type Args = Record<string, unknown>
 interface Props {
   action: TerminalAction
+  title?: string
   locale: Locale | (() => Locale)
   theme: "light" | "dark" | (() => "light" | "dark")
   invoke: (action: string, args: Args) => Promise<unknown>
@@ -117,7 +118,7 @@ export function TerminalPanel(props: Props) {
   })
   return <View class="flex-1 min-h-0 min-w-0 rounded-md border border-border bg-card overflow-hidden">
     <View class="min-h-10 flex-row items-center gap-2 border-b border-border px-3 py-1">
-      <Text class="flex-1 text-sm font-medium text-foreground">{command || t("terminal")}</Text>
+      <Text class="flex-1 text-sm font-medium text-foreground">{props.title ?? (command || t("terminal"))}</Text>
       <If when={exit() !== null}><Text class={exit() === 0 ? "text-xs text-success" : "text-xs text-destructive"}>{t("terminalExit", { code: exit() ?? 0 })}</Text></If>
       <Action id="terminal-hide" label={t("terminalHide")} onPress={props.onClose}/>
       <Action id="terminal-end" label={t("terminalEnd")} disabled={!ready()} onPress={() => { void end() }}/>

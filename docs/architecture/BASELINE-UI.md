@@ -36,3 +36,11 @@ A1 中的模块定义可承接原版 `AppModules` 的 `typeFlag`、`moduleType`�
 ## 性能比较口径
 
 重构前的 Release 原始样本按相同 Nginx 页面和操作分别记录在[同机服务页](../evidence/poc-service.csv)、[配置页](../evidence/poc-editor.csv)、[日志页](../evidence/poc-log-idle.csv)及[五轮页面切换](../evidence/poc-navigation.csv)。该版本切换至编辑器/服务页的中位数为 170.4/96.7 ms，计时包括系统辅助功能控件遍历。AppKit 测试耗时含编译或测试驱动开销，不能作为 Release 响应时间。本轮 A0 未重测 Windows/Linux、全平台无障碍、系统级剪贴板和真实 Homebrew 安装或卸载。
+
+## 本次实测结果
+
+七个命令均以 0 退出。第一次 AppKit 测试冷编译宿主耗时 11 分 15 秒；该时间独立于用例本身。四个原生套件、从空前缀启动的真实业务流程和随后复用同一前缀的新进程均通过。字体规则跳过和 macOS Tokens 通知警告仍可在日志中定位。[命令退出码](evidence/A0/ui/results.tsv) · [AppKit 探针](evidence/A0/ui/gate0.log) · [控件](evidence/A0/ui/appearance.log) · [编辑器](evidence/A0/ui/editor.log) · [PTY](evidence/A0/ui/terminal.log) · [完整 HTTP/磁盘/重启检查](evidence/A0/ui/workflow.log)
+
+本次 AppKit 生产入口实拍包含[服务页](evidence/A0/ui/screens/a0-service.png)、[版本页](evidence/A0/ui/screens/a0-versions.png)、[错误日志](evidence/A0/ui/screens/a0-error-log.png)、[配置编辑器](evidence/A0/ui/screens/poc-config.png)、[有实际 HTTP 请求的访问日志](evidence/A0/ui/screens/poc-access-log.png)、[Homebrew 终端](evidence/A0/ui/screens/poc-homebrew.png)、[初次切换偏好](evidence/A0/ui/screens/poc-settings-zh.png)、[重启后偏好](evidence/A0/ui/screens/poc-relaunch-zh.png)、[未迁移的 Apache](evidence/A0/ui/screens/a0-placeholder.png)及[窄屏设置](evidence/A0/ui/screens/a0-narrow.png)。这些图来自独立临时副本中的新进程。
+
+真实业务在本次临时前缀内生成了[已保存配置](evidence/A0/ui/sample/nginx.conf)、[访问日志](evidence/A0/ui/sample/access.log)、[安装收据](evidence/A0/ui/sample/installation.json)、[当前版本偏好](evidence/A0/ui/sample/nginx-preferences.json)和[外观偏好](evidence/A0/ui/sample/settings.json)。路径和临时端口是该次运行的具体观测值。AppKit 生产入口在预热后连续五次切换，驱动点击至目标控件可见/稳定的中位数为服务页 240 ms、配置页 226 ms。该方法可在 A6 重跑同一脚本比较。[五轮原始读数](evidence/A0/ui/shell.log)

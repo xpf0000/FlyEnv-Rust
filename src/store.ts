@@ -1,6 +1,8 @@
 import { signal } from "nsh"
 import { BackendError, nginx, request, type Installation, type Service } from "./bridge"
-import { t } from "./i18n"
+import { fail as notifyFailure, notify } from "./core/Notification"
+
+export { message, notice, notices, notify, type Notice } from "./core/Notification"
 
 export const installations = signal<Installation[]>([])
 interface NginxPreferences {
@@ -45,26 +47,6 @@ export const serviceBusy = signal(false)
 export const fetching = signal(false)
 export const current = () => installations().find((v) => v.bin === selected())
 export const running = () => service()?.state === "running"
-export interface Notice {
-  key?: string
-  detail?: string
-  params?: Record<string, string | number>
-  time: string
-  bad: boolean
-}
-export const notices = signal<Notice[]>([])
-export const notice = signal<Notice | null>(null)
-let timeout: ReturnType<typeof setTimeout> | undefined
-export function notify(key?: string, detail?: string, bad = false, params?: Notice["params"]) {
-  const event = { key, detail, params, bad, time: new Date().toLocaleTimeString() }
-  notices.update((items) => [event, ...items].slice(0, 60))
-  notice.set(event)
-  clearTimeout(timeout)
-  timeout = setTimeout(() => notice.set(null), bad ? 12000 : 4000)
-}
-export function message(e: Notice): string {
-  return [e.key ? t(e.key, e.params) : "", e.detail].filter(Boolean).join(" · ")
-}
 export function fail(err: unknown) {
   const keys: Record<string, string> = {
     portInUse: "portInUse",
@@ -87,7 +69,7 @@ export function fail(err: unknown) {
     inUse: "waitService",
   }
   const key = err instanceof BackendError ? keys[err.code] : undefined
-  notify(key || "operationFailed", err instanceof Error ? err.message : String(err), true)
+  notifyFailure(err, key)
 }
 export async function scan() {
   if (fetching()) return

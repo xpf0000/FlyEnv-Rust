@@ -1,4 +1,5 @@
 """Run the native macOS workflow and verify its effects in an independent data directory."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -10,8 +11,10 @@ from urllib.request import urlopen
 
 root = Path(__file__).resolve().parents[1]
 evidence = root / "docs/evidence"
-screens = root / "docs/screenshots"
-screens.mkdir(exist_ok=True)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--screenshots-dir", type=Path, default=Path("docs/screenshots"))
+screens = root / parser.parse_args().screenshots_dir
+screens.mkdir(parents=True, exist_ok=True)
 
 
 def run_steps(lines, env, title):
@@ -20,7 +23,7 @@ def run_steps(lines, env, title):
         'import { open, test } from "nsh/test"\n'
         + f'test({json.dumps(title)}, async () => {{\n'
         + 'const app = await open("./App.tsx", { width: 1519, height: 934, platform: "macos" })\n'
-        + lines + '\n}, 180000)\n'
+        + lines.replace('"docs/screenshots/', json.dumps(str(screens) + "/")[:-1]) + '\n}, 180000)\n'
     )
     with tempfile.NamedTemporaryFile(mode="w", prefix="VerifyWorkflow", suffix=".test.tsx",
                                      dir=root) as entry:

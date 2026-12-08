@@ -1,0 +1,47 @@
+import { mount, signal, Text, View } from "nsh"
+import { Button } from "nsh/base"
+import { Window } from "nsh/desktop"
+import { AppModules, buildNavigation, type ModuleDefinition } from "../../src/core/AppModules"
+import { groups, modules } from "../../src/navigation"
+
+function verify() {
+  const require = (condition: boolean, label: string) => {
+    if (!condition) throw new Error(label)
+  }
+  const item = (id: string, index = 0): ModuleDefinition => ({
+    typeFlag: id, moduleType: "other", label: { en: id, zh: id },
+    icon: "module", asideIndex: index, isService: false, page: () => <Text>{id}</Text>,
+  })
+  const registry = new AppModules("macOS", buildNavigation([]))
+  const ordered = groups.flatMap((group) => modules.filter((entry) =>
+    entry.group === group.id && (!entry.platforms || entry.platforms.includes("macOS"))))
+  require(registry.all().map((e) => e.typeFlag).join() === ordered.map((e) => e.id).join(), "catalog order and platform")
+  require(registry.select("nginx") && !registry.selected()?.page, "unmigrated placeholder")
+  require(!registry.select("missing") && registry.activeId() === "nginx", "unknown selection")
+  registry.register({ ...item("windows-tool"), platforms: ["Windows"] })
+  require(!registry.get("windows-tool") && !registry.select("windows-tool"), "platform")
+  let disposed = 0
+  registry.register({ ...item("third-tool"), dispose: () => { disposed++ } })
+  require(registry.select("third-tool") && !registry.selected()?.service, "non-service tool")
+  let duplicate = false
+  try { registry.register(item("third-tool")) } catch { duplicate = true }
+  require(duplicate, "duplicate typeFlag")
+  registry.reset("nginx")
+  registry.select("third-tool")
+  require(registry.remove("third-tool") && disposed === 1 && registry.activeId() === "nginx", "active removal")
+  const sorted = new AppModules("Linux", [item("last", 9), item("first", 1)])
+  require(sorted.all()[0].typeFlag === "first", "asideIndex")
+  require(sorted.remove("first") && sorted.remove("last") && !sorted.selected(), "empty registry")
+
+}
+function RegistryProbe() {
+  const result = signal("Ready")
+  return <View>
+    <Button testID="exercise-registry" onPress={() => {
+      try { verify(); result.set("Registry contracts passed") }
+      catch (error) { result.set(String(error)) }
+    }}><Text>Run</Text></Button>
+    <Text>{result()}</Text>
+  </View>
+}
+mount(() => <Window id="main">{RegistryProbe}</Window>)

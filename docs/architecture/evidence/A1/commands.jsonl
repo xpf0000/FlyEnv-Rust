@@ -1,0 +1,5 @@
+{"command": ["nsh", "test", "tests/architecture/Registry.test.tsx", "--target", "macos"], "code": 1, "at": "2026-12-08T15:45:02.733654+00:00", "log": "registry.log"}
+{"command": ["nsh", "test", "tests/architecture/Registry.test.tsx", "--target", "macos"], "code": 1, "at": "2026-12-08T15:45:40.922239+00:00", "log": "registry-retest.log"}
+{"command": ["nsh", "-v", "test", "tests/architecture/Registry.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T15:46:16.161196+00:00", "log": "registry-final.log"}
+{"command": ["nsh", "test", "tests/core/Notification.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T15:46:17.110784+00:00", "log": "notification.log"}
+{"command": ["nsh", "check"], "code": 0, "at": "2026-12-08T15:46:18.252604+00:00", "log": "check.log"}
