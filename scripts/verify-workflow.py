@@ -1,0 +1,74 @@
+"""Run the native macOS workflow and verify its effects in an independent data directory."""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import threading
+from urllib.request import urlopen
+
+root = Path(__file__).resolve().parents[1]
+evidence = root / "docs/evidence"
+screens = root / "docs/screenshots"
+screens.mkdir(exist_ok=True)
+
+
+def run_steps(lines, env, title):
+    # An explicit suite deadline is needed for actual catalog and release downloads.
+    suite = (
+        'import { open, test } from "nsh/test"\n'
+        + f'test({json.dumps(title)}, async () => {{\n'
+        + 'const app = await open("./App.tsx", { width: 1519, height: 934, platform: "macos" })\n'
+        + lines + '\n}, 180000)\n'
+    )
+    with tempfile.NamedTemporaryFile(mode="w", prefix="VerifyWorkflow", suffix=".test.tsx",
+                                     dir=root) as entry:
+        entry.write(suite)
+        entry.flush()
+        subprocess.run(["nsh", "test", "--target", "macos", Path(entry.name).name],
+                       cwd=root, env=env, check=True)
+
+
+with tempfile.TemporaryDirectory(prefix="flyenv-ui-") as directory:
+    home = Path(directory)
+    config = home / "nginx/common/conf/nginx.conf"
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    template = (root / "crates/nginx/src/nginx.conf").read_text()
+    draft = "# UI verification\n" + template.replace(":18088", f":{port}")
+    env = dict(os.environ, FLYENV_POC_HOME=str(home))
+    received = threading.Event()
+    done = threading.Event()
+
+    def visit():
+        while not done.wait(0.15):
+            try:
+                with urlopen(f"http://127.0.0.1:{port}/flyenv-ui-proof", timeout=1) as resp:
+                    if resp.status == 200 and resp.read() == b"FlyEnv Native PoC\n":
+                        received.set()
+                        return
+            except OSError:
+                pass
+
+    client = threading.Thread(target=visit, daemon=True)
+    client.start()
+    try:
+        lines = (evidence / "workflow.steps").read_text().replace("UI_CONFIG_TEXT", json.dumps(draft))
+        print(f"Starting AppKit workflow in empty data directory {home}", flush=True)
+        run_steps(lines, env, "download, configure, serve HTTP, inspect logs, switch appearance")
+        assert received.is_set(), "No HTTP response from the isolated Nginx"
+        assert draft == config.read_text(), "Saved Nginx configuration differs from editor input"
+        assert "/flyenv-ui-proof" in (home / "nginx/common/logs/access.log").read_text()
+        saved = json.loads((home / "settings.json").read_text())
+        assert saved == {"locale": "zh-CN", "theme": "dark", "accent": "#07855c"}, saved
+        print("Verified HTTP 200 and body, saved configuration, access log and preference JSON.", flush=True)
+        run_steps('await app.waitFor("text:版本管理")\nawait app.press("id:nav-settings")\n'
+                  'await app.waitFor("text:暗色")\nawait app.waitFor("text:简体中文")\n'
+                  'await app.screenshot("docs/screenshots/poc-relaunch-zh.png")',
+                  env, "relaunch the application with saved preferences")
+        print("Relaunched app in the same directory and verified Chinese and dark mode.", flush=True)
+    finally:
+        done.set()
+        client.join()

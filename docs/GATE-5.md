@@ -14,10 +14,14 @@
 2. 切换回跟随系统，在 macOS 外观设置中改变系统外观，观察原生 Editor 和工作区。
 3. 退出并再次运行同一个数据目录，核对语言、强调色、主题和所选版本；确认原 FlyEnv 的偏好文件不受影响。
 
-运行证据由 Gate 6 的桌面检查补充。TSX 类型检查与 Rust 保存测试不覆盖中文输入法、辅助技术朗读或真实操作系统切换，因此这些项目另需人工检查。
+中文输入法、辅助技术朗读和 macOS 系统外观切换仍需分别人工检查。
 
 ## 已执行的控件测试
 
 在独立 Native Shell 0.8.1 测试入口挂载生产使用的 `Toggle`、`Segments`、`ChoiceField`、`Action`、词典和 `theme.json`。依次操作服务开关、Configuration 标签、语言选择与暗色按钮，断言已选标签和开关在语言变化后保持、简体中文参数插值正确、暗色背景为 `#1d2033ff`。Headless 和 macOS AppKit 各执行 1 项，通过。仓库中的可重跑入口为 `nsh test tests/ui/Appearance.test.tsx` 及其 `--target macos` 形式。首次检查误将实际八位 RGBA 期望为六位 RGB，修正测试断言后重跑。两次原始结果见 [Headless](evidence/ui-controls-headless.txt) 与 [AppKit](evidence/ui-controls-appkit.txt)。
 
-该测试使用真实 UI 控件；外观持久化和实际应用重启需要结合 Gate 6 的独立数据目录工作流验收。AppKit 发出底层 Tokens 平台通知忽略和字体规则跳过的警告，受测颜色值、文案与选中状态均按预期变化。终端 ANSI 颜色与原版终端主题仍需并排人工检查。
+该测试使用真实 UI 控件。AppKit 发出底层 Tokens 平台通知忽略和字体规则跳过的警告，受测颜色值、文案与选中状态均按预期变化。终端 ANSI 颜色与原版终端主题仍需并排人工检查。
+
+## 真实应用重启
+
+从空临时目录启动整个 AppKit 应用，完成 Nginx 的真实下载、服务 HTTP 和配置保存，随后在设置图形界面切换暗色、绿色强调色、简体中文。进程退出后，从磁盘断言三项偏好完全一致。再以同一数据目录启动新进程，验证中文标签、语言选项和暗色选项。绿色选择标记也保留在重启截图中。[首次设置](screenshots/poc-settings-zh.png) · [重启后](screenshots/poc-relaunch-zh.png) · [原始运行输出](evidence/native-workflow.txt)

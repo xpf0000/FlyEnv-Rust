@@ -441,7 +441,8 @@ export default function FlyEnv() {
           {(n) => (
             <Toast
               accessibilityLabel={message(n())}
-              class="absolute bottom-11 left-4 right-6 flex-row items-center gap-2 rounded-lg border border-border bg-popover px-3 py-2 shadow-md"
+              class="absolute bottom-24 right-6 flex-row items-center gap-2 rounded-lg border border-border bg-popover px-3 py-2 shadow-md"
+              style={{ width: Math.min(540, windowSize().width - (folded() ? 45 : 280) - 48) }}
             >
               <Text
                 class={
@@ -453,7 +454,7 @@ export default function FlyEnv() {
               >
                 {message(n())}
               </Text>
-              <IconButton name="close" label={t("close")} onPress={() => notice.set(null)} />
+              <IconButton id="notice-close" name="close" label={t("close")} onPress={() => notice.set(null)} />
             </Toast>
           )}
         </If>
