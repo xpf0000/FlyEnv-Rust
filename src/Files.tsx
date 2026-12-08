@@ -1,4 +1,4 @@
-import { computed, cleanup, Clipboard, keymap, Scroll, signal, Text, View } from "nsh"
+import { computed, cleanup, Clipboard, keymap, platform, Scroll, signal, Text, View } from "nsh"
 import { Editor, type EditorRef } from "nsh/base"
 import { nginx, type ConfigFile, type LogChunk } from "./bridge"
 import { t } from "./i18n"
@@ -199,7 +199,7 @@ export function Configuration() {
   }
   keymap.bind("mod+s", () => void saveFile())
   keymap.bind("mod+f", showFind)
-  keymap.bind("mod+h", showFind)
+  keymap.bind(platform.os === "macos" ? "mod+alt+f" : "mod+h", showFind)
   return (
     <View class={panel}>
       <Header
