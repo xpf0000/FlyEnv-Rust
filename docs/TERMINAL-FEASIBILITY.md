@@ -51,7 +51,12 @@ nsh test --target macos crates/terminal/tests/TerminalHarness.tsx < docs/evidenc
 | 未确认的系统修改 | Rust 拒绝未带确认字段的 install/uninstall。测试在创建子进程之前结束操作 |
 | 出现原生窗口后的端到端交互 | [测试文件](../crates/terminal/tests/terminal.test.tsx)复用生产 TerminalPanel 和 nshm 桥。AppKit 已实际通过键盘输入、Ctrl+C 中断、隐藏/恢复后工作目录和历史保留、进程退出码 17。视觉确认了真实 Homebrew 输出与退出码 0。[AppKit 日志](evidence/terminal-ui-macos.txt) · [Homebrew 截图](evidence/terminal-homebrew-macos.png) · [截图对应日志](evidence/terminal-homebrew-macos.txt) |
 
-headless 驱动已将中文命令粘贴进生产终端，经真实 shell 执行并核对格式化结果。[复现步骤](evidence/terminal-paste-headless.steps) · [运行记录](evidence/terminal-paste-headless.txt)。AppKit 驱动的粘贴选择器在当前 NSH 版本会被绘制行覆盖。点击式自动化不能定位内部 1 点宽的输入法控件，已验证的硬件按键测试采用聚焦终端后的键盘输入。鼠标拖选、系统剪贴板复制粘贴及真实中文 IME 候选位置仍需设备人工验收。
+## 中文输入与鼠标选区
+
+- **macOS 中文输入法提交通过。** 在独立 AppKit 窗口的真实 PTY 运行 `cat`，用系统已启用的百度拼音键入 `nihao`、空格、回车。驱动逐次核对前台 PID，以物理键码向该窗口投递，无 Unicode 字符注入。终端先显示 TTY 回显的「你好」，再显示 `cat` 输出的「你好」。测试结束后核对了原前台程序、原聚焦窗口、原输入法及系统剪贴板的更改计数。候选窗相对于光标的位置尚未测量。[实机日志](evidence/terminal-ime-appkit.txt)
+- **AppKit 单行鼠标拖选通过。** 在独立原生窗口的 `echo leftabcdefghright` 输出行向右拖动 80 点，原生高亮覆盖 `fghright`。截图上半幅为拖动前，下半幅为松开鼠标后。[截图](evidence/terminal-drag-appkit.png) · [复现步骤](evidence/terminal-drag-appkit.steps)
+- **粘贴到 PTY 在 headless 通过。** 生产终端收到中文命令后由真实 shell 输出「已粘贴0039」。AppKit 的独立测试粘贴接口要求命中仅 1 点宽的原生输入控件，当前版本在提示符及空白输入行均报告绘制行遮挡。另一次 headless 拖选后 `mod+c` 未取得复制文本。[粘贴复现步骤](evidence/terminal-paste-headless.steps) · [粘贴运行记录](evidence/terminal-paste-headless.txt) · [复制粘贴测试边界](evidence/terminal-clipboard-boundary.txt)
+- **系统剪贴板往返待验证。** 本次剪贴板含 HTML 和 Chromium 私有格式，只枚举类型。保护原内容的条件下，尚无 Cmd+C 后 Cmd+V 传回终端的系统级实测结果。跨多行和跨视口拖选也需单独验收。
 
 用户可在 Nginx 的「版本管理 → Homebrew → 检查 Homebrew」打开只读版本检查。点「终端」进入登录 shell。在独立且明确允许改动的 Homebrew 环境点击安装，核对确认对话框、实时输出、成功退出码及刷新后的已安装列表。卸载测试限于同一环境内刚才安装的 Nginx，核对取消确认以及确认后的实际结果。需要人工验证真实系统安装/卸载、密码交互、鼠标长选区跨视口、系统复制菜单和不同输入法候选窗。
 

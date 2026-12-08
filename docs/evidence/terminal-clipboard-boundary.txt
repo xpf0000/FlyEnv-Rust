@@ -1,0 +1,22 @@
+Apple M1 · macOS 15.0.1 · NSH 0.8.1
+
+AppKit selection
+A foreground-independent test host ran /bin/sh. Accepted mouse drag from the centre
+of the isolated output row "leftabcdefghright", moving 80 points to the right.
+Output row bounds in points: x=21, y=89, width=147.5, height=17.
+Both captured images are from the native window. terminal-drag-appkit.png shows
+the same cropped area before (top) and after (bottom). Selection highlights "fghright".
+The selection test made no copy or paste request to the system pasteboard.
+
+General pasteboard
+Format names indicated public text, HTML and Chromium-private metadata.
+The test did not read content or write to the general pasteboard.
+
+Isolated tests
+The headless production TerminalPanel accepted a UTF-8 paste and the real shell
+produced 已粘贴0039. See terminal-paste-headless.steps and terminal-paste-headless.txt.
+A separate headless attempt followed a drag with mod+c; app.clipboard() returned null.
+On AppKit, direct private test paste failed during the selector's native hit test,
+including when /bin/cat waited at an empty row and the terminal had focus:
+{"x":21,"y":89,"width":1,"height":17,"hidden":false,"clipped":false}
+`id:terminal-surface >> label:Terminal` is covered: a press there reaches ``

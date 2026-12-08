@@ -1,0 +1,33 @@
+target registered
+✓ built the Rust crate flyenv-native (259ms)
+→ attached to macOS (xupengfeideMac-M1) (the development session on port 56323)
+✓ . › steps (175ms)
+✓ 1 test: 1 passed, 0 failed (182ms)
+
+✓ built the Rust crate flyenv-native (298ms)
+→ attached to macOS (xupengfeideMac-M1) (the development session on port 56323)
+["Terminal","Hide","End session","xupengfeideMac-M1:~ x$ cat"]
+✓ . › steps (1.5s)
+✓ 1 test: 1 passed, 0 failed (1.5s)
+
+sent physical nihao, Space, Return to target PID
+✓ built the Rust crate flyenv-native (237ms)
+→ attached to macOS (xupengfeideMac-M1) (the development session on port 56323)
+["Terminal","Hide","End session","xupengfeideMac-M1:~ x$ cat","你好","你好"]
+✓ . › steps (687ms)
+✓ 1 test: 1 passed, 0 failed (695ms)
+
+✓ built the Rust crate flyenv-native (240ms)
+→ attached to macOS (xupengfeideMac-M1) (the development session on port 56323)
+✓ . › steps (511ms)
+✓ 1 test: 1 passed, 0 failed (517ms)
+
+original foreground restored, original window restored, original input source restored, system clipboard changeCount unchanged
+
+Device: Apple M1, macOS 15.0.1, NSH 0.8.1 AppKit development host.
+Source: com.baidu.inputmethod.BaiduIM.pinyin, already enabled on the machine.
+CGEventPostToPid sent virtual key codes 45, 34, 4, 0, 31, 49, 36, checking frontmost PID before each key.
+This is the sequence N I H A O, Space, Return. No Unicode text was injected.
+With /bin/cat reading a real PTY the first 你好 is the line discipline echo and the second is cat's output.
+Ctrl+C ended cat. The test closed the shell.
+The runner preserved the original front app, AX focused window and input source. It checked only the general pasteboard's format names and changeCount.
