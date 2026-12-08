@@ -1,0 +1,16 @@
+# 项目文档索引
+
+接续开发从[开发手册](DEVELOPMENT.md)开始。它给出源码入口、桥接调用、回归命令和待验证项。构建环境与安装包用法见[项目 README](../README.md)。以下报告保留各阶段实际运行时的条件和结果。
+
+| 想查什么 | 文档 |
+|---|---|
+| 当初要验证什么，采用条件是什么 | [任务原文](../task.md) · [最终选型与采用条件](FINAL-REPORT.md) |
+| 原版 FlyEnv 的功能在哪，新项目如何对应 | [原版源码分析](SOURCE-ANALYSIS.md) · [逐项功能映射](FEATURE-MAPPING.md) |
+| TSX、原生扩展、Rust crate 如何分工 | [技术设计](TECHNICAL-DESIGN.md) · [Gate 0 工具链与桥接验证](GATE-0.md) |
+| 窗口、侧栏、控件、主题及语言 | [Gate 1 桌面框架](GATE-1.md) · [Gate 5 外观与持久化](GATE-5.md) · [同尺寸对照截图](screenshots/) |
+| Nginx 服务、安装、配置、日志 | [Gate 2 服务](GATE-2.md) · [Gate 3 下载](GATE-3.md) · [Gate 4 文件](GATE-4.md) · [后端实测与复现命令](backend-evidence.md) |
+| PTY、Homebrew、中文输入与选区 | [终端可行性与实机记录](TERMINAL-FEASIBILITY.md) |
+| 第三方插件、宿主权限与跨平台移植 | [插件可行性](PLUGIN-FEASIBILITY.md) · [平台验证矩阵](PLATFORM-COMPATIBILITY.md) |
+| 发行质量、完整业务链及性能 | [Gate 6 综合验收](GATE-6.md) · [性能口径和样本](PERFORMANCE-REPORT.md) · [macOS 发行验签记录](evidence/macos-release.txt) |
+
+[evidence/](evidence/) 存放命令输出、采样、测试步骤和部分实机截图。[workflow.steps](evidence/workflow.steps) 是端到端脚本会执行的输入；[native-workflow.txt](evidence/native-workflow.txt) 是一次成功运行的输出。重跑后注明测试环境与版本，便于判断历史结论是否仍然成立。

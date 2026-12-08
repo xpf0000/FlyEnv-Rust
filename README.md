@@ -2,7 +2,9 @@
 
 FlyEnv 基础界面与 Nginx 模块的原生迁移验证。桌面 UI 使用 Native Shell TSX，系统操作位于 Rust。当前参考环境为 Apple M1、macOS 15.0.1、FlyEnv 4.21.2。技术选型见 [最终报告](docs/FINAL-REPORT.md)，验收记录见 [综合验证](docs/GATE-6.md)。
 
-本机发行包可直接解压后打开。[macOS arm64 ZIP](dist/FlyEnv-Native-PoC-macOS-arm64.zip) · [签名与校验值](docs/evidence/macos-release.txt)
+后续开发从[仓库协作说明](AGENTS.md)和[开发手册](docs/DEVELOPMENT.md)进入。历史报告与运行证据按主题列在[文档索引](docs/README.md)。
+
+本机发行包可直接解压后打开；新检出请使用下方打包命令生成。[macOS arm64 ZIP](dist/FlyEnv-Native-PoC-macOS-arm64.zip) · [签名与校验值](docs/evidence/macos-release.txt)
 
 ## 开发与启动
 
