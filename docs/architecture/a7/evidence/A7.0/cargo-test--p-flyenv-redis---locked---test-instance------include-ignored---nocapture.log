@@ -1,0 +1,13 @@
+   Compiling flyenv-shared v0.1.0 (<repo>/crates/shared)
+   Compiling flyenv-terminal v0.1.0 (<repo>/crates/terminal)
+   Compiling flyenv-module-api v0.1.0 (<repo>/crates/module-api)
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+   Compiling flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+    Finished `test` profile [unoptimized] target(s) in 1.26s
+     Running tests/instance.rs (target/debug/build/flyenv-redis/127972d4bde75816/out/instance-127972d4bde75816)
+
+running 2 tests
+test validation_files_are_scoped_and_failed_saves_retain_the_last_revision ... ok
+test real_redis_restarts_only_its_own_process_and_refuses_an_occupied_loopback_port ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s

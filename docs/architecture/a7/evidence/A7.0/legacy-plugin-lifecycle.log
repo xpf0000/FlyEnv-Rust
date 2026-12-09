@@ -1,0 +1,22 @@
+✔ failed initialization retains the lease when cleanup fails and close cannot report success (1.135ms)
+✔ aborted replacement can reopen the same generation only after actual exit and rejects stale captures (9.082292ms)
+✔ simultaneous UI and MCP first calls share one canonical owner and await ready (2.61925ms)
+✔ install generation and symlink aliases cannot bypass an existing stopping owner (4.716583ms)
+✔ initialization failure closes the failed process and never publishes readiness (2.19875ms)
+✔ runtime locks before async initialization and drains before closing its lease (0.965833ms)
+✔ runtime initialization failure cleans up and does not hold the directory lease (0.185292ms)
+onSpawn:  12345678
+✔ retired ForkItem resolves actual exit only on the real child exit event (0.835459ms)
+✔ close timeout forbids replacement; forced unfinished calls return unknown (33.196292ms)
+✔ host stop waits for a dedicated worker even without a registered service PID (49.761875ms)
+✔ a close while canonicalization is pending closes the entry gate before any worker can start (3.997125ms)
+✔ unsolicited ready acknowledgement cannot resolve a missing initialization (0.298125ms)
+✔ the worker registry executes caller authorization immediately before sending to its owner (4.563708ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 681.925958

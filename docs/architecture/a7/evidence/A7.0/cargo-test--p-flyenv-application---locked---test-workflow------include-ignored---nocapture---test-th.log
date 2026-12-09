@@ -1,0 +1,157 @@
+   Compiling flyenv-shared v0.1.0 (<repo>/crates/shared)
+   Compiling flyenv-terminal v0.1.0 (<repo>/crates/terminal)
+   Compiling flyenv-module-api v0.1.0 (<repo>/crates/module-api)
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+   Compiling flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+   Compiling flyenv-nginx v0.1.0 (<repo>/crates/modules/nginx)
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 2.30s
+     Running tests/workflow.rs (target/debug/build/flyenv-application/4ab845c5bbc7ac60/out/workflow-4ab845c5bbc7ac60)
+
+running 7 tests
+test abrupt_host_exit_releases_own_listener ... ok
+test config_preserves_encoding_permissions_and_detects_external_edits ... ok
+test existing_unowned_directories_are_preserved ... ok
+test live_install_cancel_retry_serve_uninstall ... release: {"installed":false,"url":"https://github.com/jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-macos-arm64.tar.xz","version":"1.28.0"}
+cancel after 2742 actual bytes
+transfer {"bytes":2742,"error":null,"metadataSource":"github-api","percent":0.150189297670587,"sha256":null,"speed":1371000.0,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":4113,"error":"Download cancelled","metadataSource":"github-api","percent":0.2252839465058805,"sha256":null,"speed":0.0,"state":"cancelled","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":0,"error":null,"metadataSource":null,"percent":null,"sha256":null,"speed":0.0,"state":"downloading","total":null,"version":"1.28.0","warning":null}
+transfer {"bytes":4113,"error":null,"metadataSource":"github-api","percent":0.2252839465058805,"sha256":null,"speed":1371000.0,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":31839,"error":null,"metadataSource":"github-api","percent":1.743937654461641,"sha256":null,"speed":1371000.0,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":48223,"error":null,"metadataSource":"github-api","percent":2.641348833540743,"sha256":null,"speed":1371000.0,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":64607,"error":null,"metadataSource":"github-api","percent":3.5387600126198446,"sha256":null,"speed":248901.9968422085,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":80991,"error":null,"metadataSource":"github-api","percent":4.436171191698946,"sha256":null,"speed":248901.9968422085,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":97375,"error":null,"metadataSource":"github-api","percent":5.333582370778048,"sha256":null,"speed":141140.64443393404,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":113759,"error":null,"metadataSource":"github-api","percent":6.230993549857151,"sha256":null,"speed":47824.76120122373,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":130143,"error":null,"metadataSource":"github-api","percent":7.128404728936252,"sha256":null,"speed":44455.800426863054,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":146527,"error":null,"metadataSource":"github-api","percent":8.025815908015353,"sha256":null,"speed":15132.557080690634,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":162911,"error":null,"metadataSource":"github-api","percent":8.923227087094457,"sha256":null,"speed":32688.218910129053,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":179295,"error":null,"metadataSource":"github-api","percent":9.82063826617356,"sha256":null,"speed":51147.25439390628,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":195679,"error":null,"metadataSource":"github-api","percent":10.71804944525266,"sha256":null,"speed":55774.6863079848,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":212063,"error":null,"metadataSource":"github-api","percent":11.615460624331762,"sha256":null,"speed":78575.71917237477,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":228447,"error":null,"metadataSource":"github-api","percent":12.512871803410864,"sha256":null,"speed":46669.36475830657,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":244831,"error":null,"metadataSource":"github-api","percent":13.410282982489964,"sha256":null,"speed":13482.866830077355,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":261215,"error":null,"metadataSource":"github-api","percent":14.307694161569067,"sha256":null,"speed":25555.29488482338,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":277599,"error":null,"metadataSource":"github-api","percent":15.205105340648169,"sha256":null,"speed":17920.831515381793,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":293983,"error":null,"metadataSource":"github-api","percent":16.10251651972727,"sha256":null,"speed":6274.094726614574,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":310367,"error":null,"metadataSource":"github-api","percent":16.999927698806374,"sha256":null,"speed":64787.616729666865,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":326751,"error":null,"metadataSource":"github-api","percent":17.897338877885474,"sha256":null,"speed":59585.28676777601,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":343135,"error":null,"metadataSource":"github-api","percent":18.794750056964578,"sha256":null,"speed":40223.69688215505,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":359519,"error":null,"metadataSource":"github-api","percent":19.69216123604368,"sha256":null,"speed":36004.890652593305,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":375903,"error":null,"metadataSource":"github-api","percent":20.58957241512278,"sha256":null,"speed":42269.995561598866,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":392287,"error":null,"metadataSource":"github-api","percent":21.48698359420188,"sha256":null,"speed":20471.53417616737,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":401984,"error":null,"metadataSource":"github-api","percent":22.018123499202495,"sha256":null,"speed":41720.947927472655,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":418368,"error":null,"metadataSource":"github-api","percent":22.9155346782816,"sha256":null,"speed":54967.845336989674,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":434752,"error":null,"metadataSource":"github-api","percent":23.8129458573607,"sha256":null,"speed":32750.172967347993,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":451136,"error":null,"metadataSource":"github-api","percent":24.7103570364398,"sha256":null,"speed":44476.29595847721,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":467520,"error":null,"metadataSource":"github-api","percent":25.607768215518902,"sha256":null,"speed":31573.761922484427,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":483904,"error":null,"metadataSource":"github-api","percent":26.50517939459801,"sha256":null,"speed":41613.68165197254,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":500288,"error":null,"metadataSource":"github-api","percent":27.402590573677102,"sha256":null,"speed":72724.83802055952,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":516672,"error":null,"metadataSource":"github-api","percent":28.30000175275621,"sha256":null,"speed":25469.08128148876,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":533056,"error":null,"metadataSource":"github-api","percent":29.19741293183531,"sha256":null,"speed":8624.263920271927,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":549440,"error":null,"metadataSource":"github-api","percent":30.094824110914413,"sha256":null,"speed":17313.932784210287,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":565824,"error":null,"metadataSource":"github-api","percent":30.992235289993516,"sha256":null,"speed":10111.179621936984,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":582208,"error":null,"metadataSource":"github-api","percent":31.889646469072616,"sha256":null,"speed":17332.917265738353,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":598592,"error":null,"metadataSource":"github-api","percent":32.787057648151716,"sha256":null,"speed":24938.06644744456,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":614976,"error":null,"metadataSource":"github-api","percent":33.68446882723082,"sha256":null,"speed":44621.29323701253,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":631360,"error":null,"metadataSource":"github-api","percent":34.58188000630992,"sha256":null,"speed":52275.56984965669,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":647744,"error":null,"metadataSource":"github-api","percent":35.47929118538902,"sha256":null,"speed":26969.686058055853,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":664128,"error":null,"metadataSource":"github-api","percent":36.37670236446812,"sha256":null,"speed":5979.876223000479,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":680512,"error":null,"metadataSource":"github-api","percent":37.27411354354723,"sha256":null,"speed":9351.304610871235,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":696896,"error":null,"metadataSource":"github-api","percent":38.17152472262633,"sha256":null,"speed":31411.55982633817,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":713280,"error":null,"metadataSource":"github-api","percent":39.06893590170543,"sha256":null,"speed":2550.1431984630967,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":729664,"error":null,"metadataSource":"github-api","percent":39.96634708078454,"sha256":null,"speed":14757.224450164698,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":746048,"error":null,"metadataSource":"github-api","percent":40.86375825986364,"sha256":null,"speed":32757.877815754935,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":762432,"error":null,"metadataSource":"github-api","percent":41.76116943894274,"sha256":null,"speed":37888.11823224095,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":778816,"error":null,"metadataSource":"github-api","percent":42.65858061802184,"sha256":null,"speed":37888.11823224095,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":795200,"error":null,"metadataSource":"github-api","percent":43.555991797100944,"sha256":null,"speed":58479.01983694622,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":811584,"error":null,"metadataSource":"github-api","percent":44.45340297618005,"sha256":null,"speed":14915.884783751955,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":827968,"error":null,"metadataSource":"github-api","percent":45.350814155259144,"sha256":null,"speed":47087.42248444312,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":844352,"error":null,"metadataSource":"github-api","percent":46.24822533433824,"sha256":null,"speed":39253.271767029895,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":860736,"error":null,"metadataSource":"github-api","percent":47.14563651341735,"sha256":null,"speed":28810.908192486542,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":877120,"error":null,"metadataSource":"github-api","percent":48.04304769249645,"sha256":null,"speed":12903.962589219787,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":893504,"error":null,"metadataSource":"github-api","percent":48.94045887157555,"sha256":null,"speed":27249.548569997693,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":909888,"error":null,"metadataSource":"github-api","percent":49.83787005065466,"sha256":null,"speed":21434.241275792836,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":926272,"error":null,"metadataSource":"github-api","percent":50.73528122973376,"sha256":null,"speed":35431.72781817268,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":942656,"error":null,"metadataSource":"github-api","percent":51.63269240881286,"sha256":null,"speed":62307.77202368106,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":959040,"error":null,"metadataSource":"github-api","percent":52.53010358789196,"sha256":null,"speed":62307.77202368106,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":975424,"error":null,"metadataSource":"github-api","percent":53.427514766971065,"sha256":null,"speed":53680.82291246796,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":986688,"error":null,"metadataSource":"github-api","percent":54.04448495258794,"sha256":null,"speed":53680.82291246796,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1003072,"error":null,"metadataSource":"github-api","percent":54.94189613166704,"sha256":null,"speed":47091.15164669648,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1019456,"error":null,"metadataSource":"github-api","percent":55.83930731074615,"sha256":null,"speed":39806.108004802045,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1035840,"error":null,"metadataSource":"github-api","percent":56.73671848982525,"sha256":null,"speed":43267.500816758584,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1052224,"error":null,"metadataSource":"github-api","percent":57.63412966890435,"sha256":null,"speed":63987.169072901605,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1068608,"error":null,"metadataSource":"github-api","percent":58.53154084798346,"sha256":null,"speed":44287.93374109913,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1084992,"error":null,"metadataSource":"github-api","percent":59.42895202706256,"sha256":null,"speed":29057.18232857662,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1101376,"error":null,"metadataSource":"github-api","percent":60.32636320614166,"sha256":null,"speed":72800.34613934108,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1117760,"error":null,"metadataSource":"github-api","percent":61.22377438522076,"sha256":null,"speed":34940.98257126771,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1134144,"error":null,"metadataSource":"github-api","percent":62.121185564299864,"sha256":null,"speed":34940.98257126771,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1150528,"error":null,"metadataSource":"github-api","percent":63.01859674337896,"sha256":null,"speed":66716.27766822863,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1166912,"error":null,"metadataSource":"github-api","percent":63.916007922458064,"sha256":null,"speed":25276.453184392492,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1183296,"error":null,"metadataSource":"github-api","percent":64.81341910153716,"sha256":null,"speed":35161.30711043224,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1199680,"error":null,"metadataSource":"github-api","percent":65.71083028061626,"sha256":null,"speed":23551.351333961964,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1216064,"error":null,"metadataSource":"github-api","percent":66.60824145969536,"sha256":null,"speed":26168.155635361192,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1232448,"error":null,"metadataSource":"github-api","percent":67.50565263877448,"sha256":null,"speed":52737.582002208306,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1248832,"error":null,"metadataSource":"github-api","percent":68.40306381785358,"sha256":null,"speed":46484.02062991704,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1265216,"error":null,"metadataSource":"github-api","percent":69.30047499693268,"sha256":null,"speed":51406.61039623707,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1281600,"error":null,"metadataSource":"github-api","percent":70.19788617601178,"sha256":null,"speed":42844.296666022834,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1297984,"error":null,"metadataSource":"github-api","percent":71.09529735509088,"sha256":null,"speed":33047.62147732001,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1314368,"error":null,"metadataSource":"github-api","percent":71.99270853416998,"sha256":null,"speed":28656.56190771658,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1330752,"error":null,"metadataSource":"github-api","percent":72.89011971324908,"sha256":null,"speed":21726.753550279696,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1347136,"error":null,"metadataSource":"github-api","percent":73.78753089232819,"sha256":null,"speed":36036.957457133394,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1363520,"error":null,"metadataSource":"github-api","percent":74.68494207140729,"sha256":null,"speed":35919.42683258355,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1379904,"error":null,"metadataSource":"github-api","percent":75.58235325048639,"sha256":null,"speed":76347.50693609458,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1396288,"error":null,"metadataSource":"github-api","percent":76.47976442956549,"sha256":null,"speed":51340.05551099632,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1412672,"error":null,"metadataSource":"github-api","percent":77.37717560864459,"sha256":null,"speed":20509.002087486948,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1429056,"error":null,"metadataSource":"github-api","percent":78.27458678772369,"sha256":null,"speed":35939.22976325564,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1445440,"error":null,"metadataSource":"github-api","percent":79.17199796680279,"sha256":null,"speed":10514.297485663688,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1461824,"error":null,"metadataSource":"github-api","percent":80.0694091458819,"sha256":null,"speed":63421.56731144345,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1478208,"error":null,"metadataSource":"github-api","percent":80.966820324961,"sha256":null,"speed":35369.87591146971,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1494592,"error":null,"metadataSource":"github-api","percent":81.8642315040401,"sha256":null,"speed":43491.83163860702,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1510976,"error":null,"metadataSource":"github-api","percent":82.7616426831192,"sha256":null,"speed":17540.919370845164,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1527360,"error":null,"metadataSource":"github-api","percent":83.6590538621983,"sha256":null,"speed":22924.81176513877,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1543744,"error":null,"metadataSource":"github-api","percent":84.5564650412774,"sha256":null,"speed":36858.425135554426,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1560128,"error":null,"metadataSource":"github-api","percent":85.4538762203565,"sha256":null,"speed":20380.839775485743,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1571392,"error":null,"metadataSource":"github-api","percent":86.0708464059734,"sha256":null,"speed":25780.839405042585,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1587776,"error":null,"metadataSource":"github-api","percent":86.9682575850525,"sha256":null,"speed":17576.904993899738,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1604160,"error":null,"metadataSource":"github-api","percent":87.8656687641316,"sha256":null,"speed":10316.478420876194,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1620544,"error":null,"metadataSource":"github-api","percent":88.7630799432107,"sha256":null,"speed":18777.29270153657,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1636928,"error":null,"metadataSource":"github-api","percent":89.6604911222898,"sha256":null,"speed":22703.62102246666,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1653312,"error":null,"metadataSource":"github-api","percent":90.5579023013689,"sha256":null,"speed":36859.541175023136,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1669696,"error":null,"metadataSource":"github-api","percent":91.455313480448,"sha256":null,"speed":45998.998595287056,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1686080,"error":null,"metadataSource":"github-api","percent":92.35272465952713,"sha256":null,"speed":50492.571460710424,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1702464,"error":null,"metadataSource":"github-api","percent":93.2501358386062,"sha256":null,"speed":28621.2881290926,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1718848,"error":null,"metadataSource":"github-api","percent":94.14754701768533,"sha256":null,"speed":32573.959658526768,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1735232,"error":null,"metadataSource":"github-api","percent":95.0449581967644,"sha256":null,"speed":21738.786699217297,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1751616,"error":null,"metadataSource":"github-api","percent":95.94236937584353,"sha256":null,"speed":52787.50163108354,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1768000,"error":null,"metadataSource":"github-api","percent":96.8397805549226,"sha256":null,"speed":68644.3895707369,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1784384,"error":null,"metadataSource":"github-api","percent":97.73719173400173,"sha256":null,"speed":53540.23811955547,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1800768,"error":null,"metadataSource":"github-api","percent":98.63460291308084,"sha256":null,"speed":53540.23811955547,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1817152,"error":null,"metadataSource":"github-api","percent":99.53201409215993,"sha256":null,"speed":69864.0548642457,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1825696,"error":null,"metadataSource":"github-api","percent":100.0,"sha256":"aa32d069d22999442c9afe68e6a9ec7f3594abde5c52adc273f0e58f6639aad7","speed":69864.0548642457,"state":"installing","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1825696,"error":null,"metadataSource":"github-api","percent":100.0,"sha256":"aa32d069d22999442c9afe68e6a9ec7f3594abde5c52adc273f0e58f6639aad7","speed":0.0,"state":"installed","total":1825696,"version":"1.28.0","warning":null}
+Download through install: bytes=1825696 wall_s=73.315095 cpu_user_us=807264 cpu_system_us=126909 cpu_one_core_pct=1.274
+serving {"bin":"<tmp>/.tmpwBuzOL/nginx/packages/nginx-1.28.0/sbin/nginx","error":null,"pid":11673,"state":"running"}
+ok
+test log_cursor_tracks_rotation_truncation_utf8_and_large_files ... 100 MiB sparse-log initial read: 9083 µs
+ok
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=1579 median=1675 p95=1969 max=1973
+ok
+test service_uses_its_own_process_http_logs_and_conflict_errors ... scan: [{"accessLog":"<tmp>/.tmpmpThSr/nginx/common/logs/access.log","aliases":[],"bin":"<home>/Library/PhpWebStudy/app/nginx-1.28.0/sbin/nginx","configPath":"<tmp>/.tmpmpThSr/nginx/common/conf/nginx.conf","errorLog":"<tmp>/.tmpmpThSr/nginx/common/logs/error.log","inPath":false,"installDir":"<home>/Library/PhpWebStudy/app/nginx-1.28.0","source":"FlyEnv","version":"1.28.0"},{"accessLog":"<tmp>/.tmpmpThSr/nginx/common/logs/access.log","aliases":[],"bin":"/opt/homebrew/Cellar/nginx/1.27.5/bin/nginx","configPath":"<tmp>/.tmpmpThSr/nginx/common/conf/nginx.conf","errorLog":"<tmp>/.tmpmpThSr/nginx/common/logs/error.log","inPath":true,"installDir":"/opt/homebrew/Cellar/nginx/1.27.5","source":"Homebrew","version":"1.27.5"},{"accessLog":"<tmp>/.tmpmpThSr/nginx/common/logs/access.log","aliases":[],"bin":"<home>/Library/PhpWebStudy/app/nginx-1.27.4/sbin/nginx","configPath":"<tmp>/.tmpmpThSr/nginx/common/conf/nginx.conf","errorLog":"<tmp>/.tmpmpThSr/nginx/common/logs/error.log","inPath":false,"installDir":"<home>/Library/PhpWebStudy/app/nginx-1.27.4","source":"FlyEnv","version":"1.27.4"}]
+start {"bin":"<home>/Library/PhpWebStudy/app/nginx-1.28.0/sbin/nginx","error":null,"pid":11690,"state":"running"}
+port conflict: portInUse: 2026/12/09 23:15:08 [emerg] 11702#67375348: bind() to 127.0.0.1:54408 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:54408 failed (48: Address already in use)
+2026/12/09 23:15:08 [emerg] 11702#67375348: bind() to 127.0.0.1:54408 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:54408 failed (48: Address already in use)
+2026/12/09 23:15:08 [emerg] 11702#67375348: bind() to 127.0.0.1:54408 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:54408 failed (48: Address already in use)
+2026/12/09 23:15:08 [emerg] 11702#67375348: bind() to 127.0.0.1:54408 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:54408 failed (48: Address already in use)
+2026/12/09 23:15:08 [emerg] 11702#67375348: bind() to 127.0.0.1:54408 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:54408 failed (48: Address already in use)
+2026/12/09 23:15:08 [emerg] 11702#67375348: still could not bind()
+nginx: [emerg] still could not bind()
+ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 86.46s

@@ -1,0 +1,30 @@
+Build and run nsh apps
+
+Usage: nsh [OPTIONS] <COMMAND>
+
+Commands:
+  init             Create an app: in TSX, in Rust, or in TSX with a Rust crate of its own (`--template`). Generates the app's entry points, configuration and editor declarations
+  build            Bundle an app and compile it to QuickJS bytecode; a Rust app (`nsh.json` `"root"`): build its crates and gather the files they ship
+  test             Run an app's tests headless: its test files (`*.test.tsx`, `*.test.ts`, importing `nsh/test`), each test opening the app on an engine of its own, after the `cargo test` of its Rust crates (`nsh.json` `"rust"`) in the directory; or, given the app's entry, open it and take the steps standard input gives (`await app.press("Add")`)
+  check            Type check an app with TypeScript's native compiler (TypeScript 7, downloaded once from the npm registry; no Node needed); an app with Rust crates (`nsh.json` `"rust"`): `cargo check` them first, and a Rust app (`"root"`) without a `tsconfig.json` only that
+  dev              Run an app in this system’s native host with hot reload
+  package          Package an installable app from the prebuilt runtime (no Rust needed). Metadata comes from `nsh.json` next to the entry, overridden by the flags below
+  run              Run an app in a development host with hot reload. Defaults to AppKit on macOS, GTK on Linux and Win32 on Windows; select mobile hosts, Mac Catalyst, GPUI, a terminal or a browser with --target
+  keygen           Create a signing key: `<name>.secret` (keep it offline for a root) and `<name>.pub` (what apps trust, for a root)
+  update           Update this nsh to the latest release, or to the latest nightly build of `main` (`nsh update nightly`, as `rustup update nightly`); it stays on the channel it was installed from unless one is named
+  add              Add an nshm (NSH module) to the app in this directory (or the nearest one above it with `nsh.json`): a package of components, modules and classes for its Rust and TSX code, from crates.io (`nsh add acme-ui[@1.2]`), GitHub (`nsh add github:acme/ui[@^1.4]`), any Git URL or a directory (`nsh add --path ../ui`). Listed in `nsh.json` `"dependencies"` by package name, installed once in `~/.nsh/nshms`, the version it resolved to pinned in `nsh.lock`; `--features` turns on the modules of a crate that keeps them behind Cargo features (`nsh add nsh-extra --features camera`)
+  remove           Remove nshm from the app in this directory (or the nearest one above it): from `nsh.json` `"dependencies"`, `nsh.lock` and its crate's `[dependencies]`. Their installed copies stay in `~/.nsh/nshms`
+  upgrade          Upgrade the app's nshm to the newest versions their requirements in `nsh.json` accept, and lock them in `nsh.lock` (all of them, or those named)
+  component        Add, remove or list the runtimes installed beside this nsh: those of other platforms than this machine's (`android`, `ios`, `web`, `gpui`, `tui`), which a command that needs one also adds itself
+  update-manifest  Write an app's update manifest (`latest.json`, signed with `--key`) from the archives `nsh package` made for each platform; publish them together
+  certify          Certify a release key with a root key, for some app ids and a time window; packages carry the certificate
+  publish          Upload to a store, or build and sign a package (`.nshpkg`) for apps that embed nsh to verify and run. Metadata comes from `nsh.json` next to the entry, overridden by the flags below. Given a package instead of an app, signs it again with this key: only its certificate, signing time and signature change. `nsh publish ios` / `nsh publish android` uploads to a store instead
+  symbolicate      Map the positions in a reported error stack (`bundle.js:LINE:COL`) to the app's sources, with a package's source map
+  verify           Verify a package as an app trusting the given roots would (without roots: only its signature)
+  revoke           Sign a revocation list: release keys and packages that must not load any more
+  help             Print this message or the help of the given subcommand(s)
+
+Options:
+  -v, --verbose  Show everything: log lines with their targets, cargo's output and the hosts' own [env: NSH_VERBOSE=]
+  -h, --help     Print help
+  -V, --version  Print version

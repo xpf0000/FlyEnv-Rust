@@ -1,0 +1,26 @@
+rustc --version	0	0.23	rustc---version.log
+cargo --version	0	0.06	cargo---version.log
+nsh --version	0	0.03	nsh---version.log
+nsh --help	0	0.01	nsh---help.log
+ohmyrust --version	0	0.01	ohmyrust---version.log
+ohmyrust --help	0	0.00	ohmyrust---help.log
+sw_vers	0	0.01	sw_vers.log
+uname -m	0	0.00	uname--m.log
+ohmyrust doctor --cwd . --json	0	1.64	ohmyrust-doctor---cwd-.---json.log
+ohmyrust audit --cwd . --json	0	0.04	ohmyrust-audit---cwd-.---json.log
+ohmyrust deps --cwd . --json	0	0.00	ohmyrust-deps---cwd-.---json.log
+python3 scripts/check-architecture.py	0	0.18	python3-scripts-check-architecture.py.log
+python3 scripts/check-architecture.py --self-test	0	0.06	python3-scripts-check-architecture.py---self-test.log
+cargo fmt --all --check	0	0.18	cargo-fmt---all---check.log
+cargo check --workspace --locked	0	1.88	cargo-check---workspace---locked.log
+cargo test --workspace --locked	0	11.25	cargo-test---workspace---locked.log
+cargo clippy --workspace --all-targets --locked -- -D warnings	0	1.93	cargo-clippy---workspace---all-targets---locked-----D-warnings.log
+nsh check	0	13.47	nsh-check.log
+ohmyrust gate --cwd . --strict --json	2	5.47	ohmyrust-gate---cwd-.---strict---json.log
+cargo test -p flyenv-terminal --locked -- --include-ignored --nocapture	0	1.68	cargo-test--p-flyenv-terminal---locked------include-ignored---nocapture.log
+cargo test -p flyenv-redis --locked --test instance -- --include-ignored --nocapture	0	1.97	cargo-test--p-flyenv-redis---locked---test-instance------include-ignored---nocapture.log
+cargo test -p flyenv-application --locked --test workflow -- --include-ignored --nocapture --test-threads=1	0	89.16	cargo-test--p-flyenv-application---locked---test-workflow------include-ignored---nocapture---test-th.log
+../FlyEnv/node_modules/.bin/tsc --noEmit -p tsconfig.json	0	0.98	FlyEnv-node_modules-.bin-tsc---noEmit--p-tsconfig.json.log
+ohmyrust audit --cwd . --exclude .nsh,target --json	0	0.04	ohmyrust-audit---cwd-.---exclude-.nsh-target---json.log
+python3 scripts/verify-redis.py --screenshots-dir SCREENSHOTS	0	52.59	python3-scripts-verify-redis.py---screenshots-dir-SCREENSHOTS.log
+nsh test crates/terminal/tests/terminal.test.tsx --target macos	0	11.06	nsh-test-crates-terminal-tests-terminal.test.tsx---target-macos.log

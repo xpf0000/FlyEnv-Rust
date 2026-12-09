@@ -1,0 +1,2 @@
+helper-contract: 39 methods and Helper.send call sites validated
+helper-contract warning: Contract methods not currently called by TS: tools/processList, tools/processListWin, tools/kill, tools/ln_s, tools/getSystemPath, tools/removeLoginItemMac, mariadb/macportsDirFixed, redis/logFileFixed, mailpit/binFixed, mysql/macportsDirFixed, rabbitmq/initPlugin, host/syncManagedEntries, host/clearManagedEntries
