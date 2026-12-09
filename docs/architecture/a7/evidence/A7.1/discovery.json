@@ -1,0 +1,1 @@
+{"method": "skills/list", "scope": "repo", "enabled": true, "name": "flyenv-migration", "path": ".agents/skills/flyenv-migration/SKILL.md"}

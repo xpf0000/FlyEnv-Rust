@@ -4,6 +4,8 @@
 
 ## 1. 对照原版和数据边界
 
+先使用[迁移 Skill](../../.agents/skills/flyenv-migration/SKILL.md)定位相邻原版模块、历史修复和回归测试，将迁移决定写入当前任务记录。
+
 从原版 `src/render/components/<软件>/Module.ts` 找到菜单、标签和入口，沿 ServiceManager、VersionManager 或 Conf 的事件走到 `src/fork/module/<软件>/`。记录可执行文件识别、真实参数、配置/日志路径、停止规则、保存格式和数据保护。Nginx 使用 `-t` 及自己的 prefix；Redis 需要考虑持久化数据和其自己的停止语义。原版路径和行为来源见[源码映射](LEGACY-MAPPING.md)。
 
 确定哪些输入由用户选择，哪些资源归当前模块所有。使用 `FLYENV_POC_HOME` 的独立绝对路径，隔离测试的配置、日志和安装目录。启动前核验扫描结果与可执行文件身份，在临时回环端口探测实际服务。卸载前检查归属、运行状态和确认结果。

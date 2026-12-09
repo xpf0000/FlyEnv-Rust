@@ -15,3 +15,5 @@
 - [Gate A6 架构验收](GATE-A6.md) · [架构报告与源码映射](ARCHITECTURE-REPORT.md) · [回归与性能](REGRESSION-REPORT.md) · [第二模块 Redis](SECOND-MODULE-VALIDATION.md)
 
 每份 Gate 文档中的起点为父提交。终点可用文中给出的唯一提交主题在本地 Git 查找；对应报告与代码、证据在同一提交，避免在文档内嵌自身哈希。
+
+[A7 原版架构对齐与加固](a7/README.md)

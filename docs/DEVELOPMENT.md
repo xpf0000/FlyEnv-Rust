@@ -2,6 +2,8 @@
 
 ## 从用户操作找到源码
 
+迁移与修复从[原版调查工作流](../.agents/skills/flyenv-migration/SKILL.md)开始，已有原版调用链、历史回归和决策可查 [A7 索引](architecture/a7/README.md)。
+
 | 要改的行为 | 从这里进入 | 实际执行或保存的位置 |
 |---|---|---|
 | 窗口、导航、退出 | [应用组装](../src/app/Composition.ts)、[AppShell](../src/app/AppShell.tsx) | [注册表](../src/core/AppModules.ts)、[退出流程](../src/app/Lifecycle.ts)、[应用资源关闭](../crates/application/src/lib.rs) |

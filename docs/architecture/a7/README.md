@@ -3,3 +3,4 @@
 从[调查基线](BASELINE.md)与[原版迁移决策](LEGACY-ALIGNMENT.md)定位问题、源码和测试。已有 Nginx 切片与 opt-in Redis 的历史证据保存在[A0–A6 工程索引](../README.md)。
 
 - [A7.0 原版调查与回归基线](GATE-A7.0.md)
+- [A7.1 永久迁移 Skill](GATE-A7.1.md)
