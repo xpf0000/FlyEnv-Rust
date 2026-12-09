@@ -9,6 +9,12 @@ pub(crate) fn register(root: &Path) -> Result<ModuleRegistry> {
     registry.register(MANIFEST, move || {
         Ok(Arc::new(NginxModule::open(directory.clone())?))
     })?;
+    if std::env::var_os("FLYENV_ARCH_REDIS").as_deref() == Some(std::ffi::OsStr::new("1")) {
+        let directory = root.to_owned();
+        registry.register(flyenv_redis::MANIFEST, move || {
+            Ok(Arc::new(flyenv_redis::RedisModule::open(&directory)?))
+        })?;
+    }
     Ok(registry)
 }
 

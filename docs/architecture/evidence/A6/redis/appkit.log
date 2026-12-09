@@ -1,0 +1,24 @@
+Redis = /opt/homebrew/Cellar/redis/8.6.0/bin/redis-server
+Nginx = /opt/homebrew/Cellar/nginx/1.27.5/bin/nginx
+Isolated root = /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/flyenv-redis-appkit-i2w37qad
+✓ built the Rust crate flyenv-native (55.9s)
+✓ built the development host for macOS (916ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ tests/architecture/redis/RedisWorkflowl41d0plf.test.tsx › initialize isolated module configuration (2.6s)
+✓ 1 test: 1 passed, 0 failed (3.6s)
+✓ built the Rust crate flyenv-native (214ms)
+✓ built the development host for macOS (320ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ tests/architecture/redis/RedisWorkflowbmn2ej2a.test.tsx › edit Redis, run both isolated services, inspect Redis logs and reuse its shell (19.6s)
+✓ 1 test: 1 passed, 0 failed (19.9s)
+Verified RESP PONG on 63790, concurrent HTTP 200 on 63811, Redis CONFIG GET timeout = 23, continued Redis after Nginx stopped, both logs and both closed ports.

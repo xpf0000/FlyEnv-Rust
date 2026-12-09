@@ -44,6 +44,7 @@ export const nativeTerminalChannel: TerminalChannel = {
   close: (id) => request<TerminalBatch>("terminal.close", { id }),
 }
 interface ShellOptions {
+  module?: string
   cwd?: string
   env?: Record<string, string>
   onExit?: (code: number) => void
@@ -55,6 +56,7 @@ export function shellTerminal(key = "flyenv-shell", options: ShellOptions = {}):
     open: (size) =>
       request<TerminalOpened>("terminal.open", {
         action: "shell",
+        module: options.module,
         key,
         ...size,
         cwd: options.cwd,

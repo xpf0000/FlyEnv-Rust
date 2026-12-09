@@ -2,7 +2,7 @@
 
 FlyEnv 基础界面与 Nginx 模块的原生迁移验证。桌面 UI 使用 Native Shell TSX，系统操作位于 Rust。当前参考环境为 Apple M1、macOS 15.0.1、FlyEnv 4.21.2。技术选型见 [最终报告](docs/FINAL-REPORT.md)，验收记录见 [综合验证](docs/GATE-6.md)。
 
-后续开发从[仓库协作说明](AGENTS.md)和[开发手册](docs/DEVELOPMENT.md)进入。历史报告与运行证据按主题列在[文档索引](docs/README.md)。
+模块开发从[接入手册](docs/architecture/ADDING-A-MODULE.md)和[开发验证表](docs/DEVELOPMENT.md)进入。当前业务边界和各阶段实证见[架构索引](docs/architecture/README.md)，首次技术选型的报告归档在[历史文档索引](docs/README.md)。
 
 本机发行包可直接解压后打开；新检出请使用下方打包命令生成。[macOS arm64 ZIP](dist/FlyEnv-Native-PoC-macOS-arm64.zip) · [签名与校验值](docs/evidence/macos-release.txt)
 
@@ -34,6 +34,8 @@ python3 scripts/archive-macos.py
 
 Homebrew 页中的版本查询仅运行 brew --version。安装和卸载会修改用户的 Homebrew 环境，分别通过 UI 确认后在内嵌 PTY 中运行。终端面板可返回现有会话，结束按钮关闭所属会话。尚未迁移的模块通过导航入口显示迁移状态。
 
+Redis 的第二模块验证使用独立 AppKit 入口和隔离数据根。测试脚本设置 `FLYENV_ARCH_REDIS=1` 注册 Redis，在临时配置和回环端口验证它与 Nginx 同时运行。正式侧栏保留原有迁移状态。范围与运行结果见[第二模块验收](docs/architecture/SECOND-MODULE-VALIDATION.md)。
+
 ## 数据与隔离
 
 可设置绝对路径 FLYENV_POC_HOME，便于隔离实机测试。默认根在 macOS 的 ~/Library/Application Support/FlyEnv-Native-PoC、Windows 的 %LOCALAPPDATA%/FlyEnv-Native-PoC，Linux 的 XDG_DATA_HOME/FlyEnv-Native-PoC（默认 ~/.local/share/FlyEnv-Native-PoC）。
@@ -49,11 +51,12 @@ Homebrew 页中的版本查询仅运行 brew --version。安装和卸载会修�
 
 ```sh
 export FLYENV_POC_HOME="$(mktemp -d)"
-cargo fmt --check
+python3 scripts/check-architecture.py
+cargo fmt --all --check
 cargo check --workspace --all-targets --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
-cargo test -p flyenv-nginx --test workflow -- --include-ignored --nocapture
+cargo test -p flyenv-application --locked --test workflow -- --include-ignored --nocapture --test-threads=1
 nsh check
 nsh test tests/Gate0.test.tsx --target macos
 nsh test crates/terminal/tests/terminal.test.tsx --target macos

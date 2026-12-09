@@ -1,0 +1,314 @@
+//! Opt-in validation slice. All mutable files belong to one private root.
+mod config;
+use flyenv_core::{files, service::OwnedService};
+use flyenv_module_api::{
+    files::{ConfigFile, LogChunk, LogCursor},
+    module::{ConfigProvider, LogProvider, ModuleManifest, ServiceProvider, SoftwareModule},
+    service::{Installation, Phase, ServiceAction, ServiceStatus},
+};
+use flyenv_platform::process::{OwnedProcess, StopSignal, version_output};
+use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
+use std::{
+    collections::BTreeSet,
+    env,
+    ffi::OsString,
+    fs::{self, File},
+    io::{Read, Write},
+    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+    path::{Path, PathBuf},
+    sync::Mutex,
+    thread,
+    time::{Duration, Instant},
+};
+
+pub const MANIFEST: ModuleManifest = ModuleManifest {
+    type_flag: "redis",
+    capabilities: &["service", "config", "logs", "terminal"],
+};
+
+pub struct RedisModule {
+    _owner: ManagedDirectory,
+    dir: PathBuf,
+    bins: Mutex<BTreeSet<PathBuf>>,
+    operation: Mutex<()>,
+    files: Mutex<()>,
+    service: Mutex<OwnedService>,
+}
+
+impl RedisModule {
+    pub fn open(root: &Path) -> Result<Self> {
+        let owner = ManagedDirectory::open(root, "redis")?;
+        let dir = owner.create_subdirectory(Path::new("instance"))?;
+        if !owner.initialized()? {
+            let path = dir.join("redis.conf");
+            if !path.try_exists()? {
+                let mut file = tempfile::NamedTempFile::new_in(&dir)?;
+                file.write_all(config::template()?.as_bytes())?;
+                file.persist_noclobber(path).map_err(|e| e.error)?;
+            }
+            owner.mark_initialized()?;
+        }
+        Ok(Self {
+            _owner: owner,
+            dir,
+            bins: Mutex::default(),
+            operation: Mutex::default(),
+            files: Mutex::default(),
+            service: Mutex::default(),
+        })
+    }
+
+    fn executable(&self, candidate: &Path) -> Result<PathBuf> {
+        let binary = candidate.canonicalize()?;
+        if !lock(&self.bins)?.contains(&binary) {
+            return Err(Error::new("selection", "Select a scanned executable"));
+        }
+        Ok(binary)
+    }
+
+    fn version(bin: &Path) -> Result<String> {
+        let (ok, output) = version_output(bin, "--version")?;
+        if ok
+            && output.trim_start().starts_with("Redis server ")
+            && let Some(version) = output
+                .split_whitespace()
+                .find_map(|field| field.strip_prefix("v="))
+        {
+            return Ok(version.into());
+        }
+        Err(Error::new("version", output))
+    }
+
+    fn spawn(&self, bin: &Path, options: config::Options) -> Result<()> {
+        let address = SocketAddr::from((Ipv4Addr::LOCALHOST, options.port));
+        // Refuse an occupied port before starting our own process.
+        drop(TcpListener::bind(address)?);
+        let pidfile = self.dir.join("server.pid");
+        let log = self.dir.join("server.log");
+        for path in [&pidfile, &log] {
+            if path.is_symlink() || path.try_exists()? {
+                files::checked_private_file(path, &self.dir)?;
+            }
+        }
+        if pidfile.try_exists()? {
+            return Err(Error::new(
+                "inUse",
+                "The validation prefix still contains a PID file",
+            ));
+        }
+        let stderr = File::options().create(true).append(true).open(&log)?;
+        // Only validated values are passed to Redis. Includes, modules and
+        // arbitrary output paths cannot be injected through the editable file.
+        let mut args: Vec<OsString> = [
+            "--bind",
+            "127.0.0.1",
+            "--port",
+            &options.port.to_string(),
+            "--timeout",
+            &options.timeout.to_string(),
+            "--protected-mode",
+            "yes",
+            "--daemonize",
+            "no",
+            "--save",
+            "",
+            "--appendonly",
+            "no",
+            "--dir",
+            ".",
+            "--pidfile",
+        ]
+        .map(Into::into)
+        .into();
+        args.push(pidfile.clone().into());
+        args.extend([OsString::from("--logfile"), log.into()]);
+        let child = OwnedProcess::start(bin, &args, &self.dir, stderr, StopSignal::Term)?;
+        lock(&self.service)?.attach(child);
+        let deadline = Instant::now() + Duration::from_secs(6);
+        loop {
+            let state = self.status()?;
+            if state.state == Phase::Error {
+                return Err(Error::new("service", state.error.unwrap_or_default()));
+            }
+            if let Ok(raw) = fs::read_to_string(&pidfile)
+                && let Ok(pid) = raw.trim().parse::<u32>()
+                && pid > 1
+                && ping(address)
+            {
+                lock(&self.service)?.ready(pid);
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err(Error::new("timeout", "Redis readiness timed out"));
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+    }
+
+    fn stop(&self) -> Result<ServiceStatus> {
+        lock(&self.service)?.request_stop(|_| {
+            Err(Error::new(
+                "platform",
+                "Native graceful shutdown is only validated on Unix",
+            ))
+        })?;
+        let deadline = Instant::now() + Duration::from_secs(6);
+        loop {
+            let state = self.status()?;
+            if state.state != Phase::Stopping {
+                return Ok(state);
+            }
+            if Instant::now() >= deadline {
+                return Err(Error::new("stopping", "Waiting for Redis to stop"));
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+    }
+}
+
+fn ping(address: SocketAddr) -> bool {
+    let Ok(mut socket) = TcpStream::connect_timeout(&address, Duration::from_millis(150)) else {
+        return false;
+    };
+    let mut response = [0; 7];
+    socket
+        .set_read_timeout(Some(Duration::from_millis(200)))
+        .is_ok()
+        && socket.write_all(b"*1\r\n$4\r\nPING\r\n").is_ok()
+        && socket.read_exact(&mut response).is_ok()
+        && response == *b"+PONG\r\n"
+}
+
+impl ServiceProvider for RedisModule {
+    fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
+        let path: Vec<_> = env::var_os("PATH")
+            .map(|p| env::split_paths(&p).collect())
+            .unwrap_or_default();
+        let mut bins = BTreeSet::new();
+        let mut items = Vec::new();
+        for (dir, from_path) in path
+            .iter()
+            .map(|d| (d, true))
+            .chain(directories.iter().map(|d| (d, false)))
+        {
+            let candidate = dir.join(if cfg!(windows) {
+                "redis-server.exe"
+            } else {
+                "redis-server"
+            });
+            if let Ok(binary) = candidate.canonicalize()
+                && binary.is_file()
+                && !bins.contains(&binary)
+                && let Ok(version) = Self::version(&binary)
+            {
+                items.push(Installation {
+                    bin: binary.clone(),
+                    version,
+                    source: if from_path { "PATH" } else { "Custom" }.into(),
+                    in_path: from_path,
+                    aliases: vec![],
+                    install_dir: binary.parent().unwrap_or(dir).into(),
+                    paths: Default::default(),
+                });
+                bins.insert(binary);
+            }
+        }
+        *lock(&self.bins)? = bins;
+        Ok(items)
+    }
+
+    fn status(&self) -> Result<ServiceStatus> {
+        Ok(lock(&self.service)?.observe("Redis")?)
+    }
+
+    fn control(&self, action: ServiceAction, executable: Option<&Path>) -> Result<ServiceStatus> {
+        let _operation = self
+            .operation
+            .try_lock()
+            .map_err(|_| Error::new("busy", "Service operation in progress"))?;
+        if action == ServiceAction::Stop {
+            return self.stop();
+        }
+        if !cfg!(unix) {
+            return Err(Error::new(
+                "platform",
+                "Validation slice requires a Unix supervisor",
+            ));
+        }
+        let bin = self.executable(executable.ok_or_else(|| Error::new("argument", "bin"))?)?;
+        let options = config::parse(&self.read()?.text)?;
+        self.status()?;
+        if action == ServiceAction::Restart {
+            self.stop()?;
+        }
+        if lock(&self.service)?.has_child() {
+            return Err(Error::new("running", "Service already started"));
+        }
+        lock(&self.service)?.starting(&bin);
+        if let Err(error) = self.spawn(&bin, options) {
+            self.stop()?;
+            lock(&self.service)?.failed(error.message.clone());
+            return Err(error);
+        }
+        self.status()
+    }
+
+    fn check(&self, executable: &Path) -> Result<String> {
+        let version = Self::version(&self.executable(executable)?)?;
+        let options = config::parse(&self.read()?.text)?;
+        Ok(format!("Redis {version} · 127.0.0.1:{}", options.port))
+    }
+}
+
+impl ConfigProvider for RedisModule {
+    fn read(&self) -> Result<ConfigFile> {
+        files::read_config(&self.dir.join("redis.conf"), &self.dir)
+    }
+    fn save(&self, text: &str, revision: &str) -> Result<ConfigFile> {
+        let _guard = lock(&self.files)?;
+        config::parse(text)?;
+        files::save_config(&self.dir.join("redis.conf"), &self.dir, text, revision)
+    }
+}
+
+impl LogProvider for RedisModule {
+    fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
+        if kind != "server" {
+            return Err(Error::new("argument", "Expected server log"));
+        }
+        files::read_log(&self.dir.join("server.log"), &self.dir, kind, cursor)
+    }
+    fn clear(&self, kind: &str) -> Result<LogChunk> {
+        if kind != "server" {
+            return Err(Error::new("argument", "Expected server log"));
+        }
+        let _guard = lock(&self.files)?;
+        files::clear_log(&self.dir.join("server.log"), &self.dir, kind)
+    }
+}
+
+impl SoftwareModule for RedisModule {
+    fn manifest(&self) -> ModuleManifest {
+        MANIFEST
+    }
+    fn service(&self) -> Option<&dyn ServiceProvider> {
+        Some(self)
+    }
+    fn config(&self) -> Option<&dyn ConfigProvider> {
+        Some(self)
+    }
+    fn logs(&self) -> Option<&dyn LogProvider> {
+        Some(self)
+    }
+    fn shutdown(&self) -> Result<()> {
+        self.stop().map(|_| ())
+    }
+}
+
+impl Drop for RedisModule {
+    fn drop(&mut self) {
+        if let Err(error) = self.stop() {
+            tracing::warn!("Redis shutdown: {error}");
+        }
+    }
+}

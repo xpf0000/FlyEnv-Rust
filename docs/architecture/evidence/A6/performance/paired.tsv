@@ -1,0 +1,12 @@
+metric	before	after
+launch/window_ms	228.8	206.7
+service/rss_kib	83104.0	182672.0
+service/cpu_pct	0.0	0.1
+editor/rss_kib	138608.0	230320.0
+editor/cpu_pct	0.2	0.2
+idle-log/rss_kib	137472.0	229376.0
+idle-log/cpu_pct	0.4	0.4
+large-log/rss_kib	174192.0	252264.0
+large-log/cpu_pct	1.1	0.25
+navigation/editor_ms	46.7	48.3
+navigation/service_ms	31.3	32.9

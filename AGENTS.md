@@ -1,6 +1,6 @@
 # FlyEnv-Rust 开发入口
 
-本仓库验证 Native Shell TSX + Rust 能否承载 FlyEnv 的桌面业务。Nginx 有实际的扫描、下载安装、服务控制、配置编辑和日志流程。侧栏还列出其他内置模块，点击它们会显示迁移状态。已实测的平台是 macOS arm64。首次接手从[开发手册](docs/DEVELOPMENT.md)按任务定位源码和测试；查历史决策、原版行为或运行证据时使用[文档索引](docs/README.md)。
+本仓库验证 Native Shell TSX + Rust 能否承载 FlyEnv 的桌面业务。Nginx 有实际的扫描、下载安装、服务控制、配置编辑和日志流程。侧栏还列出其他内置模块及其迁移状态。Redis 的第二模块验证从隔离 harness 进入。已实测的平台是 macOS arm64。首次接手从[开发手册](docs/DEVELOPMENT.md)按任务定位源码和测试；查历史决策、原版行为或运行证据时使用[文档索引](docs/README.md)。
 
 ## 开始改动
 
@@ -8,6 +8,12 @@
 - 原版 FlyEnv 是业务和视觉参考。开发在本仓库进行；需要对照原实现时，从[功能映射](docs/FEATURE-MAPPING.md)定位相邻的 `../FlyEnv`。它是独立仓库，新检出可能没有这个目录。
 - UI 使用 NSH 原生控件、signals、公共主题和中英文词典。文件、网络、进程、PTY 和持久化由 Rust 处理。修改 NSH API 或页面前可查仓库内的 [NSH 编程指南](.agents/skills/nsh/SKILL.md)和[设计指南](.agents/skills/nsh-design-guides/SKILL.md)。Rust 质量工具说明见 [ohmyrust](.agents/skills/ohmyrust/SKILL.md)。
 - 修改可维护的源码。NSH 生成类型和 runner 工作区位于 `.nsh/`；依赖变更时检查根 `Cargo.lock` 和单独跟踪的 `.nsh/rust/Cargo.lock`。发行产物位于本地 `dist/`，新检出可按 README 重建。
+
+## 模块与失败边界
+
+添加模块、能力、跨页任务、系统进程或桥接路由时，先读 [模块工程 Skill](.agents/skills/flyenv-module-boundaries/SKILL.md) 和 [接入手册](docs/architecture/ADDING-A-MODULE.md)。由模块定义和 provider 提供专属行为、状态、文案与策略；AppShell 与公共组件根据注册信息展示。Rust 公共层向契约和基础设施依赖，宿主扩展负责适配。
+
+动手前写清长任务的所有者、终态及回收条件。失败向真实依赖链传播，已经完成的独立步骤保留结果。涉及功能模块或契约变更时运行 `python3 scripts/check-architecture.py`，再按开发手册执行 Rust、NSH、ohmyrust 和真实工作流检查。
 
 ## 交付改动
 

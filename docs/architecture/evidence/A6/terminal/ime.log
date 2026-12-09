@@ -1,0 +1,14 @@
+target registered
+✓ built the Rust crate flyenv-native (250ms)
+→ attached to macOS (xupengfeideMac-M1) (the development session on port 63549)
+✓ . › steps (1.4s)
+✓ 1 test: 1 passed, 0 failed (1.4s)
+
+sent physical nihao, Space, Return to target PID
+✓ built the Rust crate flyenv-native (220ms)
+→ attached to macOS (xupengfeideMac-M1) (the development session on port 63549)
+["你好","你好"]
+✓ . › steps (546ms)
+✓ 1 test: 1 passed, 0 failed (553ms)
+
+original foreground restored, original window restored, original input source restored, system clipboard changeCount unchanged

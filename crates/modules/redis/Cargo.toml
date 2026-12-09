@@ -1,0 +1,13 @@
+[package]
+name = "flyenv-redis"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+flyenv-core = { path = "../../core" }
+flyenv-module-api = { path = "../../module-api" }
+flyenv-platform = { path = "../../platform" }
+flyenv-shared = { path = "../../shared" }
+tempfile = "3"

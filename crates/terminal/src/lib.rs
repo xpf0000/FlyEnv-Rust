@@ -78,6 +78,8 @@ impl Registry {
 
 #[derive(Default)]
 pub struct TerminalManager {
+    // Creation and teardown may wait on the OS. Keep other sessions' I/O independent.
+    lifecycle: Mutex<()>,
     state: Mutex<Registry>,
 }
 
@@ -87,6 +89,7 @@ impl TerminalManager {
         options: &SessionOptions,
         owner: &str,
     ) -> Result<Option<Opened>, String> {
+        let _lifecycle = lock(&self.lifecycle);
         lock(&self.state).find(options, owner)
     }
     pub fn open(
@@ -95,24 +98,30 @@ impl TerminalManager {
         owner: &str,
         command: CommandSpec,
     ) -> Result<Opened, String> {
-        let mut state = lock(&self.state);
-        if let Some(existing) = state.find(&options, owner)? {
-            return Ok(existing);
-        }
-        if options.mode == OpenMode::ResumeOnly {
-            return Err("terminal.session_missing".into());
-        }
-        if state.sessions.len() >= 16 {
-            return Err("terminal.session_limit".into());
-        }
-        state.next = state.next.checked_add(1).ok_or("terminal.id_exhausted")?;
-        let session = Session::start(state.next, options, owner, command)?;
+        let _lifecycle = lock(&self.lifecycle);
+        let id = {
+            let mut state = lock(&self.state);
+            if let Some(existing) = state.find(&options, owner)? {
+                return Ok(existing);
+            }
+            if options.mode == OpenMode::ResumeOnly {
+                return Err("terminal.session_missing".into());
+            }
+            if state.sessions.len() >= 16 {
+                return Err("terminal.session_limit".into());
+            }
+            state.next = state.next.checked_add(1).ok_or("terminal.id_exhausted")?;
+            state.next
+        };
+        let session = Session::start(id, options, owner, command)?;
         let result = Opened {
             id: session.id,
             pid: session.pid,
             resumed: false,
         };
-        state.sessions.insert(session.id, Arc::new(session));
+        lock(&self.state)
+            .sessions
+            .insert(session.id, Arc::new(session));
         Ok(result)
     }
     fn session(&self, id: u64) -> Result<Arc<Session>, String> {
@@ -136,24 +145,25 @@ impl TerminalManager {
         self.session(id)?.resize(cols, rows)
     }
     pub fn close(&self, id: u64) -> Result<TerminalBatch, String> {
-        // Serialize teardown with reopen-by-key.
-        let mut state = lock(&self.state);
-        let session = state.sessions.get(&id).ok_or("terminal.session_missing")?;
+        let _lifecycle = lock(&self.lifecycle);
+        let session = self.session(id)?;
         session.close()?;
         let result = session.read(u64::MAX);
-        state.sessions.remove(&id);
+        lock(&self.state).sessions.remove(&id);
         result
     }
     pub fn close_all(&self) -> Result<(), String> {
-        let mut state = lock(&self.state);
+        let _lifecycle = lock(&self.lifecycle);
+        let sessions: Vec<_> = lock(&self.state).sessions.values().cloned().collect();
         let mut errors = Vec::new();
-        state.sessions.retain(|_, session| match session.close() {
-            Ok(()) => false,
-            Err(e) => {
-                errors.push(e);
-                true
+        for session in sessions {
+            match session.close() {
+                Ok(()) => {
+                    lock(&self.state).sessions.remove(&session.id);
+                }
+                Err(error) => errors.push(error),
             }
-        });
+        }
         if errors.is_empty() {
             Ok(())
         } else {
@@ -166,5 +176,36 @@ impl Drop for TerminalManager {
     fn drop(&mut self) {
         // The application explicitly closes all sessions so it can surface errors.
         let _ = self.close_all();
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::{sync::mpsc, thread, time::Duration};
+
+    #[test]
+    fn terminal_io_remains_available_while_lifecycle_changes_are_serialized() {
+        let manager = TerminalManager::default();
+        let opened = manager
+            .open(
+                SessionOptions::new("console"),
+                "test",
+                CommandSpec::default(),
+            )
+            .unwrap();
+        thread::scope(|threads| {
+            let lifecycle = lock(&manager.lifecycle);
+            let (send, receive) = mpsc::channel();
+            let manager = &manager;
+            threads.spawn(move || {
+                let read = manager.read(opened.id, 0);
+                send.send(read.is_ok()).unwrap();
+            });
+            let finished_before_teardown = receive.recv_timeout(Duration::from_secs(2));
+            drop(lifecycle);
+            assert_eq!(finished_before_teardown, Ok(true));
+        });
+        manager.close_all().unwrap();
     }
 }

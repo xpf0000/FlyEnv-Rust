@@ -1,0 +1,53 @@
+{
+  "baseline": "679d43e76334b5a41e18682ae73b8e6fc83e3aa7",
+  "current_head": "e2cbed626b9b7450445c0e1f1f2f7557e31f3a41",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "platform": "15.0.1",
+  "cpu": "Apple M1",
+  "arch": "arm64",
+  "jobs": 1,
+  "profile": "release",
+  "target": "repository target/release",
+  "current_sources_sha256": {
+    "crates/application/tests/workflow.rs": "11007e2e2731bf908ec136e098126748d3a37a6334ad767cd0d0d423d1f4a782",
+    "crates/application/src/lib.rs": "0153cf35bc009e77c0885baf563a9bd79161af0fe6fb876cddab77811dbef42d",
+    "crates/application/src/routes.rs": "d0d50acb3d704503c71eb1254e4e5e91d6f8f308a251a9efdf1511101d39d480",
+    "crates/modules/nginx/src/files.rs": "08e73be6d5b20026349a0324c3aa0e077005c1c105041cabe6fd9a17d9ad2ed8",
+    "crates/core/src/files.rs": "ada6040c76bba33f7e1331d5b17d80be3a964592f8737f5c25da10d2a06d7c9d"
+  },
+  "baseline_build": {
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "--offline",
+      "--locked",
+      "-p",
+      "flyenv-nginx",
+      "--test",
+      "workflow",
+      "--no-run",
+      "--message-format=json-render-diagnostics"
+    ],
+    "elapsed_seconds": 0.603,
+    "binary_sha256": "6479c582f0a01441f7755add28f49236fec6af6e131da9ffb679eb668048086b"
+  },
+  "current_build": {
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "--offline",
+      "--locked",
+      "-p",
+      "flyenv-application",
+      "--test",
+      "workflow",
+      "--no-run",
+      "--message-format=json-render-diagnostics"
+    ],
+    "elapsed_seconds": 25.709,
+    "binary_sha256": "d7e3cea158e7ae4d01857dc7e569c35b823412e3a14cca821a8acc9369205bd5"
+  }
+}

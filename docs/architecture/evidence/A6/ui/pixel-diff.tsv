@@ -1,0 +1,11 @@
+image	width	height	pixels changed (any RGB channel)	percent
+a6-error-log.png	2400	1600	21899	0.5703
+a6-narrow.png	1520	1320	5404	0.2693
+a6-placeholder.png	2400	1600	7386	0.1923
+a6-service.png	2400	1600	7386	0.1923
+a6-versions.png	2400	1600	7386	0.1923
+poc-access-log.png	2400	1600	14345	0.3736
+poc-config.png	2400	1600	20229	0.5268
+poc-homebrew.png	2400	1600	42708	1.1122
+poc-relaunch-zh.png	2400	1600	8292	0.2159
+poc-settings-zh.png	2400	1600	6473	0.1686

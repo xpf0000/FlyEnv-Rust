@@ -102,7 +102,7 @@ impl AppContext {
 impl Drop for AppContext {
     fn drop(&mut self) {
         if let Err(error) = self.shutdown() {
-            eprintln!("Application shutdown: {error}");
+            tracing::warn!("Application shutdown: {error}");
         }
     }
 }

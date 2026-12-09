@@ -1,0 +1,5 @@
+✓ built the Rust crate flyenv-native (237ms)
+✓ built the development host for macOS (357ms)
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+✓ tests/core/Notification.test.tsx › notifications preserve history, domain error details and reactive translation (3.0s)
+✓ 1 test: 1 passed, 0 failed (3.3s)

@@ -1,0 +1,8 @@
+✓ built the Rust crate flyenv-native (239ms)
+✓ built the development host for macOS (358ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+✓ tests/architecture/Subscription.test.tsx › module subscription stops before delivery and can subscribe again (3.2s)
+✓ 1 test: 1 passed, 0 failed (3.6s)

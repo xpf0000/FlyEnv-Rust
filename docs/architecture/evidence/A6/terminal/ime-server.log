@@ -1,0 +1,9 @@
+✓ built the Rust crate flyenv-native (325ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ built crates/terminal/tests/TerminalHarness.tsx (71.6 KB js, 59.5 KB bytecode, 27ms)
+→ dev server ws://127.0.0.1:63549/ws
+• macOS (xupengfeideMac-M1) connected, build 1
+warn macOS: macos: Tokens(Tokens is not supported on this platform and is ignored
+• macOS (xupengfeideMac-M1) disconnected

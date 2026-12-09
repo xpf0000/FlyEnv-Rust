@@ -1,0 +1,49 @@
+{"command": ["/Users/x/Library/Caches/nsh/typescript-7.0.2-darwin-arm64/package/lib/tsc", "--noEmit", "-p", "tsconfig.json", "--pretty", "false"], "code": 0, "at": "2026-12-08T16:05:11.601104+00:00", "log": "redis-ui-types.log"}
+{"command": ["nsh", "check"], "code": 0, "at": "2026-12-08T16:07:12.558484+00:00", "log": "nsh-check.log"}
+{"command": ["cargo", "fmt", "--all", "--check"], "code": 0, "at": "2026-12-08T16:07:24.382875+00:00", "log": "format.log"}
+{"command": ["cargo", "check", "--locked", "--workspace"], "code": 0, "at": "2026-12-08T16:07:25.183172+00:00", "log": "check.log"}
+{"command": ["cargo", "clippy", "--locked", "--workspace", "--all-targets", "--", "-D", "warnings"], "code": 0, "at": "2026-12-08T16:07:26.503218+00:00", "log": "clippy.log"}
+{"command": ["cargo", "test", "--locked", "--workspace"], "code": 0, "at": "2026-12-08T16:07:37.209327+00:00", "log": "rust-tests.log"}
+{"command": ["python3", "scripts/verify-workflow.py", "--screenshots-dir", "docs/architecture/evidence/A6/ui/screens"], "code": 0, "at": "2026-12-08T16:07:41.525060+00:00", "log": "full-nginx-ui.log"}
+{"command": ["nsh", "test", "tests/Gate0.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:07:46.235269+00:00", "log": "gate0.log"}
+{"command": ["cargo", "test", "-p", "flyenv-application", "--locked", "--test", "workflow", "--", "--include-ignored", "--nocapture"], "code": 0, "at": "2026-12-08T16:07:47.331860+00:00", "log": "nginx-native.log"}
+{"command": ["cargo", "test", "-p", "flyenv-terminal", "--locked", "--", "--include-ignored", "--nocapture"], "code": 0, "at": "2026-12-08T16:07:47.976685+00:00", "log": "pty.log"}
+{"command": ["nsh", "test", "tests/ui/Appearance.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:07:49.950210+00:00", "log": "appearance.log"}
+{"command": ["cargo", "test", "-p", "flyenv-native", "--locked", "--test", "terminal", "--", "--include-ignored", "--nocapture"], "code": 0, "at": "2026-12-08T16:07:52.474839+00:00", "log": "emulator.log"}
+{"command": ["python3", "scripts/check-architecture.py"], "code": 0, "at": "2026-12-08T16:07:52.638840+00:00", "log": "architecture.log"}
+{"command": ["python3", "scripts/check-architecture.py", "--self-test"], "code": 0, "at": "2026-12-08T16:07:52.717619+00:00", "log": "architecture-negative.log"}
+{"command": ["ohmyrust", "doctor", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--json"], "code": 0, "at": "2026-12-08T16:07:54.420975+00:00", "log": "ohmyrust-doctor.log"}
+{"command": ["ohmyrust", "audit", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--json"], "code": 0, "at": "2026-12-08T16:07:54.488048+00:00", "log": "ohmyrust-audit.log"}
+{"command": ["ohmyrust", "deps", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--json"], "code": 0, "at": "2026-12-08T16:07:54.530682+00:00", "log": "ohmyrust-deps.log"}
+{"command": ["nsh", "test", "tests/ui/EditorCommands.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:07:55.464903+00:00", "log": "editor.log"}
+{"command": ["ohmyrust", "gate", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--strict", "--json"], "code": 2, "at": "2026-12-08T16:07:59.921041+00:00", "log": "ohmyrust-strict.log"}
+{"command": ["nsh", "test", "crates/terminal/tests/terminal.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:08:06.453484+00:00", "log": "terminal-ui.log"}
+{"command": ["cargo", "test", "-p", "flyenv-redis", "--locked", "--test", "instance", "--", "--include-ignored", "--nocapture"], "code": 0, "at": "2026-12-08T16:09:10.777272+00:00", "log": "redis-native.log"}
+{"command": ["../FlyEnv/node_modules/.bin/tsc", "-p", "tsconfig.json"], "code": 0, "at": "2026-12-08T16:10:06.805131+00:00", "log": "final-types.log"}
+{"command": ["ohmyrust", "audit", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--json"], "code": 0, "at": "2026-12-08T16:10:06.928962+00:00", "log": "final-audit.log"}
+{"command": ["python3", "scripts/check-architecture.py"], "code": 0, "at": "2026-12-08T16:10:56.864214+00:00", "log": "final-architecture.log"}
+{"command": ["python3", "scripts/check-architecture.py", "--self-test"], "code": 0, "at": "2026-12-08T16:10:56.980064+00:00", "log": "final-negative.log"}
+{"command": ["cargo", "test", "--workspace", "--locked"], "code": 0, "at": "2026-12-08T16:11:10.742698+00:00", "log": "final-workspace.log"}
+{"command": ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"], "code": 0, "at": "2026-12-08T16:11:13.561906+00:00", "log": "final-clippy.log"}
+{"command": ["nsh", "package", "--target", "macos", "-o", "dist/architecture"], "code": 1, "at": "2026-12-08T16:13:14.877062+00:00", "log": "package.log"}
+{"command": ["nsh", "test", "tests/architecture/Manifest.test.tsx", "--target", "macos"], "code": 1, "at": "2026-12-08T16:14:05.817160+00:00", "log": "manifests.log"}
+{"command": ["nsh", "test", "tests/architecture/BusinessProviders.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:14:30.042256+00:00", "log": "BusinessProviders.log"}
+{"command": ["nsh", "test", "tests/architecture/Subscription.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:14:34.062694+00:00", "log": "Subscription.log"}
+{"command": ["nsh", "test", "tests/architecture/Registry.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:14:36.966596+00:00", "log": "Registry.log"}
+{"command": ["nsh", "test", "tests/architecture/Document.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:14:39.905236+00:00", "log": "Document.log"}
+{"command": ["nsh", "test", "tests/architecture/Installed.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:14:42.842511+00:00", "log": "Installed.log"}
+{"command": ["nsh", "test", "tests/architecture/StaticController.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:14:45.762222+00:00", "log": "StaticController.log"}
+{"command": ["nsh", "test", "tests/architecture/Homebrew.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:14:48.724022+00:00", "log": "Homebrew.log"}
+{"command": ["nsh", "test", "tests/ui/TerminalProviders.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:14:52.825176+00:00", "log": "TerminalProviders.log"}
+{"command": ["nsh", "test", "tests/ui/Lifecycle.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:14:53.596947+00:00", "log": "Lifecycle.log"}
+{"command": ["nsh", "test", "tests/core/Localization.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:14:56.984195+00:00", "log": "Localization.log"}
+{"command": ["nsh", "test", "tests/core/Notification.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-08T16:15:00.741155+00:00", "log": "Notification.log"}
+{"command": ["nsh", "test", "tests/architecture/Manifest.test.tsx", "--target", "macos"], "code": 0, "at": "2026-12-09T00:50:09.369220+00:00", "log": "manifests-final.log"}
+{"command": ["ohmyrust", "gate", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--strict", "--json"], "code": 2, "at": "2026-12-09T00:50:39.568092+00:00", "log": "final-strict.log"}
+{"command": ["nsh", "package", "--target", "macos", "-o", "dist/architecture"], "code": 0, "at": "2026-12-09T00:54:12.286958+00:00", "log": "package-final.log"}
+{"command": ["python3", "scripts/archive-macos.py", "--dist", "dist/architecture"], "code": 0, "at": "2026-12-09T00:59:34.043647+00:00", "log": "release-archive.log"}
+{"command": ["python3", "scripts/measure-architecture.py", "--before", "dist/FlyEnv Native PoC.app", "--after", "dist/architecture/FlyEnv Native PoC.app", "--output", "docs/architecture/evidence/A6/performance"], "code": 0, "at": "2026-12-09T01:00:30.277923+00:00", "log": "release-comparison.log"}
+{"command": ["ohmyrust", "audit", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--exclude", ".nsh,target", "--json"], "code": 0, "at": "2026-12-09T01:00:35.104866+00:00", "log": "audit-authored.log"}
+{"command": ["ohmyrust", "deps", "--cwd", "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust", "--json"], "code": 0, "at": "2026-12-09T01:00:35.144192+00:00", "log": "deps-final.log"}
+{"command": ["python3", "/tmp/flyenv-service-mem.py"], "code": 0, "at": "2026-12-09T01:01:25.020701+00:00", "log": "service-memory-recheck.log"}
+{"command": ["python3", "scripts/measure-architecture.py", "--reverse", "--before", "dist/FlyEnv Native PoC.app", "--after", "dist/architecture/FlyEnv Native PoC.app", "--output", "docs/architecture/evidence/A6/performance/reverse"], "code": 0, "at": "2026-12-09T01:02:34.973433+00:00", "log": "release-reverse.log"}

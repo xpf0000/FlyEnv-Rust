@@ -2,6 +2,23 @@
 
 对照本机 FlyEnv 提交 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。原项目路径均相对于该仓库。下列「入口」指本项目源码。验证结果由各 Gate 报告记录。
 
+## 当前源码入口
+
+| 第一轮 PoC 位置 | 当前实现 |
+|---|---|
+| `src/FlyEnv.tsx`、`src/navigation.ts` | [应用组合根](../src/app/Composition.ts)、[壳层和布局](../src/app/AppShell.tsx)、[模块注册](../src/core/AppModules.ts) |
+| `src/NginxService.tsx`、`src/store.ts` | [公共服务表](../src/components/ServiceManager/Index.tsx)、[Nginx provider](../src/modules/Nginx/ServiceProvider.ts)、[Nginx Store](../src/modules/Nginx/Store.ts)、[通知](../src/core/Notification.ts) |
+| `src/Versions.tsx`、`src/Terminal.tsx` | [版本页](../src/components/VersionManager/Index.tsx)、[模块版本 provider](../src/modules/Nginx/VersionProvider.ts)、[终端会话](../src/components/Terminal/Sessions.ts) |
+| `src/Files.tsx` | [公共 Conf](../src/components/Conf/index.tsx)、[公共 Log](../src/components/Log/index.tsx)、[Nginx 文件和标签](../src/modules/Nginx/Files.tsx) |
+| `src/ui.tsx`、`src/icons.ts`、`src/theme.json`、`src/i18n.ts` | [公共控件](../src/components/UI/index.ts)、[图标](../src/components/UI/icons.ts)、[主题](../src/theme/index.ts)、[词典](../src/lang/index.ts) |
+| `src/bridge.ts` 和 native extension 的软件路由 | [模块 client](../src/bridge/ModuleClient.ts)、[宿主适配](../ext/flyenv-native/src/lib.rs)、[应用协议](../crates/application/src/routes.rs) |
+| `crates/nginx/src/` 中的进程、下载、归档和文件逻辑 | [软件策略](../crates/modules/nginx/src/module.rs)、[公共服务](../crates/core/src/service.rs)、[下载](../crates/core/src/download/mod.rs)、[归档](../crates/shared/src/archive.rs)、[文件](../crates/core/src/files.rs) |
+| `ext/flyenv-native/src/settings.rs` | [应用设置](../crates/application/src/settings.rs)、[Nginx 偏好](../crates/modules/nginx/src/preferences.rs)、[原子持久化](../crates/shared/src/preferences.rs) |
+
+## 第一轮 PoC 对照
+
+下表中的 PoC 路径与行为说明记录第一轮验收时的实现。当前复测使用[开发手册](DEVELOPMENT.md)中的命令。
+
 | 用户操作 | 原 FlyEnv | PoC 入口与边界 |
 | --- | --- | --- |
 | 窗口、侧栏、折叠、分类及设置 | `src/render/App.vue`、`components/Native/TitleBar.vue`、`components/Aside/Index.vue`、`core/type.ts`、`core/AppModules.ts` | `App.tsx`、`src/FlyEnv.tsx`、`src/navigation.ts`。71 个内置模块按平台筛选和原分组排序，17 个分类，低于 960 pt 时折叠。其他模块在点击后显示未迁移说明。原用户的自定义分组、插件、模块显隐设置均未导入。 |

@@ -1216,10 +1216,12 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-nginx",
  "flyenv-platform",
+ "flyenv-redis",
  "flyenv-shared",
  "flyenv-terminal",
  "serde",
  "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -1269,11 +1271,24 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
 name = "flyenv-platform"
 version = "0.1.0"
+
+[[package]]
+name = "flyenv-redis"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "tempfile",
+ "tracing",
+]
 
 [[package]]
 name = "flyenv-shared"

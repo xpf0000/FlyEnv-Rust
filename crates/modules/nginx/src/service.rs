@@ -223,7 +223,7 @@ impl NginxModule {
 impl Drop for NginxModule {
     fn drop(&mut self) {
         if let Err(error) = self.shutdown_operations() {
-            eprintln!("Nginx shutdown: {error}");
+            tracing::warn!("Nginx shutdown: {error}");
         }
     }
 }

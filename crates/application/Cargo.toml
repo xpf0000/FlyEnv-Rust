@@ -5,8 +5,10 @@ edition = "2024"
 publish = false
 
 [dependencies]
+tracing = { version = "0.1", default-features = false, features = ["std"] }
 flyenv-core = { path = "../core" }
 flyenv-module-api = { path = "../module-api" }
+flyenv-redis = { path = "../modules/redis" }
 flyenv-nginx = { path = "../modules/nginx" }
 flyenv-platform = { path = "../platform" }
 flyenv-shared = { path = "../shared" }

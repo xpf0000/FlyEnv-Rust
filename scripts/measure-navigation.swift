@@ -5,7 +5,7 @@ import AppKit
 import ApplicationServices
 import Foundation
 
-guard CommandLine.arguments.count == 2,
+guard [2, 3].contains(CommandLine.arguments.count),
       let pid = Int32(CommandLine.arguments[1]),
       let app = NSRunningApplication(processIdentifier: pid),
       app.bundleIdentifier == "com.flyenv.native.poc" else { exit(2) }
@@ -35,6 +35,13 @@ func navigate(_ tab: String, _ destination: String) -> Double {
         Thread.sleep(forTimeInterval: 0.005)
     }
     return Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
+}
+if CommandLine.arguments.count == 3 {
+    let id = CommandLine.arguments[2]
+    guard ["tab-config", "tab-errorLog", "tab-service"].contains(id),
+          let control = element(id, in: root),
+          AXUIElementPerformAction(control, "AXPress" as CFString) == .success else { exit(3) }
+    exit(0)
 }
 _ = navigate("tab-service", "service-refresh")
 print("sample,editor_ms,service_ms")

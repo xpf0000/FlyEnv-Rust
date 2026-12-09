@@ -1,4 +1,5 @@
 """Archive a signed NSH release with FlyEnv and Rust dependency notices."""
+import argparse
 import json
 from pathlib import Path
 import platform
@@ -7,7 +8,10 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
-dist = root / "dist"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--dist", type=Path, default=root / "dist",
+                    help="directory containing the packaged .app")
+dist = parser.parse_args().dist.resolve()
 app = dist / "FlyEnv Native PoC.app"
 manifest = root / ".nsh/rust/macos-app/Cargo.toml"
 features = "js,editor,highlight,term,svg"

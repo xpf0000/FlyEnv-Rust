@@ -1,0 +1,88 @@
+run 1 baseline
+
+running 1 test
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=62 median=75 p95=326 max=580
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.53s
+
+
+run 2 current
+
+running 1 test
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=127 median=172 p95=409 max=460
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.34s
+
+
+run 3 current
+
+running 1 test
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=123 median=127 p95=185 max=329
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.34s
+
+
+run 4 baseline
+
+running 1 test
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=64 median=163 p95=313 max=345
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.30s
+
+
+run 5 baseline
+
+running 1 test
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=62 median=63 p95=70 max=85
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.35s
+
+
+run 6 current
+
+running 1 test
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=128 median=146 p95=230 max=308
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.37s
+
+
+run 7 current
+
+running 1 test
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=130 median=165 p95=386 max=406
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.32s
+
+
+run 8 baseline
+
+running 1 test
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=62 median=63 p95=71 max=88
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.29s
+
+
+run 9 baseline
+
+running 1 test
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=62 median=63 p95=69 max=82
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.31s
+
+
+run 10 current
+
+running 1 test
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=123 median=127 p95=137 max=142
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.30s

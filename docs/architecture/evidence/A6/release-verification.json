@@ -1,0 +1,11 @@
+{
+  "archive": "FlyEnv-Native-PoC-macOS-arm64.zip",
+  "zip_bytes": 18213630,
+  "zip_sha256": "0e05ecd6e28db879f70d2b79af489ac90c1d35907149b87a399f5c304dad6f8c",
+  "bundle_id": "com.flyenv.native.poc",
+  "bundle_version": "0.1.0",
+  "architectures": "arm64",
+  "executable_sha256": "5c9d02669b1338a1fa63d686d3b6b6c79687ad0a3b81ccd78da5f72be1db54bf",
+  "codesign_verify_deep_strict_exit": 0,
+  "dependency_licenses": 349
+}

@@ -1,6 +1,6 @@
 # 项目文档索引
 
-接续开发从[开发手册](DEVELOPMENT.md)开始。它给出源码入口、桥接调用、回归命令和待验证项。构建环境与安装包用法见[项目 README](../README.md)。以下报告保留各阶段实际运行时的条件和结果。
+接续开发从[开发手册](DEVELOPMENT.md)、[当前架构](architecture/README.md)和[模块接入步骤](architecture/ADDING-A-MODULE.md)开始。它给出源码入口、桥接调用、回归命令和待验证项。构建环境与安装包用法见[项目 README](../README.md)。以下报告保留各阶段实际运行时的条件和结果。
 
 | 想查什么 | 文档 |
 |---|---|

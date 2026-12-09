@@ -1,0 +1,9 @@
+✓ built the Rust crate flyenv-native (267ms)
+✓ built the headless runner of flyenv-native (5m 57s)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ bundled crates/terminal/tests/TerminalHarness.tsx (20914 B in 256.3 ms)
+["已粘贴","已粘贴","0039"]
+✓ crates/terminal/tests/TerminalHarness.tsx › steps (2.1s)
+✓ 1 test: 1 passed, 0 failed (6m 0s)

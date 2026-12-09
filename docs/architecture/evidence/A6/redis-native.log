@@ -1,0 +1,13 @@
+   Compiling flyenv-shared v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/shared)
+   Compiling flyenv-terminal v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/terminal)
+   Compiling flyenv-module-api v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/module-api)
+   Compiling flyenv-core v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/core)
+   Compiling flyenv-redis v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/modules/redis)
+    Finished `test` profile [unoptimized] target(s) in 2.00s
+     Running tests/instance.rs (target/debug/build/flyenv-redis/d4b6e67bdd13bdd5/out/instance-d4b6e67bdd13bdd5)
+
+running 2 tests
+test validation_files_are_scoped_and_failed_saves_retain_the_last_revision ... ok
+test real_redis_restarts_only_its_own_process_and_refuses_an_occupied_loopback_port ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s

@@ -1,0 +1,82 @@
+const ids = (prefix, bins) => bins.map((bin) => "id:" + prefix + encodeURIComponent(bin))
+const shown = async (candidates) => {
+  let match
+  await app.waitUntil(
+    () => {
+      match = candidates.find((id) => app.shows(id))
+      return !!match
+    },
+    { timeout: 30000 },
+  )
+  return match
+}
+const action = async (prefix, bins) => app.press(await shown(ids(prefix, bins)))
+const save = async (editor, text) => {
+  await app.waitFor("id:" + editor)
+  await app.paste("id:" + editor, { text: " " })
+  await app.keyboard.press("mod+a")
+  await app.paste("id:" + editor, { text })
+  await app.keyboard.press("mod+s")
+  await app.waitUntil(() => app.texts().some((text) => text.startsWith("Saved")))
+  await app.press("id:notice-close")
+}
+const enter = async (line) => {
+  for (const c of line) await app.keyboard.press(c === " " ? "space" : c)
+  await app.keyboard.press("enter")
+}
+await shown(ids("select-", REDIS_BINS))
+await app.press("id:tab-config")
+await save("redis-config-editor", REDIS_CONFIG)
+await app.press("id:config-check")
+await app.waitUntil(() => app.texts().some((text) => text.includes("Configuration check passed.")))
+await app.screenshot(REDIS_CONFIG_IMAGE)
+await app.press("id:notice-close")
+await app.press("id:tab-service")
+await action("service-start-", REDIS_BINS)
+await shown(ids("service-stop-", REDIS_BINS))
+await app.screenshot(REDIS_SERVICE_IMAGE)
+await app.scroll("id:nav-redis", -3200)
+await app.press("id:nav-nginx")
+await app.waitFor("id:nginx-tabs")
+await app.press("id:tab-service")
+await action("service-start-", NGINX_BINS)
+await shown(ids("service-stop-", NGINX_BINS))
+await app.press("id:tab-accessLog")
+await app.waitUntil(() => app.texts().some((line) => line.includes("/redis-isolation")), {
+  timeout: 15000,
+})
+await app.press("id:tab-service")
+await action("service-stop-", NGINX_BINS)
+await shown(ids("service-start-", NGINX_BINS))
+await app.scroll("id:nav-nginx", 1800)
+await app.press("id:nav-redis")
+await shown(ids("service-stop-", REDIS_BINS))
+await app.press("id:tab-serverLog")
+await app.waitFor("id:redis-server-log")
+await app.waitUntil(() =>
+  app.texts().some((line) => line.toLowerCase().includes("ready to accept connections")),
+)
+await app.screenshot(REDIS_LOG_IMAGE)
+await app.press("id:tab-terminal")
+await app.press("id:redis-open-terminal")
+await app.waitFor("id:terminal-surface")
+await enter("echo 78133")
+await app.waitFor("text:78133")
+await app.screenshot(REDIS_TERMINAL_IMAGE)
+await app.press("id:terminal-hide")
+await app.press("id:terminal-open")
+await app.press("text:New shell")
+await app.waitFor("id:terminal-surface")
+await enter("echo 45716")
+await app.waitFor("text:45716")
+expect(app.texts().includes("78133")).toBe(false)
+await app.press("id:terminal-end")
+await app.waitFor("id:redis-open-terminal")
+await app.press("id:redis-open-terminal")
+await app.waitFor("text:78133")
+expect(app.texts().includes("45716")).toBe(false)
+await app.press("id:terminal-end")
+await app.waitFor("id:redis-open-terminal")
+await app.press("id:tab-service")
+await action("service-stop-", REDIS_BINS)
+await shown(ids("service-start-", REDIS_BINS))
