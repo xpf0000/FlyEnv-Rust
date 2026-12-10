@@ -1,0 +1,24 @@
+macOS arm64 · Native Shell 0.8.1 · Rust 1.100.1
+Redis /opt/homebrew/Cellar/redis/8.6.0/bin/redis-server
+Nginx /opt/homebrew/Cellar/nginx/1.27.5/bin/nginx
+
+Initial regression (scripts/verify-redis.py, local log /tmp/flyenv-v1-shell-redis.log)
+First two initialization/activation tests passed. Third suite timed out with “Operation failed · report is not defined” visible on the Redis Configuration page. Common InstalledController.refreshStatus() referenced the scan result outside scan scope; that exception could mask the configuration action with a notification. ServiceManager implementation owner removed the reference. Save uses the same DocumentController/Redis module entry point as before. The extant check for report.error inside InstallationsController.scan is in scope.
+
+Independent rerun
+Use the rustup PATH from README. With /opt/local/bin/rustc (1.86.0) first, the host build stopped before any test; using rustup stable 1.100.1 ran the workflow.
+
+python3 scripts/verify-redis.py --screenshots-dir <fresh-temp>/screenshots
+✓ tests/architecture/redis/RedisWorkflow65rpwt4a.test.tsx › initialize isolated module configuration (2.1s)
+✓ 1 test: 1 passed, 0 failed (2.4s)
+✓ tests/architecture/redis/RedisWorkflowrsu0xj9l.test.tsx › activate Nginx before configuring its owned prefix (7.0s)
+✓ 1 test: 1 passed, 0 failed (7.3s)
+✓ tests/architecture/redis/RedisWorkflowk1eliems.test.tsx › edit Redis, run both isolated services, inspect Redis logs and reuse its shell (44.2s)
+✓ 1 test: 1 passed, 0 failed (45.6s)
+Verified RESP PONG on 56860, concurrent HTTP 200 on 56885, Redis CONFIG GET timeout = 23, continued Redis after Nginx stopped, both logs and both closed ports.
+
+python3 scripts/verify-redis.py --terminal-target macos --screenshots-dir <fresh-temp>/pty-images
+✓ tests/architecture/redis/RedisWorkflow584s_etz.test.tsx › same-key native module shells and global shell keep their output and exit callbacks (25.1s)
+✓ 1 test: 1 passed, 0 failed (26.9s)
+
+The script also asserted exact Redis config bytes after save, preserved the separately configured Nginx document, read both real logs and verified shutdown. Redis, Nginx and global shell sessions each retained their own output and exit callback. The opt-in harness composes the production Redis and Nginx runtimes; full Redis registration and other OSes remain separate. AppKit exported four in-process screenshots; the window server capture was blank.
