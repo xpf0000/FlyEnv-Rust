@@ -23,12 +23,6 @@ fn serialize_bridge_contracts() {
         call("nginx.status", json!({}))
     );
     let manifests = call("application.modules", Value::Null);
-    let manifest = manifests
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|m| m["typeFlag"] == "nginx")
-        .unwrap();
     let cursor = LogCursor {
         id: "fixture".into(),
         kind: "error".into(),
@@ -124,7 +118,14 @@ fn serialize_bridge_contracts() {
     );
     common.insert("Phase", json!(phase));
     common.insert("TransferState", json!(transfer));
-    common.insert("Capability", manifest["capabilities"].clone());
+    let advertised: std::collections::BTreeSet<_> = manifests
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|m| m["capabilities"].as_array().unwrap())
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    common.insert("Capability", json!(advertised));
     common.insert(
         "Service",
         json!([

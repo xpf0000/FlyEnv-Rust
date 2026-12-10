@@ -14,7 +14,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let empty = call("projects", json!({}));
     let save = json!({"revision":empty["revision"],"project":{
         "id":"","comment":"wire fixture","path":root,"binBin":"","binVersion":"","binPath":"",
-        "isService":true,"commandType":"command","runCommand":"node index.js","runFile":"",
+        "isService":true,"commandType":"command","runCommand":"exec /bin/sleep 20","runFile":"",
         "projectPort":3000,"additionalProjectPorts":[3010],"configPath":[{"name":"Package","path":"package.json"}],
         "logPath":[],"pidPath":"","isSudo":false,"envVarType":"none","envVar":"","envFile":"","runInTerminal":false
     }});
@@ -23,6 +23,12 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let remove = json!({"id":saved["items"][0]["id"],"revision":saved["revision"]});
     let id = json!({"id":saved["items"][0]["id"]});
     let package = call("package", id.clone());
+    #[cfg(unix)]
+    let started = call("projectStart", id.clone());
+    #[cfg(not(unix))]
+    let started = call("projectStop", id.clone());
+    let statuses = call("projectStatuses", json!({}));
+    let stopped = call("projectStop", id.clone());
     let removed = call("removeProject", remove.clone());
     assert_eq!(removed["items"], json!([]));
     let other = tempfile::tempdir().unwrap();
@@ -34,7 +40,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         Default::default(),
     )
     .unwrap();
-    let operations = json!({"package":{"args":id,"result":package},"projects":{"args":{},"result":empty},"saveProject":{"args":save,"result":saved},"removeProject":{"args":remove,"result":removed}});
+    let operations = json!({"projectStart":{"args":id,"result":started},"projectStop":{"args":id,"result":stopped},"projectStatuses":{"args":{},"result":statuses},"package":{"args":id,"result":package},"projects":{"args":{},"result":empty},"saveProject":{"args":save,"result":saved},"removeProject":{"args":remove,"result":removed}});
     let mut names = module
         .operations()
         .into_iter()

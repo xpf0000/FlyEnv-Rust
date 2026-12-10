@@ -1,4 +1,5 @@
 //! Revision-checked project registration. Project files and child processes have separate owners.
+pub(crate) mod run;
 use super::NodeModule;
 use flyenv_core::files;
 use flyenv_module_api::module::ModuleOperation;
@@ -266,6 +267,13 @@ impl NodeModule {
     }
     pub(super) fn project_operations(&self) -> Vec<ModuleOperation<'_>> {
         vec![
+            ModuleOperation::new("projectStatuses", |_: NoArgs| self.runs.statuses()),
+            ModuleOperation::new("projectStart", |p: ProjectId| {
+                self.control_project(&p.id, true)
+            }),
+            ModuleOperation::new("projectStop", |p: ProjectId| {
+                self.control_project(&p.id, false)
+            }),
             ModuleOperation::new("package", |request: ProjectId| {
                 let _guard = lock(&self.project_lock)?;
                 let snapshot = self.project_snapshot(&self.project_file()?)?;
@@ -279,12 +287,18 @@ impl NodeModule {
                 let _guard = lock(&self.project_lock)?;
                 self.project_snapshot(&self.project_file()?)?.result()
             }),
-            ModuleOperation::new("saveProject", |request: Save| self.save_project(request)),
+            ModuleOperation::new("saveProject", |request: Save| {
+                self.edit_stopped_project(&request.project.id.clone(), false, || {
+                    self.save_project(request)
+                })
+            }),
             ModuleOperation::new("removeProject", |request: Remove| {
-                self.update_projects(request.revision, |s| {
-                    let i = s.position(&request.id)?;
-                    s.rows.remove(i);
-                    Ok(())
+                self.edit_stopped_project(&request.id, true, || {
+                    self.update_projects(request.revision, |s| {
+                        let i = s.position(&request.id)?;
+                        s.rows.remove(i);
+                        Ok(())
+                    })
                 })
             }),
         ]

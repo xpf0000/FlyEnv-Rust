@@ -10,7 +10,7 @@
   "InstalledQuery": {"targets":"ListTarget[]","mode":"QueryMode"},
   "Phase": ["stopped", "starting", "running", "stopping", "error"],
   "TransferState": ["idle", "downloading", "verifying", "installing", "installed", "cancelled", "error"],
-  "Capability": ["installations", "check", "service", "versions", "packageCatalog", "config", "logs", "terminal"],
+  "Capability": ["installations", "check", "service", "projectServices", "versions", "packageCatalog", "config", "logs", "terminal"],
   "Service": {"state":"Phase","generation":"uint53","bin":"string?","pid":"u32?","error":"string?"},
   "Installation": {"bin":"string","version":"string","source":"string","inPath":"boolean","aliases":"string[]","installDir":"string"},
   "PackageManagers": {"brew":"boolean","port":"boolean"},

@@ -67,6 +67,7 @@ impl ModuleRegistry {
                 *cap,
                 "installations"
                     | "service"
+                    | "projectServices"
                     | "check"
                     | "versions"
                     | "packageCatalog"
@@ -111,6 +112,15 @@ impl ModuleRegistry {
         let actual = module.manifest();
         if actual.type_flag != id || actual.capabilities != entry.manifest.capabilities {
             return Err(Error::new("manifest", id));
+        }
+        if actual.capabilities.contains(&"projectServices") {
+            let exported = module.operations();
+            if ["projectStatuses", "projectStart", "projectStop"]
+                .iter()
+                .any(|method| !exported.iter().any(|op| op.name == *method))
+            {
+                return Err(Error::new("manifest", "Missing project service operations"));
+            }
         }
         for (cap, present) in [
             ("installations", module.installations().is_some()),

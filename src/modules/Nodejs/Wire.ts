@@ -54,7 +54,18 @@ export interface ProjectPackage {
   dependencies: PackageEntry[]
   devDependencies: PackageEntry[]
 }
+export type ProjectPhase = "stopped" | "starting" | "running" | "stopping" | "error"
+export interface ProjectRunState {
+  id: string
+  state: ProjectPhase
+  pid: number | null
+  generation: number
+  error: string | null
+}
 export interface Operations {
+  projectStatuses: { args: NoArgs; result: ProjectRunState[] }
+  projectStart: { args: ProjectId; result: ProjectRunState }
+  projectStop: { args: ProjectId; result: ProjectRunState }
   package: { args: ProjectId; result: ProjectPackage }
   projects: { args: NoArgs; result: ProjectList }
   saveProject: { args: SaveProject; result: ProjectList }

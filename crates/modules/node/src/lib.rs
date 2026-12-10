@@ -32,7 +32,7 @@ pub const SCAN_ENVIRONMENT: &[&str] = &[];
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "node",
-    capabilities: &["installations"],
+    capabilities: &["installations", "projectServices"],
 };
 
 pub struct NodeModule {
@@ -42,6 +42,7 @@ pub struct NodeModule {
     environment: Arc<DiscoveryEnvironment>,
     verified: Mutex<BTreeMap<PathBuf, (String, PathBuf)>>,
     project_lock: Mutex<()>,
+    runs: projects::run::ProjectRuns,
     preferences_lock: Mutex<()>,
 }
 
@@ -83,6 +84,7 @@ impl NodeModule {
             verified: Default::default(),
             preferences_lock: Default::default(),
             project_lock: Default::default(),
+            runs: Default::default(),
         })
     }
 }
@@ -204,6 +206,9 @@ impl VersionPreferencesProvider for NodeModule {
 }
 
 impl SoftwareModule for NodeModule {
+    fn shutdown(&self) -> Result<()> {
+        self.runs.shutdown()
+    }
     fn operations(&self) -> Vec<flyenv_module_api::module::ModuleOperation<'_>> {
         self.project_operations()
     }

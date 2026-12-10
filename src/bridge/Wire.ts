@@ -35,7 +35,7 @@ export interface InstalledQuery {
 }
 export type Phase = "stopped" | "starting" | "running" | "stopping" | "error"
 export type TransferState = "idle" | "downloading" | "verifying" | "installing" | "installed" | "cancelled" | "error"
-export type Capability = "installations" | "check" | "service" | "versions" | "packageCatalog" | "config" | "logs" | "terminal"
+export type Capability = "installations" | "check" | "service" | "projectServices" | "versions" | "packageCatalog" | "config" | "logs" | "terminal"
 export interface Service {
   state: Phase
   generation: number
