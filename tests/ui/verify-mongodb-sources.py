@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -56,6 +57,15 @@ def system(steps, env):
     assert lookup.returncode == 0
     name, version, _, _ = next(line.split("\t") for line in lookup.stdout.splitlines() if line.startswith("mongodb\t"))
     steps(click("tab-port") + wait("copy-catalog-port-" + name + "-" + version) + shot("mongodb-port-catalog.png"))
+    if Path(shutil.which("port", path=env["PATH"])) == Path("/opt/local/bin/port"):
+        status = read("port", "installed", name)
+        assert status.returncode == 0
+        verb = "uninstall --follow-dependents" if any(line.strip().startswith(name + " @") for line in status.stdout.splitlines()) else "install"
+        prefix = "/usr/bin/sudo /opt/local/bin/port"
+        reviewed = prefix + " clean -v " + name + "\n" + prefix + " " + verb + " -v " + name
+        steps('app.onDialog(()=>"Cancel")\n' + click("change-port-" + name)
+              + 'expect(app.dialogs().some(dialog=>Object.values(dialog).some(value=>typeof value==="string" && value.includes('
+              + json.dumps(reviewed) + ')))).toBe(true)\n')
     print("System MacPorts reports", name, version, flush=True)
 
 
@@ -65,19 +75,26 @@ def controlled(steps, private):
     steps(click("tab-brew") + wait("catalog-add-tap") + 'app.onDialog(()=>"Cancel")\n' + click("catalog-add-tap"))
     assert not (private / "tapped").exists()
 
-    def change(identity, completed):
-        steps('app.onDialog(()=>"Confirm")\n' + click(identity) + wait("terminal-hide") + click("terminal-hide")
-              + completed)
+    def change(identity, completed, command=None):
+        inspected = ''
+        if command:
+            inspected = ('expect(app.dialogs().some(dialog=>Object.values(dialog).some(value=>'
+                         'typeof value==="string" && value.includes('+json.dumps(command)+')))).toBe(true)\n')
+        steps('app.onDialog(()=>"Confirm")\n' + click(identity) + wait("terminal-hide") + inspected +
+              click("terminal-hide") + completed)
 
     change("catalog-add-tap", wait(brew))
     for identity, state in [(brew, private / "mongodb-community@7.0"), ("change-port-mongodb", private / "port-installed")]:
         if identity != brew:
             steps(click("tab-port") + wait(identity))
-        change(identity, f'await app.waitUntil(()=>app.accessibility("id:{identity}")?.label==="Uninstall",{{timeout:30000}})\n')
+        executable = shlex.quote(str(private / ("brew" if identity == brew else "port")))
+        install = executable + (" install " + name if identity == brew else " clean -v mongodb\n" + executable + " install -v mongodb")
+        change(identity, f'await app.waitUntil(()=>app.accessibility("id:{identity}")?.label==="Uninstall",{{timeout:30000}})\n', install.replace("'\"'\"'", "'\\''"))
         assert state.exists()
         if identity == brew:
             steps('if(app.count("id:notice-close")) await app.press("id:notice-close")\nawait app.setViewport(860,640)\n' + shot("mongodb-brew-controlled-narrow.png"))
-        change(identity, f'await app.waitUntil(()=>app.accessibility("id:{identity}")?.label==="Install",{{timeout:30000}})\n')
+        uninstall = executable + (" uninstall " + name if identity == brew else " clean -v mongodb\n" + executable + " uninstall --follow-dependents -v mongodb")
+        change(identity, f'await app.waitUntil(()=>app.accessibility("id:{identity}")?.label==="Install",{{timeout:30000}})\n', uninstall.replace("'\"'\"'", "'\\''"))
         assert not state.exists()
     calls = (private / "calls").read_text().splitlines()
     assert calls.count("brew tap mongodb/brew") == 1
@@ -101,7 +118,7 @@ for mode in (["system", "controlled"] if args.mode == "both" else [args.mode]):
         private_home = base / "user"
         private_home.mkdir()
         env.update(HOME=str(private_home), HOMEBREW_CACHE=str(base / "brew-cache"), HOMEBREW_LOGS=str(base / "brew-logs"))
-        private = base / "managers"
+        private = base / "test's managers"
         env.update(HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1", HOMEBREW_NO_ENV_HINTS="1", LC_ALL="C")
         if mode == "controlled":
             private.mkdir()

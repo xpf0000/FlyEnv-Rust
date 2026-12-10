@@ -142,7 +142,8 @@ fn serialize_bridge_contracts() {
         ]),
     );
     use flyenv_module_api::package_catalog::{
-        CatalogChange, CatalogOpen, CatalogTarget, PackageCatalog, PackageRow, PackageSource,
+        CatalogChange, CatalogOpen, CatalogProgram, CatalogTarget, PackageCatalog, PackageRow,
+        PackageSource,
     };
     common.insert(
         "PackageSource",
@@ -156,9 +157,15 @@ fn serialize_bridge_contracts() {
             CatalogChange::Uninstall
         ]),
     );
+    let program = || CatalogProgram {
+        path: "/opt/local/bin/port".into(),
+        elevated: true,
+    };
+    common.insert("CatalogProgram", json!([program()]));
     let target = || CatalogTarget {
         source: PackageSource::Brew,
         action: CatalogChange::Install,
+        manager_path: Some("/usr/local/bin/brew".into()),
         name: "mongodb/brew/mongodb-community".into(),
         version: "8.2.9".into(),
     };
@@ -194,6 +201,7 @@ fn serialize_bridge_contracts() {
         "PackageCatalog",
         json!([PackageCatalog {
             rows: vec![package(None)],
+            program: Some(program()),
             warnings: vec![]
         }]),
     );

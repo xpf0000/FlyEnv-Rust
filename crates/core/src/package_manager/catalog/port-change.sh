@@ -1,8 +1,9 @@
 port=$1
 action=$2
 name=$3
+mode=$4
 run_port() {
-    if [ "$port" = /opt/local/bin/port ]; then
+    if [ "$mode" = system ]; then
         /usr/bin/sudo /opt/local/bin/port "$@"
     else
         "$port" "$@"

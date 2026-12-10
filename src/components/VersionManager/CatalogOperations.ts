@@ -42,14 +42,16 @@ export class CatalogOperations extends PackageTaskController {
       this.change("brew", "tap", this.tap, "", "brew tap " + this.tap)
   }
   run(source: Manager, row: PackageRow) {
-    const command = packageCommand(source, row)
-    if (command && !this.catalogs[source].error())
+    const program = this.catalogs[source].data()?.program
+    const command = packageCommand(source, row, program)
+    if (program && command && !this.catalogs[source].error())
       this.change(
         source,
         row.installed.length ? "uninstall" : "install",
         row.name,
         row.version,
         command,
+        program.path,
       )
   }
   private change(
@@ -58,6 +60,7 @@ export class CatalogOperations extends PackageTaskController {
     name: string,
     version: string,
     command: string,
+    managerPath?: string,
   ) {
     const key = [source, action, name, version].join(":")
     void this.runTask(
@@ -71,7 +74,7 @@ export class CatalogOperations extends PackageTaskController {
           request<TerminalOpened>("terminal.catalogOpen", {
             module: this.owner.module,
             key,
-            target: { source, action, name, version },
+            target: { source, action, name, version, managerPath },
             confirmed: !size.resumeOnly,
             ...size,
           } satisfies CatalogOpen),

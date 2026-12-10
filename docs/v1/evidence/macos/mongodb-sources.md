@@ -28,4 +28,6 @@ python3 scripts/check-architecture.py --self-test
 nsh check App.tsx
 ```
 
-Core 包管理器回归 9 项通过。应用包目录的两个默认测试与新增真实 PTY 测试通过；系统查询由上述正常窗口脚本复核。协议与构建覆盖 30 个公共 DTO/枚举和 15 个模块方法。Linux 尚无实机截图，Windows 版静态下载、mongosh 生命周期、系统 sudo 密码交互、修改真实系统包及 brew trust 均在这份实测覆盖之外。安装更新、镜像、停服升级策略见独立前审。[前审](../../reviews/mongodb-sources-pre.md)
+Core 包管理器回归 9 项通过。应用包目录的两个默认测试与新增真实 PTY 测试通过；系统查询由上述正常窗口脚本复核。协议与构建覆盖 31 个公共 DTO/枚举和 15 个模块方法。Linux 尚无实机截图，Windows 版静态下载、mongosh 生命周期、系统 sudo 密码交互、修改真实系统包及 brew trust 均在这份实测覆盖之外。安装更新、镜像、停服升级策略见独立前审。[前审](../../reviews/mongodb-sources-pre.md)
+
+独立后审另核对了命令预览。Rust 目录返回本次实际管理器的绝对路径与权限，安装/卸载的复制和确认正文共用这份回执。受控窗口前缀同时含空格和单引号；正常对话框逐字符核对当前用户执行的两行 MacPorts 命令。真实系统前缀的确认显示 /usr/bin/sudo /opt/local/bin/port，两行检查后选择取消。隔离的 AppKit 测试还核对私有前缀复制命令不含 sudo。已提供的 managerPath 与实际发现不同会拒绝；原有客户端省略路径仍能经目录复核、确认和 PTY 执行。

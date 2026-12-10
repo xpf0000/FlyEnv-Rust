@@ -36,6 +36,16 @@ test("source tab owns catalog, errors, retry and confirmed clipboard commands", 
   await app.waitFor("text:reads 2/1")
 })
 
+test("a custom MacPorts prefix copies its own unprivileged install commands", async () => {
+  const app = await open("./PackageCatalogProbe.tsx", {platform: "macos"})
+  await app.waitFor("text:Inactive")
+  await app.press("id:catalog-refresh")
+  await app.waitFor("text:reads 0/2")
+  await app.press("id:copy-catalog-port-redis-7.4")
+  await app.waitUntil(() => app.clipboard() ===
+    "'/private/Test Prefix/bin/port' clean -v redis\n'/private/Test Prefix/bin/port' uninstall --follow-dependents -v redis")
+})
+
 test("older providers keep their Static and Homebrew tabs and package controls", async () => {
   const app = await open("./PackageCatalogProbe.tsx", {
     platform: "macos",

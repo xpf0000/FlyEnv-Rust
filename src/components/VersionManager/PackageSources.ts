@@ -1,5 +1,5 @@
 import { signal } from "nsh"
-import type { PackageCatalog, PackageManagers, PackageRow } from "../../bridge"
+import type { CatalogProgram, PackageCatalog, PackageManagers, PackageRow } from "../../bridge"
 
 export type Manager = "brew" | "port"
 export type Source = "static" | Manager
@@ -16,7 +16,12 @@ export function platformSources(os: string, hasStatic: boolean): Source[] {
   return sources
 }
 
-export function packageCommand(source: Manager, row: PackageRow) {
+// A copied command may contain a private prefix with spaces or a quote.
+function shellArgument(value: string) {
+  return /^[a-zA-Z0-9_@%+=:,./-]+$/.test(value) ? value : "'" + value.replaceAll("'", "'\\''") + "'"
+}
+
+export function packageCommand(source: Manager, row: PackageRow, program?: CatalogProgram) {
   const name = row.name
   if (
     !row.installationKnown ||
@@ -24,6 +29,12 @@ export function packageCommand(source: Manager, row: PackageRow) {
   )
     return ""
   const action = row.installed.length ? "uninstall" : "install"
+  if (program) {
+    const executable = (program.elevated ? "/usr/bin/sudo " : "") + shellArgument(program.path)
+    if (source === "brew") return `${executable} ${action} ${name}`
+    const change = action === "install" ? "install" : "uninstall --follow-dependents"
+    return `${executable} clean -v ${name}\n${executable} ${change} -v ${name}`
+  }
   if (source === "brew") return `brew ${action} ${name}`
   return `sudo port clean -v ${name}\nsudo port ${action === "install" ? action : "uninstall --follow-dependents"} -v ${name}`
 }

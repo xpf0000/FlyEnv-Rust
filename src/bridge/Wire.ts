@@ -57,7 +57,12 @@ export interface PackageManagers {
 }
 export type PackageSource = "brew" | "port"
 export type CatalogChange = "tap" | "install" | "uninstall"
+export interface CatalogProgram {
+  path: string
+  elevated: boolean
+}
 export interface CatalogTarget {
+  managerPath?: string
   source: PackageSource
   action: CatalogChange
   name: string
@@ -80,6 +85,7 @@ export interface PackageRow {
   installationKnown: boolean
 }
 export interface PackageCatalog {
+  program?: CatalogProgram
   rows: PackageRow[]
   warnings: string[]
 }

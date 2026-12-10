@@ -9,6 +9,19 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(super) fn program(
+    source: PackageSource,
+    bin: &Path,
+) -> Result<flyenv_module_api::package_catalog::CatalogProgram> {
+    Ok(flyenv_module_api::package_catalog::CatalogProgram {
+        path: bin
+            .to_str()
+            .ok_or_else(|| Error::new("managerFailed", "Cannot display the package manager path"))?
+            .into(),
+        elevated: source == PackageSource::Port && bin == Path::new("/opt/local/bin/port"),
+    })
+}
+
 fn command(target: &Target, spec: &CatalogSpec) -> Result<CommandSpec> {
     let bin = locate(target.source, false)?
         .ok_or_else(|| Error::new("managerMissing", "Manager executable not found"))?;
@@ -16,6 +29,17 @@ fn command(target: &Target, spec: &CatalogSpec) -> Result<CommandSpec> {
 }
 
 fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<CommandSpec> {
+    let program = program(target.source, bin)?;
+    if target
+        .manager_path
+        .as_ref()
+        .is_some_and(|expected| expected != &program.path)
+    {
+        return Err(Error::new(
+            "catalogChanged",
+            "The package manager path changed. Refresh the catalog.",
+        ));
+    }
     let reader = Reader {
         bin,
         deadline: Instant::now() + Duration::from_secs(25),
@@ -78,9 +102,10 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Command
                     "-c".into(),
                     include_str!("port-change.sh").into(),
                     "port-change".into(),
-                    bin.to_string_lossy().into_owned(),
+                    program.path,
                     verb.into(),
                     row.name.clone(),
+                    if program.elevated { "system" } else { "user" }.into(),
                 ]
             }
         }

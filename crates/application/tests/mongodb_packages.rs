@@ -47,6 +47,10 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
             .map(|r| serde_json::from_str::<Value>(&r).unwrap())
     };
     let catalog = |source: &str| call("mongodb.packageCatalog", json!({"source":source}));
+    assert_eq!(
+        catalog("port").unwrap()["program"],
+        json!({"path":state.join("port"), "elevated":false})
+    );
     let open = |module: &str,
                 source: &str,
                 action: &str,
@@ -57,11 +61,16 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
         call(
             "terminal.catalogOpen",
             json!({
-                "module":module,"target":{"source":source, "action":action, "name":name, "version":version},
+                "module":module,"target":{"source":source, "action":action, "name":name, "version":version, "managerPath":state.join(source)},
                 "key":format!("{source}:{action}:{name}:{version}"),"confirmed":confirmed,"resumeOnly":resume,"cols":80,"rows":24
             }),
         )
     };
+    let wrong_path = json!({"module":"mongodb","key":"wrong-program","target":{"source":"port","action":"install","name":"mongodb","version":"6.0.7","managerPath":"/opt/local/bin/port"},"confirmed":true,"resumeOnly":false,"cols":80,"rows":24});
+    assert_eq!(
+        call("terminal.catalogOpen", wrong_path).unwrap_err().code,
+        "catalogChanged"
+    );
     let finish = |opened: &Value| {
         let id = opened["id"].as_u64().unwrap();
         let deadline = Instant::now() + Duration::from_secs(6);
@@ -75,6 +84,15 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
             thread::sleep(Duration::from_millis(12));
         }
     };
+    // A previous client has no path receipt. The registered provider still checks the actual
+    // current catalog, installation state and confirmation before committing a change.
+    let legacy = |action: &str| json!({"module":"mongodb","key":"legacy","target":{"source":"port","action":action,"name":"mongodb","version":"6.0.7"},"confirmed":true,"resumeOnly":false,"cols":80,"rows":24});
+    for action in ["install", "uninstall"] {
+        assert_eq!(
+            finish(&call("terminal.catalogOpen", legacy(action)).unwrap()),
+            0
+        );
+    }
     assert_eq!(catalog("brew").unwrap_err().code, "tapMissing");
     assert_eq!(
         open("nginx", "brew", "tap", "mongodb/brew", "", true, false)

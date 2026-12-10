@@ -46,6 +46,8 @@ async function contracts() {
       !packageCommand("brew", row("-unchecked")),
     "unknown or invalid command",
   )
+  assert(packageCommand("port", row("redis"), {path: "/opt/local/bin/port", elevated: true}) ===
+    "/usr/bin/sudo /opt/local/bin/port clean -v redis\n/usr/bin/sudo /opt/local/bin/port uninstall --follow-dependents -v redis", "system MacPorts privileges")
   let resolve!: (value: PackageCatalog) => void,
     reject!: (error: Error) => void,
     count = 0
@@ -174,7 +176,10 @@ function Probe() {
     packageManagers: async () => ({ brew: false, port: true }),
     packageCatalog: async (source: Manager) => {
       calls.update((value) => ({ ...value, [source]: value[source] + 1 }))
-      if (source === "port") return { rows: [row("redis")], warnings: ["Fixture summary"] }
+      if (source === "port") return {
+        rows: [row("redis")], warnings: ["Fixture summary"],
+        ...(calls().port > 1 ? {program: {path: "/private/Test Prefix/bin/port", elevated: false}} : {}),
+      }
       if (calls().brew === 1)
         throw Object.assign(Error("No fixture manager"), { code: "managerMissing" })
       return { rows: [row("core/redis"), row("team/tap/redis")], warnings: [] }

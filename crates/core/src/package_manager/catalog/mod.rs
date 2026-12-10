@@ -151,6 +151,9 @@ pub fn query(spec: &CatalogSpec, source: PackageSource) -> Result<PackageCatalog
         PackageSource::Brew => brew::catalog(spec, &reader),
         PackageSource::Port => port::catalog(spec, &reader),
     }?;
+    if spec.row_actions {
+        result.program = Some(operation::program(source, &bin)?);
+    }
     result.warnings.extend(reader.notices.into_inner());
     Ok(result)
 }

@@ -39,10 +39,18 @@ pub struct PackageRow {
     pub installation_known: bool,
 }
 
+#[derive(Debug, Serialize)]
+pub struct CatalogProgram {
+    pub path: String,
+    pub elevated: bool,
+}
+
 #[derive(Debug, Default, Serialize)]
 pub struct PackageCatalog {
     pub rows: Vec<PackageRow>,
     pub warnings: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program: Option<CatalogProgram>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -54,10 +62,12 @@ pub enum CatalogChange {
 }
 
 #[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CatalogTarget {
     pub source: PackageSource,
     pub action: CatalogChange,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manager_path: Option<String>,
     pub name: String,
     pub version: String,
 }
