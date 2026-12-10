@@ -10,6 +10,7 @@ type Factory = Box<dyn Fn() -> Result<Module> + Send + Sync>;
 
 struct Entry {
     lists: crate::installed::ListCache,
+    scan_environment: &'static [&'static str],
     manifest: ModuleManifest,
     create: Factory,
     instance: Mutex<Option<Module>>,
@@ -40,6 +41,15 @@ impl ModuleRegistry {
     pub fn register(
         &mut self,
         manifest: ModuleManifest,
+        create: impl Fn() -> Result<Module> + Send + Sync + 'static,
+    ) -> Result<()> {
+        self.register_with_scan_environment(manifest, &[], create)
+    }
+
+    pub(crate) fn register_with_scan_environment(
+        &mut self,
+        manifest: ModuleManifest,
+        scan_environment: &'static [&'static str],
         create: impl Fn() -> Result<Module> + Send + Sync + 'static,
     ) -> Result<()> {
         if self.entries.contains_key(manifest.type_flag) {
@@ -75,6 +85,7 @@ impl ModuleRegistry {
             manifest.type_flag,
             Entry {
                 lists: Default::default(),
+                scan_environment,
                 manifest,
                 create: Box::new(create),
                 instance: Mutex::default(),
@@ -179,7 +190,7 @@ impl ModuleRegistry {
         entry.lists.query(
             id,
             mode,
-            crate::installed::ScanInputs::new(dirs, before, generation),
+            crate::installed::ScanInputs::new(dirs, before, generation, entry.scan_environment),
             || {
                 let module = self.get(id)?;
                 let rows = module

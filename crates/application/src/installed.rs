@@ -59,7 +59,12 @@ pub(crate) struct ScanInputs {
     environment_generation: u64,
 }
 impl ScanInputs {
-    pub fn new(dirs: &[PathBuf], revision: u64, environment_generation: u64) -> Self {
+    pub fn new(
+        dirs: &[PathBuf],
+        revision: u64,
+        environment_generation: u64,
+        module_environment: &[&str],
+    ) -> Self {
         Self {
             dirs: dirs.into(),
             environment: [
@@ -72,6 +77,7 @@ impl ScanInputs {
                 "XDG_CONFIG_HOME",
             ]
             .iter()
+            .chain(module_environment)
             .map(std::env::var_os)
             .collect(),
             revision,
@@ -390,7 +396,7 @@ mod tests {
         let lists = ListCache::default();
         let (running, started) = mpsc::sync_channel(0);
         let (release, blocked) = mpsc::sync_channel(0);
-        let inputs = |dir| ScanInputs::new(&[PathBuf::from(dir)], 0, 0);
+        let inputs = |dir| ScanInputs::new(&[PathBuf::from(dir)], 0, 0, &[]);
         std::thread::scope(|scope| {
             let owner = &lists;
             let old = scope.spawn(move || {

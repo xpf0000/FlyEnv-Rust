@@ -4,3 +4,4 @@ pub mod service;
 pub mod files;
 
 pub mod package_manager;
+pub mod version_preferences;

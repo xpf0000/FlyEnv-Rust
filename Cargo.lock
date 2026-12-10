@@ -504,6 +504,7 @@ dependencies = [
  "flyenv-core",
  "flyenv-module-api",
  "flyenv-nginx",
+ "flyenv-node",
  "flyenv-platform",
  "flyenv-redis",
  "flyenv-shared",
@@ -567,6 +568,17 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "flyenv-node"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "tempfile",
 ]
 
 [[package]]
