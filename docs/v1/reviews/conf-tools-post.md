@@ -13,3 +13,5 @@
 复查中发现的快捷键并发保存、另存依赖重读源文件，以及连续两次无效输入无法使迟到导入失效的问题，均已修正并由同一回归覆盖。搜索的点击入口也已恢复。`nsh test tests/ui/ConfigActionsReview.test.tsx --target macos` 退出 0，1/1；`nsh test tests/architecture/Document.test.tsx --target macos` 退出 0；`cargo test --locked -p flyenv-core --test config_exchange` 退出 0。上述测试未访问个人配置文件。
 
 仍需从应用点击系统 Open / Save，对新建目录、隐藏文件、覆盖确认与取消、拒绝权限后的重试和 Finder 定位逐项观测；NSH 0.8.1 OpenDialog 没有显式显示隐藏文件的参数。真实 Redis per-major 文件入口、其他平台系统对话框、文档链接及抽屉消费者、成功保存后运行实例重启与失败回收亦各待其工作包验收。
+
+实际系统面板复测时，macOS 已授予本进程辅助功能权限，但桌面处于锁定状态。两个独立的真实 AppKit 进程分别点击了导入和另存，并进入选择等待；其可访问性树中没有可操作的系统面板。系统取消、完成选择、覆盖确认和 Finder 选中文件均有具体环境阻塞。[命令、运行观测与未锁定桌面的复测步骤](../evidence/macos/config-system-panel.md)

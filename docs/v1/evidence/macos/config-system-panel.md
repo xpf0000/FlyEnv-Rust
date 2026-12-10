@@ -1,0 +1,27 @@
+# macOS 配置系统面板交互复测
+
+2026-12-11，macOS arm64，Darwin 24.0.0。系统 Open/Save 的取消、导入完成、另存、新建和覆盖确认，以及 Finder 实际选中配置均为 **BLOCKED**。系统桌面处于锁定状态，测试进程已有辅助功能授权。
+
+## 权限和窗口观测
+
+以下只读预检退出 0，`AXIsProcessTrusted()`、`CGPreflightPostEventAccess()` 和 `CGPreflightListenEventAccess()` 均为 `true`。控制台登录状态为 1，`CGSSessionScreenIsLocked` 为 1。
+
+```sh
+swift -e 'import ApplicationServices; import CoreGraphics; print(AXIsProcessTrusted(), CGPreflightPostEventAccess(), CGPreflightListenEventAccess()); let s = CGSessionCopyCurrentDictionary() as? [String:Any]; print(s?["CGSSessionScreenIsLocked"] ?? false)'
+```
+
+在仓库根两次临时创建 `nsh/test` 测试，各以新的 `FLYENV_POC_HOME` 运行 `nsh test <临时测试入口> --target macos`。每次打开真实 `./App.tsx`，点 `tab-config`，待 `config-import` 或 `config-export` 可用后点击。仅以 `ps` 取得本次 `nsh test` 的子进程，按测试宿主 PID 用 `AXUIElementCreateApplication` 查询 `AXWindows`、`AXSheets` 并统计子节点角色。仅识别系统操作按钮的固定标题；没有读取个人目录、其他应用窗口标题或屏幕截图。
+
+| 本次动作 | AppKit 入口结果 | 本次宿主的 AX 观测 |
+| --- | --- | --- |
+| `config-import` | 测试期间进入等待，文件工具被禁用。入口探测 1/1，退出 0 | `nsh-app-flyenv-native-macos-host` PID 25756。`AXSheets=0`；仅返回应用和菜单角色，未发现 Open、Cancel 或对应中文按钮。 |
+| `config-export` | 测试期间进入等待，文件工具被禁用。入口探测 1/1，退出 0 | 同一宿主程序的新进程 PID 25801。`AXSheets=0`；同样仅能访问应用和菜单角色，未发现 Save、Cancel 或对应中文按钮。 |
+
+两次测试使用独立临时文件和数据根，进程结束后清理。未发送全局键盘或鼠标事件，未改变锁屏状态、隐私授权或系统设置。锁屏状态下无法确认 Finder 的独立测试窗口，因此未激活 Finder。以上两个退出 0 仅覆盖进入等待，关闭测试宿主也不能计作系统取消。
+
+## 可交互桌面复测步骤
+
+1. 在已解锁、可单独使用的 macOS 测试桌面建立临时目录，其中 `app/` 作 `FLYENV_POC_HOME`，`input.conf` 和已有 `output.conf` 在该受管根外。通过 `nsh run --target macos` 打开 Nginx 配置，记录受管 `app/nginx/common/conf/nginx.conf` 的内容。
+2. 从“载入自定义”打开系统面板后点取消，核对草稿与磁盘。再次打开，选临时 `input.conf` 并确认，核对仅草稿改变；显式保存后独立读取受管文件。
+3. 制造新的未保存草稿。点“另存自定义”后确认建议名 `nginx-custom.conf`，取消一次，再选临时根下尚不存在的目标，核对目标字节、原文件与脏状态。选择已有 `output.conf` 后分别拒绝和确认覆盖，核对两次字节变化。受管目标需由后端拒绝。
+4. 从配置工具栏执行定位，在 Finder 核对所选 URL 的绝对路径为本次临时根内的 `nginx/common/conf/nginx.conf`，然后只关闭该临时目录所属窗口。
