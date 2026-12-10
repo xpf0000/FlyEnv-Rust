@@ -55,7 +55,7 @@ const fixtures = {
 }
 registerHooks({ resolve(name, context, next) {
   if (Object.hasOwn(fixtures, name)) return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(fixtures[name]) }
-  if (name === "../navigation") return next(name + ".ts", context)
+  if (["../navigation", "./ModuleVisibility", "./ConfigRestarts"].includes(name)) return next(name + ".ts", context)
   return next(name, context)
 } })
 const { lazyService } = await import("../../src/core/Module/LazyService.ts")
@@ -152,3 +152,69 @@ assert.equal(await removed, false)
 assert.deepEqual(controller.installations(), [])
 for (const stop of cleanups) stop()
 console.log("PASS concurrent activation, retry, stale disposal, coalesced refresh, hidden exit and idle teardown")
+
+// A category is one persistence operation. Guard rejection and failed writes
+// leave navigation usable and preserve an independently committed change.
+const entries = ["a", "b", "c", "settings"].map(id => ({
+  typeFlag: id, moduleType: id === "settings" ? "settings" : "site", label: { en: id, zh: id },
+  icon: "", asideIndex: 0, isService: false,
+}))
+let allow = false
+entries[1].canSetVisibility = () => allow
+let rejectWrite = false
+const saved = new Map([["unregistered", false]])
+const snapshot = () => Array.from(saved, ([module, visible]) => ({module, visible}))
+const writes = []
+const storage = {
+  read: async () => snapshot(),
+  async write(ids, visible) {
+    writes.push(ids)
+    if (rejectWrite) throw Error("read-only directory")
+    for (const id of ids) saved.set(id, visible)
+    return snapshot()
+  },
+}
+const visibilityRegistry = new AppModules("macOS", entries, storage)
+const visibility = visibilityRegistry.visibility
+await visibility.load()
+assert.equal(await visibility.set(entries.slice(0, 2), false), false)
+assert.equal(writes.length, 0)
+allow = true
+const category = visibility.set(entries.slice(0, 2), false)
+assert.equal(await visibility.set([entries[0]], true), false)
+assert.equal(await category, true)
+assert.deepEqual(writes, [["a", "b"]])
+assert.equal(visibilityRegistry.activeId(), "c")
+assert.equal(visibilityRegistry.select("b"), false)
+rejectWrite = true
+assert.equal(await visibility.set([entries[2]], false), false)
+assert.equal(visibilityRegistry.isVisible("c"), true)
+assert.match(visibility.error(), /read-only/)
+rejectWrite = false
+assert.equal(await visibility.set([entries[2]], false), true)
+assert.equal(visibilityRegistry.activeId(), "settings")
+assert.equal(await visibility.set([entries[3]], false), false)
+assert.equal(saved.get("unregistered"), false)
+
+let releaseGuard
+entries[1].canSetVisibility = () => new Promise(resolve => { releaseGuard = resolve })
+const waiting = visibility.set([entries[1]], true)
+const removedWhileQueued = visibility.set([entries[0]], true)
+await settle()
+assert.equal(visibilityRegistry.remove("a"), true)
+visibilityRegistry.register({ ...entries[0] })
+releaseGuard(true)
+assert.equal(await waiting, true)
+assert.equal(await removedWhileQueued, false)
+assert.equal(visibilityRegistry.isVisible("a"), false)
+let releaseRead
+storage.read = () => new Promise(resolve => { releaseRead = resolve })
+const late = visibility.load()
+await settle()
+storage.read = async () => snapshot()
+await visibility.load()
+await visibility.set([entries[2]], true)
+releaseRead([{module:"c",visible:false}])
+await late
+assert.equal(visibilityRegistry.isVisible("c"), true)
+console.log("PASS atomic visibility, guarded groups, active-page fallback, independent retry, removed targets and stale reads")

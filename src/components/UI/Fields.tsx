@@ -6,6 +6,7 @@ export function Toggle(p: {
   checked: boolean
   disabled?: boolean
   label: string
+  preference?: boolean
   onChange: () => void
   id?: string
 }) {
@@ -17,7 +18,8 @@ export function Toggle(p: {
       disabled={p.disabled}
       onChange={p.onChange}
       class="justify-center disabled:opacity-50"
-      trackClass="h-5 w-10 p-0.5 rounded-full bg-track transition-colors checked:bg-success"
+      trackClass={"h-5 w-10 p-0.5 rounded-full bg-track transition-colors " +
+        (p.preference ? "checked:bg-primary" : "checked:bg-success")}
       thumbClass="size-4 rounded-full bg-knob transition-transform checked:translate-x-5"
     />
   )

@@ -5,14 +5,27 @@ import { images } from "../../components/UI/icons"
 import { fail } from "../../core/Notification"
 import { saveSettings, settings, type Preferences } from "../../store/Preferences"
 import { accents } from "../../theme/index"
-import { ChoiceField, font, Header, panel, Tip } from "../../components/UI/index"
+import { ChoiceField, font, panel, Segments, Tip } from "../../components/UI/index"
 
-export default function Settings() {
+import type { AppModules } from "../../core/AppModules"
+import { Visibility } from "./Visibility"
+
+export default function Settings(p: { modules: AppModules; tab: { (): string; set(v: string): void } }) {
+  return (
+    <View class="flex-1 min-w-0 gap-3">
+      <Segments id="setup-tabs" value={p.tab()} onChange={v => p.tab.set(v)}
+        items={["base", "module"].map(value => ({ value, title: t("setup." + value) }))} />
+      <If when={p.tab() === "module"} else={<Appearance />}>
+        <Visibility modules={p.modules} />
+      </If>
+    </View>
+  )
+}
+function Appearance() {
   const update = (changes: Partial<Preferences>) =>
     void saveSettings({ ...settings(), ...changes }).catch(fail)
   return (
     <View class={panel}>
-      <Header label={t("general")} />
       <Scroll class="flex-1">
         <View class="gap-6 p-5">
           <View class="flex-row items-center gap-3">

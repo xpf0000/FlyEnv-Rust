@@ -93,8 +93,8 @@ function InstalledProbe() {
     let reportFailed = false, controls = 0
     const retried = new InstalledController({
       scan: async () => ({items:sameVersion, issues:[], error:reportFailed ? new Error("Scan failed") : null}),
-      status: async () => ({state:"stopped", pid:null, bin:null, error:null}),
-      control: async () => {controls++; return {state:"stopped", pid:null, bin:null,error:null}},
+      status: async () => ({state:"stopped", generation:0, pid:null, bin:null, error:null}),
+      control: async () => {controls++; return {state:"stopped", generation:0, pid:null, bin:null,error:null}},
       fail:()=>{},
     })
     await retried.scan()

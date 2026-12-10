@@ -17,6 +17,10 @@ export interface InstallationIssue {
   installDir: string
   error: WireError
 }
+export interface VisibilityItem {
+  module: string
+  visible: boolean
+}
 export interface InstalledQuery {
   targets: ListTarget[]
   mode: QueryMode

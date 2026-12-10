@@ -7,7 +7,8 @@ import AppShell from "../../../src/app/AppShell"
 import { createExitHandler } from "../../../src/app/Lifecycle"
 import { createNginxModule } from "../../../src/modules/Nginx/Module"
 import { createRedisModule } from "../../../src/modules/Redis/Module"
-import { setupModule } from "../../../src/modules/Setup/Module"
+import { visibilityStorage } from "../../../src/store/ModuleVisibility"
+import { createSetupModule } from "../../../src/modules/Setup/Module"
 import { request } from "../../../src/bridge"
 import { fail } from "../../../src/core/Notification"
 
@@ -33,9 +34,10 @@ const sessions = new RecordedSessions(() => {
   for (const module of modules.all()) module.refreshInstalled?.()
 })
 const osName = platform.os === "macos" ? "macOS" : platform.os === "windows" ? "Windows" : "Linux"
-const modules = new AppModules(
+const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([createNginxModule(sessions), createRedisModule(sessions), setupModule]),
+  buildNavigation([createNginxModule(sessions), createRedisModule(sessions), createSetupModule(() => modules)]),
+  visibilityStorage,
 )
 modules.reset("redis")
 const exit = createExitHandler(

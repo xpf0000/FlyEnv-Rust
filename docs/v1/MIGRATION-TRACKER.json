@@ -329,7 +329,8 @@
         "src/fork/util/Version.ts"
       ],
       "implementation": [
-        "src/components/VersionManager/Index.tsx"
+        "src/components/VersionManager/Index.tsx",
+        "crates/core/src/package_manager/catalog/mod.rs"
       ],
       "acceptance": "docs/v1/modules/version-sources.md",
       "depends": [
@@ -345,6 +346,87 @@
       },
       "reviews": {
         "pre": "docs/v1/reviews/version-sources-pre.md"
+      },
+      "evidence": []
+    },
+    {
+      "id": "conf.owned-save-restart",
+      "owner": "DocumentController / OwnedService",
+      "source": [
+        "src/render/components/Conf/setup.ts"
+      ],
+      "implementation": [
+        "src/core/Module/ConfigRestarts.ts",
+        "crates/application/src/lib.rs"
+      ],
+      "acceptance": "docs/v1/modules/conf-tools.md",
+      "depends": [
+        "revisioned config writes",
+        "owned process generation"
+      ],
+      "strategy": "ADAPT",
+      "status": "VERIFIED",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/conf-tools-pre.md",
+        "post": "docs/v1/reviews/conf-restart-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "inventory",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        }
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/config-restart.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "artifact": "docs/v1/evidence/macos/config-restart.md",
+          "command": "python3 tests/ui/verify-config-restart.py",
+          "exitCode": 0
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "受理重启的模块保留到返回；真实 shutdown 排空期间的旧代次返回 closing。"
+        }
+      ]
+    },
+    {
+      "id": "settings.module-visibility",
+      "owner": "AppModules / application preferences",
+      "source": [
+        "src/render/components/Setup/Module/index.vue",
+        "src/render/components/Setup/ModuleShowHide/index.vue"
+      ],
+      "implementation": [
+        "src/modules/Setup/Visibility.tsx",
+        "crates/application/src/visibility.rs"
+      ],
+      "acceptance": "docs/v1/modules/module-visibility.md",
+      "depends": [
+        "module registration",
+        "persisted display preferences"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/module-visibility-pre.md"
       },
       "evidence": []
     }

@@ -1,4 +1,5 @@
 import { signal, type JSX } from "nsh"
+import { ModuleVisibility, type VisibilityStorage } from "./ModuleVisibility"
 import { groups, modules } from "../navigation"
 
 const capabilities = ["installations", "check", "service", "versions", "packageCatalog", "config", "logs", "terminal"] as const
@@ -22,6 +23,7 @@ export interface ModuleDefinition {
   refreshInstalled?(): void
   tick?(): void
   dirty?(): boolean
+  canSetVisibility?(visible: boolean): boolean | Promise<boolean>
   dispose?(): void
 }
 
@@ -62,7 +64,10 @@ export class AppModules {
   private readonly platform: string
   private initial = ""
 
-  constructor(platform: string, definitions: ModuleDefinition[] = []) {
+  readonly visibility?: ModuleVisibility
+
+  constructor(platform: string, definitions: ModuleDefinition[] = [], storage?: VisibilityStorage) {
+    if (storage) this.visibility = new ModuleVisibility(this, storage)
     this.platform = platform
     if (new Set(definitions.map((item) => item.typeFlag)).size !== definitions.length)
       throw new Error("Duplicate module registration")
@@ -102,6 +107,10 @@ export class AppModules {
       const left = a.typeFlag.toLowerCase(), right = b.typeFlag.toLowerCase()
       return left < right ? -1 : left > right ? 1 : 0
     })
+  }
+
+  isVisible(id: string) {
+    return this.get(id)?.moduleType === "settings" || this.showItem()[id] !== false
   }
 
   applyVisibility(showItem: Record<string, boolean>) {

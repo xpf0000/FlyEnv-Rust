@@ -4,6 +4,7 @@
   "ListTarget": {"module":"string","dirs":"string[]"},
   "InstalledList": {"module":"string","state":"ListStatus","items":"Installation[]","issues":"InstallationIssue[]","error":"WireError?"},
   "InstallationIssue": {"bin":"string","installDir":"string","error":"WireError"},
+  "VisibilityItem": {"module":"string","visible":"boolean"},
   "InstalledQuery": {"targets":"ListTarget[]","mode":"QueryMode"},
   "Phase": ["stopped", "starting", "running", "stopping", "error"],
   "TransferState": ["idle", "downloading", "verifying", "installing", "installed", "cancelled", "error"],

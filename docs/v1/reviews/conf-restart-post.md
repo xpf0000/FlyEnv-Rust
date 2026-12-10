@@ -1,5 +1,7 @@
 # 配置保存后重启独立后审
 
+行为编号 `conf.owned-save-restart`。
+
 审查者 visual。基点 3afc578，复核实现 0b9ccc1 及 346221e，范围为 conf-tools-pre 的“运行实例与保存”增量。原版 Conf/setup.ts 的 800ms 延时、停止/启动前提与再次保存后的更新行为已同实现对照。阅读了 DocumentController、模块服务 controller、Rust route、OwnedService、两个模块的真实生命周期、关停 admission，以及相关桥契约与测试。
 
 1. 普通保存请求前固定已选二进制及受监管运行代次。请求写盘成功且文件 revision 真正改变后才登记重启，配置 owner 单独更新已保存文档。默认、导入及另存只触发各自的文档操作。连续写会重置 800ms 等待，执行期间又成功写入时将后继配置提交给上次成功产生的新代次。已换选、手动生命周期操作、失败或 release 的旧结果有独立判断。忙碌重试上限为一次。

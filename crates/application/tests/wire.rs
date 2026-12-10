@@ -91,6 +91,13 @@ fn serialize_bridge_contracts() {
             .collect(),
     };
     let results = call("application.installed", json!(query));
+    assert_eq!(call("settings.visibility", json!({})), json!([]));
+    let visibility = call(
+        "settings.setVisibility",
+        json!({"modules":["fixture"],"visible":false}),
+    );
+    assert_eq!(visibility, call("settings.visibility", json!({})));
+    common.insert("VisibilityItem", visibility);
     common.insert("ListTarget", json!(query.targets));
     common.insert("InstalledQuery", json!([query]));
     common.insert("InstalledList", results);

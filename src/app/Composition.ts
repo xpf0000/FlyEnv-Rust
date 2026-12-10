@@ -4,7 +4,8 @@ import { AppModules, buildNavigation } from "../core/AppModules"
 import { fail } from "../core/Notification"
 import { createNginxModule } from "../modules/Nginx/Module"
 import { redisNavigation } from "../modules/Redis/Navigation"
-import { setupModule } from "../modules/Setup/Module"
+import { visibilityStorage } from "../store/ModuleVisibility"
+import { createSetupModule } from "../modules/Setup/Module"
 import { request } from "../bridge"
 import { TerminalSessions } from "../components/Terminal/Sessions"
 import { t } from "../lang/index"
@@ -19,7 +20,8 @@ export const sessions: TerminalSessions = new TerminalSessions(() => {
 })
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([createNginxModule(sessions), redisNavigation, setupModule]),
+  buildNavigation([createNginxModule(sessions), redisNavigation, createSetupModule(() => modules)]),
+  visibilityStorage,
 )
 modules.reset("nginx")
 

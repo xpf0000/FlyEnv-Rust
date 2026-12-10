@@ -8,12 +8,14 @@ import type { TerminalSessions } from "../components/Terminal/Sessions"
 export function bootstrap(modules: AppModules, sessions: TerminalSessions) {
   let alive = true
   sessions.activate()
+  void modules.visibility?.load()
   void request<Preferences>("settings.get")
     .then((value) => {
       if (alive) applySettings(value)
     })
     .catch(fail)
   effect(() => {
+    if (modules.visibility?.state() === "loading") return
     const selected = modules.selected()
     untracked(() => { void Promise.resolve(selected?.initialize?.()).catch(fail) })
   })
@@ -29,6 +31,7 @@ export function bootstrap(modules: AppModules, sessions: TerminalSessions) {
   })
   cleanup(() => {
     alive = false
+    modules.visibility?.dispose()
     sessions.dispose()
     for (const module of modules.all()) module.dispose?.()
   })
