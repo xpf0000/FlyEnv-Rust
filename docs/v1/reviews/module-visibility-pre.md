@@ -1,5 +1,7 @@
 # 模块显示、设置分组与首次选择独立前审
 
+行为编号 `settings.module-visibility`；独立审查 visual。
+
 visual 独立调查原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。分析入口包括 Setup/Module、ModuleShowHide、ModuleOnboarding、App.vue、Aside/Index.vue、Tray/App.vue，以及 StartupGroup/Module、StartupGroupRunner、Module/Module 与主进程 ConfigManager。以下记录先于同实施方的清单对照。
 
 ## 模块与组

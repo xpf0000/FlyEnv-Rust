@@ -80,6 +80,13 @@ impl AppContext {
             .split_once('.')
             .ok_or_else(|| Error::new("unknown_operation", route))?;
         match (name, operation) {
+            ("settings", "moduleStartup") => {
+                routes::parse::<serde::de::IgnoredAny>(body)?;
+                routes::encode(visibility::startup(&self.root)?)
+            }
+            ("settings", "completeOnboarding") => {
+                routes::encode(visibility::complete(&self.root, routes::parse(body)?)?)
+            }
             ("settings", "visibility") => {
                 routes::parse::<serde::de::IgnoredAny>(body)?;
                 routes::encode(visibility::get(&self.root)?)

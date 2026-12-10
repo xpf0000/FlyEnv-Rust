@@ -1,14 +1,17 @@
 import { signal } from "nsh"
-import type { VisibilityItem } from "../bridge/Wire"
+import type { VisibilityItem, ModuleStartup, OnboardingCompletion } from "../bridge/Wire"
 import type { AppModules, ModuleDefinition } from "./AppModules"
 
 export interface VisibilityStorage {
-  read(): Promise<VisibilityItem[]>
-  write(modules: string[], visible: boolean): Promise<VisibilityItem[]>
+  read(): Promise<ModuleStartup>
+  complete(visibility?: VisibilityItem[]): Promise<OnboardingCompletion>
+  write(modules: string[], visible: boolean, onboardingVersion: number): Promise<VisibilityItem[]>
 }
 
 export class ModuleVisibility {
-  readonly state = signal<"loading" | "ready" | "failed">("loading")
+  readonly state = signal<"loading" | "onboarding" | "ready" | "failed">("loading")
+  readonly saving = signal(false)
+  private version = 0
   readonly error = signal("")
   readonly pending = signal<readonly string[]>([])
   private queue = Promise.resolve()
@@ -33,17 +36,44 @@ export class ModuleVisibility {
     try {
       // A late read cannot restore the pre-write snapshot.
       await this.queue
-      const items = await this.storage.read()
+      const startup = await this.storage.read()
       if (epoch !== this.epoch || !this.active) return
-      this.apply(items)
+      this.apply(startup.visibility)
+      this.version = startup.onboardingVersion
       this.error.set("")
-      this.state.set("ready")
+      this.state.set(this.version >= 1 ? "ready" : "onboarding")
     } catch (error) {
       if (epoch !== this.epoch || !this.active) return
       this.error.set(error instanceof Error ? error.message : String(error))
       this.modules.openSettings("module")
       this.state.set("failed")
     }
+  }
+
+  complete(visibility?: VisibilityItem[], prepare?: () => void): Promise<boolean> {
+    if (!this.active || this.state() !== "onboarding" || this.saving()) return Promise.resolve(false)
+    const epoch = this.epoch
+    this.saving.set(true)
+    const finish = this.queue.then(async () => {
+      if (!this.active || epoch !== this.epoch) return false
+      const result = await this.storage.complete(visibility)
+      if (!this.active || epoch !== this.epoch) return false
+      this.apply(result.state.visibility)
+      this.version = result.state.onboardingVersion
+      this.error.set("")
+      try {
+        if (result.committed) prepare?.()
+      } finally {
+        this.state.set("ready")
+      }
+      return true
+    }).catch(error => {
+      if (this.active && epoch === this.epoch)
+        this.error.set(error instanceof Error ? error.message : String(error))
+      return false
+    }).finally(() => this.saving.set(false))
+    this.queue = finish.then(() => {})
+    return finish
   }
 
   set(items: ModuleDefinition[], visible: boolean): Promise<boolean> {
@@ -60,7 +90,7 @@ export class ModuleVisibility {
         if (!valid() || (item.canSetVisibility && !await item.canSetVisibility(visible))) return false
       }
       if (!valid()) return false
-      const saved = await this.storage.write(ids, visible)
+      const saved = await this.storage.write(ids, visible, this.version)
       if (!this.active || epoch !== this.epoch) return false
       this.apply(saved)
       this.error.set("")

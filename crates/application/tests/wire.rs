@@ -97,6 +97,17 @@ fn serialize_bridge_contracts() {
         json!({"modules":["fixture"],"visible":false}),
     );
     assert_eq!(visibility, call("settings.visibility", json!({})));
+    common.insert(
+        "ModuleStartup",
+        json!([call("settings.moduleStartup", json!({}))]),
+    );
+    common.insert(
+        "OnboardingCompletion",
+        json!([call(
+            "settings.completeOnboarding",
+            json!({"onboardingVersion":1})
+        )]),
+    );
     common.insert("VisibilityItem", visibility);
     common.insert("ListTarget", json!(query.targets));
     common.insert("InstalledQuery", json!([query]));

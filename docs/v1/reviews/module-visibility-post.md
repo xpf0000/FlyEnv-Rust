@@ -1,5 +1,7 @@
 # Settings 内置模块显隐首段独立后审
 
+行为编号 `settings.module-visibility`；独立审查 ui_pre。
+
 复核源码 `76cba08` 及随后对首读、失败导航、卡片测宽的修订。核对原版 `c39c72d` 的 Setup/Module、Module.watchShowHide、分组 guard 和 A7.3 调度证据。通过内置 Settings 显隐首段。
 
 - 普通内置服务在原版显示时 fetchInstalled，隐藏且有安装时尝试 stop。此处按 A7.3 保留运行 owner，观察已隐藏的活动模块，回显时复用实例。实施方通过正常 App.tsx 运行、隐藏、重显、再次隐藏并退出，四个检查点同一 Nginx PID 74852、HTTP 200，退出后 PID 与端口均消失。独立重跑 64 模块调度测试，首用 1 构造/1 扫描/1 状态，隐藏运行时每拍一次查询，最后活动结束后空闲定时器归零。

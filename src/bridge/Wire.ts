@@ -17,6 +17,14 @@ export interface InstallationIssue {
   installDir: string
   error: WireError
 }
+export interface ModuleStartup {
+  onboardingVersion: number
+  visibility: VisibilityItem[]
+}
+export interface OnboardingCompletion {
+  committed: boolean
+  state: ModuleStartup
+}
 export interface VisibilityItem {
   module: string
   visible: boolean

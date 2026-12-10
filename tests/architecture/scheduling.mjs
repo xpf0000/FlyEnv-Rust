@@ -166,7 +166,7 @@ const saved = new Map([["unregistered", false]])
 const snapshot = () => Array.from(saved, ([module, visible]) => ({module, visible}))
 const writes = []
 const storage = {
-  read: async () => snapshot(),
+  read: async () => ({onboardingVersion:1,visibility:snapshot()}),
   async write(ids, visible) {
     writes.push(ids)
     if (rejectWrite) throw Error("read-only directory")
@@ -211,10 +211,36 @@ let releaseRead
 storage.read = () => new Promise(resolve => { releaseRead = resolve })
 const late = visibility.load()
 await settle()
-storage.read = async () => snapshot()
+storage.read = async () => ({onboardingVersion:1,visibility:snapshot()})
 await visibility.load()
 await visibility.set([entries[2]], true)
-releaseRead([{module:"c",visible:false}])
+releaseRead({onboardingVersion:1,visibility:[{module:"c",visible:false}]})
 await late
 assert.equal(visibilityRegistry.isVisible("c"), true)
 console.log("PASS atomic visibility, guarded groups, active-page fallback, independent retry, removed targets and stale reads")
+
+let acceptChoice, commitCount = 0
+storage.read = async () => ({ onboardingVersion:0, visibility:[] })
+storage.complete = () => {
+  commitCount++
+  return new Promise(resolve => { acceptChoice = resolve })
+}
+await visibility.load()
+assert.equal(visibility.state(), "onboarding")
+assert.equal(await visibility.set([entries[2]], false), false)
+let prepared = 0
+const completion = visibility.complete([{module:"c",visible:true}], () => prepared++)
+await settle()
+assert.equal(await visibility.complete(), false)
+acceptChoice({committed:true,state:{onboardingVersion:1,visibility:[{module:"c",visible:true}]}})
+assert.equal(await completion, true)
+assert.deepEqual([visibility.state(),commitCount,prepared], ["ready",1,1])
+await visibility.load()
+storage.complete = async () => { throw Error("disk busy") }
+assert.equal(await visibility.complete(), false)
+assert.deepEqual([visibility.state(), visibility.saving(), visibility.error()], ["onboarding",false,"disk busy"])
+storage.complete = async () => ({committed:false,state:{onboardingVersion:1,visibility:[{module:"b",visible:false}]}})
+assert.equal(await visibility.complete(undefined, () => prepared++), true)
+assert.equal(prepared, 1, "A late window must adopt the earlier decision and destination")
+assert.equal(visibilityRegistry.isVisible("b"), false)
+console.log("PASS first-run persistence acknowledgement, duplicate submission, failure retry and competing windows")

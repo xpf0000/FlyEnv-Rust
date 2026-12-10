@@ -445,14 +445,15 @@
         "persisted display preferences"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "VERIFIED",
       "platforms": {
         "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/module-visibility-pre.md"
+        "pre": "docs/v1/reviews/module-visibility-pre.md",
+        "post": "docs/v1/reviews/module-visibility-post.md"
       },
       "evidence": [
         "docs/v1/evidence/macos/module-visibility.md"
@@ -463,7 +464,52 @@
           "artifact": "docs/v1/evidence/macos/module-visibility.md",
           "exitCode": 0
         }
-      }
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ui_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "冷启动隐藏项在显隐读取前不挂载；读取失败时导航只提供设置与重试。"
+        }
+      ]
+    },
+    {
+      "id": "startup.module-onboarding",
+      "owner": "application preferences / AppShell",
+      "source": [
+        "src/render/components/ModuleOnboarding/index.vue",
+        "src/render/components/ModuleOnboarding/presets.ts",
+        "src/main/core/ModuleOnboardingConfig.ts"
+      ],
+      "implementation": [
+        "crates/application/src/visibility.rs",
+        "src/core/ModuleVisibility.ts"
+      ],
+      "acceptance": "docs/v1/modules/module-visibility.md",
+      "depends": [
+        "registered platform modules",
+        "atomic preference writes"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/module-visibility-pre.md"
+      },
+      "evidence": []
     }
   ]
 }

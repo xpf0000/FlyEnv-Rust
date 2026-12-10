@@ -43,6 +43,7 @@ pub fn get(root: &Path) -> Result<Settings, String> {
 
 pub fn save(root: &Path, settings: Settings) -> Result<Settings, String> {
     settings.validate()?;
+    super::visibility::before_appearance_save(root).map_err(|e| e.message)?;
     write(root, "settings.json", settings)
 }
 
