@@ -1,5 +1,7 @@
 # Redis 主版本文档与数据独立补审
 
+行为编号 `redis.major-documents`。独立前审 visual。
+
 本补审衔接 [Redis 原始调查](redis-pre.md) 和 [明确版本选择的持久化](../evidence/macos/redis-selection.md)。适用于公共组件已有的日志三态、文件 revision、异步保存与受管重启。Redis 正式服务与 major 布局还需各自的后审。
 
 ## 旧数据有三种来源

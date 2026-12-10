@@ -1,5 +1,7 @@
 # Redis 常用配置独立前审
 
+行为编号 `redis.common-fields`。独立前审 visual。
+
 原版固定在 c39c72d。Redis/Config.vue 将配置页的六个常用项映射到当前选中版本的 redis-<major>.conf 和 redis-<major>-default.conf。空选没有文件名。控件的后备值如下，配置已写出的值优先。
 
 | 指令 | 控件后备值 | 原版操作与正式验收 |

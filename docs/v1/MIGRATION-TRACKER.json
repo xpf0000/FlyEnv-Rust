@@ -560,14 +560,15 @@
         "file revision"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "VERIFIED",
       "platforms": {
         "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/redis-major-pre.md"
+        "pre": "docs/v1/reviews/redis-major-pre.md",
+        "post": "docs/v1/reviews/redis-product-post.md"
       },
       "evidence": [
         "docs/v1/evidence/macos/redis-product.md",
@@ -579,7 +580,23 @@
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/redis-product.md"
         }
-      }
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "对同一份 7/8 配置、日志作源组件与正式页面对比；未选行启动、跨目标晚到与原文保存已通过。折行和卡片样式差异另在视觉对照记录。"
+        }
+      ]
     },
     {
       "id": "redis.common-fields",
@@ -598,14 +615,15 @@
         "file revision"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "VERIFIED",
       "platforms": {
         "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/redis-common-pre.md"
+        "pre": "docs/v1/reviews/redis-common-pre.md",
+        "post": "docs/v1/reviews/redis-product-post.md"
       },
       "evidence": [
         "docs/v1/evidence/macos/redis-product.md",
@@ -617,7 +635,23 @@
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/redis-product.md"
         }
-      }
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "对同一份 7/8 配置、日志作源组件与正式页面对比；未选行启动、跨目标晚到与原文保存已通过。折行和卡片样式差异另在视觉对照记录。"
+        }
+      ]
     },
     {
       "id": "node.installed-runtimes",
