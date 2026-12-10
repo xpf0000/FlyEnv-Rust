@@ -1,6 +1,6 @@
 # Node 项目普通前台进程监管独立前审
 
-Reviewer visual。**允许实施 macOS 普通用户、私有登记项目、前台命令或文件的多项目监管子段。** 项目用稳定 ID 关联元数据、状态和操作，已有运行进程保留启动时绑定的 executable、进程组、身份及代次。基础运行既不等同外部系统终端，也不含 sudo、系统服务及未迁移的历史 PID 控制。
+Reviewer visual。行为编号 `node.project-foreground`。**允许实施 macOS 普通用户、私有登记项目、前台命令或文件的多项目监管子段。** 项目用稳定 ID 关联元数据、状态和操作，已有运行进程保留启动时绑定的 executable、进程组、身份及代次。基础运行既不等同外部系统终端，也不含 sudo、系统服务及未迁移的历史 PID 控制。
 
 原版固定 c39c72d。LanguageProjects/ProjectItem.ts 将同一项并发 start/stop 合并，并等待已经在途的相反操作。ASide、启动组、项目表格与退出都会调用同一 owner；Project.ts 只有 stop 成功才对运行项目执行编辑/删除，并决定是否重启。fork/module/LanguageProject/index.ts 将 path、runCommand/runFile、binBin、环境、PID 和日志配置转给 fork/util/ServiceStart.ts。原版 Unix 普通执行以用户 shell 处理 command，file 按路径执行；选中的 Node 的父目录前置 PATH。非空项目路径是工作目录。envVarType 为 none/specify/file，原版按行接收 KEY=value 或 export KEY=value；会剥离外侧引号。端口字段还负责展示和打开地址，默认 3000 并不会隐式生成 PORT 变量。
 

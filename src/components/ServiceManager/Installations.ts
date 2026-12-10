@@ -1,11 +1,14 @@
 import { request, type Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
-import { InstallationsController } from "../../core/Module/ModuleInstalledItem"
+import { InstalledController, InstallationsController } from "../../core/Module/ModuleInstalledItem"
 import { VersionPreferencesStore, type VersionPreferences } from "../../core/Module/VersionPreferences"
-import { fail } from "../../core/Notification"
+import { fail, notify } from "../../core/Notification"
+import { t } from "../../lang/index"
 import type { ServiceManagerProvider } from "./Provider"
 
-export function installationTable(module: string, name: string, client: Pick<ModuleClient, "scanReport" | "chooseScanDirectory" | "openInstallation">, current: () => boolean) {
+type TableClient = Pick<ModuleClient, "scanReport" | "chooseScanDirectory" | "openInstallation">
+
+function discovery(module: string, client: TableClient, current: () => boolean) {
   const preferences = new VersionPreferencesStore(
     module,
     {
@@ -14,26 +17,24 @@ export function installationTable(module: string, name: string, client: Pick<Mod
     },
     current,
   )
-  const list = new InstallationsController<Installation>(
-    {
-      scan: async (force) => {
-        await preferences.load()
-        if (!current()) return []
-        return client.scanReport(preferences.directories(), force)
-      },
-      confirmedSelection: preferences.confirmed,
-      fail,
+  return {
+    preferences,
+    scan: async (force = true) => {
+      await preferences.load()
+      if (!current()) return []
+      return client.scanReport(preferences.directories(), force)
     },
-    current,
-  )
+    confirmedSelection: preferences.confirmed,
+    fail
+  }
+}
+
+function bindings(name: string, client: TableClient, current: () => boolean,
+  preferences: VersionPreferencesStore, list: InstallationsController<Installation>) {
   const verified = (bin: string) => list.installations().some((item) => item.bin === bin)
   const select = async (bin: string) => {
-    try {
-      await preferences.choose(bin, verified)
-      if (current()) list.selected.set(verified(preferences.confirmed()) ? preferences.confirmed() : "")
-    } catch (error) {
-      if (current()) fail(error)
-    }
+    await preferences.choose(bin, verified)
+    if (current()) list.selected.set(verified(preferences.confirmed()) ? preferences.confirmed() : "")
   }
   const provider: ServiceManagerProvider<Installation> = {
     name,
@@ -42,7 +43,7 @@ export function installationTable(module: string, name: string, client: Pick<Mod
     staleInstallations: list.staleInstallations,
     scanError: list.scanError,
     selected: list.selected,
-    selectVersion: (bin) => void select(bin),
+    selectVersion: (bin) => { void select(bin).catch(error => { if (current()) fail(error) }) },
     openInstallation: client.openInstallation,
     fetching: list.fetching,
     scan: list.scan,
@@ -58,5 +59,32 @@ export function installationTable(module: string, name: string, client: Pick<Mod
       },
     },
   }
+  return { select, provider }
+}
+
+export function installationTable(module: string, name: string, client: TableClient, current: () => boolean) {
+  const source = discovery(module, client, current)
+  const list = new InstallationsController<Installation>(source, current)
+  return { list, ...bindings(name, client, current, source.preferences, list) }
+}
+
+type ServiceClient = TableClient & Pick<ModuleClient, "control" | "status" | "restartSaved" | "check">
+export function serviceInstallationTable(module: string, name: string, client: ServiceClient, current: () => boolean) {
+  const source = discovery(module, client, current)
+  const list = new InstalledController<Installation>({
+    ...source,
+    status: client.status,
+    control: async (action, bin) => {
+      if (action === "start" && bin !== source.confirmedSelection()) {
+        await select(bin)
+        if (!current() || source.confirmedSelection() !== bin) throw new Error(t("notSelected"))
+      }
+      return client.control(action, bin)
+    },
+    restartSaved: client.restartSaved,
+    check: { run: client.check, checked: output => notify("checkOk", output) }
+  }, current)
+  const { select, provider } = bindings(name, client, current, source.preferences, list)
+  provider.service = { status: list.service, busy: list.serviceBusy, run: list.serviceAction }
   return { list, provider }
 }
