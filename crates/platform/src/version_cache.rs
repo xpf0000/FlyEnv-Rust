@@ -15,7 +15,7 @@ use std::{
 const DEBOUNCE: Duration = Duration::from_secs(2);
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct Fingerprint {
+pub struct Fingerprint {
     size: u64,
     modified: SystemTime,
     #[cfg(unix)]
@@ -25,7 +25,7 @@ struct Fingerprint {
 }
 
 impl Fingerprint {
-    fn read(path: &Path) -> io::Result<Self> {
+    pub fn read(path: &Path) -> io::Result<Self> {
         #[cfg(windows)]
         let file = File::open(path)?;
         #[cfg(windows)]

@@ -46,27 +46,26 @@ pub struct NodeModule {
     preferences_lock: Mutex<()>,
 }
 
-impl NodeModule {
-    /// Force discovery using persisted directories before supplying an explicitly
-    /// selected Node to another module. No dependency may choose a fallback here.
-    pub fn selected_after_scan(&self) -> Result<PathBuf> {
-        let before = self.get_preferences()?;
-        let items = self.scan(&before.dirs)?;
-        let _guard = lock(&self.preferences_lock)?;
-        let current = self.get_preferences()?;
-        if current.selected != before.selected || current.dirs != before.dirs {
-            return Err(Error::new(
-                "superseded",
-                "Node selection or scan directories changed",
-            ));
-        }
-        items
-            .into_iter()
-            .find(|row| row.bin == Path::new(&current.selected))
-            .map(|row| row.bin)
-            .ok_or_else(|| Error::new("nodeSelection", "Select an available Node.js installation"))
+/// Resolve a dependent tool's explicit Node preference after its registry refresh.
+pub fn confirmed_selection(
+    before: &VersionPreferences,
+    current: &VersionPreferences,
+    items: &[Installation],
+) -> Result<PathBuf> {
+    if current.selected != before.selected || current.dirs != before.dirs {
+        return Err(Error::new(
+            "superseded",
+            "Node selection or scan directories changed",
+        ));
     }
+    items
+        .iter()
+        .find(|row| row.bin == Path::new(&current.selected))
+        .map(|row| row.bin.clone())
+        .ok_or_else(|| Error::new("nodeSelection", "Select an available Node.js installation"))
+}
 
+impl NodeModule {
     pub fn with_discovery(
         root: &Path,
         cache: Arc<VersionCache>,

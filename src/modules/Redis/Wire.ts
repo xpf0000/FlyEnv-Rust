@@ -8,4 +8,18 @@ export interface DocumentTarget {
 }
 export interface Operations {
   documentTarget: { args: DocumentTargetArgs; result: DocumentTarget }
+  commanderOpen: { args: CommanderArgs; result: CommanderOpened }
+  commanderStatus: { args: CommanderArgs; result: CommanderStatus }
+  commanderStop: { args: CommanderArgs; result: CommanderStatus }
+}
+export type CommanderArgs = Record<string, never>
+export type CommanderPhase = "stopped" | "resolving" | "installing" | "starting" | "running" | "stopping" | "failed"
+export interface CommanderStatus {
+  phase: CommanderPhase
+  pid: number | null
+  port: number | null
+  error: string | null
+}
+export interface CommanderOpened {
+  url: string
 }

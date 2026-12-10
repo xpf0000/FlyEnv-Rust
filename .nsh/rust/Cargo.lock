@@ -1309,11 +1309,16 @@ dependencies = [
 name = "flyenv-redis"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "flyenv-core",
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "getrandom 0.4.4",
+ "hmac",
  "serde",
+ "serde_json",
+ "sha2 0.11.3",
  "tempfile",
  "tracing",
 ]

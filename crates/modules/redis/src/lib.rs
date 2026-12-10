@@ -1,5 +1,7 @@
 //! Redis discovery, private version documents and supervised service ownership.
 mod auth;
+mod commander;
+pub use commander::{NodeBinding, NodeSelection, Opened as CommanderOpened};
 mod config;
 mod major;
 pub use major::DocumentTarget;
@@ -53,6 +55,8 @@ pub struct RedisModule {
     operation: Mutex<()>,
     files: Mutex<()>,
     service: Mutex<OwnedService>,
+    commander: commander::Commander,
+    connection: Mutex<Option<std::sync::Arc<commander::Connection>>>,
 }
 
 impl RedisModule {
@@ -114,7 +118,23 @@ impl RedisModule {
             operation: Mutex::default(),
             files: Mutex::default(),
             service: Mutex::default(),
+            commander: commander::Commander::new(root.canonicalize()?),
+            connection: Default::default(),
         })
+    }
+
+    pub fn with_commander_node(mut self, node: NodeSelection) -> Self {
+        self.commander.node = Some(node);
+        self
+    }
+
+    fn commander_connection(&self) -> Result<std::sync::Arc<commander::Connection>> {
+        let status = self.status()?;
+        lock(&self.connection)?
+            .as_ref()
+            .filter(|c| status.state == Phase::Running && status.pid == Some(c.pid))
+            .cloned()
+            .ok_or_else(|| Error::new("redisStopped", "Start the managed Redis service first"))
     }
 
     fn executable(&self, candidate: &Path) -> Result<(PathBuf, String)> {
@@ -250,6 +270,16 @@ impl RedisModule {
                 && proof.ready(address, pid, options.auth.as_ref())
             {
                 lock(&self.service)?.ready(pid);
+                if self.product {
+                    *lock(&self.connection)? = Some(std::sync::Arc::new(commander::Connection {
+                        pid,
+                        port: options.port,
+                        idle_timeout: options.timeout,
+                        private: (options.auth.is_some() && self.commander.node.is_some())
+                            .then_some(proof),
+                        password: options.auth,
+                    }));
+                }
                 return Ok(());
             }
             if Instant::now() >= deadline {
@@ -285,14 +315,25 @@ impl RedisModule {
     ) -> Result<ServiceStatus> {
         {
             let _selected = self.hold_target(paths)?;
-            let mut owner = lock(&self.service)?;
-            owner.check_before_stop(action)?;
-            owner.request_stop(|_| {
-                Err(Error::new(
-                    "platform",
-                    "Native graceful shutdown is only validated on Unix",
-                ))
-            })?;
+            lock(&self.service)?.check_before_stop(action)?;
+            let previous = lock(&self.connection)?.take();
+            let stop = (|| {
+                if self.product {
+                    self.commander.stop()?;
+                }
+                let mut owner = lock(&self.service)?;
+                owner.check_before_stop(action)?;
+                owner.request_stop(|_| {
+                    Err(Error::new(
+                        "platform",
+                        "Native graceful shutdown is only validated on Unix",
+                    ))
+                })
+            })();
+            if let Err(error) = stop {
+                *lock(&self.connection)? = previous;
+                return Err(error);
+            }
         }
         let deadline = Instant::now() + Duration::from_secs(6);
         loop {
@@ -473,6 +514,9 @@ impl ConfigProvider for RedisModule {
 impl LogProvider for RedisModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         if self.product {
+            if let Some((path, root)) = self.commander.log(kind) {
+                return files::read_log(&path, &root, kind, cursor);
+            }
             let _guard = lock(&self.files)?;
             let target = self.major_files(Some(kind))?;
             return files::read_log(&target.log, &self.dir, kind, cursor);
@@ -484,6 +528,9 @@ impl LogProvider for RedisModule {
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         if self.product {
+            if let Some((path, root)) = self.commander.log(kind) {
+                return files::clear_log(&path, &root, kind);
+            }
             let _guard = lock(&self.files)?;
             let target = self.major_files(Some(kind))?;
             return files::clear_log(&target.log, &self.dir, kind);
@@ -497,19 +544,31 @@ impl LogProvider for RedisModule {
 }
 
 #[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct TargetArgs {
     bin: Option<PathBuf>,
 }
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EmptyArgs {}
 
 impl SoftwareModule for RedisModule {
     fn operations(&self) -> Vec<flyenv_module_api::module::ModuleOperation<'_>> {
         if !self.product {
             return Vec::new();
         }
-        vec![flyenv_module_api::module::ModuleOperation::new(
-            "documentTarget",
-            |args: TargetArgs| self.document_target_for(args.bin.as_deref()),
-        )]
+        use flyenv_module_api::module::ModuleOperation;
+        vec![
+            ModuleOperation::new("commanderOpen", |_: EmptyArgs| {
+                self.commander.open(|| self.commander_connection())
+            }),
+            ModuleOperation::new("commanderStop", |_: EmptyArgs| self.commander.stop()),
+            ModuleOperation::new("commanderStatus", |_: EmptyArgs| self.commander.status()),
+            ModuleOperation::new("documentTarget", |args: TargetArgs| {
+                self.document_target_for(args.bin.as_deref())
+            }),
+        ]
     }
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         Some(flyenv_module_api::package_catalog::CatalogSpec {

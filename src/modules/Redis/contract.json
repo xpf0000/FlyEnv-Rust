@@ -1,6 +1,47 @@
 {
   "module": "redis",
-  "DocumentTargetArgs": {"bin?":"string"},
-  "DocumentTarget": {"major":"u32","kind":"string"},
-  "operations": {"documentTarget":{"args":"DocumentTargetArgs","result":"DocumentTarget"}}
+  "DocumentTargetArgs": {
+    "bin?": "string"
+  },
+  "DocumentTarget": {
+    "major": "u32",
+    "kind": "string"
+  },
+  "operations": {
+    "documentTarget": {
+      "args": "DocumentTargetArgs",
+      "result": "DocumentTarget"
+    },
+    "commanderOpen": {
+      "args": "CommanderArgs",
+      "result": "CommanderOpened"
+    },
+    "commanderStatus": {
+      "args": "CommanderArgs",
+      "result": "CommanderStatus"
+    },
+    "commanderStop": {
+      "args": "CommanderArgs",
+      "result": "CommanderStatus"
+    }
+  },
+  "CommanderArgs": {},
+  "CommanderPhase": [
+    "stopped",
+    "resolving",
+    "installing",
+    "starting",
+    "running",
+    "stopping",
+    "failed"
+  ],
+  "CommanderStatus": {
+    "phase": "CommanderPhase",
+    "pid": "u32?",
+    "port": "u32?",
+    "error": "string?"
+  },
+  "CommanderOpened": {
+    "url": "string"
+  }
 }

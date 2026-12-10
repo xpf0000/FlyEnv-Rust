@@ -14,6 +14,14 @@ fn invalid() -> Error {
 }
 
 impl Password {
+    pub(super) fn as_text(&self) -> Result<&str> {
+        std::str::from_utf8(&self.0).map_err(|_| {
+            Error::new(
+                "commanderAuth",
+                "Redis Commander requires a UTF-8 Redis password",
+            )
+        })
+    }
     pub fn parse(value: &str) -> Result<Option<Self>> {
         if value.is_empty() {
             return Err(invalid());

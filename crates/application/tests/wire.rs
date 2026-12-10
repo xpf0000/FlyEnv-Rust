@@ -257,7 +257,7 @@ fn serialize_bridge_contracts() {
         major: 7,
         kind: "server:7:/fixture/bin/redis-server".into(),
     };
-    let redis_ops = json!({"documentTarget":{"args":{"bin":"/fixture/bin/redis-server"},"result":redis_target}});
+    let mut redis_ops = json!({"documentTarget":{"args":{"bin":"/fixture/bin/redis-server"},"result":redis_target}});
     let redis_root = tempfile::tempdir().unwrap();
     let redis = flyenv_redis::RedisModule::with_major_discovery(
         redis_root.path(),
@@ -270,9 +270,24 @@ fn serialize_bridge_contracts() {
     let exports = redis.operations();
     assert_eq!(
         exports.iter().map(|op| op.name).collect::<Vec<_>>(),
-        ["documentTarget"]
+        [
+            "commanderOpen",
+            "commanderStop",
+            "commanderStatus",
+            "documentTarget"
+        ]
     );
-    assert_eq!(exports[0].invoke("{}").unwrap_err().code, "selection");
+    assert_eq!(exports[0].invoke("{}").unwrap_err().code, "redisStopped");
+    assert_eq!(exports[3].invoke("{}").unwrap_err().code, "selection");
+    redis_ops["commanderOpen"] = json!({"args":{},"result":flyenv_redis::CommanderOpened{url:"http://127.0.0.1:8081/sso?access_token=fixture".into()}});
+    for item in &exports[1..3] {
+        let result: serde_json::Value = serde_json::from_str(&item.invoke("{}").unwrap()).unwrap();
+        redis_ops[item.name] = json!({"args":{},"result":result});
+        assert_eq!(
+            item.invoke(r#"{"url":"foreign"}"#).unwrap_err().code,
+            "argument"
+        );
+    }
     let node_ops = node::samples(&app, root.path());
     if let Some(dest) = std::env::var_os("FLYENV_WIRE_SAMPLES") {
         std::fs::write(

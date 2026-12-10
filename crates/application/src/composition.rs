@@ -6,7 +6,9 @@ use std::{path::Path, sync::Arc};
 pub(crate) fn register(
     root: &Path,
     cache: Arc<flyenv_platform::version_cache::VersionCache>,
-) -> Result<ModuleRegistry> {
+) -> Result<Arc<ModuleRegistry>> {
+    let shared = Arc::new(std::sync::OnceLock::<std::sync::Weak<ModuleRegistry>>::new());
+    let node_registry = shared.clone();
     let environment = Arc::new(flyenv_platform::discovery_env::DiscoveryEnvironment::default());
     let mut registry = ModuleRegistry::with_environment(Arc::clone(&environment));
     let nginx_environment = Arc::clone(&environment);
@@ -42,12 +44,20 @@ pub(crate) fn register(
         } else {
             flyenv_redis::RedisModule::with_major_discovery
         };
-        Ok(Arc::new(create(
-            &directory,
-            Arc::clone(&cache),
-            Arc::clone(&environment),
-        )?))
+        let redis = create(&directory, Arc::clone(&cache), Arc::clone(&environment))?;
+        let node_registry = node_registry.clone();
+        Ok(Arc::new(redis.with_commander_node(Arc::new(move || {
+            let registry = node_registry
+                .get()
+                .and_then(std::sync::Weak::upgrade)
+                .ok_or_else(|| {
+                    flyenv_shared::Error::new("closing", "Module registry is closing")
+                })?;
+            resolve_selected_node(&registry)
+        }))))
     })?;
+    let registry = Arc::new(registry);
+    let _ = shared.set(Arc::downgrade(&registry));
     Ok(registry)
 }
 
@@ -62,4 +72,52 @@ pub(crate) fn terminal_owner(id: &str) -> &str {
 
 pub fn legacy_transfer_route() -> String {
     format!("{}.downloadStatus", MANIFEST.type_flag)
+}
+
+fn resolve_selected_node(registry: &ModuleRegistry) -> Result<flyenv_redis::NodeBinding> {
+    use crate::installed::{InstalledQuery, ListStatus, ListTarget, QueryMode};
+    use flyenv_shared::Error;
+    let node = registry.get("node")?;
+    let prefs = node
+        .preferences()
+        .ok_or_else(|| Error::new("nodeSelection", "Node preferences unavailable"))?;
+    let before = prefs.get_preferences()?;
+    let query = InstalledQuery {
+        mode: QueryMode::Refresh,
+        targets: vec![ListTarget {
+            module: "node".into(),
+            dirs: before.dirs.clone(),
+        }],
+    };
+    let mut rows = query.run(registry)?;
+    let row = rows
+        .pop()
+        .ok_or_else(|| Error::new("nodeSelection", "Node discovery returned no list"))?;
+    if row.state != ListStatus::Ready {
+        return Err(row
+            .error
+            .unwrap_or_else(|| Error::new("nodeScan", "Node discovery has not completed")));
+    }
+    let bin = flyenv_node::confirmed_selection(&before, &prefs.get_preferences()?, &row.items)?;
+    let selected = bin.clone();
+    let identity = flyenv_platform::version_cache::Fingerprint::read(&bin)?;
+    Ok(flyenv_redis::NodeBinding {
+        bin,
+        confirm: Box::new(move || {
+            let current = node
+                .preferences()
+                .ok_or_else(|| Error::new("nodeSelection", "Node preferences unavailable"))?
+                .get_preferences()?;
+            if before.dirs != current.dirs
+                || before.selected != current.selected
+                || flyenv_platform::version_cache::Fingerprint::read(&selected)? != identity
+            {
+                return Err(Error::new(
+                    "superseded",
+                    "Selected Node installation changed",
+                ));
+            }
+            Ok(())
+        }),
+    })
 }

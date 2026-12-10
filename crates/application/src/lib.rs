@@ -29,7 +29,7 @@ impl AppContext {
             root.clone(),
         ));
         let modules = composition::register(&root, cache.clone())?;
-        let mut app = Self::with_registry(root, modules);
+        let mut app = Self::from_shared_registry(root, modules);
         app.probe_cache = Some(cache);
         if let Some(env) = &app.modules.environment {
             env.prewarm();
@@ -38,10 +38,14 @@ impl AppContext {
     }
 
     pub fn with_registry(root: PathBuf, modules: ModuleRegistry) -> Self {
+        Self::from_shared_registry(root, Arc::new(modules))
+    }
+
+    fn from_shared_registry(root: PathBuf, modules: Arc<ModuleRegistry>) -> Self {
         Self {
             probe_cache: None,
             root,
-            modules: Arc::new(modules),
+            modules,
             terminal: Arc::new(TerminalRuntime::new()),
             admission: Arc::default(),
         }
