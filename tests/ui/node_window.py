@@ -8,13 +8,16 @@ import subprocess
 from native_window import root
 
 
-def show_node_navigation(home):
+def show_node_navigation(home, *, python=False):
     # Keep the registered pages used by the test visible in the virtualized sidebar.
     metadata = subprocess.check_output(["node", "--experimental-transform-types", "--input-type=module", "-e",
         'import {modules} from "./src/navigation.ts";console.log(JSON.stringify(modules.map(x=>x.id)))'],
         cwd=root, text=True)
     hidden = {module: False for module in json.loads(metadata) if module != "node"}
     hidden["redis"] = False
+    hidden["python"] = python
+    if python:
+        hidden["node"] = False
     (home / "module-visibility.json").write_text(json.dumps({"showItem": hidden, "onboardingVersion": 1}))
 
 

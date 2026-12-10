@@ -23,6 +23,8 @@ pub(crate) struct ProjectRuns(Mutex<BTreeMap<String, Arc<Instance>>>);
 struct Instance {
     operation: Mutex<()>,
     service: Mutex<OwnedService>,
+    #[cfg(unix)]
+    aliases: Mutex<Option<tempfile::TempDir>>,
 }
 
 #[derive(Serialize)]
@@ -36,13 +38,18 @@ pub(super) struct ProjectRunState {
 
 impl Instance {
     fn status(&self, id: &str) -> Result<ProjectRunState> {
+        let mut service = lock(&self.service)?;
         let ServiceStatus {
             state,
             pid,
             generation,
             error,
             ..
-        } = lock(&self.service)?.observe("Project command")?;
+        } = service.observe("Project command")?;
+        #[cfg(unix)]
+        if !service.has_child() {
+            lock(&self.aliases)?.take();
+        }
         Ok(ProjectRunState {
             id: id.into(),
             state,
@@ -237,8 +244,17 @@ impl LanguageProjects {
         &self,
         runtime: &dyn ProjectRuntime,
         project: &LanguageProject,
-    ) -> Result<std::process::Command> {
-        use std::{env, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
+    ) -> Result<(std::process::Command, Option<tempfile::TempDir>)> {
+        use std::{
+            env,
+            io::Write,
+            os::unix::{
+                ffi::OsStrExt,
+                fs::{OpenOptionsExt, PermissionsExt},
+            },
+            path::PathBuf,
+            process::Command,
+        };
         if !project.is_service {
             return Err(Error::new(
                 "argument",
@@ -254,6 +270,9 @@ impl LanguageProjects {
         if project.path.canonicalize()? != project.path || !project.path.is_dir() {
             return Err(Error::new("ownership", "Project directory changed"));
         }
+        let bin = (!project.bin_bin.is_empty())
+            .then(|| runtime.verify(project))
+            .transpose()?;
         let mut command = match project.command_type {
             CommandType::Command => {
                 // Keep the configured command literal. Never interpolate a directory or env value into it.
@@ -271,13 +290,22 @@ impl LanguageProjects {
             CommandType::File => {
                 let path = project.path.join(&project.run_file);
                 let metadata = path.metadata()?;
-                if !metadata.is_file() || metadata.permissions().mode() & 0o111 == 0 {
+                if !metadata.is_file() {
                     return Err(Error::new(
                         "permission",
                         "Select an executable project file",
                     ));
                 }
-                Command::new(path)
+                if metadata.permissions().mode() & 0o111 != 0 {
+                    Command::new(path)
+                } else {
+                    bin.map(|bin| runtime.script_command(project, &path, bin))
+                        .transpose()?
+                        .flatten()
+                        .ok_or_else(|| {
+                            Error::new("permission", "Select an executable project file")
+                        })?
+                }
             }
         };
         let mut env: BTreeMap<_, _> = env::vars_os().collect();
@@ -307,13 +335,41 @@ impl LanguageProjects {
                 env.insert(key.into(), value.into());
             }
         }
-        if !project.bin_bin.is_empty() {
-            let bin = runtime.verify(project)?;
+        let mut aliases = None;
+        if let Some(bin) = bin {
             let dir = bin
                 .parent()
                 .ok_or_else(|| Error::new("selection", "Invalid interpreter binary path"))?;
             let key = std::ffi::OsStr::new("PATH");
-            let mut paths = vec![PathBuf::from(dir)];
+            let mut paths = Vec::new();
+            let names = runtime.aliases(project);
+            if !names.is_empty() {
+                let root = self
+                    .owner
+                    .create_subdirectory(Path::new("project-runtimes"))?;
+                let private = tempfile::tempdir_in(root)?;
+                // Preserve the interpreter's own path so it can find its virtual environment.
+                let mut launcher = b"#!/bin/sh\nexec '".to_vec();
+                for &byte in bin.as_os_str().as_bytes() {
+                    if byte == b'\'' {
+                        launcher.extend_from_slice(b"'\\''");
+                    } else {
+                        launcher.push(byte);
+                    }
+                }
+                launcher.extend_from_slice(b"' \"$@\"\n");
+                for name in names {
+                    std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .mode(0o700)
+                        .open(private.path().join(name))?
+                        .write_all(&launcher)?;
+                }
+                paths.push(private.path().to_owned());
+                aliases = Some(private);
+            }
+            paths.push(PathBuf::from(dir));
             if let Some(existing) = env.get(key) {
                 paths.extend(env::split_paths(existing));
             }
@@ -323,7 +379,7 @@ impl LanguageProjects {
             );
         }
         command.current_dir(&project.path).env_clear().envs(env);
-        Ok(command)
+        Ok((command, aliases))
     }
 
     fn launch_project(
@@ -334,7 +390,7 @@ impl LanguageProjects {
     ) -> Result<ProjectRunState> {
         use flyenv_platform::process::OwnedProcess;
         use std::fs::{self, File};
-        let command = self.project_command(runtime, project)?;
+        let (command, aliases) = self.project_command(runtime, project)?;
         // Imported IDs are data; only our path-safe IDs may name private files.
         if !super::valid_project_id(&project.id) {
             return Err(Error::new("projects", "Invalid stored project ID"));
@@ -381,6 +437,7 @@ impl LanguageProjects {
         let mut service = lock(&owner.service)?;
         service.starting(&program);
         service.attach(child);
+        *lock(&owner.aliases)? = aliases;
         if let Err(error) = ready {
             drop(service);
             owner.stop(&project.id)?;

@@ -189,6 +189,19 @@ impl Snapshot {
 pub trait ProjectRuntime {
     fn known(&self, bin: &Path) -> Result<(String, PathBuf)>;
     fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path>;
+    #[cfg(unix)]
+    fn aliases(&self, _project: &LanguageProject) -> &[&str] {
+        &[]
+    }
+    #[cfg(unix)]
+    fn script_command(
+        &self,
+        _project: &LanguageProject,
+        _path: &Path,
+        _bin: &Path,
+    ) -> Result<Option<std::process::Command>> {
+        Ok(None)
+    }
 }
 pub struct LanguageProjects {
     owner: flyenv_shared::managed::ManagedDirectory,

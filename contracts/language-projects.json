@@ -1,0 +1,27 @@
+{
+  "NoArgs": {},
+  "ProjectFile": {"name":"string","path":"string","selection?":"string"},
+  "CommandType": ["command","file"],
+  "EnvironmentType": ["none","specify","file"],
+  "LanguageProject": {"id":"string","path":"string","comment":"string","binBin":"string","binVersion":"string","binPath":"string","isService":"boolean","commandType":"CommandType","runCommand":"string","runFile":"string","projectPort":"u32","additionalProjectPorts":"u32[]","configPath":"ProjectFile[]","logPath":"ProjectFile[]","pidPath":"string","isSudo":"boolean","envVarType":"EnvironmentType","envVar":"string","envFile":"string","runInTerminal":"boolean"},
+  "ProjectList": {"revision":"string","items":"LanguageProject[]"},
+  "SaveProject": {"revision":"string","project":"LanguageProject"},
+  "RemoveProject": {"revision":"string","id":"string"},
+  "ProjectId": {"id":"string"},
+  "ProjectAction": {"id":"string","expectedPath?":"string"},
+  "GroupProject": {"id":"string","path":"string","label":"string","port":"u32"},
+  "ProjectPhase": ["stopped","starting","running","stopping","error"],
+  "ProjectRunState": {"id":"string","state":"ProjectPhase","pid":"u32?","generation":"uint53","error":"string?"},
+  "ProjectDocument": {"name":"string","key":"string","path":"string"},
+  "ProjectFiles": {"configs":"ProjectDocument[]","logs":"ProjectDocument[]"},
+  "operations": {
+    "projectFiles": {"args":"ProjectId","result":"ProjectFiles"},
+    "groupProjects": {"args":"NoArgs","result":"GroupProject[]"},
+    "projectStatuses": {"args":"NoArgs","result":"ProjectRunState[]"},
+    "projectStart": {"args":"ProjectAction","result":"ProjectRunState"},
+    "projectStop": {"args":"ProjectAction","result":"ProjectRunState"},
+    "projects": {"args":"NoArgs","result":"ProjectList"},
+    "saveProject": {"args":"SaveProject","result":"ProjectList"},
+    "removeProject": {"args":"RemoveProject","result":"ProjectList"}
+  }
+}

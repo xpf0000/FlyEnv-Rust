@@ -1,0 +1,144 @@
+import type { StartupTarget } from "../../core/Module/StartupTargets"
+import { signal, type JSX } from "nsh"
+import { ProjectDocuments } from "./ProjectDocuments"
+import { confirm } from "../UI/index"
+import { Projects } from "./Projects"
+import { ProjectRuns } from "./ProjectRuns"
+import { ProjectStore } from "./ProjectStore"
+import type { Operations } from "./Wire"
+import { type Installation } from "../../bridge"
+import { ModuleClient } from "../../bridge/ModuleClient"
+import type { ModuleDefinition } from "../../core/AppModules"
+import { lazyModule } from "../../core/Module/LazyService"
+import ModulePage from "../ModulePage/Index"
+import ServiceManager from "../ServiceManager/Index"
+import { installationTable } from "../ServiceManager/Installations"
+import { fail, notify } from "../../core/Notification"
+import { t } from "../../lang/index"
+
+type Options = {
+  title: () => string
+  runtimeLabel: () => string
+  rowAction?: (id: string) => JSX.Element
+  inUse?: () => boolean
+}
+
+export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0], options: Options): ModuleDefinition {
+  return lazyModule(metadata, (current) => {
+    const client = new ModuleClient<Installation, Operations>(metadata.typeFlag)
+    const { list, provider } = installationTable(metadata.typeFlag, metadata.label.en, client, current)
+    const files = new ProjectDocuments({
+      list: id => client.specific("projectFiles", {id}),
+      read: key => client.readConfig(key),
+      save: client.saveConfig,
+      discard: () => confirm(t("modified"), t("languageProjects.discardDocument")),
+      saved: file => notify("saved", file.path),
+    }, current)
+    const projects = new ProjectStore(
+      {
+        read: () => client.specific("projects", {}),
+        save: (revision, project) => client.specific("saveProject", { revision, project }),
+        remove: (revision, id) => client.specific("removeProject", { revision, id }),
+      },
+      current,
+    )
+    const runs = new ProjectRuns(
+      {
+        statuses: () => client.specific("projectStatuses", {}),
+        start: (id, expectedPath) => client.specific("projectStart", { id, expectedPath }),
+        stop: (id, expectedPath) => client.specific("projectStop", { id, expectedPath }),
+      },
+      current,
+      fail,
+    )
+    const services = () => projects.snapshot()?.items.filter((item) => item.isService) ?? []
+    const hasRunning = () => services().some((item) => runs.owned(item.id))
+    const tab = signal("projects"),
+      dirty = signal(false)
+    let installedLoaded = false
+    const loadInstalled = async () => {
+      if (!installedLoaded || list.scanError()) installedLoaded = await list.scan(false)
+      return installedLoaded
+    }
+    const tabs = [
+      {
+        id: "projects",
+        title: options.title,
+        page: () => (
+          <Projects
+            store={projects}
+            files={files}
+            client={client}
+            runs={runs}
+            moduleId={metadata.typeFlag}
+            title={options.title()}
+            runtimeLabel={options.runtimeLabel()}
+            rowAction={options.rowAction}
+            installations={list.installations}
+            scanError={list.scanError}
+            scan={loadInstalled}
+            dirty={dirty.set}
+          />
+        ),
+      },
+      { id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider} /> },
+    ]
+    const choose = (id: string) => {
+      tab.set(id)
+      if (id === "service") void loadInstalled()
+    }
+    return {
+      page: () => <ModulePage id={metadata.typeFlag + "-tabs"} tabs={tabs} selected={tab()} onChange={choose} />,
+      groupControl: action => runs.runGroup(services(), action),
+      startupTargets: async (): Promise<StartupTarget[]> => {
+        const [rows, ready] = await Promise.all([client.specific("groupProjects", {}), runs.refresh()])
+        if (!ready) throw new Error(runs.error())
+        return rows.map(row => ({
+          kind: "language-project", identity: row.id, path: row.path, label: row.label || row.path, port: row.port,
+          state: () => {
+            const phase = runs.state(row.id)?.state
+            if (runs.pending(row.id) || phase === "starting" || phase === "stopping") return "executing"
+            return phase === "running" ? "running" : "stopped"
+          },
+          async run(action) {
+            if (!await runs.run(row.id, action, row.path)) throw new Error(runs.rowError(row.id) || "Project operation failed")
+          },
+        }))
+      },
+      initialize: async () => {
+        const [loaded, status] = await Promise.all([projects.load(), runs.refresh()])
+        if (tab() === "service") await loadInstalled()
+        return loaded && status
+      },
+      service: {
+        running: hasRunning,
+        disabled: () =>
+          projects.busy() ||
+          runs.groupBusy() ||
+          !services().length ||
+          (!runs.ready() && !hasRunning()),
+        disabledReason: () =>
+          runs.groupBusy()
+            ? "busy"
+            : !runs.ready()
+              ? "serviceStatusUnavailable"
+              : !services().length
+                ? "languageProjects.noServices"
+                : undefined,
+        toggle: () => {
+          void runs.toggleGroup(services())
+        },
+      },
+      monitor: runs.inUse,
+      tick: () => {
+        void runs.refresh()
+      },
+      dirty: () => dirty() || files.dirty(),
+      inUse: () => projects.busy() || runs.inUse() || files.saving() || !!options.inUse?.(),
+      refreshInstalled: () => {
+        if (installedLoaded || list.fetching()) void list.refreshAfterChange()
+      },
+      dispose: list.invalidate,
+    }
+  })
+}

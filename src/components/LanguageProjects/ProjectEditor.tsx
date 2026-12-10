@@ -2,13 +2,13 @@ import { cleanup, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Dialog } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
-import { Action, ChoiceField, confirm, Field, font, Segments, Toggle } from "../../components/UI/index"
+import { Action, ChoiceField, confirm, Field, font, Segments, Toggle } from "../UI/index"
 import { fail } from "../../core/Notification"
 import { t } from "../../lang/index"
-import type { NodeProject, ProjectFile } from "./Wire"
+import type { LanguageProject, ProjectFile } from "./Wire"
 import type { ProjectStore } from "./ProjectStore"
 
-const translated = (name: string) => t("nodeProjects." + name)
+const translated = (name: string) => t("languageProjects." + name)
 
 function TextEntry(p: {
   label: string
@@ -29,6 +29,7 @@ function FileEntries(p: {
   label: string
   id: string
   root: string
+  moduleId: string
   kind: "configPath" | "logPath"
   files: ProjectFile[]
   set: (items: ProjectFile[]) => void
@@ -44,7 +45,7 @@ function FileEntries(p: {
     if (!project || !before || choosing() || p.disabled) return
     choosing.set(true)
     try {
-      const file = await FlyEnv.chooseProjectFile("node", project, p.kind)
+      const file = await FlyEnv.chooseProjectFile(p.moduleId, project, p.kind)
       if (active && file && !p.disabled && p.root === project && p.files[index] === before) {
         replace(index, { ...file, name: before.name || file.path.split(/[\\/]/).pop() || "" })
       }
@@ -94,7 +95,9 @@ function FileEntries(p: {
 }
 
 export function ProjectEditor(p: {
-  project: NodeProject
+  moduleId: string
+  runtimeLabel: string
+  project: LanguageProject
   revision: string
   store: ProjectStore
   scanError: () => string
@@ -115,7 +118,7 @@ export function ProjectEditor(p: {
   cleanup(() => {
     active = false
   })
-  const update = (change: Partial<NodeProject>) => {
+  const update = (change: Partial<LanguageProject>) => {
     if (p.store.busy()) return
     p.touched()
     message.set("")
@@ -285,7 +288,7 @@ export function ProjectEditor(p: {
                 </View>
                 <FileEntries
                   id="project-config"
-                  root={draft().path} kind="configPath"
+                  root={draft().path} moduleId={p.moduleId} kind="configPath"
                   label={translated("config")}
                   files={draft().configPath}
                   set={(configPath) => update({ configPath })}
@@ -293,7 +296,7 @@ export function ProjectEditor(p: {
                 />
                 <FileEntries
                   id="project-log"
-                  root={draft().path} kind="logPath"
+                  root={draft().path} moduleId={p.moduleId} kind="logPath"
                   label={translated("log")}
                   files={draft().logPath}
                   set={(logPath) => update({ logPath })}
@@ -327,7 +330,7 @@ export function ProjectEditor(p: {
                 change={(comment) => update({ comment })}
                 disabled={busy()}
               />
-              <Text class={font}>{translated("bind")}</Text>
+              <Text class={font}>{p.runtimeLabel}</Text>
               <If when={!!p.scanError()}>
                 <View class="flex-row items-center gap-2">
                   <Text class="flex-1 text-sm text-destructive">{p.scanError()}</Text>
@@ -337,7 +340,7 @@ export function ProjectEditor(p: {
               <ChoiceField
                 id="project-runtime"
                 fill
-                label={translated("bind")}
+                label={p.runtimeLabel}
                 value={draft().binBin || "default"}
                 disabled={busy()}
                 items={[

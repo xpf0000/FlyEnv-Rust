@@ -5,7 +5,7 @@ const fake = 'export const signal = initial => {let value=initial; const read=()
 registerHooks({resolve(specifier, context, next) {
   return specifier==="nsh" ? {url:"data:text/javascript,"+encodeURIComponent(fake),shortCircuit:true} : next(specifier,context)
 }})
-const { ProjectRuns }=await import("../../src/modules/Nodejs/ProjectRuns.ts")
+const { ProjectRuns }=await import("../../src/components/LanguageProjects/ProjectRuns.ts")
 const state=(id,generation,pid)=>({id,generation,pid,state:pid ? "running":"stopped",error:null})
 const turn=()=>new Promise(resolve=>setImmediate(resolve))
 let active=true, reread, startup

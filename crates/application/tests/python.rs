@@ -110,3 +110,121 @@ fn installed_python_rows_match_executable_versions_and_original_candidate_paths(
         assert_eq!(row["version"], version);
     }
 }
+
+#[test]
+#[ignore = "requires two real Python 3 installations with venv support"]
+fn bound_python_projects_keep_each_virtual_environment_and_release_private_launchers() {
+    use std::process::Command;
+    use std::time::{Duration, Instant};
+
+    let root = tempfile::tempdir().unwrap();
+    let base = root.path().canonicalize().unwrap();
+    let home = base.join("app");
+    let app = AppContext::open(home.clone()).unwrap();
+    let mut cases = Vec::new();
+    for (i, executable) in env::split_paths(&env::var_os("FLYENV_TEST_PYTHONS").unwrap())
+        .take(2)
+        .enumerate()
+    {
+        let project = base.join(format!("project's {i}"));
+        fs::create_dir(&project).unwrap();
+        let venv = project.join("env");
+        assert!(
+            Command::new(&executable)
+                .args(["-m", "venv", "--copies", "--without-pip"])
+                .arg(&venv)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let bin = venv.join("bin/python3").canonicalize().unwrap();
+        assert!(bin.starts_with(&venv));
+        let site = Command::new(&bin)
+            .args([
+                "-c",
+                "import sysconfig; print(sysconfig.get_path('purelib'))",
+            ])
+            .output()
+            .unwrap();
+        assert!(site.status.success());
+        let site = PathBuf::from(String::from_utf8(site.stdout).unwrap().trim());
+        assert!(site.starts_with(&venv));
+        fs::write(
+            site.join("flyenv_private_probe.py"),
+            format!("value = {i}\n"),
+        )
+        .unwrap();
+        fs::write(
+            project.join("probe.py"),
+            r#"#!/usr/bin/env python3
+import json, os, subprocess, sys, time
+from flyenv_private_probe import value
+from pathlib import Path
+receipt = subprocess.check_output(["python3", "-c", "import sys;print(sys.prefix)"], text=True).strip()
+Path("result.json").write_text(json.dumps([sys.prefix, receipt, value, os.environ["FLYENV_PROBE"]]))
+time.sleep(60)
+"#,
+        )
+        .unwrap();
+        cases.push((project, venv, bin));
+    }
+    assert_eq!(cases.len(), 2);
+    let dirs = cases.iter().map(|(_, venv, _)| venv).collect::<Vec<_>>();
+    let rows = api(&app, "python.scan", json!({"dirs":dirs}));
+    let mut ids = Vec::new();
+    for (i, (project, _, bin)) in cases.iter().enumerate() {
+        let installed = rows
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["bin"] == json!(bin));
+        assert!(installed.is_some(), "missing {}", bin.display());
+        let list = api(&app, "python.ext.projects", json!({}));
+        let saved = api(
+            &app,
+            "python.ext.saveProject",
+            json!({"revision":list["revision"], "project":{
+                "id":"","comment":"","path":project,"binBin":bin,"binVersion":"","binPath":"",
+                "isService":true,"commandType":if i == 0 {"command"} else {"file"},"runCommand":"exec python probe.py","runFile":"probe.py",
+                "projectPort":3000+i,"additionalProjectPorts":[],"configPath":[],"logPath":[],"pidPath":"",
+                "isSudo":false,"envVarType":"specify","envVar":"FLYENV_PROBE=project scope","envFile":"","runInTerminal":false
+            }}),
+        );
+        let id = json!({"id":saved["items"][0]["id"]});
+        assert_eq!(
+            api(&app, "python.ext.projectStart", id.clone())["state"],
+            "running"
+        );
+        ids.push(id);
+    }
+    for (i, (project, venv, _)) in cases.iter().enumerate() {
+        let until = Instant::now() + Duration::from_secs(5);
+        let result: Value = loop {
+            if let Ok(data) = fs::read(project.join("result.json"))
+                && let Ok(value) = serde_json::from_slice(&data)
+            {
+                break value;
+            }
+            assert!(
+                Instant::now() < until,
+                "No virtual environment receipt for project {i}"
+            );
+            std::thread::sleep(Duration::from_millis(15));
+        };
+        assert_eq!(result, json!([venv, venv, i, "project scope"]));
+        let mode = fs::metadata(project.join("probe.py"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o111, 0);
+    }
+    let runtime = home.join("python/project-runtimes");
+    assert_eq!(fs::read_dir(&runtime).unwrap().count(), 2);
+    assert_eq!(
+        api(&app, "python.ext.projectStop", ids[0].clone())["state"],
+        "stopped"
+    );
+    assert_eq!(fs::read_dir(&runtime).unwrap().count(), 1);
+    api(&app, "application.shutdown", json!({}));
+    assert_eq!(fs::read_dir(&runtime).unwrap().count(), 0);
+}

@@ -1,7 +1,7 @@
 import { signal } from "nsh"
-import type { NodeProject, ProjectList } from "./Wire"
+import type { LanguageProject, ProjectList } from "./Wire"
 
-export function newProject(): NodeProject {
+export function newProject(): LanguageProject {
   return {
     id: "",
     path: "",
@@ -28,7 +28,7 @@ export function newProject(): NodeProject {
 
 interface ProjectStorage {
   read(): Promise<ProjectList>
-  save(revision: string, item: NodeProject): Promise<ProjectList>
+  save(revision: string, item: LanguageProject): Promise<ProjectList>
   remove(revision: string, id: string): Promise<ProjectList>
 }
 
@@ -72,7 +72,7 @@ export class ProjectStore {
     return this.run(() => this.storage.read())
   }
 
-  save(revision: string, project: NodeProject) {
+  save(revision: string, project: LanguageProject) {
     return this.run(() => this.storage.save(revision, project))
   }
 

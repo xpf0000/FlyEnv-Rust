@@ -1,4 +1,4 @@
-"""Exercise independent Node service projects and sidebar group control through App.tsx on macOS."""
+"""Exercise independent Node or Python service projects and sidebar group control through App.tsx on macOS."""
 import argparse
 import http.client
 import json
@@ -16,11 +16,16 @@ from node_window import application_environment, show_node_navigation
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--node-a", type=Path, default=Path("/opt/homebrew/opt/node@22/bin/node"))
 parser.add_argument("--node-b", type=Path, default=Path("/opt/local/bin/node"))
+parser.add_argument("--python", type=Path, nargs=2, metavar=("PYTHON_A", "PYTHON_B"))
 parser.add_argument("--screenshots-dir", type=Path)
 args=parser.parse_args()
-bins=[p.resolve(strict=True) for p in (args.node_a,args.node_b)]
-versions=[subprocess.check_output([p,"-v"],text=True).strip().removeprefix("v") for p in bins]
-assert versions[0]!=versions[1], "Supply distinct Node versions"
+module = "python" if args.python else "node"
+bins = [p.resolve(strict=True) for p in (args.python or (args.node_a, args.node_b))]
+versions = [
+    subprocess.check_output([p, "--version"], text=True).strip().removeprefix("Python ").removeprefix("v")
+    for p in bins
+]
+assert versions[0] != versions[1], "Supply distinct runtime versions"
 def available_port():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
@@ -49,8 +54,8 @@ def checked(id,state):
     return f'await app.waitUntil(()=>app.accessibility("id:project-run-{id}")?.label==="{state}",{{timeout:15000}})\n'
 def press(id):
     return f'await app.press("id:{id}")\n'
-with tempfile.TemporaryDirectory(prefix="flyenv-ui-two-nodes-") as tmp:
-    base=Path(tmp).resolve();home=base/"app";home.mkdir();show_node_navigation(home)
+with tempfile.TemporaryDirectory(prefix=f"flyenv-ui-two-{module}-") as tmp:
+    base=Path(tmp).resolve();home=base/"app";home.mkdir();show_node_navigation(home, python=bool(args.python))
     env=application_environment(base,base/"fnm",base/"nvm")
     ids=[str(uuid4()),str(uuid4())]
     ports=[available_port(),available_port()]
@@ -58,17 +63,42 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-two-nodes-") as tmp:
     projects=[]
     for i in range(2):
         path=base/f"HTTP project {i}";path.mkdir()
-        (path/"server.js").write_text("""const http=require("node:http");
+        if args.python:
+            script_name = "server.py"
+            script = """import json, os, platform, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps(dict(
+            version=platform.python_version(), cwd=os.getcwd(), bin=sys.executable,
+            pid=os.getpid(), label=os.environ["FLYENV_PROJECT_TEST"],
+        )).encode())
+
+HTTPServer(("127.0.0.1", int(os.environ["FLYENV_TEST_PORT"])), Handler).serve_forever()
+"""
+            command = "exec python server.py"
+            executable = "#!/bin/sh\nexec python3 server.py\n"
+        else:
+            script_name = "server.js"
+            script = """const http=require("node:http");
 http.createServer((req,res)=>res.end(JSON.stringify({
   version:process.versions.node,cwd:process.cwd(),bin:process.execPath,pid:process.pid,label:process.env.FLYENV_PROJECT_TEST
 }))).listen(Number(process.env.FLYENV_TEST_PORT),"127.0.0.1");
-""")
-        run=path/"start server";run.write_text('#!/bin/sh\nexec node server.js\n');run.chmod(0o755)
+"""
+            command = "exec node server.js"
+            executable = "#!/bin/sh\nexec node server.js\n"
+        (path / script_name).write_text(script)
+        run = path / "start server"
+        run.write_text(executable)
+        run.chmod(0o755)
         variables=f"FLYENV_TEST_PORT={ports[i]}\nFLYENV_PROJECT_TEST=project-{i}\n"
         (path/"local.env").write_text(variables)
         projects.append(dict(id=ids[i],path=str(path),comment=f"HTTP project {i}",binBin=str(bins[i]),
             binVersion=versions[i],binPath=str(bins[i].parent.parent),isService=True,
-            commandType=["command","file"][i],runCommand="exec node server.js",runFile="start server",projectPort=ports[i],
+            commandType=["command","file"][i],runCommand=command,runFile="start server",projectPort=ports[i],
             additionalProjectPorts=[],configPath=[],logPath=[],pidPath="",isSudo=False,
             envVarType=["specify","file"][i],envVar=variables if i==0 else "",envFile=str(path/"local.env") if i else "",runInTerminal=False))
     def response(i):
@@ -77,28 +107,29 @@ http.createServer((req,res)=>res.end(JSON.stringify({
         return value["pid"]
     screenshots=args.screenshots_dir
     with live_window("App.tsx",home,env=env) as steps:
-        steps('await app.setViewport(1519,934)\n'+press("nav-node")+'await app.waitFor("text:No projects")')
-        profile=home/"node/projects.json"
+        steps('await app.setViewport(1519,934)\n'+press("nav-"+module)+'await app.waitFor("text:No projects")')
+        profile=home/module/"projects.json"
         profile.write_text(json.dumps(projects))
+        steps(press("tab-service") + 'await app.waitUntil(() => app.texts().some(x => x.includes(' + json.dumps(versions[0]) + ')), {timeout: 15000})\n' + press("tab-projects"))
         steps(press("project-refresh")+checked(ids[0],"Start")+checked(ids[1],"Start")+
               press("project-run-"+ids[0])+checked(ids[0],"Stop")+press("project-run-"+ids[1])+checked(ids[1],"Stop"))
         first=[response(0),response(1)]
         assert first[0]!=first[1]
         if screenshots:
             screenshots.mkdir(parents=True, exist_ok=True)
-            steps('await app.screenshot('+json.dumps(str((screenshots/"node-running.png").resolve()))+')')
+            steps('await app.screenshot('+json.dumps(str((screenshots/f"{module}-running.png").resolve()))+')')
         steps(press("project-run-"+ids[0])+checked(ids[0],"Start")+checked(ids[1],"Stop"))
         until(lambda:stopped(ports[0]));assert response(1)==first[1]
         # A broken executable launch leaves the other service and its PID intact.
-        server=Path(projects[0]["path"])/"server.js"
+        server=Path(projects[0]["path"])/script_name
         original=server.read_text()
-        server.write_text('process.exit(17)\n')
+        server.write_text('raise SystemExit(17)\n' if args.python else 'process.exit(17)\n')
         steps(press("project-run-"+ids[0])+'await app.waitUntil(()=>app.texts().some(v=>v.includes("17")),{timeout:15000})\n'+checked(ids[0],"Start"))
         assert response(1)==first[1] and stopped(ports[0])
         server.write_text(original)
-        steps(press("switch-node")+checked(ids[0],"Start")+checked(ids[1],"Start"))
+        steps(press("switch-"+module)+checked(ids[0],"Start")+checked(ids[1],"Start"))
         until(lambda:stopped(ports[1]))
-        steps(press("switch-node")+checked(ids[0],"Stop")+checked(ids[1],"Stop"))
+        steps(press("switch-"+module)+checked(ids[0],"Stop")+checked(ids[1],"Stop"))
         second=[response(0),response(1)]
         assert first[0]!=second[0] and first[1]!=second[1]
         # Navigate away; ownership remains with the module. Confirmed application exit stops both groups.
@@ -110,5 +141,8 @@ http.createServer((req,res)=>res.end(JSON.stringify({
         for pid in [first[i],second[i]]:
             try:os.kill(pid,0)
             except ProcessLookupError:pass
-            else:raise AssertionError(f"Owned Node child {pid} remains")
-    print(f"Node {versions} HTTP {ports}; independent PIDs {first}, group restart {second}, all ports and processes closed.")
+            else:raise AssertionError(f"Owned {module} child {pid} remains")
+    if args.python:
+        aliases = home / module / "project-runtimes"
+        assert aliases.is_dir() and not any(aliases.iterdir()), list(aliases.iterdir())
+    print(f"{module} {versions} HTTP {ports}; independent PIDs {first}, group restart {second}, all ports and processes closed.")

@@ -1,15 +1,14 @@
 import { Text, View, windowSize } from "nsh"
 import { Sheet } from "nsh/base"
-import type { Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
-import { Configuration } from "../../components/Conf"
-import { LogView } from "../../components/Log"
-import { Action, Empty, font, IconButton, Segments } from "../../components/UI/index"
+import { Configuration } from "../Conf"
+import { LogView } from "../Log"
+import { Action, Empty, font, IconButton, Segments } from "../UI/index"
 import { t } from "../../lang/index"
 import type { ProjectDocuments } from "./ProjectDocuments"
-import type { Operations, ProjectDocument } from "./Wire"
+import type { ProjectDocument } from "./Wire"
 
-export type ProjectFileClient = ModuleClient<Installation, Operations>
+export type ProjectFileClient = Pick<ModuleClient, "configToolsFor" | "readLog" | "clearLog" | "revealLog">
 
 export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectFileClient }) {
   const state = p.files

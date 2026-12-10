@@ -1,7 +1,13 @@
 //! Installed Python interpreters, including framework and keg layouts.
-use flyenv_core::version_preferences;
+use flyenv_core::{
+    language_projects::{LanguageProject, LanguageProjects, ProjectRuntime},
+    version_preferences,
+};
 use flyenv_module_api::{
-    module::{InstallationProvider, ModuleManifest, SoftwareModule},
+    module::{
+        ConfigProvider, InstallationProvider, LogProvider, ModuleManifest, ModuleOperation,
+        SoftwareModule,
+    },
     preferences::{VersionPreferences, VersionPreferencesProvider},
     service::{Installation, InstallationScan},
 };
@@ -22,11 +28,11 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "python",
-    capabilities: &["installations"],
+    capabilities: &["installations", "projectServices", "config", "logs"],
 };
 
 pub struct PythonModule {
-    owner: ManagedDirectory,
+    projects: LanguageProjects,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
@@ -42,7 +48,7 @@ impl PythonModule {
         let owner = ManagedDirectory::open(root, "python")?;
         owner.mark_initialized()?;
         Ok(Self {
-            owner,
+            projects: LanguageProjects::new(owner),
             cache,
             environment,
             scans: Default::default(),
@@ -151,14 +157,99 @@ impl InstallationProvider for PythonModule {
 }
 impl VersionPreferencesProvider for PythonModule {
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        version_preferences::read(self.projects.root())
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _guard = lock(&self.preferences_lock)?;
-        version_preferences::save(&self.owner.path, value, |bin| {
+        version_preferences::save(self.projects.root(), value, |bin| {
             Ok(lock(&self.verified)?.contains_key(bin))
         })
     }
+}
+impl ProjectRuntime for PythonModule {
+    fn known(&self, bin: &Path) -> Result<(String, PathBuf)> {
+        lock(&self.verified)?
+            .get(bin)
+            .cloned()
+            .ok_or_else(|| Error::new("selection", "Select a verified Python interpreter"))
+    }
+    fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path> {
+        let bin = Path::new(&project.bin_bin);
+        if !lock(&self.verified)?.contains_key(bin) {
+            self.scan(&self.get_preferences()?.dirs)?;
+        }
+        if self.known(bin)?.0 != project.bin_version
+            || bin.canonicalize()? != bin
+            || parse(flyenv_platform::process::version_output(bin, "--version")?)?
+                != project.bin_version
+        {
+            return Err(Error::new(
+                "selection",
+                "The bound Python interpreter changed. Select its version again",
+            ));
+        }
+        Ok(bin)
+    }
+    #[cfg(unix)]
+    fn aliases(&self, project: &LanguageProject) -> &[&str] {
+        if project.bin_version.starts_with("2.") {
+            &["python", "python2"]
+        } else {
+            &["python", "python3"]
+        }
+    }
+    #[cfg(unix)]
+    fn script_command(
+        &self,
+        project: &LanguageProject,
+        path: &Path,
+        bin: &Path,
+    ) -> Result<Option<std::process::Command>> {
+        use std::io::{BufRead, BufReader, Read};
+        let mut header = Vec::new();
+        BufReader::new(std::fs::File::open(path)?)
+            .take(1024)
+            .read_until(b'\n', &mut header)?;
+        let Some(line) = header
+            .strip_suffix(b"\n")
+            .and_then(|h| h.strip_prefix(b"#!"))
+        else {
+            return Ok(None);
+        };
+        let Ok(line) = std::str::from_utf8(line) else {
+            return Ok(None);
+        };
+        let Some((name, flag)) = python_shebang(line.trim()) else {
+            return Ok(None);
+        };
+        let minor = project
+            .bin_version
+            .split('.')
+            .take(2)
+            .collect::<Vec<_>>()
+            .join(".");
+        if !self.aliases(project).contains(&name) && name != format!("python{minor}") {
+            return Ok(None);
+        }
+        let mut command = std::process::Command::new(bin);
+        command.args(flag).arg(path);
+        Ok(Some(command))
+    }
+}
+
+#[cfg(unix)]
+fn python_shebang(line: &str) -> Option<(&str, Option<&str>)> {
+    let (program, arguments) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+    let arguments = arguments.trim();
+    if program == "/usr/bin/env" {
+        return (!arguments.is_empty() && !arguments.contains(char::is_whitespace))
+            .then_some((arguments, None));
+    }
+    if !program.starts_with('/') || (!arguments.is_empty() && !arguments.starts_with('-')) {
+        return None;
+    }
+    let name = Path::new(program).file_name()?.to_str()?;
+    Some((name, (!arguments.is_empty()).then_some(arguments)))
 }
 impl SoftwareModule for PythonModule {
     fn manifest(&self) -> ModuleManifest {
@@ -169,6 +260,26 @@ impl SoftwareModule for PythonModule {
     }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)
+    }
+    fn picked_project_file(
+        &self,
+        project: &Path,
+        kind: &str,
+        path: &Path,
+    ) -> Result<(PathBuf, String)> {
+        self.projects.accept_picked_file(project, kind, path)
+    }
+    fn config(&self) -> Option<&dyn ConfigProvider> {
+        Some(&self.projects)
+    }
+    fn logs(&self) -> Option<&dyn LogProvider> {
+        Some(&self.projects)
+    }
+    fn shutdown(&self) -> Result<()> {
+        self.projects.shutdown()
+    }
+    fn operations(&self) -> Vec<ModuleOperation<'_>> {
+        self.projects.operations(self)
     }
 }
 

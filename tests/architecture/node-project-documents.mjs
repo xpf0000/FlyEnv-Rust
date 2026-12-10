@@ -8,7 +8,7 @@ registerHooks({
     return next(id, context)
   },
 })
-const { ProjectDocuments } = await import("../../src/modules/Nodejs/ProjectDocuments.ts")
+const { ProjectDocuments } = await import("../../src/components/LanguageProjects/ProjectDocuments.ts")
 const doc = (key) => ({ key, name: key, path: "/private/" + key })
 const groups = (k) => ({ configs: [doc(k + "-a"), doc(k + "-b")], logs: [doc(k + "-out")] })
 let finish,

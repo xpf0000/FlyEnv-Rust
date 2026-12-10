@@ -1,22 +1,20 @@
-import { cleanup, computed, openUrl, Scroll, signal, Text, View } from "nsh"
+import { cleanup, computed, openUrl, Scroll, signal, Text, View, type JSX } from "nsh"
 import { Button } from "nsh/base"
 import { fail } from "../../core/Notification"
-import { Action, confirm, Empty, Field, font, IconButton, panel } from "../../components/UI/index"
+import { Action, confirm, Empty, Field, font, IconButton, panel } from "../UI/index"
 import type { Installation } from "../../bridge"
 import { t } from "../../lang/index"
 import { newProject, ProjectStore } from "./ProjectStore"
 import { ProjectFileDrawer, type ProjectFileClient } from "./ProjectFiles"
 import type { ProjectDocuments } from "./ProjectDocuments"
 import { ProjectEditor } from "./ProjectEditor"
-import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import type { ProjectRuns } from "./ProjectRuns"
-import type { NodeProject } from "./Wire"
-import { PackageButton } from "./Package"
+import type { LanguageProject } from "./Wire"
 import "./lang"
 
-const label = (name: string) => t("nodeProjects." + name)
+const label = (name: string) => t("languageProjects." + name)
 
-function ProjectLinks(p: { project: NodeProject }) {
+function ProjectLinks(p: { project: LanguageProject }) {
   const expanded = signal(false)
   const ports = computed(() => {
     const seen = new Set<number>()
@@ -75,14 +73,17 @@ export function Projects(p: {
   files: ProjectDocuments
   client: ProjectFileClient
   runs: ProjectRuns
-  sessions: TerminalSessions
+  moduleId: string
+  title: string
+  runtimeLabel: string
+  rowAction?: (id: string) => JSX.Element
   scanError: () => string
   installations: () => Installation[]
   scan: () => Promise<boolean>
   dirty: (value: boolean) => void
 }) {
   const search = signal(""),
-    draft = signal<{ project: NodeProject; revision: string } | undefined>(undefined)
+    draft = signal<{ project: LanguageProject; revision: string } | undefined>(undefined)
   const notice = signal(""),
     pendingRemove = signal(false),
     width = signal(800)
@@ -107,7 +108,7 @@ export function Projects(p: {
     draft.set(undefined)
     p.dirty(false)
   }
-  const edit = (item?: NodeProject) => {
+  const edit = (item?: LanguageProject) => {
     const saved = p.store.snapshot()
     if (!saved || p.store.busy() || pendingRemove()) return
     notice.set("")
@@ -119,7 +120,7 @@ export function Projects(p: {
     draft.set({ project: item ?? newProject(), revision: saved.revision })
     void p.scan()
   }
-  const remove = async (item: NodeProject) => {
+  const remove = async (item: LanguageProject) => {
     const snapshot = p.store.snapshot()
     if (!snapshot || p.store.busy() || pendingRemove()) return
     notice.set("")
@@ -135,7 +136,7 @@ export function Projects(p: {
   return (
     <View class={panel} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
-        <Text class="text-base font-semibold text-foreground">{label("title")}</Text>
+        <Text class="text-base font-semibold text-foreground">{p.title}</Text>
         <View class="min-w-[140px] flex-1">
           <Field
             id="project-search"
@@ -264,7 +265,7 @@ export function Projects(p: {
                     <IconButton id={"project-configs-" + item().id} label={t("config")} name="config"
                       onPress={() => void p.files.open(item().id, "configs")} />
                   </If>
-                  <PackageButton id={item().id} sessions={p.sessions} />
+                  {p.rowAction?.(item().id)}
                   <Action
                     id={"project-edit-" + item().id}
                     label={label("editAction")}
@@ -286,6 +287,8 @@ export function Projects(p: {
       <ProjectFileDrawer files={p.files} client={p.client} />
       <If when={!!draft()}>
         <ProjectEditor
+          moduleId={p.moduleId}
+          runtimeLabel={p.runtimeLabel}
           project={draft()!.project}
           revision={draft()!.revision}
           store={p.store}

@@ -1,9 +1,8 @@
 import { registerMessages } from "../../lang/index"
 
-registerMessages("nodeProjects", {
+registerMessages("languageProjects", {
   discardDocument: ["Discard changes to this project file?", "放弃对此项目文件的修改？"],
   noServices: ["No service projects", "没有服务项目"],
-  title: ["Node.js Projects", "Node.js 项目"],
   empty: ["No projects", "暂无项目"],
   noMatch: ["No matching projects", "没有匹配的项目"],
   add: ["Add project", "添加项目"],
@@ -15,7 +14,6 @@ registerMessages("nodeProjects", {
   chooseFile: ["Choose file", "选择文件"],
   choose: ["Choose directory", "选择目录"],
   comment: ["Comment", "备注"],
-  bind: ["Node version", "Node 版本"],
   unbound: ["Default environment", "默认环境"],
   service: ["Run as a service", "作为服务运行"],
   mode: ["Start method", "启动方式"],

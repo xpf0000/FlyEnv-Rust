@@ -1,5 +1,5 @@
 import { signal } from "nsh"
-import type { NodeProject, ProjectRunState } from "./Wire"
+import type { LanguageProject, ProjectRunState } from "./Wire"
 
 export interface ProjectRunProvider {
   statuses(): Promise<ProjectRunState[]>
@@ -115,11 +115,11 @@ export class ProjectRuns {
     }
   }
 
-  toggleGroup(items: NodeProject[]) {
+  toggleGroup(items: LanguageProject[]) {
     const stopping = items.some(item => item.isService && this.owned(item.id))
     return this.runGroup(items, stopping ? "stop" : "start")
   }
-  async runGroup(items: NodeProject[], action: "start" | "stop") {
+  async runGroup(items: LanguageProject[], action: "start" | "stop") {
     if (this.groupBusy() || !this.current()) return false
     const services = items.filter((item) => item.isService)
     const stopping = action === "stop"

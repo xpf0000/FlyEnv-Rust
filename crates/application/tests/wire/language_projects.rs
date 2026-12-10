@@ -3,10 +3,10 @@ use flyenv_module_api::module::SoftwareModule;
 use serde_json::{Value, json};
 use std::path::Path;
 
-pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
+pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
     let call = |op: &str, args: Value| -> Value {
         serde_json::from_str(
-            &app.request(&format!("node.ext.{op}"), &args.to_string())
+            &app.request(&format!("{module}.ext.{op}"), &args.to_string())
                 .unwrap(),
         )
         .unwrap()
@@ -24,7 +24,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let id = json!({"id":saved["items"][0]["id"]});
     let documents = call("projectFiles", id.clone());
     let members = call("groupProjects", json!({}));
-    let package = call("package", id.clone());
+    let package = (module == "node").then(|| call("package", id.clone()));
     #[cfg(unix)]
     let started = call("projectStart", id.clone());
     #[cfg(not(unix))]
@@ -33,19 +33,37 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let stopped = call("projectStop", id.clone());
     let removed = call("removeProject", remove.clone());
     assert_eq!(removed["items"], json!([]));
+    let mut operations = json!({
+        "groupProjects":{"args":{},"result":members},
+        "projectFiles":{"args":id,"result":documents},
+        "projectStart":{"args":id,"result":started},
+        "projectStop":{"args":id,"result":stopped},
+        "projectStatuses":{"args":{},"result":statuses},
+        "projects":{"args":{},"result":empty},
+        "saveProject":{"args":save,"result":saved},
+        "removeProject":{"args":remove,"result":removed}
+    });
     let other = tempfile::tempdir().unwrap();
-    let module = flyenv_node::NodeModule::with_discovery(
-        other.path(),
-        std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
-            other.path().into(),
-        )),
-        Default::default(),
-        Default::default(),
-    )
-    .unwrap();
-    let (args, opened) = script_sample(app, root, save["project"].clone());
-    let operations = json!({"groupProjects":{"args":{},"result":members},"projectFiles":{"args":id,"result":documents},"runScript":{"args":args,"result":opened},"projectStart":{"args":id,"result":started},"projectStop":{"args":id,"result":stopped},"projectStatuses":{"args":{},"result":statuses},"package":{"args":id,"result":package},"projects":{"args":{},"result":empty},"saveProject":{"args":save,"result":saved},"removeProject":{"args":remove,"result":removed}});
-    let mut names = module
+    let cache = std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
+        other.path().into(),
+    ));
+    let provider: Box<dyn SoftwareModule> = if let Some(package) = package {
+        let (args, opened) = script_sample(app, root, save["project"].clone());
+        operations["runScript"] = json!({"args":args,"result":opened});
+        operations["package"] = json!({"args":id,"result":package});
+        Box::new(
+            flyenv_node::NodeModule::with_discovery(
+                other.path(),
+                cache,
+                Default::default(),
+                Default::default(),
+            )
+            .unwrap(),
+        )
+    } else {
+        Box::new(flyenv_python::PythonModule::new(other.path(), cache, Default::default()).unwrap())
+    };
+    let mut names = provider
         .operations()
         .into_iter()
         .map(|op| op.name)
