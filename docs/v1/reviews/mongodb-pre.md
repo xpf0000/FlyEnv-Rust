@@ -9,3 +9,5 @@ Reviewer visual。核对固定原版 c39c72d 和 3e403a4 的工作包后，准�
 - Windows stop 从拥有的 PID 候选与启动配置定位真实监听者，再按配置端口（缺省 27017）使用已存在的 mongosh 执行 admin shutdown；缺少工具时走已归属进程树，停止本身不下载。等待确认退出后才清匹配 PID，认证/TLS 失败保留错误。DbGate 按独立 Node 及进程所有者开放，另有三个日志，普通 stop 先确认 companion 已退出，独立停面板不触及 mongod。历史 defd79ab（扫描性能）、ba4cb5c2（模块持有配置/日志列表）、d6a87d55/24cc9c45（退出和组生命周期）、f6314ba2/559fdd56（伴随服务与面板控制器）可追溯。
 
 **固定原版和真实二进制前测。** 独立从 git show c39c72d 提取原始 Manager.init、getConfigFiles、_startServer，使用 TypeScript 转译执行；模板同样直接读取该 pin。首次调用只收集 shared serviceStartSpawn 所收参数，逐字节断言生成的 macOS 模板与系列 data 路径，再在该原配置插入空闲的回环端口及私有 socket 前缀。第二次运行保留修改后的配置，从模块收集的同一组参数启动实际 7.0.34 和 8.2.9。各自确认子 PID 与 PID 文件一致，实际 mongosh 写入一条文档，SIGTERM 后重开并查回原值。所有文件与客户端 HOME 仅在临时目录。在本机 mongosh 2.8.3 的原始 shebang 指向缺少的 Node，因此用本机 /opt/local/bin/node 显式运行已安装的 mongosh JS。未改全局符号链接或用户配置。此处为原版模块参数与 MongoDB 实机基线；新版仍须通过正式 AppContext 和正常窗口验证。
+
+追踪条目 `mongodb.installed-and-service`。本次独立审查人 visual。

@@ -11,3 +11,5 @@ Reviewer visual。对照 c39c72d 的 LanguageProjects/{Project,ProjectEdit,Confi
 | 命令身份与进程 | 以登记 ID、manager 枚举及清单中的准确名字定位，在 Rust 启动前重新读取并复核当前 manifest；带空格和特殊字符的有效名字应保持一个 argv，传给对应 manager。运行项目已选 Node 应按原版终端环境与新版受管策略记录归属；未绑定时按已声明策略，缺 manager 给出明确可重试错误。保留真实退出码、stdout/stderr、取消或关闭、同一项目与不同项目操作的确定身份。原版使用外部终端；若新版先交付受管任务，保留外部终端/交互式 PTY 的差异。scripts、依赖变更、服务 Start 和全局包管理各自留有独立入口。 |
 
 独立运行从固定版 scripts/index.vue 实际提取并执行 scriptsData 与 runScript，隔离 IPC 收到三次 app-fork:tools/runInTerminal，顺序与参数逐项相符。在临时带空格项目、私有 HOME、空 npm 用户/全局配置及隔离缓存，以 MacPorts Node 调真实 npm 和 Yarn 分别执行清单的 local-proof，两次均得到预期输出。pnpm 仅验证原版实际分发，未运行本机 pnpm；验证没有改个人项目、包管理器配置或全局安装。
+
+追踪条目 `node.package-scripts`。本次独立审查人 visual。

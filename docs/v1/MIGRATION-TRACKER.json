@@ -913,14 +913,15 @@
         "revision-bound file owner"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "VERIFIED",
       "platforms": {
         "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/mongodb-pre.md"
+        "pre": "docs/v1/reviews/mongodb-pre.md",
+        "post": "docs/v1/reviews/mongodb-post.md"
       },
       "evidence": [
         "docs/v1/evidence/macos/mongodb-owner.md"
@@ -931,7 +932,23 @@
           "artifact": "docs/v1/evidence/macos/mongodb-owner.md",
           "exitCode": 0
         }
-      }
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ui_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "两套真实服务器独立查询、正式窗口改配置、服务启停、已保存重启与数据重开均复验。其他来源及完整 YAML 专属选项分开跟踪。"
+        }
+      ]
     },
     {
       "id": "node.project-documents",
@@ -941,7 +958,9 @@
         "src/render/components/LanguageProjects/ConfigViewer.vue"
       ],
       "implementation": [
-        "crates/modules/node/src/projects/documents.rs"
+        "crates/modules/node/src/projects/documents.rs",
+        "src/modules/Nodejs/ProjectFiles.tsx",
+        "src/modules/Nodejs/ProjectDocuments.ts"
       ],
       "acceptance": "docs/v1/modules/node-projects.md",
       "depends": [
@@ -956,16 +975,188 @@
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/node-project-files-scripts-pre.md"
+        "pre": "docs/v1/reviews/node-project-files-scripts-pre.md",
+        "post": "docs/v1/reviews/node-project-files-post.md"
       },
       "evidence": [
-        "docs/v1/evidence/macos/node-documents.md"
+        "docs/v1/evidence/macos/node-documents.md",
+        "docs/v1/evidence/macos/node-project-documents.md"
       ],
       "platformRuns": {
         "macos": {
           "command": "cargo test --locked -p flyenv-application --test node_projects",
           "artifact": "docs/v1/evidence/macos/node-documents.md",
           "exitCode": 0
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "正式窗口的配置与日志抽屉和 Rust 的外部选择授权边界均通过。系统对话框手动选择与真实 Finder 定位待验。"
+        }
+      ]
+    },
+    {
+      "id": "node.package-scripts",
+      "owner": "NodeModule / application terminal sessions",
+      "source": [
+        "src/render/components/Nodejs/projects/scripts/index.vue"
+      ],
+      "implementation": [
+        "crates/modules/node/src/projects/scripts.rs",
+        "src/modules/Nodejs/ScriptTerminal.ts"
+      ],
+      "acceptance": "docs/v1/modules/node-projects.md",
+      "depends": [
+        "private application root",
+        "registered runtime or service owner"
+      ],
+      "strategy": "ADAPT",
+      "status": "VERIFIED",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/node-project-files-scripts-pre.md",
+        "post": "docs/v1/reviews/node-package-scripts-post.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/node-package-scripts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-node-scripts.py --manager-bin PRIVATE_BIN",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/node-package-scripts.md"
+        }
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "两套 Node、三个真实 manager、同名和特殊脚本名、退出码、独立 PTY 的恢复与回收通过。"
+        }
+      ]
+    },
+    {
+      "id": "startup-group.store",
+      "owner": "StartupGroups",
+      "source": [
+        "src/render/components/StartupGroup/class/StartupGroupStore.ts",
+        "src/render/components/StartupGroup/GroupEditor.vue"
+      ],
+      "implementation": [
+        "crates/modules/startup-group/src/lib.rs",
+        "src/modules/StartupGroup/Editor.tsx"
+      ],
+      "acceptance": "docs/v1/modules/startup-groups.md",
+      "depends": [
+        "private application root",
+        "registered runtime or service owner"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/startup-group-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/startup-groups.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked -p flyenv-application --test startup_groups -- --include-ignored --test-threads=1",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/startup-groups.md"
+        }
+      }
+    },
+    {
+      "id": "startup-group.ordered-run",
+      "owner": "GroupModel / registered service owners",
+      "source": [
+        "src/render/components/StartupGroup/class/StartupGroupRunner.ts",
+        "src/render/components/StartupGroup/class/StartupGroupRuntime.ts"
+      ],
+      "implementation": [
+        "src/modules/StartupGroup/Model.ts",
+        "src/core/Module/StartupTargets.ts"
+      ],
+      "acceptance": "docs/v1/modules/startup-groups.md",
+      "depends": [
+        "private application root",
+        "registered runtime or service owner"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/startup-group-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/startup-groups.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked -p flyenv-application --test startup_groups -- --include-ignored --test-threads=1",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/startup-groups.md"
+        }
+      }
+    },
+    {
+      "id": "startup-group.power-and-hide",
+      "owner": "GroupPower / ModuleVisibility",
+      "source": [
+        "src/render/components/StartupGroup/Module.ts",
+        "src/render/components/StartupGroup/class/StartupGroupManager.ts"
+      ],
+      "implementation": [
+        "src/modules/StartupGroup/Power.ts",
+        "src/modules/StartupGroup/Module.ts"
+      ],
+      "acceptance": "docs/v1/modules/startup-groups.md",
+      "depends": [
+        "private application root",
+        "registered runtime or service owner"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/startup-group-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/startup-groups.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "node --experimental-transform-types tests/architecture/startup-groups.mjs",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/startup-groups.md"
         }
       }
     }
