@@ -1,4 +1,4 @@
-import { computed, Scroll, signal, Text, View, windowSize } from "nsh"
+import { computed, type JSX, Scroll, signal, Text, View, windowSize } from "nsh"
 import {
   Button,
   Dialog,
@@ -43,6 +43,7 @@ registerMessages("serviceTable", {
 
 export default function ServiceManager<Item extends InstalledVersion>(p: {
   provider: ServiceManagerProvider<Item>
+  tools?: () => JSX.Element
   onVersions?: () => void
 }) {
   const packageVersionCounts = computed(() => {
@@ -124,6 +125,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
             onPress={() => dirsOpen.set(true)}
           />
         </If>
+        {p.tools?.()}
       </Header>
       <Scroll class="flex-1">
         <If when={!!p.provider.scanError?.()}>

@@ -18,6 +18,15 @@ export function notify(key?: string, detail?: string, bad = false, params?: Noti
   clearTimeout(timeout)
   timeout = setTimeout(() => notice.set(null), bad ? 12000 : 4000)
 }
+// Long operations dismiss only their own notice, even if another action has replaced it.
+export function pendingNotice(key: string): () => void {
+  const event: Notice = { key, time: new Date().toLocaleTimeString(), bad: false }
+  clearTimeout(timeout)
+  notices.update(items => [event, ...items].slice(0, 60))
+  notice.set(event)
+  return () => { if (notice() === event) notice.set(null) }
+}
+
 export function message(e: Notice): string {
   return [e.key ? t(e.key, e.params) : "", e.detail].filter(Boolean).join(" · ")
 }

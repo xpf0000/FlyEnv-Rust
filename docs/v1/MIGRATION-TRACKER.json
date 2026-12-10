@@ -725,14 +725,15 @@
         "private application data root"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "VERIFIED",
       "platforms": {
         "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/node-projects-pre.md"
+        "pre": "docs/v1/reviews/node-projects-pre.md",
+        "post": "docs/v1/reviews/node-projects-post.md"
       },
       "evidence": [
         "docs/v1/evidence/macos/node-projects.md"
@@ -743,7 +744,23 @@
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/node-projects.md"
         }
-      }
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "同一批项目在原版与 AppKit 对照。未运行项目的登记、外部写入冲突、额度、两种窗口尺寸及取消/确认删除实测通过。"
+        }
+      ]
     },
     {
       "id": "node.project-foreground",
@@ -771,7 +788,8 @@
         "pre": "docs/v1/reviews/node-project-run-pre.md"
       },
       "evidence": [
-        "docs/v1/evidence/macos/node-foreground.md"
+        "docs/v1/evidence/macos/node-foreground.md",
+        "docs/v1/evidence/macos/node-project-run.md"
       ],
       "platformRuns": {
         "macos": {
@@ -824,7 +842,10 @@
         "src/fork/module/Redis/RedisCommander.ts",
         "src/render/components/Redis/RedisCommanderPanel.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/redis/src/commander/mod.rs",
+        "src/modules/Redis/Commander.tsx"
+      ],
       "acceptance": "docs/v1/modules/redis-commander.md",
       "depends": [
         "verified Node runtime",
@@ -833,14 +854,23 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
         "pre": "docs/v1/reviews/redis-commander-pre.md"
       },
-      "evidence": []
+      "evidence": [
+        "docs/v1/evidence/macos/redis-commander.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked -p flyenv-application --test redis_commander -- --ignored --test-threads=1",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/redis-commander.md"
+        }
+      }
     }
   ]
 }

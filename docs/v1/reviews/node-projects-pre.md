@@ -1,6 +1,6 @@
 # Node 项目登记独立前审
 
-Reviewer visual。**准入未运行项目的登记、编辑、检索、删除和实盘重开子段。** 已对照[首段范围](../modules/node-projects.md)以及 c39c72d 的 Nodejs/Index、Nodejs/projects/index、LanguageProjects/{index,ProjectEdit,Project,ProjectItem,ports,setup,ASide} 和独立 LanguageProject runner。项目是原版第一个页签，安装运行时为另一个入口。原版登记还可能写入项目文件、初始化 shell 和停止/重启进程；私有元数据阶段须在界面或能力清单上区分这些效果。
+Reviewer visual。行为编号 `node.project-registration`。**准入未运行项目的登记、编辑、检索、删除和实盘重开子段。** 已对照[首段范围](../modules/node-projects.md)以及 c39c72d 的 Nodejs/Index、Nodejs/projects/index、LanguageProjects/{index,ProjectEdit,Project,ProjectItem,ports,setup,ASide} 和独立 LanguageProject runner。项目是原版第一个页签，安装运行时为另一个入口。原版登记还可能写入项目文件、初始化 shell 和停止/重启进程；私有元数据阶段须在界面或能力清单上区分这些效果。
 
 | 入口 | 固定原版与后审条件 |
 | --- | --- |

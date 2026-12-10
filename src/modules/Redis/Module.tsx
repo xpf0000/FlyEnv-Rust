@@ -1,3 +1,4 @@
+import { CommanderButton, RedisCommander } from "./Commander"
 import { RedisFiles } from "./Files"
 import type { Operations } from "./Wire"
 import { redisNavigation } from "./Navigation"
@@ -45,6 +46,10 @@ export function createRedisModule(sessions: TerminalSessions, mode: "product" | 
 
 function createRuntime(sessions: TerminalSessions, current: () => boolean, mode: "product" | "validation") {
   const redis = new ModuleClient<Installation, Operations>("redis")
+  const commander = new RedisCommander({
+    open: () => redis.specific("commanderOpen", {}),
+    status: () => redis.specific("commanderStatus", {}),
+  }, current)
   const selection = new RedisSelection({
     read: () => request<RedisPreferences>("redisPreferences.get"),
     save: (profile) => request<RedisPreferences>("redisPreferences.save", profile),
@@ -138,7 +143,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
     {
       id: "service",
       title: () => t("service"),
-      page: () => <ServiceManager provider={provider} onVersions={catalogs.options.length ? () => navigation.choose("versions") : undefined} />,
+      page: () => <ServiceManager provider={provider} tools={() => <If when={mode === "product" && service.running()}><CommanderButton commander={commander} /></If>} onVersions={catalogs.options.length ? () => navigation.choose("versions") : undefined} />,
     },
     ...(catalogs.options.length ? [{id:"versions",title:()=>t("versions"),page:()=> <VersionManager provider={versions} />}] : []),
     {
@@ -186,11 +191,12 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
       toggle: service.toggleService,
     },
     initialize: async () => (await Promise.all([scan(false), service.refreshStatus()])).every(Boolean),
-    monitor: service.serviceInUse,
-    inUse: () => service.serviceInUse() || !!files?.busy() || sessions.owns("redis"),
-    tick: () => void service.refreshStatus(),
+    monitor: () => service.serviceInUse() || commander.opening(),
+    inUse: () => service.serviceInUse() || commander.opening() || !!files?.busy() || sessions.owns("redis"),
+    tick: () => { void service.refreshStatus(); void commander.tick() },
     refreshInstalled: () => void service.refreshAfterChange(),
     dispose: () => {
+      commander.dispose()
       catalogs.dispose()
       service.invalidate()
     },
