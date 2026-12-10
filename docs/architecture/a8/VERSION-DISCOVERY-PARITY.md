@@ -4,17 +4,17 @@
 
 |行为 ID|原版 SHA/路径/符号|调用链与效果|平台/模块|历史/测试|A7 当时表现|策略|新版位置|回归证据|行为状态|验证状态|
 |---|---|---|---|---|---|---|---|---|---|---|
-|D01|C util/Version.versionLocalFetch|custom → root/bin/sbin + 一层子目录|NG/RD|c1a4f9a7|NG 支持，RD 仅直接路径|ADAPT 公共候选枚举|nginx/scan.rs、redis/lib.rs|待 A8.1|MISSING|NOT_RUN|
-|D02|C versionLocalFetch、Dir.getSubDirAsync|AppDir 两层、系统目录一层、真实目录链接|Unix，管理目录跨平台|5a045ef0|NG 有部分固定位置，RD 无管理目录|ADAPT 深度和循环检查|同上|待 A8.1|MISSING|NOT_RUN|
-|D03|C fetchBrewCellarDirs|brew/nanobrew → --cellar/--prefix/推导 + 备用根 → formula/version|macOS/Linux NG/RD|9f8dd196|NG 有部分动态根；RD 无|ADAPT 共用枚举|同上|待 A8.1|MISSING|NOT_RUN|
-|D04|C versionLocalFetch、portinfo|/opt/local 属安装发现；port 在线标记按软件核验|macOS NG/RD|原版 portSearch|NG 有常规根，RD 缺失|ADAPT|同上|待 A8.1|MISSING|NOT_RUN|
-|D05|C versionLocalFetch、Fn.fetchPathByBin|which/where → 真实文件，首个 PATH 与安装根|跨平台 NG/RD|fa00b796|NG 有 canonical 与 PATH 判断，RD 将所有 PATH 行标为当前|ADAPT|同上|待 A8.1|MISSING|NOT_RUN|
-|D06|C util/Version.versionCheckBin、versionFilterSame|重复真实路径一次；坏链接/非文件排除|跨平台 NG/RD|232574ca|均 canonicalize + is_file|REUSE|两模块 scan|A7 实现|ALIGNED|NOT_RUN|
-|D07|C module/Nginx.allInstalledVersions|实际 -v，stderr/stdout，斜杠后数字|NG|817241a3|NG 严格检查 nginx/ 和退出成功|ADAPT 防误认|nginx/scan.rs|A7 真实 nginx workflow|ADAPTED|OS_VERIFIED macOS A7|
-|D08|C module/Redis.allInstalledVersions|实际 -v，解析数字|RD|817241a3|用 --version，需同时限定解析结果|ADAPT 模块解析|redis/lib.rs|待 A8.1|MISSING|NOT_RUN|
-|D09|C util/Version.versionSort|分段数字降序|NG/RD|versionFixed|RD 按发现顺序|ADAPT 公共比较器|两模块 scan|待 A8.1|MISSING|NOT_RUN|
+|D01|C util/Version.versionLocalFetch|custom → root/bin/sbin + 一层子目录|NG/RD|c1a4f9a7|NG 支持，RD 仅直接路径|ADAPT 公共候选枚举|platform/discovery.rs 与模块扫描|NG/RD 自定义嵌套，fixtures.log|ADAPTED|FIXTURE_VERIFIED macOS|
+|D02|C versionLocalFetch、Dir.getSubDirAsync|AppDir 两层、系统目录一层、真实目录链接|Unix，管理目录跨平台|5a045ef0|NG 有部分固定位置，RD 无管理目录|ADAPT 深度和循环检查|platform/discovery.rs 与模块扫描|FlyEnv 两层与目录链接，fixtures.log|ADAPTED|FIXTURE_VERIFIED macOS|
+|D03|C fetchBrewCellarDirs|brew/nanobrew → --cellar/--prefix/推导 + 备用根 → formula/version|macOS/Linux NG/RD|9f8dd196|NG 有部分动态根；RD 无|ADAPT 共用枚举|platform/discovery.rs 与模块扫描|真实 brew、备用 cellar fixture|ADAPTED|OS_VERIFIED macOS|
+|D04|C versionLocalFetch、portinfo|/opt/local 属安装发现；port 在线标记按软件核验|macOS NG/RD|原版 portSearch|NG 有常规根，RD 缺失|ADAPT|platform/discovery.rs 与模块扫描|MacPorts 固定目录，仅源码核对|ADAPTED|SOURCE_REVIEWED|
+|D05|C versionLocalFetch、Fn.fetchPathByBin|which/where → 真实文件，首个 PATH 与安装根|跨平台 NG/RD|fa00b796|NG 有 canonical 与 PATH 判断，RD 将所有 PATH 行标为当前|ADAPT|platform/discovery.rs 与模块扫描|PATH 首项删除后切换，fixtures.log|ADAPTED|FIXTURE_VERIFIED macOS|
+|D06|C util/Version.versionCheckBin、versionFilterSame|重复真实路径一次；坏链接/非文件排除|跨平台 NG/RD|232574ca|均 canonicalize + is_file|REUSE|platform/discovery.rs 与模块扫描|目录链接与坏链接 fixture|ADAPTED|FIXTURE_VERIFIED macOS|
+|D07|C module/Nginx.allInstalledVersions|实际 -v，stderr/stdout，斜杠后数字|NG|817241a3|NG 严格检查 nginx/ 和退出成功|ADAPT 防误认|platform/discovery.rs 与模块扫描|真实 nginx / OpenResty 输出 fixture|ADAPTED|OS_VERIFIED macOS|
+|D08|C module/Redis.allInstalledVersions|实际 -v，解析数字|RD|817241a3|用 --version，需同时限定解析结果|ADAPT 模块解析|platform/discovery.rs 与模块扫描|真实 redis -v、坏 v= fixture|ADAPTED|OS_VERIFIED macOS|
+|D09|C util/Version.versionSort|分段数字降序|NG/RD|versionFixed|RD 按发现顺序|ADAPT 公共比较器|platform/discovery.rs 与模块扫描|70.10.1 > 70.9.1 fixture|ADAPTED|FIXTURE_VERIFIED macOS|
 |D10|C render/core/Module/Module.applyInstalledVersions、resetCurrentVersion|保留原行、已选版本及运行态；失去选择时按条件选择有效项|NG/RD|a9c8714d|已存在 controller 和配置；退化验证待跑|ADAPT|core/Module|升级刷新原版 fixture|ADAPTED|NOT_RUN 新版|
-|D11|C render/components/ServiceManager/setup、EXT/store|备注/alias 与路径关联；刷新不修改用户配置|NG/RD|4f02b8aa|NG 只读旧 wrapper，RD alias 空|ADAPT|nginx/scan.rs、ServiceManager|待 A8.1|MISSING|NOT_RUN|
+|D11|C render/components/ServiceManager/setup、EXT/store|备注/alias 与路径关联；刷新不修改用户配置|NG/RD|4f02b8aa|NG 只读旧 wrapper，RD alias 空|ADAPT|platform/discovery.rs 与模块扫描|Redis wrapper 可见；备注 UI 在 A8.5 复测|ADAPTED|FIXTURE_VERIFIED macOS|
 |L01|C main/ServiceVersionManager.getCachedVersionsBatch|get-only 零 fork；已扫描空/未查可用 cache keys 判断|多模块|5e0463d9|TS controller 保存本页；Rust 公共 owner 缺|ADAPT 显式状态|application|待 A8.2|MISSING|NOT_RUN|
 |L02|C getVersions、getVersionsBatch|遗漏 flags 批查、命中直接返回|多模块|5e0463d9|只有 scan route|ADAPT|application|待 A8.2|MISSING|NOT_RUN|
 |L03|C module/Version.allInstalledVersions|批次内单模块失败隔离|多模块|5e0463d9|无公共批查|ADAPT 错误保留未知/旧列表|application|待 A8.2|MISSING|NOT_RUN|

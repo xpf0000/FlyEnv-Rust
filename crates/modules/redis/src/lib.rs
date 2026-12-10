@@ -9,11 +9,11 @@ use flyenv_module_api::{
     },
     service::{Installation, Phase, ServiceAction, ServiceStatus},
 };
+use flyenv_platform::discovery::{discover, version_components};
 use flyenv_platform::process::{OwnedProcess, StopSignal, version_output};
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
 use std::{
     collections::BTreeSet,
-    env,
     ffi::OsString,
     fs::{self, File},
     io::{Read, Write},
@@ -78,13 +78,23 @@ impl RedisModule {
         Ok(binary)
     }
 
+    fn valid_version(value: &str) -> bool {
+        version_components(value).is_some()
+    }
+
     fn version(bin: &Path) -> Result<String> {
-        let (ok, output) = version_output(bin, "--version")?;
+        let (ok, output) = version_output(bin, "-v")?;
+        let banner = output.trim_start().strip_prefix("Redis server ");
         if ok
-            && output.trim_start().starts_with("Redis server ")
-            && let Some(version) = output
-                .split_whitespace()
-                .find_map(|field| field.strip_prefix("v="))
+            && let Some(version) = banner
+                .and_then(|banner| {
+                    banner
+                        .split_whitespace()
+                        .find_map(|field| field.strip_prefix("v="))
+                        .or_else(|| banner.strip_prefix("version ")?.split_whitespace().next())
+                })
+                .and_then(|s| s.split('-').next())
+                .filter(|v| Self::valid_version(v))
         {
             return Ok(version.into());
         }
@@ -194,43 +204,28 @@ fn ping(address: SocketAddr) -> bool {
 impl InstallationProvider for RedisModule {
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
         let permit = self.scans.start()?;
-        let path: Vec<_> = env::var_os("PATH")
-            .map(|p| env::split_paths(&p).collect())
-            .unwrap_or_default();
-        let mut bins = BTreeSet::new();
         let mut items = Vec::new();
-        for (dir, from_path) in path
-            .iter()
-            .map(|d| (d, true))
-            .chain(directories.iter().map(|d| (d, false)))
-        {
+        for candidate in discover("redis-server", "redis", None, directories, &permit)? {
             permit.check()?;
-            let candidate = dir.join(if cfg!(windows) {
-                "redis-server.exe"
-            } else {
-                "redis-server"
+            let Ok(version) =
+                flyenv_platform::scan::cached_version(&candidate.bin, "redis/-v", Self::version)
+            else {
+                continue;
+            };
+            items.push(Installation {
+                bin: candidate.bin,
+                install_dir: candidate.install_dir,
+                source: candidate.source.into(),
+                aliases: candidate.aliases,
+                in_path: candidate.in_path,
+                version,
+                paths: Default::default(),
             });
-            if let Ok(binary) = candidate.canonicalize()
-                && binary.is_file()
-                && !bins.contains(&binary)
-                && let Ok(version) =
-                    flyenv_platform::scan::cached_version(&binary, "redis/--version", Self::version)
-            {
-                items.push(Installation {
-                    bin: binary.clone(),
-                    version,
-                    source: if from_path { "PATH" } else { "Custom" }.into(),
-                    in_path: from_path,
-                    aliases: vec![],
-                    install_dir: binary.parent().unwrap_or(dir).into(),
-                    paths: Default::default(),
-                });
-                bins.insert(binary);
-            }
         }
+        items.sort_by_key(|v| std::cmp::Reverse(version_components(&v.version)));
         let mut latest = lock(&self.bins)?;
         permit.check()?;
-        *latest = bins;
+        *latest = items.iter().map(|v| v.bin.clone()).collect();
         Ok(items)
     }
 }

@@ -1,0 +1,10 @@
+macOS arm64, workspace branch gate/a8-version-parity
+cargo fmt --all -- --check: 0
+cargo clippy --locked -p flyenv-nginx -p flyenv-redis -p flyenv-platform --all-targets -- -D warnings: 0
+python3 scripts/check-architecture.py: 0
+    Checking flyenv-platform v0.1.0 (./crates/platform)
+    Checking flyenv-core v0.1.0 (./crates/core)
+    Checking flyenv-redis v0.1.0 (./crates/modules/redis)
+    Checking flyenv-nginx v0.1.0 (./crates/modules/nginx)
+    Finished `dev` profile [unoptimized] target(s) in 1.12s
+Cargo and frontend production boundaries passed.

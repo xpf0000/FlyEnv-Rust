@@ -1,0 +1,7 @@
+macOS arm64; isolated AppContext data root, installed software visible
+FLYENV_ARCH_REDIS=1 cargo run --locked -p flyenv-application --example report_scan (disposable source tree)
+exit 0
+nginx.scan [private path omitted] "1.28.0" "FlyEnv" PATH=false
+nginx.scan /opt/homebrew/Cellar/nginx/1.27.5/bin/nginx "1.27.5" "Homebrew" PATH=true
+nginx.scan [private path omitted] "1.27.4" "FlyEnv" PATH=false
+redis.scan /opt/homebrew/Cellar/redis/8.6.0/bin/redis-server "8.6.0" "Homebrew" PATH=true
