@@ -96,7 +96,16 @@ pub(crate) fn get(root: &Path) -> Result<Vec<VisibilityItem>> {
     Ok(Preferences::read(root)?.items())
 }
 
-fn exclusive(root: &Path) -> Result<fs::File> {
+struct VisibilityLock(fs::File);
+
+impl Drop for VisibilityLock {
+    fn drop(&mut self) {
+        // A concurrently forked child can briefly retain the open file description.
+        let _ = self.0.unlock();
+    }
+}
+
+fn exclusive(root: &Path) -> Result<VisibilityLock> {
     fs::create_dir_all(root)?;
     let path = root.join("module-visibility.lock");
     if path.is_symlink() {
@@ -111,7 +120,7 @@ fn exclusive(root: &Path) -> Result<fs::File> {
         fs::TryLockError::WouldBlock => Error::new("busy", "Module preferences are locked"),
         fs::TryLockError::Error(error) => Error::from(error),
     })?;
-    Ok(guard)
+    Ok(VisibilityLock(guard))
 }
 
 fn persist(root: &Path, prefs: Preferences) -> Result<Preferences> {
@@ -223,7 +232,7 @@ mod tests {
             .unwrap();
         held.lock().unwrap();
         assert!(matches!(update(root, patch(&["three"], true)),Err(e) if e.code=="busy"));
-        drop(held);
+        held.unlock().unwrap();
         update(root, patch(&["three"], true)).unwrap();
         fs::write(root.join(FILE), b"incomplete").unwrap();
         assert!(update(root, patch(&["two"], true)).is_err());

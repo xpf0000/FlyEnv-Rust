@@ -53,7 +53,7 @@ fn fresh_interrupted_and_two_windows_keep_the_first_committed_choice() {
         call(&second, "settings.moduleStartup", Value::Null)["onboardingVersion"],
         0
     );
-    drop(lock);
+    lock.unlock().unwrap();
     let saved = call(&first, "settings.completeOnboarding", choice);
     assert_eq!(saved["committed"], true);
     let late = call(
