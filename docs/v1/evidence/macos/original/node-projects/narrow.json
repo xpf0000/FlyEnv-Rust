@@ -1,0 +1,49 @@
+[
+  {
+    "additionalProjectPorts": [],
+    "binBin": "",
+    "binPath": "",
+    "binVersion": "",
+    "commandType": "command",
+    "comment": "third entry",
+    "configPath": [],
+    "envFile": "",
+    "envVar": "",
+    "envVarType": "none",
+    "id": "4c0f09bbaebbf180ec5fa72e9b570daa",
+    "isService": false,
+    "isSudo": false,
+    "logPath": [],
+    "path": "/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/flyenv-node-projects-sd3q_wmw/test project 2",
+    "pidPath": "",
+    "projectPort": 3000,
+    "runCommand": "",
+    "runFile": "",
+    "runInTerminal": false
+  },
+  {
+    "additionalProjectPorts": [
+      3100,
+      3200
+    ],
+    "binBin": "/opt/local/bin/node",
+    "binPath": "/opt/local",
+    "binVersion": "22.14.0",
+    "commandType": "command",
+    "comment": "accepted edit",
+    "configPath": [],
+    "envFile": "",
+    "envVar": "",
+    "envVarType": "none",
+    "id": "c83002ad0a432271948c0740008cd6d4",
+    "isService": true,
+    "isSudo": false,
+    "logPath": [],
+    "path": "/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/flyenv-node-projects-sd3q_wmw/test project 0",
+    "pidPath": "",
+    "projectPort": 3001,
+    "runCommand": "node server.js",
+    "runFile": "",
+    "runInTerminal": false
+  }
+]

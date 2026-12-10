@@ -77,8 +77,8 @@ app
       throw Error("UI timed out " + test + " " + (await js("document.body.innerText.slice(0,200)")))
     }
     const view = process.env.FLYENV_CAPTURE_VIEWS
-    if (view === "settings" || view === "redis") {
-      const capture = view === "settings" ? require("./settings-captures.cjs") : require("./redis-captures.cjs")
+    if (["settings", "redis", "node-projects"].includes(view)) {
+      const capture = require("./" + view + "-captures.cjs")
       await capture({ root, w, until, js, wait })
       watcher.close()
       w.destroy()

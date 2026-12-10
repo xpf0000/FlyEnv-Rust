@@ -3,6 +3,22 @@ import vue from "@vitejs/plugin-vue"
 import jsx from "@vitejs/plugin-vue-jsx"
 import { resolve } from "node:path"
 const settings = process.env.FLYENV_CAPTURE_VIEWS === "settings"
+const projects = process.env.FLYENV_CAPTURE_VIEWS === "node-projects"
+const projectViews = {
+  name: "project-fixture-boundaries",
+  enforce: "pre",
+  resolveId(id, importer) {
+    const page = importer?.split("?")[0]
+    if (page?.endsWith("/LanguageProjects/index.vue")) {
+      if (id === "./setup") return resolve("project-adapters.mjs")
+      if (id === "./config.vue" || id === "./sort.vue") return "\0unused-project-page"
+    }
+    if (page?.endsWith("/Nodejs/projects/index.vue") && id === "./package.vue") return "\0unused-project-page"
+  },
+  load(id) {
+    if (id === "\0unused-project-page") return "export default {}"
+  },
+}
 const unusedSetupViews = {
   name: "exclude-unmounted-settings-pages",
   enforce: "pre",
@@ -17,9 +33,13 @@ const unusedSetupViews = {
 await build({
   configFile: false,
   base: "./",
-  plugins: [settings && unusedSetupViews, vue(), jsx()],
+  plugins: [projects && projectViews, settings && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
+      ...(projects ? [{
+        find: /^(?:@\/(?:util\/(?:NodeFn|Element|AsyncComponent|Project)|components\/(?:Setup\/store|LanguageProjects\/ProjectItem)|router|store\/(?:app|brew))|@lang\/index)$/,
+        replacement: resolve("project-adapters.mjs"),
+      }] : []),
       ...(settings ? [{
         find: /^(?:@\/(?:util\/(?:NodeFn|Element|AsyncComponent|Index)|core\/(?:Module|ModuleCustomer|App|Base)|components\/Setup\/store|router|store\/app)|@lang\/index)$/,
         replacement: resolve("settings-adapters.mjs"),
