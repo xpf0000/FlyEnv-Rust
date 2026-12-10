@@ -185,6 +185,11 @@ pub(super) fn install(
             "Private install did not produce Redis Commander",
         )
     })?;
+    publish(root, stage, &manifest)?;
+    Ok(root.join(ENTRY))
+}
+
+fn publish(root: &Path, stage: tempfile::TempDir, manifest: &[u8]) -> Result<()> {
     let target = root.join("node_modules");
     let previous = stage.path().join("previous");
     if target.is_symlink() {
@@ -197,19 +202,51 @@ pub(super) fn install(
     if replaced {
         fs::rename(&target, &previous)?;
     }
-    if let Err(err) = fs::rename(stage.path().join("node_modules"), &target) {
-        if replaced {
-            fs::rename(&previous, &target)?;
+    let incoming = stage.path().join("node_modules");
+    if let Err(error) = fs::rename(&incoming, &target) {
+        if replaced && fs::rename(&previous, &target).is_err() {
+            return Err(Error::new(
+                "commanderRecovery",
+                format!("Old dependencies retained in {}", stage.keep().display()),
+            ));
         }
-        return Err(err.into());
+        return Err(error.into());
     }
-    store(&root.join("package.json"), &manifest)?;
-    Ok(root.join(ENTRY))
+    if let Err(error) = store(&root.join("package.json"), manifest) {
+        if fs::rename(&target, &incoming).is_err()
+            || (replaced && fs::rename(&previous, &target).is_err())
+        {
+            return Err(Error::new(
+                "commanderRecovery",
+                format!("Staged dependencies retained in {}", stage.keep().display()),
+            ));
+        }
+        return Err(error);
+    }
+    Ok(())
 }
 
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    #[test]
+    fn failed_manifest_publication_restores_old_tree_and_preserves_foreign_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        let modules = root.join("node_modules");
+        fs::create_dir(&modules).unwrap();
+        fs::write(modules.join("prior"), "keep").unwrap();
+        let foreign = tempfile::NamedTempFile::new().unwrap();
+        fs::write(foreign.path(), b"original manifest").unwrap();
+        std::os::unix::fs::symlink(foreign.path(), root.join("package.json")).unwrap();
+        let stage = tempfile::tempdir_in(&root).unwrap();
+        fs::create_dir(stage.path().join("node_modules")).unwrap();
+        fs::write(stage.path().join("node_modules/new"), "new").unwrap();
+        assert!(publish(&root, stage, b"new manifest").is_err());
+        assert_eq!(fs::read(modules.join("prior")).unwrap(), b"keep");
+        assert!(!modules.join("new").exists());
+        assert_eq!(fs::read(foreign.path()).unwrap(), b"original manifest");
+    }
     #[test]
     fn corrupt_metadata_can_be_reinstalled_and_foreign_links_cannot_be_promoted() {
         let tmp = tempfile::tempdir().unwrap();

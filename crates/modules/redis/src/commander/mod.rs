@@ -194,7 +194,7 @@ impl Commander {
         if let Some(session) = live.as_mut() {
             if Arc::ptr_eq(&session.redis, &connection)
                 && secrets::Credentials::read(&owner.path)?.as_ref() == Some(&session.credentials)
-                && session.node == node.bin
+                && session.node.bin == node.bin
                 && session.process.try_wait()?.is_none()
                 && let Some(pid) = session.pid
                 && session.owns_pid(pid)
@@ -227,10 +227,10 @@ impl Commander {
         (node.confirm)()?;
         self.phase(Phase::Starting)?;
         let mut live = lock(&self.live)?;
-        let session = live.insert(runtime::launch(owner, &node.bin, &entry, &connection)?);
+        let session = live.insert(runtime::launch(owner, node, &entry, &connection)?);
         if let Err(err) = session
             .ready(&owner.path, check)
-            .and_then(|_| (node.confirm)())
+            .and_then(|_| (session.node.confirm)())
         {
             session.stop()?;
             runtime::retire_markers(&owner.path, session.pid)?;
@@ -240,6 +240,7 @@ impl Commander {
         self.opened(session)
     }
     fn opened(&self, session: &runtime::Session) -> Result<Opened> {
+        (session.node.confirm)()?;
         let url = session.credentials.url(session.http_port)?;
         *lock(&self.state)? = Status {
             phase: Phase::Running,

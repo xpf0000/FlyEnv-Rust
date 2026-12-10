@@ -4,7 +4,7 @@ use flyenv_shared::{Error, Result, managed::ManagedDirectory};
 use std::{
     fs::{self, File},
     net::{Ipv4Addr, TcpListener},
-    path::{Path, PathBuf},
+    path::Path,
     process::Command,
     thread,
     time::{Duration, Instant},
@@ -15,7 +15,7 @@ const PORT: &str = "redis-commander.port";
 
 pub(super) struct Session {
     pub process: OwnedProcess,
-    pub node: PathBuf,
+    pub node: super::NodeBinding,
     pub redis: std::sync::Arc<Connection>,
     pub http_port: u16,
     pub pid: Option<u32>,
@@ -79,7 +79,7 @@ pub(super) fn retire_markers(root: &Path, owned: Option<u32>) -> Result<()> {
 #[cfg(unix)]
 pub(super) fn launch(
     owner: &ManagedDirectory,
-    node: &Path,
+    node: super::NodeBinding,
     entry: &Path,
     target: &std::sync::Arc<Connection>,
 ) -> Result<Session> {
@@ -122,7 +122,7 @@ pub(super) fn launch(
     let filter = private.path().join("bootstrap.cjs");
     package::store(&filter, include_bytes!("bootstrap.cjs"))?;
     let pkg = root.join("node_modules/redis-commander");
-    let mut cmd = Command::new(node);
+    let mut cmd = Command::new(&node.bin);
     let directories = std::env::join_paths([pkg.join("config").as_path(), private.path()])
         .map_err(|_| Error::new("path", "Invalid Redis Commander config directory"))?;
     cmd.env_clear()
@@ -140,7 +140,7 @@ pub(super) fn launch(
         OwnedProcess::start_group(cmd, stdout, stderr, &private.path().join("child.pid"))?;
     Ok(Session {
         process,
-        node: node.into(),
+        node,
         redis: target.clone(),
         http_port: port,
         pid: None,
@@ -152,7 +152,7 @@ pub(super) fn launch(
 #[cfg(not(unix))]
 pub(super) fn launch(
     _: &ManagedDirectory,
-    _: &Path,
+    _: super::NodeBinding,
     _: &Path,
     _: &std::sync::Arc<Connection>,
 ) -> Result<Session> {
