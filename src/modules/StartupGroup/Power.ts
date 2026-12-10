@@ -23,7 +23,7 @@ export function createGroupPower(
       : legacy().some((m) => m.service!.running())
   }
   const disabled = () => {
-    if (acting() || model.busy() || model.loading()) return true
+    if (acting() || (registry().isVisible("startup-group") && (model.busy() || model.loading()))) return true
     const group = named()
     return group
       ? group.items.some((item) => model.state(item) === "executing")
@@ -32,7 +32,7 @@ export function createGroupPower(
   return {
     running,
     disabled,
-    warm: () => model.load(true),
+    warm: () => registry().isVisible("startup-group") ? model.load(true) : Promise.resolve(true),
     label: () => {
       const group = named()
       return group ? t("groupDefaultControl", { name: group.name }) : t("groupVisibleControl")
@@ -42,7 +42,7 @@ export function createGroupPower(
       acting.set(true)
       try {
         // Reopen the routing decision after the asynchronous store read.
-        if (!(await model.load(true))) throw new Error(model.error() || t("operationFailed"))
+        if (registry().isVisible("startup-group") && !(await model.load(true))) throw new Error(model.error() || t("operationFailed"))
         const group = named()
         if (group) {
           const ok = await model.run(group.id, running() ? "stop" : "start", undefined, interactive)
