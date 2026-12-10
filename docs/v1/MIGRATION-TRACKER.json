@@ -29,6 +29,64 @@
         "pre": "docs/v1/reviews/conf-common-pre.md"
       },
       "evidence": []
+    },
+    {
+      "id": "log.file-actions",
+      "owner": "Module Log provider / LogView",
+      "source": [
+        "src/render/components/Log/index.vue",
+        "src/render/components/Log/setup.ts",
+        "src/render/components/Log/tool.vue",
+        "src/render/components/Nginx/Logs.vue"
+      ],
+      "implementation": [
+        "src/components/Log/index.tsx",
+        "src/modules/Nginx/Files.tsx"
+      ],
+      "acceptance": "docs/v1/modules/log-reader.md",
+      "depends": [
+        "module provider",
+        "native controls"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/log-pre.md"
+      },
+      "evidence": []
+    },
+    {
+      "id": "version.static-table",
+      "owner": "Module static provider / VersionManager",
+      "source": [
+        "src/render/components/VersionManager/static/index.vue",
+        "src/render/components/VersionManager/static/setup.ts"
+      ],
+      "implementation": [
+        "src/components/VersionManager/Index.tsx",
+        "src/modules/Nginx/VersionProvider.ts"
+      ],
+      "acceptance": "docs/v1/modules/static-table.md",
+      "depends": [
+        "module provider",
+        "native controls"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/version-static-pre.md"
+      },
+      "evidence": []
     }
   ]
 }
