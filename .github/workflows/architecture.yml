@@ -3,6 +3,19 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  migration-records:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: xpf0000/FlyEnv
+          ref: c39c72dfa6bbfcd61c65fae29231b99460e8bc7c
+          path: .original
+          persist-credentials: false
+      - run: python3 scripts/check-migration.py --original .original
   native-contracts:
     runs-on: macos-15
     timeout-minutes: 75

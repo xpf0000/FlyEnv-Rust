@@ -26,3 +26,7 @@
 ## 协议与自动验证
 
 变更跨桥类型时同步对应 contract JSON，运行 `python3 scripts/check-wire.py --write --self-test`。注册变更运行 `python3 scripts/check-architecture.py --runtime` 与 `--self-test`。标准业务接口、可信模块专属操作和旧客户端请求都要覆盖。
+
+## 独立迁移完整性审查
+
+公共行为与模块工作包使用[迁移 Skill](.agents/skills/flyenv-migration/SKILL.md)的前置与后置审查流程。实现前由独立 reviewer 在未知主清单时从固定原版提交提取行为，再核实双方差异的处置。实现后根据真实 diff、测试、系统结果和同状态截图复核。开发提交前从仓库根运行 `python3 scripts/check-migration.py`，并将未验平台、未解决问题与下次可复现动作更新在 [V1 状态](docs/v1/STATUS.md)。

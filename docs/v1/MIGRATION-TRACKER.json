@@ -1,0 +1,34 @@
+{
+  "baseline": "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c",
+  "behaviors": [
+    {
+      "id": "conf.nginx.common-fields",
+      "owner": "Nginx CommonFields / DocumentController",
+      "source": [
+        "src/render/components/Nginx/Config.vue",
+        "src/render/components/Conf/commonItem.vue",
+        "src/render/components/Conf/common.vue"
+      ],
+      "implementation": [
+        "src/modules/Nginx/CommonFields.tsx",
+        "src/core/Module/DocumentController.ts"
+      ],
+      "acceptance": "docs/v1/modules/conf-common.md",
+      "depends": [
+        "shared configuration draft",
+        "native input and select"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/conf-common-pre.md"
+      },
+      "evidence": []
+    }
+  ]
+}
