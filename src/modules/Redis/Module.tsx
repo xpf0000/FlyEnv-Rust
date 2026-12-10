@@ -121,9 +121,6 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     tick: () => void service.refreshStatus(),
     refreshInstalled: () => void service.scan(),
     dirty: document.dirty,
-    stopForExit: async () =>
-      !service.serviceBusy() &&
-      (!service.running() ||
-        (await service.serviceAction("stop", service.service()?.bin ?? service.selected()))),
+
   }
 }

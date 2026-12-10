@@ -11,7 +11,6 @@ import {
   refreshAfterChange,
   selected,
   service,
-  serviceAction,
   serviceBusy,
   toggleService,
 } from "./Store"
@@ -113,12 +112,6 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
       versions.static.dispose()
     },
     dirty,
-    stopForExit: async () => {
-      if (serviceBusy()) {
-        notify("busy")
-        return false
-      }
-      return !running() || (await serviceAction("stop", service()?.bin ?? selected()))
-    },
+
   }
 }

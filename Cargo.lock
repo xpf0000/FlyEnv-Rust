@@ -570,6 +570,10 @@ dependencies = [
 [[package]]
 name = "flyenv-platform"
 version = "0.1.0"
+dependencies = [
+ "libc",
+ "tempfile",
+]
 
 [[package]]
 name = "flyenv-redis"

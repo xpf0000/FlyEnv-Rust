@@ -97,6 +97,7 @@ impl TerminalRuntime {
         req: Open,
         lookup_formula: impl Fn(&str) -> Option<&'static str>,
     ) -> Result<String> {
+        flyenv_platform::command::check_active()?;
         if let Some(module) = &req.module
             && (module.is_empty()
                 || module.len() > 64

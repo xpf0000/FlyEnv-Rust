@@ -74,6 +74,7 @@ impl Transfer {
         destination: &Path,
         work: impl FnOnce(&InstallContext) -> Result<()> + Send + 'static,
     ) -> Result<Progress> {
+        flyenv_platform::command::check_active()?;
         let mut task = lock(&self.0)?;
         if task.cancel.is_some() {
             return Err(Error::new("busy", "A download is active"));

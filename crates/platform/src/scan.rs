@@ -80,6 +80,7 @@ impl ScanControl {
     }
 
     fn check(&self, revision: u64) -> io::Result<()> {
+        crate::command::check_active()?;
         if self.0.load(Ordering::Acquire) == revision {
             Ok(())
         } else {

@@ -1,5 +1,6 @@
 //! A child owned by this process. On Unix the inherited pipe also closes
 //! after abrupt host death, so the supervisor can signal its own child.
+use crate::command::{check_active, command_output};
 use std::{
     ffi::OsString,
     fs::File,
@@ -40,6 +41,7 @@ impl OwnedProcess {
         stderr: File,
         stop: StopSignal,
     ) -> io::Result<Self> {
+        check_active()?;
         #[cfg(unix)]
         let mut command = {
             let mut command = Command::new("/bin/sh");
@@ -90,7 +92,10 @@ impl OwnedProcess {
 
 /// Run a module-selected version probe with separate argv and retain both streams.
 pub fn version_output(executable: &Path, arg: &str) -> io::Result<(bool, String)> {
-    let output = Command::new(executable).arg(arg).output()?;
+    let output = command_output(
+        Command::new(executable).arg(arg),
+        std::time::Duration::from_secs(5),
+    )?;
     let text = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stderr),
@@ -130,3 +135,7 @@ mod tests {
         assert!(still_running);
     }
 }
+
+#[cfg(test)]
+#[path = "command_tests.rs"]
+mod command_tests;

@@ -1,0 +1,23 @@
+   Compiling flyenv-module-api v0.1.0 (<repo>/crates/module-api)
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+    Finished `test` profile [unoptimized] target(s) in 0.84s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-core/f7906ce2c7eeb027/out/flyenv_core-f7906ce2c7eeb027)
+
+running 9 tests
+test download::http::tests::publisher_digest_requires_sha256_with_exact_hex_length ... ok
+test package_manager::homebrew::tests::mutation_requires_explicit_confirmation ... ok
+test package_manager::homebrew::tests::only_single_formula_arguments_are_accepted ... ok
+test files::tests::different_file_or_kind_resets_cursor_and_does_not_modify_either_file ... ok
+test download::task::tests::unknown_length_uses_actual_bytes_without_percentage ... ok
+test files::tests::independent_roots_preserve_utf16be_bom_and_reload_conflicts ... ok
+test download::task::tests::cancellation_interrupts_waiting_work_and_releases_staging_for_retry ... ok
+test download::task::tests::rejects_http_error_corruption_interrupted_body_and_size_limit ... ok
+test package_manager::homebrew::tests::live_mutation_blocks_other_changes_until_process_exit ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+   Doc-tests flyenv_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

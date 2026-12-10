@@ -1,0 +1,14 @@
+   Compiling flyenv-platform v0.1.0 (<repo>/crates/platform)
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+   Compiling flyenv-nginx v0.1.0 (<repo>/crates/modules/nginx)
+   Compiling flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 2.06s
+     Running tests/runtime.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/0ea46f80ac44cdc1/out/runtime-0ea46f80ac44cdc1)
+
+running 3 tests
+test concurrent_clients_share_one_instance_and_shutdown_can_be_retried ... ok
+test module_open_failure_is_local_and_a_failed_factory_can_retry ... ok
+test shutdown_interrupts_a_live_version_probe_and_reaps_its_descendant ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s

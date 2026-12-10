@@ -58,10 +58,10 @@ impl NginxModule {
                 self.checked_log(&log)?;
             }
         }
-        let out = Command::new(bin)
-            .args(self.arguments())
-            .arg("-t")
-            .output()?;
+        let out = flyenv_platform::command::command_output(
+            Command::new(bin).args(self.arguments()).arg("-t"),
+            std::time::Duration::from_secs(8),
+        )?;
         let text = format!(
             "{}{}",
             String::from_utf8_lossy(&out.stderr),
@@ -193,10 +193,12 @@ impl NginxModule {
     }
     pub(crate) fn stop(&self) -> Result<ServiceStatus> {
         lock(&self.service)?.request_stop(|bin| {
-            let out = Command::new(bin)
-                .args(self.arguments())
-                .args(["-s", "quit"])
-                .output()?;
+            let out = flyenv_platform::command::command_output(
+                Command::new(bin)
+                    .args(self.arguments())
+                    .args(["-s", "quit"]),
+                std::time::Duration::from_secs(8),
+            )?;
             if out.status.success() {
                 Ok(())
             } else {

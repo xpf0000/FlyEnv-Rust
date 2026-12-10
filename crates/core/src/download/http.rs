@@ -14,6 +14,22 @@ pub fn runtime() -> Result<tokio::runtime::Runtime> {
         .build()
         .map_err(Into::into)
 }
+/// Drop the owned HTTP request and its private client when application admission is revoked.
+pub fn request_io<T>(operation: impl std::future::Future<Output = Result<T>>) -> Result<T> {
+    let runtime = runtime()?;
+    if flyenv_platform::command::Cancellation::current().is_none() {
+        return runtime.block_on(operation);
+    }
+    runtime.block_on(async {
+        let cancelled = async {
+            loop {
+                flyenv_platform::command::check_active()?;
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        tokio::select! { result = operation => result, result = cancelled => result }
+    })
+}
 pub fn network(error: reqwest::Error) -> Error {
     Error::new("network", error)
 }

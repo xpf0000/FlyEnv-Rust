@@ -95,3 +95,62 @@ fn module_open_failure_is_local_and_a_failed_factory_can_retry() {
     let manifest = app.request("application.modules", "{}").unwrap();
     assert!(manifest.contains("nginx") && manifest.contains("service"));
 }
+
+#[cfg(unix)]
+#[test]
+fn shutdown_interrupts_a_live_version_probe_and_reaps_its_descendant() {
+    use std::{
+        fs,
+        os::unix::fs::PermissionsExt,
+        process::Command,
+        thread,
+        time::{Duration, Instant},
+    };
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("candidates");
+    fs::create_dir(&directory).unwrap();
+    let binary = directory.join("nginx");
+    fs::write(
+        &binary,
+        "#!/bin/sh\ncd \"$(dirname \"$0\")\" || exit 1\nsleep 20 &\necho $! > child\nwait\n",
+    )
+    .unwrap();
+    fs::set_permissions(&binary, fs::Permissions::from_mode(0o700)).unwrap();
+    let app = Arc::new(AppContext::open(root.path().join("app")).unwrap());
+    let client = app.clone();
+    let args = serde_json::json!({"dirs":[directory]}).to_string();
+    let scan = thread::spawn(move || client.request("nginx.scan", &args));
+    let pidfile = directory.join("child");
+    let until = Instant::now() + Duration::from_secs(8);
+    let pid = loop {
+        if let Ok(text) = fs::read_to_string(&pidfile)
+            && let Ok(pid) = text.trim().parse::<u32>()
+        {
+            break pid;
+        }
+        assert!(Instant::now() < until, "probe did not start");
+        thread::sleep(Duration::from_millis(15));
+    };
+    let start = Instant::now();
+    app.shutdown().unwrap();
+    assert!(
+        start.elapsed() < Duration::from_secs(4),
+        "shutdown waited for the five-second probe timeout"
+    );
+    assert!(
+        scan.join().unwrap().is_err(),
+        "a revoked scan must not publish a partial success"
+    );
+    let until = Instant::now() + Duration::from_secs(2);
+    loop {
+        let status = Command::new("ps")
+            .args(["-o", "stat=", "-p", &pid.to_string()])
+            .output()
+            .unwrap();
+        if status.stdout.is_empty() {
+            break;
+        }
+        assert!(Instant::now() < until, "probe descendant survived shutdown");
+        thread::sleep(Duration::from_millis(15));
+    }
+}

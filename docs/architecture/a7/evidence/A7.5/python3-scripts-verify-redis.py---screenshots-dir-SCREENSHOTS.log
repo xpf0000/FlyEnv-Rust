@@ -1,0 +1,45 @@
+Redis = /opt/homebrew/Cellar/redis/8.6.0/bin/redis-server
+Nginx = /opt/homebrew/Cellar/nginx/1.27.5/bin/nginx
+Isolated root = /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/flyenv-redis-appkit-pfn0dta8
+✓ built the Rust crate flyenv-native (540ms)
+✓ built the development host for macOS (529ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ tests/architecture/redis/RedisWorkflowl9onzm9d.test.tsx › initialize isolated module configuration (2.5s)
+✓ 1 test: 1 passed, 0 failed (3.1s)
+✓ built the Rust crate flyenv-native (212ms)
+✓ built the development host for macOS (316ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ tests/architecture/redis/RedisWorkflowxt2i389d.test.tsx › activate Nginx before configuring its owned prefix (6.8s)
+✓ 1 test: 1 passed, 0 failed (7.1s)
+✓ built the Rust crate flyenv-native (234ms)
+✓ built the development host for macOS (334ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✗ tests/architecture/redis/RedisWorkflowtn6ih72a.test.tsx › edit Redis, run both isolated services, inspect Redis logs and reuse its shell (31.9s)
+    the condition never held in 30000 ms; on screen: ["Java", "NodeJS", "Perl", "PHP", "PHP-FPM", "Python", "RoadRunner", "Ruby", "Rust", "Swoole CLI", "Zig", "Database Server", "ClickHouse", "MariaDB", "MongoDB", "MySQL", "Neo4j", "PostgreSQL", "Qdrant", "Cache & Message Queue", "Memcached", "RabbitMQ", "Redis", "Service Governance", "Consul", "Etcd", "R-Nacos", "Temporal", "Temporal CLI", "Email Server", "Mailpit", "DNS Server", "DNS Server", "Numa", "FTP Server", "ftp-srv", "Pure-FTPd", "Search Engine", "Elasticsearch", "Meilisearch", "Typesense", "ZincSearch", "Object Storage", "MinIO", "RustFS", "Other", "Cron Jobs", "Git", "Tools", "Settings", "Service", "Configuration", "Server log", "Terminal", "Redis", "Version", "Path", "Env", "Alias", "Service", "Action", "No installed Redis version found.", "Stopped"]
+error 1 test: 0 passed, 1 failed (32.2s)
+Traceback (most recent call last):
+  File "<repo>/scripts/verify-redis.py", line 135, in <module>
+    suite("edit Redis, run both isolated services, inspect Redis logs and reuse its shell",lines,env)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/scripts/verify-redis.py", line 42, in suite
+    subprocess.run(["nsh", "test", *target_args, source.name], cwd=project, env=env, check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['nsh', 'test', '--target', 'macos', '<repo>/tests/architecture/redis/RedisWorkflowtn6ih72a.test.tsx']' returned non-zero exit status 1.

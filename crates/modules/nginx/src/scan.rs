@@ -184,7 +184,10 @@ impl NginxModule {
                 for name in ["brew", "nanobrew"] {
                     if let Ok(brew) = dir.join(name).canonicalize()
                         && checked.insert(brew.clone())
-                        && let Ok(out) = Command::new(brew).arg("--cellar").output()
+                        && let Ok(out) = flyenv_platform::command::command_output(
+                            Command::new(brew).arg("--cellar"),
+                            std::time::Duration::from_secs(8),
+                        )
                         && out.status.success()
                     {
                         cellar_dirs

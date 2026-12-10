@@ -2,7 +2,7 @@ import { signal } from "nsh"
 import type { ModuleDefinition } from "../AppModules"
 
 type Runtime = Required<Pick<ModuleDefinition, "page" | "service">> &
-  Pick<ModuleDefinition, "refreshInstalled" | "monitor" | "tick" | "dirty" | "stopForExit" | "dispose" | "inUse"> & {
+  Pick<ModuleDefinition, "refreshInstalled" | "monitor" | "tick" | "dirty" | "dispose" | "inUse"> & {
     initialize(): Promise<boolean>
   }
 type Metadata = Omit<ModuleDefinition, keyof Runtime>
@@ -56,7 +56,6 @@ export function lazyService(metadata: Metadata, create: (current: () => boolean)
     refreshInstalled: () => runtime()?.refreshInstalled?.(),
     dirty: () => !!runtime()?.dirty?.(),
     inUse: () => !!runtime()?.inUse?.(),
-    stopForExit: () => runtime()?.stopForExit?.() ?? Promise.resolve(true),
     dispose: () => {
       disposed = true
       runtime()?.dispose?.()

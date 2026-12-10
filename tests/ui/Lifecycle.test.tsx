@@ -2,39 +2,21 @@ import { expect, test } from "nsh/test"
 import type { ModuleDefinition } from "../../src/core/AppModules"
 import { createExitHandler } from "../../src/app/Lifecycle"
 
-const module = (hooks: Partial<ModuleDefinition>): ModuleDefinition => ({
-  typeFlag: "fixture",
-  label: { en: "Fixture", zh: "测试" },
-  moduleType: "other",
-  icon: "module",
-  asideIndex: 0,
-  isService: false,
-  ...hooks,
-})
-test("two concurrent exit gestures share one confirmation and cancellation keeps services alive", async () => {
+function moduleWithDraft(): ModuleDefinition {
+  return { typeFlag: "fixture", label: { en: "Fixture", zh: "测试" }, moduleType: "other",
+    icon: "module", asideIndex: 0, isService: false, dirty: () => true }
+}
+test("concurrent exit gestures share confirmation, cancellation preserves running services", async () => {
   const events: string[] = []
   let resolve!: (allow: boolean) => void
-  const item = module({
-    dirty: () => true,
-    stopForExit: async () => {
-      events.push("stop")
-      return true
-    },
-  })
   const exit = createExitHandler(
-    () => [item],
+    () => [moduleWithDraft()],
     (dirty) => {
       events.push("confirm:" + dirty)
-      return new Promise<boolean>((done) => {
-        resolve = done
-      })
+      return new Promise<boolean>((done) => { resolve = done })
     },
-    async () => {
-      events.push("quit")
-    },
-    (err) => {
-      throw err
-    },
+    async () => { events.push("shutdown", "quit") },
+    (err) => { throw err },
   )
   const first = exit()
   expect(exit()).toBe(first)
@@ -44,20 +26,18 @@ test("two concurrent exit gestures share one confirmation and cancellation keeps
   const second = exit()
   resolve(true)
   await second
-  expect(events).toEqual(["confirm:true", "confirm:true", "stop", "quit"])
+  expect(events).toEqual(["confirm:true", "confirm:true", "shutdown", "quit"])
 })
-test("a module that cannot stop keeps the app open", async () => {
+test("a failed native stop keeps the app open and permits retry", async () => {
   const events: string[] = []
-  const exit = createExitHandler(
-    () => [module({ stopForExit: async () => false })],
-    async () => true,
-    async () => {
-      events.push("quit")
-    },
-    (err) => {
-      throw err
-    },
-  )
+  let failOnce = true
+  const exit = createExitHandler(() => [], async () => true, async () => {
+    events.push("shutdown")
+    if (failOnce) { failOnce = false; throw new Error("pending") }
+    events.push("quit")
+  }, () => events.push("reported"))
   await exit()
-  expect(events).toEqual([])
+  expect(events).toEqual(["shutdown","reported"])
+  await exit()
+  expect(events).toEqual(["shutdown","reported","shutdown","quit"])
 })

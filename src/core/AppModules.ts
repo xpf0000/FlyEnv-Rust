@@ -22,7 +22,6 @@ export interface ModuleDefinition {
   refreshInstalled?(): void
   tick?(): void
   dirty?(): boolean
-  stopForExit?(): Promise<boolean>
   dispose?(): void
 }
 

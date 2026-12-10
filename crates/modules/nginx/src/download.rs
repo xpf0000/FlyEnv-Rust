@@ -1,6 +1,6 @@
 use super::*;
 use flyenv_core::download::{
-    InstallContext, Progress, client, network, read_bounded, runtime, write_verified,
+    InstallContext, Progress, client, network, read_bounded, request_io, runtime, write_verified,
 };
 use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider, service::Phase};
 use flyenv_shared::archive::{Format, unpack};
@@ -83,9 +83,10 @@ impl VersionProvider for NginxModule {
                 p => return Err(Error::new("platform", p)),
             }
         };
-        let raw: Catalog = runtime()?.block_on(async {
+        let raw: Catalog = request_io(async {
             client()?
                 .post(CATALOG)
+                .timeout(std::time::Duration::from_secs(120))
                 .json(&CatalogRequest {
                     app: "nginx",
                     os,
@@ -240,12 +241,14 @@ fn install_release(release: &Release, context: &InstallContext) -> Result<()> {
                 .await
                 .map_err(Error::from)
         }))?;
-        let out = Command::new("gpgv")
-            .arg("--keyring")
-            .arg(ring)
-            .arg(signature)
-            .arg(&archive)
-            .output()?;
+        let out = flyenv_platform::command::command_output(
+            Command::new("gpgv")
+                .arg("--keyring")
+                .arg(ring)
+                .arg(signature)
+                .arg(&archive),
+            std::time::Duration::from_secs(8),
+        )?;
         if !out.status.success() {
             return Err(Error::new(
                 "signature",

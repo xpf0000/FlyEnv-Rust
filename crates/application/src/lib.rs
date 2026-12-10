@@ -1,4 +1,5 @@
 //! Resource ownership and composition for a single application data root.
+mod admission;
 mod composition;
 pub mod registry;
 mod routes;
@@ -9,14 +10,14 @@ pub use composition::legacy_transfer_route;
 use flyenv_shared::{Error, Result};
 use registry::ModuleRegistry;
 pub use settings::data_dir;
-use std::{path::PathBuf, sync::RwLock};
+use std::{path::PathBuf, sync::Arc};
 use terminal::TerminalRuntime;
 
 pub struct AppContext {
     root: PathBuf,
-    modules: ModuleRegistry,
-    terminal: TerminalRuntime,
-    closed: RwLock<bool>,
+    modules: Arc<ModuleRegistry>,
+    terminal: Arc<TerminalRuntime>,
+    admission: Arc<admission::Admission>,
 }
 
 impl AppContext {
@@ -28,9 +29,9 @@ impl AppContext {
     pub fn with_registry(root: PathBuf, modules: ModuleRegistry) -> Self {
         Self {
             root,
-            modules,
-            terminal: TerminalRuntime::new(),
-            closed: RwLock::new(false),
+            modules: Arc::new(modules),
+            terminal: Arc::new(TerminalRuntime::new()),
+            admission: Arc::default(),
         }
     }
 
@@ -46,10 +47,13 @@ impl AppContext {
             self.shutdown()?;
             return Ok("null".into());
         }
-        let closed = self.closed.read().map_err(|e| Error::new("internal", e))?;
-        if *closed {
-            return Err(Error::new("closed", "Application has stopped"));
-        }
+        self.admission.request(
+            matches!(route, "settings.get" | "application.modules"),
+            || self.dispatch(route, body),
+        )
+    }
+
+    fn dispatch(&self, route: &str, body: &str) -> Result<String> {
         let (name, operation) = route
             .split_once('.')
             .ok_or_else(|| Error::new("unknown_operation", route))?;
@@ -87,15 +91,23 @@ impl AppContext {
     }
 
     pub fn shutdown(&self) -> Result<()> {
-        let mut closed = self.closed.write().map_err(|e| Error::new("internal", e))?;
-        if *closed {
-            return Ok(());
-        }
-        let modules = self.modules.shutdown();
-        let terminal = self.terminal.shutdown();
-        modules.and(terminal)?;
-        *closed = true;
-        Ok(())
+        let modules = self.modules.clone();
+        let terminal = self.terminal.clone();
+        let active_terminals = terminal.clone();
+        self.admission.shutdown(
+            std::time::Duration::from_secs(30),
+            move || {
+                // Closing the PTY releases an admitted writer blocked on its child.
+                if let Err(error) = active_terminals.shutdown() {
+                    tracing::warn!("Interrupting terminal input: {error}");
+                }
+            },
+            move || {
+                let module_result = modules.shutdown();
+                let terminal_result = terminal.shutdown();
+                module_result.and(terminal_result)
+            },
+        )
     }
 }
 
