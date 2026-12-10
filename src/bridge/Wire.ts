@@ -32,6 +32,21 @@ export interface Installation {
   aliases: string[]
   installDir: string
 }
+export interface PackageManagers {
+  brew: boolean
+  port: boolean
+}
+export interface PackageRow {
+  name: string
+  version: string
+  installed: string[]
+  active: string | null
+  installationKnown: boolean
+}
+export interface PackageCatalog {
+  rows: PackageRow[]
+  warnings: string[]
+}
 export interface Version {
   version: string
   url: string

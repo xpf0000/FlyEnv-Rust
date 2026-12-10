@@ -1,0 +1,93 @@
+use super::*;
+use flyenv_module_api::package_catalog::PackageRow;
+
+pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<PackageCatalog> {
+    let mut result = PackageCatalog::default();
+    let search = reader.read(&[
+        "search",
+        "--name",
+        "--line",
+        "--regex",
+        &format!("^{}[0-9]*$", spec.package),
+    ])?;
+    if search.trim() == format!("No match for ^{}[0-9]*$ found", spec.package) {
+        return Ok(result);
+    }
+    for line in search.lines().filter(|s| !s.trim().is_empty()) {
+        let fields: Vec<_> = line.splitn(4, '\t').collect();
+        if fields.len() != 4 || fields[1].is_empty() {
+            return Err(malformed("Invalid MacPorts catalog row"));
+        }
+        if !fields[0]
+            .strip_prefix(spec.package)
+            .is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit()))
+        {
+            return Err(malformed("Unexpected MacPorts package name"));
+        }
+        if !fields[3].contains(spec.port_description) {
+            continue;
+        }
+        result.rows.push(PackageRow {
+            name: fields[0].into(),
+            version: fields[1].into(),
+            installed: vec![],
+            active: None,
+            installation_known: false,
+        });
+    }
+    if result.rows.is_empty() {
+        return Ok(result);
+    }
+    if result.rows.len() > 64 {
+        return Err(malformed("Too many ports for this module"));
+    }
+    let mut args = vec!["installed"];
+    args.extend(result.rows.iter().map(|r| r.name.as_str()));
+    match reader.read(&args) {
+        Ok(list) => match installed(&list, &mut result.rows) {
+            Ok(()) => {
+                for row in &mut result.rows {
+                    row.installation_known = true;
+                }
+            }
+            Err(e) => partial(e, &mut result)?,
+        },
+        Err(e) => partial(e, &mut result)?,
+    }
+    result.rows.sort_by_cached_key(|r| {
+        std::cmp::Reverse(flyenv_platform::discovery::version_components(&r.version))
+    });
+    Ok(result)
+}
+
+fn installed(output: &str, rows: &mut [PackageRow]) -> Result<()> {
+    if output.trim() == "None of the specified ports are installed." {
+        return Ok(());
+    }
+    let mut lines = output
+        .lines()
+        .filter(|s| !s.trim().is_empty())
+        .map(str::trim);
+    if lines.next() != Some("The following ports are currently installed:") {
+        return Err(malformed("Invalid MacPorts installed list"));
+    }
+    for line in lines {
+        let fields: Vec<_> = line.split_whitespace().collect();
+        if fields.len() < 2 || fields.len() > 3 || fields.get(2).is_some_and(|s| *s != "(active)") {
+            return Err(malformed("Invalid installed port"));
+        }
+        let row = rows
+            .iter_mut()
+            .find(|r| r.name == fields[0])
+            .ok_or_else(|| malformed("Unexpected installed port"))?;
+        let version = fields[1]
+            .strip_prefix('@')
+            .filter(|v| !v.is_empty())
+            .ok_or_else(|| malformed("Missing installed port version"))?;
+        row.installed.push(version.to_owned());
+        if fields.len() == 3 {
+            row.active = Some(version.to_owned())
+        }
+    }
+    Ok(())
+}

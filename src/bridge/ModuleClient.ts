@@ -7,6 +7,8 @@ import {
   type ConfigFile,
   type Download,
   type Installation,
+  type PackageCatalog,
+  type PackageManagers,
   type LogChunk,
   type LogCursor,
   type Service,
@@ -38,6 +40,8 @@ export class ModuleClient<
   control = (action: "start" | "stop" | "restart", bin: string) =>
     this.call<Service>(action, { bin })
   check = (bin: string) => this.call<{ output: string }>("check", { bin })
+  packageManagers = () => this.call<PackageManagers>("packageManagers")
+  packageCatalog = (source: "brew" | "port") => this.call<PackageCatalog>("packageCatalog", { source })
   catalog = () => this.call<Version[]>("catalog")
   download = (args: Readonly<{ version: string }>) => this.call<Download>("download", args)
   cancel = () => this.call<Download>("cancel")

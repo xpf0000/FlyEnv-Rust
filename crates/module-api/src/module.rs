@@ -122,6 +122,9 @@ pub trait SoftwareModule: Send + Sync {
     fn preferences(&self) -> Option<&dyn crate::preferences::VersionPreferencesProvider> {
         None
     }
+    fn package_catalog(&self) -> Option<crate::package_catalog::CatalogSpec> {
+        None
+    }
     fn homebrew_formula(&self) -> Option<&'static str> {
         None
     }

@@ -349,6 +349,13 @@ impl LogProvider for RedisModule {
 }
 
 impl SoftwareModule for RedisModule {
+    fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
+        Some(flyenv_module_api::package_catalog::CatalogSpec {
+            package: "redis",
+            brew_versioned: true,
+            port_description: "Redis is an open source, advanced key-value store.",
+        })
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
