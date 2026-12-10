@@ -1,7 +1,7 @@
 import { signal, type JSX } from "nsh"
 import { groups, modules } from "../navigation"
 
-const capabilities = ["installations", "check", "service", "versions", "config", "logs", "terminal"] as const
+const capabilities = ["installations", "check", "service", "versions", "packageCatalog", "config", "logs", "terminal"] as const
 export type Capability = (typeof capabilities)[number]
 
 export interface ModuleDefinition {

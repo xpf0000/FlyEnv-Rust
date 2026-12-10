@@ -43,7 +43,12 @@ esac"#,
     );
     assert_eq!(result.rows[0].installed, ["2.1"]);
     assert!(result.rows[0].active.is_none());
-    assert_eq!(result.warnings.len(), 2);
+    assert!(
+        result
+            .warnings
+            .iter()
+            .any(|w| w.contains("Missing Homebrew metadata for sample@8"))
+    );
 }
 #[test]
 fn failures_remain_distinct_from_an_empty_catalog() {
@@ -99,4 +104,63 @@ fn macports_tracks_inactive_versions_and_keeps_unknown_installation_state_on_fai
             assert!(result.rows[1].installed.is_empty());
         }
     }
+}
+
+#[test]
+fn partial_success_and_missing_names_do_not_discard_verified_rows() {
+    let (_temp, bin) = fake(
+        r#"
+case "$1" in
+ search) printf 'sample@2\nsample@4\n';;
+ info)
+    if [ "$#" = 6 ]; then
+        printf '[{"full_name":"sample","versions":{"stable":"1"},"installed":[]},{"full_name":"sample","versions":{"stable":"1"},"installed":[]},{"bad":true}]'
+    elif [ "$4" = 'sample@2' ]; then
+        printf '[{"full_name":"sample@2","versions":{"stable":"2"},"installed":[]}]'
+    elif [ "$4" = 'sample@4' ]; then printf '[]'
+    else exit 8; fi;;
+ *) exit 1;;
+esac"#,
+    );
+    let data = brew::catalog(&SPEC, &reader(&bin)).unwrap();
+    assert_eq!(
+        data.rows.iter().map(|r| &*r.name).collect::<Vec<_>>(),
+        ["sample", "sample@2"]
+    );
+    for notice in [
+        "Duplicate",
+        "Unexpected formula",
+        "Missing Homebrew metadata for sample@4",
+    ] {
+        assert!(data.warnings.iter().any(|v| v.contains(notice)));
+    }
+    let (_temp, bin) = fake("printf '[]'");
+    assert_eq!(
+        brew::catalog(
+            &CatalogSpec {
+                brew_versioned: false,
+                ..SPEC
+            },
+            &reader(&bin)
+        )
+        .unwrap_err()
+        .code,
+        "catalogFormat"
+    );
+    let (_temp, bin) = fake(
+        r#"
+case "$1" in
+ search) printf 'sample\t2\twww\tExample port\nbad-row\n';;
+ installed) printf 'None of the specified ports are installed.\n';;
+ *) exit 1;;
+esac"#,
+    );
+    let data = port::catalog(&SPEC, &reader(&bin)).unwrap();
+    assert_eq!(data.rows.len(), 1);
+    assert!(data.rows[0].installation_known);
+    assert!(
+        data.warnings
+            .iter()
+            .any(|v| v.contains("Invalid MacPorts catalog row"))
+    );
 }

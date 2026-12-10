@@ -55,7 +55,14 @@ impl ModuleRegistry {
         for (index, cap) in manifest.capabilities.iter().enumerate() {
             if !matches!(
                 *cap,
-                "installations" | "service" | "check" | "versions" | "config" | "logs" | "terminal"
+                "installations"
+                    | "service"
+                    | "check"
+                    | "versions"
+                    | "packageCatalog"
+                    | "config"
+                    | "logs"
+                    | "terminal"
             ) || manifest.capabilities[..index].contains(cap)
             {
                 return Err(Error::new("manifest", cap));
@@ -96,6 +103,7 @@ impl ModuleRegistry {
             ("check", module.check_provider().is_some()),
             ("service", module.service().is_some()),
             ("versions", module.versions().is_some()),
+            ("packageCatalog", module.package_catalog().is_some()),
             ("config", module.config().is_some()),
             ("logs", module.logs().is_some()),
         ] {

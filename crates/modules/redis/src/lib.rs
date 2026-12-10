@@ -29,6 +29,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "redis",
     capabilities: &[
         "installations",
+        "packageCatalog",
         "check",
         "service",
         "config",

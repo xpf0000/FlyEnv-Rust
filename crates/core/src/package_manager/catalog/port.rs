@@ -16,13 +16,15 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
     for line in search.lines().filter(|s| !s.trim().is_empty()) {
         let fields: Vec<_> = line.splitn(4, '\t').collect();
         if fields.len() != 4 || fields[1].is_empty() {
-            return Err(malformed("Invalid MacPorts catalog row"));
+            partial(malformed("Invalid MacPorts catalog row"), &mut result)?;
+            continue;
         }
         if !fields[0]
             .strip_prefix(spec.package)
             .is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit()))
         {
-            return Err(malformed("Unexpected MacPorts package name"));
+            partial(malformed("Unexpected MacPorts package name"), &mut result)?;
+            continue;
         }
         if !fields[3].contains(spec.port_description) {
             continue;
@@ -36,6 +38,9 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
         });
     }
     if result.rows.is_empty() {
+        if !result.warnings.is_empty() {
+            return Err(Error::new("catalogFormat", result.warnings.join("\n")));
+        }
         return Ok(result);
     }
     if result.rows.len() > 64 {

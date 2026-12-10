@@ -14,6 +14,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "nginx",
     capabilities: &[
         "installations",
+        "packageCatalog",
         "check",
         "service",
         "versions",

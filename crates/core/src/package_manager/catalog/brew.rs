@@ -33,7 +33,51 @@ fn allowed(name: &str, spec: &CatalogSpec) -> bool {
                 }))
 }
 
-fn info(reader: &Reader<'_>, names: &[&str], spec: &CatalogSpec) -> Result<Vec<PackageRow>> {
+fn matches(requested: &str, name: &str) -> bool {
+    requested == name || (!requested.contains('/') && name.rsplit('/').next() == Some(requested))
+}
+
+fn parse_row(value: &Value, spec: &CatalogSpec) -> Result<PackageRow> {
+    let name = value["full_name"]
+        .as_str()
+        .filter(|s| allowed(s, spec))
+        .ok_or_else(|| malformed("Unexpected formula identity"))?;
+    let version = value["versions"]["stable"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| malformed("Missing stable version"))?;
+    let installed = value["installed"]
+        .as_array()
+        .ok_or_else(|| malformed("Invalid installed formula list"))?
+        .iter()
+        .map(|v| {
+            v["version"]
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| malformed("Invalid installed version"))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let active = match &value["linked_keg"] {
+        Value::Null => None,
+        Value::String(version) if version.is_empty() => None,
+        Value::String(version) => Some(version.clone()),
+        _ => return Err(malformed("Invalid linked keg")),
+    };
+    Ok(PackageRow {
+        name: name.into(),
+        version: version.into(),
+        installed,
+        active,
+        installation_known: true,
+    })
+}
+
+fn info(
+    reader: &Reader<'_>,
+    names: &[&str],
+    spec: &CatalogSpec,
+    result: &mut PackageCatalog,
+) -> Result<()> {
     let mut args = vec!["info", "--json", "--formula"];
     args.extend_from_slice(names);
     let data: Value =
@@ -41,48 +85,20 @@ fn info(reader: &Reader<'_>, names: &[&str], spec: &CatalogSpec) -> Result<Vec<P
     let entries = data
         .as_array()
         .ok_or_else(|| malformed("Expected a Homebrew formula list"))?;
-    let mut result = Vec::new();
-    for value in entries {
-        let name = value["full_name"]
-            .as_str()
-            .filter(|s| allowed(s, spec))
-            .ok_or_else(|| malformed("Unexpected formula identity"))?;
-        if !names.iter().any(|requested| {
-            *requested == name
-                || (!requested.contains('/') && name.rsplit('/').next() == Some(*requested))
-        }) {
-            return Err(malformed("Homebrew returned an unrequested formula"));
+    for entry in entries {
+        match parse_row(entry, spec) {
+            Ok(row) if names.iter().any(|name| matches(name, &row.name)) => {
+                if !result.rows.iter().any(|r| r.name == row.name) {
+                    result.rows.push(row);
+                } else {
+                    partial(malformed("Duplicate Homebrew formula identity"), result)?;
+                }
+            }
+            Ok(_) => partial(malformed("Unrequested Homebrew formula"), result)?,
+            Err(e) => partial(e, result)?,
         }
-        let version = value["versions"]["stable"]
-            .as_str()
-            .filter(|s| !s.is_empty())
-            .ok_or_else(|| malformed("Missing stable version"))?;
-        let installed = value["installed"]
-            .as_array()
-            .ok_or_else(|| malformed("Invalid installed formula list"))?
-            .iter()
-            .map(|v| {
-                v["version"]
-                    .as_str()
-                    .map(str::to_owned)
-                    .ok_or_else(|| malformed("Invalid installed version"))
-            })
-            .collect::<Result<Vec<_>>>()?;
-        let active = match &value["linked_keg"] {
-            Value::Null => None,
-            Value::String(version) if version.is_empty() => None,
-            Value::String(version) => Some(version.clone()),
-            _ => return Err(malformed("Invalid linked keg")),
-        };
-        result.push(PackageRow {
-            name: name.into(),
-            version: version.into(),
-            installed,
-            active,
-            installation_known: true,
-        });
     }
-    Ok(result)
+    Ok(())
 }
 
 pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<PackageCatalog> {
@@ -106,23 +122,38 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
         return Err(malformed("Too many formulae for this module"));
     }
     let names: Vec<_> = names.iter().map(String::as_str).collect();
-    match info(reader, &names, spec) {
-        Ok(rows) => result.rows = rows,
-        Err(e) if names.len() > 1 => {
-            partial(e, &mut result)?;
-            for name in names {
-                match info(reader, &[name], spec) {
-                    Ok(rows) => result.rows.extend(rows),
-                    Err(e) => partial(e, &mut result)?,
-                }
-            }
-            if result.rows.is_empty() {
-                return Err(Error::new("managerFailed", result.warnings.join("\n")));
-            }
+    if let Err(e) = info(reader, &names, spec, &mut result) {
+        if names.len() == 1 {
+            return Err(e);
         }
-        Err(e) => return Err(e),
+        partial(e, &mut result)?;
+    }
+    // A successful subprocess may omit only some requested names. Preserve its
+    // verified rows, and retry only the missing names from a multi-name query.
+    let missing: Vec<_> = names
+        .iter()
+        .copied()
+        .filter(|name| !result.rows.iter().any(|row| matches(name, &row.name)))
+        .collect();
+    for name in missing {
+        if names.len() > 1
+            && let Err(e) = info(reader, &[name], spec, &mut result)
+        {
+            partial(e, &mut result)?;
+        }
+        if !result.rows.iter().any(|row| matches(name, &row.name)) {
+            partial(
+                Error::new(
+                    "catalogFormat",
+                    format!("Missing Homebrew metadata for {name}"),
+                ),
+                &mut result,
+            )?;
+        }
+    }
+    if result.rows.is_empty() {
+        return Err(Error::new("catalogFormat", result.warnings.join("\n")));
     }
     result.rows.sort_by(|a, b| a.name.cmp(&b.name));
-    result.rows.dedup_by(|a, b| a.name == b.name);
     Ok(result)
 }
