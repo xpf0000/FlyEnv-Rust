@@ -57,7 +57,7 @@ const OUTPUT_LIMIT: u64 = 1024 * 1024;
 // waitid observes exit without reaping. The child PID therefore stays reserved until
 // we have signalled its private group, even if the executable left a child behind.
 #[cfg(unix)]
-fn finished(child: &mut Child) -> io::Result<bool> {
+pub(crate) fn finished(child: &mut Child) -> io::Result<bool> {
     use std::mem::MaybeUninit;
     let mut info = MaybeUninit::<libc::siginfo_t>::zeroed();
     // SAFETY: the buffer is sized for siginfo_t; child is our unreaped child.
@@ -76,12 +76,12 @@ fn finished(child: &mut Child) -> io::Result<bool> {
     Ok(unsafe { info.assume_init().si_pid() } != 0)
 }
 #[cfg(not(unix))]
-fn finished(child: &mut Child) -> io::Result<bool> {
+pub(crate) fn finished(child: &mut Child) -> io::Result<bool> {
     Ok(child.try_wait()?.is_some())
 }
 
 #[cfg(unix)]
-fn terminate(child: &mut Child) -> io::Result<()> {
+pub(crate) fn terminate(child: &mut Child) -> io::Result<()> {
     // SAFETY: process_group(0) made this unreaped child's PID the private pgid.
     let rc = unsafe { libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL) };
     if rc == 0 {
@@ -96,7 +96,7 @@ fn terminate(child: &mut Child) -> io::Result<()> {
 }
 
 #[cfg(not(unix))]
-fn terminate(child: &mut Child) -> io::Result<()> {
+pub(crate) fn terminate(child: &mut Child) -> io::Result<()> {
     if child.try_wait()?.is_none() {
         child.kill()?;
     }

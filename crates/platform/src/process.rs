@@ -89,7 +89,10 @@ pub fn local_peer_pid(stream: &std::os::unix::net::UnixStream) -> io::Result<u32
     }
 }
 
-pub struct OwnedProcess(Child);
+pub struct OwnedProcess {
+    child: Child,
+    private_group: bool,
+}
 
 impl OwnedProcess {
     pub fn start(
@@ -168,11 +171,89 @@ impl OwnedProcess {
             .stdout(output)
             .stderr(stderr)
             .spawn()
-            .map(Self)
+            .map(|child| Self {
+                child,
+                private_group: false,
+            })
+    }
+
+    /// Supervise a foreground command and its descendants in their own process group.
+    /// The group leader remains our unreaped child until residual members are retired.
+    #[cfg(unix)]
+    pub fn start_group(
+        command: Command,
+        stdout: File,
+        stderr: File,
+        receipt: &Path,
+    ) -> io::Result<Self> {
+        use std::os::unix::process::CommandExt;
+        check_active()?;
+        let mut supervisor = Command::new("/bin/sh");
+        supervisor
+            .process_group(0)
+            .args([
+                "-c",
+                r#"
+receipt=$1
+shift
+exec 3<&0
+"$@" </dev/null 3<&- &
+service=$!
+trap '' TERM
+( IFS= read -r message <&3
+  kill -TERM -$$
+  /bin/sleep 2
+  kill -KILL -$$
+) &
+printf '%s\n' "$service" > "$receipt" || { kill -KILL -$$; exit 1; }
+wait "$service"
+exit $?
+"#,
+                "flyenv-project",
+            ])
+            .arg(receipt)
+            .arg(command.get_program())
+            .args(command.get_args());
+        if let Some(dir) = command.get_current_dir() {
+            supervisor.current_dir(dir);
+        }
+        // A caller supplies a complete environment, including its chosen PATH.
+        supervisor.env_clear();
+        for (name, value) in command.get_envs() {
+            if let Some(value) = value {
+                supervisor.env(name, value);
+            }
+        }
+        supervisor
+            .stdin(Stdio::piped())
+            .stdout(stdout)
+            .stderr(stderr)
+            .spawn()
+            .map(|child| Self {
+                child,
+                private_group: true,
+            })
+    }
+
+    #[cfg(unix)]
+    pub fn owns_group_member(&self, pid: u32) -> bool {
+        // SAFETY: getpgid only queries a process identity. A positive group here
+        // is bound to our own child, whose PID cannot be reused before reaping.
+        self.private_group
+            && pid > 0
+            && i32::try_from(pid)
+                .is_ok_and(|id| unsafe { libc::getpgid(id) } == self.child.id() as libc::pid_t)
     }
 
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
-        self.0.try_wait()
+        if self.private_group {
+            if !crate::command::finished(&mut self.child)? {
+                return Ok(None);
+            }
+            crate::command::terminate(&mut self.child)?;
+            self.private_group = false;
+        }
+        self.child.try_wait()
     }
 
     /// Close our private supervisor pipe. Other platforms supply the module's
@@ -184,7 +265,7 @@ impl OwnedProcess {
         #[cfg(unix)]
         {
             let _ = platform_stop;
-            drop(self.0.stdin.take());
+            drop(self.child.stdin.take());
             Ok(())
         }
         #[cfg(not(unix))]
@@ -245,3 +326,51 @@ mod tests {
 #[cfg(test)]
 #[path = "command_tests.rs"]
 mod command_tests;
+
+#[cfg(all(test, unix))]
+mod group_tests {
+    use super::*;
+    use std::{
+        fs, thread,
+        time::{Duration, Instant},
+    };
+
+    fn wait_for(mut predicate: impl FnMut() -> bool) {
+        let until = Instant::now() + Duration::from_secs(6);
+        while !predicate() {
+            assert!(Instant::now() < until);
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+    #[test]
+    fn group_receipt_matches_direct_child_and_stop_retires_an_ignoring_grandchild() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let mut cmd = Command::new("/bin/sh");
+        cmd.current_dir(root).env("PROJECT_TEST","bound").args(["-c",
+            "echo \"$PROJECT_TEST\"; echo error >&2; (trap '' TERM; exec /bin/sleep 30) & echo $! > descendant; wait"]);
+        let receipt = root.join("started");
+        let mut service = OwnedProcess::start_group(
+            cmd,
+            File::create(root.join("out")).unwrap(),
+            File::create(root.join("err")).unwrap(),
+            &receipt,
+        )
+        .unwrap();
+        let read_pid = |file: &Path| fs::read_to_string(file).ok()?.trim().parse::<u32>().ok();
+        wait_for(|| read_pid(&receipt).is_some() && read_pid(&root.join("descendant")).is_some());
+        let child = read_pid(&receipt).unwrap();
+        let grandchild = read_pid(&root.join("descendant")).unwrap();
+        assert!(service.owns_group_member(child) && service.owns_group_member(grandchild));
+        assert!(!service.owns_group_member(std::process::id()));
+        assert_eq!(fs::read(root.join("out")).unwrap(), b"bound\n");
+        assert_eq!(fs::read(root.join("err")).unwrap(), b"error\n");
+        service.request_stop(|| Ok::<_, io::Error>(())).unwrap();
+        wait_for(|| service.try_wait().unwrap().is_some());
+        wait_for(|| {
+            // SAFETY: signal zero checks only for the existence of the test child.
+            (unsafe { libc::kill(grandchild as i32, 0) }) < 0
+        });
+        assert!(service.try_wait().unwrap().is_some());
+    }
+}
