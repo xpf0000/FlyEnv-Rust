@@ -190,7 +190,8 @@ def registered_modules(root, ids):
     import os
     import tempfile
     with tempfile.TemporaryDirectory() as home:
-        env = dict(os.environ, FLYENV_POC_HOME=home, FLYENV_ARCH_REDIS="1")
+        env = dict(os.environ, FLYENV_POC_HOME=home)
+        env.pop("FLYENV_ARCH_REDIS", None)
         result = subprocess.check_output(["cargo", "run", "--quiet", "--locked", "-p",
             "flyenv-application", "--example", "list_modules"], cwd=root, env=env)
         registered = json.loads(result)
