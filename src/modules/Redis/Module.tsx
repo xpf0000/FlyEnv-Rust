@@ -2,7 +2,8 @@ import { redisNavigation } from "./Navigation"
 import "./lang"
 import { lazyService } from "../../core/Module/LazyService"
 import { platform, signal, View } from "nsh"
-import type { Installation } from "../../bridge"
+import { request, type Installation } from "../../bridge"
+import { RedisSelection, type RedisPreferences } from "./Selection"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { type ModuleDefinition } from "../../core/AppModules"
 import { DocumentController } from "../../core/Module/DocumentController"
@@ -42,8 +43,13 @@ export function createRedisModule(sessions: TerminalSessions): ModuleDefinition 
 
 function createRuntime(sessions: TerminalSessions, current: () => boolean) {
   const redis = new ModuleClient("redis")
+  const selection = new RedisSelection({
+    read: () => request<RedisPreferences>("redisPreferences.get"),
+    save: (profile) => request<RedisPreferences>("redisPreferences.save", profile),
+  }, current)
   const service = new InstalledController<Installation>({
     scan: (force) => redis.scanReport([], force),
+    confirmedSelection: selection.confirmed,
     status: redis.status,
     control: redis.control,
     restartSaved: redis.restartSaved,
@@ -60,6 +66,13 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
   const catalogs = new PackageSources(platform.os, false, redis)
   const navigation = redisVersionTabs(catalogs.options.length > 0)
   const scan = async (force = true) => {
+    try {
+      await selection.load()
+    } catch (error) {
+      if (current()) fail(error)
+      return false
+    }
+    if (!current()) return false
     const completed = await service.scan(force)
     if (completed && current()) navigation.scanned(service.selected())
     return completed
@@ -74,7 +87,12 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     environment: true,
     aliases: true,
     selected: service.selected,
-    selectVersion: (bin: string) => service.selected.set(bin),
+    selectVersion: (bin: string) => {
+      const verified = (path: string) => service.installations().some(item => item.bin === path)
+      void selection.choose(bin, verified).then(() => {
+        if (current()) service.selected.set(verified(selection.confirmed()) ? selection.confirmed() : "")
+      }).catch(error => { if (current()) fail(error) })
+    },
     fetching: service.fetching,
     scan,
     service: { status: service.service, busy: service.serviceBusy, run: service.serviceAction },

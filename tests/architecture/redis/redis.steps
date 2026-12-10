@@ -20,7 +20,11 @@ const save = async (editor, text) => {
   await app.waitUntil(() => app.texts().some((text) => text.startsWith("Saved")))
   await app.press("id:notice-close")
 }
-await shown(ids("select-", REDIS_BINS))
+await app.waitUntil(() => app.accessibility("id:tab-versions")?.selected === true)
+await app.press("id:tab-service")
+const chosen = await shown(ids("select-", REDIS_BINS))
+await app.press(chosen)
+await app.waitUntil(() => app.accessibility(chosen)?.selected === true)
 await app.press("id:tab-config")
 await save("redis-config-editor", REDIS_CONFIG)
 await app.press("id:config-check")

@@ -7,6 +7,8 @@ export type ServiceAction = "start" | "stop" | "restart" | "check"
 export interface DiscoveryProvider<Item> {
   scan(force?: boolean): Promise<Item[] | { items: Item[]; issues: InstallationIssue[]; error: Error | null }>
   fail(error: unknown): void
+  /** Modules with an explicit version preference only select a verified matching row. */
+  confirmedSelection?(): string
 }
 
 export interface InstalledProvider<Item> extends DiscoveryProvider<Item> {
@@ -95,7 +97,9 @@ export class InstallationsController<Item extends { bin: string }> {
         this.installations.set(items)
         const choice = this.selected() || this.selectionBeforeFailure
         this.selectionBeforeFailure = ""
-        if (items.some(v=>v.bin===choice)) this.selected.set(choice)
+        const confirmed = this.discovery.confirmedSelection?.()
+        if (confirmed !== undefined) this.selected.set(items.find(v => v.bin === confirmed)?.bin ?? "")
+        else if (items.some(v=>v.bin===choice)) this.selected.set(choice)
         else
           this.selected.set(
             items.find((v) => v.bin === this.preferredBin())?.bin ?? items[0]?.bin ?? "",

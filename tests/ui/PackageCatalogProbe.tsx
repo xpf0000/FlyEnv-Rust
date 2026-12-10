@@ -1,3 +1,4 @@
+import { RedisSelection } from "../../src/modules/Redis/Selection"
 import { redisVersionTabs } from "../../src/modules/Redis/Module"
 import { mount, signal, Text, View } from "nsh"
 import { Window } from "nsh/desktop"
@@ -101,6 +102,40 @@ async function contracts() {
   detect({ brew: false, port: true })
   await Promise.resolve()
   assert(provider.selected() === "brew", "late manager probe overwrote user")
+  let active = true
+  let disk = { dirs: ["/fixture"], notes: { "/a": "first" }, selected: "/a" }
+  let release!: () => void
+  let started!: () => void
+  const firstWrite = new Promise<void>(yes => { started = yes })
+  const writes: string[] = []
+  const store = {
+    read: async () => ({ ...disk }),
+    save: async (next: typeof disk) => {
+      writes.push(next.selected)
+      if (next.selected === "/failed") throw Error("Write denied")
+      if (next.selected === "/b") {
+        started()
+        await new Promise<void>(yes => { release = yes })
+      }
+      disk = next
+      return disk
+    },
+  }
+  const oldSelection = new RedisSelection(store, () => active)
+  await oldSelection.load()
+  try { await oldSelection.choose("/failed", () => true) } catch {}
+  assert(oldSelection.confirmed() === "/a", "failed save replaced confirmed selection")
+  await oldSelection.choose("/unverified", () => false)
+  const firstSave = oldSelection.choose("/b", () => true)
+  await firstWrite
+  const staleSave = oldSelection.choose("/c", () => true)
+  active = false
+  const newSelection = new RedisSelection(store, () => true)
+  const readAfterWrite = newSelection.load()
+  release()
+  await Promise.all([firstSave, staleSave, readAfterWrite])
+  assert(writes.join() === "/failed,/b" && oldSelection.confirmed() === "/a", "disposed owner saved or applied a late selection")
+  assert(newSelection.confirmed() === "/b" && disk.dirs[0] === "/fixture" && disk.notes["/a"] === "first", "new runtime did not observe the last committed choice")
   const emptyRedis = redisVersionTabs(true)
   emptyRedis.scanned("")
   assert(emptyRedis.tab() === "versions", "empty Redis selects Versions")
