@@ -175,7 +175,7 @@ impl AppContext {
                 }
             }
             ("settings" | "application", _) => Err(Error::new("unknown_operation", route)),
-            _ => routes::invoke(self.modules.get(name)?.as_ref(), operation, body),
+            _ => routes::invoke(&self.modules, name, operation, body),
         }
     }
 

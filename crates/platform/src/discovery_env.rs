@@ -186,6 +186,7 @@ fn shellenv_cellars(output: &[u8]) -> Option<[PathBuf; 2]> {
 struct ManagerRoots {
     roots: BTreeSet<PathBuf>,
     complete: bool,
+    has_cellar: bool,
 }
 
 fn homebrew_roots(manager: &Manager, deadline: Instant) -> io::Result<ManagerRoots> {
@@ -213,9 +214,11 @@ fn homebrew_roots(manager: &Manager, deadline: Instant) -> io::Result<ManagerRoo
         return Ok(ManagerRoots {
             roots,
             complete: true,
+            has_cellar: true,
         });
     }
     let mut complete = true;
+    let mut has_cellar = false;
     for arg in ["--cellar", "--prefix"] {
         let mut valid = false;
         if let Some(text) = run(&[arg])? {
@@ -232,8 +235,15 @@ fn homebrew_roots(manager: &Manager, deadline: Instant) -> io::Result<ManagerRoo
             }
         }
         complete &= valid;
+        if arg == "--cellar" {
+            has_cellar = valid;
+        }
     }
-    Ok(ManagerRoots { roots, complete })
+    Ok(ManagerRoots {
+        roots,
+        complete,
+        has_cellar,
+    })
 }
 
 // Directory contents change on every package install. Only the binding of the root
@@ -263,9 +273,14 @@ struct Snapshot {
     retry_at: Option<Instant>,
     locations: Vec<Location>,
     roots: Arc<[PathBuf]>,
+    managers_with_cellar: Arc<[PathBuf]>,
 }
 impl Snapshot {
-    fn from_paths<'a>(paths: impl Iterator<Item = &'a Path>, retry_at: Option<Instant>) -> Self {
+    fn from_paths<'a>(
+        paths: impl Iterator<Item = &'a Path>,
+        retry_at: Option<Instant>,
+        managers_with_cellar: Arc<[PathBuf]>,
+    ) -> Self {
         let locations: Vec<_> = paths.map(Location::read).collect();
         let roots: BTreeSet<_> = locations
             .iter()
@@ -273,6 +288,7 @@ impl Snapshot {
             .collect();
         let roots = roots.into_iter().cloned().collect();
         Self {
+            managers_with_cellar,
             locations,
             roots,
             retry_at,
@@ -286,6 +302,7 @@ impl Snapshot {
                 Self::from_paths(
                     self.locations.iter().map(|loc| loc.path.as_path()),
                     self.retry_at,
+                    Arc::clone(&self.managers_with_cellar),
                 )
             })
     }
@@ -293,18 +310,23 @@ impl Snapshot {
 fn detect(inputs: &Inputs, deadline: Instant) -> io::Result<Snapshot> {
     let mut dirs = inputs.inferred.clone();
     let mut complete = true;
+    let mut managers_with_cellar = Vec::new();
     for (index, manager) in inputs.managers.iter().enumerate() {
         // A slow installation must leave time for another independent manager.
         let now = Instant::now();
         let remaining_managers = (inputs.managers.len() - index).min(u32::MAX as usize) as u32;
         let limit = now + deadline.saturating_duration_since(now) / remaining_managers;
         let result = homebrew_roots(manager, limit)?;
+        if result.has_cellar {
+            managers_with_cellar.push(manager.bin.path.clone());
+        }
         dirs.extend(result.roots);
         complete &= result.complete;
     }
     Ok(Snapshot::from_paths(
         dirs.iter().map(PathBuf::as_path),
         (!complete).then(|| Instant::now() + Duration::from_secs(2)),
+        managers_with_cellar.into(),
     ))
 }
 
@@ -532,6 +554,15 @@ impl DiscoveryEnvironment {
             ));
         }
         Ok(())
+    }
+    /// Report the exact selected manager's result even when an independent probe failed.
+    pub fn brew_has_cellar(&self, bin: &Path) -> io::Result<bool> {
+        let deadline = crate::scan::deadline();
+        self.shared.observe();
+        let snapshot = self.wait(|| crate::scan::check_deadline(deadline))?;
+        Ok(bin
+            .canonicalize()
+            .is_ok_and(|path| snapshot.managers_with_cellar.contains(&path)))
     }
     pub fn roots(&self, permit: &ScanPermit<'_>) -> io::Result<Arc<[PathBuf]>> {
         permit.check()?;

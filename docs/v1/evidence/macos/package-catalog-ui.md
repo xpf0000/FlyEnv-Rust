@@ -9,7 +9,7 @@
 | [Redis Homebrew](catalog-redis-brew.png) | 8.12.1 | 8.6.0 | `brew uninstall redis` |
 | [Redis MacPorts](catalog-redis-port.png) | 7.4.2 | 7.2.1_0，Inactive | 两行：`sudo port clean -v redis`，`sudo port uninstall --follow-dependents -v redis` |
 
-两套模块各自刷新两个来源。Nginx 四个既有终端操作仍可见，Redis 只显示目录。逐项把 CLI 的稳定版本、keg/port 安装版本、inactive 状态与窗口的行核对。MacPorts 如实显示本机定义较旧。首次 Redis Homebrew 图记录了 redis@8.12 别名被误报为缺项的情况；真实 `brew search -q --formula '/^redis@[0-9.]+$/'` 返回三个版本名，`brew info --json --formula redis redis@8.12 redis@6.2 redis@8.2` 返回三条 canonical 记录，其中 redis 声明 aliases=[redis@8.12]。Rust 后审跟进此项。
+两套模块各自刷新两个来源。Nginx 四个既有终端操作仍可见，Redis 只显示目录。逐项把 CLI 的稳定版本、keg/port 安装版本、inactive 状态与窗口的行核对。MacPorts 如实显示本机定义较旧。初轮 Redis Homebrew 将 redis@8.12 别名误报为缺项。真实 `brew search -q --formula '/^redis@[0-9.]+$/'` 返回三个版本名，`brew info --json --formula redis redis@8.12 redis@6.2 redis@8.2` 返回三条 canonical 记录，其中 redis 声明 aliases=[redis@8.12]。修复后按同一 tap 的 aliases 识别该匹配，基础包只出现一次。独立重跑两模块四个来源，最终 Redis Homebrew 图中可见三行，没有缺项告警。
 
 普通 `nsh test --target macos` 的 app.clipboard 记录测试环境中的命令。首次只靠它通过后，退出测试的 pbpaste 无法读到命令。实机脚本改用独立端口的 `nsh run --background` 加 `nsh test --attach=<port>` 定向点击；每次先放入临时标记，点击后用 /usr/bin/pbpaste 比较完整文本，四次相等。未执行复制的包管理命令。锁屏环境截图使用窗口自己的 AppKit 渲染。
 

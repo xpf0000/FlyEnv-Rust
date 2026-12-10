@@ -1,4 +1,4 @@
-use flyenv_module_api::{files::LogCursor, module::SoftwareModule, service::ServiceAction};
+use flyenv_module_api::{files::LogCursor, service::ServiceAction};
 use flyenv_shared::{Error, Result};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
@@ -62,7 +62,13 @@ pub(crate) fn scan_dirs(body: &str) -> Result<Vec<PathBuf>> {
     Ok(parse::<Option<Args>>(body)?.unwrap_or_default().dirs)
 }
 
-pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -> Result<String> {
+pub(crate) fn invoke(
+    registry: &crate::registry::ModuleRegistry,
+    name: &str,
+    operation: &str,
+    body: &str,
+) -> Result<String> {
+    let module = registry.get(name)?;
     if let Some(name) = operation.strip_prefix("ext.") {
         return module
             .operations()
@@ -109,7 +115,10 @@ pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -
         ),
         "packageManagers" => {
             module.package_catalog().ok_or_else(unsupported)?;
-            encode(flyenv_core::package_manager::catalog::managers())
+            let environment = registry.environment.as_deref().ok_or_else(unsupported)?;
+            encode(flyenv_core::package_manager::catalog::managers(
+                environment,
+            )?)
         }
         "packageCatalog" => {
             let spec = module.package_catalog().ok_or_else(unsupported)?;

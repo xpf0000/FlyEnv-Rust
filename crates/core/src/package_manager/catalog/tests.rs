@@ -23,6 +23,38 @@ const SPEC: CatalogSpec = CatalogSpec {
 };
 
 #[test]
+fn declared_homebrew_aliases_resolve_to_one_row_within_the_same_tap() {
+    for batch in [true, false] {
+        let metadata = r#"{"full_name":"acme/main/sample","versions":{"stable":"2"},"installed":[],"aliases":["sample@2","other/tap/sample@3"]}"#;
+        let (_temp, bin) = fake(&format!(
+            r#"
+case "$1" in
+ search) printf 'acme/main/sample@2\nother/tap/sample@3\n';;
+ info)
+   if [ "$#" -gt 4 ]; then
+       {mixed}
+   elif [ "$4" = "other/tap/sample@3" ]; then
+       printf '[]'
+   else printf '[{metadata}]'; fi;;
+ *) exit 8;;
+esac"#,
+            mixed = if batch {
+                format!("printf '[{metadata}]'")
+            } else {
+                "printf '[]'".into()
+            }
+        ));
+        let result = brew::catalog(&SPEC, &reader(&bin)).unwrap();
+        assert_eq!(result.rows.len(), 1);
+        assert_eq!(result.rows[0].name, "acme/main/sample");
+        assert_eq!(
+            result.warnings,
+            ["catalogFormat: Missing Homebrew metadata for other/tap/sample@3"]
+        );
+    }
+}
+
+#[test]
 fn versioned_search_recovers_independent_taps_after_a_batch_failure() {
     let (_temp, bin) = fake(
         r#"

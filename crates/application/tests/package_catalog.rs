@@ -26,6 +26,59 @@ fn package_catalog_demands_a_registered_module_and_a_supported_source() {
 
 #[cfg(target_os = "macos")]
 #[test]
+fn failed_brew_probe_preserves_manual_diagnostic_and_other_source() {
+    use std::{env, fs, os::unix::fs::PermissionsExt, process::Command};
+    const CHILD: &str = "FLYENV_TEST_CATALOG_FALLBACK";
+    if env::var_os(CHILD).is_none() {
+        let tools = tempfile::tempdir().unwrap();
+        for (name, script) in [
+            ("brew", "echo 'Broken Homebrew' >&2; exit 73"),
+            (
+                "port",
+                r#"case "$1" in
+version) echo 'Version: 2.10.7';;
+search) printf 'nginx\t1.28.0\twww\tHigh-performance HTTP(S) server\n';;
+installed) echo 'None of the specified ports are installed.';;
+*) exit 74;;
+esac"#,
+            ),
+        ] {
+            let path = tools.path().join(name);
+            fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let status = Command::new(env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "failed_brew_probe_preserves_manual_diagnostic_and_other_source",
+            ])
+            .env("PATH", tools.path())
+            .env(CHILD, "1")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let app = AppContext::open(tmp.path().into()).unwrap();
+    let managers: Value =
+        serde_json::from_str(&app.request("nginx.packageManagers", "{}").unwrap()).unwrap();
+    assert_eq!(managers, json!({"brew": false, "port": true}));
+    let error = app
+        .request("nginx.packageCatalog", r#"{"source":"brew"}"#)
+        .unwrap_err();
+    assert_eq!(error.code, "managerFailed");
+    assert!(error.to_string().contains("Broken Homebrew"));
+    let port: Value = serde_json::from_str(
+        &app.request("nginx.packageCatalog", r#"{"source":"port"}"#)
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(port["rows"][0]["version"], "1.28.0");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 #[ignore = "requires working Homebrew and MacPorts indexes, FLYENV_ARCH_REDIS=1"]
 fn real_registered_sources_report_versions_without_changing_selections() {
     let tmp = tempfile::tempdir().unwrap();

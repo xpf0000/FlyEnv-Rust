@@ -68,6 +68,9 @@ impl ModuleRegistry {
                 return Err(Error::new("manifest", cap));
             }
         }
+        if manifest.capabilities.contains(&"packageCatalog") {
+            self.environment.get_or_insert_with(Default::default);
+        }
         self.entries.insert(
             manifest.type_flag,
             Entry {

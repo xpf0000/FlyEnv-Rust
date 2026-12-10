@@ -13,7 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn locate(source: PackageSource) -> Result<Option<PathBuf>> {
+fn locate(source: PackageSource, include_broken: bool) -> Result<Option<PathBuf>> {
     let (name, defaults): (&str, &[&str]) = match source {
         PackageSource::Brew if cfg!(target_os = "macos") => (
             "brew",
@@ -66,14 +66,21 @@ fn locate(source: PackageSource) -> Result<Option<PathBuf>> {
         broken.get_or_insert(path);
     }
     // An unusable installation still has a diagnostic page.
-    Ok(broken)
+    Ok(broken.filter(|_| include_broken))
 }
 
-pub fn managers() -> PackageManagers {
-    PackageManagers {
-        brew: locate(PackageSource::Brew).ok().flatten().is_some(),
-        port: locate(PackageSource::Port).ok().flatten().is_some(),
-    }
+pub fn managers(
+    environment: &flyenv_platform::discovery_env::DiscoveryEnvironment,
+) -> Result<PackageManagers> {
+    // The renderer originally uses BrewCellar, and executable discovery for MacPorts.
+    let brew = match locate(PackageSource::Brew, false).ok().flatten() {
+        Some(bin) => environment.brew_has_cellar(&bin)?,
+        None => false,
+    };
+    Ok(PackageManagers {
+        brew,
+        port: locate(PackageSource::Port, false).ok().flatten().is_some(),
+    })
 }
 
 struct Reader<'a> {
@@ -132,7 +139,7 @@ impl Reader<'_> {
 }
 
 pub fn query(spec: &CatalogSpec, source: PackageSource) -> Result<PackageCatalog> {
-    let bin = locate(source)?
+    let bin = locate(source, true)?
         .ok_or_else(|| Error::new("managerMissing", "Package manager is not installed"))?;
     let reader = Reader {
         bin: &bin,

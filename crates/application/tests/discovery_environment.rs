@@ -101,11 +101,21 @@ case "$1" in --cellar) /bin/cat "$FLYENV_TEST_DISCOVERY_ENV_ROOT/manager-root" ;
     app.request("application.invalidateInstallations", "{}")
         .unwrap();
     query("load", "89.1");
+    let check_catalogs = || {
+        for id in ["redis", "nginx", "redis", "nginx"] {
+            let route = format!("{id}.packageManagers");
+            let managers: Value =
+                serde_json::from_str(&app.request(&route, "{}").unwrap()).unwrap();
+            assert_eq!(managers["brew"], true);
+        }
+    };
+    check_catalogs();
     assert_eq!(calls(), 2);
     fs::write(root.join("manager-root"), moved.to_str().unwrap()).unwrap();
     app.request("application.redetectEnvironment", "{}")
         .unwrap();
     query("load", "89.2");
+    check_catalogs();
     assert_eq!(calls(), 4);
     // Replacing the manager at the same PATH entry must invalidate a ready L1 list.
     fs::write(root.join("manager-root"), cellar.to_str().unwrap()).unwrap();
@@ -114,6 +124,7 @@ case "$1" in --cellar) /bin/cat "$FLYENV_TEST_DISCOVERY_ENV_ROOT/manager-root" ;
     fs::copy(&bin, &replacement).unwrap();
     fs::rename(replacement, &bin).unwrap();
     query("load", "89.1");
+    check_catalogs();
     assert_eq!(calls(), 6);
     println!(
         "test manager commands: startup=2, two-module load/refresh/list invalidation=0, explicit redetect=2, replaced manager=2"

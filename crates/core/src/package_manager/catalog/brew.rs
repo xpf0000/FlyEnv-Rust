@@ -33,8 +33,21 @@ fn allowed(name: &str, spec: &CatalogSpec) -> bool {
                 }))
 }
 
-fn matches(requested: &str, name: &str) -> bool {
-    requested == name || (!requested.contains('/') && name.rsplit('/').next() == Some(requested))
+fn matches(requested: &str, canonical: &str, entry: &Value) -> bool {
+    let (tap, name) = canonical
+        .rsplit_once('/')
+        .unwrap_or((entry["tap"].as_str().unwrap_or("homebrew/core"), canonical));
+    let (wanted_tap, wanted) = requested.rsplit_once('/').unwrap_or((tap, requested));
+    if wanted_tap != tap {
+        return false;
+    }
+    wanted == name
+        || entry["aliases"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .any(|alias| alias.rsplit_once('/').unwrap_or((tap, alias)) == (tap, wanted))
 }
 
 fn parse_row(value: &Value, spec: &CatalogSpec) -> Result<PackageRow> {
@@ -72,11 +85,12 @@ fn parse_row(value: &Value, spec: &CatalogSpec) -> Result<PackageRow> {
     })
 }
 
-fn info(
+fn info<'a>(
     reader: &Reader<'_>,
-    names: &[&str],
+    names: &[&'a str],
     spec: &CatalogSpec,
     result: &mut PackageCatalog,
+    supplied: &mut BTreeSet<&'a str>,
 ) -> Result<()> {
     let mut args = vec!["info", "--json", "--formula"];
     args.extend_from_slice(names);
@@ -85,16 +99,26 @@ fn info(
     let entries = data
         .as_array()
         .ok_or_else(|| malformed("Expected a Homebrew formula list"))?;
+    let mut seen = BTreeSet::new();
     for entry in entries {
         match parse_row(entry, spec) {
-            Ok(row) if names.iter().any(|name| matches(name, &row.name)) => {
-                if !result.rows.iter().any(|r| r.name == row.name) {
-                    result.rows.push(row);
-                } else {
+            Ok(row) => {
+                let matches: Vec<_> = names
+                    .iter()
+                    .copied()
+                    .filter(|name| matches(name, &row.name, entry))
+                    .collect();
+                if matches.is_empty() {
+                    partial(malformed("Unrequested Homebrew formula"), result)?;
+                } else if !seen.insert(row.name.clone()) {
                     partial(malformed("Duplicate Homebrew formula identity"), result)?;
+                } else {
+                    supplied.extend(matches);
+                    if !result.rows.iter().any(|r| r.name == row.name) {
+                        result.rows.push(row);
+                    }
                 }
             }
-            Ok(_) => partial(malformed("Unrequested Homebrew formula"), result)?,
             Err(e) => partial(e, result)?,
         }
     }
@@ -122,7 +146,8 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
         return Err(malformed("Too many formulae for this module"));
     }
     let names: Vec<_> = names.iter().map(String::as_str).collect();
-    if let Err(e) = info(reader, &names, spec, &mut result) {
+    let mut supplied = BTreeSet::new();
+    if let Err(e) = info(reader, &names, spec, &mut result, &mut supplied) {
         if names.len() == 1 {
             return Err(e);
         }
@@ -133,15 +158,15 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
     let missing: Vec<_> = names
         .iter()
         .copied()
-        .filter(|name| !result.rows.iter().any(|row| matches(name, &row.name)))
+        .filter(|name| !supplied.contains(name))
         .collect();
     for name in missing {
         if names.len() > 1
-            && let Err(e) = info(reader, &[name], spec, &mut result)
+            && let Err(e) = info(reader, &[name], spec, &mut result, &mut supplied)
         {
             partial(e, &mut result)?;
         }
-        if !result.rows.iter().any(|row| matches(name, &row.name)) {
+        if !supplied.contains(name) {
             partial(
                 Error::new(
                     "catalogFormat",
