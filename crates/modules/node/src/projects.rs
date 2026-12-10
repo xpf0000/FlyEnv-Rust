@@ -79,6 +79,19 @@ struct ProjectId {
     id: String,
 }
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ProjectAction {
+    id: String,
+    expected_path: Option<PathBuf>,
+}
+#[derive(Serialize)]
+struct GroupProject {
+    id: String,
+    path: PathBuf,
+    label: String,
+    port: u32,
+}
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Save {
     revision: String,
@@ -333,13 +346,30 @@ impl NodeModule {
     }
     pub(super) fn project_operations(&self) -> Vec<ModuleOperation<'_>> {
         vec![
+            ModuleOperation::new("groupProjects", |_: NoArgs| {
+                let _guard = lock(&self.project_lock)?;
+                let rows = self
+                    .project_snapshot(&self.project_file()?)?
+                    .result()?
+                    .items;
+                Ok(rows
+                    .into_iter()
+                    .filter(|p| p.is_service && p.path.is_dir())
+                    .map(|p| GroupProject {
+                        id: p.id,
+                        path: p.path,
+                        label: p.comment,
+                        port: p.project_port,
+                    })
+                    .collect::<Vec<_>>())
+            }),
             ModuleOperation::new("projectFiles", |p: ProjectId| self.project_files(&p.id)),
             ModuleOperation::new("projectStatuses", |_: NoArgs| self.runs.statuses()),
-            ModuleOperation::new("projectStart", |p: ProjectId| {
-                self.control_project(&p.id, true)
+            ModuleOperation::new("projectStart", |p: ProjectAction| {
+                self.control_project(&p.id, true, p.expected_path.as_deref())
             }),
-            ModuleOperation::new("projectStop", |p: ProjectId| {
-                self.control_project(&p.id, false)
+            ModuleOperation::new("projectStop", |p: ProjectAction| {
+                self.control_project(&p.id, false, p.expected_path.as_deref())
             }),
             ModuleOperation::new("runScript", |args| self.open_script(args)),
             ModuleOperation::new("package", |request: ProjectId| {

@@ -1,4 +1,6 @@
 //! Canonical samples come from production Serde DTOs and the real registered routes.
+#[path = "wire/groups.rs"]
+mod groups;
 #[path = "wire/node.rs"]
 mod node;
 use flyenv_application::AppContext;
@@ -308,7 +310,7 @@ fn serialize_bridge_contracts() {
         std::fs::write(
             dest,
             serde_json::to_vec(
-                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"mongodb":mongo_ops}}),
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"mongodb":mongo_ops,"startup-group":groups::samples(&app)}}),
             )
             .unwrap(),
         )

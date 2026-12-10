@@ -110,6 +110,7 @@ pub(crate) fn invoke(
             flyenv_platform::command::check_active().map_err(|e| Error::new("closing", e))?;
             encode(result?)
         }
+        "stopVersion" => encode(service()?.control(ServiceAction::Stop, Some(args.executable()?))?),
         "stop" => encode(service()?.control(ServiceAction::Stop, None)?),
         "check" => encode(
             serde_json::json!({ "output": module.check_provider().ok_or_else(unsupported)?.check(args.executable()?)? }),

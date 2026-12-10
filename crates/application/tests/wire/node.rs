@@ -23,6 +23,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let remove = json!({"id":saved["items"][0]["id"],"revision":saved["revision"]});
     let id = json!({"id":saved["items"][0]["id"]});
     let documents = call("projectFiles", id.clone());
+    let members = call("groupProjects", json!({}));
     let package = call("package", id.clone());
     #[cfg(unix)]
     let started = call("projectStart", id.clone());
@@ -43,7 +44,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     )
     .unwrap();
     let (args, opened) = script_sample(app, root, save["project"].clone());
-    let operations = json!({"projectFiles":{"args":id,"result":documents},"runScript":{"args":args,"result":opened},"projectStart":{"args":id,"result":started},"projectStop":{"args":id,"result":stopped},"projectStatuses":{"args":{},"result":statuses},"package":{"args":id,"result":package},"projects":{"args":{},"result":empty},"saveProject":{"args":save,"result":saved},"removeProject":{"args":remove,"result":removed}});
+    let operations = json!({"groupProjects":{"args":{},"result":members},"projectFiles":{"args":id,"result":documents},"runScript":{"args":args,"result":opened},"projectStart":{"args":id,"result":started},"projectStop":{"args":id,"result":stopped},"projectStatuses":{"args":{},"result":statuses},"package":{"args":id,"result":package},"projects":{"args":{},"result":empty},"saveProject":{"args":save,"result":saved},"removeProject":{"args":remove,"result":removed}});
     let mut names = module
         .operations()
         .into_iter()

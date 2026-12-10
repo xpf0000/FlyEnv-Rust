@@ -44,6 +44,16 @@ export interface RemoveProject {
 export interface ProjectId {
   id: string
 }
+export interface ProjectAction {
+  id: string
+  expectedPath?: string
+}
+export interface GroupProject {
+  id: string
+  path: string
+  label: string
+  port: number
+}
 export interface PackageEntry {
   name: string
   value: string
@@ -90,9 +100,10 @@ export interface ScriptOpened {
 export interface Operations {
   projectFiles: { args: ProjectId; result: ProjectFiles }
   runScript: { args: ScriptRequest; result: ScriptOpened }
+  groupProjects: { args: NoArgs; result: GroupProject[] }
   projectStatuses: { args: NoArgs; result: ProjectRunState[] }
-  projectStart: { args: ProjectId; result: ProjectRunState }
-  projectStop: { args: ProjectId; result: ProjectRunState }
+  projectStart: { args: ProjectAction; result: ProjectRunState }
+  projectStop: { args: ProjectAction; result: ProjectRunState }
   package: { args: ProjectId; result: ProjectPackage }
   projects: { args: NoArgs; result: ProjectList }
   saveProject: { args: SaveProject; result: ProjectList }

@@ -114,11 +114,24 @@ impl NodeModule {
             .find(|p| p.id == id)
             .ok_or_else(|| Error::new("missing", "Project registration no longer exists"))
     }
-    pub(super) fn control_project(&self, id: &str, start: bool) -> Result<ProjectRunState> {
+    pub(super) fn control_project(
+        &self,
+        id: &str,
+        start: bool,
+        expected_path: Option<&std::path::Path>,
+    ) -> Result<ProjectRunState> {
         self.registered_project(id)?;
         let owner = self.runs.find(id)?;
         let _op = lock(&owner.operation)?;
         let project = self.registered_project(id)?;
+        if let Some(path) = expected_path
+            && (project.path != path || !path.is_dir() || !project.is_service)
+        {
+            return Err(Error::new(
+                "superseded",
+                "The saved group member no longer identifies this service project",
+            ));
+        }
         if !start {
             return owner.stop(id);
         }

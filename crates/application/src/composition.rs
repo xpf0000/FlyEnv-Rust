@@ -12,6 +12,12 @@ pub(crate) fn register(
     let node_registry = shared.clone();
     let environment = Arc::new(flyenv_platform::discovery_env::DiscoveryEnvironment::default());
     let mut registry = ModuleRegistry::with_environment(Arc::clone(&environment));
+    let groups_root = root.to_owned();
+    registry.register(flyenv_startup_group::MANIFEST, move || {
+        Ok(Arc::new(flyenv_startup_group::StartupGroups::new(
+            &groups_root,
+        )?))
+    })?;
     let nginx_environment = Arc::clone(&environment);
     let directory = root.to_owned();
     let nginx_cache = Arc::clone(&cache);

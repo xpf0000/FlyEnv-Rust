@@ -1,0 +1,20 @@
+{
+  "module":"startup-group",
+  "NoArgs":{},
+  "MemberType":["service-version","language-project"],
+  "Member":{"id":"string","type":"MemberType","module":"string","versionPath?":"string","versionBin?":"string","projectPath?":"string","projectId?":"string"},
+  "Draft":{"name":"string","description?":"string","color?":"string","continueOnFailure?":"boolean","items":"Member[]"},
+  "Group":{"name":"string","description?":"string","color?":"string","continueOnFailure?":"boolean","items":"Member[]","id":"string","createdAt":"uint53","updatedAt":"uint53"},
+  "Snapshot":{"revision":"string","groups":"Group[]","defaultStartupGroupId?":"string"},
+  "Save":{"revision":"string","id?":"string","draft":"Draft"},
+  "Target":{"revision":"string","id":"string"},
+  "DefaultTarget":{"revision":"string","id?":"string"},
+  "Order":{"revision":"string","ids":"string[]"},
+  "operations":{
+    "groups":{"args":"NoArgs","result":"Snapshot"},
+    "saveGroup":{"args":"Save","result":"Snapshot"},
+    "removeGroup":{"args":"Target","result":"Snapshot"},
+    "setDefault":{"args":"DefaultTarget","result":"Snapshot"},
+    "reorder":{"args":"Order","result":"Snapshot"}
+  }
+}

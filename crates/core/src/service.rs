@@ -50,6 +50,15 @@ impl OwnedService {
         bin: Option<&Path>,
     ) -> Result<ServiceOperation<'a>> {
         let mut state = lock(owner)?;
+        if action == ServiceAction::Stop
+            && let Some(target) = bin
+            && state.status.bin.as_deref() != Some(target)
+        {
+            return Err(Error::new(
+                "superseded",
+                "A different service version owns this operation",
+            ));
+        }
         let saved = matches!(action, ServiceAction::RestartSaved { .. });
         if !saved {
             state.status.generation = next_generation();

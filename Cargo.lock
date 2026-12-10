@@ -525,6 +525,7 @@ dependencies = [
  "flyenv-platform",
  "flyenv-redis",
  "flyenv-shared",
+ "flyenv-startup-group",
  "flyenv-terminal",
  "nix 0.32.0",
  "serde",
@@ -659,6 +660,19 @@ dependencies = [
  "tempfile",
  "xz2",
  "zip",
+]
+
+[[package]]
+name = "flyenv-startup-group"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-shared",
+ "getrandom",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

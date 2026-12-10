@@ -32,7 +32,13 @@ pub const SCAN_ENVIRONMENT: &[&str] = &[];
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "node",
-    capabilities: &["installations", "projectServices", "config", "logs", "terminal"],
+    capabilities: &[
+        "installations",
+        "projectServices",
+        "config",
+        "logs",
+        "terminal",
+    ],
 };
 
 pub struct NodeModule {
