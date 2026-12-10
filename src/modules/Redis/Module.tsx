@@ -1,3 +1,4 @@
+import { redisNavigation } from "./Navigation"
 import "./lang"
 import { signal, View } from "nsh"
 import type { Installation } from "../../bridge"
@@ -21,8 +22,7 @@ export function createRedisModule(sessions: TerminalSessions): ModuleDefinition 
     scan: () => redis.scan([]),
     status: redis.status,
     control: redis.control,
-    check: redis.check,
-    checked: (output) => notify("checkOk", output),
+    check: { run: redis.check, checked: (output) => notify("checkOk", output) },
     fail,
   })
   const document = new DocumentController({
@@ -99,14 +99,8 @@ export function createRedisModule(sessions: TerminalSessions): ModuleDefinition 
     },
   ]
   return {
-    typeFlag: "redis",
-    moduleType: "cacheAndQueue",
-    label: { en: "Redis", zh: "Redis" },
-    icon: "redis",
-    asideIndex: 11,
-    isService: true,
-    isTray: true,
-    capabilities: ["service", "config", "logs", "terminal"],
+    ...redisNavigation,
+    capabilities: ["installations", "check", "service", "config", "logs", "terminal"],
     page: () => (
       <ModulePage id="redis-tabs" tabs={tabs} selected={tab()} onChange={(id) => tab.set(id)} />
     ),

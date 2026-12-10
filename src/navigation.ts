@@ -5,6 +5,7 @@ export interface ModuleEntry {
   zh: string
   group: string
   icon: string
+  asideIndex?: number
   service: boolean
   platforms?: string[]
 }
@@ -134,8 +135,7 @@ export const modules: ModuleEntry[] = [
     icon: "http",
     service: false,
   },
-  { id: "nginx", en: "Nginx", zh: "Nginx", group: "webServer", icon: "nginx", service: true },
-  { id: "tomcat", en: "Tomcat", zh: "Tomcat", group: "webServer", icon: "tomcat", service: true },
+  { asideIndex: 5, id: "tomcat", en: "Tomcat", zh: "Tomcat", group: "webServer", icon: "tomcat", service: true },
   { id: "bun", en: "Bun", zh: "Bun", group: "language", icon: "bun", service: true },
   { id: "deno", en: "Deno", zh: "Deno", group: "language", icon: "deno", service: true },
   { id: "dotnet", en: ".NET", zh: ".NET", group: "language", icon: "dotnet", service: true },
@@ -241,7 +241,6 @@ export const modules: ModuleEntry[] = [
     icon: "rabbitmq",
     service: true,
   },
-  { id: "redis", en: "Redis", zh: "Redis", group: "cacheAndQueue", icon: "redis", service: true },
   {
     id: "consul",
     en: "Consul",

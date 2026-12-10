@@ -59,6 +59,14 @@ fn required<'a>(value: &'a Option<String>, key: &str) -> Result<&'a str> {
 }
 
 pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -> Result<String> {
+    if let Some(name) = operation.strip_prefix("ext.") {
+        return module
+            .operations()
+            .into_iter()
+            .find(|op| op.name == name)
+            .ok_or_else(|| Error::new("method", operation))?
+            .invoke(body);
+    }
     let args = parse::<Option<Args>>(body)?.unwrap_or_default();
     let unsupported = || Error::new("unsupported_capability", operation);
     let service = || module.service().ok_or_else(unsupported);
@@ -66,7 +74,12 @@ pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -
     let config = || module.config().ok_or_else(unsupported);
     let logs = || module.logs().ok_or_else(unsupported);
     match operation {
-        "scan" => encode(service()?.scan(&args.dirs)?),
+        "scan" => encode(
+            module
+                .installations()
+                .ok_or_else(unsupported)?
+                .scan(&args.dirs)?,
+        ),
         "status" => encode(service()?.status()?),
         "start" | "restart" => {
             let action = if operation == "start" {
@@ -77,7 +90,9 @@ pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -
             encode(service()?.control(action, Some(args.executable()?))?)
         }
         "stop" => encode(service()?.control(ServiceAction::Stop, None)?),
-        "check" => encode(serde_json::json!({ "output": service()?.check(args.executable()?)? })),
+        "check" => encode(
+            serde_json::json!({ "output": module.check_provider().ok_or_else(unsupported)?.check(args.executable()?)? }),
+        ),
         "catalog" => encode(versions()?.catalog()?),
         "download" => encode(versions()?.install(args.version()?)?),
         "downloadStatus" => encode(versions()?.progress()?),

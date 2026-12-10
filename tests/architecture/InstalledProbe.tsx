@@ -1,7 +1,7 @@
 import { signal, mount, Text, View } from "nsh"
 import { Button } from "nsh/base"
 import { Window } from "nsh/desktop"
-import { InstalledController } from "../../src/core/Module/ModuleInstalledItem"
+import { InstallationsController, InstalledController } from "../../src/core/Module/ModuleInstalledItem"
 import type { Service } from "../../src/bridge"
 
 function InstalledProbe() {
@@ -33,8 +33,7 @@ function InstalledProbe() {
           remote = { state: action === "stop" ? "stopped" : "running", bin, pid: 23, error: null }
           return remote
         },
-        check: async () => ({ output: "ok" }),
-        checked: () => {},
+        check: { run: async () => ({ output: "ok" }), checked: () => {} },
         fail: (e) => errors.push(e),
       })
       return {
@@ -46,6 +45,16 @@ function InstalledProbe() {
         },
       }
     }
+    const discover = new InstallationsController({ scan: async () => [{bin: "/rt"}], fail: (e) => { throw e } })
+    assert(await discover.scan() && discover.selected() === "/rt", "scan without a service")
+    const service = new InstalledController({
+      scan: async () => [{bin: "/rt"}],
+      status: async () => ({state:"stopped", pid:null, bin:null, error:null}),
+      control: async () => ({state:"stopped", pid:null, bin:null, error:null}),
+      fail: (e) => { throw e },
+    })
+    await service.scan()
+    assert(!(await service.serviceAction("check")), "service without a syntax checker")
     const one = fixture("/one/service")
     const two = fixture("/two/service")
     assert(one.module.scan() === one.module.scan(), "duplicate scan")

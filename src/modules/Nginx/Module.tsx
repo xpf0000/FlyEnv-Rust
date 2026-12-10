@@ -68,10 +68,10 @@ export function createNginxModule(sessions: TerminalSessions): ModuleDefinition 
     moduleType: "webServer",
     label: { en: "Nginx", zh: "Nginx" },
     icon: "nginx",
-    asideIndex: 2,
+    asideIndex: 4,
     isService: true,
     isTray: true,
-    capabilities: ["service", "versions", "config", "logs", "terminal"],
+    capabilities: ["installations", "check", "service", "versions", "config", "logs", "terminal"],
     page: () => <NginxPage versions={versions} />,
     service: {
       running,

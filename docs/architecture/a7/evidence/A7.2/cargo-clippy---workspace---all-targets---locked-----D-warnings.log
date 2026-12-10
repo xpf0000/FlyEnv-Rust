@@ -1,0 +1,20 @@
+    Blocking waiting for file lock on build directory
+    Checking nix v0.32.0
+    Checking flyenv-terminal v0.1.0 (<repo>/crates/terminal)
+    Checking flyenv-platform v0.1.0 (<repo>/crates/platform)
+    Checking zip v9.9.0
+    Checking flyenv-shared v0.1.0 (<repo>/crates/shared)
+    Checking flyenv-module-api v0.1.0 (<repo>/crates/module-api)
+error: very complex type used. Consider factoring parts into `type` definitions
+  --> crates/module-api/src/module.rs:49:11
+   |
+49 |     call: Box<dyn Fn(&str) -> Result<String> + 'a>,
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexity
+   = note: `-D clippy::type-complexity` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::type_complexity)]`
+
+error: could not compile `flyenv-module-api` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `flyenv-module-api` (lib test) due to 1 previous error

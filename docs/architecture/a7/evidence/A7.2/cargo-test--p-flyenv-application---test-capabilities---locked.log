@@ -1,0 +1,14 @@
+   Compiling flyenv-module-api v0.1.0 (<repo>/crates/module-api)
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+   Compiling flyenv-nginx v0.1.0 (<repo>/crates/modules/nginx)
+   Compiling flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 2.29s
+     Running tests/capabilities.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/e1889ab8d39ed6c9/out/capabilities-e1889ab8d39ed6c9)
+
+running 3 tests
+test invalid_capabilities_and_reserved_module_ids_are_rejected ... ok
+test discovery_requires_no_service_or_config_check ... ok
+test module_owned_readonly_operations_have_closed_input_and_route_names ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

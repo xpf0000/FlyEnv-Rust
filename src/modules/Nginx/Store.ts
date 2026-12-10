@@ -76,8 +76,7 @@ const installed = new InstalledController<Installation>({
   scan: () => nginx.scan(profile().dirs),
   status: nginx.status,
   control: nginx.control,
-  check: nginx.check,
-  checked: (output) => notify("checkOk", output),
+  check: { run: nginx.check, checked: (output) => notify("checkOk", output) },
   fail,
 })
 export const {

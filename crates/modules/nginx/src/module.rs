@@ -2,8 +2,8 @@ use crate::NginxModule;
 use flyenv_module_api::{
     files::{ConfigFile, LogChunk, LogCursor},
     module::{
-        ConfigProvider, LogProvider, ModuleManifest, ServiceProvider, SoftwareModule,
-        VersionProvider,
+        CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
+        ServiceProvider, SoftwareModule, VersionProvider,
     },
     service::{Installation, ServiceAction, ServiceStatus},
 };
@@ -12,19 +12,33 @@ use std::path::{Path, PathBuf};
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "nginx",
-    capabilities: &["service", "versions", "config", "logs", "terminal"],
+    capabilities: &[
+        "installations",
+        "check",
+        "service",
+        "versions",
+        "config",
+        "logs",
+        "terminal",
+    ],
 };
 
-impl ServiceProvider for NginxModule {
+impl InstallationProvider for NginxModule {
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
         NginxModule::scan(self, directories)
     }
+}
+
+impl ServiceProvider for NginxModule {
     fn status(&self) -> Result<ServiceStatus> {
         NginxModule::status(self)
     }
     fn control(&self, action: ServiceAction, executable: Option<&Path>) -> Result<ServiceStatus> {
         NginxModule::control(self, action, executable)
     }
+}
+
+impl CheckProvider for NginxModule {
     fn check(&self, executable: &Path) -> Result<String> {
         self.check_config(executable)
     }
@@ -47,9 +61,31 @@ impl LogProvider for NginxModule {
     }
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoArgs {}
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LogPathArgs {
+    kind: String,
+}
+
 impl SoftwareModule for NginxModule {
+    fn operations(&self) -> Vec<flyenv_module_api::module::ModuleOperation<'_>> {
+        use flyenv_module_api::module::ModuleOperation;
+        vec![
+            ModuleOperation::new("prefix", |_: NoArgs| Ok(self.prefix())),
+            ModuleOperation::new("logPath", |args: LogPathArgs| self.log_path(&args.kind)),
+        ]
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
+    }
+    fn installations(&self) -> Option<&dyn InstallationProvider> {
+        Some(self)
+    }
+    fn check_provider(&self) -> Option<&dyn CheckProvider> {
+        Some(self)
     }
     fn service(&self) -> Option<&dyn ServiceProvider> {
         Some(self)

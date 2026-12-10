@@ -7,3 +7,8 @@ export interface Installation extends InstalledItem {
   errorLog: string
 }
 export const nginx = new ModuleClient<Installation>("nginx")
+
+export const nginxPaths = {
+  prefix: () => nginx.specific<string>("prefix"),
+  log: (kind: "access" | "error") => nginx.specific<string>("logPath", { kind }),
+}

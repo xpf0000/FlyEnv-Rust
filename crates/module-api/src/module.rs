@@ -15,10 +15,16 @@ pub struct ModuleManifest {
     pub capabilities: &'static [&'static str],
 }
 
-pub trait ServiceProvider: Send + Sync {
+pub trait InstallationProvider: Send + Sync {
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>>;
+}
+
+pub trait ServiceProvider: Send + Sync {
     fn status(&self) -> Result<ServiceStatus>;
     fn control(&self, action: ServiceAction, executable: Option<&Path>) -> Result<ServiceStatus>;
+}
+
+pub trait CheckProvider: Send + Sync {
     fn check(&self, executable: &Path) -> Result<String>;
 }
 pub trait ConfigProvider: Send + Sync {
@@ -37,8 +43,54 @@ pub trait VersionProvider: Send + Sync {
     fn uninstall(&self, version: &str) -> Result<()>;
 }
 
+type OperationHandler<'a> = dyn Fn(&str) -> Result<String> + 'a;
+
+/// An explicitly exported method bound to one built-in module instance.
+pub struct ModuleOperation<'a> {
+    pub name: &'static str,
+    call: Box<OperationHandler<'a>>,
+}
+
+impl<'a> ModuleOperation<'a> {
+    pub fn new<A: serde::de::DeserializeOwned, R: Serialize>(
+        name: &'static str,
+        invoke: impl Fn(A) -> Result<R> + 'a,
+    ) -> Self {
+        Self {
+            name,
+            call: Box::new(move |body| {
+                let args = serde_json::from_str(body).map_err(|e| {
+                    flyenv_shared::Error::new(
+                        if e.is_syntax() || e.is_eof() {
+                            "json"
+                        } else {
+                            "argument"
+                        },
+                        e,
+                    )
+                })?;
+                serde_json::to_string(&invoke(args)?)
+                    .map_err(|e| flyenv_shared::Error::new("json", e))
+            }),
+        }
+    }
+
+    pub fn invoke(&self, body: &str) -> Result<String> {
+        (self.call)(body)
+    }
+}
+
 pub trait SoftwareModule: Send + Sync {
     fn manifest(&self) -> ModuleManifest;
+    fn installations(&self) -> Option<&dyn InstallationProvider> {
+        None
+    }
+    fn check_provider(&self) -> Option<&dyn CheckProvider> {
+        None
+    }
+    fn operations(&self) -> Vec<ModuleOperation<'_>> {
+        Vec::new()
+    }
     fn service(&self) -> Option<&dyn ServiceProvider> {
         None
     }

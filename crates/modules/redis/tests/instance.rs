@@ -1,4 +1,6 @@
-use flyenv_module_api::module::{ConfigProvider, LogProvider, ServiceProvider};
+use flyenv_module_api::module::{
+    ConfigProvider, InstallationProvider, LogProvider, ServiceProvider,
+};
 use flyenv_module_api::service::{Phase, ServiceAction};
 use flyenv_redis::RedisModule;
 use std::{

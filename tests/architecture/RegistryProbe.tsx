@@ -12,10 +12,14 @@ function verify() {
     typeFlag: id, moduleType: "other", label: { en: id, zh: id },
     icon: "module", asideIndex: index, isService: false, page: () => <Text>{id}</Text>,
   })
-  const registry = new AppModules("macOS", buildNavigation([]))
+  const nginx: ModuleDefinition = { ...item("nginx", 4), page: undefined, moduleType: "webServer", icon: "declared-icon" }
+  const registry = new AppModules("macOS", buildNavigation([nginx]))
+  require(registry.get("nginx")?.icon === "declared-icon", "feature owns metadata")
+  require(registry.all().filter(e => e.moduleType === "webServer").map(e => e.typeFlag).join() ===
+    "apache,caddy,frankenphp,httpserver,nginx,tomcat", "web group order")
   const ordered = groups.flatMap((group) => modules.filter((entry) =>
     entry.group === group.id && (!entry.platforms || entry.platforms.includes("macOS"))))
-  require(registry.all().map((e) => e.typeFlag).join() === ordered.map((e) => e.id).join(), "catalog order and platform")
+  require(registry.all().filter(e => e.typeFlag !== "nginx").map((e) => e.typeFlag).join() === ordered.map((e) => e.id).join(), "catalog order and platform")
   require(registry.select("nginx") && !registry.selected()?.page, "unmigrated placeholder")
   require(!registry.select("missing") && registry.activeId() === "nginx", "unknown selection")
   registry.register({ ...item("windows-tool"), platforms: ["Windows"] })
@@ -29,6 +33,9 @@ function verify() {
   registry.reset("nginx")
   registry.select("third-tool")
   require(registry.remove("third-tool") && disposed === 1 && registry.activeId() === "nginx", "active removal")
+  let invalid = false
+  try { registry.register({ ...item("invalid-duplicate"), capabilities: ["logs","logs"] }) } catch { invalid = true }
+  require(invalid && !registry.get("invalid-duplicate"), "invalid declaration was published")
   const sorted = new AppModules("Linux", [item("last", 9), item("first", 1)])
   require(sorted.all()[0].typeFlag === "first", "asideIndex")
   require(sorted.remove("first") && sorted.remove("last") && !sorted.selected(), "empty registry")

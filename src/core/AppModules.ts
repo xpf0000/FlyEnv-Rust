@@ -1,7 +1,8 @@
 import { signal, type JSX } from "nsh"
 import { groups, modules } from "../navigation"
 
-export type Capability = "service" | "versions" | "config" | "logs" | "terminal"
+const capabilities = ["installations", "check", "service", "versions", "config", "logs", "terminal"] as const
+export type Capability = (typeof capabilities)[number]
 
 export interface ModuleDefinition {
   typeFlag: string
@@ -23,29 +24,34 @@ export interface ModuleDefinition {
   dispose?(): void
 }
 
-// The existing navigation catalogue owns built-in order, labels and platform
-// visibility. Installed features supply their page, capabilities and lifecycle.
+// Only unmigrated modules use the legacy catalogue. Ordering is local to a group.
 export function buildNavigation(implementations: ModuleDefinition[]): ModuleDefinition[] {
-  const features = new Map<string, ModuleDefinition>()
-  for (const item of implementations) {
-    if (features.has(item.typeFlag)) throw new Error("Duplicate module: " + item.typeFlag)
-    features.set(item.typeFlag, item)
-  }
-  const builtins: ModuleDefinition[] = modules.map((entry, asideIndex) => {
-    const feature = features.get(entry.id)
-    features.delete(entry.id)
+  const positions = new Map<string, number>()
+  const placeholders = modules.map((entry): ModuleDefinition => {
+    const index = entry.asideIndex ?? positions.get(entry.group) ?? 0
+    positions.set(entry.group, index + 1)
     return {
-      ...feature,
       typeFlag: entry.id,
       moduleType: entry.group,
       label: { en: entry.en, zh: entry.zh },
       icon: entry.icon,
       isService: entry.service,
       platforms: entry.platforms,
-      asideIndex,
+      asideIndex: index,
     }
   })
-  return [...builtins, ...features.values()]
+  const definitions = [...placeholders, ...implementations]
+  if (new Set(definitions.map(item => item.typeFlag)).size !== definitions.length)
+    throw new Error("Duplicate module registration")
+  return definitions
+}
+
+function validateDefinition(item: ModuleDefinition) {
+  const declared = item.capabilities ?? []
+  if (new Set(declared).size !== declared.length || declared.some(cap => !capabilities.includes(cap)))
+    throw new Error("Invalid capabilities for " + item.typeFlag)
+  if (item.service && (!item.isService || !declared.includes("service")))
+    throw new Error("Missing service declaration for " + item.typeFlag)
 }
 
 export class AppModules {
@@ -58,6 +64,7 @@ export class AppModules {
     this.platform = platform
     if (new Set(definitions.map((item) => item.typeFlag)).size !== definitions.length)
       throw new Error("Duplicate module registration")
+    definitions.forEach(validateDefinition)
     this.definitions.set(definitions.slice())
     this.reset("")
   }
@@ -65,6 +72,7 @@ export class AppModules {
   register(item: ModuleDefinition) {
     if (this.definitions().some((entry) => entry.typeFlag === item.typeFlag))
       throw new Error("Duplicate module: " + item.typeFlag)
+    validateDefinition(item)
     this.definitions.update((entries) => [...entries, item])
     if (!this.activeId()) this.reset(this.initial)
   }

@@ -16,6 +16,10 @@ export class ModuleClient<Item extends Installation = Installation> {
     return request<T>(this.moduleId + "." + name, args)
   }
 
+  specific<T>(name: string, args: Record<string, unknown> = {}) {
+    return this.call<T>("ext." + name, args)
+  }
+
   scan = (dirs: string[]) => this.call<Item[]>("scan", { dirs })
   status = () => this.call<Service>("status")
   control = (action: "start" | "stop" | "restart", bin: string) =>

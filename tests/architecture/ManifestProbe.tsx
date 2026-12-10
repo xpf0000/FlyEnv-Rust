@@ -4,6 +4,7 @@ import { Action } from "../../src/components/UI"
 import { TerminalSessions } from "../../src/components/Terminal/Sessions"
 import { createRedisModule } from "../../src/modules/Redis/Module"
 import { createNginxModule } from "../../src/modules/Nginx/Module"
+import { nginxPaths } from "../../src/modules/Nginx/Api"
 import { request } from "../../src/bridge"
 
 function Probe() {
@@ -18,6 +19,8 @@ function Probe() {
       if (!remote || [...remote.capabilities].sort().join() !== [...(item.capabilities ?? [])].sort().join())
         throw Error("Incorrect capabilities for " + item.typeFlag)
     }
+    const prefix = await nginxPaths.prefix()
+    if (await nginxPaths.log("access") !== prefix + "/logs/access.log") throw Error("incorrect module paths")
     result.set("Registered manifests match")
   }
   return <View>

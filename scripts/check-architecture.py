@@ -122,6 +122,9 @@ def manifest_errors(root, packages):
         backend[key] = sorted(re.findall(r'"([^"]+)"', caps))
     for module in (root / "src/modules").glob("*/Module.ts*"):
         text = module.read_text()
+        metadata = module.parent / "Navigation.ts"
+        if metadata.is_file():
+            text += metadata.read_text()
         key = re.search(r'typeFlag:\s*"([^"]+)"', text)
         caps = re.search(r'capabilities:\s*\[([^\]]*)\]', text)
         if key and caps:

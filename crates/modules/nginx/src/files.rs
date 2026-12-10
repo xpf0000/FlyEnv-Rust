@@ -10,7 +10,7 @@ impl NginxModule {
         let _write = lock(&self.file_write)?;
         files::save_config(&self.config(), &self.root, text, revision)
     }
-    fn log_path(&self, kind: &str) -> Result<PathBuf> {
+    pub(crate) fn log_path(&self, kind: &str) -> Result<PathBuf> {
         match kind {
             "access" | "error" => Ok(self.prefix().join("logs").join(format!("{kind}.log"))),
             _ => Err(Error::new("argument", "Expected access or error log")),

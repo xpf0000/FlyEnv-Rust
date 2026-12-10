@@ -1,0 +1,17 @@
+cargo test --locked -p flyenv-application --test capabilities	101	22.56	cargo-test---locked--p-flyenv-application---test-capabilities.log
+python3 scripts/check-architecture.py	0	0.11	python3-scripts-check-architecture.py.log
+cargo test -p flyenv-application --test capabilities --locked	0	2.66	cargo-test--p-flyenv-application---test-capabilities---locked.log
+nsh check	0	12.26	nsh-check.log
+env FLYENV_ARCH_REDIS=1 nsh test tests/architecture/Manifest.test.tsx --target macos	0	14.60	env-FLYENV_ARCH_REDIS-1-nsh-test-tests-architecture-Manifest.test.tsx---target-macos.log
+nsh test tests/architecture/Registry.test.tsx --target macos	0	3.01	nsh-test-tests-architecture-Registry.test.tsx---target-macos.log
+nsh test tests/architecture/Installed.test.tsx --target macos	0	2.53	nsh-test-tests-architecture-Installed.test.tsx---target-macos.log
+nsh test tests/architecture/BusinessProviders.test.tsx --target macos	0	4.01	nsh-test-tests-architecture-BusinessProviders.test.tsx---target-macos.log
+cargo test --locked --test capabilities -p flyenv-application	0	13.94	cargo-test---locked---test-capabilities--p-flyenv-application.log
+cargo test --workspace --locked	0	58.22	cargo-test---workspace---locked.log
+cargo clippy --workspace --all-targets --locked -- -D warnings	101	8.85	cargo-clippy---workspace---all-targets---locked-----D-warnings.log
+python3 scripts/check-architecture.py --self-test	0	0.05	python3-scripts-check-architecture.py---self-test.log
+nsh test tests/architecture/Registry.test.tsx --target macos	0	17.25	nsh-test-tests-architecture-Registry.test.tsx---target-macos.log
+python3 scripts/verify-redis.py --screenshots-dir SCREENSHOTS	0	23.56	python3-scripts-verify-redis.py---screenshots-dir-SCREENSHOTS.log
+cargo clippy --locked --workspace --all-targets -- -D warnings	0	1.82	cargo-clippy---locked---workspace---all-targets-----D-warnings.log
+cargo fmt --all -- --check	0	0.17	cargo-fmt---all------check.log
+nsh check	0	10.99	nsh-check.log

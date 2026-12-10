@@ -3,45 +3,43 @@ import type { Service } from "../../bridge"
 
 export type ServiceAction = "start" | "stop" | "restart" | "check"
 
-export interface InstalledProvider<Item extends { bin: string }> {
+export interface DiscoveryProvider<Item> {
   scan(): Promise<Item[]>
-  status(): Promise<Service>
-  control(action: Exclude<ServiceAction, "check">, bin: string): Promise<Service>
-  check(bin: string): Promise<{ output: string }>
-  checked(output: string): void
   fail(error: unknown): void
 }
 
-export class InstalledController<Item extends { bin: string }> {
+export interface InstalledProvider<Item> extends DiscoveryProvider<Item> {
+  status(): Promise<Service>
+  control(action: Exclude<ServiceAction, "check">, bin: string): Promise<Service>
+  check?: { run(bin: string): Promise<{ output: string }>; checked(output: string): void }
+}
+
+export class InstallationsController<Item extends { bin: string }> {
   readonly installations = signal<Item[]>([])
   readonly selected = signal("")
-  readonly service = signal<Service | null>(null)
-  readonly serviceBusy = signal(false)
   readonly fetching = signal(false)
   readonly current = () => this.installations().find((v) => v.bin === this.selected())
-  readonly running = () => this.service()?.state === "running"
-  private statusQueue?: Promise<void>
   private scanQueue?: Promise<boolean>
-  private revision = 0
-  private lastStatusError = ""
 
-  constructor(private readonly provider: InstalledProvider<Item>) {}
+  constructor(private readonly discovery: DiscoveryProvider<Item>) {}
+
+  protected preferredBin(): string | null | undefined { return undefined }
 
   scan = (): Promise<boolean> => {
     if (this.scanQueue) return this.scanQueue
     this.fetching.set(true)
-    this.scanQueue = this.provider
+    this.scanQueue = this.discovery
       .scan()
       .then((items) => {
         this.installations.set(items)
         if (!items.some((v) => v.bin === this.selected()))
           this.selected.set(
-            items.find((v) => v.bin === this.service()?.bin)?.bin ?? items[0]?.bin ?? "",
+            items.find((v) => v.bin === this.preferredBin())?.bin ?? items[0]?.bin ?? "",
           )
         return true
       })
       .catch((error) => {
-        this.provider.fail(error)
+        this.discovery.fail(error)
         return false
       })
       .finally(() => {
@@ -51,6 +49,19 @@ export class InstalledController<Item extends { bin: string }> {
     return this.scanQueue
   }
 
+}
+
+export class InstalledController<Item extends { bin: string }> extends InstallationsController<Item> {
+  readonly service = signal<Service | null>(null)
+  readonly serviceBusy = signal(false)
+  readonly running = () => this.service()?.state === "running"
+  private statusQueue?: Promise<void>
+  private revision = 0
+  private lastStatusError = ""
+
+  constructor(private readonly provider: InstalledProvider<Item>) { super(provider) }
+
+  protected preferredBin() { return this.service()?.bin }
   refreshStatus = (): Promise<void> => {
     if (this.statusQueue) return this.statusQueue
     const revision = this.revision
@@ -75,11 +86,13 @@ export class InstalledController<Item extends { bin: string }> {
 
   serviceAction = async (action: ServiceAction, bin = this.selected()): Promise<boolean> => {
     if (this.serviceBusy() || (!bin && action !== "stop")) return false
+    const check = this.provider.check
     this.serviceBusy.set(true)
     this.revision++
     try {
       if (action === "check") {
-        this.provider.checked((await this.provider.check(bin)).output.trim())
+        if (!check) return false
+        check.checked((await check.run(bin)).output.trim())
       } else {
         const state = await this.provider.control(action, bin)
         this.service.set(state)

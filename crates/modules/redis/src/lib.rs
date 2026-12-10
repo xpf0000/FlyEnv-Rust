@@ -3,7 +3,10 @@ mod config;
 use flyenv_core::{files, service::OwnedService};
 use flyenv_module_api::{
     files::{ConfigFile, LogChunk, LogCursor},
-    module::{ConfigProvider, LogProvider, ModuleManifest, ServiceProvider, SoftwareModule},
+    module::{
+        CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
+        ServiceProvider, SoftwareModule,
+    },
     service::{Installation, Phase, ServiceAction, ServiceStatus},
 };
 use flyenv_platform::process::{OwnedProcess, StopSignal, version_output};
@@ -23,7 +26,14 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "redis",
-    capabilities: &["service", "config", "logs", "terminal"],
+    capabilities: &[
+        "installations",
+        "check",
+        "service",
+        "config",
+        "logs",
+        "terminal",
+    ],
 };
 
 pub struct RedisModule {
@@ -179,7 +189,7 @@ fn ping(address: SocketAddr) -> bool {
         && response == *b"+PONG\r\n"
 }
 
-impl ServiceProvider for RedisModule {
+impl InstallationProvider for RedisModule {
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
         let path: Vec<_> = env::var_os("PATH")
             .map(|p| env::split_paths(&p).collect())
@@ -216,7 +226,9 @@ impl ServiceProvider for RedisModule {
         *lock(&self.bins)? = bins;
         Ok(items)
     }
+}
 
+impl ServiceProvider for RedisModule {
     fn status(&self) -> Result<ServiceStatus> {
         Ok(lock(&self.service)?.observe("Redis")?)
     }
@@ -252,7 +264,9 @@ impl ServiceProvider for RedisModule {
         }
         self.status()
     }
+}
 
+impl CheckProvider for RedisModule {
     fn check(&self, executable: &Path) -> Result<String> {
         let version = Self::version(&self.executable(executable)?)?;
         let options = config::parse(&self.read()?.text)?;
@@ -290,6 +304,12 @@ impl LogProvider for RedisModule {
 impl SoftwareModule for RedisModule {
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
+    }
+    fn installations(&self) -> Option<&dyn InstallationProvider> {
+        Some(self)
+    }
+    fn check_provider(&self) -> Option<&dyn CheckProvider> {
+        Some(self)
     }
     fn service(&self) -> Option<&dyn ServiceProvider> {
         Some(self)

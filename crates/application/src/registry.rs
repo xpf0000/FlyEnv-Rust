@@ -17,6 +17,12 @@ struct Entry {
 #[derive(Default)]
 pub struct ModuleRegistry(BTreeMap<&'static str, Entry>);
 
+fn identifier(value: &str) -> bool {
+    value.starts_with(|c: char| c.is_ascii_alphabetic())
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
 impl ModuleRegistry {
     pub fn register(
         &mut self,
@@ -25,6 +31,22 @@ impl ModuleRegistry {
     ) -> Result<()> {
         if self.0.contains_key(manifest.type_flag) {
             return Err(Error::new("duplicate_module", manifest.type_flag));
+        }
+        let id = manifest.type_flag;
+        if !identifier(id)
+            || matches!(id, "terminal" | "settings" | "application")
+            || id.ends_with("Preferences")
+        {
+            return Err(Error::new("manifest", id));
+        }
+        for (index, cap) in manifest.capabilities.iter().enumerate() {
+            if !matches!(
+                *cap,
+                "installations" | "service" | "check" | "versions" | "config" | "logs" | "terminal"
+            ) || manifest.capabilities[..index].contains(cap)
+            {
+                return Err(Error::new("manifest", cap));
+            }
         }
         self.0.insert(
             manifest.type_flag,
@@ -54,6 +76,24 @@ impl ModuleRegistry {
         let actual = module.manifest();
         if actual.type_flag != id || actual.capabilities != entry.manifest.capabilities {
             return Err(Error::new("manifest", id));
+        }
+        for (cap, present) in [
+            ("installations", module.installations().is_some()),
+            ("check", module.check_provider().is_some()),
+            ("service", module.service().is_some()),
+            ("versions", module.versions().is_some()),
+            ("config", module.config().is_some()),
+            ("logs", module.logs().is_some()),
+        ] {
+            if actual.capabilities.contains(&cap) != present {
+                return Err(Error::new("manifest", cap));
+            }
+        }
+        let mut names = std::collections::BTreeSet::new();
+        for operation in module.operations() {
+            if !identifier(operation.name) || !names.insert(operation.name) {
+                return Err(Error::new("manifest", operation.name));
+            }
         }
         *slot = Some(module.clone());
         Ok(module)
