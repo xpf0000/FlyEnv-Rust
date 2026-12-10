@@ -1,5 +1,7 @@
 # VersionManager 平台来源前置审查
 
+行为编号 `version.platform-sources`。
+
 Reviewer `inventory` 从固定原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c` 源码、Git 历史、可执行 selector 和查询测试独立提取入口与失败条件，再核对本仓当前实现。范围包括 Nginx、Redis 两个普通消费者，Java/Gradle 与 Maven 的反例。
 
 ## 原版行为证据

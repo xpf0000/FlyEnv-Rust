@@ -338,16 +338,42 @@
         "read-only manager queries"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "VERIFIED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/version-sources-pre.md"
+        "pre": "docs/v1/reviews/version-sources-pre.md",
+        "post": "docs/v1/reviews/version-sources-post.md"
       },
-      "evidence": []
+      "evidence": [
+        "docs/v1/evidence/macos/package-catalog-ui.md"
+      ],
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "inventory",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "inventory",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "共享探测代次覆盖坏 brew 回退并避免重复环境命令，别名按 brew 元数据归并。"
+        }
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-package-sources.py --screenshots-dir /tmp/flyenv-v1-catalog-images-final",
+          "artifact": "docs/v1/evidence/macos/package-catalog-ui.md",
+          "exitCode": 0
+        }
+      }
     },
     {
       "id": "conf.owned-save-restart",
@@ -421,14 +447,23 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
         "pre": "docs/v1/reviews/module-visibility-pre.md"
       },
-      "evidence": []
+      "evidence": [
+        "docs/v1/evidence/macos/module-visibility.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-module-visibility.py --screenshots-dir /tmp/flyenv-visibility-real",
+          "artifact": "docs/v1/evidence/macos/module-visibility.md",
+          "exitCode": 0
+        }
+      }
     }
   ]
 }

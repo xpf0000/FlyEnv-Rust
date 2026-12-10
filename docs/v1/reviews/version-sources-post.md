@@ -1,5 +1,7 @@
 # VersionManager 系统包来源首段后审
 
+行为编号 `version.platform-sources`。
+
 独立 reviewer `inventory` 检查固定原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`、[独立前审](version-sources-pre.md)、[范围清单](../modules/version-sources.md)，并审查此工作树的 Rust 路由、平台命令、TSX runtime 与实际测试。下列裁定仅对应只读目录；基础管理器安装、升级、清理、权限及静态 Windows Redis 发行源另有依赖。
 
 ## 原生查询、身份与失败

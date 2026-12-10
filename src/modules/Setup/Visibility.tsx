@@ -35,7 +35,7 @@ export function Visibility(p: { modules: AppModules }) {
       <If when={store.state() === "loading"}><Text class={faint + " p-4"}>{t("loading")}</Text></If>
       <If when={store.state() === "ready"}>
         <Scroll class="flex-1">
-          <View class="p-5 gap-7">
+          <View class="p-5 gap-7" onLayout={({ bounds }) => width.set(Math.max(0, bounds.size.width - 40))}>
             <Each of={categories()} key={group => group.id}>
               {group => (
                 <View class="gap-3">
@@ -46,7 +46,7 @@ export function Visibility(p: { modules: AppModules }) {
                       disabled={group().items.some(item => store.pending().includes(item.typeFlag))}
                       onChange={() => void store.set(group().items, !group().items.some(item => p.modules.isVisible(item.typeFlag)))} />
                   </View>
-                  <View class="flex-row flex-wrap gap-4" onLayout={({ bounds }) => width.set(bounds.size.width)}>
+                  <View class="flex-row flex-wrap gap-4">
                     <Each of={group().items} key={item => item.typeFlag}>
                       {item => (
                         <View class="min-w-0 flex-row items-center justify-center rounded-md bg-muted px-3 py-5"

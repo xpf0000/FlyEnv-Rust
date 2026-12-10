@@ -23,6 +23,7 @@ export interface ModuleDefinition {
   refreshInstalled?(): void
   tick?(): void
   dirty?(): boolean
+  selectSection?(section: string): void
   canSetVisibility?(visible: boolean): boolean | Promise<boolean>
   dispose?(): void
 }
@@ -95,6 +96,7 @@ export class AppModules {
   }
 
   navigation(): ModuleDefinition[] {
+    if (this.visibility?.state() === "failed") return this.all().filter(item => item.moduleType === "settings")
     const items = this.all().filter((item) =>
       item.moduleType === "settings" || this.showItem()[item.typeFlag] !== false)
     const knownGroups = groups.map((g) => g.id)
@@ -128,9 +130,14 @@ export class AppModules {
     return this.get(this.activeId())
   }
 
+  openSettings(section: string) {
+    const settings = this.all().find(item => item.moduleType === "settings")
+    if (settings && this.select(settings.typeFlag)) settings.selectSection?.(section)
+  }
+
   select(id: string): boolean {
     const item = this.get(id)
-    if (!item || (item.moduleType !== "settings" && this.showItem()[id] === false)) return false
+    if (!item || (item.moduleType !== "settings" && (this.visibility?.state() === "failed" || this.showItem()[id] === false))) return false
     this.activeId.set(id)
     return true
   }

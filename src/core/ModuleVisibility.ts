@@ -41,6 +41,7 @@ export class ModuleVisibility {
     } catch (error) {
       if (epoch !== this.epoch || !this.active) return
       this.error.set(error instanceof Error ? error.message : String(error))
+      this.modules.openSettings("module")
       this.state.set("failed")
     }
   }

@@ -35,9 +35,12 @@ def live_window(entry, home, *, env=None):
             else:
                 raise TimeoutError(output)
 
-            def steps(source):
-                subprocess.run(["nsh", "test", entry, f"--attach={port}"], input=source, text=True,
-                               cwd=root, env=session_env, check=True, timeout=100)
+            def steps(source, *, expect_exit=False):
+                result = subprocess.run(["nsh", "test", entry, f"--attach={port}"], input=source, text=True,
+                               cwd=root, env=session_env, capture_output=expect_exit, timeout=100)
+                if expect_exit and result.returncode and "the host left" in (result.stdout + result.stderr):
+                    return
+                result.check_returncode()
             yield steps
         except Exception:
             print(os.pread(log.fileno(), os.fstat(log.fileno()).st_size, 0).decode(errors="replace")[-4000:], flush=True)
