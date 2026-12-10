@@ -106,6 +106,7 @@ pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -
             versions()?.uninstall(version)?;
             encode(serde_json::json!({ "removed": version }))
         }
+        "configDefault" => encode(config()?.default_text()?),
         "configRead" => encode(config()?.read()?),
         "configSave" => encode(config()?.save(
             required(&args.text, "text")?,

@@ -41,6 +41,9 @@ pub trait CheckProvider: Send + Sync {
     fn check(&self, executable: &Path) -> Result<String>;
 }
 pub trait ConfigProvider: Send + Sync {
+    fn default_text(&self) -> Result<Option<String>> {
+        Ok(None)
+    }
     fn read(&self) -> Result<ConfigFile>;
     fn save(&self, text: &str, revision: &str) -> Result<ConfigFile>;
 }

@@ -1,0 +1,15 @@
+check	exit	seconds	command
+format	0	0.2	cargo fmt --all -- --check
+build	0	0.3	cargo check --workspace --locked
+clippy	0	1.5	cargo clippy --workspace --all-targets --locked -- -D warnings
+rust	0	25.1	cargo test --workspace --locked
+nsh	0	1.2	nsh check
+architecture	0	2.1	python3 scripts/check-architecture.py --runtime
+arch-self	0	0.1	python3 scripts/check-architecture.py --self-test
+wire	0	0.9	python3 scripts/check-wire.py --write --self-test
+schedule	0	0.1	node --experimental-transform-types tests/architecture/scheduling.mjs
+migration	0	0.3	python3 scripts/check-migration.py --self-test
+doctor	0	1.5	ohmyrust doctor --json
+audit	0	0.1	ohmyrust audit --cwd . --json
+deps	0	0.0	ohmyrust deps --cwd . --json
+strict	2	17.1	ohmyrust gate --cwd . --strict --json

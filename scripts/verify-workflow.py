@@ -49,7 +49,44 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-") as directory:
         "Editing one common field must save exactly that directive"
     )
     print("Verified the common field and all surrounding file contents on disk.", flush=True)
+    run_steps('''await app.press("id:tab-config")
+await app.waitFor("id:common-keepalive_timeout")
+expect(app.value("id:common-keepalive_timeout")).toBe("137")
+await app.press("id:config-default")
+await app.waitUntil(() => app.value("id:common-keepalive_timeout") === "60")
+await app.press("id:config-save")
+await app.waitUntil(() => app.texts().some(v => v.startsWith("Saved")))
+await app.press("id:notice-close")
+await app.press("id:tab-code")
+await app.waitFor("id:nginx-config-editor")''', env, "restore common view and save the default template")
+    assert config.read_text() == template, "Default template was not persisted"
     if args.common_fields_only:
+        # Values visible in the supplied Common screenshot, isolated from application defaults.
+        fixture = template.replace("    keepalive_timeout 60;", "\n".join([
+            "    keepalive_timeout 600;", "    gzip on;", "    client_max_body_size 500m;",
+            "    server_names_hash_bucket_size 128;", "    server_names_hash_max_size 512;",
+        ]))
+        config.write_text(fixture)
+        run_steps('''await app.setViewport(1519, 934)
+await app.press("id:tab-config")
+await app.press("id:tab-common")
+await app.waitUntil(() => app.value("id:common-keepalive_timeout") === "600")
+expect(app.value("id:common-client_max_body_size")).toBe("500m")
+expect(app.enabled("id:common-gzip_min_length")).toBe(false)
+await app.screenshot("docs/screenshots/v1-common-wide.png")
+await app.setViewport(860, 640)
+await app.screenshot("docs/screenshots/v1-common-narrow.png")
+await app.setViewport(1519, 934)
+await app.press("id:nav-settings")
+await app.press("id:settings-theme")
+await app.press("text:Dark Theme")
+await app.press("id:settings-language")
+await app.press("text:简体中文")
+await app.press("id:nav-nginx")
+await app.press("id:tab-config")
+await app.waitFor("id:common-keepalive_timeout")
+await app.screenshot("docs/screenshots/v1-common-dark-zh.png")''', env, "compare common configuration with a shared data fixture")
+        assert config.read_text() == fixture, "Appearance and viewport changes modified the file"
         raise SystemExit(0)
     received = threading.Event()
     done = threading.Event()

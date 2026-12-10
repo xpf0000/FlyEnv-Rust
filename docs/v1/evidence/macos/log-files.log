@@ -1,0 +1,13 @@
+evidence <temporary-capture-directory>
+✓ built the Rust crate flyenv-native (4m 40s)
+✓ built the development host for macOS (943ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✗ App.tsx › steps (30.1s)
+    the test did not end in 30 s
+    on screen: "Hermes", "FlyEnv MCP Server", "n8n", "Ollama", "OpenClaw", "Container Runtime", "Podman", "Network Tunnel", "Cloudflare Tunnel", "Cloudflared", "Web Server", "Apache", "Caddy", "FrankenPHP", "Http Serve", "Nginx", "Tomcat", "Language & Runtime", "Bun", "Deno", ".NET", "Erlang", "Flutter", "Go", "Gradle", "Java", "NodeJS", "Perl", "PHP", "PHP-FPM", "Python", "RoadRunner", "Ruby", "Rust", "Swoole CLI", "Zig", "Database Server", "ClickHouse", "MariaDB", "MongoDB", "MySQL", "Neo4j", "PostgreSQL", "Qdrant", "Cache & Message Queue", "Settings", "Service", "Version", "Configuration", "Error Log", "Log", "No Logs"
+error 1 test: 0 passed, 1 failed (31.1s)

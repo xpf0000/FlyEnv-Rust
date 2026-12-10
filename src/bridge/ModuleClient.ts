@@ -20,7 +20,7 @@ export class ModuleClient<
 > {
   constructor(private readonly moduleId: string) {}
 
-  private call<T>(name: string, args: object = {}) {
+  private call<T>(name: string, args: object | boolean = {}) {
     return request<T>(this.moduleId + "." + name, args)
   }
 
@@ -43,6 +43,19 @@ export class ModuleClient<
   cancel = () => this.call<Download>("cancel")
   uninstall = (args: Readonly<{ version: string; confirmed: true }>) =>
     this.call<{ removed: string }>("uninstall", args)
+  private modeWrite = Promise.resolve()
+  configTools = {
+    reveal: () => FlyEnv.revealConfig(this.moduleId),
+    importFile: () => FlyEnv.importConfig(),
+    exportFile: (name: string, text: string) => FlyEnv.exportConfig(name, text),
+    defaults: () => this.call<string | null>("configDefault"),
+    readMode: () => this.modeWrite.then(() => this.call<boolean>("configMode")),
+    setMode: (common: boolean) => {
+      const saved = this.modeWrite.then(() => this.call<boolean>("configSetMode", common))
+      this.modeWrite = saved.then(() => {}, () => {})
+      return saved
+    },
+  }
   readConfig = () => this.call<ConfigFile>("configRead")
   saveConfig = (text: string, revision: string) =>
     this.call<ConfigFile>("configSave", { text, revision })

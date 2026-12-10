@@ -70,6 +70,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
       title: () => t("config"),
       page: () => (
         <Configuration
+          tools={redis.configTools}
           editorId="redis-config-editor"
           document={document}
           check={{
@@ -114,6 +115,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     service: {
       running: service.running,
       disabled: () => service.serviceBusy() || !service.selected() || !service.service(),
+      disabledReason: () => service.serviceBusy() ? "busy" : !service.selected() ? "notSelected" : "serviceStatusUnavailable",
       toggle: service.toggleService,
     },
     initialize: async () => (await Promise.all([service.scan(false), service.refreshStatus()])).every(Boolean),

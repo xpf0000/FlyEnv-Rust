@@ -1,5 +1,6 @@
-import { keymap, platform, signal, Text, View, type JSX } from "nsh"
-import { Editor, type EditorRef } from "nsh/base"
+import { cleanup, effect, keymap, platform, signal, Text, View, type JSX } from "nsh"
+import { Editor, Tab, Tabs, type EditorRef } from "nsh/base"
+import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 import {
   Action,
@@ -8,15 +9,23 @@ import {
   faint,
   Field,
   footer,
-  Header,
+  Glyph,
+  Tip,
   IconButton,
   panel,
-  Segments,
 } from "../UI/index"
 import type { DocumentController } from "../../core/Module/DocumentController"
 
 export function Configuration(p: {
   document: DocumentController
+  tools: {
+    reveal(): Promise<void>
+    importFile(): Promise<string | null>
+    exportFile(name: string, text: string): Promise<boolean>
+    defaults(): Promise<string | null>
+    readMode(): Promise<boolean>
+    setMode(common: boolean): Promise<boolean>
+  }
   editorId: string
   language?: string
   common?: (setValid: (valid: boolean) => void) => JSX.Element
@@ -26,16 +35,76 @@ export function Configuration(p: {
   const loadFile = () => p.document.load()
   const commonValid = signal(true)
   const canSave = () => mode() === "code" || commonValid()
-  const saveFile = () => canSave() && p.document.save()
+  const saveFile = () => !unavailable() && canSave() && p.document.save()
   let editor!: EditorRef
   const find = signal(false),
     query = signal(""),
     replacement = signal(""),
     matches = signal(0),
     mode = signal("code")
+  let inputEpoch = 0
+  effect(() => {
+    draft()
+    commonValid()
+    inputEpoch++
+  })
+  let alive = true
+  let modeChanged = false
+  const pending = signal(false)
+  const defaultText = signal<string | null>(null)
+  cleanup(() => {
+    alive = false
+  })
+  if (p.common)
+    void p.tools
+      .readMode()
+      .then((common) => {
+        if (alive && !modeChanged) mode.set(common ? "common" : "code")
+      })
+      .catch(fail)
+  void p.tools
+    .defaults()
+    .then((value) => {
+      if (alive) defaultText.set(value)
+    })
+    .catch(fail)
+  const selectMode = (value: string) => {
+    modeChanged = true
+    mode.set(value)
+    if (p.common) void p.tools.setMode(value === "common").catch(fail)
+  }
+  const unavailable = () => !config() || loading() || saving() || pending()
+  const importFile = async () => {
+    if (unavailable()) return
+    const session = p.document.editSession()
+    const epoch = inputEpoch
+    pending.set(true)
+    try {
+      const text = await p.tools.importFile()
+      if (alive && text !== null && p.document.editSession() === session && inputEpoch === epoch) {
+        p.document.replaceDraft(text)
+      }
+    } catch (error) {
+      fail(error)
+    } finally {
+      pending.set(false)
+    }
+  }
+  const exportFile = async () => {
+    if (unavailable() || !canSave()) return
+    pending.set(true)
+    try {
+      if (await p.tools.exportFile(config()!.path.split(/[\\/]/).pop() || "config.conf", draft()))
+        notify("saved")
+    } catch (error) {
+      fail(error)
+    } finally {
+      pending.set(false)
+    }
+  }
   if (!config()) void loadFile()
   const showFind = () => {
-    mode.set("code")
+    selectMode("code")
     find.set(true)
   }
   keymap.bind("mod+s", () => void saveFile())
@@ -43,29 +112,6 @@ export function Configuration(p: {
   keymap.bind(platform.os === "macos" ? "mod+alt+f" : "mod+h", showFind)
   return (
     <View class={panel}>
-      <Header
-        right={
-          <IconButton
-            name="icon_refresh"
-            id="config-reload"
-            label={t("reload")}
-            disabled={loading() || saving()}
-            onPress={() => void loadFile()}
-          />
-        }
-      >
-        <Segments
-          items={(p.common ? ["code", "common"] : ["code"]).map((value) => ({
-            value,
-            title: t(value),
-          }))}
-          value={mode()}
-          onChange={(v) => mode.set(v)}
-        />
-        <If when={dirty()}>
-          <Text class="text-xs text-warning">{t("modified")}</Text>
-        </If>
-      </Header>
       <If
         when={!!config()}
         else={
@@ -75,7 +121,13 @@ export function Configuration(p: {
           />
         }
       >
-        <If when={mode() === "code"} else={p.common?.((valid) => commonValid.set(valid))}>
+        <If
+          when={mode() === "code"}
+          else={p.common?.((valid) => {
+            inputEpoch++
+            commonValid.set(valid)
+          })}
+        >
           <If when={find()}>
             <View class="flex-row flex-wrap items-center gap-1 p-2">
               <Field
@@ -129,25 +181,100 @@ export function Configuration(p: {
         </If>
       </If>
       <View class={footer}>
-        <Action
-          id="config-save"
-          primary
-          label={t("save")}
-          disabled={!dirty() || saving() || loading() || !canSave()}
-          onPress={() => void saveFile()}
-        />
+        <If when={!!p.common}>
+          <Tabs class="flex-row items-center">
+            <Each of={["code", "common"]}>
+              {(kind) => (
+                <Tab
+                  testID={"tab-" + kind()}
+                  selected={mode() === kind()}
+                  accessibilityLabel={t(kind())}
+                  tooltip={<Tip fileTool text={t(kind())} />}
+                  onPress={() => selectMode(kind())}
+                  class={
+                    "h-7 w-10 items-center justify-center rounded border focus-visible:ring-2 focus-visible:ring-ring " +
+                    (mode() === kind() ? "bg-primary border-primary" : "bg-card border-border")
+                  }
+                >
+                  <Glyph
+                    name={kind() === "code" ? "Document" : "Operation"}
+                    onPrimary={kind() === mode()}
+                    size={16}
+                  />
+                </Tab>
+              )}
+            </Each>
+          </Tabs>
+        </If>
+        <View class="flex-row">
+          <IconButton
+            fileTool
+            name="FolderOpened"
+            label={t("configReveal")}
+            disabled={unavailable()}
+            onPress={() => void p.tools.reveal().catch(fail)}
+          />
+          <View>
+            <IconButton
+              fileTool
+              id="config-save"
+              name="Save"
+              label={t("save")}
+              disabled={!dirty() || unavailable() || !canSave()}
+              onPress={() => void saveFile()}
+            />
+            <If when={dirty()}>
+              <View class="absolute top-1 right-1 rounded-full size-1.5 bg-destructive" />
+            </If>
+          </View>
+          <IconButton
+            fileTool
+            id="config-default"
+            name="LoadDefault"
+            label={t("configDefault")}
+            disabled={unavailable() || defaultText() === null}
+            onPress={() => {
+              const text = defaultText()
+              if (text !== null) p.document.replaceDraft(text)
+            }}
+          />
+        </View>
+        <View class="flex-row">
+          <IconButton
+            fileTool
+            id="config-import"
+            name="custom"
+            label={t("configImport")}
+            disabled={unavailable()}
+            onPress={() => void importFile()}
+          />
+          <IconButton
+            fileTool
+            id="config-export"
+            name="SaveAs"
+            label={t("configExport")}
+            disabled={unavailable() || !canSave()}
+            onPress={() => void exportFile()}
+          />
+        </View>
+        <View class="flex-1" />
+        <Action label={t("search")} onPress={showFind} disabled={!config()} />
         <If when={!!p.check}>
-          <Action
+          <IconButton
             id="config-check"
+            name="select"
             label={t("check")}
-            disabled={p.check?.disabled() || dirty()}
+            disabled={p.check?.disabled() || dirty() || unavailable()}
             onPress={() => p.check?.run()}
           />
         </If>
-        <Action label={t("search")} onPress={showFind} />
-        <Text class={"select-text " + faint + " flex-1 min-w-0"} style={{ numberOfLines: 2 }}>
-          {dirty() ? t(p.check ? "unsavedCheck" : "modified") : config()?.path}
-        </Text>
+        <IconButton
+          id="config-reload"
+          name="Refresh"
+          label={t("reload")}
+          disabled={loading() || saving() || pending()}
+          onPress={() => void loadFile()}
+        />
       </View>
     </View>
   )

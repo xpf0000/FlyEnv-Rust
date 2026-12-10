@@ -26,6 +26,11 @@ export class DocumentController {
 
   dirty = () => !!this.file() && this.draft() !== this.file()!.text
 
+  replaceDraft(text: string) {
+    this.editSession.set({})
+    this.draft.set(text.replace(/\r\n?/g, "\n"))
+  }
+
   async load() {
     if (this.loading() || this.saving() || this.confirming) return
     const before = this.draft()
@@ -37,8 +42,7 @@ export class DocumentController {
       const next = normalized(await this.provider.read())
       this.file.set(next)
       if (this.draft() === before) {
-        this.editSession.set({})
-        this.draft.set(next.text)
+        this.replaceDraft(next.text)
       }
     } catch (error) {
       this.provider.fail(error)

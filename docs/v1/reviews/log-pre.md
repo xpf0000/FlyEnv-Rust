@@ -15,3 +15,5 @@
 - `548e4c52` 修复清空失败后假成功，`96a8f0bf` 将直接报告失败的范围扩展到所有非 Windows 平台。历史 `scripts/linux-helper-migration-test.ts` 的 `selected === 'log'` 在 `043533fa` 可读，随后由 `885e2c2b` 删除。该用例模拟拒绝写入，断言有 error、没有 success、通用提权调用为零。原版 Windows 有写入失败回退分支，其实机效果另行验证。
 
 本次仅查阅历史测试，未执行。原生文件定位、三种阅读状态、实际增量读取和清空后的文件内容，须在后置评审以隔离目录走正常 UI 入口验证。
+
+记录关联：行为 `log.file-actions`，独立 reviewer `ui_pre`。结论限于本文实际核对的范围。

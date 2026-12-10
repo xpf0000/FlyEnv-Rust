@@ -86,8 +86,20 @@ import i_folder from "../../../assets/icons/folder.svg"
 import i_close from "../../../assets/icons/close.svg"
 import i_dirpath from "../../../assets/icons/dirpath.svg"
 import i_module from "../../../assets/icons/custom.svg"
+import Question from "../../../assets/icons/question.svg"
+import Document from "../../../assets/icons/element-plus/Document.svg"
+import Operation from "../../../assets/icons/element-plus/Operation.svg"
+import Save from "../../../assets/icons/save.svg"
+import SaveAs from "../../../assets/icons/saveas.svg"
+import LoadDefault from "../../../assets/icons/load-default.svg"
 import logo from "../../../assets/flyenv.png"
 export const images = {
+  Question,
+  Document,
+  Operation,
+  Save,
+  SaveAs,
+  LoadDefault,
   FolderOpened,
   Refresh,
   Notebook,

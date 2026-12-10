@@ -10,12 +10,12 @@ export function Tip(p: { text: string; fileTool?: boolean }) {
     </Tooltip>
   )
 }
-export function Glyph(p: { name: string; size?: number; active?: boolean }) {
+export function Glyph(p: { name: string; size?: number; active?: boolean; onPrimary?: boolean }) {
   return (
     <Image
       src={icon(p.name)}
       style={{ width: p.size ?? 18, height: p.size ?? 18 }}
-      class={p.active ? "tint-primary" : "tint-foreground"}
+      class={p.onPrimary ? "tint-primary-foreground" : p.active ? "tint-primary" : "tint-foreground"}
     />
   )
 }

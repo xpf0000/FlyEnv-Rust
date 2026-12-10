@@ -114,6 +114,27 @@ impl AppContext {
                 }
                 routes::encode(list.items)
             }
+            (name, "configMode" | "configSetMode") => {
+                let module = self.modules.get(name)?;
+                if module.config().is_none() {
+                    return Err(Error::new("unsupported_capability", "config"));
+                }
+                // Registered manifest identifiers select independent preferences files.
+                let id = module.manifest().type_flag;
+                let filename = format!("{id}-common-config.json");
+                let value: bool = if operation == "configMode" {
+                    routes::parse::<serde::de::IgnoredAny>(body)?;
+                    flyenv_shared::preferences::read(&self.root, &filename)
+                } else {
+                    flyenv_shared::preferences::write(
+                        &self.root,
+                        &filename,
+                        routes::parse::<bool>(body)?,
+                    )
+                }
+                .map_err(|e| Error::new("preferences", e))?;
+                routes::encode(value)
+            }
             ("settings", "get") => {
                 routes::encode(settings::get(&self.root).map_err(|e| Error::new("settings", e))?)
             }
@@ -162,6 +183,27 @@ impl AppContext {
                 return Err(Error::new("missing", "Log file does not exist"));
             }
             Ok(chunk.path)
+        })
+    }
+
+    pub fn export_config_snapshot(&self, path: &std::path::Path, text: &str) -> Result<()> {
+        self.admission.request(false, || {
+            flyenv_core::files::export_config(path, &self.root, text)
+        })
+    }
+
+    pub fn import_config_snapshot(&self, path: &std::path::Path) -> Result<String> {
+        self.admission
+            .request(false, || flyenv_core::files::import_config(path))
+    }
+
+    pub fn config_file_for_reveal(&self, module_id: &str) -> Result<PathBuf> {
+        self.admission.request(false, || {
+            let module = self.modules.get(module_id)?;
+            let config = module
+                .config()
+                .ok_or_else(|| Error::new("unsupported_capability", "config"))?;
+            Ok(config.read()?.path)
         })
     }
 

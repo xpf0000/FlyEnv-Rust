@@ -88,3 +88,7 @@ python3 scripts/measure-architecture.py \
 复验双模块原生注册使用 `FLYENV_ARCH_REDIS=1 nsh test tests/architecture/Manifest.test.tsx --target macos`。用相同版本和扫描范围单独比较持久化命中的耗时，可对测量命令增加 `--verify-revision HEAD --cache-control-output /tmp/flyenv-cache-control.jsonl`。
 
 [A8.6 环境与目录缓存验收](architecture/a8/GATE-A8.6.md)记录管理器重探、批次目录变更与超过 256 个候选的重启复现步骤。包管理器位置在应用外发生变化时，查询会复核文件身份；主动重探可调用 application.redetectEnvironment。查看批次枚举次数时启用 FLYENV_VERSION_CACHE_METRICS=1，分别读取 reads、hits 和 walk_skips。
+
+## V1 配置与迁移门禁
+
+运行 `python3 scripts/check-migration.py --self-test` 核实固定原版清单、行为和对应证据。运行 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images` 检查配置字段的 AppKit 交互、真实文件、重开后模式、恢复默认及同状态中英文窗口。脚本自建临时数据根，离线分支无需下载安装包。独立文件边界测试使用 `cargo test --locked -p flyenv-core --test config_exchange`。

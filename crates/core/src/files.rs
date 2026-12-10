@@ -113,6 +113,74 @@ fn read_bounded(file: &Path) -> Result<Vec<u8>> {
     }
     Ok(bytes)
 }
+/// Read a regular file selected in the native configuration import dialog.
+pub fn import_config(path: &Path) -> Result<String> {
+    const LIMIT: u64 = 5 * 1024 * 1024;
+    let mut options = File::options();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = options.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(Error::new(
+            "argument",
+            "Select a regular configuration file",
+        ));
+    }
+    let mut bytes = Vec::new();
+    file.take(LIMIT + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > LIMIT {
+        return Err(Error::new("size", "Configuration import exceeds 5 MiB"));
+    }
+    decode(&bytes).map(|(_, text)| text)
+}
+
+/// Export a snapshot only to a file chosen by the native save dialog.
+pub fn export_config(path: &Path, root: &Path, text: &str) -> Result<()> {
+    if text.len() as u64 > MAX_CONFIG {
+        return Err(Error::new("size", "Configuration exceeds 8 MiB"));
+    }
+    let parent = path
+        .parent()
+        .ok_or_else(|| Error::new("path", "Missing destination directory"))?
+        .canonicalize()?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| Error::new("path", "Missing destination filename"))?;
+    if parent.starts_with(root.canonicalize()?) {
+        return Err(Error::new(
+            "ownership",
+            "Save managed documents through their configuration page",
+        ));
+    }
+    let target = parent.join(name);
+    let existing = match target.symlink_metadata() {
+        Ok(info) if info.file_type().is_file() => Some(
+            File::options()
+                .write(true)
+                .open(&target)?
+                .metadata()?
+                .permissions(),
+        ),
+        Ok(_) => return Err(Error::new("ownership", "Choose a regular destination file")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e.into()),
+    };
+    let mut out = tempfile::NamedTempFile::new_in(parent)?;
+    out.write_all(text.as_bytes())?;
+    if let Some(permissions) = existing {
+        out.as_file().set_permissions(permissions)?;
+        out.as_file().sync_all()?;
+        out.persist(target).map_err(|e| e.error)?;
+    } else {
+        out.as_file().sync_all()?;
+        out.persist_noclobber(target).map_err(|e| e.error)?;
+    }
+    Ok(())
+}
 fn anchor(file: &mut File, offset: u64) -> Result<String> {
     let size = 32.min(offset);
     file.seek(SeekFrom::Start(offset - size))?;

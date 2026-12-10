@@ -20,17 +20,21 @@
         "native input and select"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
         "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/conf-common-pre.md"
+        "pre": "docs/v1/reviews/conf-common-pre.md",
+        "post": "docs/v1/reviews/conf-common-post.md"
       },
       "evidence": [
-        "docs/v1/evidence/macos/common-fields.log"
+        "docs/v1/evidence/macos/common-fields.log",
+        "docs/v1/evidence/macos/v1-common-wide.png",
+        "docs/v1/evidence/macos/v1-common-narrow.png",
+        "docs/v1/evidence/macos/v1-common-dark-zh.png"
       ],
       "platformRuns": {
         "macos": {
@@ -38,7 +42,31 @@
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/common-fields.log"
         }
-      }
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "ui_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "inventory",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "保留 URL 片段，nginx -t 实测成功"
+        },
+        {
+          "stage": "post",
+          "resolution": "暂态无效值只在表单中，不可提交"
+        },
+        {
+          "stage": "post",
+          "resolution": "文档成功保存保留同次编辑会话"
+        }
+      ]
     },
     {
       "id": "log.file-actions",
@@ -59,16 +87,51 @@
         "native controls"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/log-pre.md"
+        "pre": "docs/v1/reviews/log-pre.md",
+        "post": "docs/v1/reviews/log-post.md"
       },
-      "evidence": []
+      "evidence": [
+        "docs/v1/evidence/macos/log-files.log",
+        "docs/v1/evidence/macos/log-error.png"
+      ],
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "ui_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "inventory",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "受管路径及文件身份复核"
+        },
+        {
+          "stage": "post",
+          "resolution": "截断与后续读取结果分开"
+        },
+        {
+          "stage": "post",
+          "resolution": "修复缩略图首次可见范围"
+        }
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-log-files.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/log-files.log"
+        }
+      }
     },
     {
       "id": "version.static-table",
@@ -87,16 +150,47 @@
         "native controls"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "VERIFIED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/version-static-pre.md"
+        "pre": "docs/v1/reviews/version-static-pre.md",
+        "post": "docs/v1/reviews/version-static-post.md"
       },
-      "evidence": []
+      "evidence": [
+        "docs/v1/evidence/macos/static-table.log",
+        "docs/v1/evidence/macos/static-table.md"
+      ],
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "无收据的现有可执行文件显示已安装且禁止卸载"
+        },
+        {
+          "stage": "post",
+          "resolution": "收据存在而程序已丢失时只允许清理残留"
+        }
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-static-release.py --screenshots-dir docs/v1/evidence/macos",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/static-table.log"
+        }
+      }
     },
     {
       "id": "conf.file-actions",
@@ -118,12 +212,78 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/conf-tools-pre.md",
+        "post": "docs/v1/reviews/conf-tools-post.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/config-exchange.log",
+        "docs/v1/evidence/macos/config-views.log"
+      ],
+      "platformRuns": {
+        "macos": {
+          "artifact": "docs/v1/evidence/macos/config-views.log",
+          "command": "python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-tools-images",
+          "exitCode": 0
+        }
+      }
+    },
+    {
+      "id": "shell.navigation",
+      "owner": "AppModules / AppShell",
+      "source": [
+        "src/render/components/Aside/Index.vue",
+        "src/render/components/Native/TitleBar.vue"
+      ],
+      "implementation": [
+        "src/app/AppShell.tsx",
+        "src/core/AppModules.ts"
+      ],
+      "acceptance": "docs/v1/modules/shell.md",
+      "depends": [
+        "module registration",
+        "module-specific provider"
+      ],
+      "status": "IN_PROGRESS",
+      "strategy": "ADAPT",
+      "platforms": {
         "macos": "NOT_RUN",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/conf-tools-pre.md"
+        "pre": "docs/v1/reviews/shell-pre.md"
+      },
+      "evidence": []
+    },
+    {
+      "id": "service.installed-table",
+      "owner": "ServiceManager / module installed provider",
+      "source": [
+        "src/render/components/ServiceManager/index.vue",
+        "src/render/components/ServiceManager/setup.ts"
+      ],
+      "implementation": [
+        "src/components/ServiceManager/Index.tsx"
+      ],
+      "acceptance": "docs/v1/modules/service-table.md",
+      "depends": [
+        "module registration",
+        "module-specific provider"
+      ],
+      "status": "IN_PROGRESS",
+      "strategy": "ADAPT",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/service-table-pre.md"
       },
       "evidence": []
     }

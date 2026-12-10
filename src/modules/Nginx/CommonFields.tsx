@@ -1,5 +1,5 @@
 import { computed, effect, Scroll, signal, Text, View, windowSize } from "nsh"
-import { Check, ChoiceField, faint, Field, outline, Tip } from "../../components/UI/index"
+import { Check, ChoiceField, Glyph, faint, Field, outline, Tip } from "../../components/UI/index"
 import { t } from "../../lang/index"
 import type { DocumentController } from "../../core/Module/DocumentController"
 import { defaults, editDirective, inspect, names, type Directive } from "./CommonDirectives"
@@ -51,7 +51,7 @@ export function CommonFields(p: { document: DocumentController; setValid(valid: 
   }
   return (
     <Scroll class="flex-1">
-      <View class="p-4 gap-3">
+      <View class="p-6 gap-3">
         <If when={parsed().insertion < 0}>
           <Text class={faint}>{t("nginx.commonReadOnly")}</Text>
         </If>
@@ -62,23 +62,19 @@ export function CommonFields(p: { document: DocumentController; setValid(valid: 
           <Each of={names} key={(name) => name}>
             {(name) => (
               <View class={outline + " min-w-0"} style={{ width: Math.max(1, cardWidth()) }}>
-                <View class="flex-row items-center justify-between gap-1 px-3 py-2 border-b border-border">
+                <View class="flex-row items-center justify-between gap-1 px-3 min-h-[60px] border-b border-border">
                   <Check
                     label={name()}
                     checked={parsed().entries.has(name())}
                     disabled={readOnly(name())}
                     onChange={(on) => toggle(name(), on)}
                   />
-                  <Text
-                    focusable
-                    accessibilityLabel={t("nginx.tip_" + name())}
-                    tooltip={<Tip text={t("nginx.tip_" + name())} />}
-                    class={faint}
-                  >
-                    ⓘ
-                  </Text>
+                  <View focusable accessibilityLabel={t("nginx.tip_" + name())}
+                    tooltip={<Tip fileTool text={t("nginx.tip_" + name())} />} class="opacity-70">
+                    <Glyph name="Question" size={15} />
+                  </View>
                 </View>
-                <View class="p-3">
+                <View class="p-5">
                   <If
                     when={name() === "gzip"}
                     else={

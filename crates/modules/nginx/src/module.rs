@@ -60,6 +60,9 @@ impl CheckProvider for NginxModule {
 }
 
 impl ConfigProvider for NginxModule {
+    fn default_text(&self) -> Result<Option<String>> {
+        Ok(Some(include_str!("nginx.conf").to_owned()))
+    }
     fn read(&self) -> Result<ConfigFile> {
         self.read_config()
     }

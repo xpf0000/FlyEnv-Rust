@@ -21,6 +21,7 @@ export function Configuration() {
   return (
     <ConfigEditor
       document={document}
+      tools={nginx.configTools}
       editorId="nginx-config-editor"
       language="nginx"
       common={(setValid) => <CommonFields document={document} setValid={setValid} />}

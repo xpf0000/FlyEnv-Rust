@@ -11,7 +11,7 @@ export class BackendError extends Error {
   }
 }
 
-export async function request<T>(route: string, args: object = {}): Promise<T> {
+export async function request<T>(route: string, args: object | boolean = {}): Promise<T> {
   try {
     const result = await FlyEnv.request(route, JSON.stringify(args))
     return JSON.parse(result) as T

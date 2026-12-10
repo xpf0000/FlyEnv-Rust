@@ -1,0 +1,8 @@
+   Compiling flyenv-core v0.1.0 (<repository>/crates/core)
+    Finished `test` profile [unoptimized] target(s) in 0.93s
+     Running tests/config_exchange.rs (target/debug/build/flyenv-core/cb8863febf85a417/out/config_exchange-cb8863febf85a417)
+
+running 1 test
+test exchange_respects_managed_paths_encoding_and_import_limits ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s

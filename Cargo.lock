@@ -523,6 +523,7 @@ dependencies = [
  "flyenv-platform",
  "flyenv-shared",
  "flyenv-terminal",
+ "libc",
  "reqwest",
  "sha2 0.10.9",
  "tempfile",

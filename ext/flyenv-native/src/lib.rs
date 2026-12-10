@@ -74,6 +74,66 @@ impl FlyEnv {
         reveal_path(path).await.map_err(|e| failure("reveal", e))
     }
 
+    /// Select a managed document in its platform file manager.
+    pub async fn reveal_config(module_id: String) -> Result<(), String> {
+        let path = blocking(move || {
+            context()?
+                .config_file_for_reveal(&module_id)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        reveal_path(path).await.map_err(|e| failure("reveal", e))
+    }
+
+    /// Import from a file explicitly chosen in the system picker.
+    pub async fn import_config() -> Result<Option<String>, String> {
+        let picked = pick_paths(nsh_core::file_dialog::OpenDialog::files()).await?;
+        let Some(path) = picked.and_then(|paths| paths.into_iter().next()) else {
+            return Ok(None);
+        };
+        blocking(move || {
+            context()?
+                .import_config_snapshot(&path)
+                .map(Some)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))?
+    }
+
+    /// Export the supplied draft snapshot to the user's chosen destination.
+    pub async fn export_config(suggested_name: String, text: String) -> Result<bool, String> {
+        // This hint supplies a basename only. The system dialog owns destination selection.
+        let name = suggested_name
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or("config.conf");
+        let source = std::path::Path::new(name);
+        let ext = source
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("conf");
+        let stem = source
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("config");
+        let dialog = nsh_core::file_dialog::SaveDialog::new()
+            .file_name(format!("{stem}-custom.{ext}"))
+            .filter(nsh_core::file_dialog::FileFilter::new("Config File", [ext]));
+        let Some(path) = pick_save_path(dialog).await? else {
+            return Ok(false);
+        };
+        blocking(move || {
+            context()?
+                .export_config_snapshot(&path, &text)
+                .map(|()| true)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))?
+    }
+
     /// Execute one application request off the UI thread and return its serialized result.
     pub async fn request(route: String, body: String) -> Result<String, String> {
         blocking(move || {
