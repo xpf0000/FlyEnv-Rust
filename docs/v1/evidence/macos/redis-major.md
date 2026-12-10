@@ -12,4 +12,4 @@ macOS arm64，临时数据根。正式构造为 `RedisModule::with_major_discove
 
 两次 SET 同名键、SAVE 都返回 OK，停机后两份 `db-N/dump.rdb` 非空；8 的启动与落盘期间，7 的快照字节不变。创建新 RedisModule、重新扫描和逐一重启后，GET 分别返回 7、8。随后两个 major 都显式采用 `appendonly yes`、`save ""`，各自写入先前 RDB 不含的新键，检查 `appendonlydir/appendonly.aof.manifest` 有增量段，重新启动并读回各自值；另一个 major 的 manifest 字节保持一致。INFO SERVER 显示的 PID 与应用记录相符。运行 A 时改选 B 后，保存触发的受管重启不能停止 A。命令不触及系统包或已运行的外部服务。
 
-`redis.ext.documentTarget` 接受 `{}` 或 `{bin}`。返回的 `{major,kind}` 中，kind 是不透明的已选文档身份。配置读取与默认请求可传 `{target:kind}`，配置保存使用读回的 revision，日志读取、清空及定位传 kind，配置定位使用 `FlyEnv.revealConfig(moduleId,target?)`。旧 harness 保留无 target 配置与 server 日志。要求非空 `requirepass` 的真实运行在单独子段中验证；本次来源表、托盘、Commander、旧数据显式导入与 Windows/Linux 实机均不在此结果中。
+`redis.ext.documentTarget` 接受 `{}` 或 `{bin}`。返回的 `{major,kind}` 中，kind 是不透明的已选文档身份。配置读取与默认请求可传 `{target:kind}`，配置保存使用读回的 revision，日志读取、清空及定位传 kind，配置定位使用 `FlyEnv.revealConfig(moduleId,target?)`。旧 harness 保留无 target 配置与 server 日志。带认证的运行结果见[认证启动与重启](redis-auth.md)。本次来源表、托盘、Commander、旧数据显式导入与 Windows/Linux 实机均不在此结果中。

@@ -18,9 +18,19 @@ pub enum StopSignal {
 #[cfg(unix)]
 const SUPERVISOR: &str = r#"
 signal=$1
-shift
-"$@" </dev/null &
+input=$2
+receipt=$3
+shift 3
+if [ -n "$input" ]; then
+  "$@" <&1 >/dev/null &
+else
+  "$@" </dev/null >/dev/null &
+fi
 service=$!
+exec 1>/dev/null
+if [ -n "$receipt" ]; then
+  printf '%s\n' "$service" > "$receipt" || { kill -s "$signal" "$service"; wait "$service"; exit 1; }
+fi
 exec 3<&0
 ( IFS= read -r ignored <&3; kill -s "$signal" "$service" 2>/dev/null ) &
 watcher=$!
@@ -30,6 +40,54 @@ kill "$watcher" 2>/dev/null
 wait "$watcher" 2>/dev/null
 exit "$code"
 "#;
+
+/// Kernel identity of the peer on a private, already-connected Unix socket.
+#[cfg(unix)]
+pub fn local_peer_pid(stream: &std::os::unix::net::UnixStream) -> io::Result<u32> {
+    use std::os::fd::AsRawFd;
+    #[cfg(target_os = "macos")]
+    let (level, option, mut value) = (libc::SOL_LOCAL, libc::LOCAL_PEERPID, 0 as libc::pid_t);
+    #[cfg(target_os = "linux")]
+    let (level, option, mut value) = (
+        libc::SOL_SOCKET,
+        libc::SO_PEERCRED,
+        libc::ucred {
+            pid: 0,
+            uid: 0,
+            gid: 0,
+        },
+    );
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        let mut size = std::mem::size_of_val(&value) as libc::socklen_t;
+        // SAFETY: the kernel receives the exact-sized writable object for this socket option.
+        let rc = unsafe {
+            libc::getsockopt(
+                stream.as_raw_fd(),
+                level,
+                option,
+                std::ptr::from_mut(&mut value).cast(),
+                &mut size,
+            )
+        };
+        if rc != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        #[cfg(target_os = "macos")]
+        let pid = value;
+        #[cfg(target_os = "linux")]
+        let pid = value.pid;
+        u32::try_from(pid).map_err(|_| io::Error::other("Invalid peer PID"))
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        let _ = stream.as_raw_fd();
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Unix peer PID unavailable",
+        ))
+    }
+}
 
 pub struct OwnedProcess(Child);
 
@@ -41,7 +99,31 @@ impl OwnedProcess {
         stderr: File,
         stop: StopSignal,
     ) -> io::Result<Self> {
+        Self::start_with_config(executable, arguments, directory, stderr, stop, None, None)
+    }
+
+    /// Pass private configuration to a Unix service using an already-open file.
+    pub fn start_with_config(
+        executable: &Path,
+        arguments: &[OsString],
+        directory: &Path,
+        stderr: File,
+        stop: StopSignal,
+        config: Option<&File>,
+        pid_receipt: Option<&Path>,
+    ) -> io::Result<Self> {
         check_active()?;
+        #[cfg(unix)]
+        let input = config
+            .map(|mut file| {
+                use std::os::unix::net::UnixStream;
+                let (read, mut write) = UnixStream::pair()?;
+                write.set_write_timeout(Some(std::time::Duration::from_millis(200)))?;
+                io::copy(&mut file, &mut write)?;
+                write.shutdown(std::net::Shutdown::Write)?;
+                Ok::<_, io::Error>(read)
+            })
+            .transpose()?;
         #[cfg(unix)]
         let mut command = {
             let mut command = Command::new("/bin/sh");
@@ -51,19 +133,39 @@ impl OwnedProcess {
             };
             command
                 .args(["-c", SUPERVISOR, "flyenv-service", signal])
+                .arg(if input.is_some() { "stdin" } else { "" })
+                .arg(pid_receipt.unwrap_or_else(|| Path::new("")))
                 .arg(executable);
+            if input.is_some() {
+                command.arg("-");
+            }
             command
         };
         #[cfg(not(unix))]
         let mut command = {
-            let _ = stop;
+            let _ = (stop, pid_receipt);
+            if config.is_some() {
+                return Err(io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    "Private input requires Unix",
+                ));
+            }
             Command::new(executable)
         };
+        // Stdout is otherwise discarded. Use its descriptor to carry the one-shot
+        // input into the service, then close it in the supervisor before forking
+        // the watcher. Stdin remains the independent lifecycle control channel.
+        #[cfg(unix)]
+        let output = input
+            .map(|stream| Stdio::from(std::os::fd::OwnedFd::from(stream)))
+            .unwrap_or_else(Stdio::null);
+        #[cfg(not(unix))]
+        let output = Stdio::null();
         command
             .args(arguments)
             .current_dir(directory)
             .stdin(Stdio::piped())
-            .stdout(Stdio::null())
+            .stdout(output)
             .stderr(stderr)
             .spawn()
             .map(Self)

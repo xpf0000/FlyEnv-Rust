@@ -1,4 +1,5 @@
 //! Redis discovery, private version documents and supervised service ownership.
+mod auth;
 mod config;
 mod major;
 pub use major::DocumentTarget;
@@ -20,8 +21,8 @@ use std::{
     collections::BTreeMap,
     ffi::OsString,
     fs::{self, File},
-    io::{Read, Write},
-    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+    io::Write,
+    net::{Ipv4Addr, SocketAddr, TcpListener},
     path::{Path, PathBuf},
     sync::Mutex,
     thread,
@@ -207,11 +208,33 @@ impl RedisModule {
         args.push(pidfile.clone().into());
         args.extend([OsString::from("--logfile"), log.into()]);
         args.extend(options.arguments);
+        let proof = auth::Readiness::new()?;
+        if options.auth.is_some() {
+            args.extend([
+                "--unixsocket".into(),
+                proof.socket().into(),
+                "--unixsocketperm".into(),
+                "600".into(),
+            ]);
+        }
         {
             let mut owner = lock(&self.service)?;
             owner.require_intent(action)?;
             owner.starting(bin);
-            let child = OwnedProcess::start(bin, &args, cwd, stderr, StopSignal::Term)?;
+            let config = options
+                .auth
+                .as_ref()
+                .map(|password| password.private_config(&self.dir))
+                .transpose()?;
+            let child = OwnedProcess::start_with_config(
+                bin,
+                &args,
+                cwd,
+                stderr,
+                StopSignal::Term,
+                config.as_ref(),
+                Some(&proof.receipt()),
+            )?;
             owner.attach(child);
         }
         drop(selected);
@@ -224,7 +247,7 @@ impl RedisModule {
             if let Ok(raw) = fs::read_to_string(&pidfile)
                 && let Ok(pid) = raw.trim().parse::<u32>()
                 && pid > 1
-                && ping(address)
+                && proof.ready(address, pid, options.auth.as_ref())
             {
                 lock(&self.service)?.ready(pid);
                 return Ok(());
@@ -283,19 +306,6 @@ impl RedisModule {
             thread::sleep(Duration::from_millis(25));
         }
     }
-}
-
-fn ping(address: SocketAddr) -> bool {
-    let Ok(mut socket) = TcpStream::connect_timeout(&address, Duration::from_millis(150)) else {
-        return false;
-    };
-    let mut response = [0; 7];
-    socket
-        .set_read_timeout(Some(Duration::from_millis(200)))
-        .is_ok()
-        && socket.write_all(b"*1\r\n$4\r\nPING\r\n").is_ok()
-        && socket.read_exact(&mut response).is_ok()
-        && response == *b"+PONG\r\n"
 }
 
 impl InstallationProvider for RedisModule {

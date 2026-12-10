@@ -2,6 +2,7 @@ use flyenv_shared::{Error, Result};
 use std::net::{Ipv4Addr, TcpListener};
 
 pub(crate) struct Options {
+    pub auth: Option<super::auth::Password>,
     pub port: u16,
     pub timeout: u32,
     pub arguments: Vec<std::ffi::OsString>,
@@ -55,6 +56,7 @@ pub(crate) fn parse(text: &str) -> Result<Options> {
     Ok(Options {
         port: port.ok_or_else(|| Error::new("argument", "Missing port"))?,
         timeout,
+        auth: None,
         arguments: ["--save", "", "--appendonly", "no"].map(Into::into).into(),
     })
 }

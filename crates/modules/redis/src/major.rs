@@ -228,6 +228,7 @@ impl MajorFiles {
         let mut port = 6379;
         let mut timeout = 0;
         let mut arguments: Vec<OsString> = Vec::new();
+        let mut auth = None;
         for (i, line) in text.lines().enumerate() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
@@ -294,13 +295,7 @@ impl MajorFiles {
                 "dbfilename" if value == "dump.rdb" => push(&mut arguments, key, value),
                 "appendfilename" if value == "appendonly.aof" => push(&mut arguments, key, value),
                 "appenddirname" if value == "appendonlydir" => push(&mut arguments, key, value),
-                "requirepass" if value == "\"\"" => (),
-                "requirepass" => {
-                    return Err(Error::new(
-                        "unsupported_config",
-                        "Redis authenticated readiness is unavailable for this supervised instance",
-                    ));
-                }
+                "requirepass" => auth = super::auth::Password::parse(value)?,
                 _ => return Err(bad()),
             }
         }
@@ -308,6 +303,7 @@ impl MajorFiles {
             port,
             timeout,
             arguments,
+            auth,
         })
     }
     pub(super) fn check_data(&self, root: &Path) -> Result<()> {

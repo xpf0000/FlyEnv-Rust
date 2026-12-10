@@ -404,3 +404,134 @@ fn changing_selection_during_an_owned_restart_does_not_relaunch_the_stale_instal
         after
     );
 }
+
+#[test]
+#[ignore = "requires real Redis 7 and 8 binaries in the test environment"]
+fn authenticated_instances_require_auth_and_keep_secrets_out_of_process_arguments() {
+    use flyenv_module_api::{
+        module::ServiceProvider,
+        service::{Phase, ServiceAction},
+    };
+    use std::io::{BufRead, BufReader, Write};
+    let root = tempfile::tempdir().unwrap();
+    let module = product(root.path());
+    let bins = ["FLYENV_TEST_REDIS_7", "FLYENV_TEST_REDIS_8"].map(|v| {
+        PathBuf::from(std::env::var_os(v).unwrap())
+            .canonicalize()
+            .unwrap()
+    });
+    module
+        .scan(&bins.clone().map(|p| p.parent().unwrap().to_owned()))
+        .unwrap();
+    let unique = tempfile::NamedTempFile::new_in(root.path()).unwrap();
+    let secret = format!(
+        "test #{}\\\"",
+        unique.path().file_name().unwrap().to_str().unwrap()
+    );
+    let encode = |value: &str| value.replace('\\', "\\\\").replace('"', "\\\"");
+    for bin in &bins {
+        choose(&module, bin);
+        let selected = module.document_target().unwrap();
+        let doc = module.read().unwrap();
+        let port = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let config = format!(
+            "{}\nrequirepass \"{}\"",
+            doc.text.replace("port 6379", &format!("port {port}")),
+            encode(&secret)
+        );
+        let saved = module
+            .save(&config, &doc.revision)
+            .expect("authenticated configuration should save");
+        let start = module
+            .control(ServiceAction::Start, Some(bin))
+            .expect("authenticated instance should become ready");
+        assert_eq!(start.state, Phase::Running);
+        let pid = start.pid.unwrap().to_string();
+        let ps = |column: &str, p: &str| {
+            String::from_utf8(
+                std::process::Command::new("ps")
+                    .args(["-ww", "-p", p, "-o", column])
+                    .output()
+                    .unwrap()
+                    .stdout,
+            )
+            .unwrap()
+        };
+        let parent = ps("ppid=", &pid);
+        let supervisor = ps("command=", parent.trim());
+        let receipt = supervisor
+            .split_whitespace()
+            .find(|arg| arg.starts_with("/tmp/flyenv-r-") && arg.ends_with("/child.pid"))
+            .expect("supervised PID receipt");
+        assert!(
+            !Path::new(receipt).parent().unwrap().exists(),
+            "startup socket directory survived readiness"
+        );
+        let marker = unique.path().file_name().unwrap().to_str().unwrap();
+        for who in [&*pid, parent.trim()] {
+            assert!(
+                !ps("command=", who).contains(marker),
+                "secret found in argv"
+            );
+        }
+        assert!(resp(port, &["PING"]).starts_with("-NOAUTH"));
+        let authenticated = |password: &str| {
+            let connection = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+            connection
+                .set_read_timeout(Some(std::time::Duration::from_secs(3)))
+                .unwrap();
+            let mut reader = BufReader::new(connection);
+            write!(
+                reader.get_mut(),
+                "*2\r\n$4\r\nAUTH\r\n${}\r\n{}\r\n",
+                password.len(),
+                password
+            )
+            .unwrap();
+            let mut reply = String::new();
+            reader.read_line(&mut reply).unwrap();
+            (reply, reader)
+        };
+        let (ok, mut reader) = authenticated(&secret);
+        assert_eq!(ok, "+OK\r\n");
+        reader
+            .get_mut()
+            .write_all(
+                b"*3\r\n$3\r\nSET\r\n$4\r\nitem\r\n$3\r\none\r\n*2\r\n$3\r\nGET\r\n$4\r\nitem\r\n",
+            )
+            .unwrap();
+        let mut replies = [0; 14];
+        std::io::Read::read_exact(&mut reader, &mut replies).unwrap();
+        assert_eq!(&replies, b"+OK\r\n$3\r\none\r\n");
+        let replacement = format!("{secret}-rotated");
+        let changed = config.replace(&encode(&secret), &encode(&replacement));
+        let new = module.save(&changed, &saved.revision).unwrap();
+        let restarted = module
+            .control(
+                ServiceAction::RestartSaved {
+                    generation: start.generation,
+                },
+                Some(bin),
+            )
+            .unwrap();
+        assert_ne!(restarted.pid, start.pid);
+        assert!(resp(port, &["PING"]).starts_with("-NOAUTH"));
+        assert!(authenticated(&secret).0.starts_with("-WRONGPASS"));
+        assert_eq!(authenticated(&replacement).0, "+OK\r\n");
+        module.control(ServiceAction::Stop, None).unwrap();
+        assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_err());
+        let log = module.read_log(&selected.kind, None).unwrap();
+        assert!(!log.text.contains(marker), "secret found in Redis log");
+        let malformed = format!("{}\nrequirepass \"unterminated", changed);
+        let error = module.save(&malformed, &new.revision).unwrap_err();
+        assert!(
+            !error.message.contains(marker),
+            "save error exposed a secret"
+        );
+        assert_eq!(module.read().unwrap().revision, new.revision);
+    }
+}
