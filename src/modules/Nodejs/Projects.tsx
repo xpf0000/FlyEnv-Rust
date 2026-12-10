@@ -5,6 +5,8 @@ import { Action, confirm, Empty, Field, font, IconButton, panel } from "../../co
 import type { Installation } from "../../bridge"
 import { t } from "../../lang/index"
 import { newProject, ProjectStore } from "./ProjectStore"
+import { ProjectFileDrawer, type ProjectFileClient } from "./ProjectFiles"
+import type { ProjectDocuments } from "./ProjectDocuments"
 import { ProjectEditor } from "./ProjectEditor"
 import type { ProjectRuns } from "./ProjectRuns"
 import type { NodeProject } from "./Wire"
@@ -69,6 +71,8 @@ function ProjectLinks(p: { project: NodeProject }) {
 
 export function Projects(p: {
   store: ProjectStore
+  files: ProjectDocuments
+  client: ProjectFileClient
   runs: ProjectRuns
   scanError: () => string
   installations: () => Installation[]
@@ -252,6 +256,12 @@ export function Projects(p: {
                   class="min-w-0 flex-row flex-wrap gap-2"
                   style={{ width: width() >= 940 ? 248 : undefined }}
                 >
+                  <IconButton id={"project-logs-" + item().id} label={t("accessLog")} name="log"
+                    onPress={() => void p.files.open(item().id, "logs")} />
+                  <If when={item().configPath.length > 0}>
+                    <IconButton id={"project-configs-" + item().id} label={t("config")} name="config"
+                      onPress={() => void p.files.open(item().id, "configs")} />
+                  </If>
                   <PackageButton id={item().id} />
                   <Action
                     id={"project-edit-" + item().id}
@@ -271,6 +281,7 @@ export function Projects(p: {
           </Each>
         </If>
       </Scroll>
+      <ProjectFileDrawer files={p.files} client={p.client} />
       <If when={!!draft()}>
         <ProjectEditor
           project={draft()!.project}

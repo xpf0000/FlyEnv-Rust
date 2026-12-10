@@ -1,6 +1,7 @@
 import { registerMessages } from "../../lang/index"
 
 registerMessages("nodeProjects", {
+  discardDocument: ["Discard changes to this project file?", "放弃对此项目文件的修改？"],
   noServices: ["No service projects", "没有服务项目"],
   title: ["Node.js Projects", "Node.js 项目"],
   empty: ["No projects", "暂无项目"],

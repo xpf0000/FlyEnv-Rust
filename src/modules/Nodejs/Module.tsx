@@ -1,4 +1,6 @@
 import { signal } from "nsh"
+import { ProjectDocuments } from "./ProjectDocuments"
+import { confirm } from "../../components/UI/index"
 import { Projects } from "./Projects"
 import { ProjectRuns } from "./ProjectRuns"
 import { ProjectStore } from "./ProjectStore"
@@ -10,7 +12,7 @@ import { lazyModule } from "../../core/Module/LazyService"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { installationTable } from "../../components/ServiceManager/Installations"
-import { fail } from "../../core/Notification"
+import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 
 export function createNodeModule(): ModuleDefinition {
@@ -28,6 +30,13 @@ export function createNodeModule(): ModuleDefinition {
     (current) => {
       const node = new ModuleClient<Installation, Operations>("node")
       const { list, provider } = installationTable("node", "NodeJS", node, current)
+      const files = new ProjectDocuments({
+        list: id => node.specific("projectFiles", {id}),
+        read: key => node.readConfig(key),
+        save: node.saveConfig,
+        discard: () => confirm(t("modified"), t("nodeProjects.discardDocument")),
+        saved: file => notify("saved", file.path),
+      }, current)
       const projects = new ProjectStore(
         {
           read: () => node.specific("projects", {}),
@@ -61,6 +70,8 @@ export function createNodeModule(): ModuleDefinition {
           page: () => (
             <Projects
               store={projects}
+              files={files}
+              client={node}
               runs={runs}
               installations={list.installations}
               scanError={list.scanError}
@@ -105,8 +116,8 @@ export function createNodeModule(): ModuleDefinition {
         tick: () => {
           void runs.refresh()
         },
-        dirty,
-        inUse: () => projects.busy() || runs.inUse(),
+        dirty: () => dirty() || files.dirty(),
+        inUse: () => projects.busy() || runs.inUse() || files.saving(),
         refreshInstalled: () => {
           if (installedLoaded || list.fetching()) void list.refreshAfterChange()
         },
