@@ -222,7 +222,8 @@
       },
       "evidence": [
         "docs/v1/evidence/macos/config-exchange.log",
-        "docs/v1/evidence/macos/config-views.log"
+        "docs/v1/evidence/macos/config-views.log",
+        "docs/v1/evidence/macos/config-system-panel.md"
       ],
       "platformRuns": {
         "macos": {
@@ -251,14 +252,25 @@
       "status": "IN_PROGRESS",
       "strategy": "ADAPT",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/shell-pre.md"
+        "pre": "docs/v1/reviews/shell-pre.md",
+        "post": "docs/v1/reviews/shell-post.md"
       },
-      "evidence": []
+      "evidence": [
+        "docs/v1/evidence/macos/shell.md",
+        "docs/v1/evidence/macos/shell.log"
+      ],
+      "platformRuns": {
+        "macos": {
+          "artifact": "docs/v1/evidence/macos/shell.log",
+          "command": "python3 tests/ui/verify-shell.py --screenshots-dir docs/v1/evidence/macos",
+          "exitCode": 0
+        }
+      }
     },
     {
       "id": "service.installed-table",
