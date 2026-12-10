@@ -25,3 +25,9 @@
 macOS arm64，在新临时目录提取原版 Redis fork 的 `src/fork/module/Redis/index.ts`、原版 ForkPromise、隔离加载器与 macOS 模板。通过真实文件适配器分别调用原版 initConf/getConfigFiles，确认仅传 version 时拒绝；7/8 各生成主配置、默认副本和独立 db。删去 7 的默认副本，在主配置追加注释后以同一 major 重试：主配置保留注释，缺失的默认无重建。
 
 执行实际服务时使用 Homebrew Redis 8.6.0，以及从已有 inactive MacPorts 包 `redis-7.2.1_0.darwin_22.arm64.tbz2` 只读提取到临时目录的 7.2.1。分别使用上述原版生成的配置，仅在启动参数中限定 `--bind 127.0.0.1 --port <临时端口> --protected-mode yes --daemonize no`。两版都在自己的 Redis 日志中写入启动/退出记录，各生成 109 字节 RDB；启动 8 时 7 的 RDB 保持原字节，两版重新启动都读回自己保存的键。该结果提供可复现的双 major 产品测试前提；FlyEnv-Rust 新 owner、Windows/Linux 及 AOF 实机仍待验收。
+
+## 第一段前审裁定
+
+已与实施者 inventory 核对[实施清单](../modules/redis-major.md)。**通过正式 Redis major 文件与进程子段前审，可开始实施。** 保留现有验证构造，正式模式复用同一模块、安装扫描与 OwnedService。按持久化选择、已验证扫描和实际版本三者一致解析 major。磁盘文件与 UI 文档/日志动作绑定目标身份，检查活动 A 的进程与切换到 B 后的迟到写入。原有业务文件、默认副本、数据及旧验证实例分开保护。
+
+后审使用真实 7/8 二进制、临时端口与私有目录。检查 RDB 的独立同名键，并让 AOF 用例写入仅 AOF 持有的新键，检查多段文件、manifest 与重启读回，记录另一 major 及旧数据的字节身份。验证模式继续原有约束与回归。显式导入未知归属旧数据、Commander、托盘和 Windows/Linux 实机另验。本裁定限定了实现边界，后审须独立执行实际产品入口与两种持久化。
