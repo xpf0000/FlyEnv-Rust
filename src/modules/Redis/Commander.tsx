@@ -32,7 +32,7 @@ export class RedisCommander {
       if (!local || Number(local[1]) < 8081 || Number(local[1]) > 8100)
         throw new Error(t("redis.invalidPanel"))
       try {
-        await this.browse(url)
+        if (!(await this.browse(url)).opened) throw new Error()
       } catch {
         throw new Error(t("redis.browserError"))
       }

@@ -14,6 +14,7 @@ const panel = new RedisCommander({
 }, () => true, async () => {
   if (browserFailed) { browserFailed = false; throw Error("sensitive URL from platform") }
   browsed.update(count => count + 1)
+  return { opened: true }
 })
 const local = "http://127.0.0.1:8081/sso?access_token=fixture.only.unit"
 mount(() => <Window id="probe" title="Panel lifecycle"><View>
