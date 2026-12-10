@@ -24,7 +24,6 @@ struct Args {
     #[serde(default)]
     dirs: Vec<PathBuf>,
     bin: Option<PathBuf>,
-    generation: Option<u64>,
     version: Option<String>,
     kind: Option<String>,
     text: Option<String>,
@@ -89,11 +88,15 @@ pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -
             encode(service()?.control(action, Some(args.executable()?))?)
         }
         "restartSaved" => {
-            let generation = args
-                .generation
-                .ok_or_else(|| Error::new("argument", "generation"))?;
+            #[derive(Deserialize)]
+            struct SavedRestart {
+                generation: u64,
+            }
+            let command: SavedRestart = parse(body)?;
             let result = service()?.control(
-                ServiceAction::RestartSaved { generation },
+                ServiceAction::RestartSaved {
+                    generation: command.generation,
+                },
                 Some(args.executable()?),
             );
             // Shutdown can also interrupt the validation subprocess before launch.

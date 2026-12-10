@@ -103,7 +103,7 @@ export class InstalledController<Item extends { bin: string }> extends Installat
     const restart = provider.restartSaved
     if (restart) this.configRestarts = new ConfigRestarts({
       status: this.service,
-      selected: this.selected,
+      selected: () => this.current()?.bin ?? "",
       available: currentOwner,
       busy: this.serviceBusy,
       restart,
