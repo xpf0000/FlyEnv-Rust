@@ -1,4 +1,4 @@
-"""Render the pinned original Nginx components in an isolated, read-only macOS Electron window."""
+"""Render the pinned original FlyEnv components in an isolated, read-only macOS Electron window."""
 import argparse
 import importlib.util
 import json
@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 RESOURCES = Path(__file__).with_name("original-renderer")
 parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--views", choices=("nginx", "settings"), default="nginx")
 parser.add_argument("--original-checkout", type=Path, default=ROOT.parent / "FlyEnv")
 parser.add_argument("--screenshots-dir", type=Path, required=True)
 
@@ -41,7 +42,7 @@ def install_rows(tmp):
     (tmp / "static-rows.json").write_text(json.dumps(rows))
 
 
-def run(original, output):
+def run(original, output, views):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-original-renderer-") as workspace:
         tmp = Path(workspace)
@@ -61,17 +62,21 @@ def run(original, output):
         (tmp / "error.log").write_text(
             "2026/12/11 10:00:00 [warn] 123#0: fixture-log\n"
             + "2026/12/11 10:00:01 [error] fixture: 測試 " + " repeated" * 30 + "\n")
-        install_rows(tmp)
+        if views == "nginx":
+            install_rows(tmp)
+        else:
+            index = tmp / "index.html"
+            index.write_text(index.read_text().replace("/renderer.mjs", "/settings-renderer.mjs"))
         electron = tmp / "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
         owner = tmp / "sandbox-home"
         (owner / "tmp").mkdir(parents=True)
-        env = {"TMPDIR": str(owner / "tmp") + "/", "CFFIXED_USER_HOME": str(owner), "PATH": "/usr/bin:/bin"}
+        env = {"FLYENV_CAPTURE_VIEWS": views, "TMPDIR": str(owner / "tmp") + "/", "CFFIXED_USER_HOME": str(owner), "PATH": "/usr/bin:/bin"}
         subprocess.run([electron, "vite.proof.mjs"], cwd=tmp, check=True,
                        env={**env, "ELECTRON_RUN_AS_NODE": "1"})
         result = subprocess.run([electron, f"--user-data-dir={owner / 'userData'}",
                                  "--disable-background-networking", "--no-first-run", "host.cjs"],
                                 cwd=tmp, env=env, check=True, stdout=subprocess.PIPE, text=True, timeout=180)
-        (output / "renderer.log").write_text(result.stdout)
+        (output / ("renderer.log" if views == "nginx" else "settings-renderer.log")).write_text(result.stdout)
         for capture in tmp.glob("original-*.png"):
             shutil.copy(capture, output / capture.name)
         print(result.stdout, end="")
@@ -79,4 +84,4 @@ def run(original, output):
 
 if __name__ == "__main__":
     args = parser.parse_args()
-    run(args.original_checkout.resolve(), args.screenshots_dir.resolve())
+    run(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.views)

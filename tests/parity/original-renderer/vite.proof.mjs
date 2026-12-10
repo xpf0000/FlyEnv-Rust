@@ -2,12 +2,28 @@ import { build } from "vite"
 import vue from "@vitejs/plugin-vue"
 import jsx from "@vitejs/plugin-vue-jsx"
 import { resolve } from "node:path"
+const settings = process.env.FLYENV_CAPTURE_VIEWS === "settings"
+const unusedSetupViews = {
+  name: "exclude-unmounted-settings-pages",
+  enforce: "pre",
+  resolveId(id, importer) {
+    const otherTab = importer?.split("?")[0].endsWith("/Setup/Index.vue") && /^\.\/(?:Common\.vue|(?:UIConfig|Licenses|About|Plugins)\/index\.vue)$/.test(id)
+    if (otherTab || id === "./module/moduleAdd.vue") return "\0unused-settings-page"
+  },
+  load(id) {
+    if (id === "\0unused-settings-page") return "export default {}"
+  },
+}
 await build({
   configFile: false,
   base: "./",
-  plugins: [vue(), jsx()],
+  plugins: [settings && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
+      ...(settings ? [{
+        find: /^(?:@\/(?:util\/(?:NodeFn|Element|AsyncComponent|Index)|core\/(?:Module|ModuleCustomer|App|Base)|components\/Setup\/store|router|store\/app)|@lang\/index)$/,
+        replacement: resolve("settings-adapters.mjs"),
+      }] : []),
       {
         find: /^(?:@\/util\/(?:NodeFn|IPC|Version)|@\/store\/(?:app|brew)|@lang\/index)$/,
         replacement: resolve("fixture-adapters.mjs"),
