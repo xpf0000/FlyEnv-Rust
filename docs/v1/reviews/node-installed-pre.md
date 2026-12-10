@@ -1,6 +1,6 @@
 # Node 已安装运行时与明确选择独立前审
 
-Reviewer visual。固定 FlyEnv c39c72d，核对 Nodejs/Module.ts、Index.vue、List.vue、default/fnm/nvm 的 setup、Nodejs/projects、LanguageProjects、叉进程 Node、Node.win、LanguageProject，以及 Redis Commander 和 DbGate 消费者。**批准首段**的真实安装扫描、应用内明确选择和只读运行时查询，可复用 discover/ScanPermit、共享 VersionCache 和版本偏好 provider。应用内选择、原版环境 PATH 当前版本和项目绑定均可不同。
+Reviewer visual。行为编号 `node.installed-runtimes`。固定 FlyEnv c39c72d，核对 Nodejs/Module.ts、Index.vue、List.vue、default/fnm/nvm 的 setup、Nodejs/projects、LanguageProjects、叉进程 Node、Node.win、LanguageProject，以及 Redis Commander 和 DbGate 消费者。**批准首段**的真实安装扫描、应用内明确选择和只读运行时查询，可复用 discover/ScanPermit、共享 VersionCache 和版本偏好 provider。应用内选择、原版环境 PATH 当前版本和项目绑定均可不同。
 
 | 原版行为 | 当前子段准入 |
 | --- | --- |

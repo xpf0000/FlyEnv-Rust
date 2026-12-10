@@ -672,14 +672,15 @@
         "module version preferences"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "VERIFIED",
       "platforms": {
         "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/node-installed-pre.md"
+        "pre": "docs/v1/reviews/node-installed-pre.md",
+        "post": "docs/v1/reviews/node-installed-post.md"
       },
       "evidence": [
         "docs/v1/evidence/macos/node-installed.md"
@@ -690,7 +691,156 @@
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/node-installed.md"
         }
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "visual",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "原版和正常 App.tsx 两个真实 Node 版本的明确选择与环境 PATH 已分别核验，隐藏模块的冷扫描、失效选择由对应消费者另验。"
+        }
+      ]
+    },
+    {
+      "id": "node.project-registration",
+      "owner": "NodeModule / ProjectStore",
+      "source": [
+        "src/render/components/LanguageProjects/Project.ts"
+      ],
+      "implementation": [
+        "crates/modules/node/src/projects.rs",
+        "src/modules/Nodejs/Projects.tsx"
+      ],
+      "acceptance": "docs/v1/modules/node-projects.md",
+      "depends": [
+        "verified Node runtime",
+        "private application data root"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/node-projects-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/node-projects.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-node-projects.py --screenshots-dir /tmp/flyenv-node-projects-proof",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/node-projects.md"
+        }
       }
+    },
+    {
+      "id": "node.project-foreground",
+      "owner": "NodeModule / OwnedService",
+      "source": [
+        "src/fork/module/LanguageProject/index.ts",
+        "src/fork/util/ServiceStart.ts"
+      ],
+      "implementation": [
+        "crates/modules/node/src/projects/run.rs"
+      ],
+      "acceptance": "docs/v1/modules/node-projects.md",
+      "depends": [
+        "verified Node runtime",
+        "private application data root"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/node-project-run-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/node-foreground.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test -p flyenv-application --test node_running --locked -- --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/node-foreground.md"
+        }
+      }
+    },
+    {
+      "id": "node.package-manifest",
+      "owner": "NodeModule / Package",
+      "source": [
+        "src/render/components/Nodejs/projects/package.vue"
+      ],
+      "implementation": [
+        "crates/modules/node/src/package.rs",
+        "src/modules/Nodejs/Package.tsx"
+      ],
+      "acceptance": "docs/v1/modules/node-projects.md",
+      "depends": [
+        "verified Node runtime",
+        "private application data root"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/node-projects-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/node-package.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-node-package.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/node-package.md"
+        }
+      }
+    },
+    {
+      "id": "redis.commander",
+      "owner": "RedisModule / Redis service toolbar",
+      "source": [
+        "src/fork/module/Redis/RedisCommander.ts",
+        "src/render/components/Redis/RedisCommanderPanel.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/redis-commander.md",
+      "depends": [
+        "verified Node runtime",
+        "private application data root"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/redis-commander-pre.md"
+      },
+      "evidence": []
     }
   ]
 }
