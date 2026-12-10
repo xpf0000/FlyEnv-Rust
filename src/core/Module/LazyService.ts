@@ -1,15 +1,15 @@
 import { signal } from "nsh"
 import type { ModuleDefinition } from "../AppModules"
 
-type Runtime = Required<Pick<ModuleDefinition, "page" | "service">> &
-  Pick<ModuleDefinition, "refreshInstalled" | "monitor" | "tick" | "dirty" | "dispose" | "inUse"> & {
+type Runtime = Required<Pick<ModuleDefinition, "page">> &
+  Pick<ModuleDefinition, "service" | "refreshInstalled" | "monitor" | "tick" | "dirty" | "dispose" | "inUse"> & {
     initialize(): Promise<boolean>
   }
 type Metadata = Omit<ModuleDefinition, keyof Runtime>
 
 // Reading sidebar state must not construct the provider. A failed first access
 // releases its flight so the next navigation or sidebar action can retry.
-export function lazyService(metadata: Metadata, create: (current: () => boolean) => Runtime): ModuleDefinition {
+export function lazyModule(metadata: Metadata, create: (current: () => boolean) => Runtime): ModuleDefinition {
   const runtime = signal<Runtime | null>(null)
   const ready = signal(false)
   const loading = signal(false)
@@ -42,16 +42,17 @@ export function lazyService(metadata: Metadata, create: (current: () => boolean)
     ...metadata,
     page: () => get().page(),
     initialize,
-    service: {
-      running: () => !!runtime()?.service.running(),
-      disabled: () => loading() || (ready() && !!runtime()?.service.disabled()),
-      disabledReason: () => loading() ? "loading" : runtime()?.service.disabledReason?.(),
+    service: metadata.capabilities?.includes("service") ? {
+      running: () => !!runtime()?.service?.running(),
+      disabled: () => loading() || (ready() && !!runtime()?.service?.disabled()),
+      disabledReason: () => loading() ? "loading" : runtime()?.service?.disabledReason?.(),
       toggle: () => {
         void initialize().then((ok) => {
-          if (ok && !disposed && !get().service.disabled()) get().service.toggle()
+          const service = ok && !disposed ? get().service : undefined
+          if (service && !service.disabled()) service.toggle()
         })
       },
-    },
+    } : undefined,
     monitor: () => !!runtime()?.monitor?.(),
     tick: () => runtime()?.tick?.(),
     refreshInstalled: () => runtime()?.refreshInstalled?.(),
@@ -63,4 +64,11 @@ export function lazyService(metadata: Metadata, create: (current: () => boolean)
       runtime.set(null)
     },
   }
+}
+
+export function lazyService(
+  metadata: Metadata,
+  create: (current: () => boolean) => Runtime & Required<Pick<ModuleDefinition, "service">>,
+): ModuleDefinition {
+  return lazyModule(metadata, create)
 }

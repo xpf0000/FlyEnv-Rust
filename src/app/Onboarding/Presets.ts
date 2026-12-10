@@ -1,5 +1,8 @@
 import type { ModuleDefinition } from "../../core/AppModules"
 
+// Labels spelled differently in the original preset descriptions and module sidebar.
+export const presetModuleLabels: Readonly<Record<string, string>> = { node: "Node.js" }
+
 const services = ["nginx", "mysql", "postgresql", "redis"]
 export const presets = [
   {

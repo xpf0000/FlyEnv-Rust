@@ -3,7 +3,7 @@ import { Button, Dialog, Toggle } from "nsh/base"
 import type { AppModules } from "../../core/AppModules"
 import { Action } from "../../components/UI/index"
 import { locale, registerMessages, t } from "../../lang/index"
-import { presets, presetVisibility, type Preset } from "./Presets"
+import { presetModuleLabels, presets, presetVisibility, type Preset } from "./Presets"
 import php from "../../../assets/icons/onboarding/php.svg"
 import node from "../../../assets/icons/onboarding/nodejs.svg"
 import java from "../../../assets/icons/onboarding/java.svg"
@@ -37,7 +37,7 @@ export function Onboarding(p: { modules: AppModules }) {
   const moduleNames = (ids: readonly string[]) =>
     ids
       .filter((id) => labels().has(id))
-      .map((id) => (id === "node" ? "Node.js" : labels().get(id)))
+      .map((id) => presetModuleLabels[id] ?? labels().get(id))
       .join(", ")
   const choices = computed(() => presetVisibility(supported(), selected()))
   const width = () => Math.max(1, Math.min(780, windowSize().width - 32))
