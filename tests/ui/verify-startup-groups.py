@@ -39,6 +39,7 @@ parser.add_argument("--redis", required=True, type=Path)
 parser.add_argument("--mongod", required=True, type=Path)
 parser.add_argument("--selected-redis", required=True, type=Path, help="A second installed Redis version")
 parser.add_argument("--selected-mongod", required=True, type=Path, help="A second installed MongoDB series")
+parser.add_argument("--original-fixture", type=Path, help="Export the real native group for the pinned Vue editor")
 parser.add_argument("--screenshots-dir", type=Path)
 args = parser.parse_args()
 redis, mongo = (p.resolve(strict=True) for p in [args.redis, args.mongod])
@@ -119,6 +120,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-startup-group-") as temporary:
               click("group-item-order-1")+
               wait("group-item-order-1-earlier")+click("group-item-order-1-earlier")+shot("startup-group-editor.png")+
               click("group-save")+text("Local data services"))
+        if args.original_fixture:
+            args.original_fixture.write_text(json.dumps({**file_state(), "versions": {
+                "mongodb":subprocess.check_output([mongo,"--version"],text=True).splitlines()[0].split("v")[-1],
+                "redis":subprocess.check_output([redis,"--version"],text=True).split("v=")[1].split()[0],
+            }}))
         group = file_state()["groups"][0]
         assert [m["module"] for m in group["items"]] == ["mongodb","redis"]
         assert group["items"][0]["id"] and group["items"][0]["id"] != group["items"][1]["id"]
@@ -134,6 +140,24 @@ with tempfile.TemporaryDirectory(prefix="flyenv-startup-group-") as temporary:
         verify_redis(redis_port,redis_pid)
         for module, selected in [("redis",preferred_redis),("mongodb",preferred_mongo)]:
             assert json.loads((data/module/"preferences.json").read_text())["selected"] == str(selected)
+        # Header power acts on the saved 7.x group even when each page prefers 8.x.
+        steps('await app.waitUntil(()=>app.accessibility("id:sidebar-group")?.label==="Start or stop Local data services")\n'+click("sidebar-group")+text("Stopped"))
+        assert not (data/"redis/redis.pid").exists() and not (data/"mongodb/mongodb.pid").exists()
+        steps(ready("sidebar-group")+click("sidebar-group")+text("Running"))
+        verify_redis(redis_port,int((data/"redis/redis.pid").read_text()))
+        verify_mongo_socket(mongo_port,int((data/"mongodb/mongodb.pid").read_text()))
+        settings=click("nav-settings")+wait("tab-module")+click("tab-module")+wait("visible-startup-group")
+        steps(settings+'app.onDialog(()=>"Cancel")\n'+click("visible-startup-group")+
+              'await app.waitUntil(()=>app.enabled("id:visible-startup-group"))\n'+
+              'expect(app.accessibility("id:visible-startup-group").checked).toBe("true")')
+        assert (data/"redis/redis.pid").exists() and (data/"mongodb/mongodb.pid").exists()
+        steps('app.onDialog(()=>"Confirm")\n'+click("visible-startup-group")+
+              'await app.waitUntil(()=>!app.shows("id:nav-startup-group"),{timeout:20000})\n'+
+              'await app.waitUntil(()=>app.accessibility("id:sidebar-group")?.label==="Start or stop visible services")')
+        assert not (data/"redis/redis.pid").exists() and not (data/"mongodb/mongodb.pid").exists()
+        steps(click("visible-startup-group")+wait("nav-startup-group")+enter+ready(control)+click(control)+text("Running"))
+        mongo_pid=int((data/"mongodb/mongodb.pid").read_text())
+        redis_pid=int((data/"redis/redis.pid").read_text())
         steps(shot("startup-group-running.png")+click("member-run-"+group["items"][1]["id"])+text("Partially running"))
         verify_mongo_socket(mongo_port,mongo_pid)
         with socket.socket() as sock:

@@ -2,6 +2,7 @@ import { build } from "vite"
 import vue from "@vitejs/plugin-vue"
 import jsx from "@vitejs/plugin-vue-jsx"
 import { resolve } from "node:path"
+const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
 const settings = process.env.FLYENV_CAPTURE_VIEWS === "settings"
 const projects = process.env.FLYENV_CAPTURE_VIEWS === "node-projects"
 const projectViews = {
@@ -33,9 +34,18 @@ const unusedSetupViews = {
 await build({
   configFile: false,
   base: "./",
-  plugins: [projects && projectViews, settings && unusedSetupViews, vue(), jsx()],
+  plugins: [startup && {
+    name:"startup-group-fixture-boundaries", enforce:"pre",
+    resolveId(id, importer) {
+      if (importer?.includes("/StartupGroup/GroupEditor.vue") && id === "./class/StartupGroupManager") return resolve("startup-adapters.mjs")
+    },
+  }, projects && projectViews, settings && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
+      ...(startup ? [{
+        find: /^(?:@lang\/index|@\/util\/Element|@\/core\/type)$/,
+        replacement: resolve("startup-adapters.mjs"),
+      }] : []),
       ...(projects ? [{
         find: /^(?:@\/(?:util\/(?:NodeFn|Element|AsyncComponent|Project)|components\/(?:Setup\/store|LanguageProjects\/ProjectItem)|router|store\/(?:app|brew))|@lang\/index)$/,
         replacement: resolve("project-adapters.mjs"),

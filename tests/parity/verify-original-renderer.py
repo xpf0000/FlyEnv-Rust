@@ -11,8 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 RESOURCES = Path(__file__).with_name("original-renderer")
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects"), default="nginx")
+parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects", "startup-group"), default="nginx")
 parser.add_argument("--redis-fixtures", type=Path, help="Fixture output of verify-redis-major.py --original-fixtures")
+parser.add_argument("--startup-fixture", type=Path, help="Saved native group snapshot to open in the original editor")
 parser.add_argument("--node-fixtures", type=Path, help="Directory with wide.json and narrow.json project rows")
 parser.add_argument("--original-checkout", type=Path, default=ROOT.parent / "FlyEnv")
 parser.add_argument("--screenshots-dir", type=Path, required=True)
@@ -44,7 +45,7 @@ def install_rows(tmp):
     (tmp / "static-rows.json").write_text(json.dumps(rows))
 
 
-def run(original, output, views, redis_fixtures, node_fixtures):
+def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=None):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-original-renderer-") as workspace:
         tmp = Path(workspace)
@@ -74,6 +75,12 @@ def run(original, output, views, redis_fixtures, node_fixtures):
                     name = f"redis-{major}{suffix}"
                     shutil.copyfile(redis_fixtures / name, tmp / name)
             (tmp / "static-rows.json").write_text("[]")
+        elif views == "startup-group":
+            if startup_fixture is None:
+                parser.error("--views startup-group requires --startup-fixture")
+            shutil.copyfile(startup_fixture, tmp / "startup-fixture.json")
+            index=tmp / "index.html"
+            index.write_text(index.read_text().replace("/renderer.mjs","/startup-renderer.mjs"))
         elif views == "node-projects":
             if node_fixtures is None:
                 parser.error("--views node-projects requires --node-fixtures")
@@ -104,4 +111,4 @@ def run(original, output, views, redis_fixtures, node_fixtures):
 
 if __name__ == "__main__":
     args = parser.parse_args()
-    run(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.views, args.redis_fixtures, args.node_fixtures)
+    run(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.views, args.redis_fixtures, args.node_fixtures, args.startup_fixture)
