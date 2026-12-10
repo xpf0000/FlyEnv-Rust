@@ -6,6 +6,10 @@ use serde_json::{Value, json};
 fn package_catalog_demands_a_registered_module_and_a_supported_source() {
     let tmp = tempfile::tempdir().unwrap();
     let app = AppContext::open(tmp.path().into()).unwrap();
+    assert!(
+        app.request("nginx.status", r#"{"source":"legacy-client"}"#)
+            .is_ok()
+    );
     for body in [r#"{}"#, r#"{"source":"shell"}"#] {
         assert_eq!(
             app.request("nginx.packageCatalog", body).unwrap_err().code,

@@ -24,7 +24,6 @@ struct Args {
     #[serde(default)]
     dirs: Vec<PathBuf>,
     bin: Option<PathBuf>,
-    source: Option<flyenv_module_api::package_catalog::PackageSource>,
     version: Option<String>,
     kind: Option<String>,
     text: Option<String>,
@@ -98,10 +97,15 @@ pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -
         }
         "packageCatalog" => {
             let spec = module.package_catalog().ok_or_else(unsupported)?;
-            let source = args
-                .source
-                .ok_or_else(|| Error::new("argument", "source"))?;
-            encode(flyenv_core::package_manager::catalog::query(&spec, source)?)
+            #[derive(Deserialize)]
+            struct CatalogQuery {
+                source: flyenv_module_api::package_catalog::PackageSource,
+            }
+            let query: CatalogQuery = parse(body)?;
+            encode(flyenv_core::package_manager::catalog::query(
+                &spec,
+                query.source,
+            )?)
         }
         "catalog" => encode(versions()?.catalog()?),
         "download" => encode(versions()?.install(args.version()?)?),

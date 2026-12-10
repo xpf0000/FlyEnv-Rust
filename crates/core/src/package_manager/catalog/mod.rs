@@ -15,9 +15,14 @@ use std::{
 
 fn locate(source: PackageSource) -> Result<Option<PathBuf>> {
     let (name, defaults): (&str, &[&str]) = match source {
-        PackageSource::Brew if cfg!(target_os = "macos") => {
-            ("brew", &["/opt/homebrew/bin", "/usr/local/bin"])
-        }
+        PackageSource::Brew if cfg!(target_os = "macos") => (
+            "brew",
+            &[
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/local/Homebrew/bin",
+            ],
+        ),
         PackageSource::Brew if cfg!(target_os = "linux") => {
             ("brew", &["/home/linuxbrew/.linuxbrew/bin"])
         }
@@ -143,10 +148,13 @@ pub fn query(spec: &CatalogSpec, source: PackageSource) -> Result<PackageCatalog
 }
 
 fn partial(error: Error, result: &mut PackageCatalog) -> Result<()> {
-    if matches!(error.code, "closing" | "managerTimeout") {
+    if error.code == "closing" || (error.code == "managerTimeout" && result.rows.is_empty()) {
         return Err(error);
     }
-    result.warnings.push(error.to_string());
+    let message = error.to_string();
+    if !result.warnings.contains(&message) {
+        result.warnings.push(message);
+    }
     Ok(())
 }
 
