@@ -15,7 +15,7 @@ jobs:
           ref: c39c72dfa6bbfcd61c65fae29231b99460e8bc7c
           path: .original
           persist-credentials: false
-      - run: python3 scripts/check-migration.py --original .original
+      - run: python3 scripts/check-migration.py --original .original --self-test
   native-contracts:
     runs-on: macos-15
     timeout-minutes: 75

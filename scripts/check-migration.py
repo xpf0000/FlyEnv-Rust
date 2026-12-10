@@ -1,64 +1,201 @@
-"""Check V1 behavior records against the pinned original tree and local artifacts."""
+"""Check V1 migration record consistency against the fixed original and local artifacts."""
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-TRACKER = ROOT / "docs/v1/MIGRATION-TRACKER.json"
+RECORDS = ROOT / "docs/v1"
+BASELINE = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
+PLATFORMS = {"macos", "windows", "linux"}
+RUN_STATES = {"OS_VERIFIED", "FIXTURE_VERIFIED", "COMPILED_ONLY"}
 
 
-def check(ledger, original):
-    tree = subprocess.check_output(
-        ["git", "-C", original, "ls-tree", "-rz", "--name-only", ledger["baseline"]]
-    ).decode().split("\0")
-    sources = set(tree)
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def nonblank(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def strings(value):
+    return isinstance(value, list) and all(nonblank(item) for item in value)
+
+
+def check_baseline(value):
+    require(value == BASELINE, "baseline must equal the full fixed original commit " + BASELINE)
+
+
+def artifact(root, path, prefix=None, suffix=None):
+    require(nonblank(path), "empty reference")
+    relative = Path(path)
+    require(not relative.is_absolute() and ".." not in relative.parts and path == relative.as_posix(),
+            f"invalid reference {path}")
+    if prefix:
+        require(relative.is_relative_to(prefix), f"{path} must be under {prefix}")
+    if suffix:
+        require(path.endswith(suffix), f"{path} must end in {suffix}")
+    actual = (root / relative).resolve()
+    require(actual == root.resolve() / relative, f"indirect reference {path}")
+    require(actual.is_file() and actual.stat().st_size > 0, f"missing or empty reference {path}")
+    # Logs may be large and supplementary evidence may be binary.
+    with actual.open("rb") as stream:
+        require(any(chunk.strip() for chunk in iter(lambda: stream.read(65536), b"")), f"blank reference {path}")
+    return actual
+
+
+def check_inventory(catalog, sources):
+    check_baseline(catalog["baseline"]["legacy"])
+    entries = catalog["entries"]
+    require(isinstance(entries, list) and entries, "empty inventory")
+    ids = set()
+    groups = Counter()
+    for entry in entries:
+        name = entry["id"]
+        require(nonblank(name) and "." in name and name not in ids, f"duplicate or invalid inventory ID {name}")
+        ids.add(name)
+        groups[name.split(".", 1)[0]] += 1
+        src = entry["source"]
+        require(src in sources, f"{name}: missing original source {src}")
+        targets = list(entry.get("entryPoints", {}).values())
+        if "page" in entry:
+            targets.append(entry["page"])
+        for target in targets:
+            resolved = str(Path(src).parent / target)
+            require(resolved in sources, f"{name}: missing original entry point {resolved}")
+    require(dict(groups) == catalog["counts"], "inventory counts differ from entries")
+    for kind, pattern in [("module", r"src/render/components/[^/]+/Module\.ts"),
+                          ("tool", r"src/render/components/Tools/[^/]+/Module\.ts")]:
+        registered = {s for s in sources if re.fullmatch(pattern, s)}
+        recorded = [e["source"] for e in entries if e["id"].startswith(kind + ".")]
+        require(set(recorded) == registered and len(recorded) == len(registered),
+                f"{kind} inventory differs from fixed registration glob")
+
+
+def check_reviews(item, root, complete):
+    reviews = item["reviews"]
+    require(isinstance(reviews, dict) and reviews.keys() <= {"pre", "post"}, "invalid review stages")
+    for stage, path in reviews.items():
+        artifact(root, path, "docs/v1/reviews", "-" + stage + ".md")
+    if not complete:
+        return
+    required = ["pre", "post"] if item["status"] == "VERIFIED" else ["pre"]
+    for stage in required:
+        require(stage in reviews, "missing " + stage + " review")
+        decision = item.get("reviewDecisions", {}).get(stage, {})
+        reviewer = decision.get("reviewer")
+        require(nonblank(reviewer) and reviewer.strip().casefold() != item["owner"].strip().casefold()
+                and decision.get("result") == "APPROVED", f"no independent approved {stage} review")
+        body = (root / reviews[stage]).read_text()
+        require(item["id"] in body and reviewer in body, f"{stage} review omits behavior ID or reviewer")
+    findings = item.get("findings")
+    require(isinstance(findings, list), "missing review findings list")
+    for finding in findings:
+        stage = finding.get("stage", "pre")
+        require(stage in {"pre", "post"}, "unknown finding stage")
+        if stage in required:
+            resolution = finding.get("resolution")
+            require(nonblank(resolution) and resolution.strip().upper() not in {"OPEN", "PENDING", "TODO"} and
+                    str(finding.get("status", "RESOLVED")).upper() in {"RESOLVED", "CLOSED"},
+                    f"open {stage}-review finding")
+
+
+def check_runs(item):
+    platforms = item["platforms"]
+    require(set(platforms) == PLATFORMS and set(platforms.values()) <= RUN_STATES | {"NOT_RUN", "N/A"},
+            "invalid platform states")
+    executed = {os for os, state in platforms.items() if state in RUN_STATES}
+    runs = item.get("platformRuns", {})
+    require(isinstance(runs, dict) and set(runs) == executed, "each executed platform needs its own run record")
+    used = set()
+    for os, run in runs.items():
+        path = run["artifact"]
+        require(path in item["evidence"] and path not in used, f"{os}: missing or reused execution artifact")
+        require(nonblank(run.get("command")) and type(run.get("exitCode")) is int and run["exitCode"] == 0,
+                f"{os}: missing command or unsuccessful execution")
+        require(os in Path(path).parts, f"{os}: artifact must be filed under the executed platform")
+        used.add(path)
+    if item["status"] == "VERIFIED":
+        require("OS_VERIFIED" in platforms.values(), "no verified OS workflow")
+
+
+def check_item(item, sources, root):
+    require(nonblank(item["owner"]) and strings(item["depends"]), "missing owner or dependencies")
+    require(strings(item["source"]) and item["source"] and set(item["source"]) <= sources, "missing original source")
+    artifact(root, item["acceptance"], "docs/v1/modules", ".md")
+    state = item["status"]
+    require(state in {"MISSING", "IN_PROGRESS", "IMPLEMENTED", "VERIFIED", "BLOCKED", "N/A"}, "unknown status")
+    strategy = item["strategy"]
+    require(strategy in {"REUSE", "ADAPT", "ALREADY_FIXED", "REDESIGN", "DEFERRED", "NOT_APPLICABLE"}, "unknown strategy")
+    complete = state in {"IMPLEMENTED", "VERIFIED"}
+    if strategy == "DEFERRED":
+        require(not complete, "deferred item cannot be implemented or verified")
+        approval = json.loads(artifact(root, item["approval"], "docs/v1/approvals", ".json").read_text())
+        require(approval.get("behavior") == item["id"] and approval.get("decision") == "DEFERRED"
+                and approval.get("approvedBy") == "user" and nonblank(approval.get("source"))
+                and nonblank(approval.get("statement")), "missing scoped user deferral")
+    require(strings(item["implementation"]), "invalid implementation list")
+    for path in item["implementation"]:
+        artifact(root, path)
+        rel = Path(path)
+        require((path == "App.tsx" or rel.parts[0] in {"src", "crates", "ext"})
+                and rel.suffix in {".tsx", ".ts", ".rs", ".json", ".toml"},
+                f"invalid native implementation {path}")
+    require(not complete or item["implementation"], "missing implementation")
+    require(strings(item["evidence"]), "invalid evidence list")
+    for path in item["evidence"]:
+        artifact(root, path, "docs/v1/evidence")
+    check_reviews(item, root, complete)
+    check_runs(item)
+
+
+def check_behaviors(items, sources, root):
+    require(isinstance(items, list) and items, "empty behavior ledger")
     seen = set()
-    for item in ledger["behaviors"]:
+    for item in items:
         name = item["id"]
-
-        def require(condition, message):
-            if not condition:
-                raise ValueError(f"{name}: {message}")
-
-        def local(path):
-            parts = Path(path)
-            require(not parts.is_absolute() and ".." not in parts.parts
-                    and (ROOT / parts).is_file(), f"missing reference {path}")
-
-        require(name and name not in seen, "empty or duplicate ID")
+        require(nonblank(name) and name not in seen, f"empty or duplicate behavior ID {name}")
         seen.add(name)
-        require(item["owner"] and item["depends"] is not None, "missing owner or dependencies")
-        require(item["source"] and all(s in sources for s in item["source"]), "original source")
-        local(item["acceptance"])
-        state = item["status"]
-        require(state in {"MISSING", "IN_PROGRESS", "IMPLEMENTED", "VERIFIED", "BLOCKED", "N/A"}, "status")
-        require(item["strategy"] in {"REUSE", "ADAPT", "ALREADY_FIXED", "REDESIGN", "DEFERRED", "NOT_APPLICABLE"}, "strategy")
-        if item["strategy"] == "DEFERRED":
-            local(item["approval"])
-        for path in item["implementation"] + item["evidence"] + list(item["reviews"].values()):
-            local(path)
-        platforms = item["platforms"]
-        require(set(platforms) == {"macos", "windows", "linux"}, "platform coverage")
-        require(all(p in {"OS_VERIFIED", "FIXTURE_VERIFIED", "COMPILED_ONLY", "NOT_RUN", "N/A"}
-                    for p in platforms.values()), "platform state")
-        if state in {"IMPLEMENTED", "VERIFIED"}:
-            require(item["implementation"] and item["reviews"].get("pre"), "missing implementation or pre-review")
-        if state == "VERIFIED":
-            require(item["reviews"].get("post") and item["evidence"]
-                    and "OS_VERIFIED" in platforms.values(), "missing verified workflow or post-review")
-            for finding in item["findings"]:
-                require(finding["resolution"].strip(), "open review finding")
-    if not seen:
-        raise ValueError("empty behavior ledger")
+        try:
+            check_item(item, sources, root)
+        except (KeyError, ValueError, TypeError, OSError) as error:
+            raise ValueError(f"{name}: {error}") from error
+
+
+def check(original):
+    ledger = json.loads((RECORDS / "MIGRATION-TRACKER.json").read_text())
+    check_baseline(ledger["baseline"])
+    tree = subprocess.check_output(["git", "-C", original, "ls-tree", "-rzl", BASELINE])
+    sources = set()
+    for blob in tree.split(b"\0"):
+        if blob:
+            header, path = blob.split(b"\t", 1)
+            mode, kind, _, size = header.split()
+            if mode in {b"100644", b"100755"} and kind == b"blob" and int(size) > 0:
+                sources.add(path.decode())
+    catalog = json.loads((RECORDS / "INVENTORY.json").read_text())
+    check_inventory(catalog, sources)
+    registry = json.loads(subprocess.check_output(["git", "-C", original, "show", BASELINE + ":plugins/registry.json"]))
+    official = {"plugin." + p["id"] for p in registry["plugins"]}
+    require(official == {e["id"] for e in catalog["entries"] if e["id"].startswith("plugin.")},
+            "plugin inventory differs from original registry")
+    check_behaviors(ledger["behaviors"], sources, ROOT)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original", type=Path, default=ROOT.parent / "FlyEnv")
+    parser.add_argument("--self-test", action="store_true", help="also run gate regression tests")
+    args = parser.parse_args()
     try:
-        check(json.loads(TRACKER.read_text()), parser.parse_args().original)
-    except (OSError, KeyError, ValueError, TypeError, subprocess.CalledProcessError) as error:
+        check(args.original)
+        if args.self_test:
+            subprocess.run([sys.executable, "-B", str(ROOT / "scripts/test-check-migration.py")], check=True)
+    except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))
-    print("Migration behavior references checked")
+    print("Checked V1 inventory and migration behavior records")
