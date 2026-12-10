@@ -1,0 +1,278 @@
+//! Revision-checked project registration. Project files and child processes have separate owners.
+use super::NodeModule;
+use flyenv_core::files;
+use flyenv_module_api::module::ModuleOperation;
+use flyenv_shared::{Error, Result, lock};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeSet,
+    io::Write,
+    path::{Path, PathBuf},
+};
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectFile {
+    name: String,
+    path: String,
+}
+
+#[derive(Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum CommandType {
+    Command,
+    File,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum EnvironmentType {
+    None,
+    Specify,
+    File,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NodeProject {
+    id: String,
+    path: PathBuf,
+    comment: String,
+    bin_bin: String,
+    bin_version: String,
+    bin_path: String,
+    is_service: bool,
+    command_type: CommandType,
+    run_command: String,
+    run_file: String,
+    project_port: u32,
+    #[serde(default)]
+    additional_project_ports: Vec<u32>,
+    config_path: Vec<ProjectFile>,
+    log_path: Vec<ProjectFile>,
+    pid_path: String,
+    is_sudo: bool,
+    env_var_type: EnvironmentType,
+    env_var: String,
+    env_file: String,
+    run_in_terminal: bool,
+}
+
+#[derive(Serialize)]
+struct ProjectList {
+    revision: String,
+    items: Vec<NodeProject>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoArgs {}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Save {
+    revision: String,
+    project: NodeProject,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Remove {
+    revision: String,
+    id: String,
+}
+
+fn project_id() -> Result<String> {
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes).map_err(|e| Error::new("random", e))?;
+    Ok(format!("{:032x}", u128::from_be_bytes(bytes)))
+}
+
+impl NodeProject {
+    fn validate(&mut self) -> Result<()> {
+        if !self.path.is_absolute() || !self.path.is_dir() {
+            return Err(Error::new(
+                "argument",
+                "Choose an existing absolute project directory",
+            ));
+        }
+        self.path = self.path.canonicalize()?;
+        if !self.is_service {
+            return Ok(());
+        }
+        let command = match self.command_type {
+            CommandType::Command => &self.run_command,
+            CommandType::File => &self.run_file,
+        };
+        if command.trim().is_empty() {
+            return Err(Error::new(
+                "argument",
+                "A service project needs a command or a run file",
+            ));
+        }
+        let mut ports = BTreeSet::new();
+        for port in std::iter::once(&self.project_port).chain(&self.additional_project_ports) {
+            if !(1..=65535).contains(port) || !ports.insert(*port) {
+                return Err(Error::new(
+                    "argument",
+                    "Project ports must be unique and between 1 and 65535",
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+struct Snapshot {
+    revision: String,
+    // Keep future and imported fields in untouched records when editing this list.
+    rows: Vec<serde_json::Value>,
+}
+
+impl Snapshot {
+    fn result(self) -> Result<ProjectList> {
+        let items: Vec<NodeProject> = self
+            .rows
+            .into_iter()
+            .map(serde_json::from_value)
+            .collect::<serde_json::Result<_>>()
+            .map_err(|e| Error::new("projects", e))?;
+        let mut ids = BTreeSet::new();
+        if items.iter().any(|p| p.id.is_empty() || !ids.insert(&p.id)) {
+            return Err(Error::new(
+                "projects",
+                "Invalid or duplicate stored project ID",
+            ));
+        }
+        Ok(ProjectList {
+            revision: self.revision,
+            items,
+        })
+    }
+
+    fn position(&self, id: &str) -> Result<usize> {
+        self.rows
+            .iter()
+            .position(|r| r["id"].as_str() == Some(id))
+            .ok_or_else(|| Error::new("missing", "Project registration no longer exists"))
+    }
+}
+
+impl NodeModule {
+    fn project_file(&self) -> Result<PathBuf> {
+        let root = &self.owner.path;
+        if root.canonicalize()? != *root {
+            return Err(Error::new("ownership", root.display()));
+        }
+        let path = root.join("projects.json");
+        if !path.is_symlink() && !path.try_exists()? {
+            let mut file = tempfile::NamedTempFile::new_in(root)?;
+            file.write_all(b"[]")?;
+            file.as_file().sync_all()?;
+            file.persist_noclobber(&path).map_err(|e| e.error)?;
+        }
+        files::checked_private_file(&path, root)
+    }
+    fn project_snapshot(&self, path: &Path) -> Result<Snapshot> {
+        let doc = files::read_config(path, &self.owner.path)?;
+        let rows = serde_json::from_str(&doc.text).map_err(|e| Error::new("projects", e))?;
+        Ok(Snapshot {
+            revision: doc.revision,
+            rows,
+        })
+    }
+    fn update_projects(
+        &self,
+        revision: String,
+        change: impl FnOnce(&mut Snapshot) -> Result<()>,
+    ) -> Result<ProjectList> {
+        let _guard = lock(&self.project_lock)?;
+        let path = self.project_file()?;
+        let mut snapshot = self.project_snapshot(&path)?;
+        if snapshot.revision != revision {
+            return Err(Error::new(
+                "conflict",
+                "Project list changed. Reload before saving",
+            ));
+        }
+        // Validate the existing list before changing even a different row.
+        Snapshot {
+            revision: String::new(),
+            rows: snapshot.rows.clone(),
+        }
+        .result()?;
+        change(&mut snapshot)?;
+        let text =
+            serde_json::to_string_pretty(&snapshot.rows).map_err(|e| Error::new("projects", e))?;
+        snapshot.revision = files::save_config(&path, &self.owner.path, &text, &revision)?.revision;
+        snapshot.result()
+    }
+    fn save_project(&self, request: Save) -> Result<ProjectList> {
+        self.update_projects(request.revision, |s| {
+            let mut project = request.project;
+            project.validate()?;
+            let new = project.id.is_empty();
+            let pos = if new {
+                None
+            } else {
+                Some(s.position(&project.id)?)
+            };
+            let previous = pos.and_then(|i| s.rows[i]["binBin"].as_str());
+            if !project.bin_bin.is_empty() && previous != Some(&project.bin_bin) {
+                let verified = lock(&self.verified)?;
+                let (version, dir) = verified
+                    .get(Path::new(&project.bin_bin))
+                    .ok_or_else(|| Error::new("selection", "Select a verified Node runtime"))?;
+                project.bin_version = version.clone();
+                project.bin_path = dir.to_string_lossy().into_owned();
+            } else if let Some(index) = pos.filter(|_| !project.bin_bin.is_empty()) {
+                project.bin_version = s.rows[index]["binVersion"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned();
+                project.bin_path = s.rows[index]["binPath"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned();
+            } else {
+                project.bin_version.clear();
+                project.bin_path.clear();
+            }
+            if new {
+                if s.rows.len() >= 3 {
+                    return Err(Error::new(
+                        "license",
+                        "A license is required for more than three projects",
+                    ));
+                }
+                project.id = project_id()?;
+            }
+            let row = serde_json::to_value(project).map_err(|e| Error::new("projects", e))?;
+            if let Some(i) = pos {
+                let current = s.rows[i]
+                    .as_object_mut()
+                    .ok_or_else(|| Error::new("projects", "Invalid stored record"))?;
+                if let serde_json::Value::Object(fields) = row {
+                    current.extend(fields);
+                }
+            } else {
+                s.rows.insert(0, row);
+            }
+            Ok(())
+        })
+    }
+    pub(super) fn project_operations(&self) -> Vec<ModuleOperation<'_>> {
+        vec![
+            ModuleOperation::new("projects", |_: NoArgs| {
+                let _guard = lock(&self.project_lock)?;
+                self.project_snapshot(&self.project_file()?)?.result()
+            }),
+            ModuleOperation::new("saveProject", |request: Save| self.save_project(request)),
+            ModuleOperation::new("removeProject", |request: Remove| {
+                self.update_projects(request.revision, |s| {
+                    let i = s.position(&request.id)?;
+                    s.rows.remove(i);
+                    Ok(())
+                })
+            }),
+        ]
+    }
+}

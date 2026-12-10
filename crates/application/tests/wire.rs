@@ -1,4 +1,6 @@
 //! Canonical samples come from production Serde DTOs and the real registered routes.
+#[path = "wire/node.rs"]
+mod node;
 use flyenv_application::AppContext;
 use flyenv_module_api::{
     download::{Progress, ReleaseInfo, TransferState},
@@ -270,11 +272,12 @@ fn serialize_bridge_contracts() {
         ["documentTarget"]
     );
     assert_eq!(exports[0].invoke("{}").unwrap_err().code, "selection");
+    let node_ops = node::samples(&app, root.path());
     if let Some(dest) = std::env::var_os("FLYENV_WIRE_SAMPLES") {
         std::fs::write(
             dest,
             serde_json::to_vec(
-                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops}}),
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops}}),
             )
             .unwrap(),
         )

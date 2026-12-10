@@ -1,0 +1,21 @@
+{
+  "module": "node",
+  "NoArgs": {},
+  "ProjectFile": {"name":"string","path":"string"},
+  "CommandType": ["command","file"],
+  "EnvironmentType": ["none","specify","file"],
+  "NodeProject": {
+    "id":"string","path":"string","comment":"string","binBin":"string","binVersion":"string","binPath":"string",
+    "isService":"boolean","commandType":"CommandType","runCommand":"string","runFile":"string","projectPort":"u32",
+    "additionalProjectPorts":"u32[]","configPath":"ProjectFile[]","logPath":"ProjectFile[]","pidPath":"string",
+    "isSudo":"boolean","envVarType":"EnvironmentType","envVar":"string","envFile":"string","runInTerminal":"boolean"
+  },
+  "ProjectList": {"revision":"string","items":"NodeProject[]"},
+  "SaveProject": {"revision":"string","project":"NodeProject"},
+  "RemoveProject": {"revision":"string","id":"string"},
+  "operations": {
+    "projects":{"args":"NoArgs","result":"ProjectList"},
+    "saveProject":{"args":"SaveProject","result":"ProjectList"},
+    "removeProject":{"args":"RemoveProject","result":"ProjectList"}
+  }
+}

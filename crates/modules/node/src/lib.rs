@@ -1,6 +1,7 @@
 //! Installed Node runtimes for projects and modules which require a Node executable.
 #[cfg(unix)]
 mod managers;
+mod projects;
 
 use flyenv_core::version_preferences;
 use flyenv_module_api::{
@@ -18,7 +19,7 @@ use flyenv_shared::{
     Error, Result, directory_batch::DirectoryBatch, lock, managed::ManagedDirectory,
 };
 use std::{
-    collections::BTreeSet,
+    collections::BTreeMap,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -38,7 +39,8 @@ pub struct NodeModule {
     scans: ScanControl,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
-    verified: Mutex<BTreeSet<PathBuf>>,
+    verified: Mutex<BTreeMap<PathBuf, (String, PathBuf)>>,
+    project_lock: Mutex<()>,
     preferences_lock: Mutex<()>,
 }
 
@@ -59,6 +61,7 @@ impl NodeModule {
             environment,
             verified: Default::default(),
             preferences_lock: Default::default(),
+            project_lock: Default::default(),
         })
     }
 }
@@ -153,7 +156,16 @@ impl InstallationProvider for NodeModule {
             .sort_by_key(|row| std::cmp::Reverse(version_components(&row.version)));
         let mut verified = lock(&self.verified)?;
         permit.check()?;
-        *verified = report.items.iter().map(|row| row.bin.clone()).collect();
+        *verified = report
+            .items
+            .iter()
+            .map(|row| {
+                (
+                    row.bin.clone(),
+                    (row.version.clone(), row.install_dir.clone()),
+                )
+            })
+            .collect();
         Ok(report)
     }
 }
@@ -165,12 +177,15 @@ impl VersionPreferencesProvider for NodeModule {
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _guard = lock(&self.preferences_lock)?;
         version_preferences::save(&self.owner.path, value, |path| {
-            Ok(lock(&self.verified)?.contains(path))
+            Ok(lock(&self.verified)?.contains_key(path))
         })
     }
 }
 
 impl SoftwareModule for NodeModule {
+    fn operations(&self) -> Vec<flyenv_module_api::module::ModuleOperation<'_>> {
+        self.project_operations()
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }

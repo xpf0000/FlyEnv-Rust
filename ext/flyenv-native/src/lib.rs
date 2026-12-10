@@ -74,6 +74,14 @@ impl FlyEnv {
         open_path(path).await.map_err(|e| failure("open", e))
     }
 
+    /// Return the directory explicitly picked for a project registration.
+    pub async fn choose_project_directory() -> Result<Option<String>, String> {
+        Ok(pick_paths(nsh_core::file_dialog::OpenDialog::folders())
+            .await?
+            .and_then(|paths| paths.into_iter().next())
+            .map(|path| path.to_string_lossy().into_owned()))
+    }
+
     /// Ask the user to choose an existing directory for this module’s scan preferences.
     pub async fn choose_scan_directory(module_id: String) -> Result<Option<String>, String> {
         let paths = pick_paths(nsh_core::file_dialog::OpenDialog::folders()).await?;
