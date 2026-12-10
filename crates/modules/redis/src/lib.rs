@@ -125,7 +125,7 @@ impl RedisModule {
         Err(Error::new("version", output))
     }
 
-    fn spawn(&self, bin: &Path, options: config::Options) -> Result<()> {
+    fn spawn(&self, bin: &Path, options: config::Options, action: ServiceAction) -> Result<()> {
         let address = SocketAddr::from((Ipv4Addr::LOCALHOST, options.port));
         // Refuse an occupied port before starting our own process.
         drop(TcpListener::bind(address)?);
@@ -168,8 +168,13 @@ impl RedisModule {
         .into();
         args.push(pidfile.clone().into());
         args.extend([OsString::from("--logfile"), log.into()]);
-        let child = OwnedProcess::start(bin, &args, &self.dir, stderr, StopSignal::Term)?;
-        lock(&self.service)?.attach(child);
+        {
+            let mut owner = lock(&self.service)?;
+            owner.require_intent(action)?;
+            owner.starting(bin);
+            let child = OwnedProcess::start(bin, &args, &self.dir, stderr, StopSignal::Term)?;
+            owner.attach(child);
+        }
         let deadline = Instant::now() + Duration::from_secs(6);
         loop {
             let state = self.status()?;
@@ -192,12 +197,19 @@ impl RedisModule {
     }
 
     fn stop(&self) -> Result<ServiceStatus> {
-        lock(&self.service)?.request_stop(|_| {
-            Err(Error::new(
-                "platform",
-                "Native graceful shutdown is only validated on Unix",
-            ))
-        })?;
+        self.stop_if_current(ServiceAction::Stop)
+    }
+    fn stop_if_current(&self, action: ServiceAction) -> Result<ServiceStatus> {
+        {
+            let mut owner = lock(&self.service)?;
+            owner.check_before_stop(action)?;
+            owner.request_stop(|_| {
+                Err(Error::new(
+                    "platform",
+                    "Native graceful shutdown is only validated on Unix",
+                ))
+            })?;
+        }
         let deadline = Instant::now() + Duration::from_secs(6);
         loop {
             let state = self.status()?;
@@ -294,10 +306,8 @@ impl ServiceProvider for RedisModule {
     }
 
     fn control(&self, action: ServiceAction, executable: Option<&Path>) -> Result<ServiceStatus> {
-        let _operation = self
-            .operation
-            .try_lock()
-            .map_err(|_| Error::new("busy", "Service operation in progress"))?;
+        let _operation =
+            OwnedService::operation(&self.service, &self.operation, action, executable)?;
         if action == ServiceAction::Stop {
             return self.stop();
         }
@@ -310,14 +320,19 @@ impl ServiceProvider for RedisModule {
         let (bin, _) = self.executable(executable.ok_or_else(|| Error::new("argument", "bin"))?)?;
         let options = config::parse(&self.read()?.text)?;
         self.status()?;
-        if action == ServiceAction::Restart {
-            self.stop()?;
+        if matches!(
+            action,
+            ServiceAction::Restart | ServiceAction::RestartSaved { .. }
+        ) {
+            self.stop_if_current(action)?;
         }
         if lock(&self.service)?.has_child() {
             return Err(Error::new("running", "Service already started"));
         }
-        lock(&self.service)?.starting(&bin);
-        if let Err(error) = self.spawn(&bin, options) {
+        if let Err(error) = self.spawn(&bin, options, action) {
+            if matches!(error.code, "superseded" | "closing") {
+                return Err(error);
+            }
             self.stop()?;
             lock(&self.service)?.failed(error.message.clone());
             return Err(error);

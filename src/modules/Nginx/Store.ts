@@ -86,6 +86,7 @@ const installed = new InstalledController<Installation>({
   scan: (force) => nginx.scanReport(profile().dirs, force),
   status: nginx.status,
   control: nginx.control,
+  restartSaved: nginx.restartSaved,
   check: { run: nginx.check, checked: (output) => notify("checkOk", output) },
   fail,
 })
@@ -97,6 +98,7 @@ export const {
   selected,
   service,
   serviceBusy,
+  serviceInUse,
   fetching,
   current,
   running,
@@ -106,6 +108,7 @@ export const {
   invalidate,
   serviceAction,
   toggleService,
+  saveWithRestart,
 } = installed
 
 export function invalidateInstalled() {

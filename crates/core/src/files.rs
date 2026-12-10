@@ -220,6 +220,13 @@ pub fn save_config(path: &Path, root: &Path, text: &str, revision: &str) -> Resu
     } else {
         unix
     };
+    if formatted == old {
+        return Ok(ConfigFile {
+            path: path.to_owned(),
+            text: formatted,
+            revision: revision.to_owned(),
+        });
+    }
     let bytes = encode(&formatted, enc);
     if bytes.len() as u64 > MAX_CONFIG {
         return Err(Error::new("size", "Configuration exceeds 8 MiB"));
@@ -377,6 +384,10 @@ mod tests {
         fs::write(&path, &original).unwrap();
         fs::write(&other, b"other").unwrap();
         let doc = read_config(&path, &first).unwrap();
+        let identity = file_id(&fs::metadata(&path).unwrap()).unwrap();
+        let same = save_config(&path, &first, "設定\n", &doc.revision).unwrap();
+        assert_eq!(same.revision, doc.revision);
+        assert_eq!(file_id(&fs::metadata(&path).unwrap()).unwrap(), identity);
         let result = save_config(&path, &first, "変更\n", &doc.revision).unwrap();
         assert_eq!(result.text, "変更\r\n");
         assert_eq!(

@@ -2,7 +2,41 @@ import { signal, mount, Text, View } from "nsh"
 import { Button } from "nsh/base"
 import { Window } from "nsh/desktop"
 import { InstallationsController, InstalledController } from "../../src/core/Module/ModuleInstalledItem"
+import { AppModules } from "../../src/core/AppModules"
 import type { Service } from "../../src/bridge"
+
+async function checkRemovalDuringDrain() {
+  const first: Service = { state: "running", bin: "/tested", pid: 22, generation: 1, error: null }
+  let resolveStart!: () => void
+  let finish!: (state: Service) => void
+  const admitted = new Promise<void>((resolve) => { resolveStart = resolve })
+  const service = new InstalledController({
+    scan: async () => [{ bin: "/tested" }],
+    status: async () => first,
+    control: async () => first,
+    restartSaved: () => {
+      resolveStart()
+      return new Promise<Service>((resolve) => { finish = resolve })
+    },
+    fail: (error) => { throw error },
+  })
+  const registry = new AppModules("macos", [{
+    typeFlag: "tested", label: { en: "Test", zh: "测试" }, moduleType: "webServer", icon: "",
+    asideIndex: 0, isService: true, inUse: service.serviceInUse, dispose: service.invalidate,
+  }])
+  await service.scan()
+  await service.refreshStatus()
+  const save = service.saveWithRestart(async (text) => ({ path: "/tested.conf", text, revision: "2" }))
+  await save("changed", "1")
+  await admitted
+  service.service.set({ ...first, state: "stopping" })
+  if (registry.remove("tested")) throw Error("Module released its restarting service")
+  finish({ ...first, pid: 23, generation: 2 })
+  await new Promise((resolve) => setTimeout(resolve, 1))
+  if (service.service()?.generation !== 2) throw Error("New generation not observed")
+  service.service.set({ ...first, state: "stopped", pid: null })
+  if (!registry.remove("tested")) throw Error("Finished service still owns the module")
+}
 
 function InstalledProbe() {
   const result = signal("Waiting")
@@ -11,7 +45,7 @@ function InstalledProbe() {
       if (!ok) throw Error(label)
     }
     function fixture(bin: string) {
-      let remote: Service = { state: "stopped", bin: null, pid: null, error: null }
+      let remote: Service = { state: "stopped", bin: null, generation: 0, pid: null, error: null }
       let unblock!: (value: Service) => void
       let first = true
       let failure = false
@@ -30,7 +64,7 @@ function InstalledProbe() {
         control: async (action, selected) => {
           if (failure) throw Error("bind failed")
           assert(selected === bin, "wrong executable")
-          remote = { state: action === "stop" ? "stopped" : "running", bin, pid: 23, error: null }
+          remote = { state: action === "stop" ? "stopped" : "running", bin, generation: 1, pid: 23, error: null }
           return remote
         },
         check: { run: async () => ({ output: "ok" }), checked: () => {} },
@@ -39,7 +73,7 @@ function InstalledProbe() {
       return {
         module,
         errors,
-        stale: () => unblock({ state: "stopped", bin, pid: null, error: null }),
+        stale: () => unblock({ state: "stopped", bin, generation: 0, pid: null, error: null }),
         fail: () => {
           failure = true
         },
@@ -49,8 +83,8 @@ function InstalledProbe() {
     assert(await discover.scan() && discover.selected() === "/rt", "scan without a service")
     const service = new InstalledController({
       scan: async () => [{bin: "/rt"}],
-      status: async () => ({state:"stopped", pid:null, bin:null, error:null}),
-      control: async () => ({state:"stopped", pid:null, bin:null, error:null}),
+      status: async () => ({state:"stopped", generation:0, pid:null, bin:null, error:null}),
+      control: async () => ({state:"stopped", generation:0, pid:null, bin:null, error:null}),
       fail: (e) => { throw e },
     })
     await service.scan()
@@ -88,6 +122,7 @@ function InstalledProbe() {
       "failure cleanup",
     )
     assert(two.module.selected() === "/two/service", "independent selection")
+    await checkRemovalDuringDrain()
     result.set("Installed contracts passed")
   }
   return (

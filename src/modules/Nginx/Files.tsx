@@ -4,13 +4,13 @@ import { DocumentController } from "../../core/Module/DocumentController"
 import { nginx } from "./Api"
 import { t } from "../../lang/index"
 import { notify } from "../../core/Notification"
-import { fail, selected, serviceAction, serviceBusy } from "./Store"
+import { fail, selected, saveWithRestart, serviceAction, serviceBusy } from "./Store"
 import { confirm } from "../../components/UI/index"
 import { CommonFields } from "./CommonFields"
 
 const document = new DocumentController({
   read: nginx.readConfig,
-  save: nginx.saveConfig,
+  save: saveWithRestart(nginx.saveConfig),
   discard: () => confirm(t("reload"), t("discard")),
   saved: (file) => notify("saved", file.path),
   fail,

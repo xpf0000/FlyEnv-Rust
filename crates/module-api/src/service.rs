@@ -15,6 +15,8 @@ pub enum Phase {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct ServiceStatus {
     pub state: Phase,
+    /// Changes for every owned launch or explicit lifecycle intent.
+    pub generation: u64,
     pub pid: Option<u32>,
     pub bin: Option<PathBuf>,
     pub error: Option<String>,
@@ -25,6 +27,7 @@ pub enum ServiceAction {
     Start,
     Stop,
     Restart,
+    RestartSaved { generation: u64 },
 }
 
 #[derive(Clone, Debug, Serialize)]

@@ -46,12 +46,13 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     scan: (force) => redis.scanReport([], force),
     status: redis.status,
     control: redis.control,
+    restartSaved: redis.restartSaved,
     check: { run: redis.check, checked: (output) => notify("checkOk", output) },
     fail,
   }, current)
   const document = new DocumentController({
     read: redis.readConfig,
-    save: redis.saveConfig,
+    save: service.saveWithRestart(redis.saveConfig),
     discard: () => confirm(t("reload"), t("discard")),
     saved: (file) => notify("saved", file.path),
     fail,
@@ -149,11 +150,14 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
       toggle: service.toggleService,
     },
     initialize: async () => (await Promise.all([scan(false), service.refreshStatus()])).every(Boolean),
-    monitor: () => service.running() || service.serviceBusy(),
-    inUse: () => service.running() || service.serviceBusy() || sessions.owns("redis"),
+    monitor: service.serviceInUse,
+    inUse: () => service.serviceInUse() || sessions.owns("redis"),
     tick: () => void service.refreshStatus(),
     refreshInstalled: () => void service.refreshAfterChange(),
-    dispose: () => catalogs.dispose(),
+    dispose: () => {
+      catalogs.dispose()
+      service.invalidate()
+    },
     dirty: document.dirty,
 
   }

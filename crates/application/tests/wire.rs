@@ -16,6 +16,10 @@ fn serialize_bridge_contracts() {
     let call = |route: &str, args: Value| -> Value {
         serde_json::from_str(&app.request(route, &args.to_string()).unwrap()).unwrap()
     };
+    assert_eq!(
+        call("nginx.status", json!({"generation":"legacy-client"})),
+        call("nginx.status", json!({}))
+    );
     let manifests = call("application.modules", Value::Null);
     let manifest = manifests
         .as_array()
@@ -107,6 +111,7 @@ fn serialize_bridge_contracts() {
             call("nginx.status", Value::Null),
             json!(ServiceStatus {
                 state: Phase::Error,
+                generation: 6,
                 pid: Some(43),
                 bin: Some(path.clone()),
                 error: Some("fixture".into())

@@ -87,6 +87,22 @@ pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -
             };
             encode(service()?.control(action, Some(args.executable()?))?)
         }
+        "restartSaved" => {
+            #[derive(Deserialize)]
+            struct SavedRestart {
+                generation: u64,
+            }
+            let command: SavedRestart = parse(body)?;
+            let result = service()?.control(
+                ServiceAction::RestartSaved {
+                    generation: command.generation,
+                },
+                Some(args.executable()?),
+            );
+            // Shutdown can also interrupt the validation subprocess before launch.
+            flyenv_platform::command::check_active().map_err(|e| Error::new("closing", e))?;
+            encode(result?)
+        }
         "stop" => encode(service()?.control(ServiceAction::Stop, None)?),
         "check" => encode(
             serde_json::json!({ "output": module.check_provider().ok_or_else(unsupported)?.check(args.executable()?)? }),

@@ -1,5 +1,6 @@
 import { signal } from "nsh"
-import type { InstallationIssue, Service } from "../../bridge"
+import { ConfigRestarts } from "./ConfigRestarts"
+import type { ConfigFile, InstallationIssue, Service } from "../../bridge"
 
 export type ServiceAction = "start" | "stop" | "restart" | "check"
 
@@ -11,6 +12,7 @@ export interface DiscoveryProvider<Item> {
 export interface InstalledProvider<Item> extends DiscoveryProvider<Item> {
   status(): Promise<Service>
   control(action: Exclude<ServiceAction, "check">, bin: string): Promise<Service>
+  restartSaved?(bin: string, generation: number): Promise<Service>
   check?: { run(bin: string): Promise<{ output: string }>; checked(output: string): void }
 }
 
@@ -124,16 +126,45 @@ export class InstallationsController<Item extends { bin: string }> {
 export class InstalledController<Item extends { bin: string }> extends InstallationsController<Item> {
   readonly service = signal<Service | null>(null)
   readonly serviceBusy = signal(false)
+  private readonly configFlights = signal(0)
+  readonly serviceInUse = () => this.running() || this.serviceBusy() || this.configFlights() > 0
   readonly running = () => this.service()?.state === "running"
+  private readonly configRestarts?: ConfigRestarts
   private statusQueue?: Promise<boolean>
   private revision = 0
   private lastStatusError = ""
 
   constructor(private readonly provider: InstalledProvider<Item>, currentOwner = () => true) {
     super(provider, currentOwner)
+    const restart = provider.restartSaved
+    if (restart) this.configRestarts = new ConfigRestarts({
+      status: this.service,
+      selected: () => this.current()?.bin ?? "",
+      available: currentOwner,
+      busy: this.serviceBusy,
+      restart,
+      activity: (delta) => this.configFlights.update((count) => count + delta),
+      observe: (state) => {
+        this.revision++
+        this.service.set(state)
+      },
+      fail: (error) => {
+        provider.fail(error)
+        void this.refreshStatus()
+      },
+    })
   }
 
+  saveWithRestart = (write: (text: string, revision: string) => Promise<ConfigFile>) =>
+    async (text: string, revision: string) => {
+      const committed = this.configRestarts?.capture()
+      const file = await write(text, revision)
+      if (file.revision !== revision) committed?.()
+      return file
+    }
+
   protected onInvalidated() {
+    this.configRestarts?.cancel()
     this.revision++
     this.statusQueue = undefined
     this.service.set(null)
@@ -170,6 +201,7 @@ export class InstalledController<Item extends { bin: string }> extends Installat
 
   serviceAction = async (action: ServiceAction, bin = this.selected()): Promise<boolean> => {
     if (this.serviceBusy() || (action !== "stop" && !this.installations().some(item => item.bin === bin))) return false
+    if (action !== "check") this.configRestarts?.cancel()
     const generation = this.generation
     const check = this.provider.check
     this.serviceBusy.set(true)
