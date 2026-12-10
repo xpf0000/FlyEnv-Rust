@@ -1,10 +1,10 @@
 //! One foreground service per project ID. A project operation never waits on another
 //! project's child. The shared registry owns the children when pages are unmounted.
-use super::NodeProject;
+use super::LanguageProject;
 #[cfg(unix)]
 use super::{CommandType, EnvironmentType};
-use crate::NodeModule;
-use flyenv_core::service::{OwnedService, Phase, ServiceStatus};
+use super::{LanguageProjects, ProjectRuntime};
+use crate::service::{OwnedService, Phase, ServiceStatus};
 use flyenv_shared::{Error, Result, lock};
 use serde::Serialize;
 #[cfg(unix)]
@@ -105,8 +105,8 @@ impl Drop for ProjectRuns {
     }
 }
 
-impl NodeModule {
-    pub(super) fn registered_project(&self, id: &str) -> Result<NodeProject> {
+impl LanguageProjects {
+    pub fn registered_project(&self, id: &str) -> Result<LanguageProject> {
         let _files = lock(&self.project_lock)?;
         let list = self.project_snapshot(&self.project_file()?)?.result()?;
         list.items
@@ -116,6 +116,7 @@ impl NodeModule {
     }
     pub(super) fn control_project(
         &self,
+        runtime: &dyn ProjectRuntime,
         id: &str,
         start: bool,
         expected_path: Option<&std::path::Path>,
@@ -142,15 +143,20 @@ impl NodeModule {
         if lock(&owner.service)?.has_child() {
             return Err(Error::new("busy", "Project process is still stopping"));
         }
-        self.start_registered(&project, &owner)
+        self.start_registered(runtime, &project, &owner)
     }
 
-    fn start_registered(&self, project: &NodeProject, owner: &Instance) -> Result<ProjectRunState> {
+    fn start_registered(
+        &self,
+        runtime: &dyn ProjectRuntime,
+        project: &LanguageProject,
+        owner: &Instance,
+    ) -> Result<ProjectRunState> {
         #[cfg(unix)]
-        let started = self.launch_project(project, owner);
+        let started = self.launch_project(runtime, project, owner);
         #[cfg(not(unix))]
         let started = {
-            let _ = project;
+            let _ = (project, runtime);
             Err(Error::new(
                 "platform",
                 "Foreground project supervision is unavailable on this platform",
@@ -169,9 +175,10 @@ impl NodeModule {
     /// are valid. Keep other IDs and document readers available while the group exits.
     pub(super) fn commit_registration(
         &self,
+        runtime: &dyn ProjectRuntime,
         id: &str,
         revision: &str,
-        next: Option<&NodeProject>,
+        next: Option<&LanguageProject>,
         persist: impl FnOnce() -> Result<String>,
     ) -> Result<String> {
         if id.is_empty() {
@@ -207,7 +214,7 @@ impl NodeModule {
                     && let Ok(current) = self.registered_project(id)
                     && current == before
                 {
-                    let _ = self.start_registered(&before, &owner);
+                    let _ = self.start_registered(runtime, &before, &owner);
                 }
                 return Err(error);
             }
@@ -215,7 +222,7 @@ impl NodeModule {
         if let Some(next) = next {
             if was_running && next.is_service {
                 // The record has committed. A failed restart is a service error visible in statuses.
-                let _ = self.start_registered(next, &owner);
+                let _ = self.start_registered(runtime, next, &owner);
             }
         } else {
             lock(&self.runs.0)?.remove(id);
@@ -225,8 +232,12 @@ impl NodeModule {
 }
 
 #[cfg(unix)]
-impl NodeModule {
-    fn project_command(&self, project: &NodeProject) -> Result<std::process::Command> {
+impl LanguageProjects {
+    fn project_command(
+        &self,
+        runtime: &dyn ProjectRuntime,
+        project: &LanguageProject,
+    ) -> Result<std::process::Command> {
         use std::{env, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
         if !project.is_service {
             return Err(Error::new(
@@ -274,7 +285,7 @@ impl NodeModule {
             EnvironmentType::None => String::new(),
             EnvironmentType::Specify => project.env_var.clone(),
             EnvironmentType::File => {
-                flyenv_core::files::import_config(&project.path.join(&project.env_file))?
+                crate::files::import_config(&project.path.join(&project.env_file))?
             }
         };
         for line in vars.lines() {
@@ -297,10 +308,10 @@ impl NodeModule {
             }
         }
         if !project.bin_bin.is_empty() {
-            let bin = self.verified_project_node(project)?;
+            let bin = runtime.verify(project)?;
             let dir = bin
                 .parent()
-                .ok_or_else(|| Error::new("selection", "Invalid Node binary path"))?;
+                .ok_or_else(|| Error::new("selection", "Invalid interpreter binary path"))?;
             let key = std::ffi::OsStr::new("PATH");
             let mut paths = vec![PathBuf::from(dir)];
             if let Some(existing) = env.get(key) {
@@ -315,10 +326,15 @@ impl NodeModule {
         Ok(command)
     }
 
-    fn launch_project(&self, project: &NodeProject, owner: &Instance) -> Result<ProjectRunState> {
+    fn launch_project(
+        &self,
+        runtime: &dyn ProjectRuntime,
+        project: &LanguageProject,
+        owner: &Instance,
+    ) -> Result<ProjectRunState> {
         use flyenv_platform::process::OwnedProcess;
         use std::fs::{self, File};
-        let command = self.project_command(project)?;
+        let command = self.project_command(runtime, project)?;
         // Imported IDs are data; only our path-safe IDs may name private files.
         if !super::valid_project_id(&project.id) {
             return Err(Error::new("projects", "Invalid stored project ID"));
@@ -327,7 +343,7 @@ impl NodeModule {
         let log = |ext: &str| -> Result<File> {
             let path = base.join(format!("{}.{ext}.log", project.id));
             if path.is_symlink() || path.try_exists()? {
-                flyenv_core::files::checked_private_file(&path, &base)?;
+                crate::files::checked_private_file(&path, &base)?;
             }
             Ok(File::options().create(true).append(true).open(path)?)
         };

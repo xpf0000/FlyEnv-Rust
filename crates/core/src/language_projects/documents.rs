@@ -1,7 +1,7 @@
 //! Registered project files and the two output streams of its owned process group.
-use super::{NodeProject, ProjectFile};
-use crate::NodeModule;
-use flyenv_core::files;
+use super::LanguageProjects;
+use super::{LanguageProject, ProjectFile};
+use crate::files;
 use flyenv_module_api::{
     files::{ConfigFile, LogChunk, LogCursor},
     module::{ConfigProvider, LogProvider},
@@ -38,8 +38,8 @@ pub(crate) struct PickedBinding {
     selection: String,
 }
 
-impl NodeModule {
-    pub(crate) fn accept_picked_file(
+impl LanguageProjects {
+    pub fn accept_picked_file(
         &self,
         project: &Path,
         kind: &str,
@@ -150,13 +150,18 @@ impl NodeModule {
         Ok(())
     }
 
-    fn stored_project(&self, id: &str) -> Result<NodeProject> {
+    fn stored_project(&self, id: &str) -> Result<LanguageProject> {
         let doc = self.project_snapshot(&self.project_file()?)?;
         let index = doc.position(id)?;
         serde_json::from_value(doc.rows[index].clone()).map_err(|e| Error::new("projects", e))
     }
 
-    fn describe(&self, project: &NodeProject, kind: Kind, index: usize) -> Result<ProjectDocument> {
+    fn describe(
+        &self,
+        project: &LanguageProject,
+        kind: Kind,
+        index: usize,
+    ) -> Result<ProjectDocument> {
         let output = |ext: &str| {
             self.owner
                 .path
@@ -275,7 +280,7 @@ impl NodeModule {
     }
 }
 
-impl ConfigProvider for NodeModule {
+impl ConfigProvider for LanguageProjects {
     fn read(&self) -> Result<ConfigFile> {
         Err(Error::new("selection", "Select a project configuration"))
     }
@@ -305,7 +310,7 @@ impl ConfigProvider for NodeModule {
     }
 }
 
-impl LogProvider for NodeModule {
+impl LogProvider for LanguageProjects {
     fn read_log(&self, key: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _files = lock(&self.project_lock)?;
         let (path, root) = self.bound_file(key, false)?;

@@ -716,7 +716,7 @@
         "src/render/components/LanguageProjects/Project.ts"
       ],
       "implementation": [
-        "crates/modules/node/src/projects.rs",
+        "crates/core/src/language_projects/mod.rs",
         "src/modules/Nodejs/Projects.tsx"
       ],
       "acceptance": "docs/v1/modules/node-projects.md",
@@ -770,7 +770,7 @@
         "src/fork/util/ServiceStart.ts"
       ],
       "implementation": [
-        "crates/modules/node/src/projects/run.rs"
+        "crates/core/src/language_projects/run.rs"
       ],
       "acceptance": "docs/v1/modules/node-projects.md",
       "depends": [
@@ -958,7 +958,7 @@
         "src/render/components/LanguageProjects/ConfigViewer.vue"
       ],
       "implementation": [
-        "crates/modules/node/src/projects/documents.rs",
+        "crates/core/src/language_projects/documents.rs",
         "src/modules/Nodejs/ProjectFiles.tsx",
         "src/modules/Nodejs/ProjectDocuments.ts"
       ],
@@ -1003,7 +1003,7 @@
         "src/render/components/Nodejs/projects/scripts/index.vue"
       ],
       "implementation": [
-        "crates/modules/node/src/projects/scripts.rs",
+        "crates/modules/node/src/scripts.rs",
         "src/modules/Nodejs/ScriptTerminal.ts"
       ],
       "acceptance": "docs/v1/modules/node-projects.md",

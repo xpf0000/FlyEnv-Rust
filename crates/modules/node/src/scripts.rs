@@ -1,6 +1,6 @@
 //! Trusted package-script launches. Only a registered project, package manager and manifest
 //! script identity cross the bridge. Executable, arguments, cwd and environment stay native.
-use crate::NodeModule;
+use crate::{NodeModule, ProjectRuntime};
 use flyenv_shared::{Error, Result};
 use flyenv_terminal::{CommandSpec, OpenMode, Opened, Program, SessionOptions};
 use serde::Deserialize;
@@ -176,7 +176,7 @@ impl NodeModule {
         if resume_only {
             return Err(tty_error("terminal.session_missing".into()));
         }
-        let project = self.registered_project(&id)?;
+        let project = self.projects.registered_project(&id)?;
         let package = crate::package::read(&project.path)?;
         let registered = package
             .scripts
@@ -204,7 +204,7 @@ impl NodeModule {
                 })?
                 .canonicalize()?
         } else {
-            self.verified_project_node(&project)?.to_path_buf()
+            self.verify(&project)?.to_path_buf()
         };
         let (path, mut args) = resolve_manager(&node, manager, &dirs)?;
         args.push("run".to_owned());

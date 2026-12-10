@@ -1,10 +1,8 @@
 //! Revision-checked project registration. Project files and child processes have separate owners.
 mod documents;
-pub(super) use documents::PickedBinding;
-pub(crate) mod run;
-mod scripts;
-use super::NodeModule;
-use flyenv_core::files;
+use documents::PickedBinding;
+mod run;
+use crate::files;
 use flyenv_module_api::module::ModuleOperation;
 use flyenv_shared::{Error, Result, lock};
 use serde::{Deserialize, Serialize};
@@ -40,12 +38,12 @@ enum EnvironmentType {
 
 #[derive(Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
-struct NodeProject {
+pub struct LanguageProject {
     id: String,
-    path: PathBuf,
+    pub path: PathBuf,
     comment: String,
-    bin_bin: String,
-    bin_version: String,
+    pub bin_bin: String,
+    pub bin_version: String,
     bin_path: String,
     is_service: bool,
     command_type: CommandType,
@@ -67,7 +65,7 @@ struct NodeProject {
 #[derive(Serialize)]
 struct ProjectList {
     revision: String,
-    items: Vec<NodeProject>,
+    items: Vec<LanguageProject>,
 }
 
 #[derive(Deserialize)]
@@ -95,7 +93,7 @@ struct GroupProject {
 #[serde(deny_unknown_fields)]
 struct Save {
     revision: String,
-    project: NodeProject,
+    project: LanguageProject,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -118,7 +116,7 @@ fn project_id() -> Result<String> {
     Ok(format!("{:032x}", u128::from_be_bytes(bytes)))
 }
 
-impl NodeProject {
+impl LanguageProject {
     fn validate(&mut self) -> Result<()> {
         if !self.path.is_absolute() || !self.path.is_dir() {
             return Err(Error::new(
@@ -161,7 +159,7 @@ struct Snapshot {
 
 impl Snapshot {
     fn result(self) -> Result<ProjectList> {
-        let items: Vec<NodeProject> = self
+        let items: Vec<LanguageProject> = self
             .rows
             .into_iter()
             .map(serde_json::from_value)
@@ -188,7 +186,41 @@ impl Snapshot {
     }
 }
 
-impl NodeModule {
+pub trait ProjectRuntime {
+    fn known(&self, bin: &Path) -> Result<(String, PathBuf)>;
+    fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path>;
+}
+pub struct LanguageProjects {
+    owner: flyenv_shared::managed::ManagedDirectory,
+    project_lock: std::sync::Mutex<()>,
+    picked_files: std::sync::Mutex<std::collections::VecDeque<PickedBinding>>,
+    runs: run::ProjectRuns,
+}
+impl LanguageProjects {
+    pub fn new(owner: flyenv_shared::managed::ManagedDirectory) -> Self {
+        Self {
+            owner,
+            project_lock: Default::default(),
+            picked_files: Default::default(),
+            runs: Default::default(),
+        }
+    }
+    pub fn root(&self) -> &Path {
+        &self.owner.path
+    }
+    pub fn shutdown(&self) -> Result<()> {
+        self.runs.shutdown()
+    }
+    pub fn project_directory(&self, id: &str) -> Result<PathBuf> {
+        let _guard = lock(&self.project_lock)?;
+        let snapshot = self.project_snapshot(&self.project_file()?)?;
+        let row = &snapshot.rows[snapshot.position(id)?];
+        row["path"]
+            .as_str()
+            .map(PathBuf::from)
+            .ok_or_else(|| Error::new("projects", "Invalid registered path"))
+    }
+
     fn project_file(&self) -> Result<PathBuf> {
         let root = &self.owner.path;
         if root.canonicalize()? != *root {
@@ -213,6 +245,7 @@ impl NodeModule {
     }
     fn update_projects(
         &self,
+        runtime: &dyn ProjectRuntime,
         revision: String,
         id: &str,
         change: impl FnOnce(&mut Snapshot) -> Result<()>,
@@ -242,109 +275,95 @@ impl NodeModule {
             files::save_config(&path, &self.owner.path, &text, &revision).map(|doc| doc.revision)
         };
         let updated = next.items.iter().find(|item| item.id == id);
-        next.revision = self.commit_registration(id, &revision, updated, persist)?;
+        next.revision = self.commit_registration(runtime, id, &revision, updated, persist)?;
         Ok(next)
     }
-    fn save_project(&self, request: Save) -> Result<ProjectList> {
-        self.update_projects(request.revision, &request.project.id.clone(), |s| {
-            let mut project = request.project;
-            project.validate()?;
-            let new = project.id.is_empty();
-            let pos = if new {
-                None
-            } else {
-                Some(s.position(&project.id)?)
-            };
-            let previous = pos.and_then(|i| s.rows[i]["binBin"].as_str());
-            if !project.bin_bin.is_empty() && previous != Some(&project.bin_bin) {
-                let verified = lock(&self.verified)?;
-                let (version, dir) = verified
-                    .get(Path::new(&project.bin_bin))
-                    .ok_or_else(|| Error::new("selection", "Select a verified Node runtime"))?;
-                project.bin_version = version.clone();
-                project.bin_path = dir.to_string_lossy().into_owned();
-            } else if let Some(index) = pos.filter(|_| !project.bin_bin.is_empty()) {
-                project.bin_version = s.rows[index]["binVersion"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_owned();
-                project.bin_path = s.rows[index]["binPath"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_owned();
-            } else {
-                project.bin_version.clear();
-                project.bin_path.clear();
-            }
-            if new {
-                if s.rows.len() >= 3 {
-                    return Err(Error::new(
-                        "license",
-                        "A license is required for more than three projects",
-                    ));
+    fn save_project(&self, runtime: &dyn ProjectRuntime, request: Save) -> Result<ProjectList> {
+        self.update_projects(
+            runtime,
+            request.revision,
+            &request.project.id.clone(),
+            |s| {
+                let mut project = request.project;
+                project.validate()?;
+                let new = project.id.is_empty();
+                let pos = if new {
+                    None
+                } else {
+                    Some(s.position(&project.id)?)
+                };
+                let previous = pos.and_then(|i| s.rows[i]["binBin"].as_str());
+                if !project.bin_bin.is_empty() && previous != Some(&project.bin_bin) {
+                    let (version, dir) = runtime.known(Path::new(&project.bin_bin))?;
+                    project.bin_version = version;
+                    project.bin_path = dir.to_string_lossy().into_owned();
+                } else if let Some(index) = pos.filter(|_| !project.bin_bin.is_empty()) {
+                    project.bin_version = s.rows[index]["binVersion"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned();
+                    project.bin_path = s.rows[index]["binPath"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned();
+                } else {
+                    project.bin_version.clear();
+                    project.bin_path.clear();
                 }
-                project.id = project_id()?;
-            }
-            let mut row = serde_json::to_value(project).map_err(|e| Error::new("projects", e))?;
-            self.grant_picked_files(&mut row, pos.map(|i| &s.rows[i]))?;
-            if let Some(i) = pos {
-                let current = s.rows[i]
-                    .as_object_mut()
-                    .ok_or_else(|| Error::new("projects", "Invalid stored record"))?;
-                if let serde_json::Value::Object(mut fields) = row {
-                    for key in ["configPath", "logPath"] {
-                        if let (Some(old), Some(new)) = (
-                            current.get(key).and_then(serde_json::Value::as_array),
-                            fields
-                                .get_mut(key)
-                                .and_then(serde_json::Value::as_array_mut),
-                        ) {
-                            // Private metadata from newer versions stays on unchanged bindings.
-                            for file in new {
-                                if let Some(saved) = old.iter().find(|p| {
-                                    p["path"] == file["path"] && p["name"] == file["name"]
-                                }) {
-                                    let mut merged = saved.clone();
-                                    if let Some(obj) = merged.as_object_mut() {
-                                        obj.remove("selectedForProject");
-                                        if let Some(grant) = file.get("selectedForProject") {
-                                            obj.insert("selectedForProject".into(), grant.clone());
+                if new {
+                    if s.rows.len() >= 3 {
+                        return Err(Error::new(
+                            "license",
+                            "A license is required for more than three projects",
+                        ));
+                    }
+                    project.id = project_id()?;
+                }
+                let mut row =
+                    serde_json::to_value(project).map_err(|e| Error::new("projects", e))?;
+                self.grant_picked_files(&mut row, pos.map(|i| &s.rows[i]))?;
+                if let Some(i) = pos {
+                    let current = s.rows[i]
+                        .as_object_mut()
+                        .ok_or_else(|| Error::new("projects", "Invalid stored record"))?;
+                    if let serde_json::Value::Object(mut fields) = row {
+                        for key in ["configPath", "logPath"] {
+                            if let (Some(old), Some(new)) = (
+                                current.get(key).and_then(serde_json::Value::as_array),
+                                fields
+                                    .get_mut(key)
+                                    .and_then(serde_json::Value::as_array_mut),
+                            ) {
+                                // Private metadata from newer versions stays on unchanged bindings.
+                                for file in new {
+                                    if let Some(saved) = old.iter().find(|p| {
+                                        p["path"] == file["path"] && p["name"] == file["name"]
+                                    }) {
+                                        let mut merged = saved.clone();
+                                        if let Some(obj) = merged.as_object_mut() {
+                                            obj.remove("selectedForProject");
+                                            if let Some(grant) = file.get("selectedForProject") {
+                                                obj.insert(
+                                                    "selectedForProject".into(),
+                                                    grant.clone(),
+                                                );
+                                            }
                                         }
+                                        *file = merged;
                                     }
-                                    *file = merged;
                                 }
                             }
                         }
+                        current.extend(fields);
                     }
-                    current.extend(fields);
+                } else {
+                    s.rows.insert(0, row);
                 }
-            } else {
-                s.rows.insert(0, row);
-            }
-            Ok(())
-        })
+                Ok(())
+            },
+        )
     }
-    fn verified_project_node<'a>(&self, project: &'a NodeProject) -> Result<&'a Path> {
-        use flyenv_module_api::{
-            module::InstallationProvider, preferences::VersionPreferencesProvider,
-        };
-        let bin = Path::new(&project.bin_bin);
-        if !lock(&self.verified)?.contains_key(bin) {
-            self.scan(&self.get_preferences()?.dirs)?;
-        }
-        let version = lock(&self.verified)?.get(bin).map(|x| x.0.clone());
-        if version.as_deref() != Some(&project.bin_version)
-            || crate::parse_version(flyenv_platform::process::version_output(bin, "-v")?)?
-                != project.bin_version
-        {
-            return Err(Error::new(
-                "selection",
-                "The bound Node runtime changed. Select its version again",
-            ));
-        }
-        Ok(bin)
-    }
-    pub(super) fn project_operations(&self) -> Vec<ModuleOperation<'_>> {
+    pub fn operations<'a>(&'a self, runtime: &'a dyn ProjectRuntime) -> Vec<ModuleOperation<'a>> {
         vec![
             ModuleOperation::new("groupProjects", |_: NoArgs| {
                 let _guard = lock(&self.project_lock)?;
@@ -365,29 +384,21 @@ impl NodeModule {
             }),
             ModuleOperation::new("projectFiles", |p: ProjectId| self.project_files(&p.id)),
             ModuleOperation::new("projectStatuses", |_: NoArgs| self.runs.statuses()),
-            ModuleOperation::new("projectStart", |p: ProjectAction| {
-                self.control_project(&p.id, true, p.expected_path.as_deref())
+            ModuleOperation::new("projectStart", move |p: ProjectAction| {
+                self.control_project(runtime, &p.id, true, p.expected_path.as_deref())
             }),
-            ModuleOperation::new("projectStop", |p: ProjectAction| {
-                self.control_project(&p.id, false, p.expected_path.as_deref())
-            }),
-            ModuleOperation::new("runScript", |args| self.open_script(args)),
-            ModuleOperation::new("package", |request: ProjectId| {
-                let _guard = lock(&self.project_lock)?;
-                let snapshot = self.project_snapshot(&self.project_file()?)?;
-                let row = &snapshot.rows[snapshot.position(&request.id)?];
-                let path = row["path"]
-                    .as_str()
-                    .ok_or_else(|| Error::new("projects", "Invalid registered path"))?;
-                super::package::read(Path::new(path))
+            ModuleOperation::new("projectStop", move |p: ProjectAction| {
+                self.control_project(runtime, &p.id, false, p.expected_path.as_deref())
             }),
             ModuleOperation::new("projects", |_: NoArgs| {
                 let _guard = lock(&self.project_lock)?;
                 self.project_snapshot(&self.project_file()?)?.result()
             }),
-            ModuleOperation::new("saveProject", |request: Save| self.save_project(request)),
-            ModuleOperation::new("removeProject", |request: Remove| {
-                self.update_projects(request.revision, &request.id, |s| {
+            ModuleOperation::new("saveProject", move |request: Save| {
+                self.save_project(runtime, request)
+            }),
+            ModuleOperation::new("removeProject", move |request: Remove| {
+                self.update_projects(runtime, request.revision, &request.id, |s| {
                     let i = s.position(&request.id)?;
                     s.rows.remove(i);
                     Ok(())

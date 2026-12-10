@@ -2,7 +2,8 @@
 #[cfg(unix)]
 mod managers;
 mod package;
-mod projects;
+mod scripts;
+use flyenv_core::language_projects::{LanguageProject, LanguageProjects, ProjectRuntime};
 
 use flyenv_core::version_preferences;
 use flyenv_module_api::{
@@ -42,14 +43,11 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 };
 
 pub struct NodeModule {
-    owner: ManagedDirectory,
+    projects: LanguageProjects,
     scans: ScanControl,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     verified: Mutex<BTreeMap<PathBuf, (String, PathBuf)>>,
-    project_lock: Mutex<()>,
-    picked_files: Mutex<std::collections::VecDeque<projects::PickedBinding>>,
-    runs: projects::run::ProjectRuns,
     preferences_lock: Mutex<()>,
     terminals: Arc<flyenv_terminal::TerminalManager>,
 }
@@ -85,16 +83,13 @@ impl NodeModule {
             owner.mark_initialized()?;
         }
         Ok(Self {
-            owner,
+            projects: LanguageProjects::new(owner),
             scans: Default::default(),
             cache,
             environment,
             verified: Default::default(),
             preferences_lock: Default::default(),
-            picked_files: Default::default(),
             terminals,
-            project_lock: Default::default(),
-            runs: Default::default(),
         })
     }
 }
@@ -205,13 +200,42 @@ impl InstallationProvider for NodeModule {
 
 impl VersionPreferencesProvider for NodeModule {
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        version_preferences::read(self.projects.root())
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _guard = lock(&self.preferences_lock)?;
-        version_preferences::save(&self.owner.path, value, |path| {
+        version_preferences::save(self.projects.root(), value, |path| {
             Ok(lock(&self.verified)?.contains_key(path))
         })
+    }
+}
+
+impl ProjectRuntime for NodeModule {
+    fn known(&self, bin: &Path) -> Result<(String, PathBuf)> {
+        lock(&self.verified)?
+            .get(bin)
+            .cloned()
+            .ok_or_else(|| Error::new("selection", "Select a verified Node runtime"))
+    }
+    fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path> {
+        use flyenv_module_api::{
+            module::InstallationProvider, preferences::VersionPreferencesProvider,
+        };
+        let bin = Path::new(&project.bin_bin);
+        if !lock(&self.verified)?.contains_key(bin) {
+            self.scan(&self.get_preferences()?.dirs)?;
+        }
+        let version = lock(&self.verified)?.get(bin).map(|x| x.0.clone());
+        if version.as_deref() != Some(&project.bin_version)
+            || crate::parse_version(flyenv_platform::process::version_output(bin, "-v")?)?
+                != project.bin_version
+        {
+            return Err(Error::new(
+                "selection",
+                "The bound Node runtime changed. Select its version again",
+            ));
+        }
+        Ok(bin)
     }
 }
 
@@ -222,19 +246,32 @@ impl SoftwareModule for NodeModule {
         kind: &str,
         path: &Path,
     ) -> Result<(PathBuf, String)> {
-        self.accept_picked_file(project, kind, path)
+        self.projects.accept_picked_file(project, kind, path)
     }
     fn config(&self) -> Option<&dyn flyenv_module_api::module::ConfigProvider> {
-        Some(self)
+        Some(&self.projects)
     }
     fn logs(&self) -> Option<&dyn flyenv_module_api::module::LogProvider> {
-        Some(self)
+        Some(&self.projects)
     }
     fn shutdown(&self) -> Result<()> {
-        self.runs.shutdown()
+        self.projects.shutdown()
     }
     fn operations(&self) -> Vec<flyenv_module_api::module::ModuleOperation<'_>> {
-        self.project_operations()
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct ProjectId {
+            id: String,
+        }
+        use flyenv_module_api::module::ModuleOperation;
+        let mut operations = self.projects.operations(self);
+        operations.push(ModuleOperation::new("package", |args: ProjectId| {
+            package::read(&self.projects.project_directory(&args.id)?)
+        }));
+        operations.push(ModuleOperation::new("runScript", |args| {
+            self.open_script(args)
+        }));
+        operations
     }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
