@@ -29,7 +29,7 @@ impl VersionPreferencesProvider for RedisModule {
         // A new choice must come from verified discovery. Service actions recheck the program.
         if !value.selected.is_empty()
             && value.selected != saved.selected
-            && !lock(&self.bins)?.contains(Path::new(&value.selected))
+            && !lock(&self.bins)?.contains_key(Path::new(&value.selected))
         {
             return Err(Error::new("selection", "Select a scanned Redis executable"));
         }

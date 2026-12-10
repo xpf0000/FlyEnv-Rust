@@ -589,6 +589,7 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "serde",
  "tempfile",
  "tracing",
 ]

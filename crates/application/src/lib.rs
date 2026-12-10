@@ -240,12 +240,20 @@ impl AppContext {
     }
 
     pub fn config_file_for_reveal(&self, module_id: &str) -> Result<PathBuf> {
+        self.config_file_for_reveal_target(module_id, None)
+    }
+
+    pub fn config_file_for_reveal_target(
+        &self,
+        module_id: &str,
+        target: Option<&str>,
+    ) -> Result<PathBuf> {
         self.admission.request(false, || {
             let module = self.modules.get(module_id)?;
             let config = module
                 .config()
                 .ok_or_else(|| Error::new("unsupported_capability", "config"))?;
-            Ok(config.read()?.path)
+            Ok(config.read_target(target.unwrap_or(""))?.path)
         })
     }
 

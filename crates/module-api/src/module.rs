@@ -56,6 +56,12 @@ pub trait ConfigProvider: Send + Sync {
         Ok(None)
     }
     fn read(&self) -> Result<ConfigFile>;
+    fn read_target(&self, _target: &str) -> Result<ConfigFile> {
+        self.read()
+    }
+    fn default_for_target(&self, _target: &str) -> Result<Option<String>> {
+        self.default_text()
+    }
     fn save(&self, text: &str, revision: &str) -> Result<ConfigFile>;
 }
 pub trait LogProvider: Send + Sync {

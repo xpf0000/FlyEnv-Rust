@@ -250,10 +250,33 @@ fn serialize_bridge_contracts() {
         )
         .is_err()
     );
+    let redis_target = flyenv_redis::DocumentTarget {
+        major: 7,
+        kind: "server:7:/fixture/bin/redis-server".into(),
+    };
+    let redis_ops = json!({"documentTarget":{"args":{"bin":"/fixture/bin/redis-server"},"result":redis_target}});
+    let redis_root = tempfile::tempdir().unwrap();
+    let redis = flyenv_redis::RedisModule::with_major_discovery(
+        redis_root.path(),
+        std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
+            redis_root.path().into(),
+        )),
+        Default::default(),
+    )
+    .unwrap();
+    let exports = redis.operations();
+    assert_eq!(
+        exports.iter().map(|op| op.name).collect::<Vec<_>>(),
+        ["documentTarget"]
+    );
+    assert_eq!(exports[0].invoke("{}").unwrap_err().code, "selection");
     if let Some(dest) = std::env::var_os("FLYENV_WIRE_SAMPLES") {
         std::fs::write(
             dest,
-            serde_json::to_vec(&json!({"common":common,"modules":{"nginx":operations}})).unwrap(),
+            serde_json::to_vec(
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops}}),
+            )
+            .unwrap(),
         )
         .unwrap();
     }

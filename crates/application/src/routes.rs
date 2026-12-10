@@ -28,6 +28,7 @@ struct Args {
     kind: Option<String>,
     text: Option<String>,
     revision: Option<String>,
+    target: Option<String>,
     #[serde(default, deserialize_with = "log_cursor")]
     cursor: Option<LogCursor>,
     #[serde(default)]
@@ -147,8 +148,20 @@ pub(crate) fn invoke(
             versions()?.uninstall(version)?;
             encode(serde_json::json!({ "removed": version }))
         }
-        "configDefault" => encode(config()?.default_text()?),
-        "configRead" => encode(config()?.read()?),
+        "configDefault" => {
+            let provider = config()?;
+            encode(match args.target.as_deref() {
+                Some(target) => provider.default_for_target(target)?,
+                None => provider.default_text()?,
+            })
+        }
+        "configRead" => {
+            let provider = config()?;
+            encode(match args.target.as_deref() {
+                Some(target) => provider.read_target(target)?,
+                None => provider.read()?,
+            })
+        }
         "configSave" => encode(config()?.save(
             required(&args.text, "text")?,
             required(&args.revision, "revision")?,

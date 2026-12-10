@@ -103,10 +103,10 @@ impl FlyEnv {
     }
 
     /// Select a managed document in its platform file manager.
-    pub async fn reveal_config(module_id: String) -> Result<(), String> {
+    pub async fn reveal_config(module_id: String, target: Option<String>) -> Result<(), String> {
         let path = blocking(move || {
             context()?
-                .config_file_for_reveal(&module_id)
+                .config_file_for_reveal_target(&module_id, target.as_deref())
                 .map_err(|e| failure(e.code, e.message))
         })
         .await

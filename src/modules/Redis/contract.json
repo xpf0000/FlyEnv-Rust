@@ -1,0 +1,6 @@
+{
+  "module": "redis",
+  "DocumentTargetArgs": {"bin?":"string"},
+  "DocumentTarget": {"major":"u32","kind":"string"},
+  "operations": {"documentTarget":{"args":"DocumentTargetArgs","result":"DocumentTarget"}}
+}

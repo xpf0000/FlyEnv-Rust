@@ -1,5 +1,7 @@
-//! Opt-in validation slice. All mutable files belong to one private root.
+//! Redis discovery, private version documents and supervised service ownership.
 mod config;
+mod major;
+pub use major::DocumentTarget;
 mod preferences;
 use flyenv_core::{files, service::OwnedService};
 use flyenv_module_api::{
@@ -15,7 +17,7 @@ use flyenv_platform::process::{OwnedProcess, StopSignal, version_output};
 use flyenv_platform::{discovery_env::DiscoveryEnvironment, version_cache::VersionCache};
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
 use std::{
-    collections::BTreeSet,
+    collections::BTreeMap,
     ffi::OsString,
     fs::{self, File},
     io::{Read, Write},
@@ -45,7 +47,8 @@ pub struct RedisModule {
     scans: flyenv_platform::scan::ScanControl,
     owner: ManagedDirectory,
     dir: PathBuf,
-    bins: Mutex<BTreeSet<PathBuf>>,
+    bins: Mutex<BTreeMap<PathBuf, String>>,
+    product: bool,
     operation: Mutex<()>,
     files: Mutex<()>,
     service: Mutex<OwnedService>,
@@ -66,11 +69,33 @@ impl RedisModule {
         cache: std::sync::Arc<VersionCache>,
         environment: std::sync::Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
+        Self::construct(root, cache, environment, false)
+    }
+
+    pub fn with_major_discovery(
+        root: &Path,
+        cache: std::sync::Arc<VersionCache>,
+        environment: std::sync::Arc<DiscoveryEnvironment>,
+    ) -> Result<Self> {
+        Self::construct(root, cache, environment, true)
+    }
+
+    fn construct(
+        root: &Path,
+        cache: std::sync::Arc<VersionCache>,
+        environment: std::sync::Arc<DiscoveryEnvironment>,
+        product: bool,
+    ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "redis")?;
-        let dir = owner.create_subdirectory(Path::new("instance"))?;
-        if !owner.initialized()? {
+        let new_validation_dir = !product && !owner.path.join("instance").try_exists()?;
+        let dir = if product {
+            owner.path.clone()
+        } else {
+            owner.create_subdirectory(Path::new("instance"))?
+        };
+        if !owner.initialized()? || new_validation_dir {
             let path = dir.join("redis.conf");
-            if !path.try_exists()? {
+            if !product && !path.try_exists()? {
                 let mut file = tempfile::NamedTempFile::new_in(&dir)?;
                 file.write_all(config::template()?.as_bytes())?;
                 file.persist_noclobber(path).map_err(|e| e.error)?;
@@ -83,6 +108,7 @@ impl RedisModule {
             scans: Default::default(),
             owner,
             dir,
+            product,
             bins: Mutex::default(),
             operation: Mutex::default(),
             files: Mutex::default(),
@@ -92,11 +118,18 @@ impl RedisModule {
 
     fn executable(&self, candidate: &Path) -> Result<(PathBuf, String)> {
         let binary = candidate.canonicalize()?;
-        if !lock(&self.bins)?.contains(&binary) {
-            return Err(Error::new("selection", "Select a scanned executable"));
-        }
+        let known = lock(&self.bins)?
+            .get(&binary)
+            .cloned()
+            .ok_or_else(|| Error::new("selection", "Select a scanned executable"))?;
         // Recheck the selected program independently of the persisted display value.
         let version = Self::version(&binary)?;
+        if version != known {
+            return Err(Error::new(
+                "selection",
+                "Redis executable changed; refresh installations",
+            ));
+        }
         Ok((binary, version))
     }
 
@@ -126,12 +159,20 @@ impl RedisModule {
         Err(Error::new("version", output))
     }
 
-    fn spawn(&self, bin: &Path, options: config::Options, action: ServiceAction) -> Result<()> {
+    fn spawn(
+        &self,
+        bin: &Path,
+        options: config::Options,
+        action: ServiceAction,
+        paths: Option<&major::MajorFiles>,
+    ) -> Result<()> {
+        let selected = self.hold_target(paths)?;
         let address = SocketAddr::from((Ipv4Addr::LOCALHOST, options.port));
         // Refuse an occupied port before starting our own process.
         drop(TcpListener::bind(address)?);
-        let pidfile = self.dir.join("server.pid");
-        let log = self.dir.join("server.log");
+        let pidfile = paths.map_or_else(|| self.dir.join("server.pid"), |p| p.pid.clone());
+        let log = paths.map_or_else(|| self.dir.join("server.log"), |p| p.log.clone());
+        let cwd = paths.map_or(self.dir.as_path(), |p| p.data.as_path());
         for path in [&pidfile, &log] {
             if path.is_symlink() || path.try_exists()? {
                 files::checked_private_file(path, &self.dir)?;
@@ -157,10 +198,6 @@ impl RedisModule {
             "yes",
             "--daemonize",
             "no",
-            "--save",
-            "",
-            "--appendonly",
-            "no",
             "--dir",
             ".",
             "--pidfile",
@@ -169,13 +206,15 @@ impl RedisModule {
         .into();
         args.push(pidfile.clone().into());
         args.extend([OsString::from("--logfile"), log.into()]);
+        args.extend(options.arguments);
         {
             let mut owner = lock(&self.service)?;
             owner.require_intent(action)?;
             owner.starting(bin);
-            let child = OwnedProcess::start(bin, &args, &self.dir, stderr, StopSignal::Term)?;
+            let child = OwnedProcess::start(bin, &args, cwd, stderr, StopSignal::Term)?;
             owner.attach(child);
         }
+        drop(selected);
         let deadline = Instant::now() + Duration::from_secs(6);
         loop {
             let state = self.status()?;
@@ -197,11 +236,32 @@ impl RedisModule {
         }
     }
 
-    fn stop(&self) -> Result<ServiceStatus> {
-        self.stop_if_current(ServiceAction::Stop)
+    fn runtime_config(&self, bin: &Path) -> Result<(Option<major::MajorFiles>, config::Options)> {
+        if !self.product {
+            return Ok((None, config::parse(&self.read()?.text)?));
+        }
+        let _guard = lock(&self.files)?;
+        let paths = self.major_files(None)?;
+        if paths.binary != bin {
+            return Err(Error::new("selection", "Redis selection changed"));
+        }
+        self.prepare(&paths)?;
+        paths.check_data(&self.dir)?;
+        let doc = files::read_config(&paths.config, &self.dir)?;
+        let options = paths.options(&doc.text)?;
+        Ok((Some(paths), options))
     }
-    fn stop_if_current(&self, action: ServiceAction) -> Result<ServiceStatus> {
+
+    fn stop(&self) -> Result<ServiceStatus> {
+        self.stop_if_current(ServiceAction::Stop, None)
+    }
+    fn stop_if_current(
+        &self,
+        action: ServiceAction,
+        paths: Option<&major::MajorFiles>,
+    ) -> Result<ServiceStatus> {
         {
+            let _selected = self.hold_target(paths)?;
             let mut owner = lock(&self.service)?;
             owner.check_before_stop(action)?;
             owner.request_stop(|_| {
@@ -296,7 +356,11 @@ impl InstallationProvider for RedisModule {
             .sort_by_key(|v| std::cmp::Reverse(version_components(&v.version)));
         let mut latest = lock(&self.bins)?;
         permit.check()?;
-        *latest = report.items.iter().map(|v| v.bin.clone()).collect();
+        *latest = report
+            .items
+            .iter()
+            .map(|v| (v.bin.clone(), v.version.clone()))
+            .collect();
         Ok(report)
     }
 }
@@ -319,18 +383,31 @@ impl ServiceProvider for RedisModule {
             ));
         }
         let (bin, _) = self.executable(executable.ok_or_else(|| Error::new("argument", "bin"))?)?;
-        let options = config::parse(&self.read()?.text)?;
+        let (paths, options) = self.runtime_config(&bin)?;
         self.status()?;
         if matches!(
             action,
             ServiceAction::Restart | ServiceAction::RestartSaved { .. }
         ) {
-            self.stop_if_current(action)?;
+            if self.product
+                && self
+                    .status()?
+                    .bin
+                    .as_deref()
+                    .is_some_and(|running| running != bin)
+                && lock(&self.service)?.has_child()
+            {
+                return Err(Error::new(
+                    "inUse",
+                    "Stop the currently running Redis installation before switching versions",
+                ));
+            }
+            self.stop_if_current(action, paths.as_ref())?;
         }
         if lock(&self.service)?.has_child() {
             return Err(Error::new("running", "Service already started"));
         }
-        if let Err(error) = self.spawn(&bin, options, action) {
+        if let Err(error) = self.spawn(&bin, options, action, paths.as_ref()) {
             if matches!(error.code, "superseded" | "closing") {
                 return Err(error);
             }
@@ -344,17 +421,39 @@ impl ServiceProvider for RedisModule {
 
 impl CheckProvider for RedisModule {
     fn check(&self, executable: &Path) -> Result<String> {
-        let (_, version) = self.executable(executable)?;
-        let options = config::parse(&self.read()?.text)?;
+        let (bin, version) = self.executable(executable)?;
+        let (_, options) = self.runtime_config(&bin)?;
         Ok(format!("Redis {version} · 127.0.0.1:{}", options.port))
     }
 }
 
 impl ConfigProvider for RedisModule {
+    fn read_target(&self, target: &str) -> Result<ConfigFile> {
+        if !self.product && target.is_empty() {
+            return self.read();
+        }
+        self.read_major(Some(target), false)
+    }
+    fn default_for_target(&self, target: &str) -> Result<Option<String>> {
+        self.read_major(Some(target), true).map(|v| Some(v.text))
+    }
+    fn default_text(&self) -> Result<Option<String>> {
+        if self.product {
+            self.read_major(None, true).map(|v| Some(v.text))
+        } else {
+            Ok(None)
+        }
+    }
     fn read(&self) -> Result<ConfigFile> {
+        if self.product {
+            return self.read_major(None, false);
+        }
         files::read_config(&self.dir.join("redis.conf"), &self.dir)
     }
     fn save(&self, text: &str, revision: &str) -> Result<ConfigFile> {
+        if self.product {
+            return self.save_major(text, revision);
+        }
         let _guard = lock(&self.files)?;
         config::parse(text)?;
         files::save_config(&self.dir.join("redis.conf"), &self.dir, text, revision)
@@ -363,12 +462,22 @@ impl ConfigProvider for RedisModule {
 
 impl LogProvider for RedisModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
+        if self.product {
+            let _guard = lock(&self.files)?;
+            let target = self.major_files(Some(kind))?;
+            return files::read_log(&target.log, &self.dir, kind, cursor);
+        }
         if kind != "server" {
             return Err(Error::new("argument", "Expected server log"));
         }
         files::read_log(&self.dir.join("server.log"), &self.dir, kind, cursor)
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
+        if self.product {
+            let _guard = lock(&self.files)?;
+            let target = self.major_files(Some(kind))?;
+            return files::clear_log(&target.log, &self.dir, kind);
+        }
         if kind != "server" {
             return Err(Error::new("argument", "Expected server log"));
         }
@@ -377,7 +486,21 @@ impl LogProvider for RedisModule {
     }
 }
 
+#[derive(serde::Deserialize)]
+struct TargetArgs {
+    bin: Option<PathBuf>,
+}
+
 impl SoftwareModule for RedisModule {
+    fn operations(&self) -> Vec<flyenv_module_api::module::ModuleOperation<'_>> {
+        if !self.product {
+            return Vec::new();
+        }
+        vec![flyenv_module_api::module::ModuleOperation::new(
+            "documentTarget",
+            |args: TargetArgs| self.document_target_for(args.bin.as_deref()),
+        )]
+    }
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         Some(flyenv_module_api::package_catalog::CatalogSpec {
             package: "redis",

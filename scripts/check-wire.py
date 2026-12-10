@@ -54,10 +54,13 @@ def validate(schema, kind, value, location):
         return
     if kind in schema:
         spec = schema[kind]
-        if isinstance(spec, dict) and isinstance(value, dict) and spec.keys() == value.keys():
-            for field, child in spec.items():
-                validate(schema, child, value[field], f"{location}.{field}")
-            return
+        if isinstance(spec, dict) and isinstance(value, dict):
+            fields = {field.removesuffix("?"): child for field, child in spec.items()}
+            required = {field for field in spec if not field.endswith("?")}
+            if required <= value.keys() <= fields.keys():
+                for field, actual in value.items():
+                    validate(schema, fields[field], actual, f"{location}.{field}")
+                return
         if isinstance(spec, list) and value in spec:
             return
     if kind == "string" and isinstance(value, str) or kind == "boolean" and isinstance(value, bool):
