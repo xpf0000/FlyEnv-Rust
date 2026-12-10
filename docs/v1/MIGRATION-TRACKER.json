@@ -618,6 +618,45 @@
           "artifact": "docs/v1/evidence/macos/redis-product.md"
         }
       }
+    },
+    {
+      "id": "node.installed-runtimes",
+      "owner": "Node installation provider / NodeJS Service page",
+      "source": [
+        "src/fork/module/Node/index.ts",
+        "src/fork/module/Node.win/index.ts",
+        "src/render/components/Nodejs/Index.vue"
+      ],
+      "implementation": [
+        "crates/modules/node/src/lib.rs",
+        "crates/modules/node/src/managers.rs",
+        "src/modules/Nodejs/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/node-projects.md",
+      "depends": [
+        "DirectoryBatch",
+        "module version preferences"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/node-installed-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/node-installed.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-node-installed.py --screenshots-dir /tmp/flyenv-node-images",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/node-installed.md"
+        }
+      }
     }
   ]
 }

@@ -158,7 +158,6 @@ export const modules: ModuleEntry[] = [
   { id: "golang", en: "Go", zh: "Go", group: "language", icon: "golang", service: true },
   { id: "gradle", en: "Gradle", zh: "Gradle", group: "language", icon: "gradle", service: false },
   { id: "java", en: "Java", zh: "Java", group: "language", icon: "java", service: true },
-  { id: "node", en: "NodeJS", zh: "NodeJS", group: "language", icon: "nodejs", service: true },
   { id: "perl", en: "Perl", zh: "Perl", group: "language", icon: "perl", service: true },
   { id: "php", en: "PHP", zh: "PHP", group: "language", icon: "php", service: true },
   { id: "php-fpm", en: "PHP-FPM", zh: "PHP-FPM", group: "language", icon: "php", service: true },
