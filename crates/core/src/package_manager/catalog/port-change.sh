@@ -1,7 +1,7 @@
 port=$1
 action=$2
-name=$3
-mode=$4
+mode=$3
+shift 3
 run_port() {
     if [ "$mode" = system ]; then
         /usr/bin/sudo /opt/local/bin/port "$@"
@@ -9,9 +9,9 @@ run_port() {
         "$port" "$@"
     fi
 }
-run_port clean -v "$name" || exit $?
+run_port clean -v "$@" || exit $?
 case "$action" in
-    install) run_port install -v "$name" ;;
-    uninstall) run_port uninstall --follow-dependents -v "$name" ;;
+    install) run_port install -v "$@" ;;
+    uninstall) run_port uninstall --follow-dependents -v "$@" ;;
     *) exit 64 ;;
 esac

@@ -111,6 +111,7 @@ impl SoftwareModule for NginxModule {
             row_actions: false,
             official_brew: None,
             port_description: "High-performance HTTP(S) server",
+            port_companions: None,
         })
     }
     fn manifest(&self) -> ModuleManifest {

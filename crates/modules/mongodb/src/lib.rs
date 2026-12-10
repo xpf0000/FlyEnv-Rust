@@ -183,6 +183,7 @@ impl SoftwareModule for MongoModule {
                 families: &["mongodb-community", "mongodb-enterprise"],
             }),
             port_description: "high-performance, schema-free, document-oriented",
+            port_companions: None,
         })
     }
     fn service(&self) -> Option<&dyn flyenv_module_api::module::ServiceProvider> {

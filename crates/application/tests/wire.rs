@@ -186,10 +186,15 @@ fn serialize_bridge_contracts() {
         "PackageManagers",
         json!([call("nginx.packageManagers", json!({}))]),
     );
-    let package = |active| PackageRow {
+    let package = |active: Option<String>| PackageRow {
         name: "fixture".into(),
         version: "2".into(),
         installed: vec!["1".into()],
+        companions: if active.is_some() {
+            vec!["legacy".into()]
+        } else {
+            vec![]
+        },
         active,
         installation_known: true,
     };

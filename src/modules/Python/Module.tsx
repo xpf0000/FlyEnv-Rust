@@ -1,4 +1,5 @@
 import { languageProjectModule } from "../../components/LanguageProjects/Module"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { registerMessages, t } from "../../lang/index"
 
 registerMessages("pythonProjects", {
@@ -6,7 +7,7 @@ registerMessages("pythonProjects", {
   bind: ["Python version", "Python 版本"],
 })
 
-export function createPythonModule() {
+export function createPythonModule(sessions: TerminalSessions) {
   return languageProjectModule({
     typeFlag: "python",
     moduleType: "language",
@@ -15,9 +16,10 @@ export function createPythonModule() {
     asideIndex: 20,
     isService: true,
     isTray: true,
-    capabilities: ["installations", "projectServices", "config", "logs"],
+    capabilities: ["installations", "packageCatalog", "projectServices", "config", "logs"],
   }, {
     title: () => t("pythonProjects.title"),
     runtimeLabel: () => t("pythonProjects.bind"),
+    catalogSessions: sessions,
   })
 }

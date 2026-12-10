@@ -98,15 +98,17 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Command
                 path = "/bin/sh".into();
                 // The system MacPorts prefix uses the interactive PTY for sudo.
                 // Custom prefixes execute their own port as the current user.
-                vec![
+                let mut args = vec![
                     "-c".into(),
                     include_str!("port-change.sh").into(),
                     "port-change".into(),
                     program.path,
                     verb.into(),
-                    row.name.clone(),
                     if program.elevated { "system" } else { "user" }.into(),
-                ]
+                    row.name.clone(),
+                ];
+                args.extend(row.companions.iter().cloned());
+                args
             }
         }
     };

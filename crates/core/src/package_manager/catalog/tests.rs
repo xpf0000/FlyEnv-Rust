@@ -23,6 +23,7 @@ const SPEC: CatalogSpec = CatalogSpec {
     row_actions: false,
     official_brew: None,
     port_description: "Example port",
+    port_companions: None,
 };
 
 #[test]
@@ -211,6 +212,7 @@ fn official_tap_only_queries_registered_family_and_keeps_trust_errors() {
             families: &["mongodb-community", "mongodb-enterprise"],
         }),
         port_description: "document-oriented",
+        port_companions: None,
     };
     let (_tmp, bin) = fake(
         r#"

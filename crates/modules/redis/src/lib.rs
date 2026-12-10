@@ -585,6 +585,7 @@ impl SoftwareModule for RedisModule {
             row_actions: false,
             official_brew: None,
             port_description: "Redis is an open source, advanced key-value store.",
+            port_companions: None,
         })
     }
     fn manifest(&self) -> ModuleManifest {

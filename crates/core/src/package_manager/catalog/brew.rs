@@ -90,6 +90,7 @@ fn parse_row(value: &Value, spec: &CatalogSpec) -> Result<PackageRow> {
         installed,
         active,
         installation_known: true,
+        companions: Vec::new(),
     })
 }
 

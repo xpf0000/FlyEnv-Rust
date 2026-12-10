@@ -29,12 +29,16 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
         if !fields[3].contains(spec.port_description) {
             continue;
         }
+        let companions = spec
+            .port_companions
+            .map_or_else(Vec::new, |ports| ports(fields[0]));
         result.rows.push(PackageRow {
             name: fields[0].into(),
             version: fields[1].into(),
             installed: vec![],
             active: None,
             installation_known: false,
+            companions,
         });
     }
     if result.rows.is_empty() {

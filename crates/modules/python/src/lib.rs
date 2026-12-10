@@ -8,6 +8,7 @@ use flyenv_module_api::{
         ConfigProvider, InstallationProvider, LogProvider, ModuleManifest, ModuleOperation,
         SoftwareModule,
     },
+    package_catalog::CatalogSpec,
     preferences::{VersionPreferences, VersionPreferencesProvider},
     service::{Installation, InstallationScan},
 };
@@ -28,7 +29,13 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "python",
-    capabilities: &["installations", "projectServices", "config", "logs"],
+    capabilities: &[
+        "installations",
+        "packageCatalog",
+        "projectServices",
+        "config",
+        "logs",
+    ],
 };
 
 pub struct PythonModule {
@@ -257,6 +264,20 @@ impl SoftwareModule for PythonModule {
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
+    }
+    fn package_catalog(&self) -> Option<CatalogSpec> {
+        Some(CatalogSpec {
+            package: "python",
+            brew_versioned: true,
+            row_actions: true,
+            official_brew: None,
+            port_description: "An interpreted, object-oriented programming language",
+            port_companions: Some(|name| {
+                name.strip_prefix("python")
+                    .filter(|suffix| !suffix.is_empty())
+                    .map_or_else(Vec::new, |suffix| vec![format!("py{suffix}-pip")])
+            }),
+        })
     }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)

@@ -14,6 +14,7 @@ pub struct CatalogSpec {
     pub row_actions: bool,
     pub official_brew: Option<OfficialBrew>,
     pub port_description: &'static str,
+    pub port_companions: Option<fn(&str) -> Vec<String>>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -37,6 +38,8 @@ pub struct PackageRow {
     pub installed: Vec<String>,
     pub active: Option<String>,
     pub installation_known: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub companions: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]

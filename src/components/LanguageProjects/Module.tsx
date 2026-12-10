@@ -1,5 +1,5 @@
 import type { StartupTarget } from "../../core/Module/StartupTargets"
-import { signal, type JSX } from "nsh"
+import { platform, signal, type JSX } from "nsh"
 import { ProjectDocuments } from "./ProjectDocuments"
 import { confirm } from "../UI/index"
 import { Projects } from "./Projects"
@@ -15,18 +15,32 @@ import ServiceManager from "../ServiceManager/Index"
 import { installationTable } from "../ServiceManager/Installations"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
+import type { TerminalSessions } from "../Terminal/Sessions"
+import { CatalogOperations } from "../VersionManager/CatalogOperations"
+import { PackageSources } from "../VersionManager/PackageSources"
+import VersionManager from "../VersionManager/Index"
 
 type Options = {
   title: () => string
   runtimeLabel: () => string
   rowAction?: (id: string) => JSX.Element
   inUse?: () => boolean
+  catalogSessions?: TerminalSessions
 }
 
 export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0], options: Options): ModuleDefinition {
   return lazyModule(metadata, (current) => {
     const client = new ModuleClient<Installation, Operations>(metadata.typeFlag)
     const { list, provider } = installationTable(metadata.typeFlag, metadata.label.en, client, current)
+    const catalogs = options.catalogSessions ? new PackageSources(platform.os, false, client) : undefined
+    const operations = options.catalogSessions && catalogs?.options.length
+      ? new CatalogOperations(options.catalogSessions, catalogs, {
+          module: metadata.typeFlag,
+          label: metadata.label.en,
+          installed: list.refreshAfterChange,
+        })
+      : undefined
+    const versions = catalogs && operations ? { catalogs, operations } : undefined
     const files = new ProjectDocuments({
       list: id => client.specific("projectFiles", {id}),
       read: key => client.readConfig(key),
@@ -81,7 +95,10 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
           />
         ),
       },
-      { id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider} /> },
+      { id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider}
+        onVersions={versions ? () => tab.set("versions") : undefined} /> },
+      ...(versions ? [{ id: "versions", title: () => t("versions"),
+        page: () => <VersionManager provider={versions} /> }] : []),
     ]
     const choose = (id: string) => {
       tab.set(id)
@@ -134,11 +151,16 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         void runs.refresh()
       },
       dirty: () => dirty() || files.dirty(),
-      inUse: () => projects.busy() || runs.inUse() || files.saving() || !!options.inUse?.(),
+      inUse: () => projects.busy() || runs.inUse() || files.saving() || !!operations?.pending() ||
+        !!options.catalogSessions?.owns(metadata.typeFlag) || !!options.inUse?.(),
       refreshInstalled: () => {
         if (installedLoaded || list.fetching()) void list.refreshAfterChange()
       },
-      dispose: list.invalidate,
+      dispose: () => {
+        operations?.dispose()
+        catalogs?.dispose()
+        list.invalidate()
+      },
     }
   })
 }

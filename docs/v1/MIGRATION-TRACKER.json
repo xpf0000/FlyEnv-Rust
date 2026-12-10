@@ -1279,6 +1279,45 @@
           "artifact": "docs/v1/evidence/macos/mongodb-dbgate.md"
         }
       }
+    },
+    {
+      "id": "python.package-sources",
+      "owner": "PythonModule / CatalogOperations",
+      "source": [
+        "src/fork/module/Python/index.ts",
+        "src/render/components/VersionManager/port/setup.ts"
+      ],
+      "implementation": [
+        "crates/modules/python/src/lib.rs",
+        "crates/core/src/package_manager/catalog/operation.rs",
+        "src/components/LanguageProjects/Module.tsx",
+        "src/modules/Python/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/python.md",
+      "depends": [
+        "registered package family",
+        "trusted catalog terminal"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/python-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/python-package-sources.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-python-sources.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/python-package-sources.md"
+        }
+      }
     }
   ]
 }

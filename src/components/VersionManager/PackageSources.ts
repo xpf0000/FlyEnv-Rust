@@ -29,14 +29,15 @@ export function packageCommand(source: Manager, row: PackageRow, program?: Catal
   )
     return ""
   const action = row.installed.length ? "uninstall" : "install"
+  const names = [name, ...(row.companions ?? [])].map(shellArgument).join(" ")
   if (program) {
     const executable = (program.elevated ? "/usr/bin/sudo " : "") + shellArgument(program.path)
     if (source === "brew") return `${executable} ${action} ${name}`
     const change = action === "install" ? "install" : "uninstall --follow-dependents"
-    return `${executable} clean -v ${name}\n${executable} ${change} -v ${name}`
+    return `${executable} clean -v ${names}\n${executable} ${change} -v ${names}`
   }
   if (source === "brew") return `brew ${action} ${name}`
-  return `sudo port clean -v ${name}\nsudo port ${action === "install" ? action : "uninstall --follow-dependents"} -v ${name}`
+  return `sudo port clean -v ${names}\nsudo port ${action === "install" ? action : "uninstall --follow-dependents"} -v ${names}`
 }
 
 export class ManagerCatalog {

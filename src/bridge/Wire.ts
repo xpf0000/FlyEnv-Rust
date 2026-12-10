@@ -83,6 +83,7 @@ export interface PackageRow {
   installed: string[]
   active: string | null
   installationKnown: boolean
+  companions?: string[]
 }
 export interface PackageCatalog {
   program?: CatalogProgram

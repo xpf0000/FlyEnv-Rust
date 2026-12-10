@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+state=${0%/*}
+[ -f "$state/isolated-test" ] || exit 120
+printf 'port %s\n' "$*" >> "$state/calls"
+case "$*" in
+    'search --name --line --regex ^python[0-9]*$')
+        printf 'python313\t3.13.3\tlang\tAn interpreted, object-oriented programming language\npython41\t4.1\tlang\tUnrelated package\n' ;;
+    'installed python313')
+        if [ -f "$state/port-installed" ]; then
+            printf 'The following ports are currently installed:\n  python313 @3.13.3_0 (active)\n'
+        else
+            echo 'None of the specified ports are installed.'
+        fi ;;
+    'clean -v python313 py313-pip') ;;
+    'install -v python313 py313-pip') touch "$state/port-installed" ;;
+    'uninstall --follow-dependents -v python313 py313-pip') rm "$state/port-installed" ;;
+    *) exit 90 ;;
+esac
