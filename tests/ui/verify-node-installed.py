@@ -1,14 +1,14 @@
 """Verify Node's installed table and saved choices in the normal macOS application."""
 import argparse
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 from urllib.parse import quote
 
-from native_window import live_window, root
+from native_window import live_window
+from node_window import application_environment, show_node_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--screenshots-dir", type=Path)
@@ -28,13 +28,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-installed-") as tmp:
     base = Path(tmp).resolve()
     home = base / "app"
     home.mkdir()
-    # Keep the registered pages used by the test visible in the virtualized sidebar.
-    metadata = subprocess.check_output(["node", "--experimental-transform-types", "--input-type=module", "-e",
-        'import {modules} from "./src/navigation.ts";console.log(JSON.stringify(modules.map(x=>x.id)))'],
-        cwd=root, text=True)
-    hidden = {module: False for module in json.loads(metadata) if module != "node"}
-    hidden["redis"] = False
-    (home / "module-visibility.json").write_text(json.dumps({"showItem": hidden, "onboardingVersion": 1}))
+    show_node_navigation(home)
     fnm, nvm = base / "fnm", base / "nvm"
     one = fnm / "node-versions/v999.1.0/installation/bin/node"
     two = nvm / "versions/node/v999.2.0/bin/node"
@@ -46,21 +40,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-installed-") as tmp:
         if libraries.is_dir():
             (path.parent.parent / "lib").symlink_to(libraries, target_is_directory=True)
         assert subprocess.check_output([path, "-v"], text=True).strip() == version
-    env = dict(os.environ, FNM_DIR=str(fnm), NVM_DIR=str(nvm), FLYENV_DATA_ROOT=str(base / "legacy"))
-    # Keep automatic app discovery out of the user's legacy FlyEnv installation roots.
-    env.pop("HOME", None)
-    env["NSH_HOME"] = os.environ.get("NSH_HOME", str(Path.home() / ".nsh"))
-    env["NSH_CACHE"] = os.environ.get("NSH_CACHE", str(Path.home() / "Library/Caches/nsh"))
-    env["CARGO_HOME"] = str(Path.home() / ".cargo")
-    env["RUSTUP_HOME"] = str(Path.home() / ".rustup")
-    env["PATH"] = os.pathsep.join([str(Path(shutil.which("nsh")).parent), str(Path(shutil.which("cargo")).parent),
-                                  "/opt/homebrew/bin", "/opt/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
+    env = application_environment(base, fnm, nvm)
     first, second = (quote(str(path), safe="") for path in (one, two))
     rows = f'''const a="id:select-{first}", b="id:select-{second}"
 await app.waitFor(a,{{timeout:20000}})
 await app.waitFor(b,{{timeout:20000}})
 '''
-    enter = 'await app.setViewport(1519,934)\nawait app.waitFor("id:nav-node")\nawait app.press("id:nav-node")\nawait app.waitFor("id:node-tabs")\n'
+    enter = 'await app.setViewport(1519,934)\nawait app.waitFor("id:nav-node")\nawait app.press("id:nav-node")\nawait app.waitFor("id:node-tabs")\nawait app.press("id:tab-service")\n'
     profile = home / "node/preferences.json"
     with live_window("App.tsx", home, env=env) as steps:
         steps(enter + rows + f'''

@@ -1,0 +1,118 @@
+"""Register, edit and remove real private project directories in the normal app."""
+import argparse
+import json
+from pathlib import Path
+import tempfile
+
+from native_window import live_window
+from node_window import application_environment, show_node_navigation
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--screenshots-dir", type=Path)
+screens = parser.parse_args().screenshots_dir
+if screens:
+    screens = screens.resolve()
+    screens.mkdir(parents=True, exist_ok=True)
+
+def press(id):
+    return f'await app.press("id:{id}")\n'
+
+def wait(id):
+    return f'await app.waitFor("id:{id}",{{timeout:14000}})\n'
+
+def field(id, value):
+    return f'await app.clear("id:{id}")\nawait app.type("id:{id}",{json.dumps(value)})\n'
+
+def text(value):
+    return f'await app.waitFor("text:{value}")\n'
+
+def capture(file):
+    return f'await app.screenshot({json.dumps(str(screens / file))})\n' if screens else ""
+
+enter = 'await app.setViewport(1519,934)\n' + wait("nav-node") + press("nav-node") + wait("node-tabs") + wait("project-add")
+with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
+    base = Path(tmp).resolve()
+    home = base / "app"
+    home.mkdir()
+    show_node_navigation(home)
+    env = application_environment(base, base/"fnm", base/"nvm")
+    paths = [base / f"test project {i}" for i in range(4)]
+    protected = {".flyenv":"# preserve existing data\n","package.json":'{"name":"private-project"}\n',"config.txt":"preserve config\n","project.log":"preserve log\n"}
+    for path in paths:
+        path.mkdir()
+        for file, value in protected.items():
+            (path / file).write_text(value)
+    doc = home/"node/projects.json"
+    def snapshot():
+        return json.loads(doc.read_text())
+    def add_nonservice(steps, path, note):
+        steps(press("project-add") + field("project-directory", str(path)) + field("project-comment", note) +
+              press("project-service") + press("project-save") + text(note))
+    with live_window("App.tsx", home, env=env) as steps:
+        steps(enter + text("No projects") + press("project-add") + press("project-save") + text("Choose a project directory."))
+        steps(field("project-directory",str(paths[0])) + field("project-comment","first entry") +
+              press("project-save") + text("Enter the start command or file.") +
+              field("project-command","node server.js") + field("project-port","3001") +
+              field("project-more-ports","3001,3100") + press("project-save") +
+              text("Enter distinct whole-number ports from 1 to 65535.") +
+              field("project-more-ports","3100,3200") + press("project-save") + text("first entry"))
+        first = snapshot()[0]
+        assert first["path"]==str(paths[0]) and first["projectPort"]==3001 and first["additionalProjectPorts"]==[3100,3200]
+        # The project binding is separate from the application-wide selection.
+        assert not first["binBin"] and first["runCommand"]=="node server.js" and first["isService"]
+        # Bind the project to a real scanned runtime using the original version-plus-path choice.
+        steps(press("project-edit-"+first["id"]) + press("project-runtime") +
+              'await app.waitUntil(()=>app.texts().some(v=>v.includes("/opt/local/bin/node")))\n'
+              'const option=app.texts().find(v=>v.includes("/opt/local/bin/node"))\n'
+              'await app.press("text:"+option)\n' + press("project-save") + wait("project-row-"+first["id"]))
+        first=snapshot()[0]
+        link=f"project-link-{first['id']}-"
+        steps(wait(link+"3001")+press("project-ports-"+first["id"])+wait(link+"3100")+wait(link+"3200")+
+              f'expect(app.accessibility("id:{link}3100").label).toBe("http://127.0.0.1:3100")\n'+
+              press("project-ports-"+first["id"]))
+        assert first["binBin"]=="/opt/local/bin/node" and first["binVersion"] and first["binPath"]
+        version_preference=home/"node/preferences.json"
+        assert not version_preference.exists() or not json.loads(version_preference.read_text())["selected"]
+        add_nonservice(steps,paths[1],"second entry")
+        add_nonservice(steps,paths[2],"third entry")
+        rows=snapshot()
+        assert [r["comment"] for r in rows]==["third entry","second entry","first entry"]
+        second=rows[1]
+        steps(press("project-add")+text("The free edition supports three projects.")+
+              field("project-search","second")+wait("project-row-"+second["id"])+
+              f'expect(app.count("id:project-row-{first["id"]}")).toBe(0)\n'+
+              press("project-edit-"+second["id"])+field("project-comment","discard me")+press("project-cancel"))
+        assert snapshot()==rows
+        steps('await app.clear("id:project-search")\n'+capture("node-projects-wide.png"))
+    with live_window("App.tsx", home, env=env) as steps:
+        steps(enter+text("first entry")+press("project-edit-"+first["id"])+field("project-comment","my unsaved edit"))
+        # An independent writer changes the stored record while this window's draft stays open.
+        external=snapshot()
+        next(row for row in external if row["id"]==first["id"])["comment"]="external edit"
+        doc.write_text(json.dumps(external))
+        steps(press("project-save")+wait("project-reload")+'expect(app.value("id:project-comment")).toBe("my unsaved edit")\n')
+        assert snapshot()==external
+        steps('app.onDialog(()=>"Confirm")\n'+press("project-reload")+
+              'await app.waitUntil(()=>app.value("id:project-comment")==="external edit")\n'+
+              field("project-comment","accepted edit")+press("project-save")+text("accepted edit"))
+        updated=next(row for row in snapshot() if row["id"]==first["id"])
+        assert updated=={**first,"comment":"accepted edit"}
+        steps(field("project-search","second")+'app.onDialog(()=>"Cancel")\n'+press("project-remove-"+second["id"])+wait("project-row-"+second["id"]))
+        assert any(r["id"]==second["id"] for r in snapshot())
+        steps('app.onDialog(()=>"Confirm")\n'+press("project-remove-"+second["id"])+text("No matching projects")+
+              'await app.clear("id:project-search")\nawait app.setViewport(860,640)\n'+text("accepted edit")+
+              capture("node-projects-narrow.png"))
+        assert len(snapshot())==2 and all(r["id"]!=second["id"] for r in snapshot())
+    before = doc.read_text()
+    doc.write_text("{")
+    with live_window("App.tsx", home, env=env) as steps:
+        steps(enter+'await app.waitUntil(()=>!app.enabled("id:project-add") && app.enabled("id:project-refresh"))\n'
+              +'expect(app.count("id:project-row-'+first["id"]+'")).toBe(0)')
+        assert doc.read_text()=="{"
+        doc.write_text(before)
+        steps(press("project-refresh")+text("accepted edit")+wait("project-row-"+first["id"]))
+    assert doc.read_text()==before
+    for path in paths:
+        for file,value in protected.items():
+            assert (path/file).read_text()==value
+    print("Native Node project CRUD, revision conflict, invalid ports, three-project limit, search, cancel and on-disk preservation passed.")
