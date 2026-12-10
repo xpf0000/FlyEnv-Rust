@@ -34,8 +34,13 @@ impl NginxModule {
         for candidate in candidates {
             permit.check()?;
             let bin = candidate.bin;
-            let Ok(version) = flyenv_platform::scan::cached_version(&bin, "nginx/-v", version)
-            else {
+            let Ok(version) = self.cache.version(
+                &bin,
+                "nginx/-v/1",
+                || permit.check(),
+                valid_version,
+                version,
+            ) else {
                 continue;
             };
             list.push(Installation {
@@ -71,6 +76,8 @@ impl NginxModule {
                 "Refresh versions and select a scanned executable",
             ));
         }
+        // A persisted display value cannot authorize a later operation on this path.
+        version(&bin)?;
         Ok(bin)
     }
 }

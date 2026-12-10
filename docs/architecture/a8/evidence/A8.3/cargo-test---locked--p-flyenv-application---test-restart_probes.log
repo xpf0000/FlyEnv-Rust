@@ -1,0 +1,25 @@
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 1.72s
+     Running tests/restart_probes.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/a97638954e830e1e/out/restart_probes-a97638954e830e1e)
+
+running 2 tests
+test scan_in_child_process ... ok
+test restart_reuses_both_module_probes_and_rediscovers_changed_path ... FAILED
+
+failures:
+
+---- restart_reuses_both_module_probes_and_rediscovers_changed_path stdout ----
+
+thread 'restart_reuses_both_module_probes_and_rediscovers_changed_path' (68646025) panicked at crates/application/tests/restart_probes.rs:60:9:
+assertion `left == right` failed
+  left: [2, 2]
+ right: [1, 1]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    restart_reuses_both_module_probes_and_rediscovers_changed_path
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+
+error: test failed, to rerun pass `-p flyenv-application --test restart_probes`

@@ -24,6 +24,7 @@ use std::{
 
 pub struct NginxModule {
     installed_revision: Arc<std::sync::atomic::AtomicU64>,
+    cache: std::sync::Arc<flyenv_platform::version_cache::VersionCache>,
     scans: flyenv_platform::scan::ScanControl,
     root: PathBuf,
     instance: Arc<File>,
@@ -37,6 +38,16 @@ pub struct NginxModule {
 
 impl NginxModule {
     pub fn open(root: PathBuf) -> Result<Self> {
+        let cache = std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
+            root.to_owned(),
+        ));
+        Self::with_cache(root, cache)
+    }
+
+    pub fn with_cache(
+        root: PathBuf,
+        cache: std::sync::Arc<flyenv_platform::version_cache::VersionCache>,
+    ) -> Result<Self> {
         let owned = ManagedDirectory::open(&root, "nginx")?;
         let root = owned.path.clone();
         for sub in [
@@ -71,6 +82,7 @@ impl NginxModule {
         }
         Ok(Self {
             installed_revision: Arc::default(),
+            cache,
             scans: Default::default(),
             root,
             instance: owned.lease,

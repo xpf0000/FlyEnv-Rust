@@ -1,0 +1,8 @@
+cargo test --locked -p flyenv-application --test restart_probes	101	2.91	cargo-test---locked--p-flyenv-application---test-restart_probes.log
+cargo test --locked -p flyenv-application --test restart_probes	0	3.52	cargo-test---locked--p-flyenv-application---test-restart_probes-run2.log
+cargo test --locked -p flyenv-platform version_cache	0	0.98	cargo-test---locked--p-flyenv-platform-version_cache.log
+cargo clippy --locked --workspace --all-targets -- -D warnings	0	2.26	cargo-clippy---locked---workspace---all-targets-----D-warnings.log
+cargo metadata --offline --locked --manifest-path .nsh/rust/Cargo.toml --format-version 1 --filter-platform aarch64-apple-darwin --no-deps	0	0.05	cargo-metadata---offline---locked---manifest-path-.nsh-rust-Cargo.toml---format-version-1---filter-p.log
+cargo test --locked -p flyenv-application --test restart_probes	0	5.40	cargo-test---locked--p-flyenv-application---test-restart_probes-run3.log
+cargo test --locked -p flyenv-platform version_cache	0	1.25	cargo-test---locked--p-flyenv-platform-version_cache-run2.log
+cargo clippy --workspace --all-targets --locked -- -D warnings	0	2.56	cargo-clippy---workspace---all-targets---locked-----D-warnings.log

@@ -44,27 +44,186 @@ def build(revision, directory, target):
     return sha, exe
 
 
-def session(exe, root, custom=()):
+def session(exe, root, custom=(), path=None, crash=False, batch=False):
     root.mkdir(exist_ok=True)
     commands = root.parent / "commands.tsv"
     commands.write_bytes(b"")
     env = dict(os.environ, FLYENV_POC_HOME=str(root), HOME=str(root.parent),
                FLYENV_DATA_ROOT=str(root.parent / "legacy"), FLYENV_ARCH_REDIS="1",
                FLYENV_MEASURE_COMMANDS=str(commands))
+    if path is not None:
+        env["PATH"] = path
+    env["FLYENV_VERSION_CACHE_METRICS"] = "1"
+    if batch:
+        env["FLYENV_MEASURE_BATCH"] = "1"
+    if crash:
+        env["FLYENV_MEASURE_PAUSE_BEFORE_SHUTDOWN"] = "1"
     start = time.monotonic_ns()
-    with subprocess.Popen([exe, *custom], env=env, stdout=subprocess.PIPE, text=True) as child:
+    with tempfile.TemporaryFile(mode="w+") as diagnostics, subprocess.Popen(
+        [exe, *custom], env=env, stdout=subprocess.PIPE, stderr=diagnostics, text=True
+    ) as child:
         rows = []
         for line in child.stdout:
             row = json.loads(line)
             row["since_spawn_us"] = (time.monotonic_ns() - start) // 1000
             rows.append(row)
-        if child.wait() != 0:
-            raise RuntimeError(f"Probe session exited {child.returncode}")
+            if row.get("awaiting_shutdown"):
+                assert crash
+                child.kill()
+        child.wait()
+        diagnostics.seek(0)
+        messages = diagnostics.read().splitlines()
+        expected_status = -9 if crash else 0
+        if child.returncode != expected_status:
+            raise RuntimeError(f"Probe session exited {child.returncode}: {messages}")
     log = [line.split("\t") for line in commands.read_text().splitlines()]
     for row in rows[:4]:
         if not row["items"]:
             raise AssertionError(f"Missing real {row['module']} installation")
-    return dict(pid=child.pid, rows=rows, commands=log)
+    return dict(pid=child.pid, exit_code=child.returncode, rows=rows, commands=log,
+                metrics=[m for m in messages if m.startswith("version-cache ")])
+
+
+def versions(record):
+    return [(path, arg, status) for path, arg, status in record["commands"]
+            if arg in ("-v", "--version", "-V")]
+
+
+def assert_pair(cold, restart, require_full_cold=True):
+    assert cold["pid"] != restart["pid"]
+    assert all(int(status) == 0 for _, _, status in versions(cold))
+    for first, second in zip(cold["rows"][:4], restart["rows"][:4], strict=True):
+        assert first["items"] == second["items"], (first, second)
+    for row in cold["rows"][:2] if require_full_cold else []:
+        actual = {path for path, _, _ in versions(cold)}
+        assert all(i["bin"] in actual for i in row["items"]), (actual, row)
+    assert not versions(restart), restart["commands"]
+
+
+def invalidation(exe, lab, out):
+    """Exercise real private copies of Redis while never modifying the installed software."""
+    directory = lab / "invalidation"
+    directory.mkdir()
+    root = directory / "data"
+    custom = directory / "custom"
+    custom.mkdir()
+    source = Path(shutil.which("redis-server")).resolve()
+    item = custom / "redis-server"
+    shutil.copy2(source, item)
+
+    def run(label, *, data=root, dirs=(custom,), path=None, crash=False, batch=False):
+        r = session(exe, data, custom=dirs, path=path, crash=crash, batch=batch)
+        print(json.dumps(dict(scenario=label, **r)), file=out, flush=True)
+        return r
+
+    def row_paths(record):
+        return {Path(i["bin"]) for i in record["rows"][1]["items"]}
+
+    def probes(record):
+        return {Path(p) for p, _, _ in versions(record)}
+
+    cold = run("private-copy-cold")
+    warm = run("private-copy-restart")
+    assert_pair(cold, warm)
+    assert item in row_paths(warm)
+    old = item.stat()
+    replacement = custom / "replacement"
+    shutil.copy2(item, replacement)
+    os.utime(replacement, ns=(old.st_atime_ns, old.st_mtime_ns))
+    replacement.replace(item)
+    new = item.stat()
+    assert (new.st_size, new.st_mtime_ns) == (old.st_size, old.st_mtime_ns)
+    assert old.st_ino != new.st_ino
+    changed = run("same-size-same-mtime-new-inode")
+    assert probes(changed) == {item}
+    assert item in row_paths(changed)
+    print(json.dumps(dict(scenario="fingerprints", size=new.st_size, mtime_ns=new.st_mtime_ns,
+                          previous_inode=old.st_ino, current_inode=new.st_ino)), file=out)
+
+    removed_dir = run("removed-custom-scan-directory", dirs=())
+    assert item not in row_paths(removed_dir)
+    assert not probes(removed_dir)
+    changed_path = os.pathsep.join([str(custom), os.environ["PATH"]])
+    from_path = run("added-PATH-entry", dirs=(), path=changed_path)
+    assert item in row_paths(from_path)
+    assert not probes(from_path)
+    item.unlink()
+    alias_target = directory / "target" / "redis-server"
+    alias_target.parent.mkdir()
+    shutil.copy2(source, alias_target)
+    item.symlink_to(alias_target)
+    linked = run("symlink-first-target")
+    assert probes(linked) == {alias_target}
+    item.unlink()
+    item.symlink_to(source)
+    relinked = run("symlink-changed-to-known-target")
+    assert alias_target not in row_paths(relinked) and source in row_paths(relinked)
+    assert not probes(relinked)
+    item.unlink()
+    vanished = run("deleted-candidate")
+    assert alias_target not in row_paths(vanished) and item not in row_paths(vanished)
+
+    separate = run("other-data-root", data=directory / "separate")
+    assert source in probes(separate)
+    cache = root / "version-cache/probes.json"
+    document = json.loads(cache.read_text())
+    entry = next(e for e in document["entries"] if e["key"]["path"] == str(source))
+    entry["key"]["rule"] += "-prior-revision"
+    cache.write_text(json.dumps(document))
+    different_rule = run("stored-rule-from-previous-parser")
+    assert probes(different_rule) == {source}
+    assert_pair(different_rule, run("restored-rule-restart"), require_full_cold=False)
+    document = json.loads(cache.read_text())
+    entry = next(e for e in document["entries"] if e["key"]["path"] == str(source)
+                 and not e["key"]["rule"].endswith("-prior-revision"))
+    entry["value"] = "invalid-version"
+    cache.write_text(json.dumps(document))
+    bad_value = run("stored-value-invalid-for-parser")
+    assert source in probes(bad_value)
+    assert all(i["version"] != "invalid-version" for i in bad_value["rows"][1]["items"])
+    assert_pair(bad_value, run("revalidated-value-restart"), require_full_cold=False)
+    for label, broken in [("corrupt-cache", "{unfinished"),
+                          ("unknown-schema", '{"schemaVersion":9898,"entries":[]}')]:
+        cache.write_text(broken)
+        recovered = run(label)
+        assert source in probes(recovered)
+        assert_pair(recovered, run(label + "-next-launch"))
+
+    codec = directory / "dual-probe"
+    codec.write_text("#!/bin/sh\necho 'Redis server v=7.1.3 nginx/1.22.4'\n")
+    codec.chmod(0o700)
+    for name in ("nginx", "redis-server"):
+        (custom / name).symlink_to(codec)
+    batch_root = directory / "concurrent-modules"
+    concurrent = run("two-modules-one-file-different-parsers", data=batch_root, batch=True)
+    for row, expected in zip(concurrent["rows"][:2], ["1.22.4", "7.1.3"], strict=True):
+        assert [r["version"] for r in row["items"] if r["bin"] == str(codec)] == [expected]
+    assert sum(path == str(codec) for path, _, _ in versions(concurrent)) == 2
+    assert_pair(concurrent, run("two-modules-one-file-restart", data=batch_root, batch=True))
+    for name in ("nginx", "redis-server"):
+        (custom / name).unlink()
+
+    broken_root = directory / "obstructed"
+    broken_root.mkdir()
+    obstruction = broken_root / "version-cache"
+    obstruction.write_text("existing unrelated file")
+    obstructed = run("storage-path-is-an-existing-file", data=broken_root)
+    assert source in probes(obstructed)
+    assert obstruction.read_text() == "existing unrelated file"
+    obstruction.unlink()
+    retry = run("storage-restored", data=broken_root)
+    assert_pair(retry, run("storage-retry-restart", data=broken_root))
+
+    crash_root = directory / "crash"
+    killed = run("SIGKILL-before-shutdown", data=crash_root, crash=True)
+    assert source in probes(killed)
+    survived_cache = crash_root / "version-cache/probes.json"
+    if survived_cache.exists():
+        json.loads(survived_cache.read_text())
+    after_crash = run("post-crash-recovery", data=crash_root)
+    assert source in row_paths(after_crash)
+    assert_pair(after_crash, run("post-crash-next-restart", data=crash_root),
+                require_full_cold=False)
 
 
 def main():
@@ -73,21 +232,40 @@ def main():
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--target-dir", type=Path)
+    parser.add_argument("--verify-revision", help="Require persistent cache behavior for this revision")
+    parser.add_argument("--invalidation-output", type=Path,
+                        help="Record independent process tests for the verified revision")
     args = parser.parse_args()
+    if args.invalidation_output and not args.verify_revision:
+        parser.error("--invalidation-output requires --verify-revision")
     if not all(shutil.which(name) for name in ("nginx", "redis-server")):
         parser.error("installations of nginx and redis-server must already be discoverable")
     with tempfile.TemporaryDirectory(prefix="flyenv-version-benchmark-") as scratch:
         lab = Path(scratch).resolve()
         target = (args.target_dir or lab / "target").resolve()
         exes = [build(rev, lab / f"revision-{i}", target) for i, rev in enumerate(args.revision)]
+        verify = None
+        if args.verify_revision:
+            verify = subprocess.check_output(["git", "rev-parse", args.verify_revision + "^{commit}"],
+                                             cwd=REPO, text=True).strip()
+            if verify not in dict(exes):
+                parser.error("--verify-revision must also be included in --revision")
         with args.output.open("w") as out:
             for i in range(args.rounds):
                 for sha, exe in (list(reversed(exes)) if i % 2 else exes):
                     with tempfile.TemporaryDirectory(dir=lab) as tmp:
+                        cold = None
                         for phase in ("cold", "restart"):
                             record = session(exe, Path(tmp) / "data")
                             print(json.dumps(dict(revision=sha, round=i + 1, phase=phase, **record)),
                                   file=out, flush=True)
+                            if phase == "cold":
+                                cold = record
+                            elif sha == verify:
+                                assert_pair(cold, record)
+        if args.invalidation_output:
+            with args.invalidation_output.open("w") as out:
+                invalidation(dict(exes)[verify], lab, out)
 
 
 if __name__ == "__main__":

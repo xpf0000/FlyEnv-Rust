@@ -1,0 +1,12 @@
+   Compiling flyenv-platform v0.1.0 (<repo>/crates/platform)
+    Finished `test` profile [unoptimized] target(s) in 0.82s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/82b43b3e4684cc54/out/flyenv_platform-82b43b3e4684cc54)
+
+running 5 tests
+test version_cache::tests::cache_process ... ok
+test version_cache::tests::flush_drains_revisions_accepted_during_write ... ok
+test version_cache::tests::parser_rule_can_store_a_structured_result ... ok
+test version_cache::tests::coalesces_probes_and_retries_save_without_reprobing ... ok
+test version_cache::tests::independent_processes_validate_schema_rule_file_and_cached_value ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.09s

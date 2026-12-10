@@ -1,0 +1,13 @@
+   Compiling flyenv-platform v0.1.0 (<repo>/crates/platform)
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+   Compiling flyenv-nginx v0.1.0 (<repo>/crates/modules/nginx)
+   Compiling flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 3.77s
+     Running tests/restart_probes.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/32b1111f90f90cdf/out/restart_probes-32b1111f90f90cdf)
+
+running 2 tests
+test scan_in_child_process ... ok
+test restart_reuses_both_module_probes_and_rediscovers_changed_path ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.24s

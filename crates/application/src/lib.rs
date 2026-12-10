@@ -15,6 +15,7 @@ use std::{path::PathBuf, sync::Arc};
 use terminal::TerminalRuntime;
 
 pub struct AppContext {
+    probe_cache: Option<Arc<flyenv_platform::version_cache::VersionCache>>,
     root: PathBuf,
     modules: Arc<ModuleRegistry>,
     terminal: Arc<TerminalRuntime>,
@@ -23,12 +24,18 @@ pub struct AppContext {
 
 impl AppContext {
     pub fn open(root: PathBuf) -> Result<Self> {
-        let modules = composition::register(&root)?;
-        Ok(Self::with_registry(root, modules))
+        let cache = Arc::new(flyenv_platform::version_cache::VersionCache::new(
+            root.clone(),
+        ));
+        let modules = composition::register(&root, cache.clone())?;
+        let mut app = Self::with_registry(root, modules);
+        app.probe_cache = Some(cache);
+        Ok(app)
     }
 
     pub fn with_registry(root: PathBuf, modules: ModuleRegistry) -> Self {
         Self {
+            probe_cache: None,
             root,
             modules: Arc::new(modules),
             terminal: Arc::new(TerminalRuntime::new()),
@@ -120,6 +127,7 @@ impl AppContext {
         let modules = self.modules.clone();
         let terminal = self.terminal.clone();
         let active_terminals = terminal.clone();
+        let cache = self.probe_cache.clone();
         self.admission.shutdown(
             std::time::Duration::from_secs(30),
             move || {
@@ -131,6 +139,11 @@ impl AppContext {
             move || {
                 let module_result = modules.shutdown();
                 let terminal_result = terminal.shutdown();
+                if let Some(cache) = cache
+                    && let Err(error) = cache.flush()
+                {
+                    tracing::warn!("Version cache flush: {error}");
+                }
                 module_result.and(terminal_result)
             },
         )

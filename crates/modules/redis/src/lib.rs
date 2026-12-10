@@ -37,6 +37,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 };
 
 pub struct RedisModule {
+    cache: std::sync::Arc<flyenv_platform::version_cache::VersionCache>,
     scans: flyenv_platform::scan::ScanControl,
     _owner: ManagedDirectory,
     dir: PathBuf,
@@ -48,6 +49,16 @@ pub struct RedisModule {
 
 impl RedisModule {
     pub fn open(root: &Path) -> Result<Self> {
+        let cache = std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
+            root.to_owned(),
+        ));
+        Self::with_cache(root, cache)
+    }
+
+    pub fn with_cache(
+        root: &Path,
+        cache: std::sync::Arc<flyenv_platform::version_cache::VersionCache>,
+    ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "redis")?;
         let dir = owner.create_subdirectory(Path::new("instance"))?;
         if !owner.initialized()? {
@@ -60,6 +71,7 @@ impl RedisModule {
             owner.mark_initialized()?;
         }
         Ok(Self {
+            cache,
             scans: Default::default(),
             _owner: owner,
             dir,
@@ -70,12 +82,14 @@ impl RedisModule {
         })
     }
 
-    fn executable(&self, candidate: &Path) -> Result<PathBuf> {
+    fn executable(&self, candidate: &Path) -> Result<(PathBuf, String)> {
         let binary = candidate.canonicalize()?;
         if !lock(&self.bins)?.contains(&binary) {
             return Err(Error::new("selection", "Select a scanned executable"));
         }
-        Ok(binary)
+        // Recheck the selected program independently of the persisted display value.
+        let version = Self::version(&binary)?;
+        Ok((binary, version))
     }
 
     fn valid_version(value: &str) -> bool {
@@ -207,9 +221,13 @@ impl InstallationProvider for RedisModule {
         let mut items = Vec::new();
         for candidate in discover("redis-server", "redis", None, directories, &permit)? {
             permit.check()?;
-            let Ok(version) =
-                flyenv_platform::scan::cached_version(&candidate.bin, "redis/-v", Self::version)
-            else {
+            let Ok(version) = self.cache.version(
+                &candidate.bin,
+                "redis/-v/1",
+                || permit.check(),
+                Self::valid_version,
+                Self::version,
+            ) else {
                 continue;
             };
             items.push(Installation {
@@ -249,7 +267,7 @@ impl ServiceProvider for RedisModule {
                 "Validation slice requires a Unix supervisor",
             ));
         }
-        let bin = self.executable(executable.ok_or_else(|| Error::new("argument", "bin"))?)?;
+        let (bin, _) = self.executable(executable.ok_or_else(|| Error::new("argument", "bin"))?)?;
         let options = config::parse(&self.read()?.text)?;
         self.status()?;
         if action == ServiceAction::Restart {
@@ -270,7 +288,7 @@ impl ServiceProvider for RedisModule {
 
 impl CheckProvider for RedisModule {
     fn check(&self, executable: &Path) -> Result<String> {
-        let version = Self::version(&self.executable(executable)?)?;
+        let (_, version) = self.executable(executable)?;
         let options = config::parse(&self.read()?.text)?;
         Ok(format!("Redis {version} · 127.0.0.1:{}", options.port))
     }

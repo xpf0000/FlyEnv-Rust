@@ -21,11 +21,11 @@
 |L04|C render/core/Module/Module.fetchInstalled|同模块合并，fresh 等先前查询结束再扫描|UI|9a80af44、a9c8714d|UI scanQueue/freshQueue 可复用；其他消费者未共享|ADAPT|ListCache::query 和 UI controller|A8.2/lists.log、scheduling.log|ADAPTED|FIXTURE_VERIFIED macOS arm64|
 |L05|C module/Base、render/core/Module/ModuleStaticItem|安装、卸载完成 → 静态标记与已安装列表各自重新查|NG|a9c8714d|包任务/刷新已分离，原生缓存失效待接入|ADAPT|Nginx transfer revision、ModuleStaticItem|A8.2/lists.log、scheduling.log|ADAPTED|FIXTURE_VERIFIED macOS arm64|
 |L06|C render/App.vue、main/MCPTools|启动按显示模块扫描；MCP 选择只读或按需|所有|A7 scheduling|激活时加载，避免预扫 64 模块|ADAPT|lazy activation / load|A8.2/lists.log、scheduling.log|ADAPTED|FIXTURE_VERIFIED macOS arm64|
-|P01|C util/BinVersionCache.getBinVersionFingerprint|realpath、size、mtime、Windows 小写|两模块|ed81b3b0|Unix 加 inode/ctime 等，仅内存|REUSE 更强指纹|platform/scan.rs|A7 scan tests|SUPERSEDED|FIXTURE_VERIFIED Unix A7|
-|P02|C util/BinVersionCache.run|缓存命中验证结构，失败不写；跨模块专属结果可带复合字段|跨模块|b437993d、e771c376|缓存字符串，按规则和文件区分；需持久验证值和类型|ADAPT|platform/scan.rs|53800878 原版 fixture|MISSING|NOT_RUN 新版持久化|
-|P03|C main/BinVersionCachePersistence.load/save|schema/ready；重启读取原值跳过探测|两模块|8ed2dafc|进程结束后内存消失|ADAPT 数据根内原子存储|platform/scan.rs|待 A8.3 独立进程|MISSING|NOT_RUN|
-|P04|C main/BinVersionCacheStore.flush|debounce 2s，save 期间新增 revision，失败保留 dirty|两模块|53800878|无落盘|ADAPT|platform、application|原版 53800878 退出 0|MISSING|NOT_RUN 新版|
-|P05|C main/ForkManager.destroy|正常退出收取 flush|两模块|53800878|Admission 排空，缺少缓存 flush|ADAPT|application/lib.rs|待 A8.3|MISSING|NOT_RUN|
+|P01|C util/BinVersionCache.getBinVersionFingerprint|realpath、size、mtime、Windows 小写|两模块|ed81b3b0|Unix 加 inode/ctime 等，仅内存|REUSE 更强指纹|platform/version_cache.rs、AppContext|[A8.3 测试及原始数据](GATE-A8.3.md)|SUPERSEDED|OS_VERIFIED macOS；Windows NOT_RUN|
+|P02|C util/BinVersionCache.run|缓存命中验证结构，失败不写；跨模块专属结果可带复合字段|跨模块|b437993d、e771c376|缓存字符串，按规则和文件区分；需持久验证值和类型|ADAPT|platform/version_cache.rs、AppContext|[A8.3 测试及原始数据](GATE-A8.3.md)|ADAPTED|FIXTURE_VERIFIED macOS|
+|P03|C main/BinVersionCachePersistence.load/save|schema/ready；重启读取原值跳过探测|两模块|8ed2dafc|进程结束后内存消失|ADAPT 数据根内原子存储|platform/version_cache.rs、AppContext|[A8.3 测试及原始数据](GATE-A8.3.md)|ADAPTED|OS_VERIFIED macOS；Windows NOT_RUN|
+|P04|C main/BinVersionCacheStore.flush|debounce 2s，save 期间新增 revision，失败保留 dirty|两模块|53800878|无落盘|ADAPT|platform/version_cache.rs、AppContext|[A8.3 测试及原始数据](GATE-A8.3.md)|ADAPTED|FIXTURE_VERIFIED macOS|
+|P05|C main/ForkManager.destroy|正常退出收取 flush|两模块|53800878|Admission 排空，缺少缓存 flush|ADAPT|platform/version_cache.rs、AppContext|[A8.3 测试及原始数据](GATE-A8.3.md)|ADAPTED|OS_VERIFIED macOS；Windows NOT_RUN|
 |T01|C fork/TaskQueue、render/core/Module.fetchInstalled|限制并行并向界面结算超时|两模块|fa00b796|2 许可、30s 扫描与定长外部命令，剩余预算未传递|ADAPT|platform/scan.rs、command.rs|A7 permit test|MISSING|NOT_RUN 端到端剩余预算|
 |X01|C module/Node、Node.win.allInstalledVersions|补 FNM/NVM 本地版本再去重|Node|平台分支|无 Node provider|DEFERRED Node 迁移|未来 Node|源码|DEFERRED|NOT_RUN|
 |X02|C module/Java.allInstalledVersions|SDKMAN、macOS bundle、java -version|Java|38783b11|无 Java provider|DEFERRED Java 迁移|未来 Java|源码|DEFERRED|NOT_RUN|
