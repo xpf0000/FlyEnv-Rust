@@ -1,0 +1,16 @@
+{
+  "Phase": ["stopped", "starting", "running", "stopping", "error"],
+  "TransferState": ["idle", "downloading", "verifying", "installing", "installed", "cancelled", "error"],
+  "Capability": ["installations", "check", "service", "versions", "config", "logs", "terminal"],
+  "Service": {"state":"Phase","bin":"string?","pid":"u32?","error":"string?"},
+  "Installation": {"bin":"string","version":"string","source":"string","inPath":"boolean","aliases":"string[]","installDir":"string"},
+  "Version": {"version":"string","url":"string","installed":"boolean"},
+  "Download": {"state":"TransferState","version":"string","bytes":"uint53","total":"uint53?","speed":"number","percent":"number?","error":"string?","sha256":"string?","warning":"string?","metadataSource":"string?"},
+  "ConfigFile": {"path":"string","text":"string","revision":"string"},
+  "LogCursor": {"id":"string","kind":"string","offset":"uint53","anchor":"string"},
+  "LogChunk": {"path":"string","text":"string","reset":"boolean","exists":"boolean","cursor":"LogCursor?"},
+  "TerminalOpened": {"id":"uint53","resumed":"boolean","pid":"u32?"},
+  "TerminalBatch": {"data":"string","next":"uint53","more":"boolean","truncated":"boolean","error":"string?","code":"u32?","finished":"boolean","signal":"string?"},
+  "ModuleManifest": {"typeFlag":"string","capabilities":"Capability[]"},
+  "WireError": {"code":"string","message":"string"}
+}

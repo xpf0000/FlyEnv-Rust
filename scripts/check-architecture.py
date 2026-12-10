@@ -16,7 +16,7 @@ ALLOWED = {
     "flyenv-terminal": {"flyenv-shared", "flyenv-platform"},
 }
 FEATURE_DEPS = {"flyenv-core", "flyenv-module-api", "flyenv-shared", "flyenv-platform", "flyenv-terminal"}
-IMPORTS = re.compile(r'''(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])([^"'\n]+)\1''')
+IMPORTS = re.compile(r'''(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)([\"'])([^"'\n]+)\1''')
 
 def rust_edges(packages):
     errors = []
@@ -61,6 +61,8 @@ def check_import(file, target):
     origin, destination = module_of(file), module_of(target)
     if destination and destination != origin and file != Path("src/app/Composition.ts"):
         return f"forbidden import {file} -> {target}"
+    if file.parts[1:2] in {("core",), ("bridge",), ("components",), ("store",)} and target.parts[:2] == ("src", "app"):
+        return f"public layer imports application shell {file} -> {target}"
     if origin and target.parts[:2] == ("src", "app"):
         return f"module imports application shell {file} -> {target}"
     return None
@@ -88,7 +90,22 @@ def resolve(file, target, paths, root):
                     return candidate
     return None
 
-def production_frontend(root):
+def module_behavior(ids):
+    # Match an operation, command, editor identity or branch, not prose mentioning software.
+    names = "|".join(re.escape(name) for name in sorted(ids))
+    if not names:
+        return re.compile(r"(?!)")
+    ident = "(?:" + names + ")"
+    return re.compile(
+        r"\bbrew\s+(?:install|uninstall)\s+" + ident + r"\b"
+        + r"|[\"']" + ident + r"(?:-config-editor|\.(?:status|start|scan|configRead|downloadStatus|ext\.[\w-]+))[\"']"
+        + r"|(?:===?|!==?|\bcase\s+)\s*[\"']" + ident + r"[\"']"
+        + r"|[\"']" + ident + r"[\"']\s*(?:===?|!==?|=>)"
+    )
+
+
+def production_frontend(root, ids=()):
+    behavior = module_behavior(ids)
     paths = aliases(root / "tsconfig.json")
     errors = []
     for file in [root / "App.tsx", *(root / "src").rglob("*.ts"), *(root / "src").rglob("*.tsx")]:
@@ -101,11 +118,11 @@ def production_frontend(root):
                 if error:
                     errors.append(error)
         if rel.parts[1:2] in {("components",), ("core",), ("bridge",), ("store",), ("app",)} and rel.name != "Composition.ts":
-            if re.search(r'''\b(?:brew (?:install|uninstall) nginx|nginx-config-editor)\b|(?:===|==)\s*["'](?:nginx|redis)["']''', source, re.I):
+            if behavior.search(source):
                 errors.append(f"software-specific behavior in {rel}")
     return errors
 
-def manifest_errors(root, packages):
+def manifests(root, packages):
     backend, frontend, errors = {}, {}, []
     for package in packages:
         manifest = Path(package["manifest_path"])
@@ -133,11 +150,11 @@ def manifest_errors(root, packages):
             frontend[key[1]] = sorted(re.findall(r'"([^"]+)"', caps[1]))
     if frontend != backend:
         errors.append(f"module capability mismatch: TSX {frontend}, Rust {backend}")
-    return errors
+    return backend, errors
 
-def hardcoding(root):
+def hardcoding(root, ids):
     errors = []
-    forbidden = re.compile(r'brew\s+(?:install|uninstall)\s+(?:nginx|redis)|"(?:nginx|redis)\.(?:status|start|configRead|downloadStatus)"|(?:==|=>)\s*"(?:nginx|redis)"')
+    forbidden = module_behavior(ids)
     for layer in ("core", "shared", "platform", "terminal", "module-api"):
         for file in (root / "crates" / layer / "src").rglob("*"):
             if file.suffix not in {".rs", ".sh"}:
@@ -168,13 +185,72 @@ def negative_tests():
         assert production_frontend(root)
     print("Negative fixtures rejected a renamed Cargo edge, a cycle, a private import and an aliased import.")
 
+def registered_modules(root, ids):
+    """Compare discovered production manifests with actual lazy application registration."""
+    import os
+    import tempfile
+    with tempfile.TemporaryDirectory() as home:
+        env = dict(os.environ, FLYENV_POC_HOME=home, FLYENV_ARCH_REDIS="1")
+        result = subprocess.check_output(["cargo", "run", "--quiet", "--locked", "-p",
+            "flyenv-application", "--example", "list_modules"], cwd=root, env=env)
+        registered = json.loads(result)
+        if any(Path(home).iterdir()):
+            return ["listing metadata initialized a module on disk"]
+    actual = {item["typeFlag"]: sorted(item["capabilities"]) for item in registered}
+    return [] if actual == ids and len(actual) == len(registered) else [
+        f"registered runtime modules {actual} differ from declarations {ids}"]
+
+
+def third_module_tests():
+    import tempfile
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp).resolve()
+        common = root / "src/components/Browser.ts"
+        common.parent.mkdir(parents=True)
+        (root / "App.tsx").write_text("")
+        (root / "tsconfig.json").write_text(json.dumps({"compilerOptions":{"paths":{"@/*":["src/*"]}}}))
+        manifest = root / "crates/modules/draw-tool/Cargo.toml"
+        rust = manifest.parent / "src/lib.rs"
+        rust.parent.mkdir(parents=True)
+        rust.write_text('pub const MANIFEST: ModuleManifest = ModuleManifest { type_flag: "draw-tool", capabilities: &[], };')
+        packages = [{"name":"flyenv-draw-tool","manifest_path":str(manifest)}]
+        definition = root / "src/modules/Sketch/Module.ts"
+        definition.parent.mkdir(parents=True)
+        definition.write_text('const definition = {typeFlag: "draw-tool", capabilities: []}')
+        ids, errors = manifests(root, packages)
+        assert ids == {"draw-tool": []} and not errors
+        def frontend(source):
+            common.write_text(source)
+            return production_frontend(root, ids)
+        assert frontend('if (selected === "draw-tool") show()')
+        assert frontend('const load = () => import("@/modules/Sketch/Private")')
+        assert frontend('import { start } from "../app/Composition"')
+        assert not frontend('const name = "draw-tool" // searchable display name')
+        shared = root / "crates/shared/src/lib.rs"
+        shared.parent.mkdir(parents=True)
+        shared.write_text('match id { "draw-tool" => select(), _ => other() }')
+        assert hardcoding(root, ids)
+        second = definition.parent.parent / "Other/Module.ts"
+        second.parent.mkdir()
+        second.write_text(definition.read_text())
+        assert any("duplicate frontend" in e for e in manifests(root, packages)[1])
+        second.unlink()
+        definition.unlink()
+        assert any("mismatch" in e for e in manifests(root, packages)[1])
+    print("Discovered third module: accepted tool metadata, rejected branching, private dynamic import, missing and duplicate declarations.")
+
+
 def main():
     if "--self-test" in sys.argv:
         negative_tests()
+        third_module_tests()
         return 0
     metadata = subprocess.check_output(["cargo", "metadata", "--no-deps", "--locked", "--format-version", "1"], cwd=ROOT)
     packages = json.loads(metadata)["packages"]
-    errors = rust_edges(packages) + production_frontend(ROOT) + manifest_errors(ROOT, packages) + hardcoding(ROOT)
+    declared, errors = manifests(ROOT, packages)
+    errors += rust_edges(packages) + production_frontend(ROOT, declared) + hardcoding(ROOT, declared)
+    if "--runtime" in sys.argv:
+        errors += registered_modules(ROOT, declared)
     for error in errors:
         print(error, file=sys.stderr)
     if not errors:

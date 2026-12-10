@@ -44,3 +44,7 @@ Rust 能力返回具体类型和 `flyenv_shared::Result`。应用路由负责协
 Redis 提供了第二种接入范例。它声明 service、config、logs、terminal，在 `FLYENV_ARCH_REDIS=1` 的应用上下文中注册。测试专用 AppKit 入口组合 Redis 与 Nginx 模块；验证脚本创建临时根，使用两个不同回环端口，并通过 RESP PING、CONFIG GET 和 Nginx HTTP 请求检查真实结果。已有 redis-server 和 nginx 时，可在 macOS 上运行 `python3 scripts/verify-redis.py --screenshots-dir "$(mktemp -d)"`。[Redis provider](../../crates/modules/redis/src/lib.rs) · [Redis 页面](../../src/modules/Redis/Module.tsx) · [AppKit harness](../../tests/architecture/redis/RedisHarness.tsx) · [实测范围](SECOND-MODULE-VALIDATION.md)
 
 运行 `python3 scripts/check-architecture.py` 及其 `--self-test` 负例、`cargo test --workspace --locked`、`nsh check` 和受影响的桌面、真实服务及 ohmyrust 检查。记下平台与未验条件，连同操作契约、真实输出、失败处理和截图放入对应 Gate。完整命令见[开发手册](../DEVELOPMENT.md#按改动选择验证)。
+
+## 验证新能力与协议
+
+安装项发现、服务控制、可选配置检查独立声明。对模块独有的调用，在模块导出的 operations 表中注册严格反序列化的参数，由 ext 路由进入。跨桥变更要提供实际返回样本，模块的 contract.json 与 Wire.ts 同目录。运行 check-wire.py --self-test、check-architecture.py --runtime 和 --self-test。新增验证模块应在自己的 AppKit harness 启用。

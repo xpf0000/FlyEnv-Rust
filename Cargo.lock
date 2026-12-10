@@ -604,6 +604,7 @@ dependencies = [
 name = "flyenv-terminal"
 version = "0.1.0"
 dependencies = [
+ "flyenv-shared",
  "nix 0.28.0",
  "portable-pty",
  "serde",

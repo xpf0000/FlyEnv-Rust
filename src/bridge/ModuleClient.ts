@@ -5,19 +5,24 @@ import {
   type Download,
   type Installation,
   type LogChunk,
+  type LogCursor,
   type Service,
   type Version,
 } from "./index"
 
-export class ModuleClient<Item extends Installation = Installation> {
+type Operation = { args: object; result: unknown }
+export class ModuleClient<
+  Item extends Installation = Installation,
+  Operations extends Record<keyof Operations, Operation> = Record<never, never>,
+> {
   constructor(private readonly moduleId: string) {}
 
-  private call<T>(name: string, args: Record<string, unknown> = {}) {
+  private call<T>(name: string, args: object = {}) {
     return request<T>(this.moduleId + "." + name, args)
   }
 
-  specific<T>(name: string, args: Record<string, unknown> = {}) {
-    return this.call<T>("ext." + name, args)
+  specific<K extends keyof Operations & string>(name: K, args: Operations[K]["args"]) {
+    return this.call<Operations[K]["result"]>("ext." + name, args)
   }
 
   scan = (dirs: string[]) => this.call<Item[]>("scan", { dirs })
@@ -33,7 +38,7 @@ export class ModuleClient<Item extends Installation = Installation> {
   readConfig = () => this.call<ConfigFile>("configRead")
   saveConfig = (text: string, revision: string) =>
     this.call<ConfigFile>("configSave", { text, revision })
-  readLog = (kind: string, cursor?: Record<string, unknown>) =>
+  readLog = (kind: string, cursor?: LogCursor) =>
     this.call<LogChunk>("logs", { kind, cursor })
   clearLog = (kind: string) => this.call<LogChunk>("logClear", { kind })
   watchDownload = (receive: (snapshot: Download) => void) =>

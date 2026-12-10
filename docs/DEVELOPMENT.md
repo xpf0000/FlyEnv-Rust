@@ -69,3 +69,7 @@ python3 scripts/measure-architecture.py \
   --after "dist/architecture/FlyEnv Native PoC.app" \
   --output /tmp/flyenv-release-comparison
 ```
+
+## A7 开发验证
+
+使用 `python3 scripts/check-wire.py --self-test` 比对生产 Serde 样本、模块专属操作和生成的 TypeScript。更新契约使用 --write。用 `python3 scripts/check-architecture.py --runtime` 比对 Rust 实际注册表，--self-test 运行第三模块与反向依赖负例。Node 24 运行 `node --experimental-transform-types tests/architecture/scheduling.mjs`。同名 PTY 的原生测试为 `python3 scripts/verify-redis.py --terminal-target macos --screenshots-dir "$(mktemp -d)"`。CI 运行锁定 Rust、边界及类型检查；本机原生与网络工作流见 A7 验收报告。

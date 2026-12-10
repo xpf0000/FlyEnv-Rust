@@ -1,0 +1,5 @@
+✓ built the Rust crate flyenv-native (239ms)
+✓ built the development host for macOS (498ms)
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+✓ tests/architecture/StaticController.test.tsx › static operations survive unmount and distinguish publish, failure and partial refresh (1.9s)
+✓ 1 test: 1 passed, 0 failed (2.4s)

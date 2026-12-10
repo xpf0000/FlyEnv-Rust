@@ -1,0 +1,177 @@
+//! Canonical samples come from production Serde DTOs and the real registered routes.
+use flyenv_application::AppContext;
+use flyenv_module_api::{
+    download::{Progress, ReleaseInfo, TransferState},
+    files::{ConfigFile, LogChunk, LogCursor},
+    service::{Installation, Phase, ServiceStatus},
+};
+use flyenv_terminal::{Opened, TerminalBatch};
+use serde_json::{Value, json};
+use std::{collections::BTreeMap, path::PathBuf};
+
+#[test]
+fn serialize_bridge_contracts() {
+    let root = tempfile::tempdir().unwrap();
+    let app = AppContext::open(root.path().into()).unwrap();
+    let call = |route: &str, args: Value| -> Value {
+        serde_json::from_str(&app.request(route, &args.to_string()).unwrap()).unwrap()
+    };
+    let manifests = call("application.modules", Value::Null);
+    let manifest = manifests
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["typeFlag"] == "nginx")
+        .unwrap();
+    let cursor = LogCursor {
+        id: "fixture".into(),
+        kind: "error".into(),
+        offset: 4096,
+        anchor: "revision".into(),
+    };
+    let path = PathBuf::from("fixture");
+    let opened = |pid| Opened {
+        id: 3,
+        pid,
+        resumed: false,
+    };
+    let batch = |code: Option<u32>| TerminalBatch {
+        data: "hello".into(),
+        next: 5,
+        more: false,
+        truncated: false,
+        error: code.map(|_| "read error".into()),
+        code,
+        finished: code.is_some(),
+        signal: code.map(|_| "SIGHUP".into()),
+    };
+    let phase = [
+        Phase::Stopped,
+        Phase::Starting,
+        Phase::Running,
+        Phase::Stopping,
+        Phase::Error,
+    ];
+    let transfer = [
+        TransferState::Idle,
+        TransferState::Downloading,
+        TransferState::Verifying,
+        TransferState::Installing,
+        TransferState::Installed,
+        TransferState::Cancelled,
+        TransferState::Error,
+    ];
+    let mut common = BTreeMap::new();
+    common.insert("Phase", json!(phase));
+    common.insert("TransferState", json!(transfer));
+    common.insert("Capability", manifest["capabilities"].clone());
+    common.insert(
+        "Service",
+        json!([
+            call("nginx.status", Value::Null),
+            json!(ServiceStatus {
+                state: Phase::Error,
+                pid: Some(43),
+                bin: Some(path.clone()),
+                error: Some("fixture".into())
+            })
+        ]),
+    );
+    common.insert(
+        "Installation",
+        json!([Installation {
+            bin: path.clone(),
+            version: "1".into(),
+            source: "fixture".into(),
+            in_path: false,
+            aliases: vec![],
+            install_dir: path.clone(),
+            paths: Default::default()
+        }]),
+    );
+    common.insert(
+        "Version",
+        json!([ReleaseInfo {
+            version: "1".into(),
+            url: "fixture".into(),
+            installed: false
+        }]),
+    );
+    common.insert(
+        "Download",
+        json!([
+            Progress::default(),
+            Progress {
+                total: Some(10),
+                percent: Some(50.0),
+                error: Some("fixture".into()),
+                sha256: Some("hash".into()),
+                warning: Some("warning".into()),
+                metadata_source: Some("fixture"),
+                ..Default::default()
+            }
+        ]),
+    );
+    let config: ConfigFile = serde_json::from_value(call("nginx.configRead", json!({}))).unwrap();
+    common.insert("ConfigFile", json!([config]));
+    common.insert("LogCursor", json!([cursor]));
+    let logged = |cursor| LogChunk {
+        path: path.clone(),
+        text: "".into(),
+        reset: false,
+        exists: true,
+        cursor,
+    };
+    common.insert("LogChunk", json!([logged(None), logged(Some(cursor))]));
+    common.insert("TerminalOpened", json!([opened(None), opened(Some(42))]));
+    common.insert("TerminalBatch", json!([batch(None), batch(Some(1))]));
+    common.insert("ModuleManifest", manifests);
+    common.insert(
+        "WireError",
+        json!([app.request("nginx.ext.logPath", "{}").unwrap_err()]),
+    );
+    let bin_prefix = call("nginx.ext.prefix", json!({}));
+    let log = call("nginx.ext.logPath", json!({"kind":"access"}));
+    let operations = json!({"prefix":{"args":{},"result":bin_prefix},"logPath":{"args":{"kind":"access"},"result":log}});
+    // Check the module's actual exported table, including untested additions.
+    use flyenv_module_api::module::SoftwareModule;
+    let other = tempfile::tempdir().unwrap();
+    let module = flyenv_nginx::NginxModule::open(other.path().into()).unwrap();
+    let mut exported: Vec<_> = module.operations().into_iter().map(|op| op.name).collect();
+    exported.sort();
+    let declarations: Vec<_> = operations
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(exported, declarations);
+    let oversized = flyenv_shared::wire::MAX_INTEGER + 1;
+    assert_eq!(
+        app.request("terminal.read", &json!({"id":oversized}).to_string())
+            .unwrap_err()
+            .code,
+        "argument"
+    );
+    assert!(
+        serde_json::to_value(Opened {
+            id: oversized,
+            pid: None,
+            resumed: false
+        })
+        .is_err()
+    );
+    assert!(
+        serde_json::from_value::<LogCursor>(
+            json!({"id":"a","kind":"log","anchor":"","offset":oversized})
+        )
+        .is_err()
+    );
+    if let Some(dest) = std::env::var_os("FLYENV_WIRE_SAMPLES") {
+        std::fs::write(
+            dest,
+            serde_json::to_vec(&json!({"common":common,"modules":{"nginx":operations}})).unwrap(),
+        )
+        .unwrap();
+    }
+}

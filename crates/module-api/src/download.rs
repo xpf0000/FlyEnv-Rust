@@ -18,7 +18,9 @@ pub enum TransferState {
 pub struct Progress {
     pub state: TransferState,
     pub version: String,
+    #[serde(serialize_with = "flyenv_shared::wire::serialize")]
     pub bytes: u64,
+    #[serde(serialize_with = "flyenv_shared::wire::optional")]
     pub total: Option<u64>,
     pub speed: f64,
     pub percent: Option<f64>,

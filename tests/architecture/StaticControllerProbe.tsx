@@ -20,13 +20,16 @@ const item = (version: string, installed = false): ModuleStaticItem => ({
   installed,
   url: "fixture",
 })
-const status = (version: string, state: string): Transfer => ({
+const status = (version: string, state: Transfer["state"]): Transfer => ({
   version,
   state,
   bytes: 100,
   total: 100,
   percent: 100,
   speed: 0,
+  warning: null,
+  sha256: null,
+  metadataSource: null,
   error: state === "error" ? "bad checksum" : null,
 })
 
@@ -101,7 +104,7 @@ function source(version: string) {
     setCatalog: (ok: boolean) => {
       catalogOK = ok
     },
-    emit: (state: string) =>
+    emit: (state: Transfer["state"]) =>
       updates[updates.length - 1](status(version, state)),
   }
 }

@@ -20,3 +20,7 @@
 ## 交付改动
 
 按[开发手册的验证表](docs/DEVELOPMENT.md#按改动选择验证)选择覆盖用户操作的检查。记录实际执行的命令、平台、结果和待验项。改变业务行为时更新对应 Gate 或功能映射；改变入口、测试前提或数据边界时同步更新开发手册。原始任务和历次验收可用来追溯决策，下一轮以用户当次要求为准。
+
+## 协议与自动验证
+
+变更跨桥类型时同步对应 contract JSON，运行 `python3 scripts/check-wire.py --write --self-test`。注册变更运行 `python3 scripts/check-architecture.py --runtime` 与 `--self-test`。标准业务接口、可信模块专属操作和旧客户端请求都要覆盖。

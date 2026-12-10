@@ -9,6 +9,7 @@ use serde::Serialize;
 #[derive(Debug, Serialize)]
 pub struct TerminalBatch {
     pub data: String,
+    #[serde(serialize_with = "flyenv_shared::wire::serialize")]
     pub next: u64,
     pub more: bool,
     pub truncated: bool,

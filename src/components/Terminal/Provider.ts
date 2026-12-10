@@ -1,3 +1,5 @@
+import type { TerminalBatch, TerminalOpened } from "../../bridge/Wire"
+export type { TerminalBatch, TerminalOpened } from "../../bridge/Wire"
 import { request } from "../../bridge"
 import { t } from "../../lang/index"
 
@@ -7,21 +9,6 @@ export interface TerminalSize {
 }
 export interface TerminalOpen extends TerminalSize {
   resumeOnly: boolean
-}
-export interface TerminalOpened {
-  id: number
-  pid: number
-  resumed: boolean
-}
-export interface TerminalBatch {
-  data: string
-  next: number
-  truncated: boolean
-  more: boolean
-  finished: boolean
-  error: string | null
-  code: number | null
-  signal: string | null
 }
 export interface TerminalChannel {
   read(id: number, after: number): Promise<TerminalBatch>

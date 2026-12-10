@@ -1,0 +1,7 @@
+{
+  "module":"nginx",
+  "LogKind": ["access","error"],
+  "PrefixArgs": {},
+  "LogPathArgs": {"kind":"LogKind"},
+  "operations": {"prefix":{"args":"PrefixArgs","result":"string"},"logPath":{"args":"LogPathArgs","result":"string"}}
+}

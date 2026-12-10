@@ -13,6 +13,7 @@ pub struct ConfigFile {
 pub struct LogCursor {
     pub kind: String,
     pub id: String,
+    #[serde(with = "flyenv_shared::wire")]
     pub offset: u64,
     pub anchor: String,
 }

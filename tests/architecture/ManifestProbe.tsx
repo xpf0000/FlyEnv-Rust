@@ -5,14 +5,14 @@ import { TerminalSessions } from "../../src/components/Terminal/Sessions"
 import { createRedisModule } from "../../src/modules/Redis/Module"
 import { createNginxModule } from "../../src/modules/Nginx/Module"
 import { nginxPaths } from "../../src/modules/Nginx/Api"
-import { request } from "../../src/bridge"
+import { request, type ModuleManifest } from "../../src/bridge"
 
 function Probe() {
   const result = signal("Ready")
   async function verify() {
     const sessions = new TerminalSessions(() => {})
     const local = [createNginxModule(sessions), createRedisModule(sessions)]
-    const manifests = await request<{typeFlag: string; capabilities: string[]}[]>("application.modules")
+    const manifests = await request<ModuleManifest[]>("application.modules")
     if (manifests.length !== local.length) throw Error("Unexpected registered module count")
     for (const item of local) {
       const remote = manifests.find(m => m.typeFlag === item.typeFlag)

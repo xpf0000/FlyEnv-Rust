@@ -42,6 +42,7 @@ impl SessionOptions {
 
 #[derive(Debug, Serialize)]
 pub struct Opened {
+    #[serde(serialize_with = "flyenv_shared::wire::serialize")]
     pub id: u64,
     pub pid: Option<u32>,
     pub resumed: bool,
@@ -110,7 +111,11 @@ impl TerminalManager {
             if state.sessions.len() >= 16 {
                 return Err("terminal.session_limit".into());
             }
-            state.next = state.next.checked_add(1).ok_or("terminal.id_exhausted")?;
+            state.next = state
+                .next
+                .checked_add(1)
+                .filter(|id| *id <= flyenv_shared::wire::MAX_INTEGER)
+                .ok_or("terminal.id_exhausted")?;
             state.next
         };
         let session = Session::start(id, options, owner, command)?;

@@ -54,8 +54,10 @@ impl Default for Open {
 
 #[derive(Deserialize)]
 struct Request {
+    #[serde(deserialize_with = "flyenv_shared::wire::deserialize")]
     id: u64,
     #[serde(default)]
+    #[serde(deserialize_with = "flyenv_shared::wire::deserialize")]
     after: u64,
     #[serde(default)]
     data: String,

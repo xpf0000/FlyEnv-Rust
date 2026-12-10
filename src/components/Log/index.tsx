@@ -1,6 +1,6 @@
 import { cleanup, Clipboard, signal, Text, View } from "nsh"
 import { Editor, type EditorRef } from "nsh/base"
-import type { LogChunk } from "../../bridge"
+import type { LogChunk, LogCursor } from "../../bridge"
 import { notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 import {
@@ -18,12 +18,12 @@ import {
 export function LogView(p: {
   editorId: string
   label: string
-  read(cursor?: Record<string, unknown>): Promise<LogChunk>
+  read(cursor?: LogCursor): Promise<LogChunk>
   clear(): Promise<unknown>
   fail(error: unknown): void
 }) {
   let editor!: EditorRef,
-    cursor: Record<string, unknown> | undefined,
+    cursor: LogCursor | undefined,
     alive = true,
     inFlight = false,
     lastError = ""

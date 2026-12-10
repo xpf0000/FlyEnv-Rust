@@ -1,0 +1,1 @@
+go: github.com/rhysd/actionlint/cmd/actionlint@v1.7.7: github.com/rhysd/actionlint/cmd/actionlint@v1.7.7: Get "https://proxy.golang.org/github.com/rhysd/actionlint/cmd/actionlint/@v/v1.7.7.info": dial tcp 142.251.33.209:443: i/o timeout

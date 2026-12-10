@@ -1,0 +1,14 @@
+python3 scripts/check-wire.py --self-test	0	3.80	python3-scripts-check-wire.py---self-test.log
+python3 scripts/check-architecture.py --runtime	0	1.04	python3-scripts-check-architecture.py---runtime.log
+python3 scripts/check-architecture.py --self-test	0	0.06	python3-scripts-check-architecture.py---self-test.log
+../FlyEnv/node_modules/.bin/tsc --noEmit -p tsconfig.json	2	0.65	FlyEnv-node_modules-.bin-tsc---noEmit--p-tsconfig.json.log
+nsh check	1	14.17	nsh-check.log
+env FLYENV_ARCH_REDIS=1 nsh test tests/architecture/Manifest.test.tsx --target macos	0	17.13	env-FLYENV_ARCH_REDIS-1-nsh-test-tests-architecture-Manifest.test.tsx---target-macos.log
+cargo clippy --workspace --all-targets --locked -- -D warnings	0	2.21	cargo-clippy---workspace---all-targets---locked-----D-warnings.log
+../FlyEnv/node_modules/.bin/tsc --noEmit -p tsconfig.json	0	0.60	FlyEnv-node_modules-.bin-tsc---noEmit--p-tsconfig.json-run2.log
+cargo fmt --all -- --check	0	0.19	cargo-fmt---all------check.log
+nsh check	0	1.08	nsh-check-run2.log
+nsh test tests/architecture/StaticController.test.tsx --target macos	0	3.34	nsh-test-tests-architecture-StaticController.test.tsx---target-macos.log
+python3 scripts/check-architecture.py --runtime	0	0.70	python3-scripts-check-architecture.py---runtime-run2.log
+python3 scripts/check-architecture.py --self-test	0	0.06	python3-scripts-check-architecture.py---self-test-run2.log
+go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/architecture.yml	1	30.05	go-run-github.com-rhysd-actionlint-cmd-actionlint-v1.7.7-.github-workflows-architecture.yml.log
