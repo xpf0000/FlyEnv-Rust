@@ -11,6 +11,7 @@ interface NginxPreferences {
 }
 const emptyProfile: NginxPreferences = { dirs: [], notes: {}, selected: "" }
 export const profile = signal<NginxPreferences>(emptyProfile)
+export const profileLoaded = signal(false)
 let writes = Promise.resolve()
 let profileRevision = 0
 function persistProfile(value: NginxPreferences) {
@@ -29,6 +30,7 @@ export async function loadProfile(current = () => true) {
       profile.set(p)
       selected.set(p.selected)
     }
+    profileLoaded.set(true)
   } catch (err) {
     if (current()) fail(err)
     if (current()) await scan()
@@ -92,7 +94,12 @@ export const {
   scan,
   refreshStatus,
   refreshAfterChange,
-  invalidate: invalidateInstalled,
+  invalidate,
   serviceAction,
   toggleService,
 } = installed
+
+export function invalidateInstalled() {
+  profileLoaded.set(false)
+  invalidate()
+}

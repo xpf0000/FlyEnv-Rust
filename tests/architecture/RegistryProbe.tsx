@@ -32,10 +32,19 @@ function verify() {
   require(duplicate, "duplicate typeFlag")
   registry.reset("nginx")
   registry.select("third-tool")
-  require(registry.remove("third-tool") && disposed === 1 && registry.activeId() === "nginx", "active removal")
+  require(registry.remove("third-tool") && disposed === 1 && registry.activeId() === registry.navigation()[0].typeFlag, "active removal")
   let invalid = false
   try { registry.register({ ...item("invalid-duplicate"), capabilities: ["logs","logs"] }) } catch { invalid = true }
   require(invalid && !registry.get("invalid-duplicate"), "invalid declaration was published")
+  registry.select("nginx")
+  registry.applyVisibility({ nginx: false })
+  require(registry.activeId() === registry.navigation()[0].typeFlag && !registry.select("nginx"), "hidden current fallback")
+  require(!!registry.get("nginx"), "hiding a module preserves its resource owner")
+  const settings = { ...item("settings"), moduleType: "settings" }
+  registry.register(settings)
+  registry.select("settings")
+  registry.applyVisibility({ settings: false, nginx: false })
+  require(registry.activeId() === "settings", "settings stays available")
   const sorted = new AppModules("Linux", [item("last", 9), item("first", 1)])
   require(sorted.all()[0].typeFlag === "first", "asideIndex")
   require(sorted.remove("first") && sorted.remove("last") && !sorted.selected(), "empty registry")

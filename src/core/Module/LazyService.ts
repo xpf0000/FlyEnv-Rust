@@ -45,6 +45,7 @@ export function lazyService(metadata: Metadata, create: (current: () => boolean)
     service: {
       running: () => !!runtime()?.service.running(),
       disabled: () => loading() || (ready() && !!runtime()?.service.disabled()),
+      disabledReason: () => loading() ? "loading" : runtime()?.service.disabledReason?.(),
       toggle: () => {
         void initialize().then((ok) => {
           if (ok && !disposed && !get().service.disabled()) get().service.toggle()

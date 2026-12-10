@@ -1,4 +1,5 @@
-import { signal } from "nsh"
+import { profile, profileLoaded } from "./Store"
+import { effect, signal } from "nsh"
 import { t } from "../../lang/index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import VersionManager from "../../components/VersionManager/Index"
@@ -9,12 +10,23 @@ import type { VersionManagerProvider } from "../../components/VersionManager/Pro
 
 const tab = signal("service")
 export default function NginxPage(p: { versions: VersionManagerProvider }) {
+  let chooseOnEntry = true
+  effect(() => {
+    if (chooseOnEntry && profileLoaded()) {
+      chooseOnEntry = false
+      if (!profile().selected) tab.set("versions")
+    }
+  })
+  const choose = (id: string) => {
+    chooseOnEntry = false
+    tab.set(id)
+  }
   const tabs: ModuleTab[] = [
     {
       id: "service",
       title: () => t("service"),
       page: () => (
-        <ServiceManager provider={installedProvider} onVersions={() => tab.set("versions")} />
+        <ServiceManager provider={installedProvider} onVersions={() => choose("versions")} />
       ),
     },
     {
@@ -26,5 +38,5 @@ export default function NginxPage(p: { versions: VersionManagerProvider }) {
     { id: "errorLog", title: () => t("errorLog"), page: () => <Logs kind="error" /> },
     { id: "accessLog", title: () => t("accessLog"), page: () => <Logs kind="access" /> },
   ]
-  return <ModulePage id="nginx-tabs" tabs={tabs} selected={tab()} onChange={(id) => tab.set(id)} />
+  return <ModulePage id="nginx-tabs" tabs={tabs} selected={tab()} onChange={choose} />
 }

@@ -15,7 +15,7 @@ export interface ModuleDefinition {
   platforms?: readonly string[]
   capabilities?: readonly Capability[]
   page?: () => JSX.Element
-  service?: { running(): boolean; disabled(): boolean; toggle(): void }
+  service?: { running(): boolean; disabled(): boolean; disabledReason?(): string | undefined; toggle(): void }
   initialize?(): void | Promise<boolean>
   monitor?(): boolean
   inUse?(): boolean
@@ -57,6 +57,7 @@ function validateDefinition(item: ModuleDefinition) {
 
 export class AppModules {
   private readonly definitions = signal<ModuleDefinition[]>([])
+  private readonly showItem = signal<Record<string, boolean>>({})
   readonly activeId = signal("")
   private readonly platform: string
   private initial = ""
@@ -88,6 +89,27 @@ export class AppModules {
       .sort((a, b) => order(a.moduleType) - order(b.moduleType) || a.asideIndex - b.asideIndex)
   }
 
+  navigation(): ModuleDefinition[] {
+    const items = this.all().filter((item) =>
+      item.moduleType === "settings" || this.showItem()[item.typeFlag] !== false)
+    const knownGroups = groups.map((g) => g.id)
+    const custom = Array.from(new Set(items.map((item) => item.moduleType || "other")))
+      .filter((id) => id !== "settings" && !knownGroups.includes(id))
+    const order = ["console", "site", ...custom, ...knownGroups.slice(2), "settings"]
+    return items.sort((a, b) => {
+      const group = order.indexOf(a.moduleType || "other") - order.indexOf(b.moduleType || "other")
+      if (group || a.moduleType === "console") return group
+      const left = a.typeFlag.toLowerCase(), right = b.typeFlag.toLowerCase()
+      return left < right ? -1 : left > right ? 1 : 0
+    })
+  }
+
+  applyVisibility(showItem: Record<string, boolean>) {
+    this.showItem.set({ ...showItem })
+    if (!this.navigation().some((item) => item.typeFlag === this.activeId()))
+      this.activeId.set(this.navigation()[0]?.typeFlag ?? "")
+  }
+
   get(id: string) {
     return this.definitions().find((item) => item.typeFlag === id &&
       (!item.platforms || item.platforms.includes(this.platform)))
@@ -98,7 +120,8 @@ export class AppModules {
   }
 
   select(id: string): boolean {
-    if (!this.get(id)) return false
+    const item = this.get(id)
+    if (!item || (item.moduleType !== "settings" && this.showItem()[id] === false)) return false
     this.activeId.set(id)
     return true
   }
@@ -106,7 +129,7 @@ export class AppModules {
   reset(initial: string) {
     this.initial = initial
     if (!this.select(initial)) {
-      const available = this.all()
+      const available = this.navigation()
       this.activeId.set((available.find((item) => !!item.page) ?? available[0])?.typeFlag ?? "")
     }
   }
@@ -116,7 +139,7 @@ export class AppModules {
     if (!item || item.inUse?.() || item.dirty?.()) return false
     item.dispose?.()
     this.definitions.update((entries) => entries.filter((entry) => entry !== item))
-    if (this.activeId() === id) this.reset(this.initial)
+    if (this.activeId() === id) this.activeId.set(this.navigation()[0]?.typeFlag ?? "")
     return true
   }
 }

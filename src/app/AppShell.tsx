@@ -1,4 +1,4 @@
-import { signal, View, windowSize } from "nsh"
+import { effect, LayoutAnimation, reduceMotion, signal, View, windowSize } from "nsh"
 import type { AppModules } from "../core/AppModules"
 import type { TerminalSessions } from "../components/Terminal/Sessions"
 import { SessionChooser } from "../components/Terminal/Presentation"
@@ -13,24 +13,35 @@ export default function AppShell(p: {
   sessions: TerminalSessions
   requestExit: () => Promise<void>
 }) {
-  const manualFold = signal(false)
-  const folded = () => manualFold() || windowSize().width < 960
+  const canExpand = () => windowSize().width >= 960
+  const folded = signal(!canExpand())
+  const setFolded = (value: boolean) => {
+    if (folded() === value) return
+    if (!reduceMotion())
+      LayoutAnimation.configureNext({ duration: 300, update: { type: "easeInEaseOut" } })
+    folded.set(value)
+  }
+  effect(() => {
+    if (!canExpand()) setFolded(true)
+  })
   const activity = signal(false)
   const navigate = (id: string) => {
     if (p.modules.select(id)) p.sessions.hide()
   }
-  const groupService = () =>
-    p.modules.selected()?.service ?? p.modules.all().find((item) => item.service)?.service
   bootstrap(p.modules, p.sessions)
   return (
     <View class="flex-1 min-w-0 flex-row bg-background">
-      <Aside modules={p.modules} folded={folded()} navigate={navigate}>
+      <Aside
+        modules={p.modules}
+        folded={folded()}
+        navigate={navigate}
+        activity={() => activity.set(true)}
+      >
         <TitleBar
           folded={folded()}
-          service={groupService()}
-          fold={() => manualFold.update((v) => !v)}
+          canExpand={canExpand()}
+          fold={() => setFolded(!folded())}
           exit={() => void p.requestExit()}
-          activity={() => activity.set(true)}
         />
       </Aside>
       <Main modules={p.modules} sessions={p.sessions} folded={folded()} />
@@ -39,7 +50,7 @@ export default function AppShell(p: {
       <View
         testID="window-drag-region"
         desktop={{ windowDrag: true }}
-        class="absolute top-0 left-0 right-0 h-[18px]"
+        class="absolute top-0 left-0 right-0 h-6"
       />
     </View>
   )

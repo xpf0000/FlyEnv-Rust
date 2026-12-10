@@ -1,0 +1,15 @@
+✓ tests/ui/ShellNavigation.test.tsx › the native sidebar preserves explicit expansion across the 960 point boundary (6.5s)
+✓ tests/ui/ShellNavigation.test.tsx › pressing a service switch controls that row while the previous page stays selected (1.6s)
+✓ 2 tests: 2 passed, 0 failed (8.6s)
+✓ tests/architecture/Registry.test.tsx › registry preserves navigation and module identity (1.8s)
+✓ 1 test: 1 passed, 0 failed (2.1s)
+nginx version: nginx/1.27.5
+warn screenshot drawn in process, which differs from the screen: the window server's picture is blank
+warn screenshot drawn in process, which differs from the screen: the window server's picture is blank
+✓ VerifyShellvd2xnju3.test.tsx › loaded Nginx selection preserves the active tab across navigation, locale and theme changes (6.7s)
+✓ 1 test: 1 passed, 0 failed (7.0s)
+✓ tests/ui/Lifecycle.test.tsx › concurrent exit gestures share confirmation, cancellation preserves running services (0ms)
+✓ tests/ui/Lifecycle.test.tsx › a failed native stop keeps the app open and permits retry (0ms)
+✓ 2 tests: 2 passed, 0 failed (356ms)
+✓ checked flyenv-native (277ms)
+Cargo and frontend production boundaries passed.

@@ -1,4 +1,4 @@
-import type { JSX } from "nsh"
+import { View, windowSize, type JSX } from "nsh"
 import { Segments } from "../UI/index"
 
 export interface ModuleTab {
@@ -15,12 +15,17 @@ export default function ModulePage(p: {
   const visible = () => p.tabs.filter((tab) => tab.id === p.selected)
   return (
     <>
-      <Segments
-        id={p.id}
-        value={p.selected}
-        items={p.tabs.map((tab) => ({ value: tab.id, title: tab.title() }))}
-        onChange={p.onChange}
-      />
+      <View
+        desktop={{ windowDrag: true }}
+        style={{ paddingLeft: windowSize().width <= 960 ? 20 : 0 }}
+      >
+        <Segments
+          id={p.id}
+          value={p.selected}
+          items={p.tabs.map((tab) => ({ value: tab.id, title: tab.title() }))}
+          onChange={p.onChange}
+        />
+      </View>
       <Each of={visible()} key={(tab) => tab.id}>
         {(entry) => {
           const Page = entry().page

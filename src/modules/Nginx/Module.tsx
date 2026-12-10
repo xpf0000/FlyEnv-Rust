@@ -92,6 +92,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     service: {
       running,
       disabled: () => !selected() || serviceBusy() || !service(),
+      disabledReason: () => serviceBusy() ? "busy" : !selected() ? "notSelected" : "serviceStatusUnavailable",
       toggle: toggleService,
     },
     initialize: async () => {

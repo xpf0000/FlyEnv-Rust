@@ -1,0 +1,21 @@
+# 壳层与模块切换（macOS arm64）
+
+生产入口为 App.tsx，NSH 0.8.1 的 AppKit 驱动。原版对照固定于 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。原版源码、窗口历史回归与用户参考图的独立调查见 [shell-pre](../../reviews/shell-pre.md)，实施后独立审查见 [shell-post](../../reviews/shell-post.md)。
+
+| 实际命令 | 结果 |
+| --- | --- |
+| `FLYENV_POC_HOME="$(mktemp -d)" nsh test tests/ui/ShellNavigation.test.tsx --target macos` | 2/2。无当前版本的 Nginx 首次打开 Version，切至 Error Log、打开 Settings 再返回时重查版本。退出取消保留窗口。侧栏手动展开/收起、959 强制收起、960/961 允许手动展开，Settings 和活动历史均可达。另在真实侧栏控件中独立启停另一行的测试 provider，原路由与其选中状态保持一致。 |
+| `FLYENV_POC_HOME="$(mktemp -d)" nsh test tests/architecture/Registry.test.tsx --target macos` | 1/1。可见项排序、隐藏或移除当前项后的有效回退、隐藏但活跃的资源 owner、独立 Settings。 |
+| `python3 tests/ui/verify-shell.py --screenshots-dir docs/v1/evidence/macos` | 1/1。临时数据目录的模块偏好选中本机 Nginx 1.27.5，以 nginx -v 核实真实二进制。首次为 Service；手动选 Error Log，再次进入模块、切换主题、语言和窗口尺寸后仍在 Error Log。无错误日志文件，服务停止。 |
+| `nsh test tests/ui/Lifecycle.test.tsx --target macos` | 2/2。并发退出、取消保留服务、关闭失败重试。 |
+| `nsh check`、`tsc --noEmit -p tsconfig.json`、`python3 scripts/check-architecture.py --runtime`、`python3 scripts/check-architecture.py --self-test` | 通过。 |
+
+截图保留相同的 Error Log 状态。宽图为 1200×800 逻辑点、2400×1600 像素、英文浅色；窄图为 959×640 逻辑点、1918×1280 像素、简体中文深色。两图采用系统默认字体和内置导航，列表可见位置随当前选中的 Nginx 定位。顶部第 2、3 个按钮分别因缺 AppLog 和启动组而禁用。NSH 驱动报告 window-server capture blank，采用进程内 AppKit 绘制，未捕获系统窗口装饰。
+
+- [宽窗截图](shell-wide.png)
+- [窄窗截图](shell-narrow.png)
+- [命令输出](shell.log)
+
+完整 showItem 设置及其持久化、启动组、应用日志、Redis Version 页、系统关闭隐藏/重新显示、托盘、跨屏及 Windows/Linux 真机窗口仍由各自 owner 验证。原版同状态实际运行截图独立追踪。
+
+补充 AppKit 探针在收起时 hover Nginx，看到条目提示。移至折叠按钮再缩窄到 959 后，旧条目提示与不可用展开提示都消失。测试驱动向拖动区发送 drag 前后宿主窗口原点相同；实际移动待桌面实测。以选择器模拟点击 Error Log 再发送 Right，未观察到当前项变为 Log；仍需使用有真实硬件键盘焦点的桌面补验。

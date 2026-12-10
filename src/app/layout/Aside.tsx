@@ -1,9 +1,11 @@
-import { colorScheme, computed, List, Text, View, type JSX } from "nsh"
-import { Button } from "nsh/base"
+import { colorScheme, computed, Image, List, Text, View, type JSX } from "nsh"
+import { Button, Tooltip } from "nsh/base"
 import type { AppModules, ModuleDefinition } from "../../core/AppModules"
 import { locale, t } from "../../lang/index"
 import { groups } from "../../navigation"
-import { faint, Glyph, Tip, Toggle } from "../../components/UI/index"
+import { IconButton, Toggle } from "../../components/UI/index"
+
+import { icon } from "../../components/UI/icons"
 
 type NavRow = {
   id: string
@@ -19,44 +21,63 @@ export default function Aside(p: {
   modules: AppModules
   folded: boolean
   navigate: (id: string) => void
+  activity: () => void
   children?: JSX.Element
 }) {
-  const all = () => p.modules.all()
+  const all = () => p.modules.navigation()
   const navRows = computed(() => {
     const rows: NavRow[] = []
-    const sections = groups.map((g) => ({ id: g.id, en: g.en, zh: g.zh }))
+    let previous = ""
     for (const item of all()) {
-      if (item.moduleType !== "settings" && !sections.some((g) => g.id === item.moduleType))
-        sections.push({ id: item.moduleType, en: item.moduleType, zh: item.moduleType })
-    }
-    for (const group of sections) {
-      const items = all().filter((module) => module.moduleType === group.id)
-      if (items.length)
-        rows.push({ id: "group-" + group.id, label: group, header: true }, ...items.map(makeRow))
+      const id = item.moduleType || "other"
+      if (id === "settings") continue
+      if (id !== previous) {
+        const group = groups.find((g) => g.id === id) ?? { en: id, zh: id }
+        rows.push({ id: "group-" + id, label: group, header: true })
+        previous = id
+      }
+      rows.push(makeRow(item))
     }
     return rows
   })
+  const serviceHint = (v: NavRow) => {
+    if (!v.service) return t("unmigrated", { module: label(v) })
+    const reason = v.service.disabled() && v.service.disabledReason?.()
+    return reason ? label(v) + " · " + t(reason) : t("toggleModuleService", { module: label(v) })
+  }
   const menuButton = (v: () => NavRow) => (
     <View
       class={
         "h-[45px] flex-row items-center rounded-md hover:bg-accent " +
         (p.modules.activeId() === v().id ? "bg-selected" : "")
       }
-      style={{ paddingHorizontal: p.folded ? 0 : 12 }}
+      style={{ paddingHorizontal: p.folded ? 0 : 15 }}
     >
       <Button
         testID={"nav-" + v().id}
         onPress={() => p.navigate(v().id)}
         selected={p.modules.activeId() === v().id}
         accessibilityLabel={label(v())}
-        tooltip={p.folded ? <Tip text={label(v())} /> : undefined}
+        tooltip={
+          p.folded ? (
+            <Tooltip placement="right" class="rounded-md border border-border bg-popover px-2 py-1">
+              <Text class="text-xs text-popover-foreground">{label(v())}</Text>
+            </Tooltip>
+          ) : undefined
+        }
         class="h-full flex-1 min-w-0 flex-row items-center rounded-md focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <View class="justify-center items-center" style={{ width: p.folded ? 45 : 36 }}>
-          <Glyph
-            name={v().icon ?? "module"}
-            size={20}
-            active={p.modules.activeId() === v().id && colorScheme() !== "dark"}
+        <View class="h-full justify-center items-center" style={{ width: p.folded ? 45 : 38 }}>
+          <Image
+            src={icon(v().icon ?? "module")}
+            class={
+              v().service?.running()
+                ? "tint-success"
+                : p.modules.activeId() === v().id && colorScheme() !== "dark"
+                  ? "tint-primary"
+                  : "tint-foreground"
+            }
+            style={{ width: 18, height: 18 }}
           />
         </View>
         <If when={!p.folded}>
@@ -73,18 +94,30 @@ export default function Aside(p: {
         </If>
       </Button>
       <If when={!!v().isService && !p.folded}>
-        <Toggle
-          id={"switch-" + v().id}
-          checked={v().service?.running() ?? false}
-          disabled={v().service?.disabled() ?? true}
-          label={v().service ? t("toggleModuleService", { module: label(v()) }) : t("unmigrated", { module: label(v()) })}
-          onChange={() => v().service?.toggle()}
-        />
+        <View
+          tooltip={
+            <Tooltip
+              placement="right"
+              delay={400}
+              class="rounded-md border border-border bg-popover px-2 py-1"
+            >
+              <Text class="text-xs text-popover-foreground">{serviceHint(v())}</Text>
+            </Tooltip>
+          }
+        >
+          <Toggle
+            id={"switch-" + v().id}
+            checked={v().service?.running() ?? false}
+            disabled={v().service?.disabled() ?? true}
+            label={serviceHint(v())}
+            onChange={() => v().service?.toggle()}
+          />
+        </View>
       </If>
     </View>
   )
   return (
-    <View class="bg-sidebar" style={{ width: p.folded ? 45 : 280 }}>
+    <View testID="sidebar" class="bg-sidebar" style={{ width: p.folded ? 45 : 280 }}>
       {p.children}
       <List
         each={p.folded ? navRows().filter((v) => !v.header) : navRows()}
@@ -92,7 +125,9 @@ export default function Aside(p: {
         estimatedItemSize={45}
         initialScrollIndex={Math.max(
           0,
-          navRows().findIndex((v) => v.id === p.modules.activeId()) - 7,
+          (p.folded ? navRows().filter((v) => !v.header) : navRows()).findIndex(
+            (v) => v.id === p.modules.activeId(),
+          ) - 7,
         )}
         class="flex-1 min-h-0"
         contentStyle={{ paddingHorizontal: p.folded ? 0 : 12 }}
@@ -100,19 +135,32 @@ export default function Aside(p: {
         {(v) => (
           <If when={v().header} else={menuButton(v)}>
             <View class="h-[45px] flex-row items-center gap-3 px-1">
-              <Text class={faint}>{label(v())}</Text>
+              <Text class="text-sm text-muted-foreground">{label(v())}</Text>
               <View class="h-px flex-1 bg-border" />
             </View>
           </If>
         )}
       </List>
-      <View class="border-t border-border pb-2" style={{ paddingHorizontal: p.folded ? 0 : 12 }}>
-        <Each
-          of={all().filter((module) => module.moduleType === "settings")}
-          key={(module) => module.typeFlag}
-        >
-          {(module) => menuButton(() => makeRow(module()))}
-        </Each>
+      <View
+        class={
+          "border-t border-border pb-2 " + (p.folded ? "items-center" : "flex-row items-center")
+        }
+        style={{ paddingHorizontal: p.folded ? 0 : 12 }}
+      >
+        <View class={p.folded ? "w-full" : "flex-1"}>
+          <Each
+            of={all().filter((module) => module.moduleType === "settings")}
+            key={(module) => module.typeFlag}
+          >
+            {(module) => menuButton(() => makeRow(module()))}
+          </Each>
+        </View>
+        <IconButton
+          id="sidebar-activity"
+          name="time"
+          label={t("lastAction")}
+          onPress={p.activity}
+        />
       </View>
     </View>
   )
