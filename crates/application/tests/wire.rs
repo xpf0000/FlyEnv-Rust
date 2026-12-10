@@ -99,6 +99,7 @@ fn serialize_bridge_contracts() {
             call("nginx.status", Value::Null),
             json!(ServiceStatus {
                 state: Phase::Error,
+                generation: 6,
                 pid: Some(43),
                 bin: Some(path.clone()),
                 error: Some("fixture".into())

@@ -4,6 +4,7 @@ import type { ModuleDefinition } from "../../core/AppModules"
 import { dirty } from "./Files"
 import { notify } from "../../core/Notification"
 import {
+  serviceInUse,
   loadProfile,
   invalidateInstalled,
   refreshStatus,
@@ -99,8 +100,8 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
       packages.activate()
       return (await Promise.all([refreshStatus(), loadProfile(current)])).every(Boolean)
     },
-    monitor: () => running() || serviceBusy(),
-    inUse: () => running() || serviceBusy() || versions.static.active() || versions.static.busy() || packages.pending() || sessions.owns("nginx"),
+    monitor: serviceInUse,
+    inUse: () => serviceInUse() || versions.static.active() || versions.static.busy() || packages.pending() || sessions.owns("nginx"),
     tick: () => {
       void refreshStatus()
     },

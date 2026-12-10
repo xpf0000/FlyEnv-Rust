@@ -20,6 +20,7 @@ export type TransferState = "idle" | "downloading" | "verifying" | "installing" 
 export type Capability = "installations" | "check" | "service" | "versions" | "config" | "logs" | "terminal"
 export interface Service {
   state: Phase
+  generation: number
   bin: string | null
   pid: number | null
   error: string | null

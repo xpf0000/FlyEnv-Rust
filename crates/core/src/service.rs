@@ -1,6 +1,20 @@
 //! Runtime identity and state of a service child owned by one module.
+use flyenv_module_api::service::ServiceAction;
 use flyenv_platform::process::OwnedProcess;
-use std::{io, path::Path};
+use flyenv_shared::{Error, Result, lock};
+use std::{
+    io,
+    path::Path,
+    sync::{
+        Mutex, MutexGuard, TryLockError,
+        atomic::{AtomicU64, Ordering},
+    },
+};
+
+fn next_generation() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
 
 pub use flyenv_module_api::service::{Phase, ServiceStatus};
 
@@ -8,6 +22,7 @@ pub use flyenv_module_api::service::{Phase, ServiceStatus};
 pub struct OwnedService {
     child: Option<OwnedProcess>,
     status: ServiceStatus,
+    applying_config: bool,
 }
 
 impl OwnedService {
@@ -26,6 +41,84 @@ impl OwnedService {
         Ok(self.status.clone())
     }
 
+    /// Record explicit intent even when a configuration restart is already stopping.
+    /// The caller holds the operation guard through validation, stop and launch.
+    pub fn operation<'a>(
+        owner: &'a Mutex<Self>,
+        operations: &'a Mutex<()>,
+        action: ServiceAction,
+        bin: Option<&Path>,
+    ) -> Result<ServiceOperation<'a>> {
+        let mut state = lock(owner)?;
+        let saved = matches!(action, ServiceAction::RestartSaved { .. });
+        if !saved {
+            state.status.generation = next_generation();
+        }
+        let operation = match operations.try_lock() {
+            Ok(guard) => guard,
+            Err(TryLockError::WouldBlock) if !saved && state.applying_config => {
+                let intent = state.status.generation;
+                drop(state);
+                let guard = lock(operations)?;
+                state = lock(owner)?;
+                if state.status.generation != intent {
+                    return Err(Error::new(
+                        "superseded",
+                        "A newer service action took precedence",
+                    ));
+                }
+                guard
+            }
+            Err(TryLockError::WouldBlock) => {
+                return Err(Error::new("busy", "Service operation in progress"));
+            }
+            Err(TryLockError::Poisoned(_)) => {
+                return Err(Error::new("internal", "Service lock poisoned"));
+            }
+        };
+        if saved {
+            state.check_before_stop(action)?;
+            if state.status.bin.as_deref() != bin {
+                return Err(Error::new(
+                    "superseded",
+                    "The configuration target is no longer running",
+                ));
+            }
+        }
+        state.applying_config = saved;
+        Ok(ServiceOperation {
+            owner,
+            _operation: operation,
+        })
+    }
+
+    /// Recheck before stopping and again under the owner lock when spawning.
+    pub fn require_intent(&self, action: ServiceAction) -> Result<()> {
+        if let ServiceAction::RestartSaved { generation } = action {
+            flyenv_platform::command::check_active().map_err(|e| Error::new("closing", e))?;
+            if generation != self.status.generation {
+                return Err(Error::new(
+                    "superseded",
+                    "A newer service action replaced this configuration restart",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn check_before_stop(&mut self, action: ServiceAction) -> Result<()> {
+        self.require_intent(action)?;
+        if matches!(action, ServiceAction::RestartSaved { .. })
+            && (self.observe("Service")?.state != Phase::Running || !self.has_child())
+        {
+            return Err(Error::new(
+                "superseded",
+                "The owned service is no longer running",
+            ));
+        }
+        Ok(())
+    }
+
     pub fn has_child(&self) -> bool {
         self.child.is_some()
     }
@@ -33,6 +126,7 @@ impl OwnedService {
     pub fn starting(&mut self, executable: &Path) {
         self.status = ServiceStatus {
             state: Phase::Starting,
+            generation: next_generation(),
             bin: Some(executable.into()),
             ..Default::default()
         };
@@ -54,8 +148,8 @@ impl OwnedService {
 
     pub fn request_stop<E>(
         &mut self,
-        platform_stop: impl FnOnce(&Path) -> Result<(), E>,
-    ) -> Result<(), E> {
+        platform_stop: impl FnOnce(&Path) -> std::result::Result<(), E>,
+    ) -> std::result::Result<(), E> {
         self.status.error = None;
         if let Some(child) = self.child.as_mut() {
             self.status.state = Phase::Stopping;
@@ -66,5 +160,19 @@ impl OwnedService {
             self.status.state = Phase::Stopped;
         }
         Ok(())
+    }
+}
+
+pub struct ServiceOperation<'a> {
+    owner: &'a Mutex<OwnedService>,
+    _operation: MutexGuard<'a, ()>,
+}
+
+impl Drop for ServiceOperation<'_> {
+    fn drop(&mut self) {
+        self.owner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .applying_config = false;
     }
 }

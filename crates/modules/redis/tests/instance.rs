@@ -54,18 +54,37 @@ fn real_redis_restarts_only_its_own_process_and_refuses_an_occupied_loopback_por
     assert_eq!(module.status().unwrap().state, Phase::Error);
     drop(reserved);
     let first = module.control(ServiceAction::Start, Some(&binary)).unwrap();
-    let second = module
+    let manual = module
         .control(ServiceAction::Restart, Some(&binary))
         .unwrap();
+    assert_eq!(manual.state, Phase::Running);
+    assert_ne!(manual.pid, first.pid);
+    let changed = text.replace("timeout 11", "timeout 23");
+    let committed = module.save(&changed, &edited.revision).unwrap();
+    let intent = ServiceAction::RestartSaved {
+        generation: manual.generation,
+    };
+    let second = module.control(intent, Some(&binary)).unwrap();
     assert_eq!(second.state, Phase::Running);
-    assert_ne!(first.pid, second.pid);
+    assert_ne!(manual.pid, second.pid);
+    assert_eq!(
+        module.control(intent, Some(&binary)).unwrap_err().code,
+        "superseded"
+    );
     let mut client = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
     client.write_all(b"*1\r\n$4\r\nPING\r\n").unwrap();
     let mut response = [0u8; 7];
     client.read_exact(&mut response).unwrap();
     assert_eq!(&response, b"+PONG\r\n");
+    client
+        .write_all(b"*3\r\n$6\r\nCONFIG\r\n$3\r\nGET\r\n$7\r\ntimeout\r\n")
+        .unwrap();
+    let reply = b"*2\r\n$7\r\ntimeout\r\n$2\r\n23\r\n";
+    let mut response = vec![0; reply.len()];
+    client.read_exact(&mut response).unwrap();
+    assert_eq!(&response, reply);
     assert!(module.read_log("server", None).unwrap().exists);
     drop(module);
     assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err());
-    assert_eq!(fs::read_to_string(edited.path).unwrap(), text);
+    assert_eq!(fs::read_to_string(committed.path).unwrap(), changed);
 }

@@ -24,6 +24,7 @@ struct Args {
     #[serde(default)]
     dirs: Vec<PathBuf>,
     bin: Option<PathBuf>,
+    generation: Option<u64>,
     version: Option<String>,
     kind: Option<String>,
     text: Option<String>,
@@ -86,6 +87,18 @@ pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -
                 ServiceAction::Restart
             };
             encode(service()?.control(action, Some(args.executable()?))?)
+        }
+        "restartSaved" => {
+            let generation = args
+                .generation
+                .ok_or_else(|| Error::new("argument", "generation"))?;
+            let result = service()?.control(
+                ServiceAction::RestartSaved { generation },
+                Some(args.executable()?),
+            );
+            // Shutdown can also interrupt the validation subprocess before launch.
+            flyenv_platform::command::check_active().map_err(|e| Error::new("closing", e))?;
+            encode(result?)
         }
         "stop" => encode(service()?.control(ServiceAction::Stop, None)?),
         "check" => encode(

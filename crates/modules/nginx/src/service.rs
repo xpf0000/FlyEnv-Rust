@@ -91,7 +91,7 @@ impl NginxModule {
         action: ServiceAction,
         executable: Option<&Path>,
     ) -> Result<ServiceStatus> {
-        let _operation = self.service_operation()?;
+        let _operation = Service::operation(&self.service, &self.operations, action, executable)?;
         self.status()?;
         if action == ServiceAction::Stop {
             return self.stop();
@@ -106,14 +106,19 @@ impl NginxModule {
                 s.failed(e.message.clone());
             }
         })?;
-        if action == ServiceAction::Restart {
-            self.stop()?;
+        if matches!(
+            action,
+            ServiceAction::Restart | ServiceAction::RestartSaved { .. }
+        ) {
+            self.stop_if_current(action)?;
         }
         if lock(&self.service)?.has_child() {
             return Err(Error::new("running", "Stop the active version first"));
         }
-        lock(&self.service)?.starting(&bin);
-        if let Err(error) = self.spawn(&bin) {
+        if let Err(error) = self.spawn(&bin, action) {
+            if matches!(error.code, "superseded" | "closing") {
+                return Err(error);
+            }
             self.stop()?;
             let mut s = lock(&self.service)?;
             s.failed(error.message.clone());
@@ -121,7 +126,7 @@ impl NginxModule {
         }
         self.status()
     }
-    fn spawn(&self, bin: &Path) -> Result<()> {
+    fn spawn(&self, bin: &Path, action: ServiceAction) -> Result<()> {
         let pidfile = self.prefix().join("logs/nginx.pid");
         // A live, untracked master can be left briefly after a host crash.
         if pidfile.try_exists()? {
@@ -155,14 +160,19 @@ impl NginxModule {
         opts.create(true).append(true);
         let err = opts.open(&error_log)?;
         let offset = err.metadata()?.len();
-        let child = OwnedProcess::start(
-            bin,
-            &self.arguments(),
-            &self.prefix(),
-            err,
-            StopSignal::Quit,
-        )?;
-        lock(&self.service)?.attach(child);
+        {
+            let mut owner = lock(&self.service)?;
+            owner.require_intent(action)?;
+            owner.starting(bin);
+            let child = OwnedProcess::start(
+                bin,
+                &self.arguments(),
+                &self.prefix(),
+                err,
+                StopSignal::Quit,
+            )?;
+            owner.attach(child);
+        }
         let until = Instant::now() + Duration::from_secs(8);
         loop {
             let state = self.status()?;
@@ -192,19 +202,26 @@ impl NginxModule {
         }
     }
     pub(crate) fn stop(&self) -> Result<ServiceStatus> {
-        lock(&self.service)?.request_stop(|bin| {
-            let out = flyenv_platform::command::command_output(
-                Command::new(bin)
-                    .args(self.arguments())
-                    .args(["-s", "quit"]),
-                std::time::Duration::from_secs(8),
-            )?;
-            if out.status.success() {
-                Ok(())
-            } else {
-                Err(service_error(String::from_utf8_lossy(&out.stderr)))
-            }
-        })?;
+        self.stop_if_current(ServiceAction::Stop)
+    }
+    fn stop_if_current(&self, action: ServiceAction) -> Result<ServiceStatus> {
+        {
+            let mut owner = lock(&self.service)?;
+            owner.check_before_stop(action)?;
+            owner.request_stop(|bin| {
+                let out = flyenv_platform::command::command_output(
+                    Command::new(bin)
+                        .args(self.arguments())
+                        .args(["-s", "quit"]),
+                    std::time::Duration::from_secs(8),
+                )?;
+                if out.status.success() {
+                    Ok(())
+                } else {
+                    Err(service_error(String::from_utf8_lossy(&out.stderr)))
+                }
+            })?;
+        }
         let limit = Instant::now() + Duration::from_secs(8);
         loop {
             let state = self.status()?;

@@ -37,6 +37,8 @@ export class ModuleClient<
   status = () => this.call<Service>("status")
   control = (action: "start" | "stop" | "restart", bin: string) =>
     this.call<Service>(action, { bin })
+  restartSaved = (bin: string, generation: number) =>
+    this.call<Service>("restartSaved", { bin, generation })
   check = (bin: string) => this.call<{ output: string }>("check", { bin })
   catalog = () => this.call<Version[]>("catalog")
   download = (args: Readonly<{ version: string }>) => this.call<Download>("download", args)
