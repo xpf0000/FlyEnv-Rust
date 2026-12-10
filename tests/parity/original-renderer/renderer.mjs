@@ -12,13 +12,15 @@ import { editor } from "monaco-editor/esm/vs/editor/editor.api.js"
 import rows from "./static-rows.json"
 import Logs from "./src/render/components/Nginx/Logs.vue"
 import Config from "./src/render/components/Nginx/Config.vue"
+import RedisConfig from "./src/render/components/Redis/Config.vue"
+import RedisLogs from "./src/render/components/Redis/Logs.vue"
 import Symbols from "./src/render/components/VueSvgIcon/svg.vue"
 import Icon from "./src/render/components/VueSvgIcon/use.vue"
 const mode = new URLSearchParams(location.search).get("mode") || "config"
 const dark = new URLSearchParams(location.search).get("theme") === "dark"
 document.documentElement.className = dark ? "dark" : "light"
 document.documentElement.lang = dark ? "zh" : "en"
-window.Server = { isWindows: false, NginxDir: "/visual-fixture" }
+window.Server = { isWindows: false, NginxDir: "/visual-fixture", RedisDir: "/redis-fixture" }
 window.readModel = () => editor.getModels().map((m) => m.getValue())
 window.inspectPane = () => {
   const panel = document.querySelector(".module-config, .version-manager")
@@ -80,6 +82,8 @@ const root = createApp({
           h("div", { class: "main-block" }, [
             mode === "config"
               ? h(Config)
+              : mode === "redis-config" ? h(RedisConfig)
+              : mode === "redis-log" ? h(RedisLogs)
               : mode === "static"
                 ? h(ElCard, { class: "version-manager" }, () =>
                     h(Table, { typeFlag: "nginx", items: rows }),

@@ -1,7 +1,7 @@
 import editorConfig from "./src/render/store/module/EditorConfig"
 
 const dictionaries = import.meta.glob(
-  "./src/lang/{en,zh}/{base,nginx,apache,common,menu,conf}.json",
+  "./src/lang/{en,zh}/{base,nginx,redis,mysql,apache,common,menu,conf}.json",
   {
     eager: true,
     import: "default",
@@ -18,7 +18,8 @@ export function I18nT(key) {
 // outside the measured states fail closed. File contents come from the isolated host.
 export const AppStore = () => ({
   editorConfig,
-  config: { setup: { theme: document.documentElement.className } },
+  config: { setup: { theme: document.documentElement.className },
+    server: { redis: { current: { version: new URLSearchParams(location.search).get("major") } } } },
 })
 export const BrewStore = () => ({
   module: () => ({ installed: [], isService: false }),
