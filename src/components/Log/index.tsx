@@ -189,6 +189,7 @@ export function LogView(p: {
       </View>
       <If when={tools() && available()}>
         <View class={footer}>
+          <Text class="select-text text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>{path()}</Text>
           <Field
             id="log-search"
             autoFocus

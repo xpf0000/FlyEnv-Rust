@@ -1,0 +1,57 @@
+✓ built the Rust crate flyenv-native (240ms)
+✓ built the development host for macOS (347ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn screenshot drawn in process, which differs from the screen: the window server's picture is blank
+✓ VerifyWorkflowregc_fwa.test.tsx › Nginx common configuration (6.8s)
+✓ 1 test: 1 passed, 0 failed (7.1s)
+Verified the common field and all surrounding file contents on disk.
+✓ built the Rust crate flyenv-native (230ms)
+✓ built the development host for macOS (350ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ VerifyWorkflow1b1ll_p9.test.tsx › restore common view and save the default template (2.8s)
+✓ 1 test: 1 passed, 0 failed (3.2s)
+Starting AppKit workflow in empty data directory <isolated-data-root>
+✓ built the Rust crate flyenv-native (231ms)
+✓ built the development host for macOS (362ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+Entering tab-versions
+Entering tab-service
+Entering tab-config
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+Entering config-check
+warn screenshot drawn in process, which differs from the screen: the window server's picture is blank
+Entering tab-service
+Entering service-start-poc-1.28.0
+Entering tab-accessLog
+warn screenshot drawn in process, which differs from the screen: the window server's picture is blank
+✗ VerifyWorkflowycsfae_u.test.tsx › download, configure, serve HTTP, inspect logs, switch appearance (26.0s)
+    the condition never held in 5000 ms; on screen: ["Claude Code", "Codex", "GitHub Copilot CLI", "Kimi", "OpenCode", "AI", "CLIProxyAPI", "Hermes", "FlyEnv MCP Server", "n8n", "Ollama", "OpenClaw", "Container Runtime", "Podman", "Network Tunnel", "Cloudflare Tunnel", "Cloudflared", "Web Server", "Apache", "Caddy", "FrankenPHP", "Http Serve", "Nginx", "Tomcat", "Language & Runtime", "Bun", "Deno", ".NET", "Erlang", "Flutter", "Go", "Gradle", "Java", "NodeJS", "Perl", "PHP", "PHP-FPM", "Python", "RoadRunner", "Ruby", "Rust", "Swoole CLI", "Zig", "Database Server", "ClickHouse", "MariaDB", "MongoDB", "MySQL", "Neo4j", "PostgreSQL", "Qdrant", "Settings", "Service", "Version", "Configuration", "Error Log", "Log", "1"]
+error 1 test: 0 passed, 1 failed (26.3s)
+Traceback (most recent call last):
+  File "<repository>/scripts/verify-workflow.py", line 109, in <module>
+    run_steps(lines, env, "download, configure, serve HTTP, inspect logs, switch appearance")
+  File "<repository>/scripts/verify-workflow.py", line 34, in run_steps
+    subprocess.run(["nsh", "test", "--target", "macos", Path(entry.name).name],
+  File "/opt/homebrew/Cellar/python@3.12/3.12.12_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['nsh', 'test', '--target', 'macos', 'VerifyWorkflowycsfae_u.test.tsx']' returned non-zero exit status 1.

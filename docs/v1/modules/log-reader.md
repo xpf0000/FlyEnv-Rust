@@ -10,3 +10,5 @@
 - `cargo test --locked -p flyenv-native --lib highlight::tests` 通过 2 项。第一次实机截图中内置 INI 着色覆盖整行；最新实现按原版日志中的数字、引号、段头、键与注释分词。右侧概览按实际文本和编辑器可见范围绘制，可点击定位逻辑行。语义 token 的具体色值来自原生主题。[前置基线](../UI-BASELINE.md)
 - `cargo test --locked -p flyenv-core different_file_or_kind_resets_cursor_and_does_not_modify_either_file`、`cargo test --locked -p flyenv-application --test workflow log_cursor_tracks_rotation_truncation_utf8_and_large_files` 均通过。验证目标与模块固定路径匹配、清空后追加、另一文件不变、无效路径、链接拒绝、轮转、截断、UTF-8 和 100 MiB 稀疏文件。清空成功时以已打开的文件句柄生成提交游标，之后读失败单独反馈。
 - 运行 `nsh check`、TypeScript 检查、`python3 scripts/check-architecture.py` 及 `python3 scripts/check-wire.py --self-test` 通过。Linux/Windows 文件管理器、跨平台字体以及与原版在同一隔离数据根的完整双窗配对尚待验收。AppKit 的自动化步骤实际发出定位请求，本测试没有读取 Finder 当前选中项。
+
+全流程回归最初在错误日志页等待文件路径超时。实际日志存在，新底栏收起次级功能后失去了路径展示。将路径放入阅读工具面板；从生产页打开该面板核对 error.log。随后完整 Nginx 工作流取得 HTTP 200、配置和日志文件、停止、终端命令与重启偏好结果。
