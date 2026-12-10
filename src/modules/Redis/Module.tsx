@@ -1,3 +1,5 @@
+import { RedisFiles } from "./Files"
+import type { Operations } from "./Wire"
 import { redisNavigation } from "./Navigation"
 import "./lang"
 import { lazyService } from "../../core/Module/LazyService"
@@ -34,34 +36,48 @@ export function redisVersionTabs(hasSources: boolean) {
   }
 }
 
-export function createRedisModule(sessions: TerminalSessions): ModuleDefinition {
+export function createRedisModule(sessions: TerminalSessions, mode: "product" | "validation" = "product"): ModuleDefinition {
   return lazyService({
     ...redisNavigation,
     capabilities: ["installations", "packageCatalog", "check", "service", "config", "logs", "terminal"],
-  }, (current) => createRuntime(sessions, current))
+  }, (current) => createRuntime(sessions, current, mode))
 }
 
-function createRuntime(sessions: TerminalSessions, current: () => boolean) {
-  const redis = new ModuleClient("redis")
+function createRuntime(sessions: TerminalSessions, current: () => boolean, mode: "product" | "validation") {
+  const redis = new ModuleClient<Installation, Operations>("redis")
   const selection = new RedisSelection({
     read: () => request<RedisPreferences>("redisPreferences.get"),
     save: (profile) => request<RedisPreferences>("redisPreferences.save", profile),
   }, current)
   const service = new InstalledController<Installation>({
-    scan: (force) => redis.scanReport([], force),
+    scan: (force) => redis.scanReport(selection.directories(), force),
     confirmedSelection: selection.confirmed,
     status: redis.status,
-    control: redis.control,
+    control: async (action, bin) => {
+      if (mode === "product" && action === "start" && bin !== selection.confirmed()) {
+        await selectVersion(bin)
+        if (!current() || selection.confirmed() !== bin) throw new Error(t("notSelected"))
+      }
+      return redis.control(action, bin)
+    },
     restartSaved: redis.restartSaved,
     check: { run: redis.check, checked: (output) => notify("checkOk", output) },
     fail,
   }, current)
-  const document = new DocumentController({
-    read: redis.readConfig,
-    save: service.saveWithRestart(redis.saveConfig),
-    discard: () => confirm(t("reload"), t("discard")),
-    saved: (file) => notify("saved", file.path),
-    fail,
+  const check = {
+    disabled: () => !service.selected() || service.serviceBusy(),
+    run: () => void service.serviceAction("check"),
+  }
+  const save = service.saveWithRestart(redis.saveConfig)
+  const discard = () => confirm(t("reload"), t("discard"))
+  const files = mode === "product" ? new RedisFiles({
+    current: service.current, target: bin => redis.specific("documentTarget", { bin }),
+    read: redis.readConfig, save, discard, tools: target => redis.configToolsFor(target),
+    log: redis.readLog, clear: redis.clearLog, reveal: redis.revealLog, check,
+  }) : undefined
+  const legacy = files ? undefined : new DocumentController({
+    read: redis.readConfig, save, discard,
+    saved: file => notify("saved", file.path), fail,
   })
   const catalogs = new PackageSources(platform.os, false, redis)
   const navigation = redisVersionTabs(catalogs.options.length > 0)
@@ -77,6 +93,11 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     if (completed && current()) navigation.scanned(service.selected())
     return completed
   }
+  async function selectVersion(bin: string): Promise<void> {
+    const verified = (path: string) => service.installations().some(item => item.bin === path)
+    await selection.choose(bin, verified)
+    if (current()) service.selected.set(verified(selection.confirmed()) ? selection.confirmed() : "")
+  }
   const provider = {
     name: "Redis",
     installations: service.installations,
@@ -84,14 +105,20 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     staleInstallations: service.staleInstallations,
     scanError: service.scanError,
     openInstallation: redis.openInstallation,
+    notes: { get: selection.note, save: selection.saveNote },
+    directories: {
+      get: selection.directories,
+      choose: redis.chooseScanDirectory,
+      save: async (dirs: string[]) => {
+        await selection.saveDirectories(dirs)
+        if (current()) await service.refreshAfterChange()
+      },
+    },
     environment: true,
     aliases: true,
     selected: service.selected,
     selectVersion: (bin: string) => {
-      const verified = (path: string) => service.installations().some(item => item.bin === path)
-      void selection.choose(bin, verified).then(() => {
-        if (current()) service.selected.set(verified(selection.confirmed()) ? selection.confirmed() : "")
-      }).catch(error => { if (current()) fail(error) })
+      void selectVersion(bin).catch(error => { if (current()) fail(error) })
     },
     fetching: service.fetching,
     scan,
@@ -117,22 +144,13 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     {
       id: "config",
       title: () => t("config"),
-      page: () => (
-        <Configuration
-          tools={redis.configTools}
-          editorId="redis-config-editor"
-          document={document}
-          check={{
-            disabled: () => !service.selected() || service.serviceBusy(),
-            run: () => void service.serviceAction("check"),
-          }}
-        />
-      ),
+      page: files?.config ?? (() => <Configuration tools={redis.configTools}
+        editorId="redis-config-editor" document={legacy!} check={check} />),
     },
     {
       id: "serverLog",
       title: () => t("redis.serverLog"),
-      page: () => (
+      page: files?.log ?? (() => (
         <LogView
           editorId="redis-server-log"
           label={t("redis.serverLog")}
@@ -141,9 +159,9 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
           clear={() => redis.clearLog("server")}
           fail={fail}
         />
-      ),
+      )),
     },
-    {
+    ...(mode === "validation" ? [{
       id: "terminal",
       title: () => t("terminal"),
       page: () => (
@@ -155,7 +173,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
           />
         </View>
       ),
-    },
+    }] : []),
   ]
   return {
     page: () => (
@@ -169,14 +187,13 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     },
     initialize: async () => (await Promise.all([scan(false), service.refreshStatus()])).every(Boolean),
     monitor: service.serviceInUse,
-    inUse: () => service.serviceInUse() || sessions.owns("redis"),
+    inUse: () => service.serviceInUse() || !!files?.busy() || sessions.owns("redis"),
     tick: () => void service.refreshStatus(),
     refreshInstalled: () => void service.refreshAfterChange(),
     dispose: () => {
       catalogs.dispose()
       service.invalidate()
     },
-    dirty: document.dirty,
-
+    dirty: files?.dirty ?? legacy!.dirty,
   }
 }

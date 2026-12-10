@@ -19,16 +19,21 @@ pub(crate) fn register(
             Arc::clone(&nginx_environment),
         )?))
     })?;
-    if std::env::var_os("FLYENV_ARCH_REDIS").as_deref() == Some(std::ffi::OsStr::new("1")) {
-        let directory = root.to_owned();
-        registry.register(flyenv_redis::MANIFEST, move || {
-            Ok(Arc::new(flyenv_redis::RedisModule::with_discovery(
-                &directory,
-                Arc::clone(&cache),
-                Arc::clone(&environment),
-            )?))
-        })?;
-    }
+    let validation =
+        std::env::var_os("FLYENV_ARCH_REDIS").as_deref() == Some(std::ffi::OsStr::new("1"));
+    let directory = root.to_owned();
+    registry.register(flyenv_redis::MANIFEST, move || {
+        let create = if validation {
+            flyenv_redis::RedisModule::with_discovery
+        } else {
+            flyenv_redis::RedisModule::with_major_discovery
+        };
+        Ok(Arc::new(create(
+            &directory,
+            Arc::clone(&cache),
+            Arc::clone(&environment),
+        )?))
+    })?;
     Ok(registry)
 }
 

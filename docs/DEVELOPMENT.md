@@ -38,6 +38,7 @@
 | 模块注册与依赖边界 | `python3 scripts/check-architecture.py`、`python3 scripts/check-architecture.py --self-test`、`nsh test tests/architecture/Registry.test.tsx --target macos` | 确认 Rust 依赖方向、TS 导入、模块 ID 与 capability 一致。 |
 | Rust 业务或扩展 | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked` | 默认集会跳过依赖真实环境的用例，留意 ignored 数。 |
 | Nginx 服务与下载 | `cargo test -p flyenv-application --locked --test workflow -- --include-ignored --nocapture --test-threads=1` | 完整运行需本机已有可扫描到的 Nginx、版本接口与包源可达。验证临时前缀内的实际监听、HTTP、日志、取消与回收。 |
+| 正式 Redis 配置、日志与数据恢复 | `python3 tests/ui/verify-redis-major.py --redis7 /path/to/v7/bin/redis-server --redis8 /path/to/v8/bin/redis-server --screenshots-dir "$(mktemp -d)"` | macOS arm64、redis-cli、两个实际可执行版本。正常 App.tsx 使用临时数据根、私有 RDB 和回环端口。 |
 | Redis 第二模块与隔离 | `python3 scripts/verify-redis.py --screenshots-dir "$(mktemp -d)"` | macOS 图形会话、PATH 中可用的 redis-server 和 nginx。脚本启用验证注册，以独立数据根和端口测试 RESP、HTTP、配置、日志和终端。 |
 | Shell 与 PTY | `cargo test -p flyenv-terminal --locked -- --include-ignored --nocapture`、`nsh test crates/terminal/tests/terminal.test.tsx --target macos` | 已实测 macOS，Homebrew 用例需 brew；验证退出码、Ctrl+C 与会话恢复。 |
 | NSH 控件、桥或 Editor | `nsh check`、`nsh test tests/Gate0.test.tsx --target macos`、`nsh test tests/ui/EditorCommands.test.tsx --target macos` | 检查实际宿主挂载与原生输入。编辑器支持的快捷键随平台变化。 |

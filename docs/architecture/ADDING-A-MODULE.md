@@ -41,7 +41,7 @@ Rust 能力返回具体类型和 `flyenv_shared::Result`。应用路由负责协
 
 最终在 Rust 的 application composition 注册 manifest 和创建实例的闭包，在 TSX composition 注册定义。变更 workspace 成员、Cargo 依赖及 NSH runner 锁文件时使用实际构建验证。侧栏根据模块注册信息导航；仅作占位的条目保留其迁移状态。[Rust 注册](../../crates/application/src/composition.rs) · [TSX 注册](../../src/app/Composition.ts)
 
-Redis 提供了第二种接入范例。它声明 service、config、logs、terminal，在 `FLYENV_ARCH_REDIS=1` 的应用上下文中注册。测试专用 AppKit 入口组合 Redis 与 Nginx 模块；验证脚本创建临时根，使用两个不同回环端口，并通过 RESP PING、CONFIG GET 和 Nginx HTTP 请求检查真实结果。已有 redis-server 和 nginx 时，可在 macOS 上运行 `python3 scripts/verify-redis.py --screenshots-dir "$(mktemp -d)"`。[Redis provider](../../crates/modules/redis/src/lib.rs) · [Redis 页面](../../src/modules/Redis/Module.tsx) · [AppKit harness](../../tests/architecture/redis/RedisHarness.tsx) · [实测范围](SECOND-MODULE-VALIDATION.md)
+Redis 提供了第二种接入范例。它声明 service、config、logs、terminal，默认注册并按主版本管理数据。显式设置 `FLYENV_ARCH_REDIS=1` 时，同一模块使用旧验证实例。测试专用 AppKit 入口组合 Redis 与 Nginx 模块；验证脚本创建临时根，使用两个不同回环端口，并通过 RESP PING、CONFIG GET 和 Nginx HTTP 请求检查真实结果。已有 redis-server 和 nginx 时，可在 macOS 上运行 `python3 scripts/verify-redis.py --screenshots-dir "$(mktemp -d)"`。[Redis provider](../../crates/modules/redis/src/lib.rs) · [Redis 页面](../../src/modules/Redis/Module.tsx) · [AppKit harness](../../tests/architecture/redis/RedisHarness.tsx) · [实测范围](SECOND-MODULE-VALIDATION.md)
 
 运行 `python3 scripts/check-architecture.py` 及其 `--self-test` 负例、`cargo test --workspace --locked`、`nsh check` 和受影响的桌面、真实服务及 ohmyrust 检查。记下平台与未验条件，连同操作契约、真实输出、失败处理和截图放入对应 Gate。完整命令见[开发手册](../DEVELOPMENT.md#按改动选择验证)。
 

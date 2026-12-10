@@ -492,7 +492,9 @@
       ],
       "implementation": [
         "crates/application/src/visibility.rs",
-        "src/core/ModuleVisibility.ts"
+        "src/core/ModuleVisibility.ts",
+        "src/app/Onboarding/Index.tsx",
+        "src/app/Onboarding/Presets.ts"
       ],
       "acceptance": "docs/v1/modules/module-visibility.md",
       "depends": [
@@ -509,7 +511,85 @@
       "reviews": {
         "pre": "docs/v1/reviews/module-visibility-pre.md"
       },
-      "evidence": []
+      "evidence": [
+        "docs/v1/evidence/macos/module-onboarding.md"
+      ]
+    },
+    {
+      "id": "redis.major-documents",
+      "owner": "RedisModule / RedisFiles",
+      "source": [
+        "src/fork/module/Redis/index.ts",
+        "src/render/components/Redis/Config.vue"
+      ],
+      "implementation": [
+        "crates/modules/redis/src/major.rs",
+        "src/modules/Redis/Files.tsx"
+      ],
+      "acceptance": "docs/v1/modules/redis-major.md",
+      "depends": [
+        "verified selected binary",
+        "file revision"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/redis-major-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/redis-product.md",
+        "docs/v1/evidence/macos/redis-major.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-redis-major.py --redis7 /tmp/flyenv-v1-redis-major-bins/v7/bin/redis-server --redis8 /opt/homebrew/bin/redis-server --screenshots-dir /tmp/flyenv-product-redis-images",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/redis-product.md"
+        }
+      }
+    },
+    {
+      "id": "redis.common-fields",
+      "owner": "Redis / CommonFields",
+      "source": [
+        "src/fork/module/Redis/index.ts",
+        "src/render/components/Redis/Config.vue"
+      ],
+      "implementation": [
+        "src/modules/Redis/CommonDirectives.ts",
+        "src/components/Conf/CommonFields.tsx"
+      ],
+      "acceptance": "docs/v1/modules/redis-major.md",
+      "depends": [
+        "verified selected binary",
+        "file revision"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/redis-common-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/redis-product.md",
+        "docs/v1/evidence/macos/redis-major.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-redis-major.py --redis7 /tmp/flyenv-v1-redis-major-bins/v7/bin/redis-server --redis8 /opt/homebrew/bin/redis-server --screenshots-dir /tmp/flyenv-product-redis-images",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/redis-product.md"
+        }
+      }
     }
   ]
 }

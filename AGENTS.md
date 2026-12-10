@@ -1,6 +1,6 @@
 # FlyEnv-Rust 开发入口
 
-本仓库验证 Native Shell TSX + Rust 能否承载 FlyEnv 的桌面业务。Nginx 有实际的扫描、下载安装、服务控制、配置编辑和日志流程。侧栏还列出其他内置模块及其迁移状态。Redis 的第二模块验证从隔离 harness 进入。已实测的平台是 macOS arm64。首次接手从[开发手册](docs/DEVELOPMENT.md)按任务定位源码和测试；查历史决策、原版行为或运行证据时使用[文档索引](docs/README.md)。
+本仓库验证 Native Shell TSX + Rust 能否承载 FlyEnv 的桌面业务。Nginx 有实际的扫描、下载安装、服务控制、配置编辑和日志流程。侧栏还列出其他内置模块及其迁移状态。Redis 的正常入口按主版本管理受管文件；第二模块验证继续从隔离 harness 进入。已实测的平台是 macOS arm64。首次接手从[开发手册](docs/DEVELOPMENT.md)按任务定位源码和测试；查历史决策、原版行为或运行证据时使用[文档索引](docs/README.md)。
 
 ## 开始改动
 

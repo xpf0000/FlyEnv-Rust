@@ -72,7 +72,14 @@ export class ModuleClient<
       return saved
     },
   }
-  readConfig = () => this.call<ConfigFile>("configRead")
+  configToolsFor(target: string) {
+    return {
+      ...this.configTools,
+      reveal: () => FlyEnv.revealConfig(this.moduleId, target),
+      defaults: () => this.call<string | null>("configDefault", { target }),
+    }
+  }
+  readConfig = (target?: string) => this.call<ConfigFile>("configRead", { target })
   saveConfig = (text: string, revision: string) =>
     this.call<ConfigFile>("configSave", { text, revision })
   readLog = (kind: string, cursor?: LogCursor) =>

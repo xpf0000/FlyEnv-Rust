@@ -54,6 +54,8 @@ export const commonMessages = {
   action: ["Action", "操作"],
   current: ["Current", "当前"],
   settings: ["Settings", "设置"],
+  commonInvalid: ["Enter a value or use Code for complex directives.", "请输入配置值，复杂指令请在源码中编辑。"],
+  commonReadOnly: ["Edit this configuration in Code.", "请在源码中编辑此配置。"],
   refresh: ["Refresh", "刷新"],
   terminal: ["Terminal", "终端"],
   exit: ["Quit FlyEnv", "退出 FlyEnv"],

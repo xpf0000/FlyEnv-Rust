@@ -34,7 +34,7 @@ python3 scripts/archive-macos.py
 
 Homebrew 页中的版本查询仅运行 brew --version。安装和卸载会修改用户的 Homebrew 环境，分别通过 UI 确认后在内嵌 PTY 中运行。终端面板可返回现有会话，结束按钮关闭所属会话。尚未迁移的模块通过导航入口显示迁移状态。
 
-Redis 的第二模块验证使用独立 AppKit 入口和隔离数据根。测试脚本设置 `FLYENV_ARCH_REDIS=1` 注册 Redis，在临时配置和回环端口验证它与 Nginx 同时运行。正式侧栏保留原有迁移状态。范围与运行结果见[第二模块验收](docs/architecture/SECOND-MODULE-VALIDATION.md)。
+正式侧栏中的 Redis 按所选主版本管理配置、服务日志和数据库。Redis 的第二模块验证另有独立 AppKit 入口，设置 `FLYENV_ARCH_REDIS=1` 后使用临时配置和回环端口验证它与 Nginx 同时运行。范围与运行结果见[第二模块验收](docs/architecture/SECOND-MODULE-VALIDATION.md)。
 
 ## 数据与隔离
 

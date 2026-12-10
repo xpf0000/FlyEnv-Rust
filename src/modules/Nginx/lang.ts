@@ -16,8 +16,6 @@ const messages = {
   tip_client_header_buffer_size: ["Client request header buffer size", "客户端请求头buffer大小"],
   tip_client_body_buffer_size: ["Request body buffer size", "请求主体缓冲区"],
   tip_keepalive_timeout: ["Keep-alive timeout in seconds", "保持连接的超时时间（秒）"],
-  commonInvalid: ["Enter a value or use Code for complex directives.", "请输入配置值，复杂指令请在源码中编辑。"],
-  commonReadOnly: ["Edit this configuration in Code.", "请在源码中编辑此配置。"],
   group: ["Start or stop the selected Nginx service", "启停选中的 Nginx 服务"],
 } as const
 

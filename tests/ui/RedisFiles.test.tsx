@@ -1,0 +1,23 @@
+import {expect, open, test} from "nsh/test"
+
+test("Redis common cards keep edits in the selected major when another target responds late", async () => {
+  const app = await open("./RedisFilesProbe.tsx", {width:1200,height:800})
+  await app.press("id:eight")
+  await app.waitFor("id:common-timeout")
+  await app.press("id:release")
+  await app.type("id:common-timeout","1")
+  await app.keyboard.press("mod+a")
+  await app.type("id:common-timeout","41")
+  await app.waitUntil(() => app.enabled("id:config-save"))
+  await app.press("id:seven")
+  await app.waitFor("id:common-timeout")
+  expect(app.enabled("id:config-save")).toBe(false)
+  await app.press("id:eight")
+  await app.waitUntil(() => app.enabled("id:config-save"))
+  await app.press("id:config-save")
+  await app.waitFor("text:major8 saved")
+  await app.press("id:seven")
+  await app.press("id:tab-code")
+  await app.waitFor("id:redis-config-editor")
+  expect(app.texts().some(line=>line.includes("timeout 300"))).toBe(true)
+})

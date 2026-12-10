@@ -125,6 +125,7 @@ export function ChoiceField(p: {
   )
 }
 export function Field(p: {
+  masked?: boolean
   autoFocus?: boolean
   disabled?: boolean
   value: string
@@ -136,6 +137,7 @@ export function Field(p: {
   return (
     <Input
       testID={p.id}
+      masked={p.masked}
       accessibilityLabel={p.placeholder}
       disabled={p.disabled}
       autoFocus={p.autoFocus}
