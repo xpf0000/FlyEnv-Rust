@@ -193,3 +193,124 @@ fn separate_application_contexts_cannot_replace_the_same_project_revision() {
     assert_eq!(call(&other, "projects", json!({})), saved);
     assert_eq!(error(&other, "saveProject", save), "conflict");
 }
+
+#[cfg(unix)]
+#[test]
+fn project_files_require_registered_bindings_and_external_picker_receipts() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let data = root.join("data");
+    let work = root.join("demo");
+    fs::create_dir(&work).unwrap();
+    let main = work.join("settings.ini");
+    let external = root.join("external.ini");
+    let log = work.join("events");
+    fs::write(&main, b"\xef\xbb\xbfport=20\r\n").unwrap();
+    fs::write(&external, "outside").unwrap();
+    fs::write(&log, "hello\n").unwrap();
+    let mut row = project(&work);
+    row["configPath"] = json!([{"name":"","path":"settings.ini"},{"name":"external","path":external,"selectedForProject":work}]);
+    row["logPath"] = json!([{"name":"file","path":"events"}]);
+    let app = AppContext::open(data.clone()).unwrap();
+    fn request(app: &AppContext, op: &str, args: Value) -> Value {
+        serde_json::from_str(&app.request(op, &args.to_string()).unwrap()).unwrap()
+    }
+    let initial = call(&app, "projects", json!({}));
+    let mut list = call(
+        &app,
+        "saveProject",
+        json!({"revision":initial["revision"],"project":row}),
+    );
+    let id = json!({"id":list["items"][0]["id"]});
+    let targets = call(&app, "projectFiles", id.clone());
+    assert_eq!(targets["configs"][0]["name"], "settings.ini");
+    assert_eq!(targets["logs"][0]["name"], "stdout");
+    assert_eq!(targets["logs"][1]["name"], "stderr");
+    let arg = |i: usize| json!({"target":targets["configs"][i]["key"]});
+    let logs = |i: usize| json!({"kind":targets["logs"][i]["key"]});
+    assert_eq!(
+        app.request("node.configRead", &arg(1).to_string())
+            .unwrap_err()
+            .code,
+        "permission"
+    );
+    assert_eq!(request(&app, "node.logs", logs(0))["exists"], false);
+    let chunk = request(&app, "node.logs", logs(2));
+    assert_eq!(chunk["text"], "hello\n");
+    assert_eq!(
+        app.log_file_for_reveal("node", targets["logs"][2]["key"].as_str().unwrap())
+            .unwrap(),
+        log
+    );
+    let doc = request(&app, "node.configRead", arg(0));
+    let other = work.join("replacement");
+    fs::copy(&main, &other).unwrap();
+    fs::rename(other, &main).unwrap();
+    let save = |revision: &Value| json!({"revision":revision,"text":"port=21\n"});
+    assert_eq!(
+        app.request("node.configSave", &save(&doc["revision"]).to_string())
+            .unwrap_err()
+            .code,
+        "conflict"
+    );
+    let fresh = request(&app, "node.configRead", arg(0));
+    request(&app, "node.configSave", save(&fresh["revision"]));
+    assert_eq!(fs::read(&main).unwrap(), b"\xef\xbb\xbfport=21\r\n");
+    row = list["items"][0].clone();
+    let (_, receipt) = app
+        .picked_project_file("node", &work, "configPath", &external)
+        .unwrap();
+    // Merely selecting a path does not grant a forged save or a log operation.
+    let mut unauthorized = row.clone();
+    unauthorized["configPath"][1]["selection"] = json!("foreign");
+    list = call(
+        &app,
+        "saveProject",
+        json!({"revision":list["revision"],"project":unauthorized}),
+    );
+    assert!(app.request("node.configRead", &arg(1).to_string()).is_err());
+    row["configPath"][1]["selection"] = json!(receipt);
+    list = call(
+        &app,
+        "saveProject",
+        json!({"revision":list["revision"],"project":row}),
+    );
+    assert!(list["items"][0]["configPath"][1].get("selection").is_none());
+    assert!(
+        !fs::read_to_string(data.join("node/projects.json"))
+            .unwrap()
+            .contains(&receipt)
+    );
+    assert_eq!(request(&app, "node.configRead", arg(1))["text"], "outside");
+    drop(app);
+    let app = AppContext::open(data).unwrap();
+    assert_eq!(request(&app, "node.configRead", arg(1))["text"], "outside");
+    let mut row = list["items"][0].clone();
+    row["configPath"].as_array_mut().unwrap().reverse();
+    call(
+        &app,
+        "saveProject",
+        json!({"revision":list["revision"],"project":row}),
+    );
+    assert_eq!(
+        app.request("node.configRead", &arg(1).to_string())
+            .unwrap_err()
+            .code,
+        "conflict"
+    );
+    fs::remove_file(&log).unwrap();
+    std::os::unix::fs::symlink(&external, &log).unwrap();
+    assert!(app.request("node.logClear", &logs(2).to_string()).is_err());
+    fs::remove_file(&log).unwrap();
+    fs::write(&log, b"rotated\n").unwrap();
+    let refreshed = request(
+        &app,
+        "node.logs",
+        json!({"kind":targets["logs"][2]["key"],"cursor":chunk["cursor"]}),
+    );
+    assert_eq!(refreshed["reset"], true);
+    assert_eq!(refreshed["text"], "rotated\n");
+    request(&app, "node.logClear", logs(2));
+    assert_eq!(fs::read(log).unwrap(), b"");
+    assert_eq!(fs::read_to_string(external).unwrap(), "outside");
+}
