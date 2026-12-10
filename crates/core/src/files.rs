@@ -21,7 +21,7 @@ pub fn checked_private_file(path: &Path, root: &Path) -> Result<PathBuf> {
     if target != path {
         return Err(Error::new(
             "ownership",
-            "Log path does not identify its assigned file",
+            "Path does not identify its assigned file",
         ));
     }
     #[cfg(unix)]

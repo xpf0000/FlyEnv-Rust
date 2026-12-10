@@ -1,5 +1,6 @@
 //! Opt-in validation slice. All mutable files belong to one private root.
 mod config;
+mod preferences;
 use flyenv_core::{files, service::OwnedService};
 use flyenv_module_api::{
     files::{ConfigFile, LogChunk, LogCursor},
@@ -42,7 +43,7 @@ pub struct RedisModule {
     cache: std::sync::Arc<VersionCache>,
     environment: std::sync::Arc<DiscoveryEnvironment>,
     scans: flyenv_platform::scan::ScanControl,
-    _owner: ManagedDirectory,
+    owner: ManagedDirectory,
     dir: PathBuf,
     bins: Mutex<BTreeSet<PathBuf>>,
     operation: Mutex<()>,
@@ -80,7 +81,7 @@ impl RedisModule {
             cache,
             environment,
             scans: Default::default(),
-            _owner: owner,
+            owner,
             dir,
             bins: Mutex::default(),
             operation: Mutex::default(),
@@ -388,6 +389,11 @@ impl SoftwareModule for RedisModule {
         MANIFEST
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
+        Some(self)
+    }
+    fn preferences(
+        &self,
+    ) -> Option<&dyn flyenv_module_api::preferences::VersionPreferencesProvider> {
         Some(self)
     }
     fn check_provider(&self) -> Option<&dyn CheckProvider> {
