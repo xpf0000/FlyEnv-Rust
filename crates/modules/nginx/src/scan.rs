@@ -131,6 +131,7 @@ fn existing_aliases(roots: &[PathBuf]) -> BTreeMap<PathBuf, Vec<String>> {
 
 impl NginxModule {
     pub(crate) fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
+        let permit = self.scans.start()?;
         let mut bins = BTreeMap::new();
         package_dirs(&mut bins, &self.packages(), "PoC");
         let mut roots = Vec::new();
@@ -179,6 +180,7 @@ impl NginxModule {
             let mut cellar_dirs = std::collections::BTreeSet::new();
             let mut checked = std::collections::BTreeSet::new();
             for dir in brew_dirs {
+                permit.check()?;
                 for name in ["brew", "nanobrew"] {
                     if let Ok(brew) = dir.join(name).canonicalize()
                         && checked.insert(brew.clone())
@@ -213,6 +215,7 @@ impl NginxModule {
             candidates(&mut bins, &dir, "PATH");
         }
         for root in directories {
+            permit.check()?;
             candidates(&mut bins, root, "Custom");
             for dir in dirs(root) {
                 candidates(&mut bins, &dir, "Custom");
@@ -220,7 +223,9 @@ impl NginxModule {
         }
         let mut list = vec![];
         for (bin, source) in bins {
-            let Ok(version) = version(&bin) else {
+            permit.check()?;
+            let Ok(version) = flyenv_platform::scan::cached_version(&bin, "nginx/-v", version)
+            else {
                 continue;
             };
             let dir = bin.parent().unwrap_or_else(|| Path::new(""));
@@ -249,7 +254,9 @@ impl NginxModule {
                 .collect::<Vec<_>>()
         };
         list.sort_by_key(|v| (std::cmp::Reverse(parts(&v.version)), v.source != "PoC"));
-        *lock(&self.versions)? = list.iter().map(|v| (v.bin.clone(), v.clone())).collect();
+        let mut latest = lock(&self.versions)?;
+        permit.check()?;
+        *latest = list.iter().map(|v| (v.bin.clone(), v.clone())).collect();
         Ok(list)
     }
     pub(crate) fn selected(&self, executable: &Path) -> Result<PathBuf> {

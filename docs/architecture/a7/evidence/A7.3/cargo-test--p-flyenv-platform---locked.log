@@ -1,0 +1,16 @@
+   Compiling flyenv-platform v0.1.0 (<repo>/crates/platform)
+    Finished `test` profile [unoptimized] target(s) in 0.99s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/5d455a1a13b67f71/out/flyenv_platform-5d455a1a13b67f71)
+
+running 3 tests
+test scan::tests::permits_limit_work_and_reject_expired_or_superseded_scans ... ok
+test scan::tests::concurrent_cache_hits_are_validated_and_failure_can_retry ... ok
+test process::tests::stops_the_owned_process_and_keeps_an_unrelated_child_alive ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests flyenv_platform
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

@@ -23,6 +23,7 @@ use std::{
 };
 
 pub struct NginxModule {
+    scans: flyenv_platform::scan::ScanControl,
     root: PathBuf,
     instance: Arc<File>,
     versions: Mutex<BTreeMap<PathBuf, flyenv_module_api::service::Installation>>,
@@ -68,6 +69,7 @@ impl NginxModule {
             }
         }
         Ok(Self {
+            scans: Default::default(),
             root,
             instance: owned.lease,
             versions: Mutex::default(),

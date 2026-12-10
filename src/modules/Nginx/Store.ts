@@ -20,18 +20,21 @@ function persistProfile(value: NginxPreferences) {
   writes = write.catch(fail)
   return write
 }
-export async function loadProfile() {
+export async function loadProfile(current = () => true) {
   const revision = profileRevision
   try {
     const p = await request<NginxPreferences>("nginxPreferences.get")
+    if (!current()) return false
     if (revision === profileRevision) {
       profile.set(p)
       selected.set(p.selected)
     }
   } catch (err) {
-    fail(err)
+    if (current()) fail(err)
+    if (current()) await scan()
+    return false
   }
-  await scan()
+  return scan()
 }
 export function selectVersion(bin: string) {
   selected.set(bin)
@@ -43,8 +46,7 @@ export function saveNote(bin: string, value: string) {
 }
 export async function saveDirs(dirs: string[]) {
   await persistProfile({ ...profile(), dirs })
-  if (fetching()) await scan()
-  await scan()
+  await refreshAfterChange()
 }
 export function fail(err: unknown) {
   const keys: Record<string, string> = {
@@ -89,6 +91,8 @@ export const {
   running,
   scan,
   refreshStatus,
+  refreshAfterChange,
+  invalidate: invalidateInstalled,
   serviceAction,
   toggleService,
 } = installed

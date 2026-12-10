@@ -1,5 +1,6 @@
 import { redisNavigation } from "./Navigation"
 import "./lang"
+import { lazyService } from "../../core/Module/LazyService"
 import { signal, View } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -17,6 +18,13 @@ import { Action, confirm, panel } from "../../components/UI/index"
 import { t } from "../../lang/index"
 
 export function createRedisModule(sessions: TerminalSessions): ModuleDefinition {
+  return lazyService({
+    ...redisNavigation,
+    capabilities: ["installations", "check", "service", "config", "logs", "terminal"],
+  }, (current) => createRuntime(sessions, current))
+}
+
+function createRuntime(sessions: TerminalSessions, current: () => boolean) {
   const redis = new ModuleClient("redis")
   const service = new InstalledController<Installation>({
     scan: () => redis.scan([]),
@@ -24,7 +32,7 @@ export function createRedisModule(sessions: TerminalSessions): ModuleDefinition 
     control: redis.control,
     check: { run: redis.check, checked: (output) => notify("checkOk", output) },
     fail,
-  })
+  }, current)
   const document = new DocumentController({
     read: redis.readConfig,
     save: redis.saveConfig,
@@ -99,8 +107,6 @@ export function createRedisModule(sessions: TerminalSessions): ModuleDefinition 
     },
   ]
   return {
-    ...redisNavigation,
-    capabilities: ["installations", "check", "service", "config", "logs", "terminal"],
     page: () => (
       <ModulePage id="redis-tabs" tabs={tabs} selected={tab()} onChange={(id) => tab.set(id)} />
     ),
@@ -109,10 +115,9 @@ export function createRedisModule(sessions: TerminalSessions): ModuleDefinition 
       disabled: () => service.serviceBusy() || !service.selected() || !service.service(),
       toggle: service.toggleService,
     },
-    initialize: () => {
-      void service.scan()
-      void service.refreshStatus()
-    },
+    initialize: async () => (await Promise.all([service.scan(), service.refreshStatus()])).every(Boolean),
+    monitor: () => service.running() || service.serviceBusy(),
+    inUse: () => service.running() || service.serviceBusy() || sessions.known().some((s) => s.target === terminal) || sessions.current()?.target === terminal,
     tick: () => void service.refreshStatus(),
     refreshInstalled: () => void service.scan(),
     dirty: document.dirty,

@@ -1,5 +1,5 @@
-import { cleanup, effect } from "nsh"
-import type { AppModules, ModuleDefinition } from "../core/AppModules"
+import { cleanup, effect, untracked } from "nsh"
+import type { AppModules } from "../core/AppModules"
 import { request } from "../bridge"
 import { applySettings, type Preferences } from "../store/Preferences"
 import { fail } from "../core/Notification"
@@ -13,20 +13,22 @@ export function bootstrap(modules: AppModules, sessions: TerminalSessions) {
       if (alive) applySettings(value)
     })
     .catch(fail)
-  let initialized = new Set<ModuleDefinition>()
   effect(() => {
-    const next = new Set(modules.all())
-    const added = [...next].filter((module) => !initialized.has(module))
-    initialized = next
-    for (const module of added) module.initialize?.()
+    const selected = modules.selected()
+    untracked(() => { void Promise.resolve(selected?.initialize?.()).catch(fail) })
   })
-  const clock = setInterval(() => {
-    for (const module of modules.all()) module.tick?.()
-    sessions.tick()
-  }, 1500)
+  effect(() => {
+    const watched = modules.all().filter((module) => module.monitor?.())
+    const terminal = sessions.needsObservation()
+    if (!watched.length && !terminal) return
+    const clock = setInterval(() => {
+      for (const module of watched) module.tick?.()
+      if (terminal) sessions.tick()
+    }, 1500)
+    return () => clearInterval(clock)
+  })
   cleanup(() => {
     alive = false
-    clearInterval(clock)
     sessions.dispose()
     for (const module of modules.all()) module.dispose?.()
   })

@@ -66,6 +66,15 @@ await app.waitFor("id:redis-tabs")
 await app.press("id:tab-config")
 await app.waitFor("id:redis-config-editor")
 ''', env)
+    assert not (root / "nginx").exists(), "Opening Redis must not construct the Nginx backend"
+    suite("activate Nginx before configuring its owned prefix", '''
+await app.waitFor("id:nav-redis")
+await app.scroll("id:nav-redis", -3200)
+await app.press("id:nav-nginx")
+await app.waitFor("id:nginx-tabs")
+await app.press("id:tab-config")
+await app.waitFor("id:nginx-config-editor")
+''', env)
     config = root / "redis/instance/redis.conf"
     original = config.read_text()
     updated, count = re.subn(r"^timeout 0$", "timeout 23", original, flags=re.MULTILINE)

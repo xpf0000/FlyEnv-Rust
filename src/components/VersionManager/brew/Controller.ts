@@ -30,6 +30,10 @@ export class HomebrewController {
 
   constructor(private readonly deps: Dependencies) {}
 
+  pending() {
+    return this.jobs.size > 0
+  }
+
   activate() {
     this.active = true
   }

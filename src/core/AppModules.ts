@@ -16,7 +16,9 @@ export interface ModuleDefinition {
   capabilities?: readonly Capability[]
   page?: () => JSX.Element
   service?: { running(): boolean; disabled(): boolean; toggle(): void }
-  initialize?(): void
+  initialize?(): void | Promise<boolean>
+  monitor?(): boolean
+  inUse?(): boolean
   refreshInstalled?(): void
   tick?(): void
   dirty?(): boolean
@@ -112,7 +114,7 @@ export class AppModules {
 
   remove(id: string): boolean {
     const item = this.definitions().find((entry) => entry.typeFlag === id)
-    if (!item) return false
+    if (!item || item.inUse?.() || item.dirty?.()) return false
     item.dispose?.()
     this.definitions.update((entries) => entries.filter((entry) => entry !== item))
     if (this.activeId() === id) this.reset(this.initial)

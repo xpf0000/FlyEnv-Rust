@@ -59,7 +59,12 @@ export class TerminalSessions {
     const session = this.known().find((item) => item.target.key === key && item.id === id)
     if (!session || session.completed) return
     session.completed = true
+    this.known.update((sessions) => [...sessions])
     session.target.onExit?.(code)
+  }
+  needsObservation() {
+    return this.known().some((session) => session.target.observeWhileHidden &&
+      !session.completed && this.current()?.target.key !== session.target.key)
   }
   tick() {
     for (const session of this.known()) {

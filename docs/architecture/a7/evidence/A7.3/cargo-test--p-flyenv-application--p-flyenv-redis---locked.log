@@ -1,0 +1,73 @@
+   Compiling flyenv-module-api v0.1.0 (<repo>/crates/module-api)
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+   Compiling flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+   Compiling flyenv-nginx v0.1.0 (<repo>/crates/modules/nginx)
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 2.98s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/a2cd1fdfe051f4c8/out/flyenv_application-a2cd1fdfe051f4c8)
+
+running 3 tests
+test terminal::tests::package_operations_require_a_registered_formula_and_reject_caller_commands ... ok
+test settings::tests::validates_before_replacing_existing_settings ... ok
+test terminal::tests::scoped_packages_resume_legacy_sessions_and_scope_each_module_independently ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/capabilities.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/e1889ab8d39ed6c9/out/capabilities-e1889ab8d39ed6c9)
+
+running 5 tests
+test invalid_capabilities_and_reserved_module_ids_are_rejected ... ok
+test a_factory_must_supply_each_advertised_provider ... ok
+test independent_tool_cannot_shadow_an_existing_standard_route ... ok
+test discovery_requires_no_service_or_config_check ... ok
+test module_owned_readonly_operations_have_closed_input_and_route_names ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/runtime.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/3479d3badc7b3e1d/out/runtime-3479d3badc7b3e1d)
+
+running 2 tests
+test concurrent_clients_share_one_instance_and_shutdown_can_be_retried ... ok
+test module_open_failure_is_local_and_a_failed_factory_can_retry ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/workflow.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/6456ff1b39343ea7/out/workflow-6456ff1b39343ea7)
+
+running 7 tests
+test abrupt_host_exit_releases_own_listener ... ignored, starts a real temporary nginx and kills only the child test host
+test live_install_cancel_retry_serve_uninstall ... ignored, queries live catalog and downloads a real upstream package
+test service_uses_its_own_process_http_logs_and_conflict_errors ... ignored, requires a locally installed nginx
+test existing_unowned_directories_are_preserved ... ok
+test log_cursor_tracks_rotation_truncation_utf8_and_large_files ... ok
+test config_preserves_encoding_permissions_and_detects_external_edits ... ok
+test measures_bounded_read_of_large_log ... ok
+
+test result: ok. 4 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-redis/3967e441ab75abd7/out/flyenv_redis-3967e441ab75abd7)
+
+running 1 test
+test config::tests::restricts_validation_instance_to_loopback_and_owned_files ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/instance.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-redis/3384f348724ddee0/out/instance-3384f348724ddee0)
+
+running 2 tests
+test real_redis_restarts_only_its_own_process_and_refuses_an_occupied_loopback_port ... ignored, requires an installed redis-server executable
+test validation_files_are_scoped_and_failed_saves_retain_the_last_revision ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests flyenv_application
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests flyenv_redis
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

@@ -1,12 +1,14 @@
 import "./lang"
+import { lazyService } from "../../core/Module/LazyService"
 import type { ModuleDefinition } from "../../core/AppModules"
 import { dirty } from "./Files"
 import { notify } from "../../core/Notification"
 import {
   loadProfile,
+  invalidateInstalled,
   refreshStatus,
   running,
-  scan,
+  refreshAfterChange,
   selected,
   service,
   serviceAction,
@@ -23,6 +25,19 @@ import NginxPage from "./Index"
 import { nginxPackageTerminal } from "./Terminal"
 
 export function createNginxModule(sessions: TerminalSessions): ModuleDefinition {
+  return lazyService({
+    typeFlag: "nginx",
+    moduleType: "webServer",
+    label: { en: "Nginx", zh: "Nginx" },
+    icon: "nginx",
+    asideIndex: 4,
+    isService: true,
+    isTray: true,
+    capabilities: ["installations", "check", "service", "versions", "config", "logs", "terminal"],
+  }, (current) => createRuntime(sessions, current))
+}
+
+function createRuntime(sessions: TerminalSessions, current: () => boolean) {
   const packages = new HomebrewController({
     sessions,
     request: (action) => nginxPackageTerminal(action, action !== "version"),
@@ -32,7 +47,7 @@ export function createNginxModule(sessions: TerminalSessions): ModuleDefinition 
         get name() {
           return t("installed")
         },
-        run: scan,
+        run: refreshAfterChange,
       },
       {
         get name() {
@@ -64,32 +79,26 @@ export function createNginxModule(sessions: TerminalSessions): ModuleDefinition 
         },
   )
   return {
-    typeFlag: "nginx",
-    moduleType: "webServer",
-    label: { en: "Nginx", zh: "Nginx" },
-    icon: "nginx",
-    asideIndex: 4,
-    isService: true,
-    isTray: true,
-    capabilities: ["installations", "check", "service", "versions", "config", "logs", "terminal"],
     page: () => <NginxPage versions={versions} />,
     service: {
       running,
       disabled: () => !selected() || serviceBusy() || !service(),
       toggle: toggleService,
     },
-    initialize: () => {
+    initialize: async () => {
       packages.activate()
-      void refreshStatus()
-      void loadProfile()
+      return (await Promise.all([refreshStatus(), loadProfile(current)])).every(Boolean)
     },
+    monitor: () => running() || serviceBusy(),
+    inUse: () => running() || serviceBusy() || versions.static.active() || versions.static.busy() || packages.pending(),
     tick: () => {
       void refreshStatus()
     },
     refreshInstalled: () => {
-      void scan()
+      void refreshAfterChange()
     },
     dispose: () => {
+      invalidateInstalled()
       packages.dispose()
       versions.static.dispose()
     },

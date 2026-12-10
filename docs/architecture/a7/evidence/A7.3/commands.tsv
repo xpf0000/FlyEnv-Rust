@@ -1,0 +1,9 @@
+node tests/architecture/scheduling.mjs	1	0.20	node-tests-architecture-scheduling.mjs.log
+../FlyEnv/node_modules/.bin/tsc --noEmit -p tsconfig.json	0	0.59	FlyEnv-node_modules-.bin-tsc---noEmit--p-tsconfig.json.log
+python3 scripts/check-architecture.py	0	0.20	python3-scripts-check-architecture.py.log
+cargo test -p flyenv-platform --locked	0	1.47	cargo-test--p-flyenv-platform---locked.log
+cargo test -p flyenv-application -p flyenv-redis --locked	0	5.23	cargo-test--p-flyenv-application--p-flyenv-redis---locked.log
+python3 scripts/verify-redis.py --screenshots-dir SCREENSHOTS	1	28.62	python3-scripts-verify-redis.py---screenshots-dir-SCREENSHOTS.log
+nsh test tests/architecture/Registry.test.tsx --target macos	0	2.62	nsh-test-tests-architecture-Registry.test.tsx---target-macos.log
+node --experimental-transform-types tests/architecture/scheduling.mjs	0	0.12	node---experimental-transform-types-tests-architecture-scheduling.mjs.log
+python3 scripts/verify-redis.py --screenshots-dir SCREENSHOTS	0	31.30	python3-scripts-verify-redis.py---screenshots-dir-SCREENSHOTS.log

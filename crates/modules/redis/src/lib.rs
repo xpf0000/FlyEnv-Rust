@@ -37,6 +37,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 };
 
 pub struct RedisModule {
+    scans: flyenv_platform::scan::ScanControl,
     _owner: ManagedDirectory,
     dir: PathBuf,
     bins: Mutex<BTreeSet<PathBuf>>,
@@ -59,6 +60,7 @@ impl RedisModule {
             owner.mark_initialized()?;
         }
         Ok(Self {
+            scans: Default::default(),
             _owner: owner,
             dir,
             bins: Mutex::default(),
@@ -191,6 +193,7 @@ fn ping(address: SocketAddr) -> bool {
 
 impl InstallationProvider for RedisModule {
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
+        let permit = self.scans.start()?;
         let path: Vec<_> = env::var_os("PATH")
             .map(|p| env::split_paths(&p).collect())
             .unwrap_or_default();
@@ -201,6 +204,7 @@ impl InstallationProvider for RedisModule {
             .map(|d| (d, true))
             .chain(directories.iter().map(|d| (d, false)))
         {
+            permit.check()?;
             let candidate = dir.join(if cfg!(windows) {
                 "redis-server.exe"
             } else {
@@ -209,7 +213,8 @@ impl InstallationProvider for RedisModule {
             if let Ok(binary) = candidate.canonicalize()
                 && binary.is_file()
                 && !bins.contains(&binary)
-                && let Ok(version) = Self::version(&binary)
+                && let Ok(version) =
+                    flyenv_platform::scan::cached_version(&binary, "redis/--version", Self::version)
             {
                 items.push(Installation {
                     bin: binary.clone(),
@@ -223,7 +228,9 @@ impl InstallationProvider for RedisModule {
                 bins.insert(binary);
             }
         }
-        *lock(&self.bins)? = bins;
+        let mut latest = lock(&self.bins)?;
+        permit.check()?;
+        *latest = bins;
         Ok(items)
     }
 }
