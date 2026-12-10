@@ -17,12 +17,18 @@ func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
     return value
 }
 func element(_ id: String, in node: AXUIElement) -> AXUIElement? {
-    if attribute(node, "AXIdentifier") as? String == id { return node }
-    if id == "nginx-config-editor",
-       attribute(node, "AXRole") as? String == "AXTextArea",
-       attribute(node, "AXDescription") as? String == "Configuration" { return node }
-    for child in attribute(node, "AXChildren") as? [AXUIElement] ?? [] {
-        if let found = element(id, in: child) { return found }
+    // The application AX tree may include cyclic system menu references.
+    // All controls measured here live in this release's windows.
+    var pending = attribute(node, "AXWindows") as? [AXUIElement] ?? []
+    var visited = Set<AXUIElement>()
+    while let item = pending.popLast() {
+        guard visited.insert(item).inserted else { continue }
+        if attribute(item, "AXIdentifier") as? String == id { return item }
+        if id == "nginx-config-editor",
+           attribute(item, "AXRole") as? String == "AXTextArea",
+           attribute(item, "AXDescription") as? String == "Configuration" { return item }
+        let children = attribute(item, "AXChildren") as? [AXUIElement] ?? []
+        pending.append(contentsOf: children.reversed())
     }
     return nil
 }

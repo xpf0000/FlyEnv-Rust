@@ -1,0 +1,12 @@
+{
+  "cwd": "<repo>",
+  "errors": 0,
+  "exit_code": 0,
+  "files_scanned": 57,
+  "findings": [],
+  "lines_scanned": 7593,
+  "score": 100,
+  "status": "pass",
+  "waived_count": 0,
+  "warnings": 0
+}

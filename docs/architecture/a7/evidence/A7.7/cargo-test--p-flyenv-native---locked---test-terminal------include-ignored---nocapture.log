@@ -1,0 +1,21 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling zip v9.9.0
+   Compiling flyenv-shared v0.1.0 (<repo>/crates/shared)
+   Compiling flyenv-module-api v0.1.0 (<repo>/crates/module-api)
+   Compiling flyenv-terminal v0.1.0 (<repo>/crates/terminal)
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+   Compiling flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+   Compiling flyenv-nginx v0.1.0 (<repo>/crates/modules/nginx)
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+   Compiling flyenv-native v0.1.0 (<repo>/ext/flyenv-native)
+    Finished `test` profile [unoptimized] target(s) in 5.03s
+     Running tests/terminal.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-native/b1a106631301ac09/out/terminal-b1a106631301ac09)
+
+running 3 tests
+test mutation_requires_explicit_confirmation ... ok
+Homebrew 7.0.17
+test installed_homebrew_reports_version_through_pty ... ok
+test real_pty_drives_the_shipped_nsh_emulator_with_scrollback_sgr_and_cursor_moves ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s

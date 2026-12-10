@@ -8,6 +8,7 @@
 
 # Build output, local QA state and release archives
 target/
+node_modules/
 /dist/
 /.ohmyrust/
 *.nshpkg

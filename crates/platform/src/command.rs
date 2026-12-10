@@ -116,12 +116,10 @@ pub fn command_output(command: &mut Command, timeout: Duration) -> io::Result<Ou
                 r#"
 exec 3<&0
 ( IFS= read -r message <&3; kill -KILL -$$ ) &
-watcher=$!
+# Keep the EOF watcher alive until the parent reaps the entire group.
+# Darwin may reject signalling a group containing only its zombie leader.
 "$@" </dev/null 3<&-
-status=$?
-kill "$watcher" 2>/dev/null
-wait "$watcher" 2>/dev/null
-exit "$status"
+exit $?
 "#,
                 "flyenv-probe",
             ])

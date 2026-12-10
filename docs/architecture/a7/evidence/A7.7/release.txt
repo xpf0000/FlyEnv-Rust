@@ -1,0 +1,6 @@
+FlyEnv-Native-PoC-macOS-arm64.zip
+bytes 18246895
+sha256 f4f1720cd81ebe46516e02723ae4a1528fce608343bf67cbe1df4170f10d18dd
+architecture arm64
+CFBundleIdentifier com.flyenv.native.poc
+Fresh extraction with ditto, codesign --verify --deep --strict exit 0; dependency license index present.

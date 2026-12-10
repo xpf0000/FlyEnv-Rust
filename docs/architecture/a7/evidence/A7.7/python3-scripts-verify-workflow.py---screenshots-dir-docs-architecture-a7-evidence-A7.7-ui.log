@@ -1,0 +1,26 @@
+Starting AppKit workflow in empty data directory <tmp>/flyenv-ui-ibnscpl7
+✓ built the Rust crate flyenv-native (282ms)
+✓ built the development host for macOS (383ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+Entering tab-versions
+✗ VerifyWorkflow6pil5w58.test.tsx › download, configure, serve HTTP, inspect logs, switch appearance (1m 34s)
+    `text:Uninstall` showing never happened in 90000 ms; on screen: ["Claude Code", "Codex", "GitHub Copilot CLI", "Kimi", "OpenCode", "AI", "CLIProxyAPI", "Hermes", "FlyEnv MCP Server", "n8n", "Ollama", "OpenClaw", "Container Runtime", "Podman", "Network Tunnel", "Cloudflare Tunnel", "Cloudflared", "Web Server", "Apache", "Caddy", "FrankenPHP", "Http Serve", "Nginx", "Tomcat", "Language & Runtime", "Bun", "Deno", ".NET", "Erlang", "Flutter", "Go", "Gradle", "Java", "NodeJS", "Perl", "PHP", "PHP-FPM", "Python", "RoadRunner", "Ruby", "Rust", "Swoole CLI", "Zig", "Database Server", "ClickHouse", "MariaDB", "MongoDB", "MySQL", "Neo4j", "Settings", "Service", "Version", "Configuration", "Error Log", "Log", "Static", "Homebrew", "Version", "Download URL", "Status", "Action", "1.28.0", "https://github.com/jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-macos-arm64.tar.xz", "Available", "Download", "1.27.4", "https://github.com/jingjingxyk/build-static-nginx/releases/download/v1.2.0/nginx-1.27.4-macos-arm64.tar.xz", "Available", "Download", "1.28.0 · Error ", "0 B downloaded · 0 B/s", "error sending request for url (https://github.com/jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-macos-arm64.tar.xz)", "Retry"]
+error 1 test: 0 passed, 1 failed (1m 35s)
+Traceback (most recent call last):
+  File "<repo>/scripts/verify-workflow.py", line 63, in <module>
+    run_steps(lines, env, "download, configure, serve HTTP, inspect logs, switch appearance")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/scripts/verify-workflow.py", line 32, in run_steps
+    subprocess.run(["nsh", "test", "--target", "macos", Path(entry.name).name],
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                   cwd=root, env=env, check=True)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['nsh', 'test', '--target', 'macos', 'VerifyWorkflow6pil5w58.test.tsx']' returned non-zero exit status 1.

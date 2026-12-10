@@ -1,0 +1,307 @@
+{
+  "cwd": "<repo>",
+  "errors": 0,
+  "exit_code": 0,
+  "files_scanned": 74,
+  "findings": [
+    {
+      "file": ".nsh/rust/ios-app/main.rs",
+      "line": 14,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/ios-app/main.rs",
+      "line": 21,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/ios-app/main.rs",
+      "line": 28,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/ios-app/main.rs",
+      "line": 36,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/macos-app/main.rs",
+      "line": 14,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/macos-app/main.rs",
+      "line": 21,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/macos-app/main.rs",
+      "line": 28,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/macos-app/main.rs",
+      "line": 36,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/test/main.rs",
+      "line": 10,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/test/main.rs",
+      "line": 16,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/windows-host/main.rs",
+      "line": 14,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/windows-host/main.rs",
+      "line": 21,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/windows-host/main.rs",
+      "line": 28,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/windows-host/main.rs",
+      "line": 36,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/ios-host/main.rs",
+      "line": 14,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/ios-host/main.rs",
+      "line": 21,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/ios-host/main.rs",
+      "line": 28,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/ios-host/main.rs",
+      "line": 36,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/web/lib.rs",
+      "line": 10,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/web/lib.rs",
+      "line": 17,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/windows-app/main.rs",
+      "line": 16,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/windows-app/main.rs",
+      "line": 23,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/windows-app/main.rs",
+      "line": 30,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/windows-app/main.rs",
+      "line": 38,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/describe/main.rs",
+      "line": 11,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/describe/main.rs",
+      "line": 17,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/macos-host/main.rs",
+      "line": 14,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/macos-host/main.rs",
+      "line": 21,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/macos-host/main.rs",
+      "line": 28,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/macos-host/main.rs",
+      "line": 36,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/android/lib.rs",
+      "line": 12,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/android/lib.rs",
+      "line": 19,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/android/lib.rs",
+      "line": 26,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/android/lib.rs",
+      "line": 34,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/linux-app/main.rs",
+      "line": 14,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/linux-app/main.rs",
+      "line": 21,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/linux-app/main.rs",
+      "line": 28,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/linux-app/main.rs",
+      "line": 36,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/linux-host/main.rs",
+      "line": 14,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/linux-host/main.rs",
+      "line": 21,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/linux-host/main.rs",
+      "line": 28,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    },
+    {
+      "file": ".nsh/rust/linux-host/main.rs",
+      "line": 36,
+      "message": "#[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "rule": "ALLOW_WITHOUT_REASON",
+      "severity": "warn"
+    }
+  ],
+  "lines_scanned": 8014,
+  "score": 0,
+  "status": "warn",
+  "waived_count": 0,
+  "warnings": 42
+}

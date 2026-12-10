@@ -1,0 +1,82 @@
+cargo fmt --all -- --check	0	0.41	cargo-fmt---all------check.log
+python3 scripts/check-wire.py --self-test	0	0.70	python3-scripts-check-wire.py---self-test.log
+python3 scripts/check-architecture.py	0	0.13	python3-scripts-check-architecture.py.log
+cargo check --workspace --locked	0	0.71	cargo-check---workspace---locked.log
+python3 scripts/check-architecture.py --runtime	0	0.62	python3-scripts-check-architecture.py---runtime.log
+python3 scripts/check-architecture.py --self-test	0	0.05	python3-scripts-check-architecture.py---self-test.log
+node --experimental-transform-types tests/architecture/scheduling.mjs	0	0.15	node---experimental-transform-types-tests-architecture-scheduling.mjs.log
+cargo clippy --workspace --all-targets --locked -- -D warnings	0	0.58	cargo-clippy---workspace---all-targets---locked-----D-warnings.log
+ohmyrust doctor --cwd . --json	0	2.07	ohmyrust-doctor---cwd-.---json.log
+ohmyrust audit --cwd . --json	0	0.06	ohmyrust-audit---cwd-.---json.log
+ohmyrust audit --cwd . --exclude .nsh,target --json	0	0.04	ohmyrust-audit---cwd-.---exclude-.nsh-target---json.log
+ohmyrust deps --cwd . --json	0	0.01	ohmyrust-deps---cwd-.---json.log
+nsh check	0	1.21	nsh-check.log
+cargo test --workspace --locked	0	17.65	cargo-test---workspace---locked.log
+nsh test crates/terminal/tests/terminal.test.tsx --target macos	0	13.57	nsh-test-crates-terminal-tests-terminal.test.tsx---target-macos.log
+nsh test tests/Gate0.test.tsx --target macos	0	4.63	nsh-test-tests-Gate0.test.tsx---target-macos.log
+nsh test tests/architecture/BusinessProviders.test.tsx --target macos	0	5.18	nsh-test-tests-architecture-BusinessProviders.test.tsx---target-macos.log
+cargo test -p flyenv-application --locked --test workflow -- --include-ignored --nocapture --test-threads=1	101	18.80	cargo-test--p-flyenv-application---locked---test-workflow------include-ignored---nocapture---test-th.log
+nsh test tests/architecture/Document.test.tsx --target macos	0	3.22	nsh-test-tests-architecture-Document.test.tsx---target-macos.log
+cargo test -p flyenv-redis --locked --test instance -- --include-ignored --nocapture	101	2.87	cargo-test--p-flyenv-redis---locked---test-instance------include-ignored---nocapture.log
+nsh test tests/architecture/Homebrew.test.tsx --target macos	0	4.93	nsh-test-tests-architecture-Homebrew.test.tsx---target-macos.log
+cargo test -p flyenv-terminal --locked -- --include-ignored --nocapture	0	2.72	cargo-test--p-flyenv-terminal---locked------include-ignored---nocapture.log
+cargo test -p flyenv-native --locked --test terminal -- --include-ignored --nocapture	0	5.55	cargo-test--p-flyenv-native---locked---test-terminal------include-ignored---nocapture.log
+nsh test tests/architecture/Installed.test.tsx --target macos	0	8.47	nsh-test-tests-architecture-Installed.test.tsx---target-macos.log
+env FLYENV_ARCH_REDIS=1 nsh test tests/architecture/Manifest.test.tsx --target macos	0	3.55	env-FLYENV_ARCH_REDIS-1-nsh-test-tests-architecture-Manifest.test.tsx---target-macos.log
+nsh test tests/architecture/Registry.test.tsx --target macos	0	2.83	nsh-test-tests-architecture-Registry.test.tsx---target-macos.log
+nsh test tests/architecture/StaticController.test.tsx --target macos	0	2.66	nsh-test-tests-architecture-StaticController.test.tsx---target-macos.log
+nsh test tests/architecture/Subscription.test.tsx --target macos	0	3.88	nsh-test-tests-architecture-Subscription.test.tsx---target-macos.log
+nsh test tests/core/Localization.test.tsx --target macos	0	3.33	nsh-test-tests-core-Localization.test.tsx---target-macos.log
+nsh test tests/core/Notification.test.tsx --target macos	0	3.56	nsh-test-tests-core-Notification.test.tsx---target-macos.log
+nsh test tests/ui/Appearance.test.tsx --target macos	0	3.96	nsh-test-tests-ui-Appearance.test.tsx---target-macos.log
+nsh test tests/ui/EditorCommands.test.tsx --target macos	0	5.62	nsh-test-tests-ui-EditorCommands.test.tsx---target-macos.log
+nsh test tests/ui/Lifecycle.test.tsx --target macos	0	0.81	nsh-test-tests-ui-Lifecycle.test.tsx---target-macos.log
+nsh test tests/ui/TerminalProviders.test.tsx --target macos	0	3.70	nsh-test-tests-ui-TerminalProviders.test.tsx---target-macos.log
+cargo test -p flyenv-platform --locked completed_probes_preserve_output -- --nocapture	101	1.42	cargo-test--p-flyenv-platform---locked-completed_probes_preserve_output------nocapture.log
+ohmyrust gate --cwd . --strict --json	2	106.55	ohmyrust-gate---cwd-.---strict---json.log
+cargo fmt --all	0	0.25	cargo-fmt---all.log
+cargo test -p flyenv-platform --locked -- --nocapture	0	1.53	cargo-test--p-flyenv-platform---locked------nocapture.log
+cargo test -p flyenv-redis --locked --test instance -- --include-ignored --nocapture	0	2.06	cargo-test--p-flyenv-redis---locked---test-instance------include-ignored---nocapture-run2.log
+cargo test -p flyenv-application --locked --test workflow -- --include-ignored --nocapture --test-threads=1	101	23.87	cargo-test--p-flyenv-application---locked---test-workflow------include-ignored---nocapture---test-th-run2.log
+cargo fmt --all -- --check	0	0.26	cargo-fmt---all------check-run2.log
+cargo check --workspace --locked	0	1.77	cargo-check---workspace---locked-run2.log
+cargo clippy --workspace --all-targets --locked -- -D warnings	0	1.59	cargo-clippy---workspace---all-targets---locked-----D-warnings-run2.log
+python3 scripts/verify-workflow.py --screenshots-dir docs/architecture/a7/evidence/A7.7/ui	1	95.65	python3-scripts-verify-workflow.py---screenshots-dir-docs-architecture-a7-evidence-A7.7-ui.log
+cargo test --workspace --locked	101	32.93	cargo-test---workspace---locked-run2.log
+ohmyrust audit --cwd . --exclude .nsh,target --json	0	0.05	ohmyrust-audit---cwd-.---exclude-.nsh-target---json-run2.log
+nsh package --target macos -o dist/a7	0	216.16	nsh-package---target-macos--o-dist-a7.log
+python3 scripts/check-wire.py --self-test	0	4.87	python3-scripts-check-wire.py---self-test-run2.log
+python3 scripts/archive-macos.py --dist dist/a7	0	3.44	python3-scripts-archive-macos.py---dist-dist-a7.log
+cargo test -p flyenv-application --locked --test workflow -- --include-ignored --nocapture --test-threads=1	0	16.64	cargo-test--p-flyenv-application---locked---test-workflow------include-ignored---nocapture---test-th-run3.log
+ohmyrust gate --cwd . --strict --json	2	8.26	ohmyrust-gate---cwd-.---strict---json-run2.log
+python3 scripts/verify-redis.py --screenshots-dir docs/architecture/a7/evidence/A7.7/redis	0	83.46	python3-scripts-verify-redis.py---screenshots-dir-docs-architecture-a7-evidence-A7.7-redis.log
+cargo fmt --all	0	0.23	cargo-fmt---all-run2.log
+cargo test -p flyenv-terminal --locked tty_resize_environment_unicode_ctrl_c_and_exit_status	0	1.35	cargo-test--p-flyenv-terminal---locked-tty_resize_environment_unicode_ctrl_c_and_exit_status.log
+cargo test --workspace --locked	0	4.12	cargo-test---workspace---locked-run3.log
+python3 scripts/verify-workflow.py --screenshots-dir docs/architecture/a7/evidence/A7.7/ui	0	26.72	python3-scripts-verify-workflow.py---screenshots-dir-docs-architecture-a7-evidence-A7.7-ui-run2.log
+python3 /tmp/flyenv-a7-guided.py shell	0	10.84	python3-tmp-flyenv-a7-guided.py-shell.log
+python3 /tmp/flyenv-a7-guided.py drag	0	11.27	python3-tmp-flyenv-a7-guided.py-drag.log
+python3 /tmp/flyenv-a7-ime.py	1	4.40	python3-tmp-flyenv-a7-ime.py.log
+python3 /tmp/flyenv-a7-terminal-measure.py	0	23.34	python3-tmp-flyenv-a7-terminal-measure.py.log
+python3 /tmp/flyenv-a7-guided.py paste	0	16.06	python3-tmp-flyenv-a7-guided.py-paste.log
+nsh package --target macos -o dist/a7	0	189.51	nsh-package---target-macos--o-dist-a7-run2.log
+python3 scripts/archive-macos.py --dist dist/a7	0	3.30	python3-scripts-archive-macos.py---dist-dist-a7-run2.log
+python3 scripts/measure-architecture.py --before 'dist/architecture/FlyEnv Native PoC.app' --after 'dist/a7/FlyEnv Native PoC.app' --output docs/architecture/a7/evidence/A7.7/performance	1	9.90	python3-scripts-measure-architecture.py---before-dist-architecture-FlyEnv-Native-PoC.app---after-dis.log
+python3 scripts/measure-architecture.py --before 'dist/architecture/FlyEnv Native PoC.app' --after 'dist/a7/FlyEnv Native PoC.app' --output docs/architecture/a7/evidence/A7.7/performance/reverse --reverse	1	9.69	python3-scripts-measure-architecture.py---before-dist-architecture-FlyEnv-Native-PoC.app---after-dis-run2.log
+python3 /tmp/flyenv-a7-service-mem.py	0	27.07	python3-tmp-flyenv-a7-service-mem.py.log
+python3 /tmp/flyenv-a7-ime.py	1	7.24	python3-tmp-flyenv-a7-ime.py-run2.log
+python3 scripts/measure-architecture.py --before 'dist/architecture/FlyEnv Native PoC.app' --after 'dist/a7/FlyEnv Native PoC.app' --output docs/architecture/a7/evidence/A7.7/performance	1	9.10	python3-scripts-measure-architecture.py---before-dist-architecture-FlyEnv-Native-PoC.app---after-dis-run3.log
+python3 scripts/measure-architecture.py --before 'dist/architecture/FlyEnv Native PoC.app' --after 'dist/a7/FlyEnv Native PoC.app' --output docs/architecture/a7/evidence/A7.7/performance/reverse --reverse	1	8.58	python3-scripts-measure-architecture.py---before-dist-architecture-FlyEnv-Native-PoC.app---after-dis-run4.log
+python3 /tmp/flyenv-a7-ime.py	1	6.50	python3-tmp-flyenv-a7-ime.py-run3.log
+python3 scripts/measure-architecture.py --before 'dist/architecture/FlyEnv Native PoC.app' --after 'dist/a7/FlyEnv Native PoC.app' --output docs/architecture/a7/evidence/A7.7/performance	1	8.58	python3-scripts-measure-architecture.py---before-dist-architecture-FlyEnv-Native-PoC.app---after-dis-run5.log
+python3 scripts/measure-architecture.py --before 'dist/architecture/FlyEnv Native PoC.app' --after 'dist/a7/FlyEnv Native PoC.app' --output docs/architecture/a7/evidence/A7.7/performance/reverse --reverse	1	8.44	python3-scripts-measure-architecture.py---before-dist-architecture-FlyEnv-Native-PoC.app---after-dis-run6.log
+python3 scripts/measure-architecture.py --before 'dist/architecture/FlyEnv Native PoC.app' --after 'dist/a7/FlyEnv Native PoC.app' --service-only --output docs/architecture/a7/evidence/A7.7/performance/service-only	0	15.08	python3-scripts-measure-architecture.py---before-dist-architecture-FlyEnv-Native-PoC.app---after-dis-run7.log
+python3 scripts/measure-architecture.py --before 'dist/architecture/FlyEnv Native PoC.app' --after 'dist/a7/FlyEnv Native PoC.app' --service-only --output docs/architecture/a7/evidence/A7.7/performance/reverse-service --reverse	0	15.15	python3-scripts-measure-architecture.py---before-dist-architecture-FlyEnv-Native-PoC.app---after-dis-run8.log
+cargo fmt --all -- --check	0	0.37	cargo-fmt---all------check-run3.log
+cargo clippy --workspace --all-targets --locked -- -D warnings	0	1.12	cargo-clippy---workspace---all-targets---locked-----D-warnings-run3.log
+cargo test --workspace --locked	0	3.44	cargo-test---workspace---locked-run4.log
+ohmyrust audit --cwd . --exclude .nsh,target --json	0	0.04	ohmyrust-audit---cwd-.---exclude-.nsh-target---json-run3.log
+ohmyrust gate --cwd . --strict --json	2	5.85	ohmyrust-gate---cwd-.---strict---json-run3.log
+python3 scripts/check-architecture.py --runtime	0	1.48	python3-scripts-check-architecture.py---runtime-run2.log
+python3 scripts/check-architecture.py --self-test	0	0.05	python3-scripts-check-architecture.py---self-test-run2.log
+nsh check	0	1.14	nsh-check-run2.log

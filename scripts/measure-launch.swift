@@ -14,6 +14,7 @@ print("sample,window_ms")
 for sample in 1...3 {
     let task = Process()
     task.executableURL = executable
+    task.arguments = ["-ApplePersistenceIgnoreState", "YES"]
     task.environment = ProcessInfo.processInfo.environment.merging(["FLYENV_POC_HOME":temporary.path]) { _, b in b }
     task.standardOutput = FileHandle.nullDevice
     task.standardError = FileHandle.nullDevice

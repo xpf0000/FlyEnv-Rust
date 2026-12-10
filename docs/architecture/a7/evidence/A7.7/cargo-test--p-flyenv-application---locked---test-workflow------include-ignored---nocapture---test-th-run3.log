@@ -1,0 +1,55 @@
+    Finished `test` profile [unoptimized] target(s) in 0.11s
+     Running tests/workflow.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/bc917757f9709679/out/workflow-bc917757f9709679)
+
+running 7 tests
+test abrupt_host_exit_releases_own_listener ... ok
+test config_preserves_encoding_permissions_and_detects_external_edits ... ok
+test existing_unowned_directories_are_preserved ... ok
+test live_install_cancel_retry_serve_uninstall ... release: {"installed":false,"url":"https://github.com/jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-macos-arm64.tar.xz","version":"1.28.0"}
+cancel after 16384 actual bytes
+transfer {"bytes":16384,"error":null,"metadataSource":"github-api","percent":0.8974111790791018,"sha256":null,"speed":8192000.0,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":16384,"error":"Download cancelled","metadataSource":"github-api","percent":0.8974111790791018,"sha256":null,"speed":0.0,"state":"cancelled","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":0,"error":null,"metadataSource":null,"percent":null,"sha256":null,"speed":0.0,"state":"downloading","total":null,"version":"1.28.0","warning":null}
+transfer {"bytes":16384,"error":null,"metadataSource":"github-api","percent":0.8974111790791018,"sha256":null,"speed":99635.02348161064,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":32768,"error":null,"metadataSource":"github-api","percent":1.7948223581582037,"sha256":null,"speed":108119.95893606072,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":49152,"error":null,"metadataSource":"github-api","percent":2.6922335372373056,"sha256":null,"speed":108119.95893606072,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":81920,"error":null,"metadataSource":"github-api","percent":4.4870558953955095,"sha256":null,"speed":153100.3009513286,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":180224,"error":null,"metadataSource":"github-api","percent":9.87152296987012,"sha256":null,"speed":119205.29199030327,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":229376,"error":null,"metadataSource":"github-api","percent":12.563756507107426,"sha256":null,"speed":119205.29199030327,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":245760,"error":null,"metadataSource":"github-api","percent":13.461167686186528,"sha256":null,"speed":119205.29199030327,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":262144,"error":null,"metadataSource":"github-api","percent":14.35857886526563,"sha256":null,"speed":695966.0205464937,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":278528,"error":null,"metadataSource":"github-api","percent":15.255990044344731,"sha256":null,"speed":695966.0205464937,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":376832,"error":null,"metadataSource":"github-api","percent":20.640457118819345,"sha256":null,"speed":140466.59282997006,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":589824,"error":null,"metadataSource":"github-api","percent":32.30680244684767,"sha256":null,"speed":140466.59282997006,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":753664,"error":null,"metadataSource":"github-api","percent":41.28091423763869,"sha256":null,"speed":975413.8041783842,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1028288,"error":null,"metadataSource":"github-api","percent":56.32306802446848,"sha256":null,"speed":975413.8041783842,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1339584,"error":null,"metadataSource":"github-api","percent":73.37388042697141,"sha256":null,"speed":975413.8041783842,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1388736,"error":null,"metadataSource":"github-api","percent":76.06611396420872,"sha256":null,"speed":975413.8041783842,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1645760,"error":null,"metadataSource":"github-api","percent":90.14425183601212,"sha256":null,"speed":2162471.4187368033,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1793216,"error":null,"metadataSource":"github-api","percent":98.22095244772404,"sha256":null,"speed":2162471.4187368033,"state":"downloading","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1825696,"error":null,"metadataSource":"github-api","percent":100.0,"sha256":"aa32d069d22999442c9afe68e6a9ec7f3594abde5c52adc273f0e58f6639aad7","speed":2162471.4187368033,"state":"installing","total":1825696,"version":"1.28.0","warning":null}
+transfer {"bytes":1825696,"error":null,"metadataSource":"github-api","percent":100.0,"sha256":"aa32d069d22999442c9afe68e6a9ec7f3594abde5c52adc273f0e58f6639aad7","speed":0.0,"state":"installed","total":1825696,"version":"1.28.0","warning":null}
+Download through install: bytes=1825696 wall_s=5.746829 cpu_user_us=170823 cpu_system_us=56439 cpu_one_core_pct=3.955
+serving {"bin":"<tmp>/.tmp3HVjr2/nginx/packages/nginx-1.28.0/sbin/nginx","error":null,"pid":90081,"state":"running"}
+ok
+test log_cursor_tracks_rotation_truncation_utf8_and_large_files ... 100 MiB sparse-log initial read: 6948 µs
+ok
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=1657 median=1723 p95=1943 max=2318
+ok
+test service_uses_its_own_process_http_logs_and_conflict_errors ... scan: [{"accessLog":"<tmp>/.tmpVNPyYz/nginx/common/logs/access.log","aliases":[],"bin":"<home>/Library/PhpWebStudy/app/nginx-1.28.0/sbin/nginx","configPath":"<tmp>/.tmpVNPyYz/nginx/common/conf/nginx.conf","errorLog":"<tmp>/.tmpVNPyYz/nginx/common/logs/error.log","inPath":false,"installDir":"<home>/Library/PhpWebStudy/app/nginx-1.28.0","source":"FlyEnv","version":"1.28.0"},{"accessLog":"<tmp>/.tmpVNPyYz/nginx/common/logs/access.log","aliases":[],"bin":"/opt/homebrew/Cellar/nginx/1.27.5/bin/nginx","configPath":"<tmp>/.tmpVNPyYz/nginx/common/conf/nginx.conf","errorLog":"<tmp>/.tmpVNPyYz/nginx/common/logs/error.log","inPath":true,"installDir":"/opt/homebrew/Cellar/nginx/1.27.5","source":"Homebrew","version":"1.27.5"},{"accessLog":"<tmp>/.tmpVNPyYz/nginx/common/logs/access.log","aliases":[],"bin":"<home>/Library/PhpWebStudy/app/nginx-1.27.4/sbin/nginx","configPath":"<tmp>/.tmpVNPyYz/nginx/common/conf/nginx.conf","errorLog":"<tmp>/.tmpVNPyYz/nginx/common/logs/error.log","inPath":false,"installDir":"<home>/Library/PhpWebStudy/app/nginx-1.27.4","source":"FlyEnv","version":"1.27.4"}]
+start {"bin":"<home>/Library/PhpWebStudy/app/nginx-1.28.0/sbin/nginx","error":null,"pid":90101,"state":"running"}
+port conflict: portInUse: 2026/12/10 18:56:04 [emerg] 90116#68247294: bind() to 127.0.0.1:53963 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:53963 failed (48: Address already in use)
+2026/12/10 18:56:04 [emerg] 90116#68247294: bind() to 127.0.0.1:53963 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:53963 failed (48: Address already in use)
+2026/12/10 18:56:04 [emerg] 90116#68247294: bind() to 127.0.0.1:53963 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:53963 failed (48: Address already in use)
+2026/12/10 18:56:04 [emerg] 90116#68247294: bind() to 127.0.0.1:53963 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:53963 failed (48: Address already in use)
+2026/12/10 18:56:04 [emerg] 90116#68247294: bind() to 127.0.0.1:53963 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:53963 failed (48: Address already in use)
+2026/12/10 18:56:04 [emerg] 90116#68247294: still could not bind()
+nginx: [emerg] still could not bind()
+ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.46s

@@ -1,0 +1,24 @@
+   Compiling flyenv-shared v0.1.0 (<repo>/crates/shared)
+   Compiling flyenv-terminal v0.1.0 (<repo>/crates/terminal)
+   Compiling flyenv-module-api v0.1.0 (<repo>/crates/module-api)
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+   Compiling flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+    Finished `test` profile [unoptimized] target(s) in 2.41s
+     Running tests/instance.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-redis/90d3305b5c24dd8f/out/instance-90d3305b5c24dd8f)
+
+running 2 tests
+test validation_files_are_scoped_and_failed_saves_retain_the_last_revision ... ok
+
+thread 'real_redis_restarts_only_its_own_process_and_refuses_an_occupied_loopback_port' (68233122) panicked at crates/modules/redis/tests/instance.rs:40:44:
+removal index (is 0) should be < len (is 0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test real_redis_restarts_only_its_own_process_and_refuses_an_occupied_loopback_port ... FAILED
+
+failures:
+
+failures:
+    real_redis_restarts_only_its_own_process_and_refuses_an_occupied_loopback_port
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+error: test failed, to rerun pass `-p flyenv-redis --test instance`

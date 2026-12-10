@@ -1,0 +1,6 @@
+sessions,sample,host_pid,host_rss_kib,child_count,child_pids,child_rss_kib,sum_rss_kib,host_footprint_kib,child_footprint_kib,sum_footprint_kib
+0,1,92727,84656,0,,0,84656,32114,0,32114
+0,2,92727,84656,0,,0,84656,32114,0,32114
+0,3,92727,84688,0,,0,84688,32146,0,32146
+0,4,92727,84640,0,,0,84640,32098,0,32098
+0,5,92727,84704,0,,0,84704,32162,0,32162

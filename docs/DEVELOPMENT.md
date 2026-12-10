@@ -72,4 +72,4 @@ python3 scripts/measure-architecture.py \
 
 ## A7 开发验证
 
-使用 `python3 scripts/check-wire.py --self-test` 比对生产 Serde 样本、模块专属操作和生成的 TypeScript。更新契约使用 --write。用 `python3 scripts/check-architecture.py --runtime` 比对 Rust 实际注册表，--self-test 运行第三模块与反向依赖负例。Node 24 运行 `node --experimental-transform-types tests/architecture/scheduling.mjs`。同名 PTY 的原生测试为 `python3 scripts/verify-redis.py --terminal-target macos --screenshots-dir "$(mktemp -d)"`。CI 运行锁定 Rust、边界及类型检查；本机原生与网络工作流见 A7 验收报告。
+使用 `python3 scripts/check-wire.py --self-test` 比对生产 Serde 样本、模块专属操作和生成的 TypeScript。更新契约使用 --write。用 `python3 scripts/check-architecture.py --runtime` 比对 Rust 实际注册表，--self-test 运行第三模块与反向依赖负例。Node 24 运行 `node --experimental-transform-types tests/architecture/scheduling.mjs`。同名 PTY 的原生测试为 `python3 scripts/verify-redis.py --terminal-target macos --screenshots-dir "$(mktemp -d)"`。CI 运行锁定 Rust、边界及类型检查；本机原生与网络工作流、可选用例和实测限制见 [A7 回归矩阵](architecture/a7/REGRESSION-REPORT.md)。如果 GitHub 发布包的 HTTPS 直连超时，可在测试进程中配置本机已有的 HTTPS_PROXY，保留回环地址的 NO_PROXY 和发布者摘要验证。

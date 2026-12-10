@@ -1,0 +1,2 @@
+Negative fixtures rejected a renamed Cargo edge, a cycle, a private import and an aliased import.
+Discovered third module: accepted tool metadata, rejected branching, private dynamic import, missing and duplicate declarations.

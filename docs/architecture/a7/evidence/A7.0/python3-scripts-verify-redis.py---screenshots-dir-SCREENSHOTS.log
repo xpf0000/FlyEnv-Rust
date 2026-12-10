@@ -1,6 +1,6 @@
 Redis = /opt/homebrew/Cellar/redis/8.6.0/bin/redis-server
 Nginx = /opt/homebrew/Cellar/nginx/1.27.5/bin/nginx
-Isolated root = /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/flyenv-redis-appkit-uf50twk3
+Isolated root = <tmp>/flyenv-redis-appkit-uf50twk3
 ✓ built the Rust crate flyenv-native (12.8s)
 ✓ built the development host for macOS (14.2s)
 warn The @font-face rule is not supported. Skipped.

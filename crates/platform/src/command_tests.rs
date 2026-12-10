@@ -91,3 +91,22 @@ fn abrupt_probe_host_exit_releases_the_private_group() {
         thread::sleep(Duration::from_millis(20));
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn completed_probes_preserve_output_and_exit_status() {
+    use std::{process::Command, time::Duration};
+    for code in [0, 7] {
+        let mut command = Command::new("/bin/sh");
+        command.args([
+            "-c",
+            "printf version; printf detail >&2; exit \"$1\"",
+            "example",
+            &code.to_string(),
+        ]);
+        let result = super::command_output(&mut command, Duration::from_secs(3)).unwrap();
+        assert_eq!(result.status.code(), Some(code), "{result:?}");
+        assert_eq!(result.stdout, b"version");
+        assert_eq!(result.stderr, b"detail");
+    }
+}

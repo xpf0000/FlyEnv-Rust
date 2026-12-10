@@ -1,0 +1,4 @@
+metric	before	after
+launch/window_ms	216.0	217.1
+service/rss_kib	85248.0	84480.0
+service/cpu_pct	0.3	0.0

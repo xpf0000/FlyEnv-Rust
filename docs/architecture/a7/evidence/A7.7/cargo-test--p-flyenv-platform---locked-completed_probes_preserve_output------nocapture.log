@@ -1,0 +1,19 @@
+   Compiling flyenv-platform v0.1.0 (<repo>/crates/platform)
+    Finished `test` profile [unoptimized] target(s) in 1.06s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/598ab783faa0f218/out/flyenv_platform-598ab783faa0f218)
+
+running 1 test
+
+thread 'process::command_tests::completed_probes_preserve_output_and_exit_status' (68237446) panicked at crates/platform/src/command_tests.rs:102:82:
+called `Result::unwrap()` on an `Err` value: Custom { kind: Other, error: "Command cleanup unknown: Operation not permitted (os error 1)" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test process::command_tests::completed_probes_preserve_output_and_exit_status ... FAILED
+
+failures:
+
+failures:
+    process::command_tests::completed_probes_preserve_output_and_exit_status
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p flyenv-platform --lib`

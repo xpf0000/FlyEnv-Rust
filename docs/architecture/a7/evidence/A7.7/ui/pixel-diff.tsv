@@ -1,0 +1,11 @@
+image	width	height	changed_rgb_pixels	percent
+a7-error-log.png	2400	1600	14696	0.3827
+a7-narrow.png	1520	1320	5257	0.2620
+a7-placeholder.png	2400	1600	7349	0.1914
+a7-service.png	2400	1600	7349	0.1914
+a7-versions.png	2400	1600	7349	0.1914
+poc-access-log.png	2400	1600	15772	0.4107
+poc-config.png	2400	1600	15281	0.3979
+poc-homebrew.png	2400	1600	7536	0.1962
+poc-relaunch-zh.png	2400	1600	8889	0.2315
+poc-settings-zh.png	2400	1600	6253	0.1628

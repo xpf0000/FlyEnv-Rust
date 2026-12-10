@@ -278,7 +278,7 @@ fn live_install_cancel_retry_serve_uninstall() {
             println!("cancel after {} actual bytes", p["bytes"]);
             break;
         }
-        assert_eq!(p["state"], "downloading");
+        assert_eq!(p["state"], "downloading", "transfer {p}");
         assert!(Instant::now() < limit);
         thread::sleep(Duration::from_millis(2));
     }

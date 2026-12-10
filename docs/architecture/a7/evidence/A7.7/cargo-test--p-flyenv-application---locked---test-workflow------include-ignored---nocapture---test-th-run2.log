@@ -1,0 +1,47 @@
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+   Compiling flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+   Compiling flyenv-nginx v0.1.0 (<repo>/crates/modules/nginx)
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 2.68s
+     Running tests/workflow.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/bc917757f9709679/out/workflow-bc917757f9709679)
+
+running 7 tests
+test abrupt_host_exit_releases_own_listener ... ok
+test config_preserves_encoding_permissions_and_detects_external_edits ... ok
+test existing_unowned_directories_are_preserved ... ok
+test live_install_cancel_retry_serve_uninstall ... release: {"installed":false,"url":"https://github.com/jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-macos-arm64.tar.xz","version":"1.28.0"}
+
+thread 'live_install_cancel_retry_serve_uninstall' (68239104) panicked at crates/application/tests/workflow.rs:281:9:
+assertion `left == right` failed: transfer {"bytes":0,"error":"error sending request for url (https://github.com/jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-macos-arm64.tar.xz)","metadataSource":"github-api","percent":null,"sha256":null,"speed":0.0,"state":"error","total":null,"version":"1.28.0","warning":null}
+  left: String("error")
+ right: "downloading"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test log_cursor_tracks_rotation_truncation_utf8_and_large_files ... 100 MiB sparse-log initial read: 6387 µs
+ok
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=1641 median=1678 p95=1839 max=1855
+ok
+test service_uses_its_own_process_http_logs_and_conflict_errors ... scan: [{"accessLog":"<tmp>/.tmptA9N8w/nginx/common/logs/access.log","aliases":[],"bin":"<home>/Library/PhpWebStudy/app/nginx-1.28.0/sbin/nginx","configPath":"<tmp>/.tmptA9N8w/nginx/common/conf/nginx.conf","errorLog":"<tmp>/.tmptA9N8w/nginx/common/logs/error.log","inPath":false,"installDir":"<home>/Library/PhpWebStudy/app/nginx-1.28.0","source":"FlyEnv","version":"1.28.0"},{"accessLog":"<tmp>/.tmptA9N8w/nginx/common/logs/access.log","aliases":[],"bin":"/opt/homebrew/Cellar/nginx/1.27.5/bin/nginx","configPath":"<tmp>/.tmptA9N8w/nginx/common/conf/nginx.conf","errorLog":"<tmp>/.tmptA9N8w/nginx/common/logs/error.log","inPath":true,"installDir":"/opt/homebrew/Cellar/nginx/1.27.5","source":"Homebrew","version":"1.27.5"},{"accessLog":"<tmp>/.tmptA9N8w/nginx/common/logs/access.log","aliases":[],"bin":"<home>/Library/PhpWebStudy/app/nginx-1.27.4/sbin/nginx","configPath":"<tmp>/.tmptA9N8w/nginx/common/conf/nginx.conf","errorLog":"<tmp>/.tmptA9N8w/nginx/common/logs/error.log","inPath":false,"installDir":"<home>/Library/PhpWebStudy/app/nginx-1.27.4","source":"FlyEnv","version":"1.27.4"}]
+start {"bin":"<home>/Library/PhpWebStudy/app/nginx-1.28.0/sbin/nginx","error":null,"pid":88476,"state":"running"}
+port conflict: portInUse: 2026/12/10 18:54:35 [emerg] 88491#68239826: bind() to 127.0.0.1:53417 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:53417 failed (48: Address already in use)
+2026/12/10 18:54:35 [emerg] 88491#68239826: bind() to 127.0.0.1:53417 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:53417 failed (48: Address already in use)
+2026/12/10 18:54:35 [emerg] 88491#68239826: bind() to 127.0.0.1:53417 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:53417 failed (48: Address already in use)
+2026/12/10 18:54:35 [emerg] 88491#68239826: bind() to 127.0.0.1:53417 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:53417 failed (48: Address already in use)
+2026/12/10 18:54:35 [emerg] 88491#68239826: bind() to 127.0.0.1:53417 failed (48: Address already in use)
+nginx: [emerg] bind() to 127.0.0.1:53417 failed (48: Address already in use)
+2026/12/10 18:54:35 [emerg] 88491#68239826: still could not bind()
+nginx: [emerg] still could not bind()
+ok
+
+failures:
+
+failures:
+    live_install_cancel_retry_serve_uninstall
+
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.81s
+
+error: test failed, to rerun pass `-p flyenv-application --test workflow`

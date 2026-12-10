@@ -85,11 +85,17 @@ fn tty_resize_environment_unicode_ctrl_c_and_exit_status() {
         "terminal.session_action_mismatch"
     );
     session.manager.resize(session.id, 95, 31).unwrap();
-    session.write("stty -echo; test -t 0 && test -t 1 && printf '\\033[32m中-%s\\033[0m' \"$FLYENV_TEST\"; stty size; pwd -P; printf '\\036BUSY\\037'; sleep 30\r");
+    // Signal the job only after it owns the foreground, then wait for the
+    // shell to regain it before sending the next line (VINTR can flush input).
+    session.write("PS1=$(printf '\\036READY\\037'); stty -echo; test -t 0 && test -t 1 && printf '\\033[32m中-%s\\033[0m' \"$FLYENV_TEST\"; stty size; pwd -P; /bin/sh -c 'printf \"\\036BUSY\\037\"; exec sleep 30'\r");
     let (output, _) = session.read_until(|text, _| text.contains("\u{1e}BUSY\u{1f}"));
     assert!(output.contains("\x1b[32m中-ok\x1b[0m31 95"), "{output:?}");
     assert!(output.contains(dir.to_str().unwrap()));
     session.write("\x03");
+    session.read_until(|text, _| {
+        text.split_once("\u{1e}BUSY\u{1f}")
+            .is_some_and(|(_, rest)| rest.contains("\u{1e}READY\u{1f}"))
+    });
     session.write("printf '\\rprogress'; exit 17\r");
     let (output, state) = session.read_until(|_, batch| batch.finished);
     assert!(output.contains("\rprogress"));

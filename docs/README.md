@@ -4,6 +4,7 @@
 
 | 想查什么 | 文档 |
 |---|---|
+| 继续迁移下一个内置模块 | [A7 架构验收](architecture/a7/FINAL-REPORT.md) · [原版决策与新版实现](architecture/a7/LEGACY-ALIGNMENT.md) · [完整回归](architecture/a7/REGRESSION-REPORT.md) |
 | 当初要验证什么，采用条件是什么 | [任务原文](../task.md) · [最终选型与采用条件](FINAL-REPORT.md) |
 | 原版 FlyEnv 的功能在哪，新项目如何对应 | [原版源码分析](SOURCE-ANALYSIS.md) · [逐项功能映射](FEATURE-MAPPING.md) |
 | TSX、原生扩展、Rust crate 如何分工 | [技术设计](TECHNICAL-DESIGN.md) · [Gate 0 工具链与桥接验证](GATE-0.md) |

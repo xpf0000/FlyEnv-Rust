@@ -1,0 +1,42 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 1.97s
+     Running tests/workflow.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/bc917757f9709679/out/workflow-bc917757f9709679)
+
+running 7 tests
+test abrupt_host_exit_releases_own_listener ...
+thread 'abrupt_host_exit_releases_own_listener' (68231831) panicked at crates/application/tests/workflow.rs:424:9:
+child test host exited early
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test config_preserves_encoding_permissions_and_detects_external_edits ... ok
+test existing_unowned_directories_are_preserved ... ok
+test live_install_cancel_retry_serve_uninstall ... release: {"installed":false,"url":"https://github.com/jingjingxyk/build-static-nginx/releases/download/v1.3.0/nginx-1.28.0-macos-arm64.tar.xz","version":"1.28.0"}
+
+thread 'live_install_cancel_retry_serve_uninstall' (68231892) panicked at crates/application/tests/workflow.rs:281:9:
+assertion `left == right` failed
+  left: String("error")
+ right: "downloading"
+FAILED
+test log_cursor_tracks_rotation_truncation_utf8_and_large_files ... 100 MiB sparse-log initial read: 7171 µs
+ok
+test measures_bounded_read_of_large_log ... 128 MiB actual file, 64 KiB JSON tail, 31 warm samples µs: min=1806 median=2413 p95=4804 max=4912
+ok
+test service_uses_its_own_process_http_logs_and_conflict_errors ... scan: []
+
+thread 'service_uses_its_own_process_http_logs_and_conflict_errors' (68232775) panicked at crates/application/tests/workflow.rs:205:5:
+assertion failed: bin.is_string()
+FAILED
+
+failures:
+
+failures:
+    abrupt_host_exit_releases_own_listener
+    live_install_cancel_retry_serve_uninstall
+    service_uses_its_own_process_http_logs_and_conflict_errors
+
+test result: FAILED. 4 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.42s
+
+error: test failed, to rerun pass `-p flyenv-application --test workflow`
