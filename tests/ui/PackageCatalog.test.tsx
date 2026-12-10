@@ -1,0 +1,64 @@
+import { expect, open, test } from "nsh/test"
+
+test("source contracts coalesce queries and preserve verified snapshots", async () => {
+  const app = await open("./PackageCatalogProbe.tsx", {
+    platform: "macos",
+    width: 980,
+    height: 650,
+  })
+  await app.press("text:Contracts")
+  await app.waitFor("text:Catalog contracts passed")
+})
+
+test("source tab owns catalog, errors, retry and confirmed clipboard commands", async () => {
+  const app = await open("./PackageCatalogProbe.tsx", {
+    platform: "macos",
+    width: 980,
+    height: 650,
+  })
+  await app.waitFor("text:Inactive")
+  await app.waitFor("text:Fixture summary")
+  await app.press("id:copy-catalog-port-redis-7.4")
+  await app.waitUntil(
+    () =>
+      app.clipboard() ===
+      "sudo port clean -v redis\nsudo port uninstall --follow-dependents -v redis",
+  )
+  await app.press("id:tab-brew")
+  await app.waitFor("text:Homebrew was not found.")
+  await app.press("id:catalog-refresh")
+  await app.waitFor("text:team/tap/redis")
+  await app.press("id:copy-catalog-brew-team%2Ftap%2Fredis-7.4")
+  await app.waitUntil(() => app.clipboard() === "brew uninstall team/tap/redis")
+  await app.press("text:Toggle page")
+  await app.press("text:Toggle page")
+  expect(app.accessibility("id:tab-brew")?.selected).toBe(true)
+  await app.waitFor("text:reads 2/1")
+})
+
+test("older providers keep their Static and Homebrew tabs and package controls", async () => {
+  const app = await open("./PackageCatalogProbe.tsx", {
+    platform: "macos",
+    width: 980,
+    height: 650,
+  })
+  await app.press("text:Legacy provider")
+  await app.press("id:tab-static")
+  await app.press("id:tab-brew")
+  await app.press("id:brew-version")
+  await app.waitFor("text:legacy-version")
+  await app.press("id:tab-static")
+  expect(app.accessibility("id:tab-static")?.selected).toBe(true)
+})
+
+test("Windows static provider shows its title above the static content", async () => {
+  const app = await open("./PackageCatalogProbe.tsx", {
+    platform: "macos",
+    width: 980,
+    height: 650,
+  })
+  await app.press("text:Windows provider")
+  await app.waitFor("text:Windows fixture")
+  expect(app.count("id:tab-static")).toBe(0)
+  expect(app.count("id:tab-port")).toBe(0)
+})
