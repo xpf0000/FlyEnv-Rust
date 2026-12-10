@@ -121,6 +121,18 @@ pub trait SoftwareModule: Send + Sync {
     fn check_provider(&self) -> Option<&dyn CheckProvider> {
         None
     }
+    /// Only the native picker adapter calls this after the user selects an existing file.
+    fn picked_project_file(
+        &self,
+        _project: &Path,
+        _kind: &str,
+        _file: &Path,
+    ) -> Result<(PathBuf, String)> {
+        Err(flyenv_shared::Error::new(
+            "unsupported_capability",
+            "project files",
+        ))
+    }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         Vec::new()
     }

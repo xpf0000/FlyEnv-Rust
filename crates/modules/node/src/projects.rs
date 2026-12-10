@@ -1,4 +1,6 @@
 //! Revision-checked project registration. Project files and child processes have separate owners.
+mod documents;
+pub(super) use documents::PickedBinding;
 pub(crate) mod run;
 use super::NodeModule;
 use flyenv_core::files;
@@ -14,6 +16,8 @@ use std::{
 #[derive(Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 struct ProjectFile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    selection: Option<String>,
     name: String,
     path: String,
 }
@@ -84,6 +88,14 @@ struct Save {
 struct Remove {
     revision: String,
     id: String,
+}
+
+fn valid_project_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
 fn project_id() -> Result<String> {
@@ -259,7 +271,8 @@ impl NodeModule {
                 }
                 project.id = project_id()?;
             }
-            let row = serde_json::to_value(project).map_err(|e| Error::new("projects", e))?;
+            let mut row = serde_json::to_value(project).map_err(|e| Error::new("projects", e))?;
+            self.grant_picked_files(&mut row, pos.map(|i| &s.rows[i]))?;
             if let Some(i) = pos {
                 let current = s.rows[i]
                     .as_object_mut()
@@ -277,7 +290,14 @@ impl NodeModule {
                                 if let Some(saved) = old.iter().find(|p| {
                                     p["path"] == file["path"] && p["name"] == file["name"]
                                 }) {
-                                    *file = saved.clone();
+                                    let mut merged = saved.clone();
+                                    if let Some(obj) = merged.as_object_mut() {
+                                        obj.remove("selectedForProject");
+                                        if let Some(grant) = file.get("selectedForProject") {
+                                            obj.insert("selectedForProject".into(), grant.clone());
+                                        }
+                                    }
+                                    *file = merged;
                                 }
                             }
                         }
@@ -292,6 +312,7 @@ impl NodeModule {
     }
     pub(super) fn project_operations(&self) -> Vec<ModuleOperation<'_>> {
         vec![
+            ModuleOperation::new("projectFiles", |p: ProjectId| self.project_files(&p.id)),
             ModuleOperation::new("projectStatuses", |_: NoArgs| self.runs.statuses()),
             ModuleOperation::new("projectStart", |p: ProjectId| {
                 self.control_project(&p.id, true)

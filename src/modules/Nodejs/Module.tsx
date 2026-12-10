@@ -23,7 +23,7 @@ export function createNodeModule(): ModuleDefinition {
       asideIndex: 17,
       isService: true,
       isTray: true,
-      capabilities: ["installations", "projectServices"],
+      capabilities: ["installations", "projectServices", "config", "logs"],
     },
     (current) => {
       const node = new ModuleClient<Installation, Operations>("node")

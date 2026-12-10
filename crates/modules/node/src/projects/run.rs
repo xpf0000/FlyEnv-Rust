@@ -323,13 +323,7 @@ impl NodeModule {
         use std::fs::{self, File};
         let command = self.project_command(project)?;
         // Imported IDs are data; only our path-safe IDs may name private files.
-        if project.id.is_empty()
-            || project.id.len() > 128
-            || !project
-                .id
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
-        {
+        if !super::valid_project_id(&project.id) {
             return Err(Error::new("projects", "Invalid stored project ID"));
         }
         let base = self.owner.create_subdirectory(Path::new("project-logs"))?;

@@ -32,7 +32,7 @@ pub const SCAN_ENVIRONMENT: &[&str] = &[];
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "node",
-    capabilities: &["installations", "projectServices"],
+    capabilities: &["installations", "projectServices", "config", "logs"],
 };
 
 pub struct NodeModule {
@@ -42,6 +42,7 @@ pub struct NodeModule {
     environment: Arc<DiscoveryEnvironment>,
     verified: Mutex<BTreeMap<PathBuf, (String, PathBuf)>>,
     project_lock: Mutex<()>,
+    picked_files: Mutex<std::collections::VecDeque<projects::PickedBinding>>,
     runs: projects::run::ProjectRuns,
     preferences_lock: Mutex<()>,
 }
@@ -82,6 +83,7 @@ impl NodeModule {
             environment,
             verified: Default::default(),
             preferences_lock: Default::default(),
+            picked_files: Default::default(),
             project_lock: Default::default(),
             runs: Default::default(),
         })
@@ -205,6 +207,20 @@ impl VersionPreferencesProvider for NodeModule {
 }
 
 impl SoftwareModule for NodeModule {
+    fn picked_project_file(
+        &self,
+        project: &Path,
+        kind: &str,
+        path: &Path,
+    ) -> Result<(PathBuf, String)> {
+        self.accept_picked_file(project, kind, path)
+    }
+    fn config(&self) -> Option<&dyn flyenv_module_api::module::ConfigProvider> {
+        Some(self)
+    }
+    fn logs(&self) -> Option<&dyn flyenv_module_api::module::LogProvider> {
+        Some(self)
+    }
     fn shutdown(&self) -> Result<()> {
         self.runs.shutdown()
     }

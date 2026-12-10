@@ -7,6 +7,12 @@ use std::{
     time::Duration,
 };
 
+#[derive(JsObject)]
+pub struct PickedProjectFile {
+    pub path: String,
+    pub selection: String,
+}
+
 /// NSH transport and event subscription for the registered application context.
 #[module]
 pub struct FlyEnv;
@@ -80,6 +86,33 @@ impl FlyEnv {
             .await?
             .and_then(|paths| paths.into_iter().next())
             .map(|path| path.to_string_lossy().into_owned()))
+    }
+
+    /// Bind only the actual path returned by the operating system picker.
+    pub async fn choose_project_file(
+        module_id: String,
+        project: String,
+        kind: String,
+    ) -> Result<Option<PickedProjectFile>, String> {
+        let Some(file) = pick_paths(nsh_core::file_dialog::OpenDialog::files())
+            .await?
+            .and_then(|p| p.into_iter().next())
+        else {
+            return Ok(None);
+        };
+        blocking(move || {
+            context()?
+                .picked_project_file(&module_id, project.as_ref(), &kind, &file)
+                .map(|(path, selection)| {
+                    Some(PickedProjectFile {
+                        path: path.to_string_lossy().into_owned(),
+                        selection,
+                    })
+                })
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))?
     }
 
     /// Ask the user to choose an existing directory for this module’s scan preferences.

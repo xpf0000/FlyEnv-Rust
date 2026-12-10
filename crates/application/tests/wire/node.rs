@@ -22,6 +22,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     assert!(!saved["items"][0]["id"].as_str().unwrap().is_empty());
     let remove = json!({"id":saved["items"][0]["id"],"revision":saved["revision"]});
     let id = json!({"id":saved["items"][0]["id"]});
+    let documents = call("projectFiles", id.clone());
     let package = call("package", id.clone());
     #[cfg(unix)]
     let started = call("projectStart", id.clone());
@@ -40,7 +41,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         Default::default(),
     )
     .unwrap();
-    let operations = json!({"projectStart":{"args":id,"result":started},"projectStop":{"args":id,"result":stopped},"projectStatuses":{"args":{},"result":statuses},"package":{"args":id,"result":package},"projects":{"args":{},"result":empty},"saveProject":{"args":save,"result":saved},"removeProject":{"args":remove,"result":removed}});
+    let operations = json!({"projectFiles":{"args":id,"result":documents},"projectStart":{"args":id,"result":started},"projectStop":{"args":id,"result":stopped},"projectStatuses":{"args":{},"result":statuses},"package":{"args":id,"result":package},"projects":{"args":{},"result":empty},"saveProject":{"args":save,"result":saved},"removeProject":{"args":remove,"result":removed}});
     let mut names = module
         .operations()
         .into_iter()

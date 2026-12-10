@@ -3,6 +3,7 @@ export type NoArgs = Record<string, never>
 export interface ProjectFile {
   name: string
   path: string
+  selection?: string
 }
 export type CommandType = "command" | "file"
 export type EnvironmentType = "none" | "specify" | "file"
@@ -62,7 +63,17 @@ export interface ProjectRunState {
   generation: number
   error: string | null
 }
+export interface ProjectDocument {
+  name: string
+  key: string
+  path: string
+}
+export interface ProjectFiles {
+  configs: ProjectDocument[]
+  logs: ProjectDocument[]
+}
 export interface Operations {
+  projectFiles: { args: ProjectId; result: ProjectFiles }
   projectStatuses: { args: NoArgs; result: ProjectRunState[] }
   projectStart: { args: ProjectId; result: ProjectRunState }
   projectStop: { args: ProjectId; result: ProjectRunState }

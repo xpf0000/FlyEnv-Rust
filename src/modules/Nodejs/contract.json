@@ -1,7 +1,7 @@
 {
   "module": "node",
   "NoArgs": {},
-  "ProjectFile": {"name":"string","path":"string"},
+  "ProjectFile": {"name":"string","path":"string","selection?":"string"},
   "CommandType": ["command","file"],
   "EnvironmentType": ["none","specify","file"],
   "NodeProject": {
@@ -18,7 +18,10 @@
   "ProjectPackage": {"path":"string","exists":"boolean","scripts":"PackageEntry[]","dependencies":"PackageEntry[]","devDependencies":"PackageEntry[]"},
   "ProjectPhase": ["stopped","starting","running","stopping","error"],
   "ProjectRunState": {"id":"string","state":"ProjectPhase","pid":"u32?","generation":"uint53","error":"string?"},
+  "ProjectDocument": {"name":"string","key":"string","path":"string"},
+  "ProjectFiles": {"configs":"ProjectDocument[]","logs":"ProjectDocument[]"},
   "operations": {
+    "projectFiles":{"args":"ProjectId","result":"ProjectFiles"},
     "projectStatuses":{"args":"NoArgs","result":"ProjectRunState[]"},
     "projectStart":{"args":"ProjectId","result":"ProjectRunState"},
     "projectStop":{"args":"ProjectId","result":"ProjectRunState"},

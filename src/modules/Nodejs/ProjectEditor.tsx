@@ -3,6 +3,7 @@ import { Dialog } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { Action, ChoiceField, confirm, Field, font, Segments, Toggle } from "../../components/UI/index"
+import { fail } from "../../core/Notification"
 import { t } from "../../lang/index"
 import type { NodeProject, ProjectFile } from "./Wire"
 import type { ProjectStore } from "./ProjectStore"
@@ -27,12 +28,32 @@ function TextEntry(p: {
 function FileEntries(p: {
   label: string
   id: string
+  root: string
+  kind: "configPath" | "logPath"
   files: ProjectFile[]
   set: (items: ProjectFile[]) => void
   disabled: boolean
 }) {
   const replace = (index: number, patch: Partial<ProjectFile>) =>
     p.set(p.files.map((file, i) => (i === index ? { ...file, ...patch } : file)))
+  let active = true
+  const choosing = signal(false)
+  cleanup(() => { active = false })
+  const pick = async (index: number) => {
+    const before = p.files[index], project = p.root
+    if (!project || !before || choosing() || p.disabled) return
+    choosing.set(true)
+    try {
+      const file = await FlyEnv.chooseProjectFile("node", project, p.kind)
+      if (active && file && !p.disabled && p.root === project && p.files[index] === before) {
+        replace(index, { ...file, name: before.name || file.path.split(/[\\/]/).pop() || "" })
+      }
+    } catch (error) {
+      if (active) fail(error)
+    } finally {
+      if (active) choosing.set(false)
+    }
+  }
   return (
     <View class="gap-2">
       <Text class={font}>{p.label}</Text>
@@ -51,8 +72,10 @@ function FileEntries(p: {
               placeholder={translated("filePath")}
               value={file().path}
               disabled={p.disabled}
-              onChange={(path) => replace(index(), { path })}
+              onChange={(path) => replace(index(), { path, selection: undefined })}
             />
+            <Action id={p.id + "-choose-" + index()} label={translated("chooseFile")}
+              disabled={p.disabled || choosing() || !p.root} onPress={() => void pick(index())} />
             <Action
               label={t("remove")}
               disabled={p.disabled}
@@ -262,6 +285,7 @@ export function ProjectEditor(p: {
                 </View>
                 <FileEntries
                   id="project-config"
+                  root={draft().path} kind="configPath"
                   label={translated("config")}
                   files={draft().configPath}
                   set={(configPath) => update({ configPath })}
@@ -269,6 +293,7 @@ export function ProjectEditor(p: {
                 />
                 <FileEntries
                   id="project-log"
+                  root={draft().path} kind="logPath"
                   label={translated("log")}
                   files={draft().logPath}
                   set={(logPath) => update({ logPath })}

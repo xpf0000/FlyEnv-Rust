@@ -200,6 +200,20 @@ impl AppContext {
         })
     }
 
+    pub fn picked_project_file(
+        &self,
+        module: &str,
+        project: &std::path::Path,
+        kind: &str,
+        file: &std::path::Path,
+    ) -> Result<(PathBuf, String)> {
+        self.admission.request(false, || {
+            self.modules
+                .get(module)?
+                .picked_project_file(project, kind, file)
+        })
+    }
+
     pub fn selected_scan_directory(
         &self,
         module_id: &str,

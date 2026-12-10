@@ -11,6 +11,7 @@ registerMessages("nodeProjects", {
   remove: ["Remove project", "移除项目"],
   search: ["Search projects", "搜索项目"],
   directory: ["Project directory", "项目目录"],
+  chooseFile: ["Choose file", "选择文件"],
   choose: ["Choose directory", "选择目录"],
   comment: ["Comment", "备注"],
   bind: ["Node version", "Node 版本"],

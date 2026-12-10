@@ -249,7 +249,7 @@ pub fn save_config(path: &Path, root: &Path, text: &str, revision: &str) -> Resu
     })
 }
 
-fn file_id(meta: &std::fs::Metadata) -> Result<String> {
+pub fn file_id(meta: &std::fs::Metadata) -> Result<String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
