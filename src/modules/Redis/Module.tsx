@@ -53,7 +53,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     ...shellTerminal("shell", {
       module: "redis",
       onExit: () => {
-        void service.scan()
+        void service.refreshAfterChange()
       },
     }),
     title: () => "Redis · " + t("terminal"),
@@ -119,7 +119,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     monitor: () => service.running() || service.serviceBusy(),
     inUse: () => service.running() || service.serviceBusy() || sessions.owns("redis"),
     tick: () => void service.refreshStatus(),
-    refreshInstalled: () => void service.scan(),
+    refreshInstalled: () => void service.refreshAfterChange(),
     dirty: document.dirty,
 
   }

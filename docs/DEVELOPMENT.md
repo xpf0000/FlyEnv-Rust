@@ -73,3 +73,16 @@ python3 scripts/measure-architecture.py \
 ## A7 开发验证
 
 使用 `python3 scripts/check-wire.py --self-test` 比对生产 Serde 样本、模块专属操作和生成的 TypeScript。更新契约使用 --write。用 `python3 scripts/check-architecture.py --runtime` 比对 Rust 实际注册表，--self-test 运行第三模块与反向依赖负例。Node 24 运行 `node --experimental-transform-types tests/architecture/scheduling.mjs`。同名 PTY 的原生测试为 `python3 scripts/verify-redis.py --terminal-target macos --screenshots-dir "$(mktemp -d)"`。CI 运行锁定 Rust、边界及类型检查；本机原生与网络工作流、可选用例和实测限制见 [A7 回归矩阵](architecture/a7/REGRESSION-REPORT.md)。如果 GitHub 发布包的 HTTPS 直连超时，可在测试进程中配置本机已有的 HTTPS_PROXY，保留回环地址的 NO_PROXY 和发布者摘要验证。
+
+## A8 版本查询和缓存排查
+
+| 现象 | 核查入口 |
+|---|---|
+| 页面列表缺少安装项 | 在模块手动刷新，检查自定义目录、PATH 顺序、文件的真实路径与执行权限，以及对应模块的解析格式。读 application.installed 返回的 state 和 error，ready 空表、stale 历史行与 failed 有不同处理。 |
+| 更换二进制后仍显示旧版本 | 比较实际命令文件的规范路径、指纹及模块解析规则。复核查询使用 refresh，并检查嵌套 bin、别名和链接目标。 |
+| 同一软件重启后反复执行探测 | 使用同一绝对 FLYENV_POC_HOME 正常退出后再启动。在隔离数据根设置 FLYENV_VERSION_CACHE_METRICS=1，核对命中、执行与保存诊断。检查本根受管缓存目录的实例锁与写权限。schema 不匹配、文件损坏或无有效值会重新探测；保持其他模块配置和数据目录完整。 |
+| 刷新变慢或包操作后列表过期 | 对照候选发现的包管理器命令、软件版本命令与获取许可的等待。核对安装发布点、卸载和 Shell 完成后对应的 revision 或显式失效；分别读取包操作与列表刷新的结果。 |
+
+本地聚焦验证使用 `cargo test --locked -p flyenv-application --test installed_lists --test restart_probes --test installed_budget`。默认 workspace 测试和现有 macOS CI 已包括这些用例。restart_probes 在独立进程使用计数程序，installed_budget 检查真实子进程回收。另有一次真实软件比较，可在 Unix 且 PATH 已有 Nginx 与 redis-server 时运行 `python3 scripts/measure-version-discovery.py --revision HEAD --output /tmp/flyenv-a8.jsonl`。该脚本从指定 Git 提交构建，核对外部命令记录；工作树中的未提交改动不在测量中。产品实机数据与范围见 [A8 性能报告](architecture/a8/PERFORMANCE-REPORT.md) 和 [查询契约](architecture/a8/VERSION-DISCOVERY-CONTRACT.md)。
+
+复验双模块原生注册使用 `FLYENV_ARCH_REDIS=1 nsh test tests/architecture/Manifest.test.tsx --target macos`。用相同版本和扫描范围单独比较持久化命中的耗时，可对测量命令增加 `--verify-revision HEAD --cache-control-output /tmp/flyenv-cache-control.jsonl`。

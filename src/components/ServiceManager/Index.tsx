@@ -193,6 +193,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                     </If>
                     <TableCell class="w-[100px] items-center">
                       <IconButton
+                        id={"details-" + testSuffix()}
                         name="more1"
                         label={t("details")}
                         onPress={() => openDetail(item())}

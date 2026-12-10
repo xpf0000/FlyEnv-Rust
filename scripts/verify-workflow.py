@@ -67,11 +67,25 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-") as directory:
         saved = json.loads((home / "settings.json").read_text())
         assert saved == {"locale": "zh-CN", "theme": "dark", "accent": "#07855c"}, saved
         print("Verified HTTP 200 and body, saved configuration, access log and preference JSON.", flush=True)
-        run_steps('await app.waitFor("text:版本管理")\nawait app.press("id:nav-settings")\n'
-                  'await app.waitFor("text:暗色")\nawait app.waitFor("text:简体中文")\n'
-                  'await app.screenshot("docs/screenshots/poc-relaunch-zh.png")',
-                  env, "relaunch the application with saved preferences")
-        print("Relaunched app in the same directory and verified Chinese and dark mode.", flush=True)
+        selected = json.loads((home / "nginx-preferences.json").read_text())["selected"]
+        assert Path(selected).is_file() and Path(selected).is_relative_to(home.resolve())
+        run_steps('''await app.waitFor("id:details-poc-1.28.0")
+await app.press("id:details-poc-1.28.0")
+await app.waitFor("text:PoC")
+await app.type("label:备注", "A8 installed remark")
+await app.press("text:保存")
+await app.waitFor("text:A8 installed remark")
+await app.press("id:service-refresh")
+await app.waitFor("id:select-poc-1.28.0")
+await app.press("id:nav-settings")
+await app.waitFor("text:暗色")
+await app.waitFor("text:简体中文")
+await app.screenshot("docs/screenshots/poc-relaunch-zh.png")''',
+                  env, "relaunch, inspect source, save remark and refresh")
+        profile = json.loads((home / "nginx-preferences.json").read_text())
+        assert profile["selected"] == selected
+        assert profile["notes"][selected] == "A8 installed remark"
+        print("Verified persisted selection and remark, package source, Chinese and dark mode.", flush=True)
     finally:
         done.set()
         client.join()

@@ -1,0 +1,7 @@
+tar: Failed to set default locale
+   Compiling flyenv-platform v0.1.0 (<tmp>/flyenv-version-benchmark-75ni85g5/revision-0/src/crates/platform)
+   Compiling flyenv-core v0.1.0 (<tmp>/flyenv-version-benchmark-75ni85g5/revision-0/src/crates/core)
+   Compiling flyenv-redis v0.1.0 (<tmp>/flyenv-version-benchmark-75ni85g5/revision-0/src/crates/modules/redis)
+   Compiling flyenv-nginx v0.1.0 (<tmp>/flyenv-version-benchmark-75ni85g5/revision-0/src/crates/modules/nginx)
+   Compiling flyenv-application v0.1.0 (<tmp>/flyenv-version-benchmark-75ni85g5/revision-0/src/crates/application)
+    Finished `dev` profile [unoptimized] target(s) in 3.10s

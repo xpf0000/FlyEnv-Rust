@@ -1,0 +1,21 @@
+tar: Failed to set default locale
+   Compiling flyenv-shared v0.1.0 (<tmp>/flyenv-version-benchmark-m93pzry_/revision-0/src/crates/shared)
+   Compiling flyenv-terminal v0.1.0 (<tmp>/flyenv-version-benchmark-m93pzry_/revision-0/src/crates/terminal)
+   Compiling flyenv-platform v0.1.0 (<tmp>/flyenv-version-benchmark-m93pzry_/revision-0/src/crates/platform)
+   Compiling flyenv-module-api v0.1.0 (<tmp>/flyenv-version-benchmark-m93pzry_/revision-0/src/crates/module-api)
+   Compiling flyenv-core v0.1.0 (<tmp>/flyenv-version-benchmark-m93pzry_/revision-0/src/crates/core)
+   Compiling flyenv-nginx v0.1.0 (<tmp>/flyenv-version-benchmark-m93pzry_/revision-0/src/crates/modules/nginx)
+   Compiling flyenv-redis v0.1.0 (<tmp>/flyenv-version-benchmark-m93pzry_/revision-0/src/crates/modules/redis)
+   Compiling flyenv-application v0.1.0 (<tmp>/flyenv-version-benchmark-m93pzry_/revision-0/src/crates/application)
+    Finished `dev` profile [unoptimized] target(s) in 2.48s
+Traceback (most recent call last):
+  File "<repo>/scripts/measure-version-discovery.py", line 302, in <module>
+    main()
+    ~~~~^^
+  File "<repo>/scripts/measure-version-discovery.py", line 295, in main
+    cache_control(verify, dict(exes)[verify], lab / "paired", args.rounds, out)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/scripts/measure-version-discovery.py", line 249, in cache_control
+    assert [c for c in empty["commands"] if c not in probes] == primed["commands"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

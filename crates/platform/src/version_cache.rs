@@ -589,19 +589,91 @@ mod tests {
 
     #[test]
     fn flush_drains_revisions_accepted_during_write() {
-        let shared = Shared::default();
-        shared.state.lock().unwrap().revision = 1;
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("candidate");
+        fs::write(&path, "1.0").unwrap();
+        let cached = VersionCache::new(root.path().to_owned());
+        let shared = Arc::new(Shared::default());
+        // Drive the production snapshot loop explicitly, so a second probe can
+        // publish between taking its snapshot and finishing the first write.
+        assert!(
+            cached
+                .runtime
+                .set(Runtime {
+                    shared: Arc::clone(&shared),
+                    writer: None
+                })
+                .is_ok()
+        );
+        let accept = |rule| {
+            cached
+                .version(&path, rule, || Ok(()), valid, |p| fs::read_to_string(p))
+                .unwrap()
+        };
+        accept("rule-v1");
+        let dir = ManagedDirectory::open(root.path(), "version-cache").unwrap();
+        dir.mark_initialized().unwrap();
+        let destination = dir.path.join("probes.json");
         let mut writes = 0;
-        drain(&shared, |_| {
-            writes += 1;
-            if writes == 1 {
-                shared.state.lock().unwrap().revision += 1;
+        drain(&shared, |snapshot| {
+            if writes == 0 {
+                thread::scope(|s| s.spawn(|| accept("rule-v2")).join().unwrap());
             }
+            fs::write(&destination, serde_json::to_vec(snapshot)?)?;
+            writes += 1;
             Ok(())
         })
         .unwrap();
         assert_eq!(writes, 2);
+        let entries = load(&destination).unwrap();
+        assert_eq!(
+            entries
+                .iter()
+                .map(|entry| entry.key.rule.as_str())
+                .collect::<Vec<_>>(),
+            ["rule-v1", "rule-v2"]
+        );
         assert_eq!(shared.state.lock().unwrap().saved, 2);
+        drop(dir);
+        for rule in ["first", "second"] {
+            let status = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "version_cache::tests::cache_process"])
+                .env("FLYENV_TEST_CACHE_ROOT", root.path())
+                .env("FLYENV_TEST_CACHE_RULE", rule)
+                .stdout(Stdio::null())
+                .status()
+                .unwrap();
+            assert!(status.success());
+        }
+        assert!(
+            !root.path().join("count").exists(),
+            "restarted reader probed"
+        );
+    }
+
+    #[test]
+    fn writer_persists_a_burst_while_the_app_is_still_running() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("candidate");
+        fs::write(&path, "1.0").unwrap();
+        let cache = VersionCache::new(root.path().to_owned());
+        for rule in ["first", "second"] {
+            cache
+                .version(&path, rule, || Ok(()), valid, |p| fs::read_to_string(p))
+                .unwrap();
+        }
+        let output = root.path().join("version-cache/probes.json");
+        let until = std::time::Instant::now() + Duration::from_secs(8);
+        loop {
+            if load(&output).unwrap().len() == 2 {
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < until,
+                "background save did not complete"
+            );
+            thread::sleep(Duration::from_millis(40));
+        }
     }
 
     #[test]

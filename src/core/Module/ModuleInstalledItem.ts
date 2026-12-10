@@ -42,9 +42,13 @@ export class InstallationsController<Item extends { bin: string }> {
     if (!this.scanQueue) return this.scan()
     if (this.freshQueue) return this.freshQueue
     const generation = this.generation
-    this.freshQueue = this.scanQueue.then(() => this.isCurrent(generation) && this.scan()).finally(() => {
-      if (this.isCurrent(generation)) this.freshQueue = undefined
-    })
+    const rescan = () => {
+      if (!this.isCurrent(generation)) return false
+      // A change after this scan starts must be able to queue its own follow-up.
+      this.freshQueue = undefined
+      return this.scan()
+    }
+    this.freshQueue = this.scanQueue.then(rescan, rescan)
     return this.freshQueue
   }
 

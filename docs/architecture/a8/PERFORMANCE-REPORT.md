@@ -1,5 +1,53 @@
 # 版本扫描与重启性能
 
+## A8.5 最终同机对照
+
+使用相同的两个 Homebrew 安装项，将最终扫描实现 `7a4ec0e` 与 A7 `b1120ad` 交替各测五轮。每轮同根冷启动和重启各用独立 OS 进程。下表是毫秒中位数，冷指新的应用数据根。[20 个进程的原始结果](evidence/A8.5/performance.jsonl)
+
+| 产品路由指标 | A7 首次 | A7 重启 | 最终 A8 首次 | 最终 A8 重启 |
+|---|---:|---:|---:|---:|
+| 启动进程到收到第一份 Nginx 安装列表 | 112.4 | 104.4 | 119.3 | 102.5 |
+| 首次 Nginx 扫描 | 103.3 | 95.5 | 105.4 | 92.6 |
+| 首次 Redis 扫描 | 21.9 | 21.0 | 118.4 | 96.0 |
+| 启动进程到依次收到两份列表 | 137.3 | 125.7 | 241.3 | 191.0 |
+| 再次强制刷新 Nginx | 79.8 | 78.9 | 99.2 | 87.3 |
+| 再次强制刷新 Redis | 0.9 | 0.8 | 92.1 | 95.5 |
+| 正常关闭应用上下文 | 0.13 | 0.10 | 6.59 | 0.22 |
+
+每轮 A7 首次与重启各执行两条实际版本命令。A8 首次执行两条，同根重启全部跳过，初次与重启的命中率分别为 50% 与 100%（含同一进程内的两次重复扫描）。最终实现从同一次 Homebrew `shellenv bash` 输出读取 prefix 和 cellar，四次扫描合计 4 条来源查询；A8.3 为 8 条，A7 为 2 条。首次落盘每轮一次，用时 4459、7731、5534、6188、7812 μs；重启零落盘。每个构建的首个样本明显偏高，首份列表 A7 为 434.7 ms，A8 为 411.4 ms。该机同时承担其他工程验证，跨时段差异应结合各轮交替测得的 A7 阅读。
+
+A8 的 Nginx 重启列表在该组中位数快 1.9 ms，首次慢 6.9 ms。Redis 在 A7 仅检查 PATH 和自定义目录，A8 也检查 Brew、系统和受管目录，完整强制扫描的成本仍较高。两模块顺序扫描的重启中位数仍比 A7 慢 65.3 ms。版本命令跳过次数、来源发现成本、用户可见时延应分别解读。最终实现也通过同样的 25 个独立进程失效/恢复断言，包括同大小同 mtime 的 inode 替换、跨模块解析规则、异常退出和读写失败。[最终失效与恢复原始结果](evidence/A8.5/invalidations.jsonl)
+
+## 同一 A8 实现中持久化缓存的独立贡献
+
+使用相同的 `7a4ec0e` 测量程序、同一组真实 Homebrew 软件和同一已初始化的临时数据根，先预热一次。十轮内交替先后顺序，每次启动新的子进程，唯一主动改变的输入是启动前恢复同一份有效 probes.json 或移除临时根里的该文件。两组的候选、返回行和四次来源查询逐一相同，保留操作系统页缓存。20 个实测 PID 独立于前面 A7/A8 对比的批次。[原始行、命令及 PID](evidence/A8.5/cache-control.jsonl)
+
+| 指标，十次中位数 | 无已保存探测值 | 有已保存探测值 |
+|---|---:|---:|
+| 进程启动到 Nginx 列表（ms） | 88.9 | 68.0 |
+| 进程启动到两模块列表（ms） | 181.7 | 134.6 |
+| Nginx 第一次扫描（ms） | 83.8 | 62.6 |
+| Redis 第一次扫描（ms） | 91.9 | 66.7 |
+| 正常关闭（ms） | 5.91 | 0.12 |
+| 十次启动实际执行版本命令（总计） | 20 | 0 |
+
+相同发现范围下，每一对都是有持久化探测值时更快。两列表耗时的两个中位数相差 47.1 ms，逐对计算节省时间再取中位数为 46.0 ms。这项结果回答缓存命中本身的效果；A7/A8 对比另外包含新增发现来源及其他实现差异。两批负载和时间不同。
+
+复跑用 `python3 scripts/measure-version-discovery.py --revision 7a4ec0e --verify-revision 7a4ec0e --rounds 10 --output /tmp/a8-pairs.jsonl --cache-control-output /tmp/a8-cache-control.jsonl`。首次新增命令对比断言混用了列表与元组而失败，统一数据类型后完整复跑退出 0。[两次退出码](evidence/A8.5/commands.tsv)
+
+## macOS 原生发行版
+
+同一台机器用 `dist/a7` 与 `dist/a8-final` 的 release 应用，从独立数据目录启动，交替测量五轮。每次按进程 PID 观察首个可见原生窗口，随后从该窗口的辅助功能树查找精确匹配本机 Nginx 可执行路径的可选择版本行；取到后一律请求退出、按原生 Confirm 并等待该进程退出。共 20 次启动和 20 次正常结束。[GUI 每轮耗时和 PID](evidence/A8.5/windows.csv)
+
+| 中位耗时（ms） | A7 首次 | A7 重启 | 最终 A8 首次 | 最终 A8 重启 |
+|---|---:|---:|---:|---:|
+| 首个可见窗口 | 248.0 | 236.2 | 244.5 | 233.7 |
+| 首个可选择的真实 Nginx 行 | 297.8 | 286.7 | 305.0 | 284.6 |
+
+A8 的首次可选行比 A7 慢 7.2 ms，同根重启快 2.1 ms。每个构建的第一轮冷启动最慢，首行分别 546.1 和 760.3 ms；样本保留在文件中。轮询周期 10 ms，另有辅助功能树遍历时间及系统调度波动，小幅差值不足以证明稳定的体验提升。可用 `python3 scripts/version-measure/compare-windows.py --before "dist/a7/FlyEnv Native PoC.app" --after "dist/a8-final/FlyEnv Native PoC.app" --output /tmp/windows.csv` 复跑；测量需要已授权的 macOS Accessibility 及可见桌面。
+
+空闲资源另用两个 release 进程、全新根目录，在启动 2 秒后通过 `scripts/measure-process.py <PID>` 每秒采样一次，共五次。中位数 A7 为 80,224 KiB RSS、0.1% CPU，A8 为 79,712 KiB、0.0% CPU。该组仅反映短期空闲状态，未做长时间运行或压力归因。[A7 原始采样](evidence/A8.5/a7-idle.csv) · [A8 原始采样](evidence/A8.5/a8-idle.csv)
+
 ## A8.3 产品路由
 
 在同一台 M1 Mac mini（8 GB，macOS 15.0.1 arm64）上比较 A7 `b1120ad` 和 A8.3 的产品源码快照 `72362f5`。两者使用 Rust stable 1.100.1、同一 dev profile、同一 PATH、真实 Homebrew Nginx 1.27.5 和 Redis 8.6.0。每轮每个构建各使用一个全新绝对数据目录，同一目录冷启动后再启动独立进程，交替各构建的测量顺序。共 20 个独立 PID。每次依次调用 Nginx 扫描、Redis opt-in 扫描，再依次强制刷新一次，最后走正常应用退出。下表以毫秒计，取五轮中位数。[逐次 PID、返回项、命令路径/参数/退出码、缓存事件和计时](evidence/A8.3/performance.jsonl)
@@ -18,7 +66,7 @@
 
 A8.3 冷启动与重启的首份列表相差 24.3 ms，重启仍比 A7 慢 15.8 ms。本机两版返回的可执行文件和版本相同，但 A8 对 Redis 也发现 Homebrew 安装，两个模块均向 Brew 查询 `--cellar` 和 `--prefix`。四次强制扫描总计每进程 8 次目录查询，A7 为 2 次。A8.3 的改动降低了实际版本命令数，发现范围扩大仍增加了扫描耗时。时间来自真实的目录遍历、进程和解析；没有清空操作系统的页缓存。每个构建第一轮首次启动的列表耗时明显偏大（A7 374 ms，A8.3 430 ms），保留于原始样本。该组计时客户端在拿到产品路由 JSON 后确认列表就绪。[A7 首窗与空闲原始基线](BASELINE.md)
 
-复跑时在仓库根使用 `python3 scripts/measure-version-discovery.py --revision b1120ad --revision <A8提交> --verify-revision <A8提交> --output /tmp/performance.jsonl --invalidation-output /tmp/invalidations.jsonl`。A8.3 结果来自提交前对产品代码和两个锁文件建立的私有测量快照，使用发布的 A8.3 提交即可重建该阶段。脚本在临时归档中构建并记录 Unix 命令监督器实际完成的子命令。AppKit 发行构建另行测量。
+复跑时在仓库根使用 `python3 scripts/measure-version-discovery.py --revision b1120ad --revision <A8提交> --verify-revision <A8提交> --output /tmp/performance.jsonl --invalidation-output /tmp/invalidations.jsonl`。A8.3 结果来自提交前对产品代码和两个锁文件建立的私有测量快照，A8.3 正式提交 `6720b93` 在此后加入写入唤醒合并、缓存目录复核和选中程序使用前复核。上方 A8.5 数据以含这些改动的正式提交 `7a4ec0e` 完整复测。脚本在临时归档中构建并记录 Unix 命令监督器实际完成的子命令。AppKit 发行构建另行测量。
 
 ## 失效与恢复
 

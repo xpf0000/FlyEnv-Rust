@@ -1,0 +1,32 @@
+Starting AppKit workflow in empty data directory /var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/flyenv-ui-vo367eeb
+✓ built the Rust crate flyenv-native (713ms)
+error building the development host for macOS failed
+   Compiling string_cache v0.8.9
+   Compiling rust-i18n v4.2.4
+   Compiling nsh-updater v0.8.1
+   Compiling markup5ever v0.12.1
+   Compiling nsh-core v0.8.1
+   Compiling flyenv-shared v0.1.0 (<repo>/crates/shared)
+   Compiling ratex-types v0.1.16
+   Compiling html5ever v0.27.0
+   Compiling xml5ever v0.18.1
+error: failed to write to `/tmp/flyenv-arch-nsh-target/debug/build/xml5ever/1d3c2fe4eaa8b8fa/out/rmetaVzdjMJ/full.rmeta`: No space left on device (os error 28)
+
+error: couldn't create a temp dir: No space left on device (os error 28) at path "/tmp/flyenv-arch-nsh-target/debug/build/nsh-core/cb8867bab57d1413/out/rmetawGBrhc"
+
+error: could not compile `nsh-core` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `xml5ever` (lib) due to 1 previous error
+Traceback (most recent call last):
+  File "<repo>/scripts/verify-workflow.py", line 63, in <module>
+    run_steps(lines, env, "download, configure, serve HTTP, inspect logs, switch appearance")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/scripts/verify-workflow.py", line 32, in run_steps
+    subprocess.run(["nsh", "test", "--target", "macos", Path(entry.name).name],
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                   cwd=root, env=env, check=True)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['nsh', 'test', '--target', 'macos', 'VerifyWorkflow5c064ngn.test.tsx']' returned non-zero exit status 1.

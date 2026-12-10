@@ -1,0 +1,23 @@
+    Blocking waiting for file lock on build directory
+   Compiling flyenv-platform v0.1.0 (<repo>/crates/platform)
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+   Compiling flyenv-nginx v0.1.0 (<repo>/crates/modules/nginx)
+   Compiling flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 43.99s
+     Running tests/wire.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/bdd7a242f4993a43/out/wire-bdd7a242f4993a43)
+
+running 1 test
+test serialize_bridge_contracts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+Rejected drift: Service.pid: expected u32, got '123'
+Rejected drift: Download.state: expected TransferState, got 'publishing'
+Rejected drift: TerminalOpened.id: expected uint53, got 9007199254740992
+Rejected drift: TerminalBatch: expected TerminalBatch, got {'code': None, 'data': 'hello', 'error': None, 'finished': False, 'more': False, 'next': 5, 'signal': None, 'truncated': False, 'extra': True}
+Rejected drift: InstalledQuery.mode: expected QueryMode, got 'silent'
+Rejected drift: InstalledList.state: expected ListStatus, got 'success'
+Rejected drift: LogCursor.offset: expected uint53, got -1
+Rejected drift: ConfigFile.revision: expected string, got None
+Matched 19 DTOs/enums and 2 module methods.

@@ -5,6 +5,8 @@ description: Use for any FlyEnv-Rust business migration, common capability, arch
 
 # FlyEnv 迁移工作流
 
+**Behavior Parity First。** 先用原版正常路径、历史失败输入和已有性能数据确定纳入迁移的行为；验证新版正常入口继承这些语义和优化后，再进行额外优化。对本轮明确延期的能力，记录后续责任。
+
 从一个用户动作和一个能分辨成败的断言开始。在改变现有实现之前完成以下调查，把决定随对应 Gate 或改动记录。
 
 1. 运行两个仓库的 `git status --short --branch` 和 `git rev-parse HEAD`，记录实际版本。优先只读使用相邻的 `../FlyEnv`。按[源码索引](references/source-mapping.md)进入调用链；用 `rg` 找到调用者、同层第二种模块、真实系统效果、收取结果与处理失败的位置。

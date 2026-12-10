@@ -1,0 +1,22 @@
+(node:37880) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"registered":64,"initialConstructed":1,"initialScans":1,"initialStatus":1,"idleClocks":0}
+{"visible":"2","hiddenServiceRequestsPerTick":1,"clocksAfterExit":0}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: a change during the follow-up needs another real scan
+
+2 !== 3
+
+    at file://<repo>/tests/architecture/scheduling.mjs:144:8 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 2,
+  expected: 3,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.14.0

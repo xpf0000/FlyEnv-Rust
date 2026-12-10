@@ -26,7 +26,7 @@ jobs:
           echo "$RUNNER_TEMP/nsh/bin" >> "$GITHUB_PATH"
           echo "FLYENV_POC_HOME=$RUNNER_TEMP/flyenv-test-data" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_DIR=$RUNNER_TEMP/flyenv-build" >> "$GITHUB_ENV"
-      - name: Locked Rust workspace
+      - name: Locked Rust workspace including installed lists, restart probes and scan budgets
         run: |
           cargo fmt --all -- --check
           cargo check --workspace --locked
@@ -35,8 +35,8 @@ jobs:
       - name: Native declarations, registrations and controllers
         run: |
           nsh check
-          git diff --exit-code -- Cargo.lock .nsh/rust/Cargo.lock nsh.lock
           python3 scripts/check-architecture.py --runtime
           python3 scripts/check-architecture.py --self-test
-          python3 scripts/check-wire.py --self-test
+          python3 scripts/check-wire.py --write --self-test
+          git diff --exit-code -- Cargo.lock .nsh/rust/Cargo.lock nsh.lock contracts/bridge.json src/bridge/Wire.ts 'src/modules/*/contract.json' 'src/modules/*/Wire.ts'
           node --experimental-transform-types tests/architecture/scheduling.mjs

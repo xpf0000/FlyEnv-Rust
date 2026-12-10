@@ -4,6 +4,8 @@
 
 ## 开始改动
 
+**Behavior Parity First。** 对纳入迁移的能力，先继承原版实际业务行为、历史修复、回归断言及已验证的性能优化，再改变实现。保留有证据的新版增强，记录刻意差异、适用平台和用户明确延期的范围。
+
 普遍涉及业务迁移、修复、公共能力或性能调整时，先按[迁移 Skill](.agents/skills/flyenv-migration/SKILL.md)调查原版入口、历史修复与回归断言，在工程记录中写明选择和差异。
 
 - 在仓库根运行 `git status --short --branch`，确认当前修改。工具安装、运行和打包命令见[项目 README](README.md)。使用新数据目录调试，例如在当前 shell 执行 `export FLYENV_POC_HOME="$(mktemp -d)"`，再启动应用。复测偏好持久化时，两次启动使用同一目录。

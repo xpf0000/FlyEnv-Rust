@@ -226,6 +226,29 @@ def invalidation(exe, lab, out):
                 require_full_cold=False)
 
 
+def cache_control(revision, exe, root, rounds, out):
+    # Both arms restart the same initialized app. Only its disposable L2 file differs.
+    session(exe, root)
+    cache_file = root / "version-cache/probes.json"
+    seed = cache_file.read_bytes()
+    for index in range(rounds):
+        cases = ("empty", "primed") if index % 2 == 0 else ("primed", "empty")
+        results = {}
+        for case in cases:
+            if case == "primed":
+                cache_file.write_bytes(seed)
+            else:
+                cache_file.unlink(missing_ok=True)
+            record = session(exe, root)
+            print(json.dumps(dict(revision=revision, round=index + 1, phase=case, **record)),
+                  file=out, flush=True)
+            results[case] = record
+        empty, primed = results["empty"], results["primed"]
+        assert_pair(empty, primed)
+        probes = versions(empty)
+        assert [c for c in empty["commands"] if tuple(c) not in probes] == primed["commands"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", action="append", required=True)
@@ -235,7 +258,11 @@ def main():
     parser.add_argument("--verify-revision", help="Require persistent cache behavior for this revision")
     parser.add_argument("--invalidation-output", type=Path,
                         help="Record independent process tests for the verified revision")
+    parser.add_argument("--cache-control-output", type=Path,
+                        help="Compare initialized restarts with and without the saved probe file")
     args = parser.parse_args()
+    if args.cache_control_output and not args.verify_revision:
+        parser.error("--cache-control-output requires --verify-revision")
     if args.invalidation_output and not args.verify_revision:
         parser.error("--invalidation-output requires --verify-revision")
     if not all(shutil.which(name) for name in ("nginx", "redis-server")):
@@ -263,6 +290,9 @@ def main():
                                 cold = record
                             elif sha == verify:
                                 assert_pair(cold, record)
+        if args.cache_control_output:
+            with args.cache_control_output.open("w") as out:
+                cache_control(verify, dict(exes)[verify], lab / "paired", args.rounds, out)
         if args.invalidation_output:
             with args.invalidation_output.open("w") as out:
                 invalidation(dict(exes)[verify], lab, out)
