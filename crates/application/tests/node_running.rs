@@ -105,7 +105,7 @@ http.createServer((_,res)=>res.end(JSON.stringify([process.pid,process.execPath,
         assert_eq!(a, same.join().unwrap());
         (a, b)
     });
-    for (i, run) in [a, b.clone()].iter().enumerate() {
+    for (i, run) in [a.clone(), b.clone()].iter().enumerate() {
         assert_eq!(run["state"], "running");
         assert_eq!(
             read_server(ports[i]),
@@ -114,6 +114,38 @@ http.createServer((_,res)=>res.end(JSON.stringify([process.pid,process.execPath,
     }
     let states = project(&app, "projectStatuses", json!({}));
     assert_eq!(states.as_array().unwrap().len(), 2);
+    let list = project(&app, "projects", json!({}));
+    let mut changed = list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == ids[0]["id"])
+        .unwrap()
+        .clone();
+    changed["envVar"] = json!(format!("PORT_TEST={}\nPROJECT_VALUE=edited", ports[0]));
+    let save = |revision: &Value, row: &Value| json!({"revision":revision,"project":row});
+    assert!(
+        app.request(
+            "node.ext.saveProject",
+            &save(&json!("old"), &changed).to_string()
+        )
+        .is_err()
+    );
+    let mut invalid = changed.clone();
+    invalid["additionalProjectPorts"] = json!([3000]);
+    assert!(
+        app.request(
+            "node.ext.saveProject",
+            &save(&list["revision"], &invalid).to_string()
+        )
+        .is_err()
+    );
+    assert_eq!(read_server(ports[0])[0], a["pid"]);
+    let edited = project(&app, "saveProject", save(&list["revision"], &changed));
+    let restarted = read_server(ports[0]);
+    assert_ne!(restarted[0], a["pid"]);
+    assert_eq!(restarted[3], "edited");
+    assert_eq!(read_server(ports[1])[0], b["pid"]);
     let stopped = project(&app, "projectStop", ids[0].clone());
     assert_eq!(stopped["state"], "stopped");
     assert!(TcpStream::connect(("127.0.0.1", ports[0])).is_err());
@@ -124,7 +156,50 @@ http.createServer((_,res)=>res.end(JSON.stringify([process.pid,process.execPath,
             .is_err()
     );
     assert_eq!(read_server(ports[1])[0], b["pid"]);
+    // The committed document and failed restart have separate outcomes.
+    let mut bad = edited["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == ids[1]["id"])
+        .unwrap()
+        .clone();
+    bad["runFile"] = json!("missing-file");
+    let saved_bad = project(&app, "saveProject", save(&edited["revision"], &bad));
+    assert!(TcpStream::connect(("127.0.0.1", ports[1])).is_err());
+    let statuses = project(&app, "projectStatuses", json!({}));
+    assert_eq!(
+        statuses
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == ids[1]["id"])
+            .unwrap()["state"],
+        "error"
+    );
+    bad["runFile"] = json!(paths[1].join("run server"));
+    let fixed = project(&app, "saveProject", save(&saved_bad["revision"], &bad));
+    start(1);
+    assert_eq!(read_server(ports[1])[1], json!(bins[1]));
+    let remaining = project(
+        &app,
+        "removeProject",
+        json!({"revision":fixed["revision"],"id":ids[1]["id"]}),
+    );
+    assert_eq!(remaining["items"].as_array().unwrap().len(), 1);
+    assert!(TcpStream::connect(("127.0.0.1", ports[1])).is_err());
+    fs::write(
+        paths[0].join("app.js"),
+        format!(
+            "require('node:http').createServer((q,r)=>r.end('true')).listen({},'127.0.0.1')",
+            ports[0]
+        ),
+    )
+    .unwrap();
+    start(0);
+    assert_eq!(read_server(ports[0]), true);
     call(&app, "application.shutdown", json!({}));
+    assert!(TcpStream::connect(("127.0.0.1", ports[0])).is_err());
     assert!(TcpStream::connect(("127.0.0.1", ports[1])).is_err());
     for path in paths {
         assert!(Path::new(&path.join("run server")).exists());

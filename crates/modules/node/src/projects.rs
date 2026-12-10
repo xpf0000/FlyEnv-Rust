@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 struct ProjectFile {
     name: String,
@@ -25,7 +25,7 @@ enum CommandType {
     File,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 enum EnvironmentType {
     None,
@@ -33,7 +33,7 @@ enum EnvironmentType {
     File,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 struct NodeProject {
     id: String,
@@ -188,9 +188,10 @@ impl NodeModule {
     fn update_projects(
         &self,
         revision: String,
+        id: &str,
         change: impl FnOnce(&mut Snapshot) -> Result<()>,
     ) -> Result<ProjectList> {
-        let _guard = lock(&self.project_lock)?;
+        let guard = lock(&self.project_lock)?;
         let path = self.project_file()?;
         let mut snapshot = self.project_snapshot(&path)?;
         if snapshot.revision != revision {
@@ -208,11 +209,18 @@ impl NodeModule {
         change(&mut snapshot)?;
         let text =
             serde_json::to_string_pretty(&snapshot.rows).map_err(|e| Error::new("projects", e))?;
-        snapshot.revision = files::save_config(&path, &self.owner.path, &text, &revision)?.revision;
-        snapshot.result()
+        let mut next = snapshot.result()?;
+        drop(guard);
+        let persist = || {
+            let _guard = lock(&self.project_lock)?;
+            files::save_config(&path, &self.owner.path, &text, &revision).map(|doc| doc.revision)
+        };
+        let updated = next.items.iter().find(|item| item.id == id);
+        next.revision = self.commit_registration(id, &revision, updated, persist)?;
+        Ok(next)
     }
     fn save_project(&self, request: Save) -> Result<ProjectList> {
-        self.update_projects(request.revision, |s| {
+        self.update_projects(request.revision, &request.project.id.clone(), |s| {
             let mut project = request.project;
             project.validate()?;
             let new = project.id.is_empty();
@@ -256,7 +264,24 @@ impl NodeModule {
                 let current = s.rows[i]
                     .as_object_mut()
                     .ok_or_else(|| Error::new("projects", "Invalid stored record"))?;
-                if let serde_json::Value::Object(fields) = row {
+                if let serde_json::Value::Object(mut fields) = row {
+                    for key in ["configPath", "logPath"] {
+                        if let (Some(old), Some(new)) = (
+                            current.get(key).and_then(serde_json::Value::as_array),
+                            fields
+                                .get_mut(key)
+                                .and_then(serde_json::Value::as_array_mut),
+                        ) {
+                            // Private metadata from newer versions stays on unchanged bindings.
+                            for file in new {
+                                if let Some(saved) = old.iter().find(|p| {
+                                    p["path"] == file["path"] && p["name"] == file["name"]
+                                }) {
+                                    *file = saved.clone();
+                                }
+                            }
+                        }
+                    }
                     current.extend(fields);
                 }
             } else {
@@ -287,18 +312,12 @@ impl NodeModule {
                 let _guard = lock(&self.project_lock)?;
                 self.project_snapshot(&self.project_file()?)?.result()
             }),
-            ModuleOperation::new("saveProject", |request: Save| {
-                self.edit_stopped_project(&request.project.id.clone(), false, || {
-                    self.save_project(request)
-                })
-            }),
+            ModuleOperation::new("saveProject", |request: Save| self.save_project(request)),
             ModuleOperation::new("removeProject", |request: Remove| {
-                self.edit_stopped_project(&request.id, true, || {
-                    self.update_projects(request.revision, |s| {
-                        let i = s.position(&request.id)?;
-                        s.rows.remove(i);
-                        Ok(())
-                    })
+                self.update_projects(request.revision, &request.id, |s| {
+                    let i = s.position(&request.id)?;
+                    s.rows.remove(i);
+                    Ok(())
                 })
             }),
         ]

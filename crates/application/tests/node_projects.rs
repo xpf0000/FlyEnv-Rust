@@ -49,6 +49,7 @@ fn revisions_bind_edits_and_removal_keeps_project_files_and_unknown_fields() {
     );
     let file = home.join("node/projects.json");
     let mut disk = saved["items"].clone();
+    disk[0]["configPath"] = json!([{"name":"app", "path":"conf.ini", "futureEncoding":"raw"}]);
     disk[0]["futureField"] = json!({"keep":true});
     fs::write(&file, disk.to_string()).unwrap();
     let current = call(&app, "projects", json!({}));
@@ -62,6 +63,10 @@ fn revisions_bind_edits_and_removal_keeps_project_files_and_unknown_fields() {
     assert_eq!(
         serde_json::from_slice::<Value>(&fs::read(&file).unwrap()).unwrap()[0]["futureField"],
         json!({"keep":true})
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&fs::read(&file).unwrap()).unwrap()[0]["configPath"],
+        disk[0]["configPath"]
     );
     call(
         &app,

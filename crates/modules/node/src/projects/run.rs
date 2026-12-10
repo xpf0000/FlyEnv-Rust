@@ -1,13 +1,16 @@
 //! One foreground service per project ID. A project operation never waits on another
 //! project's child. The shared registry owns the children when pages are unmounted.
-use super::{CommandType, EnvironmentType, NodeProject};
+use super::NodeProject;
+#[cfg(unix)]
+use super::{CommandType, EnvironmentType};
 use crate::NodeModule;
 use flyenv_core::service::{OwnedService, Phase, ServiceStatus};
 use flyenv_shared::{Error, Result, lock};
 use serde::Serialize;
+#[cfg(unix)]
+use std::path::Path;
 use std::{
     collections::BTreeMap,
-    path::Path,
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
@@ -96,6 +99,12 @@ impl ProjectRuns {
     }
 }
 
+impl Drop for ProjectRuns {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
+    }
+}
+
 impl NodeModule {
     fn registered_project(&self, id: &str) -> Result<NodeProject> {
         let _files = lock(&self.project_lock)?;
@@ -120,43 +129,85 @@ impl NodeModule {
         if lock(&owner.service)?.has_child() {
             return Err(Error::new("busy", "Project process is still stopping"));
         }
+        self.start_registered(&project, &owner)
+    }
+
+    fn start_registered(&self, project: &NodeProject, owner: &Instance) -> Result<ProjectRunState> {
         #[cfg(unix)]
-        return self.launch_project(&project, &owner);
+        let started = self.launch_project(project, owner);
         #[cfg(not(unix))]
-        {
+        let started = {
             let _ = project;
             Err(Error::new(
                 "platform",
                 "Foreground project supervision is unavailable on this platform",
             ))
+        };
+        if let Err(error) = &started {
+            let mut service = lock(&owner.service)?;
+            if !service.has_child() {
+                service.failed(error.message.clone());
+            }
         }
+        started
     }
 
-    /// Registration edits are serialized with start/stop so an old start cannot launch a deleted entry.
-    pub(super) fn edit_stopped_project<T>(
+    /// Stop the previous execution only after the proposed document and its revision
+    /// are valid. Keep other IDs and document readers available while the group exits.
+    pub(super) fn commit_registration(
         &self,
         id: &str,
-        remove: bool,
-        edit: impl FnOnce() -> Result<T>,
-    ) -> Result<T> {
+        revision: &str,
+        next: Option<&NodeProject>,
+        persist: impl FnOnce() -> Result<String>,
+    ) -> Result<String> {
         if id.is_empty() {
-            return edit();
+            return persist();
         }
-        self.registered_project(id)?;
         let owner = self.runs.find(id)?;
         let _op = lock(&owner.operation)?;
-        owner.status(id)?;
+        let before = {
+            let _files = lock(&self.project_lock)?;
+            let doc = self.project_snapshot(&self.project_file()?)?;
+            if doc.revision != revision {
+                return Err(Error::new(
+                    "conflict",
+                    "Project list changed. Reload before saving",
+                ));
+            }
+            doc.result()?
+                .items
+                .into_iter()
+                .find(|item| item.id == id)
+                .ok_or_else(|| Error::new("missing", "Project registration no longer exists"))?
+        };
+        let was_running = owner.status(id)?.state == Phase::Running;
         if lock(&owner.service)?.has_child() {
-            return Err(Error::new(
-                "inUse",
-                "Stop this project before modifying its registration",
-            ));
+            owner.stop(id)?;
         }
-        let result = edit()?;
-        if remove {
+        let saved = match persist() {
+            Ok(saved) => saved,
+            Err(error) => {
+                // A concurrent update to another row can invalidate this revision during stop.
+                // Only restore the former execution when the registration still matches.
+                if was_running
+                    && let Ok(current) = self.registered_project(id)
+                    && current == before
+                {
+                    let _ = self.start_registered(&before, &owner);
+                }
+                return Err(error);
+            }
+        };
+        if let Some(next) = next {
+            if was_running && next.is_service {
+                // The record has committed. A failed restart is a service error visible in statuses.
+                let _ = self.start_registered(next, &owner);
+            }
+        } else {
             lock(&self.runs.0)?.remove(id);
         }
-        Ok(result)
+        Ok(saved)
     }
 }
 
