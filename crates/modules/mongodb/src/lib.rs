@@ -1,4 +1,8 @@
 //! MongoDB server installations and module-owned data, independent of the shell client.
+mod document;
+mod protocol;
+mod service;
+pub use document::Target;
 use flyenv_core::version_preferences;
 use flyenv_module_api::{
     module::{InstallationProvider, ModuleManifest, SoftwareModule},
@@ -22,7 +26,7 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "mongodb",
-    capabilities: &["installations"],
+    capabilities: &["installations", "service", "check", "config", "logs"],
 };
 
 pub struct MongoModule {
@@ -32,6 +36,9 @@ pub struct MongoModule {
     scans: ScanControl,
     verified: Mutex<BTreeMap<PathBuf, String>>,
     files: Mutex<()>,
+    operation: Mutex<()>,
+    service: Mutex<flyenv_core::service::OwnedService>,
+    runtime: Mutex<Option<service::Runtime>>,
 }
 impl MongoModule {
     pub fn new(
@@ -48,6 +55,9 @@ impl MongoModule {
             scans: Default::default(),
             verified: Default::default(),
             files: Default::default(),
+            operation: Default::default(),
+            service: Default::default(),
+            runtime: Default::default(),
         })
     }
 }
@@ -139,6 +149,34 @@ impl VersionPreferencesProvider for MongoModule {
 }
 
 impl SoftwareModule for MongoModule {
+    fn service(&self) -> Option<&dyn flyenv_module_api::module::ServiceProvider> {
+        Some(self)
+    }
+    fn check_provider(&self) -> Option<&dyn flyenv_module_api::module::CheckProvider> {
+        Some(self)
+    }
+    fn config(&self) -> Option<&dyn flyenv_module_api::module::ConfigProvider> {
+        Some(self)
+    }
+    fn logs(&self) -> Option<&dyn flyenv_module_api::module::LogProvider> {
+        Some(self)
+    }
+    fn operations(&self) -> Vec<flyenv_module_api::module::ModuleOperation<'_>> {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Args {
+            bin: Option<PathBuf>,
+        }
+        vec![flyenv_module_api::module::ModuleOperation::new(
+            "documentTarget",
+            |args: Args| self.document_target(args.bin.as_deref()),
+        )]
+    }
+    fn shutdown(&self) -> Result<()> {
+        self.stop_process(flyenv_module_api::service::ServiceAction::Stop)
+            .map(|_| ())
+    }
+
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -147,5 +185,11 @@ impl SoftwareModule for MongoModule {
     }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)
+    }
+}
+
+impl Drop for MongoModule {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
     }
 }

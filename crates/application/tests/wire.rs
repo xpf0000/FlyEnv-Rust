@@ -288,12 +288,27 @@ fn serialize_bridge_contracts() {
             "argument"
         );
     }
+    let mongodb = flyenv_mongodb::MongoModule::new(
+        redis_root.path(),
+        std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
+            redis_root.path().into(),
+        )),
+        Default::default(),
+    )
+    .unwrap();
+    let mongo_exports = mongodb.operations();
+    assert_eq!(
+        mongo_exports.iter().map(|op| op.name).collect::<Vec<_>>(),
+        ["documentTarget"]
+    );
+    assert_eq!(mongo_exports[0].invoke("{}").unwrap_err().code, "selection");
+    let mongo_ops = json!({"documentTarget":{"args":{"bin":"/fixture/bin/mongod"},"result":flyenv_mongodb::Target{series:"8.2".into(),kind:"server:8.2.9:/fixture/bin/mongod".into()}}});
     let node_ops = node::samples(&app, root.path());
     if let Some(dest) = std::env::var_os("FLYENV_WIRE_SAMPLES") {
         std::fs::write(
             dest,
             serde_json::to_vec(
-                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops}}),
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"mongodb":mongo_ops}}),
             )
             .unwrap(),
         )

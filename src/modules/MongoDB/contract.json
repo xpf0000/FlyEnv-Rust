@@ -1,0 +1,6 @@
+{
+  "module":"mongodb",
+  "DocumentTargetArgs":{"bin?":"string"},
+  "DocumentTarget":{"series":"string","kind":"string"},
+  "operations":{"documentTarget":{"args":"DocumentTargetArgs","result":"DocumentTarget"}}
+}

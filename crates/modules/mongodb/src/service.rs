@@ -1,0 +1,252 @@
+use super::{MongoModule, document::prepare_data};
+use flyenv_core::{files, service::OwnedService};
+use flyenv_module_api::{
+    module::{CheckProvider, ServiceProvider},
+    service::{Phase, ServiceAction, ServiceStatus},
+};
+use flyenv_platform::process::OwnedProcess;
+use flyenv_shared::{Error, Result, lock};
+use std::{
+    fs::{self, File},
+    net::{Ipv4Addr, Ipv6Addr, TcpListener},
+    path::{Path, PathBuf},
+    thread,
+    time::{Duration, Instant},
+};
+
+pub(super) struct Runtime {
+    private: tempfile::TempDir,
+    pidfile: PathBuf,
+}
+
+fn pid(path: &Path) -> Option<u32> {
+    let text = fs::read_to_string(path).ok()?;
+    text.trim().parse::<u32>().ok().filter(|pid| *pid > 1)
+}
+
+impl MongoModule {
+    fn clean_stopped(&self) -> Result<()> {
+        let mut runtime = lock(&self.runtime)?;
+        if let Some(proof) = runtime.as_ref() {
+            if proof.pidfile.try_exists()? || proof.pidfile.is_symlink() {
+                files::checked_private_file(&proof.pidfile, &self.owner.path)?;
+                let actual = pid(&proof.pidfile);
+                if actual.is_none() || actual != pid(&proof.private.path().join("child.pid")) {
+                    return Err(Error::new("ownership", "MongoDB PID record changed"));
+                }
+                fs::remove_file(&proof.pidfile)?;
+            }
+            runtime.take();
+        }
+        Ok(())
+    }
+    pub(super) fn stop_process(&self, action: ServiceAction) -> Result<ServiceStatus> {
+        self.stop_bound(action, None)
+    }
+
+    fn stop_bound(&self, action: ServiceAction, expected: Option<&str>) -> Result<ServiceStatus> {
+        {
+            let _files = lock(&self.files)?;
+            if let Some(target) = expected {
+                let doc = self.documents(Some(target))?;
+                // Validate the new configuration before interrupting a healthy database.
+                doc.options(&files::read_config(&doc.config, &self.owner.path)?.text)?;
+            }
+            let mut owner = lock(&self.service)?;
+            owner.check_before_stop(action)?;
+            owner.request_stop(|_| {
+                Err(Error::new(
+                    "platform",
+                    "MongoDB shutdown requires Unix supervision",
+                ))
+            })?;
+        }
+        let deadline = Instant::now() + Duration::from_secs(8);
+        loop {
+            let s = self.status()?;
+            if s.state != Phase::Stopping {
+                return Ok(s);
+            }
+            if Instant::now() >= deadline {
+                return Err(Error::new("stopping", "Waiting for MongoDB shutdown"));
+            }
+            thread::sleep(Duration::from_millis(35));
+        }
+    }
+    #[cfg(unix)]
+    fn start_process(&self, action: ServiceAction, bin: &Path, expected: &str) -> Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        let files_guard = lock(&self.files)?;
+        let doc = self.documents(Some(expected))?;
+        if doc.bin != bin {
+            return Err(Error::new("selection", "MongoDB selection changed"));
+        }
+        self.prepare(&doc)?;
+        let options = doc.options(&files::read_config(&doc.config, &self.owner.path)?.text)?;
+        let port = options.net.port.unwrap_or(27017);
+        let configured = options.net.bind_ip.as_deref().unwrap_or("127.0.0.1");
+        let addresses = configured.split(',').map(str::trim).collect::<Vec<_>>();
+        for addr in &addresses {
+            if *addr == "::1" {
+                drop(TcpListener::bind((Ipv6Addr::LOCALHOST, port))?);
+            } else {
+                drop(TcpListener::bind((Ipv4Addr::LOCALHOST, port))?);
+            }
+        }
+        let pidfile = self.owner.path.join("mongodb.pid");
+        if pidfile.try_exists()? || pidfile.is_symlink() {
+            return Err(Error::new("inUse", "MongoDB PID record already exists"));
+        }
+        if doc.log.try_exists()? || doc.log.is_symlink() {
+            files::checked_private_file(&doc.log, &self.owner.path)?;
+        }
+        prepare_data(&self.owner.path, &doc.data)?;
+        let private = tempfile::Builder::new()
+            .prefix("flyenv-m-")
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir_in("/tmp")?;
+        let receipt = private.path().join("child.pid");
+        let socket = private.path().join(format!("mongodb-{port}.sock"));
+        let effective = private.path().join("runtime.conf");
+        let yaml=serde_yaml_ng::to_string(&serde_json::json!({
+            "storage":{"dbPath":doc.data},
+            "net":{"bindIp":addresses.join(","),"ipv6":options.net.ipv6.unwrap_or(false),"port":port},
+            "systemLog":{"destination":"file","logAppend":options.system_log.log_append.unwrap_or(false)}
+        })).map_err(|_| Error::new("config","Could not render the private MongoDB configuration"))?;
+        fs::write(&effective, yaml)?;
+        let args = vec![
+            "--config".into(),
+            effective.into_os_string(),
+            "--logpath".into(),
+            doc.log.as_os_str().into(),
+            "--pidfilepath".into(),
+            pidfile.as_os_str().into(),
+            "--unixSocketPrefix".into(),
+            private.path().as_os_str().into(),
+        ];
+        let stderr = File::options().create(true).append(true).open(&doc.log)?;
+        {
+            let mut service = lock(&self.service)?;
+            service.require_intent(action)?;
+            service.starting(bin);
+            // A database checkpoint may take longer than a project command's TERM grace.
+            // The foreground supervisor sends TERM to this exact child and waits for exit.
+            let child = OwnedProcess::start_with_config(
+                bin,
+                &args,
+                &self.owner.path,
+                stderr,
+                flyenv_platform::process::StopSignal::Term,
+                None,
+                Some(&receipt),
+            )?;
+            service.attach(child);
+            *lock(&self.runtime)? = Some(Runtime {
+                private,
+                pidfile: pidfile.clone(),
+            });
+        }
+        drop(files_guard);
+        let deadline = Instant::now() + Duration::from_secs(12);
+        loop {
+            flyenv_platform::command::check_active()?;
+            if self.status()?.state == Phase::Error {
+                return Err(Error::new(
+                    "service",
+                    "MongoDB exited before readiness; see its log",
+                ));
+            }
+            if let Some(actual) = pid(&receipt)
+                && pid(&pidfile) == Some(actual)
+                && super::protocol::ping(&socket, actual).unwrap_or(false)
+            {
+                lock(&self.service)?.ready(actual);
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err(Error::new(
+                    "timeout",
+                    "MongoDB protocol readiness timed out",
+                ));
+            }
+            thread::sleep(Duration::from_millis(35));
+        }
+    }
+    #[cfg(not(unix))]
+    fn start_process(&self, _: ServiceAction, _: &Path, _: &str) -> Result<()> {
+        Err(Error::new(
+            "platform",
+            "MongoDB supervisor is unavailable on this platform",
+        ))
+    }
+}
+
+impl ServiceProvider for MongoModule {
+    fn status(&self) -> Result<ServiceStatus> {
+        let mut service = lock(&self.service)?;
+        let state = service.observe("MongoDB")?;
+        if !service.has_child() {
+            self.clean_stopped()?;
+        }
+        Ok(state)
+    }
+    fn control(&self, action: ServiceAction, bin: Option<&Path>) -> Result<ServiceStatus> {
+        let _op = OwnedService::operation(&self.service, &self.operation, action, bin)?;
+        if action == ServiceAction::Stop {
+            return self.stop_process(action);
+        }
+        let bin = bin.ok_or_else(|| Error::new("argument", "Expected MongoDB executable"))?;
+        let target = self.document_target(Some(bin))?;
+        self.status()?;
+        if matches!(
+            action,
+            ServiceAction::Restart | ServiceAction::RestartSaved { .. }
+        ) {
+            let state = self.status()?;
+            if matches!(
+                state.state,
+                Phase::Running | Phase::Starting | Phase::Stopping
+            ) && state.bin.as_deref() != Some(bin)
+            {
+                return Err(Error::new(
+                    "inUse",
+                    "Stop the running MongoDB installation before switching",
+                ));
+            }
+            self.stop_bound(action, Some(&target.kind))?;
+        }
+        if lock(&self.service)?.has_child() {
+            return Err(Error::new("running", "MongoDB is already running"));
+        }
+        if let Err(error) = self.start_process(action, bin, &target.kind) {
+            if lock(&self.service)?.has_child() {
+                self.stop_process(ServiceAction::Stop)?;
+            }
+            if error.code != "superseded" {
+                lock(&self.service)?.failed(error.message.clone());
+            }
+            return Err(error);
+        }
+        self.status()
+    }
+}
+impl CheckProvider for MongoModule {
+    fn check(&self, bin: &Path) -> Result<String> {
+        let _files = lock(&self.files)?;
+        let doc = self.documents(None)?;
+        if doc.bin != bin {
+            return Err(Error::new(
+                "selection",
+                "Select the verified MongoDB executable",
+            ));
+        }
+        self.prepare(&doc)?;
+        let cfg = doc.options(&files::read_config(&doc.config, &self.owner.path)?.text)?;
+        Ok(format!(
+            "MongoDB {} · {}:{}",
+            doc.target.series,
+            cfg.net.bind_ip.as_deref().unwrap_or("127.0.0.1"),
+            cfg.net.port.unwrap_or(27017)
+        ))
+    }
+}
