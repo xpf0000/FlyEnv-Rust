@@ -25,6 +25,7 @@ if not binary:
 settings = 'await app.press("id:nav-settings")\nawait app.press("id:tab-module")\nawait app.waitFor("id:visible-hosts")\n'
 with tempfile.TemporaryDirectory(prefix="flyenv-visibility-") as tmp:
     home = Path(tmp).resolve()
+    (home / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
     prefs = home / "module-visibility.json"
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))

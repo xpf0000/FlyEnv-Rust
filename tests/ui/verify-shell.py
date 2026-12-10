@@ -18,6 +18,7 @@ if not binary:
     raise SystemExit("Put a local nginx executable on PATH for the selected-version run.")
 subprocess.run([binary, "-v"], check=True)
 with tempfile.TemporaryDirectory(prefix="flyenv-shell-") as home:
+    (Path(home) / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
     profile = Path(home) / "nginx-preferences.json"
     profile.write_text(json.dumps({"dirs": [], "notes": {}, "selected": binary}))
     suite = """

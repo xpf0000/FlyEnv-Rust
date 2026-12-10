@@ -115,6 +115,7 @@ for module, entry in [("nginx", "App.tsx"), ("redis", "tests/architecture/redis/
     if options.module and module != options.module:
         continue
     with tempfile.TemporaryDirectory(prefix="flyenv-package-catalog-") as home:
+        (Path(home) / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
         verify(module, entry, home)
         for manager in ["brew", "port"]:
             filename = f"catalog-{module}-{manager}.png"

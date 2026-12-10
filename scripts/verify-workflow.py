@@ -37,6 +37,7 @@ def run_steps(lines, env, title):
 
 with tempfile.TemporaryDirectory(prefix="flyenv-ui-") as directory:
     home = Path(directory)
+    (home / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
     config = home / "nginx/common/conf/nginx.conf"
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))

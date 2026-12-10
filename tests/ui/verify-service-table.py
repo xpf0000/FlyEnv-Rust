@@ -29,6 +29,7 @@ with tempfile.TemporaryDirectory(prefix='flyenv-installed-table-') as tmp:
     base = Path(tmp).resolve()
     data, custom = base/'app', base/'packages'
     data.mkdir()
+    (data / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
     inside = []
     for name in ['nginx one','another installation of the same version','unknown version']:
         binary = custom/name/'bin/nginx'

@@ -2,6 +2,8 @@ import { expect, open, test } from "nsh/test"
 
 test("the native sidebar preserves explicit expansion across the 960 point boundary", async () => {
   const app = await open("../../App.tsx", { platform: "macos", width: 1200, height: 800 })
+  await app.waitUntil(() => app.shows("id:onboarding-all") || app.shows("id:sidebar"))
+  if (app.shows("id:onboarding-all")) await app.press("id:onboarding-all")
   await app.waitFor("id:sidebar")
   expect(app.layout("id:sidebar")?.width).toBe(280)
   await app.waitUntil(() => app.accessibility("id:tab-versions")?.selected === true)

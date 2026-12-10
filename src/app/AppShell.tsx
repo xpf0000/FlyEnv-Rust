@@ -2,6 +2,7 @@ import { effect, LayoutAnimation, reduceMotion, signal, View, windowSize } from 
 import type { AppModules } from "../core/AppModules"
 import type { TerminalSessions } from "../components/Terminal/Sessions"
 import { SessionChooser } from "../components/Terminal/Presentation"
+import { Onboarding } from "./Onboarding/Index"
 import { Empty } from "../components/UI/index"
 import { t } from "../lang/index"
 import { bootstrap } from "./Bootstrap"
@@ -33,29 +34,19 @@ export default function AppShell(p: {
   bootstrap(p.modules, p.sessions)
   return (
     <If when={p.modules.visibility?.state() !== "loading"} else={<Empty label={t("loading")} />}>
-      <View class="flex-1 min-w-0 flex-row bg-background">
-        <Aside
-          modules={p.modules}
-          folded={folded()}
-          navigate={navigate}
-          activity={() => activity.set(true)}
-        >
-          <TitleBar
-            folded={folded()}
-            canExpand={canExpand()}
-            fold={() => setFolded(!folded())}
-            exit={() => void p.requestExit()}
-          />
-        </Aside>
-        <Main modules={p.modules} sessions={p.sessions} folded={folded()} />
-        <SessionChooser sessions={p.sessions} />
-        <Activity open={activity()} close={() => activity.set(false)} />
-        <View
-          testID="window-drag-region"
-          desktop={{ windowDrag: true }}
-          class="absolute top-0 left-0 right-0 h-6"
-        />
-      </View>
+      <If when={p.modules.visibility?.state() !== "onboarding"} else={<Onboarding modules={p.modules} />}>
+        <View class="flex-1 min-w-0 flex-row bg-background">
+          <Aside modules={p.modules} folded={folded()} navigate={navigate} activity={() => activity.set(true)}>
+            <TitleBar folded={folded()} canExpand={canExpand()} fold={() => setFolded(!folded())}
+              exit={() => void p.requestExit()} />
+          </Aside>
+          <Main modules={p.modules} sessions={p.sessions} folded={folded()} />
+          <SessionChooser sessions={p.sessions} />
+          <Activity open={activity()} close={() => activity.set(false)} />
+          <View testID="window-drag-region" desktop={{ windowDrag: true }}
+            class="absolute top-0 left-0 right-0 h-6" />
+        </View>
+      </If>
     </If>
   )
 }

@@ -244,3 +244,46 @@ assert.equal(await visibility.complete(undefined, () => prepared++), true)
 assert.equal(prepared, 1, "A late window must adopt the earlier decision and destination")
 assert.equal(visibilityRegistry.isVisible("b"), false)
 console.log("PASS first-run persistence acknowledgement, duplicate submission, failure retry and competing windows")
+
+const { presetVisibility, presets } = await import("../../src/app/Onboarding/Presets.ts")
+const { buildNavigation } = await import("../../src/core/AppModules.ts")
+const registered = buildNavigation(["nginx", "redis"].map(typeFlag => ({
+  typeFlag, moduleType:"other", asideIndex:0, icon:"", isService:true, label:{en:typeFlag,zh:typeFlag},
+})))
+const common = ["nginx", "mysql", "postgresql", "redis"]
+const expected = {
+  php:["php","php-fpm","apache","nginx","node","mysql","mariadb","redis"],
+  node:["node","nginx","mysql","postgresql","mongodb","redis"],
+  java:["java","gradle","tomcat",...common],
+  python:["python",...common], go:["golang",...common], dotnet:["dotnet",...common],
+  ruby:["ruby","node",...common], rust:["rust",...common],
+}
+assert.deepEqual(presets.map(preset => preset.id), Object.keys(expected))
+for (const os of ["macOS", "Linux", "Windows"]) {
+  const supported = new AppModules(os, registered).all()
+  const foundation = ["startup-group","hosts","tools"]
+  for (const selection of [[], ...Object.keys(expected).map(key => [key]), ["php","node","ruby"]]) {
+    const wanted = new Set([...foundation, ...selection.flatMap(key => expected[key])])
+    const patch = presetVisibility(supported, selection)
+    assert.deepEqual(patch, supported.map(item => ({module:item.typeFlag,visible:wanted.has(item.typeFlag)})))
+  }
+  assert.deepEqual(presetVisibility(supported, "all"), supported.map(item => ({module:item.typeFlag,visible:true})))
+}
+let openGate
+let starts = 0, activations = 0, inspections = 0
+const beforeFirstUse = new AppModules("macOS", [{...entries[0], initialize() { starts++ }}], {
+  read: async () => ({onboardingVersion:0,visibility:[]}),
+  complete: () => new Promise(resolve => { openGate = resolve }),
+})
+bootstrap(beforeFirstUse, {
+  activate() { activations++ }, dispose() {}, needsObservation() { inspections++; return false },
+})
+await settle()
+const ack = beforeFirstUse.visibility.complete()
+await settle()
+assert.deepEqual([starts, activations, inspections], [0, 0, 0])
+openGate({committed:true, state:{onboardingVersion:1, visibility:[]}})
+await ack
+await settle()
+assert.deepEqual([starts, activations, inspections], [1, 1, 1])
+console.log("PASS eight first-run presets, platform membership and post-acknowledgement activation")

@@ -56,6 +56,7 @@ def main():
     capture = (options.screenshots_dir or Path(tempfile.mkdtemp(prefix="flyenv-log-captures-"))).resolve()
     capture.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-log-test-") as directory:
+        (Path(directory) / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
         root = Path(directory)
         logs = root / "nginx/common/logs"
         stop = threading.Event()

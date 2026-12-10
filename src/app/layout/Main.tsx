@@ -20,7 +20,7 @@ export default function Main(p: {
       <If when={!!p.sessions.current()} else={<Router modules={p.modules} />}>
         <SessionView sessions={p.sessions} />
       </If>
-      <If when={!p.sessions.current()}>
+      <If when={!p.sessions.current() && (!p.modules.visibility || p.modules.visibility.state() === "ready")}>
         <View class="absolute bottom-1 right-1">
           <IconButton
             name="terminal"

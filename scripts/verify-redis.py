@@ -63,6 +63,7 @@ def verify_redis(port):
 terminal_steps = (fixture / "terminals.steps").read_text()
 if options.terminal_target:
     with tempfile.TemporaryDirectory(prefix="flyenv-pty-") as root:
+        (Path(root) / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
         env = dict(os.environ, FLYENV_POC_HOME=root, FLYENV_ARCH_REDIS="1", HISTFILE="/dev/null")
         image = str(screens / "redis-terminal.png") if options.terminal_target == "macos" else None
         steps = terminal_steps.replace("REDIS_TERMINAL_IMAGE", json.dumps(image))
@@ -72,6 +73,7 @@ if options.terminal_target:
 
 redis_bins, nginx_bins = executable_names("redis-server"), executable_names("nginx")
 with tempfile.TemporaryDirectory(prefix="flyenv-redis-appkit-") as home:
+    (Path(home) / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
     root = Path(home)
     env = dict(os.environ, FLYENV_POC_HOME=home, FLYENV_ARCH_REDIS="1")
     print(f"Redis = {redis_bins[-1]}\nNginx = {nginx_bins[-1]}\nIsolated root = {root}", flush=True)

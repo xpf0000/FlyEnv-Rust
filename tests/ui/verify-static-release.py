@@ -31,6 +31,7 @@ def main():
     screenshots.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-static-") as tmp:
         root = Path(tmp)
+        (root / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
         steps = ""
         for index, version in enumerate(VERSIONS):
             steps += f'await app.waitFor("label:Install Nginx-{version}", {{timeout:60000}})\n'

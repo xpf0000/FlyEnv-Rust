@@ -11,6 +11,7 @@ export function createSetupModule(registry: () => AppModules): ModuleDefinition 
     icon: "setup",
     asideIndex: 0,
     isService: false,
+    selectSection: section => { if (section === "base" || section === "module") tab.set(section) },
     page: () => Setup({ modules: registry(), tab }),
   }
 }

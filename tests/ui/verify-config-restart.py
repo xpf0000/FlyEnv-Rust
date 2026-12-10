@@ -43,6 +43,7 @@ def run(module):
     where = project if is_nginx else redis_entry
     entry = "./App.tsx" if is_nginx else "./RedisHarness.tsx"
     with tempfile.TemporaryDirectory(prefix="flyenv-config-restart-") as tmp:
+        (Path(tmp) / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
         home = Path(tmp)
         pidfile = home / ("nginx/common/logs/nginx.pid" if is_nginx else "redis/instance/server.pid")
         config = home / ("nginx/common/conf/nginx.conf" if is_nginx else "redis/instance/redis.conf")

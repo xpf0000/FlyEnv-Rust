@@ -2,6 +2,8 @@ import { open, test } from "nsh/test"
 
 test("Nginx Editor indent, undo, redo, find and replace", async () => {
   const app = await open("../../App.tsx", { width: 1200, height: 800, platform: "macos" })
+  await app.waitUntil(() => app.shows("id:onboarding-all") || app.shows("id:sidebar"))
+  if (app.shows("id:onboarding-all")) await app.press("id:onboarding-all")
   await app.press("id:tab-config")
   await app.waitFor("id:nginx-config-editor")
   await app.paste("id:nginx-config-editor", { text: " " })
