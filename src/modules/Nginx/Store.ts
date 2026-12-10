@@ -82,10 +82,11 @@ export function fail(err: unknown) {
 }
 
 // The module owns its binary selection, service controller and persisted profile.
-const installed = new InstalledController<Installation>({
+export const installed = new InstalledController<Installation>({
   scan: (force) => nginx.scanReport(profile().dirs, force),
   status: nginx.status,
   control: nginx.control,
+  stopVersion: nginx.stopVersion,
   restartSaved: nginx.restartSaved,
   check: { run: nginx.check, checked: (output) => notify("checkOk", output) },
   fail,

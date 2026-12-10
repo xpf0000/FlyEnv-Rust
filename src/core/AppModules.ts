@@ -1,5 +1,6 @@
 import { signal, type JSX } from "nsh"
 import { ModuleVisibility, type VisibilityStorage } from "./ModuleVisibility"
+import type { StartupTarget } from "./Module/StartupTargets"
 import { groups, modules } from "../navigation"
 
 const capabilities = ["installations", "check", "service", "projectServices", "versions", "packageCatalog", "config", "logs", "terminal"] as const
@@ -17,6 +18,7 @@ export interface ModuleDefinition {
   capabilities?: readonly Capability[]
   page?: () => JSX.Element
   service?: { running(): boolean; disabled(): boolean; disabledReason?(): string | undefined; toggle(): void }
+  startupTargets?(): Promise<StartupTarget[]>
   initialize?(): void | Promise<boolean>
   monitor?(): boolean
   inUse?(): boolean

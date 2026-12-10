@@ -3,8 +3,8 @@ import type { NodeProject, ProjectRunState } from "./Wire"
 
 export interface ProjectRunProvider {
   statuses(): Promise<ProjectRunState[]>
-  start(id: string): Promise<ProjectRunState>
-  stop(id: string): Promise<ProjectRunState>
+  start(id: string, expectedPath?: string): Promise<ProjectRunState>
+  stop(id: string, expectedPath?: string): Promise<ProjectRunState>
 }
 
 export class ProjectRuns {
@@ -82,13 +82,13 @@ export class ProjectRuns {
     }))
   }
 
-  async run(id: string, action: "start" | "stop"): Promise<boolean> {
+  async run(id: string, action: "start" | "stop", expectedPath?: string): Promise<boolean> {
     if (!this.current() || this.pending(id) || (action === "start" && !this.ready())) return false
     this.bump(id)
     this.actions.update((all) => ({ ...all, [id]: action }))
     this.rowErrors.update((all) => ({ ...all, [id]: "" }))
     try {
-      const item = await this.provider[action](id)
+      const item = await this.provider[action](id, expectedPath)
       if (!this.current()) return false
       this.states.update((all) => ({ ...all, [id]: item }))
       const succeeded =

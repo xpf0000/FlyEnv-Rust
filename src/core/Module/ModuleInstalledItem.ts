@@ -14,6 +14,7 @@ export interface DiscoveryProvider<Item> {
 export interface InstalledProvider<Item> extends DiscoveryProvider<Item> {
   status(): Promise<Service>
   control(action: Exclude<ServiceAction, "check">, bin: string): Promise<Service>
+  stopVersion?(bin: string): Promise<Service>
   restartSaved?(bin: string, generation: number): Promise<Service>
   check?: { run(bin: string): Promise<{ output: string }>; checked(output: string): void }
 }
@@ -203,7 +204,7 @@ export class InstalledController<Item extends { bin: string }> extends Installat
     return this.statusQueue
   }
 
-  serviceAction = async (action: ServiceAction, bin = this.selected()): Promise<boolean> => {
+  serviceAction = async (action: ServiceAction, bin = this.selected(), bound = false): Promise<boolean> => {
     if (this.serviceBusy() || (action !== "stop" && !this.installations().some(item => item.bin === bin))) return false
     if (action !== "check") this.configRestarts?.cancel()
     const generation = this.generation
@@ -217,7 +218,9 @@ export class InstalledController<Item extends { bin: string }> extends Installat
         if (!this.isCurrent(generation)) return false
         check.checked(output.trim())
       } else {
-        const state = await this.provider.control(action, bin)
+        if (bound && action === "stop" && !this.provider.stopVersion) return false
+        const state = bound && action === "stop" && this.provider.stopVersion
+          ? await this.provider.stopVersion(bin) : await this.provider.control(action, bin)
         if (!this.isCurrent(generation)) return false
         this.service.set(state)
         if (state.error) this.provider.fail(new Error(state.error))

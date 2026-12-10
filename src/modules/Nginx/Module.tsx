@@ -1,3 +1,4 @@
+import { serviceTargets } from "../../core/Module/StartupTargets"
 import "./lang"
 import { lazyService } from "../../core/Module/LazyService"
 import type { ModuleDefinition } from "../../core/AppModules"
@@ -5,6 +6,7 @@ import { dirty } from "./Files"
 import { notify } from "../../core/Notification"
 import {
   serviceInUse,
+  installed, profileLoaded, scan,
   loadProfile,
   invalidateInstalled,
   refreshStatus,
@@ -93,6 +95,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
         },
   )
   return {
+    startupTargets: serviceTargets(installed, () => profileLoaded() ? scan(false) : loadProfile(current)),
     page: () => <NginxPage versions={versions} />,
     service: {
       running,

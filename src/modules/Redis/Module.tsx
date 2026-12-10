@@ -1,3 +1,4 @@
+import { serviceTargets } from "../../core/Module/StartupTargets"
 import { CommanderButton, RedisCommander } from "./Commander"
 import { RedisFiles } from "./Files"
 import type { Operations } from "./Wire"
@@ -65,6 +66,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
       }
       return redis.control(action, bin)
     },
+    stopVersion: redis.stopVersion,
     restartSaved: redis.restartSaved,
     check: { run: redis.check, checked: (output) => notify("checkOk", output) },
     fail,
@@ -190,6 +192,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
       disabledReason: () => service.serviceBusy() ? "busy" : !service.selected() ? "notSelected" : "serviceStatusUnavailable",
       toggle: service.toggleService,
     },
+    startupTargets: serviceTargets(service, () => scan(false)),
     initialize: async () => (await Promise.all([scan(false), service.refreshStatus()])).every(Boolean),
     monitor: () => service.serviceInUse() || commander.opening(),
     inUse: () => service.serviceInUse() || commander.opening() || !!files?.busy() || sessions.owns("redis"),

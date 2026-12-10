@@ -1,3 +1,4 @@
+import type { StartupTarget } from "../../core/Module/StartupTargets"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { signal } from "nsh"
 import { ProjectDocuments } from "./ProjectDocuments"
@@ -49,8 +50,8 @@ export function createNodeModule(sessions: TerminalSessions): ModuleDefinition {
       const runs = new ProjectRuns(
         {
           statuses: () => node.specific("projectStatuses", {}),
-          start: (id) => node.specific("projectStart", { id }),
-          stop: (id) => node.specific("projectStop", { id }),
+          start: (id, expectedPath) => node.specific("projectStart", { id, expectedPath }),
+          stop: (id, expectedPath) => node.specific("projectStop", { id, expectedPath }),
         },
         current,
         fail,
@@ -90,6 +91,21 @@ export function createNodeModule(sessions: TerminalSessions): ModuleDefinition {
       }
       return {
         page: () => <ModulePage id="node-tabs" tabs={tabs} selected={tab()} onChange={choose} />,
+        startupTargets: async (): Promise<StartupTarget[]> => {
+          const [rows, ready] = await Promise.all([node.specific("groupProjects", {}), runs.refresh()])
+          if (!ready) throw new Error(runs.error())
+          return rows.map(row => ({
+            kind: "language-project", identity: row.id, path: row.path, label: row.label || row.path, port: row.port,
+            state: () => {
+              const phase = runs.state(row.id)?.state
+              if (runs.pending(row.id) || phase === "starting" || phase === "stopping") return "executing"
+              return phase === "running" ? "running" : "stopped"
+            },
+            async run(action) {
+              if (!await runs.run(row.id, action, row.path)) throw new Error(runs.rowError(row.id) || "Project operation failed")
+            },
+          }))
+        },
         initialize: async () => {
           const [loaded, status] = await Promise.all([projects.load(), runs.refresh()])
           if (tab() === "service") await loadInstalled()

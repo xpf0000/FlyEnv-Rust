@@ -1,3 +1,4 @@
+import { serviceTargets } from "../../core/Module/StartupTargets"
 import { signal } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -40,6 +41,7 @@ export function createMongoModule(): ModuleDefinition {
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
         toggle: list.toggleService,
       },
+      startupTargets: serviceTargets(list, () => list.scan(false)),
       initialize: async () => (await Promise.all([list.scan(false), list.refreshStatus()])).every(Boolean),
       monitor: list.serviceInUse,
       inUse: () => list.serviceInUse() || files.busy(),
