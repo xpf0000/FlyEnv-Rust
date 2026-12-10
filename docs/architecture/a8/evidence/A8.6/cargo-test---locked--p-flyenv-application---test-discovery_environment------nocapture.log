@@ -1,0 +1,22 @@
+   Compiling flyenv-shared v0.1.0 (<repo>/crates/shared)
+   Compiling flyenv-terminal v0.1.0 (<repo>/crates/terminal)
+   Compiling flyenv-platform v0.1.0 (<repo>/crates/platform)
+   Compiling flyenv-module-api v0.1.0 (<repo>/crates/module-api)
+   Compiling flyenv-core v0.1.0 (<repo>/crates/core)
+   Compiling flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+   Compiling flyenv-nginx v0.1.0 (<repo>/crates/modules/nginx)
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 3.51s
+     Running tests/discovery_environment.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/b424a3fbae602856/out/discovery_environment-b424a3fbae602856)
+
+running 1 test
+
+running 1 test
+test manager commands: startup=2, two-module load/refresh/list invalidation=0, explicit redetect=2, replaced manager=2
+test startup_owns_environment_and_both_modules_reuse_it ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+
+test startup_owns_environment_and_both_modules_reuse_it ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s

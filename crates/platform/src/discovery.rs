@@ -1,8 +1,10 @@
 //! Bounded-depth filesystem discovery shared by installed-version providers.
 //! Candidate identity is the live executable. Sources and PATH are annotations.
-use crate::scan::ScanPermit;
+use crate::{discovery_env::DiscoveryEnvironment, scan::ScanPermit};
+pub use flyenv_shared::directory_batch::DirectoryBatch;
+use flyenv_shared::directory_batch::DirectoryListing;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     env, fs, io,
     path::{Path, PathBuf},
 };
@@ -28,48 +30,75 @@ fn executable(path: &Path) -> Option<PathBuf> {
     meta.is_file().then_some(real)
 }
 
-fn directories(root: &Path, permit: &ScanPermit<'_>) -> io::Result<Vec<PathBuf>> {
-    let mut result = Vec::new();
-    if let Ok(entries) = root.read_dir() {
-        for entry in entries {
+fn listing(
+    batch: &DirectoryBatch,
+    root: &Path,
+    permit: &ScanPermit<'_>,
+) -> io::Result<Option<std::sync::Arc<DirectoryListing>>> {
+    match batch.listing(root, || permit.check()) {
+        Ok(list) => Ok(Some(list)),
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::Interrupted | io::ErrorKind::TimedOut
+            ) =>
+        {
+            Err(error)
+        }
+        // Optional roots can disappear or be unreadable. Failure is local to the
+        // entrance and the batch leaves it eligible for another reader.
+        Err(_) => {
             permit.check()?;
-            if let Ok(entry) = entry
-                && entry.path().is_dir()
-            {
-                result.push(entry.path());
-            }
+            Ok(None)
         }
     }
-    result.sort();
-    Ok(result)
 }
 
 struct Search<'a, 'p> {
     name: &'a str,
     bins: BTreeMap<PathBuf, &'static str>,
     permit: &'a ScanPermit<'p>,
+    batch: &'a DirectoryBatch,
+    checked: BTreeMap<(PathBuf, bool), usize>,
 }
 
 impl Search<'_, '_> {
     fn walk(&mut self, root: &Path, source: &'static str, depth: usize) -> io::Result<()> {
         self.permit.check()?;
+        let Ok(real) = root.canonicalize() else {
+            return Ok(());
+        };
+        let restricted = cfg!(unix) && matches!(source, "MacPorts" | "System");
         #[cfg(unix)]
-        if matches!(source, "MacPorts" | "System") && !trusted_system_path(root) {
+        if restricted && !trusted_system_path(&real) {
+            return Ok(());
+        }
+        let identity = (real, restricted);
+        if self
+            .checked
+            .get(&identity)
+            .is_some_and(|covered| *covered >= depth)
+        {
+            self.batch.record_walk_skip();
             return Ok(());
         }
         for dir in [root.to_owned(), root.join("bin"), root.join("sbin")] {
             if let Some(bin) = executable(&dir.join(self.name)) {
                 #[cfg(unix)]
-                if matches!(source, "MacPorts" | "System") && !trusted_system_path(&bin) {
+                if restricted && !trusted_system_path(&bin) {
                     continue;
                 }
                 self.bins.entry(bin).or_insert(source);
+                self.checked.insert(identity, usize::MAX);
                 return Ok(());
             }
         }
-        if depth > 0 {
-            for child in directories(root, self.permit)? {
-                self.walk(&child, source, depth - 1)?;
+        if depth == 0 {
+            self.checked.insert(identity, depth);
+        } else if let Some(children) = listing(self.batch, root, self.permit)? {
+            self.checked.insert(identity, depth);
+            for child in children.directories() {
+                self.walk(child, source, depth - 1)?;
             }
         }
         Ok(())
@@ -79,14 +108,12 @@ impl Search<'_, '_> {
 // Automatic system-root discovery must not execute a program planted in a
 // world-writable temporary directory (including one reached via a symlink).
 #[cfg(unix)]
-fn trusted_system_path(path: &Path) -> bool {
+fn trusted_system_path(real: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
-    path.canonicalize().is_ok_and(|real| {
-        real.ancestors().all(|parent| {
-            parent
-                .metadata()
-                .is_ok_and(|m| m.permissions().mode() & 0o002 == 0)
-        })
+    real.ancestors().all(|parent| {
+        parent
+            .metadata()
+            .is_ok_and(|m| m.permissions().mode() & 0o002 == 0)
     })
 }
 
@@ -113,153 +140,26 @@ fn legacy_roots() -> Vec<PathBuf> {
     roots
 }
 
-#[cfg(unix)]
-fn shellenv_cellars(output: &[u8]) -> Option<[PathBuf; 2]> {
-    let text = std::str::from_utf8(output).ok()?;
-    let literal = |key: &str| {
-        let prefix = format!("export {key}=");
-        let mut lines = text.lines().filter_map(|l| l.strip_prefix(&prefix));
-        let value = lines.next()?.strip_prefix('"')?.strip_suffix("\";")?;
-        let path = Path::new(value);
-        (lines.next().is_none()
-            && path.is_absolute()
-            && !value
-                .chars()
-                .any(|c| c.is_control() || matches!(c, '$' | '\\' | '`' | '"')))
-        .then(|| path.to_owned())
-    };
-    Some([
-        literal("HOMEBREW_CELLAR")?,
-        literal("HOMEBREW_PREFIX")?.join("Cellar"),
-    ])
-}
-
-#[cfg(unix)]
-fn homebrew_roots(bin: &Path, permit: &ScanPermit<'_>) -> io::Result<BTreeSet<PathBuf>> {
-    use std::{process::Command, time::Duration};
-    let mut roots = BTreeSet::new();
-    let homebrew = bin
-        .parent()
-        .and_then(Path::parent)
-        .map(|p| p.join("Library/Homebrew"));
-    if bin.ends_with("bin/brew")
-        && homebrew.is_some_and(|dir| {
-            dir.join("brew.sh").is_file() && dir.join("cmd/shellenv.sh").is_file()
-        })
-    {
-        permit.check()?;
-        if let Ok(out) = permit.command_output(
-            Command::new(bin).args(["shellenv", "bash"]),
-            Duration::from_secs(8),
-        ) && out.status.success()
-            && let Some(dirs) = shellenv_cellars(&out.stdout)
-        {
-            roots.extend(dirs);
-            return Ok(roots);
-        }
-    }
-    for arg in ["--cellar", "--prefix"] {
-        permit.check()?;
-        if let Ok(out) = permit.command_output(Command::new(bin).arg(arg), Duration::from_secs(8))
-            && out.status.success()
-        {
-            for line in String::from_utf8_lossy(&out.stdout).lines() {
-                let dir = Path::new(line.trim());
-                if dir.is_absolute() {
-                    roots.insert(if arg == "--prefix" {
-                        dir.join("Cellar")
-                    } else {
-                        dir.to_owned()
-                    });
-                }
-            }
-        }
-    }
-    Ok(roots)
-}
-
-#[cfg(unix)]
-fn cellars(path: &[PathBuf], permit: &ScanPermit<'_>) -> io::Result<BTreeSet<PathBuf>> {
-    let mut prefixes = vec![
-        PathBuf::from("/usr/local"),
-        "/usr/local/Homebrew".into(),
-        "/opt/homebrew".into(),
-        "/opt/nanobrew".into(),
-        "/opt/nanobrew/prefix".into(),
-    ];
-    if cfg!(target_os = "linux") {
-        prefixes.push("/home/linuxbrew/.linuxbrew".into());
-    }
-    if let Some(home) = env::var_os("HOME").map(PathBuf::from) {
-        prefixes.push(home.join(".nanobrew"));
-        if cfg!(target_os = "linux") {
-            prefixes.push(home.join(".linuxbrew"));
-        }
-    }
-    prefixes.extend(env::var_os("HOMEBREW_PREFIX").map(PathBuf::from));
-    let mut roots: BTreeSet<_> = prefixes
-        .iter()
-        .map(|prefix| prefix.join("Cellar"))
-        .collect();
-    roots.extend(env::var_os("HOMEBREW_CELLAR").map(PathBuf::from));
-    let mut checked = BTreeSet::new();
-    for dir in prefixes
-        .iter()
-        .map(|p| p.join("bin"))
-        .chain(path.iter().cloned())
-    {
-        for name in ["brew", "nanobrew", "nb"] {
-            permit.check()?;
-            let path = dir.join(name);
-            if name == "nb" && !dir.ends_with("nanobrew/bin") && !dir.ends_with(".nanobrew/bin") {
-                continue;
-            }
-            let Some(bin) = executable(&path) else {
-                continue;
-            };
-            for prefix in [dir.parent(), bin.parent().and_then(Path::parent)]
-                .into_iter()
-                .flatten()
-            {
-                roots.insert(prefix.join("Cellar"));
-                if prefix.ends_with("Homebrew")
-                    && let Some(base) = prefix.parent()
-                {
-                    roots.insert(base.join("Cellar"));
-                }
-            }
-            if !checked.insert(bin.clone()) {
-                continue;
-            }
-            roots.extend(homebrew_roots(&bin, permit)?);
-        }
-    }
-    Ok(roots
-        .into_iter()
-        .filter_map(|dir| dir.canonicalize().ok())
-        .collect())
-}
-
 fn existing_aliases(
     roots: &[PathBuf],
     executable_name: &str,
+    batch: &DirectoryBatch,
     permit: &ScanPermit<'_>,
 ) -> io::Result<BTreeMap<PathBuf, Vec<String>>> {
     let mut aliases: BTreeMap<PathBuf, Vec<String>> = BTreeMap::new();
     for root in roots {
-        let Ok(scripts) = fs::read_dir(root.join("alias")) else {
+        let Some(scripts) = listing(batch, &root.join("alias"), permit)? else {
             continue;
         };
-        for file in scripts.flatten() {
+        for path in scripts.files() {
             permit.check()?;
-            let path = file.path();
-            let Ok(meta) = file.metadata() else {
+            let Ok(meta) = path.symlink_metadata() else {
                 continue;
             };
-            if !meta.is_file() || path.is_symlink() || meta.len() > 8192 {
+            if !meta.is_file() || meta.len() > 8192 {
                 continue;
             }
-            let Ok(script) = fs::read_to_string(&path) else {
+            let Ok(script) = fs::read_to_string(path) else {
                 continue;
             };
             // FlyEnv's generated wrappers end in an absolute quoted command with
@@ -286,7 +186,9 @@ fn existing_aliases(
                 continue;
             }
             if let Ok(bin) = bin.canonicalize() {
-                let name = file.file_name();
+                let Some(name) = path.file_name() else {
+                    continue;
+                };
                 let name = name.to_string_lossy();
                 let name = if cfg!(windows) {
                     name.strip_suffix(".bat").unwrap_or(&name)
@@ -310,21 +212,29 @@ pub fn discover(
     managed: Option<&Path>,
     custom: &[PathBuf],
     permit: &ScanPermit<'_>,
+    environment: &DiscoveryEnvironment,
+    batch: &DirectoryBatch,
 ) -> io::Result<Vec<Candidate>> {
+    #[cfg(not(unix))]
+    let _ = environment;
     let name = format!("{binary_name}{}", env::consts::EXE_SUFFIX);
     let mut search = Search {
         name: &name,
+        checked: BTreeMap::new(),
+        batch,
         bins: BTreeMap::new(),
         permit,
     };
     let roots = legacy_roots();
-    if let Some(packages) = managed {
-        for dir in directories(packages, permit)? {
+    if let Some(packages) = managed
+        && let Some(entries) = listing(batch, packages, permit)?
+    {
+        for dir in entries.directories() {
             if dir
                 .file_name()
                 .is_some_and(|n| n.to_string_lossy().starts_with(formula))
             {
-                search.walk(&dir, "PoC", 1)?;
+                search.walk(dir, "PoC", 1)?;
             }
         }
     }
@@ -336,14 +246,20 @@ pub fn discover(
         .unwrap_or_default();
     #[cfg(unix)]
     {
-        for cellar in cellars(&path, permit)? {
-            for dir in directories(&cellar, permit)? {
+        for cellar in environment.roots_after_observation(permit)?.iter() {
+            let Some(formulas) = listing(batch, cellar, permit)? else {
+                continue;
+            };
+            for dir in formulas.directories() {
                 if dir
                     .file_name()
                     .is_some_and(|n| n.to_string_lossy().contains(formula))
                 {
-                    for installed in directories(&dir, permit)? {
-                        search.walk(&installed, "Homebrew", 2)?;
+                    let Some(versions) = listing(batch, dir, permit)? else {
+                        continue;
+                    };
+                    for installed in versions.directories() {
+                        search.walk(installed, "Homebrew", 2)?;
                     }
                 }
             }
@@ -364,7 +280,7 @@ pub fn discover(
     for dir in custom {
         search.walk(dir, "Custom", 1)?;
     }
-    let mut aliases = existing_aliases(&roots, &name, permit)?;
+    let mut aliases = existing_aliases(&roots, &name, batch, permit)?;
     Ok(search
         .bins
         .into_iter()
@@ -399,52 +315,51 @@ pub fn version_components(version: &str) -> Option<Vec<u32>> {
     parts.filter(|p| (2..=5).contains(&p.len()))
 }
 
-#[cfg(all(unix, test))]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{PermissionsExt, symlink};
 
     #[test]
-    fn alternate_brew_uses_both_roots_and_incomplete_shellenv_falls_back() {
-        let temp = tempfile::tempdir().unwrap();
-        let prefix = temp.path();
-        let bin = prefix.join("bin/brew");
-        let library = prefix.join("Library/Homebrew");
-        fs::create_dir_all(prefix.join("bin")).unwrap();
-        fs::write(
-            &bin,
-            r#"#!/bin/sh
-echo "$1" >> "$0.calls"
-case "$1" in
-shellenv) echo 'export HOMEBREW_PREFIX="/partial";'; echo 'export HOMEBREW_CELLAR="$UNKNOWN";';;
---prefix) echo /alternate-prefix;;
---cellar) echo /separate-cellar;;
-esac
-"#,
-        )
-        .unwrap();
-        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+    fn visited_directory_preserves_source_depth_and_separate_module_rules() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("root");
+        let nested = root.join("package/bin");
+        fs::create_dir_all(&nested).unwrap();
+        for name in ["nginx", "redis-server"] {
+            fs::write(nested.join(name), "").unwrap();
+            fs::set_permissions(nested.join(name), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let alias = tmp.path().join("alias");
+        symlink(&root, &alias).unwrap();
+        symlink(&root, root.join("cycle")).unwrap();
         let control = crate::scan::ScanControl::default();
         let permit = control.start().unwrap();
-        let expected = BTreeSet::from([
-            PathBuf::from("/alternate-prefix/Cellar"),
-            "/separate-cellar".into(),
-        ]);
-        assert_eq!(homebrew_roots(&bin, &permit).unwrap(), expected);
-        fs::create_dir_all(library.join("cmd")).unwrap();
-        fs::write(library.join("brew.sh"), "").unwrap();
-        fs::write(library.join("cmd/shellenv.sh"), "").unwrap();
-        assert_eq!(homebrew_roots(&bin, &permit).unwrap(), expected);
-        assert_eq!(
-            fs::read_to_string(bin.with_extension("calls")).unwrap(),
-            "--cellar\n--prefix\nshellenv\n--cellar\n--prefix\n"
+        let batch = DirectoryBatch::default();
+        for name in ["nginx", "redis-server"] {
+            let mut search = Search {
+                name,
+                permit: &permit,
+                batch: &batch,
+                checked: BTreeMap::new(),
+                bins: BTreeMap::new(),
+            };
+            search.walk(&alias, "FlyEnv", 0).unwrap();
+            assert!(search.bins.is_empty());
+            search.walk(&root, "Homebrew", 1).unwrap();
+            search.walk(&alias, "Custom", 1).unwrap();
+            assert_eq!(search.bins.len(), 1);
+            assert_eq!(
+                search.bins.get(&nested.join(name).canonicalize().unwrap()),
+                Some(&"Homebrew")
+            );
+        }
+        let stats = batch.stats();
+        eprintln!(
+            "two modules, aliases/cycle and differing depths: reads={} hits={} walk_skips={}",
+            stats.reads, stats.hits, stats.walk_skips
         );
-        let good =
-            b"export HOMEBREW_PREFIX=\"/alternate prefix\";\nexport HOMEBREW_CELLAR=\"/actual\";\n";
-        assert_eq!(
-            shellenv_cellars(good),
-            Some(["/actual".into(), "/alternate prefix/Cellar".into()])
-        );
-        assert!(shellenv_cellars(b"export HOMEBREW_PREFIX=\"/tmp\";").is_none());
+        assert_eq!((stats.reads, stats.hits), (1, 1));
+        assert!(stats.walk_skips >= 4);
     }
 }

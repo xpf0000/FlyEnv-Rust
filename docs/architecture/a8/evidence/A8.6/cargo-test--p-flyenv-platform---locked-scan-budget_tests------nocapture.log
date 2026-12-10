@@ -1,0 +1,17 @@
+   Compiling flyenv-platform v0.1.0 (<repo>/crates/platform)
+    Finished `test` profile [unoptimized] target(s) in 1.61s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/cf8c06f7b0159746/out/flyenv_platform-cf8c06f7b0159746)
+
+running 2 tests
+superseded package query elapsed 274.206542ms, descendant reaped
+test scan::budget_tests::replaced_scan_interrupts_package_query_and_reaps_its_descendant ... ok
+queue + candidate elapsed 3.018503417s, descendant reaped
+test scan::budget_tests::queue_time_reduces_the_running_candidate_budget ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 19 filtered out; finished in 3.02s
+
+     Running tests/cache_capacity.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/150d500ce3221055/out/cache_capacity-150d500ce3221055)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s

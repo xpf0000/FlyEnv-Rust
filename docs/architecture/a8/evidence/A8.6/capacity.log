@@ -1,0 +1,12 @@
+    Blocking waiting for file lock on build directory
+   Compiling flyenv-platform v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/platform)
+    Finished `test` profile [unoptimized] target(s) in 7.18s
+     Running tests/cache_capacity.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/150d500ce3221055/out/cache_capacity-150d500ce3221055)
+
+running 2 tests
+test capacity_session ... ok
+{"cold":{"candidates":300,"commands":300,"hits":0,"persisted":300,"pid":57832,"reverse":false},"reversed_restart":{"candidates":300,"commands":0,"hits":300,"persisted":300,"pid":58135,"reverse":true},"same_order_restart":{"candidates":300,"commands":0,"hits":300,"persisted":300,"pid":58134,"reverse":false}}
+{"bytes":2181812,"large_restart":{"candidates":300,"commands":0,"hits":300,"persisted":301,"pid":58139,"reverse":false},"repaired":{"candidates":300,"commands":1,"hits":299,"persisted":301,"pid":58137,"reverse":false}}
+test larger_working_set_reuses_every_probe_after_restart ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.18s

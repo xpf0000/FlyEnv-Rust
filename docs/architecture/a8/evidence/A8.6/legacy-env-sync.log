@@ -1,0 +1,7 @@
+3e892287 isolated archive; reference node_modules; tmp FLYENV_POC_HOME
+$ node_modules/.bin/tsx scripts/env-sync-coordinator-test.ts
+appDebugLog:  [EnvSync][local-fallback] Error: main unavailable
+appDebugLog:  [EnvSync][local-fallback] Error: main unavailable
+env sync coordinator tests passed
+
+exit 0

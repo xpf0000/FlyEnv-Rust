@@ -7,21 +7,25 @@ pub(crate) fn register(
     root: &Path,
     cache: Arc<flyenv_platform::version_cache::VersionCache>,
 ) -> Result<ModuleRegistry> {
-    let mut registry = ModuleRegistry::default();
+    let environment = Arc::new(flyenv_platform::discovery_env::DiscoveryEnvironment::default());
+    let mut registry = ModuleRegistry::with_environment(Arc::clone(&environment));
+    let nginx_environment = Arc::clone(&environment);
     let directory = root.to_owned();
-    let nginx_cache = cache.clone();
+    let nginx_cache = Arc::clone(&cache);
     registry.register(MANIFEST, move || {
-        Ok(Arc::new(NginxModule::with_cache(
+        Ok(Arc::new(NginxModule::with_discovery(
             directory.clone(),
-            nginx_cache.clone(),
+            Arc::clone(&nginx_cache),
+            Arc::clone(&nginx_environment),
         )?))
     })?;
     if std::env::var_os("FLYENV_ARCH_REDIS").as_deref() == Some(std::ffi::OsStr::new("1")) {
         let directory = root.to_owned();
         registry.register(flyenv_redis::MANIFEST, move || {
-            Ok(Arc::new(flyenv_redis::RedisModule::with_cache(
+            Ok(Arc::new(flyenv_redis::RedisModule::with_discovery(
                 &directory,
-                cache.clone(),
+                Arc::clone(&cache),
+                Arc::clone(&environment),
             )?))
         })?;
     }

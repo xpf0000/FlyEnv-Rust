@@ -53,6 +53,6 @@ Redis 提供了第二种接入范例。它声明 service、config、logs、termi
 
 先记录原版该软件的安装来源、命令实际读取的文件、可接受的输出与排序。实现 InstallationProvider 并声明 installations 能力；普通工具也可以仅提供该能力。复用平台候选枚举与探测缓存，由模块指定二进制名、搜索名、解析规则版本和 validator。改动参数或解析语义时更换规则标识。软件特有的 SDKMAN/GVM 等来源由该模块补充。配置和日志字段沿用模块返回的安装行。
 
-模块从组合根取得所属应用数据根的 VersionCache。新安装或卸载在文件发布或移除时推进 installation_revision；通过 ModuleClient 和 application.installed 读取共享列表。按需激活使用 load，缓存只读使用 cached，用户刷新及外部操作完成后使用 refresh。将查询的剩余预算传给候选枚举、获取许可和实际子命令。服务操作所需的二进制资格仍由模块独立核实。
+模块从组合根取得所属应用数据根的 VersionCache 和包管理器 DiscoveryEnvironment，通过 scan_in_batch 复用本次请求的 DirectoryBatch。包管理器命令由应用环境 owner 统一执行。新安装或卸载在文件发布或移除时推进 installation_revision；通过 ModuleClient 和 application.installed 读取共享列表。按需激活使用 load，缓存只读使用 cached，用户刷新及外部操作完成后使用 refresh。将查询的剩余预算传给候选枚举、获取许可和实际子命令。服务操作所需的二进制资格仍由模块独立核实。
 
 按 [查询契约](a8/VERSION-DISCOVERY-CONTRACT.md) 用真实路由验证空表、失败、来源变化、迟到结果与独立进程重启。模块若有特殊 stdout/stderr 或结构化结果，要覆盖校验失败后再次探测。

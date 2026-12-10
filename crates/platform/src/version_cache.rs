@@ -3,17 +3,15 @@
 use flyenv_shared::managed::ManagedDirectory;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{HashSet, VecDeque},
+    collections::{BTreeMap, HashSet},
     fs::{self, File},
-    io::{self, Read, Write},
+    io::{self, BufReader, BufWriter, Write},
     path::{Path, PathBuf},
     sync::{Arc, Condvar, Mutex, OnceLock, mpsc},
     thread,
     time::{Duration, SystemTime},
 };
 
-const CAPACITY: usize = 256;
-const MAX_BYTES: u64 = 2 * 1024 * 1024;
 const DEBOUNCE: Duration = Duration::from_secs(2);
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -73,7 +71,7 @@ impl Fingerprint {
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 struct Key {
     path: PathBuf,
     rule: String,
@@ -89,12 +87,12 @@ struct Entry {
 #[serde(rename_all = "camelCase")]
 struct Snapshot {
     schema_version: u32,
-    entries: VecDeque<Entry>,
+    entries: Vec<Arc<Entry>>,
 }
 
 #[derive(Default)]
 struct State {
-    entries: VecDeque<Entry>,
+    entries: BTreeMap<Key, Arc<Entry>>,
     pending: HashSet<Key>,
     revision: u64,
     saved: u64,
@@ -118,15 +116,14 @@ impl Drop for Flight<'_> {
     }
 }
 
-fn load(path: &Path) -> io::Result<VecDeque<Entry>> {
+fn load(path: &Path) -> io::Result<Vec<Arc<Entry>>> {
     if !path.try_exists()? {
-        return Ok(VecDeque::new());
+        return Ok(Vec::new());
     }
     let meta = fs::symlink_metadata(path)?;
-    if !meta.is_file() || meta.len() > MAX_BYTES {
+    if !meta.is_file() {
         return Err(io::Error::other("invalid version cache file"));
     }
-    let mut bytes = Vec::new();
     let mut options = File::options();
     options.read(true);
     #[cfg(unix)]
@@ -138,12 +135,8 @@ fn load(path: &Path) -> io::Result<VecDeque<Entry>> {
     if !file.metadata()?.is_file() {
         return Err(io::Error::other("invalid cache file type"));
     }
-    file.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > MAX_BYTES {
-        return Err(io::Error::other("oversized cache"));
-    }
-    let data: Snapshot = serde_json::from_slice(&bytes)?;
-    if data.schema_version != 1 || data.entries.len() > CAPACITY {
+    let data: Snapshot = serde_json::from_reader(BufReader::new(file))?;
+    if data.schema_version != 1 {
         return Err(io::Error::other("unsupported version cache"));
     }
     Ok(data.entries)
@@ -178,7 +171,7 @@ fn drain(shared: &Shared, mut persist: impl FnMut(&Snapshot) -> io::Result<()>) 
                 state.revision,
                 Snapshot {
                     schema_version: 1,
-                    entries: state.entries.clone(),
+                    entries: state.entries.values().cloned().collect(),
                 },
             )
         };
@@ -193,12 +186,12 @@ fn save(dir: &ManagedDirectory, shared: &Shared) -> io::Result<()> {
             return Err(io::Error::other("version cache directory moved"));
         }
         let started = std::time::Instant::now();
-        let bytes = serde_json::to_vec(snapshot)?;
-        if bytes.len() as u64 > MAX_BYTES {
-            return Err(io::Error::other("oversized cache snapshot"));
-        }
         let mut file = tempfile::NamedTempFile::new_in(&dir.path)?;
-        file.write_all(&bytes)?;
+        {
+            let mut output = BufWriter::new(file.as_file_mut());
+            serde_json::to_writer(&mut output, snapshot)?;
+            output.flush()?;
+        }
         file.as_file().sync_all()?;
         file.persist(dir.path.join("probes.json"))
             .map_err(|e| e.error)?;
@@ -275,11 +268,14 @@ impl Runtime {
                         .lock()
                         .unwrap_or_else(|e| e.into_inner())
                         .entries = entries
+                        .into_iter()
+                        .map(|entry| (entry.key.clone(), entry))
+                        .collect()
                 }
                 Err(_) => eprintln!("Ignoring unreadable version cache"),
             }
             let (send, recv) = mpsc::channel();
-            let worker = shared.clone();
+            let worker = Arc::clone(&shared);
             thread::Builder::new()
                 .name("version-cache".into())
                 .spawn(move || writer(dir, worker, recv))?;
@@ -369,36 +365,26 @@ impl VersionCache {
         };
         check()?;
         let fingerprint = Fingerprint::read(&path)?;
+        let previous = shared
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entries
+            .get(&key)
+            .cloned();
+        if let Some(entry) = &previous
+            && entry.fingerprint == fingerprint
+            && let Some(result) = serde_json::from_value(entry.value.clone())
+                .ok()
+                .filter(&valid)
         {
-            let mut state = shared.state.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some((index, result)) =
-                state.entries.iter().enumerate().find_map(|(index, entry)| {
-                    if entry.key != key || entry.fingerprint != fingerprint {
-                        return None;
-                    }
-                    serde_json::from_value(entry.value.clone())
-                        .ok()
-                        .filter(&valid)
-                        .map(|value| (index, value))
-                })
-                && let Some(entry) = state.entries.remove(index)
-            {
-                state.entries.push_back(entry);
-                if metrics() {
-                    eprintln!("version-cache hit");
-                }
-                return Ok(result);
+            if metrics() {
+                eprintln!("version-cache hit");
             }
+            return Ok(result);
         }
         if metrics() {
-            if shared
-                .state
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .entries
-                .iter()
-                .any(|e| e.key == key)
-            {
+            if previous.is_some() {
                 eprintln!("version-cache invalidated");
             }
             eprintln!("version-cache miss");
@@ -420,15 +406,14 @@ impl VersionCache {
             return Ok(value);
         };
         let mut state = shared.state.lock().unwrap_or_else(|e| e.into_inner());
-        state.entries.retain(|e| e.key != key);
-        if state.entries.len() >= CAPACITY {
-            state.entries.pop_front();
-        }
-        state.entries.push_back(Entry {
-            key,
-            fingerprint,
-            value: encoded,
-        });
+        state.entries.insert(
+            key.clone(),
+            Arc::new(Entry {
+                key,
+                fingerprint,
+                value: encoded,
+            }),
+        );
         state.revision += 1;
         if let Some(writer) = &rt.writer
             && !shared

@@ -1,0 +1,10 @@
+    Checking flyenv-shared v0.1.0 (<repo>/crates/shared)
+    Checking flyenv-platform v0.1.0 (<repo>/crates/platform)
+    Checking flyenv-terminal v0.1.0 (<repo>/crates/terminal)
+    Checking flyenv-module-api v0.1.0 (<repo>/crates/module-api)
+    Checking flyenv-core v0.1.0 (<repo>/crates/core)
+    Checking flyenv-redis v0.1.0 (<repo>/crates/modules/redis)
+    Checking flyenv-nginx v0.1.0 (<repo>/crates/modules/nginx)
+    Checking flyenv-application v0.1.0 (<repo>/crates/application)
+    Checking flyenv-native v0.1.0 (<repo>/ext/flyenv-native)
+    Finished `dev` profile [unoptimized] target(s) in 2.48s

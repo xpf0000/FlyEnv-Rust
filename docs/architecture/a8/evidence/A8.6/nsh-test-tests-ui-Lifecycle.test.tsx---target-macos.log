@@ -1,0 +1,5 @@
+✓ built the Rust crate flyenv-native (257ms)
+✓ built the development host for macOS (378ms)
+✓ tests/ui/Lifecycle.test.tsx › concurrent exit gestures share confirmation, cancellation preserves running services (0ms)
+✓ tests/ui/Lifecycle.test.tsx › a failed native stop keeps the app open and permits retry (0ms)
+✓ 2 tests: 2 passed, 0 failed (386ms)

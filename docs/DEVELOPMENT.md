@@ -86,3 +86,5 @@ python3 scripts/measure-architecture.py \
 本地聚焦验证使用 `cargo test --locked -p flyenv-application --test installed_lists --test restart_probes --test installed_budget`。默认 workspace 测试和现有 macOS CI 已包括这些用例。restart_probes 在独立进程使用计数程序，installed_budget 检查真实子进程回收。另有一次真实软件比较，可在 Unix 且 PATH 已有 Nginx 与 redis-server 时运行 `python3 scripts/measure-version-discovery.py --revision HEAD --output /tmp/flyenv-a8.jsonl`。该脚本从指定 Git 提交构建，核对外部命令记录；工作树中的未提交改动不在测量中。产品实机数据与范围见 [A8 性能报告](architecture/a8/PERFORMANCE-REPORT.md) 和 [查询契约](architecture/a8/VERSION-DISCOVERY-CONTRACT.md)。
 
 复验双模块原生注册使用 `FLYENV_ARCH_REDIS=1 nsh test tests/architecture/Manifest.test.tsx --target macos`。用相同版本和扫描范围单独比较持久化命中的耗时，可对测量命令增加 `--verify-revision HEAD --cache-control-output /tmp/flyenv-cache-control.jsonl`。
+
+[A8.6 环境与目录缓存验收](architecture/a8/GATE-A8.6.md)记录管理器重探、批次目录变更与超过 256 个候选的重启复现步骤。包管理器位置在应用外发生变化时，查询会复核文件身份；主动重探可调用 application.redetectEnvironment。查看批次枚举次数时启用 FLYENV_VERSION_CACHE_METRICS=1，分别读取 reads、hits 和 walk_skips。

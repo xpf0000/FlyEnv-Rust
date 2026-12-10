@@ -1,0 +1,25 @@
+   Compiling flyenv-platform v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/platform)
+    Finished `test` profile [unoptimized] target(s) in 1.54s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/cf8c06f7b0159746/out/flyenv_platform-cf8c06f7b0159746)
+
+running 1 test
+test discovery_env::tests::known_cellar_appears_disappears_and_retargets_without_manager_commands ... FAILED
+
+failures:
+
+---- discovery_env::tests::known_cellar_appears_disappears_and_retargets_without_manager_commands stdout ----
+
+thread 'discovery_env::tests::known_cellar_appears_disappears_and_retargets_without_manager_commands' (68900245) panicked at crates/platform/src/discovery_env_tests.rs:340:9:
+assertion `left == right` failed
+  left: 4
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    discovery_env::tests::known_cellar_appears_disappears_and_retargets_without_manager_commands
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.33s
+
+error: test failed, to rerun pass `-p flyenv-platform --lib`
+exit 101

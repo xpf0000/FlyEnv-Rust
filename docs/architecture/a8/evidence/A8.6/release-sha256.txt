@@ -1,0 +1,2 @@
+3c7bdc05c75d0a33fd01dc377862f12b3f037891e7910ff91f073a3ff04f61a6 dist/a8-final/FlyEnv Native PoC.app/Contents/MacOS/FlyEnvNativePoC
+33033fd8f060786db37f5fbcb8188728e21532e77dc547106dd77ed8da895258 dist/a86-release/FlyEnv Native PoC.app/Contents/MacOS/FlyEnvNativePoC

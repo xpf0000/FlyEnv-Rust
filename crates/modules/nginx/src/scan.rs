@@ -24,7 +24,11 @@ pub(crate) fn valid_version(version: &str) -> bool {
 }
 
 impl NginxModule {
-    pub(crate) fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
+    pub(crate) fn discover_versions(
+        &self,
+        directories: &[PathBuf],
+        batch: &flyenv_shared::directory_batch::DirectoryBatch,
+    ) -> Result<Vec<Installation>> {
         let permit = self.scans.start()?;
         let candidates = discover(
             "nginx",
@@ -32,6 +36,8 @@ impl NginxModule {
             Some(&self.packages()),
             directories,
             &permit,
+            &self.environment,
+            batch,
         )?;
         let probes = candidates.into_iter().map(|candidate| {
             permit.check()?;

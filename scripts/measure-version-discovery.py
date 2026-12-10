@@ -21,22 +21,65 @@ printf '%s\\t%s\\t%s\\n' "$1" "$2" "$code" >> "$FLYENV_MEASURE_COMMANDS"
 exit "$code"'''
 
 
-def build(revision, directory, target):
+
+def measure_legacy_directories(source_file):
+    # A8.5 predates DirectoryBatch counters. Instrument the two read_dir sites
+    # inside its disposable source copy, preserving its discovery behavior.
+    if not source_file.exists():
+        return
+    source = source_file.read_text()
+    count_dir = '    if let Ok(entries) = root.read_dir() {'
+    count_alias = '        let Ok(scripts) = fs::read_dir(root.join("alias")) else {'
+    if count_dir not in source or count_alias not in source:
+        return
+    counter = '''
+thread_local! {
+    static BENCH_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+struct BenchReads;
+impl Drop for BenchReads {
+    fn drop(&mut self) {
+        let count = BENCH_READS.with(|reads| reads.replace(0));
+        eprintln!("version-directory reads={count} hits=0 walk_skips=0");
+    }
+}
+'''
+    start = '    let name = format!("{binary_name}{}", env::consts::EXE_SUFFIX);'
+    if source.count(start) != 1:
+        raise ValueError("Inspect legacy discovery instrumentation before measuring")
+    count = 'BENCH_READS.with(|reads| reads.set(reads.get() + 1));'
+    source = source.replace(count_dir, "    " + count + "\n" + count_dir)
+    source = source.replace(count_alias, "        " + count + "\n" + count_alias)
+    source_file.write_text(source.replace(start, "    let _measure = BenchReads;\n" + start) + counter)
+
+
+def build(revision, directory, target_parent):
     src = directory / "src"
     src.mkdir(parents=True)
     sha = subprocess.check_output(["git", "rev-parse", "--verify", revision + "^{commit}"],
                                   cwd=REPO, text=True).strip()
+    # Never publish temporary-revision artifacts into the live workspace target.
+    target = target_parent / "version-benchmark" / sha
     with tempfile.TemporaryFile() as archive:
         subprocess.run(["git", "archive", sha], cwd=REPO, stdout=archive, check=True)
         archive.seek(0)
         subprocess.run(["tar", "-xf", "-", "-C", src], stdin=archive, check=True)
+    # Rebuild this revision after changing its benchmark-only instrumentation.
+    for file in (src / "crates").rglob("*.rs"):
+        file.touch()
     file = src / "crates/platform/src/command.rs"
     source = file.read_text()
     if source.count(TRACK) != 1:
         raise ValueError("Unix probe supervisor changed; inspect before measuring")
     file.write_text(source.replace(TRACK, OBSERVE))
-    shutil.copyfile(REPO / "scripts/version-measure/session.rs",
-                    src / "crates/application/examples/version_session.rs")
+    measure_legacy_directories(src / "crates/platform/src/discovery.rs")
+    driver = (REPO / "scripts/version-measure/session.rs").read_text()
+    if "pub fn wait_discovery_environment(" in (src / "crates/application/src/lib.rs").read_text():
+        driver = driver.replace("// VERSION_MEASURE_ENVIRONMENT_READY", """
+        if std::env::var_os("FLYENV_MEASURE_WAIT_ENVIRONMENT").is_some() {
+            context.wait_discovery_environment()?;
+        }""")
+    (src / "crates/application/examples/version_session.rs").write_text(driver)
     subprocess.run(["cargo", "build", "--locked", "-p", "flyenv-application",
                     "--example", "version_session", "--target-dir", target], cwd=src, check=True)
     exe = directory / "version_session"
@@ -44,7 +87,7 @@ def build(revision, directory, target):
     return sha, exe
 
 
-def session(exe, root, custom=(), path=None, crash=False, batch=False):
+def session(exe, root, custom=(), path=None, crash=False, batch=False, wait_environment=False):
     root.mkdir(exist_ok=True)
     commands = root.parent / "commands.tsv"
     commands.write_bytes(b"")
@@ -54,6 +97,8 @@ def session(exe, root, custom=(), path=None, crash=False, batch=False):
     if path is not None:
         env["PATH"] = path
     env["FLYENV_VERSION_CACHE_METRICS"] = "1"
+    if wait_environment:
+        env["FLYENV_MEASURE_WAIT_ENVIRONMENT"] = "1"
     if batch:
         env["FLYENV_MEASURE_BATCH"] = "1"
     if crash:
@@ -76,12 +121,23 @@ def session(exe, root, custom=(), path=None, crash=False, batch=False):
         expected_status = -9 if crash else 0
         if child.returncode != expected_status:
             raise RuntimeError(f"Probe session exited {child.returncode}: {messages}")
-    log = [line.split("\t") for line in commands.read_text().splitlines()]
+    phase = "before-open"
+    by_phase = {}
+    log = []
+    for line in commands.read_text().splitlines():
+        parts = line.split("\t")
+        if parts[0] == "@phase":
+            phase = parts[1]
+            by_phase.setdefault(phase, [])
+        else:
+            log.append(parts)
+            by_phase.setdefault(phase, []).append(parts)
     for row in rows[:4]:
         if not row["items"]:
             raise AssertionError(f"Missing real {row['module']} installation")
-    return dict(pid=child.pid, exit_code=child.returncode, rows=rows, commands=log,
-                metrics=[m for m in messages if m.startswith("version-cache ")])
+    return dict(pid=child.pid, exit_code=child.returncode, rows=rows, commands=log, commands_by_phase=by_phase,
+                metrics=[m for m in messages if m.startswith("version-cache ")],
+                directory_metrics=[m for m in messages if m.startswith("version-directory ")])
 
 
 def versions(record):
@@ -254,12 +310,18 @@ def main():
     parser.add_argument("--revision", action="append", required=True)
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--target-dir", type=Path)
+    parser.add_argument("--target-dir", type=Path, help="Parent for isolated per-revision build targets")
     parser.add_argument("--verify-revision", help="Require persistent cache behavior for this revision")
     parser.add_argument("--invalidation-output", type=Path,
                         help="Record independent process tests for the verified revision")
     parser.add_argument("--cache-control-output", type=Path,
                         help="Compare initialized restarts with and without the saved probe file")
+    parser.add_argument("--settled-output", type=Path,
+                        help="Wait for initial environment detection, then measure each module")
+    parser.add_argument("--batch-output", type=Path,
+                        help="Measure both modules in one batch after initial detection")
+    parser.add_argument("--compare-items", action="store_true",
+                        help="Require equal binary paths, versions and discovery annotations across builds")
     args = parser.parse_args()
     if args.cache_control_output and not args.verify_revision:
         parser.error("--cache-control-output requires --verify-revision")
@@ -277,19 +339,34 @@ def main():
                                              cwd=REPO, text=True).strip()
             if verify not in dict(exes):
                 parser.error("--verify-revision must also be included in --revision")
-        with args.output.open("w") as out:
+        def measure_pairs(out, *, wait_environment=False, batch=False):
             for i in range(args.rounds):
+                items_by_phase = {}
                 for sha, exe in (list(reversed(exes)) if i % 2 else exes):
                     with tempfile.TemporaryDirectory(dir=lab) as tmp:
                         cold = None
                         for phase in ("cold", "restart"):
-                            record = session(exe, Path(tmp) / "data")
+                            record = session(exe, Path(tmp) / "data", wait_environment=wait_environment, batch=batch)
                             print(json.dumps(dict(revision=sha, round=i + 1, phase=phase, **record)),
                                   file=out, flush=True)
+                            if args.compare_items:
+                                keys = ("bin", "version", "source", "inPath", "aliases", "installDir")
+                                rows = [[{key: item[key] for key in keys} for item in row["items"]]
+                                        for row in record["rows"][:4]]
+                                expected = items_by_phase.setdefault(phase, rows)
+                                assert rows == expected, (sha, phase, rows, expected)
                             if phase == "cold":
                                 cold = record
                             elif sha == verify:
                                 assert_pair(cold, record)
+        with args.output.open("w") as out:
+            measure_pairs(out)
+        if args.settled_output:
+            with args.settled_output.open("w") as out:
+                measure_pairs(out, wait_environment=True)
+        if args.batch_output:
+            with args.batch_output.open("w") as out:
+                measure_pairs(out, wait_environment=True, batch=True)
         if args.cache_control_output:
             with args.cache_control_output.open("w") as out:
                 cache_control(verify, dict(exes)[verify], lab / "paired", args.rounds, out)

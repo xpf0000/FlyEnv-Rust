@@ -13,6 +13,7 @@ mod preferences;
 mod scan;
 mod service;
 
+use flyenv_platform::{discovery_env::DiscoveryEnvironment, version_cache::VersionCache};
 use flyenv_shared::managed::ManagedDirectory;
 use std::{
     collections::BTreeMap,
@@ -24,7 +25,8 @@ use std::{
 
 pub struct NginxModule {
     installed_revision: Arc<std::sync::atomic::AtomicU64>,
-    cache: std::sync::Arc<flyenv_platform::version_cache::VersionCache>,
+    cache: std::sync::Arc<VersionCache>,
+    environment: std::sync::Arc<DiscoveryEnvironment>,
     scans: flyenv_platform::scan::ScanControl,
     root: PathBuf,
     instance: Arc<File>,
@@ -38,15 +40,18 @@ pub struct NginxModule {
 
 impl NginxModule {
     pub fn open(root: PathBuf) -> Result<Self> {
-        let cache = std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
-            root.to_owned(),
-        ));
+        let cache = std::sync::Arc::new(VersionCache::new(root.to_owned()));
         Self::with_cache(root, cache)
     }
 
-    pub fn with_cache(
+    pub fn with_cache(root: PathBuf, cache: std::sync::Arc<VersionCache>) -> Result<Self> {
+        Self::with_discovery(root, cache, Default::default())
+    }
+
+    pub fn with_discovery(
         root: PathBuf,
-        cache: std::sync::Arc<flyenv_platform::version_cache::VersionCache>,
+        cache: std::sync::Arc<VersionCache>,
+        environment: std::sync::Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
         let owned = ManagedDirectory::open(&root, "nginx")?;
         let root = owned.path.clone();
@@ -83,6 +88,7 @@ impl NginxModule {
         Ok(Self {
             installed_revision: Arc::default(),
             cache,
+            environment,
             scans: Default::default(),
             root,
             instance: owned.lease,

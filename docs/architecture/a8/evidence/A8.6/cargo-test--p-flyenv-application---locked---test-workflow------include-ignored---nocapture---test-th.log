@@ -1,0 +1,15 @@
+   Compiling flyenv-platform v0.1.0 (<repo>/crates/platform)
+error[E0432]: unresolved import `flyenv_shared::directory_batch`
+ --> crates/platform/src/discovery.rs:4:24
+  |
+4 | pub use flyenv_shared::directory_batch::DirectoryBatch;
+  |                        ^^^^^^^^^^^^^^^ could not find `directory_batch` in `flyenv_shared`
+
+error[E0432]: unresolved import `flyenv_shared::directory_batch`
+ --> crates/platform/src/discovery.rs:5:20
+  |
+5 | use flyenv_shared::directory_batch::DirectoryListing;
+  |                    ^^^^^^^^^^^^^^^ could not find `directory_batch` in `flyenv_shared`
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `flyenv-platform` (lib) due to 2 previous errors

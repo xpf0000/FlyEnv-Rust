@@ -11,6 +11,7 @@ use flyenv_module_api::{
 };
 use flyenv_platform::discovery::{discover, version_components};
 use flyenv_platform::process::{OwnedProcess, StopSignal, version_output};
+use flyenv_platform::{discovery_env::DiscoveryEnvironment, version_cache::VersionCache};
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
 use std::{
     collections::BTreeSet,
@@ -37,7 +38,8 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 };
 
 pub struct RedisModule {
-    cache: std::sync::Arc<flyenv_platform::version_cache::VersionCache>,
+    cache: std::sync::Arc<VersionCache>,
+    environment: std::sync::Arc<DiscoveryEnvironment>,
     scans: flyenv_platform::scan::ScanControl,
     _owner: ManagedDirectory,
     dir: PathBuf,
@@ -49,15 +51,18 @@ pub struct RedisModule {
 
 impl RedisModule {
     pub fn open(root: &Path) -> Result<Self> {
-        let cache = std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
-            root.to_owned(),
-        ));
+        let cache = std::sync::Arc::new(VersionCache::new(root.to_owned()));
         Self::with_cache(root, cache)
     }
 
-    pub fn with_cache(
+    pub fn with_cache(root: &Path, cache: std::sync::Arc<VersionCache>) -> Result<Self> {
+        Self::with_discovery(root, cache, Default::default())
+    }
+
+    pub fn with_discovery(
         root: &Path,
-        cache: std::sync::Arc<flyenv_platform::version_cache::VersionCache>,
+        cache: std::sync::Arc<VersionCache>,
+        environment: std::sync::Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "redis")?;
         let dir = owner.create_subdirectory(Path::new("instance"))?;
@@ -72,6 +77,7 @@ impl RedisModule {
         }
         Ok(Self {
             cache,
+            environment,
             scans: Default::default(),
             _owner: owner,
             dir,
@@ -220,8 +226,27 @@ fn ping(address: SocketAddr) -> bool {
 
 impl InstallationProvider for RedisModule {
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
+        let deadline = flyenv_platform::scan::deadline();
+        flyenv_platform::scan::with_deadline(deadline, || {
+            self.environment.generation();
+            self.scan_in_batch(directories, &Default::default())
+        })
+    }
+    fn scan_in_batch(
+        &self,
+        directories: &[PathBuf],
+        batch: &flyenv_shared::directory_batch::DirectoryBatch,
+    ) -> Result<Vec<Installation>> {
         let permit = self.scans.start()?;
-        let candidates = discover("redis-server", "redis", None, directories, &permit)?;
+        let candidates = discover(
+            "redis-server",
+            "redis",
+            None,
+            directories,
+            &permit,
+            &self.environment,
+            batch,
+        )?;
         let probes = candidates.into_iter().map(|candidate| {
             permit.check()?;
             let version = self.cache.version(

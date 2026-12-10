@@ -1,0 +1,48 @@
+git -C ../FlyEnv log --format=%h %s --all -S checkedDir -- src/fork/util/Version.ts
+743e1858 1. Switch all code to ESM format 2. Merge macOS and Windows code. All platform code will be in a single branch going forward. 3. The renderer process will communicate exclusively via IPC.
+exit 0
+
+git -C ../FlyEnv grep -n versionDirCache must be cleared 043533fa -- scripts/mssql-plugin-test.ts
+043533fa:scripts/mssql-plugin-test.ts:222:  // versionDirCache must be cleared before scanning (plugin README contract).
+exit 0
+
+<legacy>/node_modules/.bin/tsx scripts/mssql-plugin-test.ts
+mssql plugin contract tests passed
+exit 0
+
+cargo test --locked -p flyenv-shared --test directory_batch -- --nocapture
+   Compiling flyenv-shared v0.1.0 (./crates/shared)
+    Finished `test` profile [unoptimized] target(s) in 0.65s
+     Running tests/directory_batch.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-shared/f002488f2fc313b9/out/directory_batch-f002488f2fc313b9)
+
+running 3 tests
+eight simultaneous lookups: reads=1 hits=7 (87.5%)
+test concurrent_readers_share_one_enumeration_and_batches_start_fresh ... ok
+test canonical_alias_shares_entries_and_symlink_child_type_is_checked_live ... ok
+test cancelled_waiter_does_not_poison_owner_and_partial_enumerations_retry ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+exit 0
+
+cargo test --locked -p flyenv-platform visited_directory -- --nocapture
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/82b43b3e4684cc54/out/flyenv_platform-82b43b3e4684cc54)
+
+running 1 test
+two modules, aliases/cycle and differing depths: reads=1 hits=1 walk_skips=4
+test discovery::tests::visited_directory_preserves_source_depth_and_separate_module_rules ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.00s
+
+     Running tests/cache_capacity.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/f088279825a39664/out/cache_capacity-f088279825a39664)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+exit 0
+
+cargo clippy --locked -p flyenv-platform -p flyenv-shared --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized] target(s) in 0.11s
+exit 0

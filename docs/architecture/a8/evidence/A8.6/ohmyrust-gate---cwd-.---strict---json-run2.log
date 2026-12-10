@@ -1,0 +1,56 @@
+{
+  "cwd": "<repo>",
+  "exit_code": 2,
+  "gates": [
+    {
+      "errors": 0,
+      "name": "static_audit",
+      "output": ".nsh/rust/ios-app/main.rs:14 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/ios-app/main.rs:21 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/ios-app/main.rs:28 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/ios-app/main.rs:36 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/macos-app/main.rs:14 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/macos-app/main.rs:21 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/macos-app/main.rs:28 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/macos-app/main.rs:36 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/test/main.rs:10 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).\n.nsh/rust/test/main.rs:16 [ALLOW_WITHOUT_REASON] #[allow(...)] should include reason = \"...\" (or use #[expect(..., reason = \"...\")]).",
+      "status": "fail",
+      "warnings": 42
+    },
+    {
+      "command": "cargo fmt --check",
+      "duration_ms": 309,
+      "exit_code": 0,
+      "name": "fmt",
+      "status": "pass",
+      "timed_out": false
+    },
+    {
+      "command": "cargo clippy --all-targets --all-features -- -D warnings",
+      "duration_ms": 2408,
+      "exit_code": 0,
+      "name": "clippy",
+      "status": "pass",
+      "timed_out": false
+    },
+    {
+      "command": "cargo test",
+      "duration_ms": 25427,
+      "exit_code": 101,
+      "name": "test",
+      "output": "d1bff19f77/out/restart_probes-b5359ad1bff19f77)\n     Running tests/runtime.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/b1c158a5d0cfb86b/out/runtime-b1c158a5d0cfb86b)\n     Running tests/wire.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/b02cb68ef3b2a14c/out/wire-b02cb68ef3b2a14c)\n     Running tests/workflow.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/70e14dfbd6bc53cf/out/workflow-70e14dfbd6bc53cf)\n     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-core/b386bdd44403c7ff/out/flyenv_core-b386bdd44403c7ff)\n     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-module-api/0b533a75ccffe4d9/out/flyenv_module_api-0b533a75ccffe4d9)\n     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-native/ed2a403992ce2ee8/out/flyenv_native-ed2a403992ce2ee8)\n     Running tests/terminal.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-native/bb90f771ec6cae59/out/terminal-bb90f771ec6cae59)\n     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-nginx/3ae762407b369b10/out/flyenv_nginx-3ae762407b369b10)\n     Running tests/discovery.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-nginx/e38e5e0ad5f881c3/out/discovery-e38e5e0ad5f881c3)\n     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/e7e3c6dcc0082cad/out/flyenv_platform-e7e3c6dcc0082cad)\nerror: test failed, to rerun pass `-p flyenv-platform --lib`",
+      "status": "fail",
+      "timed_out": false
+    },
+    {
+      "command": "cargo deny check",
+      "duration_ms": 1730,
+      "exit_code": 0,
+      "name": "deny",
+      "status": "pass",
+      "timed_out": false
+    },
+    {
+      "command": "cargo machete",
+      "duration_ms": 183,
+      "exit_code": 0,
+      "name": "machete",
+      "status": "pass",
+      "timed_out": false
+    }
+  ],
+  "score": 0,
+  "status": "fail"
+}

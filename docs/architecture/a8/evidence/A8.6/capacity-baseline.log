@@ -1,0 +1,11 @@
+   Compiling flyenv-shared v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/shared)
+   Compiling flyenv-platform v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/platform)
+    Finished `test` profile [unoptimized] target(s) in 1.98s
+     Running tests/cache_capacity.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/f088279825a39664/out/cache_capacity-f088279825a39664)
+
+running 2 tests
+test capacity_session ... ok
+{"cold":{"candidates":300,"commands":300,"hits":0,"persisted":256,"pid":54850,"reverse":false},"reversed_restart":{"candidates":300,"commands":44,"hits":256,"persisted":256,"pid":55454,"reverse":true},"same_order_restart":{"candidates":300,"commands":300,"hits":0,"persisted":256,"pid":55152,"reverse":false}}
+test overflow_preserves_rows_and_reuses_surviving_probes_after_restart ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.34s

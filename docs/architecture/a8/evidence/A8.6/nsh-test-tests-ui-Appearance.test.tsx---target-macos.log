@@ -1,0 +1,8 @@
+✓ built the Rust crate flyenv-native (250ms)
+✓ built the development host for macOS (356ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+✓ tests/ui/Appearance.test.tsx › FlyEnv controls preserve their value while language and theme change (2.7s)
+✓ 1 test: 1 passed, 0 failed (3.1s)

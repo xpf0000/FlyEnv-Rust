@@ -1,0 +1,8 @@
+run	exit	evidence
+python3 scripts/measure-version-discovery.py --revision 2b5796d --verify-revision 2b5796d --rounds 5 --output baseline.jsonl	0	baseline.jsonl
+Initial two-revision build with the shared workspace target	101	stale workspace crate without directory_batch; replaced with per-revision build directories
+python3 scripts/measure-version-discovery.py --revision 2b5796d --revision fe82eb417d04ddc3a7bc623b8a77da3824932290 --verify-revision fe82eb417d04ddc3a7bc623b8a77da3824932290 --rounds 5 --compare-items --target-dir /tmp/flyenv-a86-benchmark-target --output product.jsonl --settled-output after-ready.jsonl --batch-output batch.jsonl --invalidation-output invalidations.jsonl --cache-control-output cache-control.jsonl	0	product.jsonl, after-ready.jsonl, batch.jsonl, invalidations.jsonl, cache-control.jsonl
+cargo test --locked -p flyenv-platform --test cache_capacity -- --nocapture (A8.5 capacity baseline)	0	capacity-baseline.log
+cargo test --locked -p flyenv-platform --test cache_capacity -- --nocapture (require 300 retained on A8.5)	101	expected 300, actual 256
+cargo test --locked -p flyenv-platform --test cache_capacity -- --nocapture (A8.6)	0	capacity.log
+python3 scripts/version-measure/compare-windows.py --before "dist/a8-final/FlyEnv Native PoC.app" --before-label A8.5 --after "dist/a86-release/FlyEnv Native PoC.app" --after-label A8.6 --rounds 5 --output windows.csv	0	windows.csv, release-sha256.txt

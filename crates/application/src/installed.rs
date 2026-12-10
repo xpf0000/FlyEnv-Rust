@@ -55,9 +55,10 @@ pub(crate) struct ScanInputs {
     dirs: Vec<PathBuf>,
     environment: Vec<Option<OsString>>,
     revision: u64,
+    environment_generation: u64,
 }
 impl ScanInputs {
-    pub fn new(dirs: &[PathBuf], revision: u64) -> Self {
+    pub fn new(dirs: &[PathBuf], revision: u64, environment_generation: u64) -> Self {
         Self {
             dirs: dirs.into(),
             environment: [
@@ -73,6 +74,7 @@ impl ScanInputs {
             .map(std::env::var_os)
             .collect(),
             revision,
+            environment_generation,
         }
     }
 }
@@ -286,12 +288,20 @@ impl InstalledQuery {
             ));
         }
         let deadline = flyenv_platform::scan::deadline();
+        let batch = flyenv_shared::directory_batch::DirectoryBatch::default();
+        let generation = registry.observe_environment();
         let query = |target: &ListTarget| {
             flyenv_platform::command::check_active()
                 .map_err(Error::from)
                 .and_then(|()| {
                     flyenv_platform::scan::with_deadline(deadline, || {
-                        registry.installed(&target.module, &target.dirs, self.mode)
+                        registry.installed(
+                            &target.module,
+                            &target.dirs,
+                            self.mode,
+                            &batch,
+                            generation,
+                        )
                     })
                 })
                 .unwrap_or_else(|error| InstalledList {
@@ -335,7 +345,7 @@ mod tests {
         let lists = ListCache::default();
         let (running, started) = mpsc::sync_channel(0);
         let (release, blocked) = mpsc::sync_channel(0);
-        let inputs = |dir| ScanInputs::new(&[PathBuf::from(dir)], 0);
+        let inputs = |dir| ScanInputs::new(&[PathBuf::from(dir)], 0, 0);
         std::thread::scope(|scope| {
             let owner = &lists;
             let old = scope.spawn(move || {

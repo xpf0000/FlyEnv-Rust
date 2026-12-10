@@ -4,7 +4,7 @@
 
 | 想查什么 | 文档 |
 |---|---|
-| 版本扫描、已安装列表及重启探测缓存 | [A8 专项验收](architecture/a8/FINAL-REPORT.md) · [版本查询契约](architecture/a8/VERSION-DISCOVERY-CONTRACT.md) · [同机实测](architecture/a8/PERFORMANCE-REPORT.md) |
+| 版本扫描、已安装列表及重启探测缓存 | [A8.6 环境与目录缓存](architecture/a8/GATE-A8.6.md) · [A8 专项验收](architecture/a8/FINAL-REPORT.md) · [版本查询契约](architecture/a8/VERSION-DISCOVERY-CONTRACT.md) · [同机实测](architecture/a8/PERFORMANCE-REPORT.md) |
 | 继续迁移下一个内置模块 | [A7 架构验收](architecture/a7/FINAL-REPORT.md) · [原版决策与新版实现](architecture/a7/LEGACY-ALIGNMENT.md) · [完整回归](architecture/a7/REGRESSION-REPORT.md) |
 | 当初要验证什么，采用条件是什么 | [任务原文](../task.md) · [最终选型与采用条件](FINAL-REPORT.md) |
 | 原版 FlyEnv 的功能在哪，新项目如何对应 | [原版源码分析](SOURCE-ANALYSIS.md) · [逐项功能映射](FEATURE-MAPPING.md) |

@@ -10,7 +10,10 @@ use std::{
 
 fn delayed_probe(dir: &Path) -> io::Result<PathBuf> {
     let probe = dir.join("probe");
-    fs::write(&probe, "#!/bin/sh\nsleep 12 & echo $! > descendant\nwait\n")?;
+    fs::write(
+        &probe,
+        "#!/bin/sh\nsleep 12 & echo $! > \"${0%/*}/descendant\"\nwait\n",
+    )?;
     fs::set_permissions(&probe, fs::Permissions::from_mode(0o755))?;
     Ok(probe)
 }
@@ -40,24 +43,29 @@ fn queue_time_reduces_the_running_candidate_budget() {
         changed: Condvar::new(),
     };
     let controls: [ScanControl; 3] = Default::default();
-    let started = Instant::now();
-    let deadline = started + Duration::from_millis(1200);
-    let first = slots.acquire(&controls[0], 0, deadline).unwrap();
-    let _second = slots.acquire(&controls[1], 0, deadline).unwrap();
+    // Prepare the filesystem fixture before starting the measured queue wait.
     let dir = tempfile::tempdir().unwrap();
     let probe = delayed_probe(dir.path()).unwrap();
+    let started = Instant::now();
+    let deadline = started + Duration::from_secs(3);
+    let first = slots.acquire(&controls[0], 0, deadline).unwrap();
+    let _second = slots.acquire(&controls[1], 0, deadline).unwrap();
     thread::scope(|scope| {
         scope.spawn(|| {
-            thread::sleep(Duration::from_millis(450));
+            thread::sleep(Duration::from_millis(1200));
             drop(first);
         });
         let permit = slots.acquire(&controls[2], 0, deadline).unwrap();
-        let error = permit.version_output(&probe, "-v").unwrap_err();
+        // Use the system interpreter so measuring the candidate deadline doesn't
+        // also measure macOS's first execution of a new temporary executable.
+        let error = permit
+            .version_output(Path::new("/bin/sh"), probe.to_str().unwrap())
+            .unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::TimedOut);
     });
     let elapsed = started.elapsed();
     assert!(
-        elapsed < Duration::from_secs(3),
+        elapsed < Duration::from_millis(4000),
         "candidate reset deadline: {elapsed:?}"
     );
     assert_reaped(dir.path()).unwrap();

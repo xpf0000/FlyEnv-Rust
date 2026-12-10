@@ -1,0 +1,34 @@
+   Compiling flyenv-application v0.1.0 (<repo>/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 1.50s
+     Running tests/discovery_environment.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/b424a3fbae602856/out/discovery_environment-b424a3fbae602856)
+
+running 1 test
+
+running 1 test
+test startup_owns_environment_and_both_modules_reuse_it ... FAILED
+
+failures:
+
+failures:
+    startup_owns_environment_and_both_modules_reuse_it
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.01s
+
+
+thread 'startup_owns_environment_and_both_modules_reuse_it' (68817713) panicked at crates/application/tests/discovery_environment.rs:47:9:
+startup never discovered the test manager
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'startup_owns_environment_and_both_modules_reuse_it' (68817711) panicked at crates/application/tests/discovery_environment.rs:30:9:
+assertion failed: output.status.success()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test startup_owns_environment_and_both_modules_reuse_it ... FAILED
+
+failures:
+
+failures:
+    startup_owns_environment_and_both_modules_reuse_it
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.01s
+
+error: test failed, to rerun pass `-p flyenv-application --test discovery_environment`

@@ -1,0 +1,7 @@
+✓ built the Rust crate flyenv-native (16.7s)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ built App.tsx (87.4 KB js, 112.6 KB bytecode, 307ms)
+✓ built the release runner for macOS (3m 30s)
+✓ packaged dist/a86/FlyEnv Native PoC.app (614ms)

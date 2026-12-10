@@ -16,7 +16,10 @@ struct Entry {
 }
 
 #[derive(Default)]
-pub struct ModuleRegistry(BTreeMap<&'static str, Entry>);
+pub struct ModuleRegistry {
+    entries: BTreeMap<&'static str, Entry>,
+    pub(crate) environment: Option<Arc<flyenv_platform::discovery_env::DiscoveryEnvironment>>,
+}
 
 fn identifier(value: &str) -> bool {
     value.starts_with(|c: char| c.is_ascii_alphabetic())
@@ -25,12 +28,21 @@ fn identifier(value: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 impl ModuleRegistry {
+    pub(crate) fn with_environment(
+        environment: Arc<flyenv_platform::discovery_env::DiscoveryEnvironment>,
+    ) -> Self {
+        Self {
+            environment: Some(environment),
+            ..Self::default()
+        }
+    }
+
     pub fn register(
         &mut self,
         manifest: ModuleManifest,
         create: impl Fn() -> Result<Module> + Send + Sync + 'static,
     ) -> Result<()> {
-        if self.0.contains_key(manifest.type_flag) {
+        if self.entries.contains_key(manifest.type_flag) {
             return Err(Error::new("duplicate_module", manifest.type_flag));
         }
         let id = manifest.type_flag;
@@ -49,7 +61,7 @@ impl ModuleRegistry {
                 return Err(Error::new("manifest", cap));
             }
         }
-        self.0.insert(
+        self.entries.insert(
             manifest.type_flag,
             Entry {
                 lists: Default::default(),
@@ -62,12 +74,12 @@ impl ModuleRegistry {
     }
 
     pub fn manifests(&self) -> Vec<ModuleManifest> {
-        self.0.values().map(|entry| entry.manifest).collect()
+        self.entries.values().map(|entry| entry.manifest).collect()
     }
 
     pub fn get(&self, id: &str) -> Result<Module> {
         let entry = self
-            .0
+            .entries
             .get(id)
             .ok_or_else(|| Error::new("unknown_module", id))?;
         let mut slot = lock(&entry.instance)?;
@@ -102,17 +114,21 @@ impl ModuleRegistry {
     }
 
     pub(crate) fn invalidate_lists(&self) -> Result<()> {
-        for entry in self.0.values() {
+        for entry in self.entries.values() {
             entry.lists.invalidate()?;
         }
         Ok(())
     }
 
     pub(crate) fn preferences_saved(&self, id: &str, dirs: &[std::path::PathBuf]) -> Result<()> {
-        if let Some(entry) = self.0.get(id) {
+        if let Some(entry) = self.entries.get(id) {
             entry.lists.preferences_saved(dirs)?;
         }
         Ok(())
+    }
+
+    pub(crate) fn observe_environment(&self) -> u64 {
+        self.environment.as_ref().map_or(0, |env| env.generation())
     }
 
     pub(crate) fn installed(
@@ -120,9 +136,11 @@ impl ModuleRegistry {
         id: &str,
         dirs: &[std::path::PathBuf],
         mode: crate::installed::QueryMode,
+        batch: &flyenv_shared::directory_batch::DirectoryBatch,
+        generation: u64,
     ) -> Result<crate::installed::InstalledList> {
         let entry = self
-            .0
+            .entries
             .get(id)
             .ok_or_else(|| Error::new("unknown_module", id))?;
         if !entry.manifest.capabilities.contains(&"installations") {
@@ -138,14 +156,19 @@ impl ModuleRegistry {
         entry.lists.query(
             id,
             mode,
-            crate::installed::ScanInputs::new(dirs, before),
+            crate::installed::ScanInputs::new(dirs, before, generation),
             || {
                 let module = self.get(id)?;
                 let rows = module
                     .installations()
                     .ok_or_else(|| Error::new("unsupported_capability", "scan"))?
-                    .scan(dirs)?;
-                if revision()? != before {
+                    .scan_in_batch(dirs, batch)?;
+                if revision()? != before
+                    || self
+                        .environment
+                        .as_ref()
+                        .is_some_and(|env| env.current_generation() != generation)
+                {
                     return Err(Error::new(
                         "superseded",
                         "Installation changed during query",
@@ -158,7 +181,7 @@ impl ModuleRegistry {
 
     pub fn shutdown(&self) -> Result<()> {
         let mut first_error = None;
-        for entry in self.0.values() {
+        for entry in self.entries.values() {
             let module = lock(&entry.instance)?.clone();
             if let Some(module) = module
                 && let Err(error) = module.shutdown()

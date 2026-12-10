@@ -263,6 +263,24 @@ fn service_uses_its_own_process_http_logs_and_conflict_errors() {
 fn live_install_cancel_retry_serve_uninstall() {
     let temp = tempdir().unwrap();
     let b = TestClient::open(temp.path().into()).unwrap();
+    let managed_versions = || {
+        let body =
+            b.0.request(
+                "application.installed",
+                r#"{"mode":"load","targets":[{"module":"nginx","dirs":[]}]}"#,
+            )
+            .unwrap();
+        let lists: Vec<Value> = serde_json::from_str(&body).unwrap();
+        assert_eq!(lists[0]["state"], "ready");
+        lists[0]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["source"] == "PoC")
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert!(managed_versions().is_empty());
     let port = available();
     with_port(&b, port);
     let all = call(&b, "catalog", Value::Null);
@@ -342,13 +360,10 @@ fn live_install_cancel_retry_serve_uninstall() {
     );
     assert_eq!(installed["state"], "installed");
     assert!(installed["bytes"].as_u64().unwrap() > 0);
-    let versions = call(&b, "scan", Value::Null);
-    let row = versions
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|row| row["source"] == "PoC")
-        .unwrap();
+    let installed_rows = managed_versions();
+    assert_eq!(installed_rows.len(), 1);
+    let row = &installed_rows[0];
+    assert_eq!(row["version"], args["version"]);
     let selected = json!({"bin":row["bin"]});
     call(&b, "check", selected.clone());
     let active = call(&b, "start", selected);
@@ -376,6 +391,8 @@ fn live_install_cancel_retry_serve_uninstall() {
     );
     call(&b, "stop", Value::Null);
     call(&b, "uninstall", confirmed);
+    assert!(managed_versions().is_empty());
+    println!("real download/install/uninstall: load observed managed row count 0 -> 1 -> 0");
     assert_eq!(
         fs::read_dir(temp.path().join("nginx/packages"))
             .unwrap()

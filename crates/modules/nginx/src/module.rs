@@ -29,7 +29,18 @@ impl InstallationProvider for NginxModule {
             .load(std::sync::atomic::Ordering::Acquire)
     }
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
-        NginxModule::scan(self, directories)
+        let deadline = flyenv_platform::scan::deadline();
+        flyenv_platform::scan::with_deadline(deadline, || {
+            self.environment.generation();
+            self.scan_in_batch(directories, &Default::default())
+        })
+    }
+    fn scan_in_batch(
+        &self,
+        directories: &[PathBuf],
+        batch: &flyenv_shared::directory_batch::DirectoryBatch,
+    ) -> Result<Vec<Installation>> {
+        self.discover_versions(directories, batch)
     }
 }
 

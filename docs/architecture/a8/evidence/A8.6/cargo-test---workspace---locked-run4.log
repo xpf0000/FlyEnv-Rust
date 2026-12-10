@@ -1,0 +1,184 @@
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized] target(s) in 2.61s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/d31ae402748954b7/out/flyenv_application-d31ae402748954b7)
+
+running 5 tests
+test terminal::tests::package_operations_require_a_registered_formula_and_reject_caller_commands ... ok
+test settings::tests::validates_before_replacing_existing_settings ... ok
+test installed::tests::superseded_queued_provider_never_runs_and_followers_share_result ... ok
+test admission::tests::timed_out_caller_does_not_release_late_work_or_open_a_second_cleanup ... ok
+test terminal::tests::scoped_packages_resume_legacy_sessions_and_scope_each_module_independently ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/capabilities.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/b070fb540caffe98/out/capabilities-b070fb540caffe98)
+
+running 5 tests
+test invalid_capabilities_and_reserved_module_ids_are_rejected ... ok
+test a_factory_must_supply_each_advertised_provider ... ok
+test independent_tool_cannot_shadow_an_existing_standard_route ... ok
+test discovery_requires_no_service_or_config_check ... ok
+test module_owned_readonly_operations_have_closed_input_and_route_names ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/discovery_environment.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/1335877131c60d75/out/discovery_environment-1335877131c60d75)
+
+running 1 test
+test startup_owns_environment_and_both_modules_reuse_it ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.10s
+
+     Running tests/installed_budget.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/fef5f874234e55cc/out/installed_budget-fef5f874234e55cc)
+
+running 1 test
+
+running 1 test
+nginx + redis batch expired in 3.030839209s; both probe descendants exited
+directory-change supersession returned the new version in 316.5935ms
+test combined_scan_uses_one_deadline_and_releases_both_children ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.41s
+
+test combined_scan_uses_one_deadline_and_releases_both_children ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.42s
+
+     Running tests/installed_lists.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/e540cde294bbfe2d/out/installed_lists-e540cde294bbfe2d)
+
+running 1 test
+test cache_modes_bulk_failure_revision_and_legacy_route_share_one_owner ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/restart_probes.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/b5359ad1bff19f77/out/restart_probes-b5359ad1bff19f77)
+
+running 2 tests
+test scan_in_child_process ... ok
+test restart_reuses_both_module_probes_and_rediscovers_changed_path ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.31s
+
+     Running tests/runtime.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/b1c158a5d0cfb86b/out/runtime-b1c158a5d0cfb86b)
+
+running 3 tests
+test concurrent_clients_share_one_instance_and_shutdown_can_be_retried ... ok
+test module_open_failure_is_local_and_a_failed_factory_can_retry ... ok
+test shutdown_interrupts_a_live_version_probe_and_reaps_its_descendant ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests/wire.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/b02cb68ef3b2a14c/out/wire-b02cb68ef3b2a14c)
+
+running 1 test
+test serialize_bridge_contracts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/workflow.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/70e14dfbd6bc53cf/out/workflow-70e14dfbd6bc53cf)
+
+running 7 tests
+test abrupt_host_exit_releases_own_listener ... ignored, starts a real temporary nginx and kills only the child test host
+test live_install_cancel_retry_serve_uninstall ... ignored, queries live catalog and downloads a real upstream package
+test service_uses_its_own_process_http_logs_and_conflict_errors ... ignored, requires a locally installed nginx
+test existing_unowned_directories_are_preserved ... ok
+test log_cursor_tracks_rotation_truncation_utf8_and_large_files ... ok
+test config_preserves_encoding_permissions_and_detects_external_edits ... ok
+test measures_bounded_read_of_large_log ... ok
+
+test result: ok. 4 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-core/b386bdd44403c7ff/out/flyenv_core-b386bdd44403c7ff)
+
+running 9 tests
+test download::http::tests::publisher_digest_requires_sha256_with_exact_hex_length ... ok
+test package_manager::homebrew::tests::mutation_requires_explicit_confirmation ... ok
+test package_manager::homebrew::tests::only_single_formula_arguments_are_accepted ... ok
+test files::tests::different_file_or_kind_resets_cursor_and_does_not_modify_either_file ... ok
+test download::task::tests::unknown_length_uses_actual_bytes_without_percentage ... ok
+test files::tests::independent_roots_preserve_utf16be_bom_and_reload_conflicts ... ok
+test download::task::tests::cancellation_interrupts_waiting_work_and_releases_staging_for_retry ... ok
+test package_manager::homebrew::tests::live_mutation_blocks_other_changes_until_process_exit ... ok
+test download::task::tests::rejects_http_error_corruption_interrupted_body_and_size_limit ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-module-api/0b533a75ccffe4d9/out/flyenv_module_api-0b533a75ccffe4d9)
+
+running 1 test
+test service::discovery_tests::failed_probes_preserve_unknown_state_and_independent_installations ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-native/ed2a403992ce2ee8/out/flyenv_native-ed2a403992ce2ee8)
+
+running 1 test
+test highlight::tests::spans_preserve_unicode_and_quoted_comment_delimiters ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/terminal.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-native/bb90f771ec6cae59/out/terminal-bb90f771ec6cae59)
+
+running 3 tests
+test installed_homebrew_reports_version_through_pty ... ignored, requires the user's Homebrew installation; reads its version only
+test mutation_requires_explicit_confirmation ... ok
+test real_pty_drives_the_shipped_nsh_emulator_with_scrollback_sgr_and_cursor_moves ... ok
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-nginx/3ae762407b369b10/out/flyenv_nginx-3ae762407b369b10)
+
+running 3 tests
+test github::tests::secondary_metadata_only_for_rate_limits ... ok
+test github::tests::both_channels_refuse_unverified_signatures_even_when_a_digest_exists ... ok
+test github::tests::release_page_validates_target_and_matches_digest_or_historical_pin ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/discovery.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-nginx/e38e5e0ad5f881c3/out/discovery-e38e5e0ad5f881c3)
+
+running 1 test
+test custom_nginx_release_is_found_once_and_uses_the_private_config ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/e7e3c6dcc0082cad/out/flyenv_platform-e7e3c6dcc0082cad)
+
+running 21 tests
+test discovery::tests::visited_directory_preserves_source_depth_and_separate_module_rules ... ok
+test process::command_tests::abrupt_probe_host_exit_releases_the_private_group ... ok
+test process::command_tests::completed_probes_preserve_output_and_exit_status ... ok
+test discovery_env::tests::alternate_brew_uses_both_roots_and_incomplete_shellenv_falls_back ... ok
+test process::tests::stops_the_owned_process_and_keeps_an_unrelated_child_alive ... ok
+test discovery_env::tests::a_waiter_can_cancel_while_the_owner_finishes_and_close_reaps_its_child ... ok
+test process::command_tests::hanging_probe_terminates_its_group_without_signalling_an_unrelated_process ... ok
+test scan::tests::permits_limit_work_and_reject_expired_or_superseded_scans ... ok
+test version_cache::tests::cache_process ... ok
+test version_cache::tests::coalesces_probes_and_retries_save_without_reprobing ... ok
+test version_cache::tests::flush_drains_revisions_accepted_during_write ... ok
+test version_cache::tests::independent_processes_validate_schema_rule_file_and_cached_value ... ok
+test version_cache::tests::parser_rule_can_store_a_structured_result ... ok
+test scan::budget_tests::queue_time_reduces_the_running_candidate_budget ... FAILED
+test version_cache::tests::writer_persists_a_burst_while_the_app_is_still_running ... ok
+test scan::budget_tests::replaced_scan_interrupts_package_query_and_reaps_its_descendant ... ok
+test discovery_env::tests::known_cellar_appears_disappears_and_retargets_without_manager_commands ... ok
+test discovery_env::tests::negative_result_manager_identity_symlink_path_and_multiple_managers ... ok
+test discovery_env::tests::concurrent_consumers_share_prewarm_and_ordinary_package_changes_do_not_redetect ... ok
+test discovery_env::tests::timed_out_manager_leaves_budget_for_other_roots ... ok
+test discovery_env::tests::partial_manager_does_not_hide_healthy_cellar_or_path_and_can_recover ... ok
+
+failures:
+
+---- scan::budget_tests::queue_time_reduces_the_running_candidate_budget stdout ----
+
+thread 'scan::budget_tests::queue_time_reduces_the_running_candidate_budget' (68929027) panicked at crates/platform/src/scan_budget_tests.rs:63:31:
+called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    scan::budget_tests::queue_time_reduces_the_running_candidate_budget
+
+test result: FAILED. 20 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.81s
+
+error: test failed, to rerun pass `-p flyenv-platform --lib`

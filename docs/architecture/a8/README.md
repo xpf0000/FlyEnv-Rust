@@ -10,5 +10,6 @@
 | [A8.3 持久化探测缓存](GATE-A8.3.md) | 文件身份、规则、跨进程重启、恢复与退出落盘 |
 | [A8.4 扫描调度](GATE-A8.4.md) | 端到端剩余期限、过期探测回收和 Homebrew 查询 |
 | [A8.5 综合验收](GATE-A8.5.md) | [回归记录](REGRESSION-REPORT.md) · [性能对照](PERFORMANCE-REPORT.md) · [专项结论](FINAL-REPORT.md) |
+| [A8.6 共享环境检测与目录枚举](GATE-A8.6.md) | [环境与原版对照](A8.6-ENV.md) · [目录缓存和去重](A8.6-DIRS.md) · [性能验证](A8.6-PERFORMANCE.md) |
 
 各阶段报告均链接到对应的[原始日志与实机样本](evidence/)。

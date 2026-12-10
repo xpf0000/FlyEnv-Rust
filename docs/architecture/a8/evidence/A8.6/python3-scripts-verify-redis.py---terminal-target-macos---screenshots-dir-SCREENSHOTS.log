@@ -1,0 +1,10 @@
+✓ built the Rust crate flyenv-native (463ms)
+✓ built the development host for macOS (646ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ tests/architecture/redis/RedisWorkflowrxffhxxj.test.tsx › same-key native module shells and global shell keep their output and exit callbacks (24.5s)
+✓ 1 test: 1 passed, 0 failed (25.2s)

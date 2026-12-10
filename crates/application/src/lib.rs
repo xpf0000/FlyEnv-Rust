@@ -30,6 +30,9 @@ impl AppContext {
         let modules = composition::register(&root, cache.clone())?;
         let mut app = Self::with_registry(root, modules);
         app.probe_cache = Some(cache);
+        if let Some(env) = &app.modules.environment {
+            env.prewarm();
+        }
         Ok(app)
     }
 
@@ -41,6 +44,16 @@ impl AppContext {
             terminal: Arc::new(TerminalRuntime::new()),
             admission: Arc::default(),
         }
+    }
+
+    /// Wait for startup detection without initiating a new detection generation.
+    pub fn wait_discovery_environment(&self) -> Result<()> {
+        self.admission.request(false, || {
+            if let Some(environment) = &self.modules.environment {
+                environment.wait_ready()?;
+            }
+            Ok(())
+        })
     }
 
     pub fn request(&self, route: &str, body: &str) -> Result<String> {
@@ -70,6 +83,13 @@ impl AppContext {
             ("application", "installed") => routes::encode(
                 routes::parse::<installed::InstalledQuery>(body)?.run(&self.modules)?,
             ),
+            ("application", "redetectEnvironment") => {
+                routes::parse::<serde::de::IgnoredAny>(body)?;
+                if let Some(env) = &self.modules.environment {
+                    env.redetect()?;
+                }
+                routes::encode(())
+            }
             ("application", "invalidateInstallations") => {
                 routes::parse::<serde::de::IgnoredAny>(body)?;
                 routes::encode(self.modules.invalidate_lists()?)
@@ -79,9 +99,16 @@ impl AppContext {
                     && !module.ends_with("Preferences") =>
             {
                 let dirs = routes::scan_dirs(body)?;
-                let list = self
-                    .modules
-                    .installed(module, &dirs, installed::QueryMode::Refresh)?;
+                let deadline = flyenv_platform::scan::deadline();
+                let list = flyenv_platform::scan::with_deadline(deadline, || {
+                    self.modules.installed(
+                        module,
+                        &dirs,
+                        installed::QueryMode::Refresh,
+                        &Default::default(),
+                        self.modules.observe_environment(),
+                    )
+                })?;
                 if let Some(error) = list.error {
                     return Err(error);
                 }
@@ -139,6 +166,9 @@ impl AppContext {
             move || {
                 let module_result = modules.shutdown();
                 let terminal_result = terminal.shutdown();
+                if let Some(env) = &modules.environment {
+                    env.close();
+                }
                 if let Some(cache) = cache
                     && let Err(error) = cache.flush()
                 {
