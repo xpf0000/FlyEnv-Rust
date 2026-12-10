@@ -35,4 +35,5 @@ pub struct ReleaseInfo {
     pub version: String,
     pub url: String,
     pub installed: bool,
+    pub managed: bool,
 }

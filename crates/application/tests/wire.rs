@@ -122,7 +122,8 @@ fn serialize_bridge_contracts() {
         json!([ReleaseInfo {
             version: "1".into(),
             url: "fixture".into(),
-            installed: false
+            installed: false,
+            managed: false
         }]),
     );
     common.insert(

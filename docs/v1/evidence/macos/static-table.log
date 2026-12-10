@@ -1,0 +1,32 @@
+macOS arm64; rustup stable 1.100.1; Native Shell 0.8.1
+PATH includes ~/.cargo/bin before MacPorts.
+
+$ nsh test tests/ui/StaticVersions.test.tsx --target macos
+✓ tests/ui/StaticVersions.test.tsx › static table uses the selected release URL, disk status and transfer phase (4.8s)
+✓ tests/ui/StaticVersions.test.tsx › catalog failure stays distinct from an empty successful refresh (1.1s)
+✓ 2 tests: 2 passed, 0 failed (6.4s)
+exit 0
+
+$ nsh test tests/architecture/StaticController.test.tsx --target macos
+✓ tests/architecture/StaticController.test.tsx › static operations survive unmount and distinguish publish, failure and partial refresh (1.8s)
+✓ 1 test: 1 passed, 0 failed (5.1s)
+exit 0
+
+$ nsh test tests/architecture/BusinessProviders.test.tsx --target macos
+✓ tests/architecture/BusinessProviders.test.tsx › installed services and static versions act only on their injected provider (5.8s)
+✓ 1 test: 1 passed, 0 failed (6.4s)
+exit 0
+
+$ cargo test --locked -p flyenv-nginx receipt_without_the_platform_executable_is_only_removable
+test download::static_catalog_tests::receipt_without_the_platform_executable_is_only_removable ... ok
+exit 0
+
+$ python3 scripts/check-wire.py --write --self-test
+Matched 19 DTOs/enums and 2 module methods.
+exit 0
+
+$ python3 tests/ui/verify-static-release.py --screenshots-dir docs/v1/evidence/macos
+✓ 1 test: 1 passed, 0 failed (23.7s)
+✓ 1 test: 1 passed, 0 failed (13.5s)
+Verified both published executables and receipts, relaunch, and isolated uninstall.
+exit 0

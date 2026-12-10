@@ -127,7 +127,7 @@ async function verify() {
   a.start().resolve(status("one", "downloading"))
   await first
   check(
-    a.counts.started === "one" && a.controller.active(),
+    a.counts.started === "one" && a.controller.active() && a.controller.transfer()?.url === "fixture",
     "hidden start; only one request",
   )
   a.emit("verifying")
@@ -161,6 +161,7 @@ async function verify() {
   await pause()
   check(
     a.controller.transfer()?.state === "installed" &&
+      a.controller.catalog()[0].installed &&
       a.counts.partial === 1 &&
       a.counts.scan === 1,
     "publication plus failed catalog",

@@ -1,19 +1,20 @@
 import { signal } from "nsh"
 
-import type {
-  Version as ModuleStaticItem,
-  Download as Transfer,
-} from "../../bridge"
-export type { ModuleStaticItem, Transfer }
+import type { Version, Download } from "../../bridge"
+export type Transfer = Download & { url?: string }
+export interface ModuleStaticItem extends Omit<Version, "managed"> {
+  managed?: boolean
+  name?: string
+  disabled?: boolean
+  fetchCommand?: string
+}
 
 export interface StaticOperations {
   catalog(): Promise<ModuleStaticItem[]>
   watch(update: (next: Transfer) => void): () => void
   download(request: Readonly<{ version: string }>): Promise<Transfer>
   cancel(): Promise<Transfer>
-  uninstall(
-    request: Readonly<{ version: string; confirmed: true }>,
-  ): Promise<unknown>
+  uninstall(request: Readonly<{ version: string; confirmed: true }>): Promise<unknown>
   confirmUninstall(version: string): Promise<boolean>
   refreshInstalled(): Promise<boolean>
   partial(version: string): void
@@ -34,6 +35,7 @@ export class StaticController {
   private catalogRequest?: Promise<boolean>
   private views = 0
   private starting = false
+  private downloadTarget?: Pick<ModuleStaticItem, "version" | "url">
   private stopWatching?: () => void
   private generation = 0
   private event = 0
@@ -55,8 +57,7 @@ export class StaticController {
         return true
       })
       .catch((error) => {
-        if (!this.disposed)
-          this.error.set(error instanceof Error ? error.message : String(error))
+        if (!this.disposed) this.error.set(error instanceof Error ? error.message : String(error))
         return false
       })
       .finally(() => {
@@ -93,12 +94,18 @@ export class StaticController {
   }
   private update(next: Transfer) {
     const previous = this.transfer()
-    this.transfer.set(next)
+    const target = this.downloadTarget
+    this.transfer.set(target?.version === next.version ? { ...next, url: target.url } : next)
     if (
       next.state === "installed" &&
       (previous?.state !== "installed" || previous.version !== next.version)
     )
-      void this.refreshAfterChange(next.version)
+      void this.refreshAfterChange(
+        next.version,
+        this.starting || (previous?.version === next.version && inProgress(previous.state))
+          ? true
+          : undefined,
+      )
     if (
       next.state === "error" &&
       next.error &&
@@ -106,21 +113,24 @@ export class StaticController {
     )
       this.provider.fail(next.error)
   }
-  private async refreshAfterChange(version: string) {
+  private async refreshAfterChange(version: string, published?: boolean) {
     // A catalog read initiated before installation may still describe the old package tree.
     const olderCatalog = this.catalogRequest
     const refreshCatalog = async () => {
       if (olderCatalog) await olderCatalog
+      // A successful local publish/removal remains visible if the subsequent catalog read fails.
+      // An initial snapshot from an earlier session must be checked against disk first.
+      if (!this.disposed && published !== undefined) {
+        this.catalog.update((rows) =>
+          rows.map((row) =>
+            row.version === version ? { ...row, installed: published, managed: published } : row,
+          ),
+        )
+      }
       return this.refresh()
     }
-    const results = await Promise.allSettled([
-      this.provider.refreshInstalled(),
-      refreshCatalog(),
-    ])
-    if (
-      !this.disposed &&
-      results.some((result) => result.status === "rejected" || !result.value)
-    )
+    const results = await Promise.allSettled([this.provider.refreshInstalled(), refreshCatalog()])
+    if (!this.disposed && results.some((result) => result.status === "rejected" || !result.value))
       this.provider.partial(version)
   }
   private releaseIfIdle() {
@@ -145,9 +155,10 @@ export class StaticController {
     }
   }
   async download(item: ModuleStaticItem) {
-    if (this.active() || item.installed) return
+    if (this.active() || item.disabled || item.managed || item.installed) return
     const request = Object.freeze({ version: item.version })
     await this.change(async () => {
+      this.downloadTarget = { version: request.version, url: item.url }
       this.starting = true
       this.release()
       try {
@@ -171,19 +182,15 @@ export class StaticController {
     })
   }
   async uninstall(item: ModuleStaticItem) {
-    if (this.active() || !item.installed) return
+    if (this.active() || item.disabled || !(item.managed ?? item.installed)) return
     const request = Object.freeze({
       version: item.version,
       confirmed: true as const,
     })
     await this.change(async () => {
-      if (
-        !(await this.provider.confirmUninstall(request.version)) ||
-        this.disposed
-      )
-        return
+      if (!(await this.provider.confirmUninstall(request.version)) || this.disposed) return
       await this.provider.uninstall(request)
-      if (!this.disposed) await this.refreshAfterChange(request.version)
+      if (!this.disposed) await this.refreshAfterChange(request.version, false)
     })
   }
   dispose() {

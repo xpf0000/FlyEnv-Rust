@@ -66,6 +66,68 @@ fn descriptor(release: &Release) -> Result<Url> {
     }
     Ok(url)
 }
+fn owned_package(dir: &Path) -> bool {
+    dir.symlink_metadata().is_ok_and(|m| m.is_dir())
+        && dir
+            .join(".flyenv-install.json")
+            .symlink_metadata()
+            .is_ok_and(|m| m.is_file())
+}
+
+fn package_executable(dir: &Path) -> bool {
+    if !dir.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+        return false;
+    }
+    #[cfg(windows)]
+    let bin = dir.join("nginx.exe");
+    #[cfg(not(windows))]
+    let bin = {
+        let sbin = dir.join("sbin");
+        if !sbin.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+            return false;
+        }
+        sbin.join("nginx")
+    };
+    let Ok(metadata) = bin.symlink_metadata() else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        metadata.is_file()
+    }
+}
+
+fn catalog_rows(packages: &Path, releases: &[Release]) -> Result<Vec<ReleaseInfo>> {
+    let mut result = vec![];
+    let mut versions = std::collections::HashSet::new();
+    for r in releases {
+        descriptor(r)?;
+        if !versions.insert(&r.version) {
+            return Err(Error::new(
+                "catalog",
+                format!("Ambiguous Nginx release {}", r.version),
+            ));
+        }
+        let dir = packages.join(format!("nginx-{}", r.version));
+        let managed = owned_package(&dir);
+        result.push(ReleaseInfo {
+            version: r.version.clone(),
+            url: r.url.clone(),
+            installed: package_executable(&dir),
+            managed,
+        });
+    }
+    result.sort_by_cached_key(|r| {
+        std::cmp::Reverse(flyenv_platform::discovery::version_components(&r.version))
+    });
+    Ok(result)
+}
+
 impl VersionProvider for NginxModule {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
         let os = match std::env::consts::OS {
@@ -113,19 +175,7 @@ impl VersionProvider for NginxModule {
                 "Catalog response has no release list",
             ));
         };
-        let mut result = vec![];
-        for r in &releases {
-            descriptor(r)?;
-            result.push(ReleaseInfo {
-                version: r.version.clone(),
-                url: r.url.clone(),
-                installed: self
-                    .packages()
-                    .join(format!("nginx-{}", r.version))
-                    .join(".flyenv-install.json")
-                    .is_file(),
-            });
-        }
+        let result = catalog_rows(&self.packages(), &releases)?;
         *lock(&self.catalog)? = releases;
         Ok(result)
     }
@@ -164,9 +214,7 @@ impl VersionProvider for NginxModule {
 impl NginxModule {
     fn remove_installation(&self, version: &str) -> Result<()> {
         let dir = self.packages().join(format!("nginx-{version}"));
-        if dir.symlink_metadata()?.file_type().is_symlink()
-            || !dir.join(".flyenv-install.json").is_file()
-        {
+        if !owned_package(&dir) {
             return Err(Error::new(
                 "ownership",
                 "Only PoC installations can be removed",
@@ -295,4 +343,48 @@ fn install_release(release: &Release, context: &InstallContext) -> Result<()> {
         .map_err(|e| Error::new("receipt", e))?,
     )?;
     context.publish(staging, &root)
+}
+
+#[cfg(test)]
+mod static_catalog_tests {
+    use super::*;
+    #[test]
+    fn receipt_without_the_platform_executable_is_only_removable() {
+        let temp = tempfile::tempdir().unwrap();
+        let release = |v: &str| Release {
+            version: v.to_owned(),
+            url: format!("https://nginx.org/download/nginx-{v}.zip"),
+            sha256: None,
+        };
+        let releases = [release("1.2"), release("1.11.3.0")];
+        let rows = || catalog_rows(temp.path(), &releases).unwrap();
+        assert_eq!(rows()[0].version, "1.11.3.0");
+        assert!(!rows()[0].managed);
+        assert!(catalog_rows(temp.path(), &[release("1.2"), release("1.2")]).is_err());
+        let root = temp.path().join("nginx-1.11.3.0");
+        fs::create_dir(&root).unwrap();
+        let root = root.as_path();
+        fs::write(root.join(".flyenv-install.json"), "{}").unwrap();
+        assert!(rows()[0].managed);
+        assert!(!rows()[0].installed);
+        assert!(!package_executable(root));
+        let bin = if cfg!(windows) {
+            root.join("nginx.exe")
+        } else {
+            fs::create_dir(root.join("sbin")).unwrap();
+            root.join("sbin/nginx")
+        };
+        fs::write(&bin, "").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&bin, fs::Permissions::from_mode(0o644)).unwrap();
+            assert!(!package_executable(root));
+            fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        assert!(rows()[0].installed);
+        fs::remove_file(root.join(".flyenv-install.json")).unwrap();
+        assert!(!rows()[0].managed);
+        assert!(rows()[0].installed);
+    }
 }

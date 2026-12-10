@@ -8,7 +8,8 @@ import type { VersionManagerProvider } from "../../components/VersionManager/Pro
 
 export function createVersionProvider(brew?: VersionManagerProvider["brew"]) {
   const source = new StaticController({
-    catalog: nginx.catalog,
+    catalog: async () =>
+      (await nginx.catalog()).map((item) => ({ ...item, name: "Nginx-" + item.version })),
     watch: nginx.watchDownload,
     download: nginx.download,
     cancel: nginx.cancel,

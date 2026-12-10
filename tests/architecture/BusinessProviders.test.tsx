@@ -19,7 +19,7 @@ test("installed services and static versions act only on their injected provider
   await app.waitFor("text:scan,start|scan,download")
   await app.press("text:First provider")
   await app.waitFor("id:package-7.4")
-  await app.waitFor("text:Download")
+  await app.waitFor("text:Install")
   await app.press("id:tab-services")
   await app.waitFor("id:service-stop-%2Ffixture%2FFirst")
 })

@@ -36,6 +36,7 @@ export interface Version {
   version: string
   url: string
   installed: boolean
+  managed: boolean
 }
 export interface Download {
   state: TransferState
