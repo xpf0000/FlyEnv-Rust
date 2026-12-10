@@ -290,12 +290,61 @@
       "status": "IN_PROGRESS",
       "strategy": "ADAPT",
       "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/service-table-pre.md",
+        "post": "docs/v1/reviews/service-table-post.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/service-table.md",
+        "docs/v1/evidence/macos/redis-concurrent-services.log"
+      ],
+      "platformRuns": {
+        "macos": {
+          "artifact": "docs/v1/evidence/macos/service-table.md",
+          "command": "python3 tests/ui/verify-service-table.py --screenshots-dir docs/v1/evidence/macos",
+          "exitCode": 0
+        }
+      },
+      "findings": [
+        {
+          "stage": "post",
+          "resolution": "失败缓存中的旧行不可启动，恢复后保留同一版本的显式二进制选择。"
+        },
+        {
+          "stage": "post",
+          "resolution": "备注成功写盘的迟到结果不关闭另一行的详情或覆写随后输入。"
+        }
+      ]
+    },
+    {
+      "id": "version.platform-sources",
+      "owner": "module source declarations and package catalog",
+      "source": [
+        "src/render/components/VersionManager/setup.ts",
+        "src/render/components/VersionManager/index.vue",
+        "src/fork/util/Version.ts"
+      ],
+      "implementation": [
+        "src/components/VersionManager/Index.tsx"
+      ],
+      "acceptance": "docs/v1/modules/version-sources.md",
+      "depends": [
+        "module-owned package policy",
+        "read-only manager queries"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
         "macos": "NOT_RUN",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/service-table-pre.md"
+        "pre": "docs/v1/reviews/version-sources-pre.md"
       },
       "evidence": []
     }
