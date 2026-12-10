@@ -45,23 +45,31 @@ impl RedisModule {
     pub(super) fn hold_target(
         &self,
         paths: Option<&MajorFiles>,
+        bound: bool,
     ) -> Result<Option<std::sync::MutexGuard<'_, ()>>> {
         let Some(paths) = paths else {
             return Ok(None);
         };
         let guard = lock(&self.files)?;
-        self.major_files(Some(&paths.target.kind))
-            .map_err(|error| {
-                if error.code == "selection" {
-                    Error::new("superseded", "Redis executable selection changed")
-                } else {
-                    error
-                }
-            })?;
+        let target = if bound {
+            self.major_for(paths.binary.clone(), Some(&paths.target.kind))
+        } else {
+            self.major_files(Some(&paths.target.kind))
+        };
+        target.map_err(|error| {
+            if error.code == "selection" {
+                Error::new("superseded", "Redis executable selection changed")
+            } else {
+                error
+            }
+        })?;
         Ok(Some(guard))
     }
 
     pub(super) fn major_files(&self, expected: Option<&str>) -> Result<MajorFiles> {
+        self.major_for(PathBuf::from(self.get_preferences()?.selected), expected)
+    }
+    pub(super) fn major_for(&self, bin: PathBuf, expected: Option<&str>) -> Result<MajorFiles> {
         if !self.product {
             return Err(Error::new(
                 "unsupported_capability",
@@ -72,7 +80,6 @@ impl RedisModule {
         if root.canonicalize()? != *root {
             return Err(Error::new("ownership", root.display()));
         }
-        let bin = PathBuf::from(self.get_preferences()?.selected);
         let known = lock(&self.bins)?
             .get(&bin)
             .cloned()

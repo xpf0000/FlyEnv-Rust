@@ -102,11 +102,13 @@ impl Documents {
 
 impl MongoModule {
     pub(super) fn documents(&self, expected: Option<&str>) -> Result<Documents> {
+        self.documents_for(PathBuf::from(self.get_preferences()?.selected), expected)
+    }
+    pub(super) fn documents_for(&self, bin: PathBuf, expected: Option<&str>) -> Result<Documents> {
         let root = &self.owner.path;
         if root.canonicalize()? != *root {
             return Err(Error::new("ownership", "MongoDB root identity changed"));
         }
-        let bin = PathBuf::from(self.get_preferences()?.selected);
         let selected = lock(&self.verified)?
             .get(&bin)
             .cloned()

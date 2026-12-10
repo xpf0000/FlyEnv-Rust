@@ -68,7 +68,7 @@ export function installationTable(module: string, name: string, client: TableCli
   return { list, ...bindings(name, client, current, source.preferences, list) }
 }
 
-type ServiceClient = TableClient & Pick<ModuleClient, "control" | "status" | "stopVersion" | "restartSaved" | "check">
+type ServiceClient = TableClient & Pick<ModuleClient, "control" | "status" | "startVersion" | "stopVersion" | "restartSaved" | "check">
 export function serviceInstallationTable(module: string, name: string, client: ServiceClient, current: () => boolean) {
   const source = discovery(module, client, current)
   const list = new InstalledController<Installation>({
@@ -81,7 +81,7 @@ export function serviceInstallationTable(module: string, name: string, client: S
       }
       return client.control(action, bin)
     },
-    stopVersion: client.stopVersion,
+    startVersion: client.startVersion, stopVersion: client.stopVersion,
     restartSaved: client.restartSaved,
     check: { run: client.check, checked: output => notify("checkOk", output) }
   }, current)

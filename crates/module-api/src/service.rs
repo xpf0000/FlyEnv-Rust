@@ -25,9 +25,13 @@ pub struct ServiceStatus {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ServiceAction {
     Start,
+    /// Use the verified installation bound to a named group, independent of page selection.
+    StartVersion,
     Stop,
     Restart,
-    RestartSaved { generation: u64 },
+    RestartSaved {
+        generation: u64,
+    },
 }
 
 #[derive(Clone, Debug, Serialize)]

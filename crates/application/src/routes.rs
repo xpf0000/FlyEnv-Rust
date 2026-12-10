@@ -86,11 +86,11 @@ pub(crate) fn invoke(
     let logs = || module.logs().ok_or_else(unsupported);
     match operation {
         "status" => encode(service()?.status()?),
-        "start" | "restart" => {
-            let action = if operation == "start" {
-                ServiceAction::Start
-            } else {
-                ServiceAction::Restart
+        "start" | "restart" | "startVersion" => {
+            let action = match operation {
+                "start" => ServiceAction::Start,
+                "startVersion" => ServiceAction::StartVersion,
+                _ => ServiceAction::Restart,
             };
             encode(service()?.control(action, Some(args.executable()?))?)
         }

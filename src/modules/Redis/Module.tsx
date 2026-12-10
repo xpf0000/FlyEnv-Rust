@@ -66,7 +66,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
       }
       return redis.control(action, bin)
     },
-    stopVersion: redis.stopVersion,
+    startVersion: redis.startVersion, stopVersion: redis.stopVersion,
     restartSaved: redis.restartSaved,
     check: { run: redis.check, checked: (output) => notify("checkOk", output) },
     fail,

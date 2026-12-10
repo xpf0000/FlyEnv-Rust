@@ -187,7 +187,7 @@ impl RedisModule {
         action: ServiceAction,
         paths: Option<&major::MajorFiles>,
     ) -> Result<()> {
-        let selected = self.hold_target(paths)?;
+        let selected = self.hold_target(paths, action == ServiceAction::StartVersion)?;
         let address = SocketAddr::from((Ipv4Addr::LOCALHOST, options.port));
         // Refuse an occupied port before starting our own process.
         drop(TcpListener::bind(address)?);
@@ -289,12 +289,20 @@ impl RedisModule {
         }
     }
 
-    fn runtime_config(&self, bin: &Path) -> Result<(Option<major::MajorFiles>, config::Options)> {
+    fn runtime_config(
+        &self,
+        bin: &Path,
+        bound: bool,
+    ) -> Result<(Option<major::MajorFiles>, config::Options)> {
         if !self.product {
             return Ok((None, config::parse(&self.read()?.text)?));
         }
         let _guard = lock(&self.files)?;
-        let paths = self.major_files(None)?;
+        let paths = if bound {
+            self.major_for(bin.to_owned(), None)?
+        } else {
+            self.major_files(None)?
+        };
         if paths.binary != bin {
             return Err(Error::new("selection", "Redis selection changed"));
         }
@@ -314,7 +322,7 @@ impl RedisModule {
         paths: Option<&major::MajorFiles>,
     ) -> Result<ServiceStatus> {
         {
-            let _selected = self.hold_target(paths)?;
+            let _selected = self.hold_target(paths, action == ServiceAction::StartVersion)?;
             lock(&self.service)?.check_before_stop(action)?;
             let previous = lock(&self.connection)?.take();
             let stop = (|| {
@@ -434,7 +442,7 @@ impl ServiceProvider for RedisModule {
             ));
         }
         let (bin, _) = self.executable(executable.ok_or_else(|| Error::new("argument", "bin"))?)?;
-        let (paths, options) = self.runtime_config(&bin)?;
+        let (paths, options) = self.runtime_config(&bin, action == ServiceAction::StartVersion)?;
         self.status()?;
         if matches!(
             action,
@@ -473,7 +481,7 @@ impl ServiceProvider for RedisModule {
 impl CheckProvider for RedisModule {
     fn check(&self, executable: &Path) -> Result<String> {
         let (bin, version) = self.executable(executable)?;
-        let (_, options) = self.runtime_config(&bin)?;
+        let (_, options) = self.runtime_config(&bin, false)?;
         Ok(format!("Redis {version} · 127.0.0.1:{}", options.port))
     }
 }

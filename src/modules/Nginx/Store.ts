@@ -86,7 +86,7 @@ export const installed = new InstalledController<Installation>({
   scan: (force) => nginx.scanReport(profile().dirs, force),
   status: nginx.status,
   control: nginx.control,
-  stopVersion: nginx.stopVersion,
+  startVersion: nginx.startVersion, stopVersion: nginx.stopVersion,
   restartSaved: nginx.restartSaved,
   check: { run: nginx.check, checked: (output) => notify("checkOk", output) },
   fail,

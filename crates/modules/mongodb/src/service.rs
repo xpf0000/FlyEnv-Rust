@@ -77,7 +77,11 @@ impl MongoModule {
     fn start_process(&self, action: ServiceAction, bin: &Path, expected: &str) -> Result<()> {
         use std::os::unix::fs::PermissionsExt;
         let files_guard = lock(&self.files)?;
-        let doc = self.documents(Some(expected))?;
+        let doc = if action == ServiceAction::StartVersion {
+            self.documents_for(bin.to_owned(), Some(expected))?
+        } else {
+            self.documents(Some(expected))?
+        };
         if doc.bin != bin {
             return Err(Error::new("selection", "MongoDB selection changed"));
         }
@@ -196,7 +200,12 @@ impl ServiceProvider for MongoModule {
             return self.stop_process(action);
         }
         let bin = bin.ok_or_else(|| Error::new("argument", "Expected MongoDB executable"))?;
-        let target = self.document_target(Some(bin))?;
+        let target = if action == ServiceAction::StartVersion {
+            let _files = lock(&self.files)?;
+            self.documents_for(bin.to_owned(), None)?.target
+        } else {
+            self.document_target(Some(bin))?
+        };
         self.status()?;
         if matches!(
             action,
