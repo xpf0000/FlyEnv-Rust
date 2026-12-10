@@ -22,17 +22,25 @@ export function Toggle(p: {
     />
   )
 }
-export function Check(p: { checked: boolean; label: string; onChange: (v: boolean) => void }) {
+export function Check(p: {
+  checked: boolean
+  disabled?: boolean
+  label: string
+  onChange: (v: boolean) => void
+}) {
   return (
     <Checkbox
       checked={p.checked}
       accessibilityLabel={p.label}
       onChange={({ checked }) => p.onChange(checked === true)}
-      class={row}
+      disabled={p.disabled}
+      class={row + " min-w-0 shrink disabled:opacity-50"}
       indicatorClass="size-4 rounded border border-input items-center justify-center checked:bg-primary checked:border-primary"
       indicator={<Text class="text-xs text-primary-foreground">{p.checked ? "✓" : ""}</Text>}
     >
-      <Text class={font}>{p.label}</Text>
+      <Text class={font + " min-w-0 shrink"} style={{ numberOfLines: 1 }}>
+        {p.label}
+      </Text>
     </Checkbox>
   )
 }
@@ -79,6 +87,8 @@ export function Segments(p: {
   )
 }
 export function ChoiceField(p: {
+  disabled?: boolean
+  fill?: boolean
   items: Choice[]
   value: string
   label: string
@@ -94,10 +104,17 @@ export function ChoiceField(p: {
       onChange={({ value }) => {
         if (value) p.onChange(value)
       }}
+      disabled={p.disabled}
+      class="disabled:opacity-50"
       popupClass="rounded-md border border-border bg-popover p-1 text-popover-foreground"
       itemClass="rounded px-3 py-2 text-sm text-foreground focus:bg-accent"
       trigger={
-        <View class="h-8 w-48 flex-row items-center justify-between rounded-md border border-input bg-card px-3 hover:bg-accent">
+        <View
+          class={
+            (p.fill ? "w-full" : "w-48") +
+            " h-8 flex-row items-center justify-between rounded-md border border-input bg-card px-3 hover:bg-accent"
+          }
+        >
           <Text class={font}>{p.items.find((i) => i.value === p.value)?.title ?? p.value}</Text>
           <Text class={faint}>⌄</Text>
         </View>
@@ -106,6 +123,8 @@ export function ChoiceField(p: {
   )
 }
 export function Field(p: {
+  autoFocus?: boolean
+  disabled?: boolean
   value: string
   onChange: (v: string) => void
   placeholder: string
@@ -116,11 +135,13 @@ export function Field(p: {
     <Input
       testID={p.id}
       accessibilityLabel={p.placeholder}
+      disabled={p.disabled}
+      autoFocus={p.autoFocus}
       placeholder={p.placeholder}
       value={p.value}
       onChange={({ value }) => p.onChange(value)}
       onSubmit={p.onSubmit}
-      class="h-8 min-w-20 flex-1 rounded-md border border-input bg-card px-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary"
+      class="h-8 min-w-20 flex-1 rounded-md border border-input bg-card px-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary disabled:opacity-50"
     />
   )
 }

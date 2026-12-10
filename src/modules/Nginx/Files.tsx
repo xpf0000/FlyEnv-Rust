@@ -23,7 +23,7 @@ export function Configuration() {
       document={document}
       editorId="nginx-config-editor"
       language="nginx"
-      common={() => <CommonFields document={document} />}
+      common={(setValid) => <CommonFields document={document} setValid={setValid} />}
       check={{
         disabled: () => !selected() || serviceBusy(),
         run: () => void serviceAction("check"),

@@ -11,7 +11,8 @@
       ],
       "implementation": [
         "src/modules/Nginx/CommonFields.tsx",
-        "src/core/Module/DocumentController.ts"
+        "src/core/Module/DocumentController.ts",
+        "src/modules/Nginx/CommonDirectives.ts"
       ],
       "acceptance": "docs/v1/modules/conf-common.md",
       "depends": [
@@ -21,14 +22,23 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
         "pre": "docs/v1/reviews/conf-common-pre.md"
       },
-      "evidence": []
+      "evidence": [
+        "docs/v1/evidence/macos/common-fields.log"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/common-fields.log"
+        }
+      }
     },
     {
       "id": "log.file-actions",
@@ -85,6 +95,35 @@
       },
       "reviews": {
         "pre": "docs/v1/reviews/version-static-pre.md"
+      },
+      "evidence": []
+    },
+    {
+      "id": "conf.file-actions",
+      "owner": "DocumentController and module config provider",
+      "source": [
+        "src/render/components/Conf/index.vue",
+        "src/render/components/Conf/setup.ts",
+        "src/render/components/Nginx/Config.vue",
+        "src/render/components/Redis/Config.vue"
+      ],
+      "implementation": [
+        "src/components/Conf/index.tsx"
+      ],
+      "acceptance": "docs/v1/modules/conf-tools.md",
+      "depends": [
+        "module-owned configuration",
+        "native file dialogs"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/conf-tools-pre.md"
       },
       "evidence": []
     }

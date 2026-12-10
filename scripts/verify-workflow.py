@@ -13,14 +13,16 @@ root = Path(__file__).resolve().parents[1]
 evidence = root / "docs/evidence"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--screenshots-dir", type=Path, default=Path("docs/screenshots"))
-screens = root / parser.parse_args().screenshots_dir
+parser.add_argument("--common-fields-only", action="store_true", help="Exercise configuration editing offline")
+args = parser.parse_args()
+screens = root / args.screenshots_dir
 screens.mkdir(parents=True, exist_ok=True)
 
 
 def run_steps(lines, env, title):
     # An explicit suite deadline is needed for actual catalog and release downloads.
     suite = (
-        'import { open, test } from "nsh/test"\n'
+        'import { expect, open, test } from "nsh/test"\n'
         + f'test({json.dumps(title)}, async () => {{\n'
         + 'const app = await open("./App.tsx", { width: 1519, height: 934, platform: "macos" })\n'
         + lines.replace('"docs/screenshots/', json.dumps(str(screens) + "/")[:-1]) + '\n}, 180000)\n'
@@ -42,6 +44,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-") as directory:
     template = (root / "crates/modules/nginx/src/nginx.conf").read_text()
     draft = "# UI verification\n" + template.replace(":18088", f":{port}")
     env = dict(os.environ, FLYENV_POC_HOME=str(home))
+    run_steps((evidence / "common-fields.steps").read_text(), env, "Nginx common configuration")
+    assert config.read_text() == template.replace("keepalive_timeout 60;", "keepalive_timeout 137;"), (
+        "Editing one common field must save exactly that directive"
+    )
+    print("Verified the common field and all surrounding file contents on disk.", flush=True)
+    if args.common_fields_only:
+        raise SystemExit(0)
     received = threading.Event()
     done = threading.Event()
 

@@ -19,12 +19,14 @@ export function Configuration(p: {
   document: DocumentController
   editorId: string
   language?: string
-  common?: () => JSX.Element
+  common?: (setValid: (valid: boolean) => void) => JSX.Element
   check?: { disabled(): boolean; run(): void }
 }) {
   const { file: config, dirty, draft, loading, saving } = p.document
   const loadFile = () => p.document.load()
-  const saveFile = () => p.document.save()
+  const commonValid = signal(true)
+  const canSave = () => mode() === "code" || commonValid()
+  const saveFile = () => canSave() && p.document.save()
   let editor!: EditorRef
   const find = signal(false),
     query = signal(""),
@@ -73,11 +75,12 @@ export function Configuration(p: {
           />
         }
       >
-        <If when={mode() === "code"} else={p.common?.()}>
+        <If when={mode() === "code"} else={p.common?.((valid) => commonValid.set(valid))}>
           <If when={find()}>
             <View class="flex-row flex-wrap items-center gap-1 p-2">
               <Field
                 id="config-find"
+                autoFocus
                 placeholder={t("search")}
                 value={query()}
                 onChange={(v) => query.set(v)}
@@ -130,7 +133,7 @@ export function Configuration(p: {
           id="config-save"
           primary
           label={t("save")}
-          disabled={!dirty() || saving() || loading()}
+          disabled={!dirty() || saving() || loading() || !canSave()}
           onPress={() => void saveFile()}
         />
         <If when={!!p.check}>

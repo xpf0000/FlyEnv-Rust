@@ -15,6 +15,8 @@ function normalized(file: ConfigFile): ConfigFile {
 
 export class DocumentController {
   readonly file = signal<ConfigFile | null>(null)
+  // A reload starts a new editing session. Saving a revision keeps that session.
+  readonly editSession = signal<object>({})
   readonly draft = signal("")
   readonly loading = signal(false)
   readonly saving = signal(false)
@@ -34,7 +36,10 @@ export class DocumentController {
       this.loading.set(true)
       const next = normalized(await this.provider.read())
       this.file.set(next)
-      if (this.draft() === before) this.draft.set(next.text)
+      if (this.draft() === before) {
+        this.editSession.set({})
+        this.draft.set(next.text)
+      }
     } catch (error) {
       this.provider.fail(error)
     } finally {

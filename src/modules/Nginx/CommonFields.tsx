@@ -1,130 +1,127 @@
-import { computed, Scroll, signal, Text, View } from "nsh"
-import { Action, Check, faint, Field } from "../../components/UI/index"
+import { computed, effect, Scroll, signal, Text, View, windowSize } from "nsh"
+import { Check, ChoiceField, faint, Field, outline, Tip } from "../../components/UI/index"
 import { t } from "../../lang/index"
 import type { DocumentController } from "../../core/Module/DocumentController"
+import { defaults, editDirective, inspect, names, type Directive } from "./CommonDirectives"
 
-// Values are edited only for single-line directives directly inside the http block.
-// Nested server/location directives and comments stay byte-for-byte unchanged.
-const directiveDefaults: Record<string, string> = {
-  keepalive_timeout: "60",
-  gzip: "off",
-  gzip_min_length: "1k",
-  gzip_comp_level: "2",
-  client_max_body_size: "50m",
-  server_names_hash_bucket_size: "128",
-  server_names_hash_max_size: "512",
-  client_header_buffer_size: "32k",
-  client_body_buffer_size: "32k",
-}
-const directives = Object.keys(directiveDefaults)
-function httpLines(text: string) {
-  const lines = text.split("\n"),
-    matches: Record<string, { index: number; value: string }> = {}
-  let depth = 0,
-    http = -1,
-    insideHttp = false,
-    quote = "",
-    escaped = false
-  lines.forEach((line, index) => {
-    const before = depth
-    let code = ""
-    for (const ch of line) {
-      if (escaped) {
-        escaped = false
-        code += " "
-        continue
-      }
-      if (ch === "\\") {
-        escaped = true
-        code += " "
-        continue
-      }
-      if (quote) {
-        if (ch === quote) quote = ""
-        code += " "
-        continue
-      }
-      if (ch === "'" || ch === '"') {
-        quote = ch
-        code += " "
-        continue
-      }
-      if (ch === "#") break
-      code += ch
-      if (ch === "{") depth++
-      if (ch === "}") depth--
-    }
-    if (before === 0 && /^\s*http\s*\{\s*$/.test(code)) {
-      http = index
-      insideHttp = true
-    }
-    if (depth === 0) insideHttp = false
-    if (insideHttp && before === 1 && depth === 1) {
-      const match = code.match(/^\s*(\w+)\s+([^;{}]+?)\s*;\s*$/)
-      if (match && directives.includes(match[1]) && !matches[match[1]])
-        matches[match[1]] = { index, value: match[2].trim() }
-    }
+const disabledValues = new WeakMap<object, Partial<Record<Directive, string>>>()
+
+export function CommonFields(p: { document: DocumentController; setValid(valid: boolean): void }) {
+  const parsed = computed(() => inspect(p.document.draft()))
+  const width = signal(0)
+  const columns = () => {
+    const w = windowSize().width
+    return w >= 1536 ? 5 : w >= 1280 ? 4 : w >= 1024 ? 3 : 2
+  }
+  const cardWidth = () => Math.floor((width() - 16 * (columns() - 1)) / columns())
+  // Incomplete text is local to this form. Only complete edits enter the shared draft.
+  const pending = signal<{ session: object; values: Partial<Record<Directive, string>> }>({
+    session: p.document.editSession(),
+    values: {},
   })
-  return { lines, matches, http }
-}
-export function CommonFields(p: { document: DocumentController }) {
-  const parsed = computed(() => httpLines(p.document.draft()))
-  const pending = signal<Record<string, string>>({})
-  const enabled = (key: string) => !!parsed().matches[key]
-  const value = (key: string) =>
-    pending()[key] ?? parsed().matches[key]?.value ?? directiveDefaults[key]
-  const update = (key: string, remove = false) => {
-    const { matches, http } = parsed()
-    const lines = [...parsed().lines],
-      hit = matches[key]
-    if (http < 0) return
-    const val = value(key).trim()
-    if (!remove && (!val || /[;{}#\r\n]/.test(val))) return
-    if (hit) {
-      const previous = lines[hit.index]
-      if (remove) {
-        const trailingComment = previous.slice(previous.indexOf(";") + 1).trimStart()
-        if (trailingComment.startsWith("#"))
-          lines[hit.index] = (previous.match(/^\s*/)?.[0] || "") + trailingComment
-        else lines.splice(hit.index, 1)
-      } else
-        lines[hit.index] = previous.replace(/^(\s*\w+\s+)[^;]+(;.*)$/, (all, a, b) => a + val + b)
-    } else if (!remove) lines.splice(http + 1, 0, "    " + key + " " + val + ";")
-    p.document.draft.set(lines.join("\n"))
-    pending.update((values) => {
-      const next = { ...values }
-      delete next[key]
-      return next
-    })
+  const incomplete = () => (pending().session === p.document.editSession() ? pending().values : {})
+  effect(() => p.setValid(Object.keys(incomplete()).length === 0))
+  const setPending = (name: Directive, text?: string) => {
+    const values = { ...incomplete() }
+    if (text === undefined) delete values[name]
+    else values[name] = text
+    pending.set({ session: p.document.editSession(), values })
+  }
+  const value = (name: Directive) =>
+    incomplete()[name] ??
+    parsed().entries.get(name)?.value ??
+    disabledValues.get(p.document.editSession())?.[name] ??
+    defaults[name]
+  const readOnly = (name: Directive) =>
+    p.document.loading() || parsed().insertion < 0 || !!parsed().entries.get(name)?.complex
+  const toggle = (name: Directive, enabled: boolean) => {
+    const session = p.document.editSession()
+    if (readOnly(name)) return
+    setPending(name)
+    if (!enabled)
+      disabledValues.set(session, { ...disabledValues.get(session), [name]: value(name) })
+    p.document.draft.set(editDirective(p.document.draft(), name, enabled ? value(name) : null))
+  }
+  const change = (name: Directive, v: string) => {
+    if (readOnly(name) || !parsed().entries.has(name)) return
+    const before = p.document.draft()
+    const next = editDirective(before, name, v)
+    setPending(name, next === before && v !== parsed().entries.get(name)?.value ? v : undefined)
+    p.document.draft.set(next)
   }
   return (
     <Scroll class="flex-1">
       <View class="p-4 gap-3">
-        <Text class={faint}>{t(parsed().http < 0 ? "nginx.noHttp" : "nginx.commonHint")}</Text>
-        <Each of={directives}>
-          {(name) => (
-            <View class="min-h-11 flex-row items-center gap-2">
-              <View class="w-64">
-                <Check
-                  label={name()}
-                  checked={enabled(name())}
-                  onChange={(on) => update(name(), !on)}
-                />
+        <If when={parsed().insertion < 0}>
+          <Text class={faint}>{t("nginx.commonReadOnly")}</Text>
+        </If>
+        <View
+          class="flex-row flex-wrap gap-4"
+          onLayout={({ bounds }) => width.set(bounds.size.width)}
+        >
+          <Each of={names} key={(name) => name}>
+            {(name) => (
+              <View class={outline + " min-w-0"} style={{ width: Math.max(1, cardWidth()) }}>
+                <View class="flex-row items-center justify-between gap-1 px-3 py-2 border-b border-border">
+                  <Check
+                    label={name()}
+                    checked={parsed().entries.has(name())}
+                    disabled={readOnly(name())}
+                    onChange={(on) => toggle(name(), on)}
+                  />
+                  <Text
+                    focusable
+                    accessibilityLabel={t("nginx.tip_" + name())}
+                    tooltip={<Tip text={t("nginx.tip_" + name())} />}
+                    class={faint}
+                  >
+                    ⓘ
+                  </Text>
+                </View>
+                <View class="p-3">
+                  <If
+                    when={name() === "gzip"}
+                    else={
+                      <Field
+                        id={"common-" + name()}
+                        placeholder={name()}
+                        value={value(name())}
+                        disabled={readOnly(name()) || !parsed().entries.has(name())}
+                        onChange={(v) => change(name(), v)}
+                      />
+                    }
+                  >
+                    <ChoiceField
+                      id="common-gzip"
+                      label="gzip"
+                      fill
+                      items={[
+                        { value: "off", title: "off" },
+                        { value: "on", title: "on" },
+                      ]}
+                      disabled={readOnly(name()) || !parsed().entries.has(name())}
+                      value={value(name())}
+                      onChange={(v) => change(name(), v)}
+                    />
+                  </If>
+                  <If
+                    when={
+                      !!parsed().entries.get(name())?.complex || incomplete()[name()] !== undefined
+                    }
+                  >
+                    <Text class={faint}>
+                      {t(
+                        incomplete()[name()] === undefined
+                          ? "nginx.commonReadOnly"
+                          : "nginx.commonInvalid",
+                      )}
+                    </Text>
+                  </If>
+                </View>
               </View>
-              <Field
-                placeholder={name()}
-                value={value(name())}
-                onChange={(v) => pending.update((prev) => ({ ...prev, [name()]: v }))}
-                onSubmit={() => update(name())}
-              />
-              <Action
-                label={t("confirm")}
-                disabled={parsed().http < 0 || !value(name()).trim()}
-                onPress={() => update(name())}
-              />
-            </View>
-          )}
-        </Each>
+            )}
+          </Each>
+        </View>
       </View>
     </Scroll>
   )
