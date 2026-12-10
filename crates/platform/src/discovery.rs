@@ -56,6 +56,7 @@ fn listing(
 
 struct Search<'a, 'p> {
     name: &'a str,
+    alternatives: &'a [&'a str],
     bins: BTreeMap<PathBuf, &'static str>,
     permit: &'a ScanPermit<'p>,
     batch: &'a DirectoryBatch,
@@ -82,8 +83,18 @@ impl Search<'_, '_> {
             self.batch.record_walk_skip();
             return Ok(());
         }
-        for dir in [root.to_owned(), root.join("bin"), root.join("sbin")] {
-            if let Some(bin) = executable(&dir.join(self.name)) {
+        let standard = [
+            root.join(self.name),
+            root.join("bin").join(self.name),
+            root.join("sbin").join(self.name),
+        ];
+        for path in self
+            .alternatives
+            .iter()
+            .map(|p| root.join(p))
+            .chain(standard)
+        {
+            if let Some(bin) = executable(&path) {
                 #[cfg(unix)]
                 if restricted && !trusted_system_path(&bin) {
                     continue;
@@ -206,6 +217,13 @@ fn existing_aliases(
     Ok(aliases)
 }
 
+pub struct DiscoveryLayout<'a> {
+    pub name: &'a str,
+    pub formula: &'a str,
+    pub alternatives: &'a [&'a str],
+    pub system_roots: &'a [(&'a Path, &'static str)],
+}
+
 pub fn discover(
     binary_name: &str,
     formula: &str,
@@ -215,11 +233,40 @@ pub fn discover(
     environment: &DiscoveryEnvironment,
     batch: &DirectoryBatch,
 ) -> io::Result<Vec<Candidate>> {
+    discover_with_layout(
+        DiscoveryLayout {
+            name: binary_name,
+            formula,
+            alternatives: &[],
+            system_roots: &[],
+        },
+        managed,
+        custom,
+        permit,
+        environment,
+        batch,
+    )
+}
+pub fn discover_with_layout(
+    layout: DiscoveryLayout<'_>,
+    managed: Option<&Path>,
+    custom: &[PathBuf],
+    permit: &ScanPermit<'_>,
+    environment: &DiscoveryEnvironment,
+    batch: &DirectoryBatch,
+) -> io::Result<Vec<Candidate>> {
+    let DiscoveryLayout {
+        name: binary_name,
+        formula,
+        alternatives,
+        system_roots,
+    } = layout;
     #[cfg(not(unix))]
-    let _ = environment;
+    let _ = (environment, system_roots);
     let name = format!("{binary_name}{}", env::consts::EXE_SUFFIX);
     let mut search = Search {
         name: &name,
+        alternatives,
         checked: BTreeMap::new(),
         batch,
         bins: BTreeMap::new(),
@@ -263,6 +310,9 @@ pub fn discover(
                     }
                 }
             }
+        }
+        for (root, source) in system_roots {
+            search.walk(root, source, 1)?;
         }
         search.walk(Path::new("/opt/local"), "MacPorts", 1)?;
         for dir in ["/", "/opt", "/usr", "/usr/local"] {
@@ -339,6 +389,7 @@ mod tests {
         for name in ["nginx", "redis-server"] {
             let mut search = Search {
                 name,
+                alternatives: &[],
                 permit: &permit,
                 batch: &batch,
                 checked: BTreeMap::new(),

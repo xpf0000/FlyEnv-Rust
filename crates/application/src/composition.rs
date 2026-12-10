@@ -43,6 +43,16 @@ pub(crate) fn register(
             )?))
         },
     )?;
+    let python_root = root.to_owned();
+    let python_cache = cache.clone();
+    let python_env = environment.clone();
+    registry.register(flyenv_python::MANIFEST, move || {
+        Ok(Arc::new(flyenv_python::PythonModule::new(
+            &python_root,
+            python_cache.clone(),
+            python_env.clone(),
+        )?))
+    })?;
     let mongo_root = root.to_owned();
     let mongo_cache = Arc::clone(&cache);
     let mongo_env = Arc::clone(&environment);
