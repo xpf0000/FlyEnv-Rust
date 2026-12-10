@@ -1,0 +1,158 @@
+const { app, BrowserWindow, session, ipcMain } = require("electron")
+const fs = require("node:fs"),
+  path = require("node:path")
+const root = __dirname
+for (const key of ["appData", "userData", "sessionData", "logs", "crashDumps"]) {
+  const dir = path.join(root, "sandbox-home", key)
+  fs.mkdirSync(dir, { recursive: true })
+  app.setPath(key, dir)
+}
+app.commandLine.appendSwitch("disable-background-networking")
+app.commandLine.appendSwitch("disable-gpu")
+app.setName("FlyEnv Component Capture")
+app.on("window-all-closed", () => {})
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+app
+  .whenReady()
+  .then(async () => {
+    const s = session.fromPartition("capture")
+    s.setPermissionRequestHandler((_w, _p, cb) => cb(false))
+    s.webRequest.onBeforeRequest((d, cb) => {
+      const allowed =
+        d.url.startsWith(
+          require("node:url").pathToFileURL(path.join(root, "capture-build")).href + "/",
+        ) || d.url.startsWith("data:")
+      cb({ cancel: !allowed })
+    })
+    const names = {
+      "/visual-fixture/common/conf/nginx.conf": "sample.conf",
+      "/visual-fixture/common/conf/nginx.conf.default": "default.conf",
+      "/visual-fixture/common/logs/error.log": "error.log",
+      "/visual-fixture/common/logs/access.log": "absent.log",
+    }
+    ipcMain.handle("proof-file", (_evt, method, name) => {
+      if (!Object.hasOwn(names, name)) throw Error("File outside fixture")
+      const f = path.join(root, names[name])
+      if (method === "exists") return fs.existsSync(f)
+      if (method === "read") return fs.readFileSync(f, "utf8")
+      throw Error("Read only")
+    })
+    const w = new BrowserWindow({
+      show: false,
+      width: 1519,
+      height: 934,
+      useContentSize: true,
+      frame: false,
+      webPreferences: {
+        offscreen: true,
+        backgroundThrottling: false,
+        partition: "capture",
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        preload: path.join(root, "preload.cjs"),
+      },
+    })
+    const watcher = fs.watch(path.join(root, "error.log"), () =>
+      w.webContents.send("proof-change", "/visual-fixture/common/logs/error.log"),
+    )
+    w.webContents.on("console-message", (d) => {
+      if (d.level === "error") console.error("renderer", d.message)
+    })
+    w.webContents.setWindowOpenHandler(() => ({ action: "deny" }))
+    w.webContents.on("will-navigate", (e) => e.preventDefault())
+    const js = (t) => w.webContents.executeJavaScript(t)
+    const until = async (test) => {
+      for (let n = 0; n < 100; n++) {
+        if (await js(test).catch(() => false)) return
+        await wait(100)
+      }
+      throw Error("UI timed out " + test + " " + (await js("document.body.innerText.slice(0,200)")))
+    }
+    for (const [which, mode, width, height, theme] of [
+      ["common-wide", "config", 1519, 934, "light"],
+      ["common-narrow", "config", 860, 640, "light"],
+      ["common-dark", "config", 1519, 934, "dark"],
+      ["log-content", "error", 1200, 800, "light"],
+      ["log-missing", "missing", 1200, 800, "light"],
+      ["log-empty", "empty", 1200, 800, "light"],
+      ["static-wide", "static", 1200, 800, "light"],
+      ["static-reference", "static", 1024, 630, "light"],
+      ["static-narrow", "static", 860, 640, "light"],
+    ]) {
+      if (mode === "missing") fs.rmSync(path.join(root, "absent.log"), { force: true })
+      if (mode === "empty") fs.writeFileSync(path.join(root, "absent.log"), "")
+      w.setContentSize(width, height)
+      await w.loadFile(path.join(root, "capture-build", "index.html"), { query: { mode, theme } })
+      if (mode === "config") {
+        await until("document.querySelectorAll('.module-config .el-radio-button').length === 2")
+        await js("document.querySelectorAll('.module-config .el-radio-button')[1].click()")
+        await until("document.querySelector('.grid .el-input input')?.value==='600'")
+      } else if (mode === "static") {
+        await until(
+          "document.querySelectorAll('.installed').length===2 && document.body.innerText.includes('1.27.4')",
+        )
+      } else if (mode === "empty") {
+        await until(
+          "window.readModel()?.length===1 && window.readModel()[0]==='' && !document.querySelector('.el-card__footer button').disabled",
+        )
+      } else {
+        await until(
+          "document.querySelector('.monaco-editor .view-lines')?.textContent.includes(" +
+            JSON.stringify(mode === "error" ? "fixture-log" : "Logs") +
+            ")",
+        )
+      }
+      await wait(450)
+      const state = await js("window.inspectPane()")
+      console.log(which, JSON.stringify(state))
+      if (
+        mode === "error" &&
+        (await js("readModel()[0]")) !== fs.readFileSync(path.join(root, "error.log"), "utf8")
+      )
+        throw Error("Wrong original log")
+      if (
+        mode === "missing" &&
+        ((await js("readModel()[0]")) !== "No Logs" || !state.disabled.every(Boolean))
+      )
+        throw Error("Missing-file mismatch")
+      if (mode === "empty" && ((await js("readModel()[0]")) !== "" || state.disabled.some(Boolean)))
+        throw Error("Empty-file mismatch")
+      if (["error", "missing", "empty"].includes(mode) && (!state.readOnly || !state.minimap))
+        throw Error("Read-only Monaco or minimap missing")
+      if (mode === "static" && state.installed !== 2)
+        throw Error("Two real validated installations required")
+      if (
+        state.viewport[0] !== width ||
+        state.box.height < 150 ||
+        (mode === "config" &&
+          (state.checked.filter(Boolean).length !== 5 || !state.values.includes("500m")))
+      )
+        throw Error("Unexpected render")
+      fs.writeFileSync(
+        path.join(root, "original-" + which + ".png"),
+        (await w.webContents.capturePage(state.box)).toPNG(),
+      )
+      if (mode === "config" && which === "common-wide") {
+        await js("document.querySelector('.el-checkbox__original').click()")
+        await wait(750)
+        await js("document.querySelectorAll('.module-config .el-radio-button')[0].click()")
+        await until(
+          "window.readModel()?.[0]?.includes('client_max_body_size 500m;') && !window.readModel()[0].includes('keepalive_timeout 600;')",
+        )
+        if (
+          !fs
+            .readFileSync(path.join(root, "sample.conf"), "utf8")
+            .includes("keepalive_timeout 600;")
+        )
+          throw Error("Visual edit touched the fixture")
+      }
+    }
+    watcher.close()
+    w.destroy()
+    app.exit(0)
+  })
+  .catch((e) => {
+    console.error(e)
+    app.exit(1)
+  })

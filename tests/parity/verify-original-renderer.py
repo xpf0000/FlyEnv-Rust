@@ -1,0 +1,82 @@
+"""Render the pinned original Nginx components in an isolated, read-only macOS Electron window."""
+import argparse
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
+RESOURCES = Path(__file__).with_name("original-renderer")
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--original-checkout", type=Path, default=ROOT.parent / "FlyEnv")
+parser.add_argument("--screenshots-dir", type=Path, required=True)
+
+
+def install_rows(tmp):
+    spec = importlib.util.spec_from_file_location("static_release", ROOT / "tests/ui/verify-static-release.py")
+    release = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(release)
+    profile = tmp / "static-profile"
+    steps = []
+    for version in release.VERSIONS:
+        steps.extend([
+            f'await app.waitFor("label:Install Nginx-{version}", {{timeout:60000}})',
+            f'await app.press("id:package-{version}")',
+            f'await app.waitFor("label:Uninstall Nginx-{version}", {{timeout:120000}})',
+        ])
+    release.run_ui(profile, "\n".join(steps))
+    rows = []
+    for version in release.VERSIONS:
+        directory = profile / "nginx" / "packages" / f"nginx-{version}"
+        receipt = json.loads((directory / ".flyenv-install.json").read_text())
+        binary = subprocess.run([directory / "sbin/nginx", "-v"], check=True, capture_output=True)
+        assert f"nginx/{version}" in (binary.stdout + binary.stderr).decode()
+        assert receipt["version"] == version and len(receipt["sha256"]) == 64
+        rows.append({"name": "Nginx-" + version, "version": version, "url": receipt["url"],
+                     "installed": True, "downing": False})
+        print(f'{version} {receipt["sha256"]}', flush=True)
+    (tmp / "static-rows.json").write_text(json.dumps(rows))
+
+
+def run(original, output):
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="flyenv-original-renderer-") as workspace:
+        tmp = Path(workspace)
+        archive = subprocess.run(["git", "-C", original, "archive", PIN, "src", "package.json",
+                                  "postcss.config.mjs", "tailwind.config.ts"], check=True, capture_output=True)
+        subprocess.run(["tar", "-xf", "-", "-C", tmp], input=archive.stdout, check=True)
+        subprocess.run(["cp", "-cR", original / "node_modules", tmp / "node_modules"], check=True)
+        for resource in RESOURCES.iterdir():
+            if resource.is_file():
+                shutil.copy(resource, tmp / resource.name)
+        template = (ROOT / "crates/modules/nginx/src/nginx.conf").read_text()
+        (tmp / "default.conf").write_text(template)
+        (tmp / "sample.conf").write_text(template.replace("    keepalive_timeout 60;", "\n".join([
+            "    keepalive_timeout 600;", "    gzip on;", "    client_max_body_size 500m;",
+            "    server_names_hash_bucket_size 128;", "    server_names_hash_max_size 512;",
+        ])))
+        (tmp / "error.log").write_text(
+            "2026/12/11 10:00:00 [warn] 123#0: fixture-log\n"
+            + "2026/12/11 10:00:01 [error] fixture: 測試 " + " repeated" * 30 + "\n")
+        install_rows(tmp)
+        electron = tmp / "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+        owner = tmp / "sandbox-home"
+        (owner / "tmp").mkdir(parents=True)
+        env = {"TMPDIR": str(owner / "tmp") + "/", "CFFIXED_USER_HOME": str(owner), "PATH": "/usr/bin:/bin"}
+        subprocess.run([electron, "vite.proof.mjs"], cwd=tmp, check=True,
+                       env={**env, "ELECTRON_RUN_AS_NODE": "1"})
+        result = subprocess.run([electron, f"--user-data-dir={owner / 'userData'}",
+                                 "--disable-background-networking", "--no-first-run", "host.cjs"],
+                                cwd=tmp, env=env, check=True, stdout=subprocess.PIPE, text=True, timeout=180)
+        (output / "renderer.log").write_text(result.stdout)
+        for capture in tmp.glob("original-*.png"):
+            shutil.copy(capture, output / capture.name)
+        print(result.stdout, end="")
+
+
+if __name__ == "__main__":
+    args = parser.parse_args()
+    run(args.original_checkout.resolve(), args.screenshots_dir.resolve())
