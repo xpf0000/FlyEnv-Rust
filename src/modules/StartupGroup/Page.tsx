@@ -76,7 +76,7 @@ function GroupCard(p: {
         <View class="gap-2">
           <Each of={p.group.items} key={(i) => i.id}>
             {(item) => {
-              const label = () => memberName(m.candidates(), item())
+              const label = () => memberName(m, item())
               const state = () => m.state(item())
               const result = () => m.results().find((r) => r.groupId === p.group.id && r.id === item().id)
               return (
@@ -151,7 +151,6 @@ export default function Page(p: { model: GroupModel }) {
     warning = signal("")
   const frames = new OrderPositions()
   const refresh = () => m.load()
-  void refresh()
   const add = () => {
     if (m.busy() || m.loading()) return
     if (m.groups().length) {

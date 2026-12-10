@@ -1,4 +1,4 @@
-import { cleanup, Scroll, signal, Text, View, windowSize } from "nsh"
+import { cleanup, Image, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Button, ColorField, ColorPicker, ColorSlider, ColorSwatch, Dialog, Input } from "nsh/base"
 import {
   Action,
@@ -12,6 +12,7 @@ import {
   row,
 } from "../../components/UI/index"
 import { t } from "../../lang/index"
+import disclosure from "./disclosure.svg"
 import { groupText as tr } from "./lang"
 import { candidateFor, memberKey, memberName, sections, toggleItem } from "./Members"
 import type { Candidate, GroupModel } from "./Model"
@@ -42,6 +43,7 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
     model.dirty.set(false)
   })
   const update = (patch: Partial<Draft>) => {
+    if (model.busy()) return
     model.dirty.set(true)
     draft.update((item) => ({ ...item, ...patch }))
     validation.set("")
@@ -140,6 +142,7 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
                 <Text class={font}>{tr("name")}</Text>
                 <Input
                   testID="group-name"
+                  disabled={model.busy()}
                   accessibilityLabel={tr("name")}
                   value={draft().name}
                   maxLength={64}
@@ -151,6 +154,7 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
                 <Text class={font}>{tr("description")}</Text>
                 <Input
                   testID="group-description"
+                  disabled={model.busy()}
                   accessibilityLabel={tr("description")}
                   multiline
                   maxLength={240}
@@ -162,6 +166,7 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
               <View class="gap-1">
                 <Text class={font}>{tr("color")}</Text>
                 <ColorPicker
+                  disabled={model.busy()}
                   value={draft().color}
                   format="hex"
                   onChange={(e) => update({ color: e.formatted })}
@@ -184,6 +189,7 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
               </View>
               <Check
                 label={tr("continueOnFailure")}
+                disabled={model.busy()}
                 checked={!!draft().continueOnFailure}
                 onChange={(v) => update({ continueOnFailure: v })}
               />
@@ -200,12 +206,13 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
             </If>
             <If when={!loading() && !unavailable()}>
               <View class="gap-3">
-                <Each of={sections(model.candidates())} key={(s) => s.id}>
+                <Each of={sections(model)} key={(s) => s.id}>
                   {(section) => (
                     <View class="gap-1">
                       <Button
                         testID={"group-section-" + section().id}
                         accessibilityLabel={section().title}
+                        expanded={!closedSections().includes(section().id)}
                         class="rounded px-2 py-2 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                         onPress={() =>
                           closedSections.update((old) =>
@@ -215,7 +222,16 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
                           )
                         }
                       >
-                        <Text class="text-sm font-semibold text-foreground">{section().title}</Text>
+                        <View class={row}>
+                          <Image
+                            src={disclosure}
+                            class={
+                              "size-3 tint-muted-foreground " +
+                              (!closedSections().includes(section().id) ? "rotate-90" : "")
+                            }
+                          />
+                          <Text class="text-sm font-semibold text-foreground">{section().title}</Text>
+                        </View>
                       </Button>
                       <If when={!closedSections().includes(section().id)}>
                         <Each of={section().modules} key={(m) => m.id}>
@@ -224,6 +240,7 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
                               <Button
                                 testID={"group-module-" + mod().id}
                                 accessibilityLabel={mod().label}
+                                expanded={openModules().includes(mod().id)}
                                 class="border-b border-border px-2 py-2 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                                 onPress={() =>
                                   openModules.update((old) =>
@@ -233,7 +250,16 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
                                   )
                                 }
                               >
-                                <Text class={font}>{mod().label}</Text>
+                                <View class={row}>
+                                  <Image
+                                    src={disclosure}
+                                    class={
+                                      "size-3 tint-muted-foreground " +
+                                      (openModules().includes(mod().id) ? "rotate-90" : "")
+                                    }
+                                  />
+                                  <Text class={font}>{mod().label}</Text>
+                                </View>
                               </Button>
                               <If when={openModules().includes(mod().id)}>
                                 <Each of={mod().items} key={(c) => memberKey(c.item)}>
@@ -248,7 +274,8 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
                                         )
                                       }
                                       accessibilityLabel={c().label + " · " + c().path}
-                                      accessibilityState={{ selected: selected(c()) }}
+                                      selected={selected(c())}
+                                      disabled={model.busy()}
                                       onPress={() => update({ items: toggleItem(draft().items, c()) })}
                                       class={
                                         (selected(c())
@@ -296,19 +323,20 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
                     <Text class={faint}>{i() + 1}</Text>
                     <OrderHandle
                       id={"group-item-order-" + i()}
-                      label={memberName(model.candidates(), item())}
+                      label={memberName(model, item())}
                       index={i()}
                       count={draft().items.length}
-                      disabled={draft().items.length < 2}
+                      disabled={model.busy() || draft().items.length < 2}
                       move={(to) => move(i(), to)}
                       drop={(e) => move(i(), frames.destination(draft().items.map(memberKey), i(), e))}
                     />
                     <Text class={font + " min-w-0 flex-1"} style={{ numberOfLines: 2 }}>
-                      {memberName(model.candidates(), item())}
+                      {memberName(model, item())}
                     </Text>
                     <IconButton
                       name="delete"
                       id={"group-item-remove-" + i()}
+                      disabled={model.busy()}
                       label={t("remove")}
                       onPress={() => remove(item())}
                     />
@@ -356,7 +384,7 @@ export function Editor(p: { model: GroupModel; group?: Group; close: () => void 
                 primary
                 id="group-next"
                 label={tr("next")}
-                disabled={step() === 1 && (loading() || unavailable())}
+                disabled={model.busy() || (step() === 1 && (loading() || unavailable()))}
                 onPress={next}
               />
             </If>

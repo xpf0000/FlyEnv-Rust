@@ -1,6 +1,7 @@
-import { Text, View, type Bounds, type PanEvent } from "nsh"
+import { Image, Text, View, type Bounds, type PanEvent } from "nsh"
 import { Button, Menu, MenuItem } from "nsh/base"
-import { button, font, Glyph, Tip } from "../../components/UI/index"
+import { button, font, Tip } from "../../components/UI/index"
+import handle from "./handle.svg"
 import { groupText } from "./lang"
 
 export function moved<T>(items: readonly T[], from: number, to: number): T[] {
@@ -69,7 +70,7 @@ export function OrderHandle(p: {
             class={button + " size-8"}
             tooltip={<Tip text={label()} />}
           >
-            <Glyph name="Operation" size={16} />
+            <Image src={handle} class="size-5 tint-muted-foreground" />
           </Button>
         }
       >
