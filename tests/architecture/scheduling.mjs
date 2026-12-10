@@ -247,7 +247,7 @@ console.log("PASS first-run persistence acknowledgement, duplicate submission, f
 
 const { presetVisibility, presets } = await import("../../src/app/Onboarding/Presets.ts")
 const { buildNavigation } = await import("../../src/core/AppModules.ts")
-const registered = buildNavigation(["nginx", "redis", "node"].map(typeFlag => ({
+const registered = buildNavigation(["nginx", "redis", "node", "mongodb"].map(typeFlag => ({
   typeFlag, moduleType:"other", asideIndex:0, icon:"", isService:true, label:{en:typeFlag,zh:typeFlag},
 })))
 const common = ["nginx", "mysql", "postgresql", "redis"]

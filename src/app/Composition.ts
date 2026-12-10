@@ -3,6 +3,7 @@ import { Application } from "nsh/desktop"
 import { AppModules, buildNavigation } from "../core/AppModules"
 import { fail } from "../core/Notification"
 import { createNginxModule } from "../modules/Nginx/Module"
+import { createMongoModule } from "../modules/MongoDB/Module"
 import { createNodeModule } from "../modules/Nodejs/Module"
 import { createRedisModule } from "../modules/Redis/Module"
 import { visibilityStorage } from "../store/ModuleVisibility"
@@ -21,7 +22,7 @@ export const sessions: TerminalSessions = new TerminalSessions(() => {
 })
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([createNginxModule(sessions), createRedisModule(sessions), createNodeModule(), createSetupModule(() => modules)]),
+  buildNavigation([createNginxModule(sessions), createRedisModule(sessions), createNodeModule(), createMongoModule(), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

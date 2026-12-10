@@ -198,14 +198,6 @@ export const modules: ModuleEntry[] = [
     icon: "mariadb",
     service: true,
   },
-  {
-    id: "mongodb",
-    en: "MongoDB",
-    zh: "MongoDB",
-    group: "dataBaseServer",
-    icon: "mongodb",
-    service: true,
-  },
   { id: "mysql", en: "MySQL", zh: "MySQL", group: "dataBaseServer", icon: "mysql", service: true },
   { id: "neo4j", en: "Neo4j", zh: "Neo4j", group: "dataBaseServer", icon: "neo4j", service: true },
   {
