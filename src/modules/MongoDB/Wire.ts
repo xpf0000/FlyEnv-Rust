@@ -8,4 +8,18 @@ export interface DocumentTarget {
 }
 export interface Operations {
   documentTarget: { args: DocumentTargetArgs; result: DocumentTarget }
+  dbGateOpen: { args: DbGateArguments; result: DbGateOpened }
+  dbGateStatus: { args: DbGateArguments; result: DbGateStatus }
+  dbGateStop: { args: DbGateArguments; result: DbGateStatus }
+}
+export type DbGateArguments = Record<string, never>
+export interface DbGateOpened {
+  url: string
+}
+export type DbGatePhase = "stopped" | "resolving" | "installing" | "starting" | "running" | "stopping" | "failed"
+export interface DbGateStatus {
+  phase: DbGatePhase
+  pid: number | null
+  port: number | null
+  error: string | null
 }

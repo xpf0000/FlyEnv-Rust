@@ -209,11 +209,19 @@ impl ConfigProvider for MongoModule {
 impl LogProvider for MongoModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
+        if kind.starts_with("dbgate") {
+            let path = self.dbgate.log(kind)?;
+            return files::read_log(&path, path.parent().unwrap(), kind, cursor);
+        }
         let doc = self.documents(Some(kind))?;
         files::read_log(&doc.log, &self.owner.path, kind, cursor)
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
+        if kind.starts_with("dbgate") {
+            let path = self.dbgate.log(kind)?;
+            return files::clear_log(&path, path.parent().unwrap(), kind);
+        }
         let doc = self.documents(Some(kind))?;
         files::clear_log(&doc.log, &self.owner.path, kind)
     }

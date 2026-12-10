@@ -1,5 +1,7 @@
 //! MongoDB server installations and module-owned data, independent of the shell client.
+mod dbgate;
 mod document;
+pub use dbgate::{Opened as DbGateOpened, Status as DbGateStatus};
 mod protocol;
 mod service;
 pub use document::Target;
@@ -46,6 +48,7 @@ pub struct MongoModule {
     operation: Mutex<()>,
     service: Mutex<flyenv_core::service::OwnedService>,
     runtime: Mutex<Option<service::Runtime>>,
+    dbgate: dbgate::Panel,
 }
 impl MongoModule {
     pub fn new(
@@ -65,7 +68,20 @@ impl MongoModule {
             operation: Default::default(),
             service: Default::default(),
             runtime: Default::default(),
+            dbgate: dbgate::Panel::new(root),
         })
+    }
+    pub fn with_dbgate_node(mut self, node: flyenv_core::node_package::NodeSelection) -> Self {
+        self.dbgate.node = Some(node);
+        self
+    }
+    fn dbgate_parent(&self) -> Result<u32> {
+        use flyenv_module_api::service::Phase;
+        let status = lock(&self.service)?.observe("MongoDB")?;
+        status
+            .pid
+            .filter(|_| status.state == Phase::Running)
+            .ok_or_else(|| Error::new("mongoStopped", "Start MongoDB before opening DbGate"))
     }
 }
 
@@ -187,10 +203,20 @@ impl SoftwareModule for MongoModule {
         struct Args {
             bin: Option<PathBuf>,
         }
-        vec![flyenv_module_api::module::ModuleOperation::new(
-            "documentTarget",
-            |args: Args| self.document_target(args.bin.as_deref()),
-        )]
+        use flyenv_module_api::module::ModuleOperation;
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Empty {}
+        vec![
+            ModuleOperation::new("documentTarget", |args: Args| {
+                self.document_target(args.bin.as_deref())
+            }),
+            ModuleOperation::new("dbGateOpen", |_: Empty| {
+                self.dbgate.open(|| self.dbgate_parent())
+            }),
+            ModuleOperation::new("dbGateStatus", |_: Empty| self.dbgate.status()),
+            ModuleOperation::new("dbGateStop", |_: Empty| self.dbgate.stop()),
+        ]
     }
     fn shutdown(&self) -> Result<()> {
         self.stop_process(flyenv_module_api::service::ServiceAction::Stop)

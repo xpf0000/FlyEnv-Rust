@@ -1,0 +1,80 @@
+//! Bind an HTTP health probe to its supervised child before sending authentication.
+use flyenv_shared::{Error, Result};
+use std::{
+    fs,
+    net::{Ipv4Addr, SocketAddr, TcpStream},
+    path::Path,
+    process::Command,
+    time::Duration,
+};
+pub fn owned_connection(pid: u32, port: u16) -> Result<TcpStream> {
+    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let timeout = Duration::from_millis(650);
+    let socket = TcpStream::connect_timeout(&addr, timeout)?;
+    socket.set_read_timeout(Some(timeout))?;
+    socket.set_write_timeout(Some(timeout))?;
+    let endpoint = format!(
+        "n127.0.0.1:{port}->127.0.0.1:{}",
+        socket.local_addr()?.port()
+    );
+    let tool = ["/usr/sbin/lsof", "/usr/bin/lsof", "/sbin/lsof"]
+        .into_iter()
+        .find(|p| Path::new(p).is_file())
+        .ok_or_else(|| Error::new("platform", "Listener ownership inspection unavailable"))?;
+    let mut cmd = Command::new(tool);
+    cmd.args(["-nP", "-a", "-p", &pid.to_string(), "-iTCP", "-Fn"]);
+    let output = flyenv_platform::command::command_output(&mut cmd, Duration::from_secs(2))?;
+    if !output.status.success()
+        || !String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .any(|l| l == endpoint)
+    {
+        return Err(Error::new(
+            "ownership",
+            "Panel socket ownership not confirmed",
+        ));
+    }
+    Ok(socket)
+}
+
+pub fn retire_markers(
+    root: &Path,
+    pid_name: &str,
+    port_name: &str,
+    owned: Option<u32>,
+) -> Result<()> {
+    let file = root.join(pid_name);
+    if file.try_exists()? || file.is_symlink() {
+        crate::files::checked_private_file(&file, root)?;
+        let pid = fs::read_to_string(&file)?
+            .trim()
+            .parse::<u32>()
+            .ok()
+            .filter(|p| *p > 1)
+            .ok_or_else(|| Error::new("ownership", "Unrecognized panel PID record"))?;
+        if owned != Some(pid) {
+            #[cfg(unix)]
+            {
+                let probe = flyenv_platform::command::command_output(
+                    Command::new("/bin/ps").args(["-p", &pid.to_string(), "-o", "pid="]),
+                    Duration::from_secs(2),
+                )?;
+                if probe.status.code() != Some(1) {
+                    return Err(Error::new(
+                        "ownership",
+                        "Existing panel PID is not owned by this session",
+                    ));
+                }
+            }
+            #[cfg(not(unix))]
+            return Err(Error::new("platform", "PID ownership unavailable"));
+        }
+        fs::remove_file(file)?;
+    }
+    let file = root.join(port_name);
+    if file.try_exists()? || file.is_symlink() {
+        crate::files::checked_private_file(&file, root)?;
+        fs::remove_file(file)?;
+    }
+    Ok(())
+}

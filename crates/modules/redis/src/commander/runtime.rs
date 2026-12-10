@@ -40,40 +40,7 @@ fn private_log(dir: &Path, name: &str) -> Result<File> {
 }
 
 pub(super) fn retire_markers(root: &Path, owned: Option<u32>) -> Result<()> {
-    let file = root.join(PID);
-    if file.try_exists()? || file.is_symlink() {
-        flyenv_core::files::checked_private_file(&file, root)?;
-        let pid = fs::read_to_string(&file)?
-            .trim()
-            .parse::<u32>()
-            .ok()
-            .filter(|p| *p > 1)
-            .ok_or_else(|| Error::new("ownership", "Unrecognized Redis Commander PID record"))?;
-        if owned != Some(pid) {
-            #[cfg(unix)]
-            {
-                let probe = flyenv_platform::command::command_output(
-                    Command::new("/bin/ps").args(["-p", &pid.to_string(), "-o", "pid="]),
-                    Duration::from_secs(2),
-                )?;
-                if probe.status.code() != Some(1) {
-                    return Err(Error::new(
-                        "ownership",
-                        "Existing Redis Commander PID is not owned by this session",
-                    ));
-                }
-            }
-            #[cfg(not(unix))]
-            return Err(Error::new("platform", "PID ownership unavailable"));
-        }
-        fs::remove_file(file)?;
-    }
-    let file = root.join(PORT);
-    if file.try_exists()? || file.is_symlink() {
-        flyenv_core::files::checked_private_file(&file, root)?;
-        fs::remove_file(file)?;
-    }
-    Ok(())
+    flyenv_core::web_panel::retire_markers(root, PID, PORT, owned)
 }
 
 #[cfg(unix)]

@@ -334,10 +334,20 @@ fn serialize_bridge_contracts() {
     let mongo_exports = mongodb.operations();
     assert_eq!(
         mongo_exports.iter().map(|op| op.name).collect::<Vec<_>>(),
-        ["documentTarget"]
+        ["documentTarget", "dbGateOpen", "dbGateStatus", "dbGateStop"]
     );
     assert_eq!(mongo_exports[0].invoke("{}").unwrap_err().code, "selection");
-    let mongo_ops = json!({"documentTarget":{"args":{"bin":"/fixture/bin/mongod"},"result":flyenv_mongodb::Target{series:"8.2".into(),kind:"server:8.2.9:/fixture/bin/mongod".into()}}});
+    assert_eq!(
+        mongo_exports[1].invoke("{}").unwrap_err().code,
+        "mongoStopped"
+    );
+    let panel_status =
+        serde_json::from_str::<Value>(&mongo_exports[2].invoke("{}").unwrap()).unwrap();
+    let panel_stop =
+        serde_json::from_str::<Value>(&mongo_exports[3].invoke("{}").unwrap()).unwrap();
+    let mongo_ops = json!({"documentTarget":{"args":{"bin":"/fixture/bin/mongod"},"result":flyenv_mongodb::Target{series:"8.2".into(),kind:"server:8.2.9:/fixture/bin/mongod".into()}},
+        "dbGateOpen":{"args":{},"result":flyenv_mongodb::DbGateOpened{url:"http://127.0.0.1:3000".into()}},
+        "dbGateStatus":{"args":{},"result":panel_status},"dbGateStop":{"args":{},"result":panel_stop}});
     let node_ops = node::samples(&app, root.path());
     if let Some(dest) = std::env::var_os("FLYENV_WIRE_SAMPLES") {
         std::fs::write(

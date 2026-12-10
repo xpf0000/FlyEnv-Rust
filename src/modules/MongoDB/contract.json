@@ -1,6 +1,47 @@
 {
-  "module":"mongodb",
-  "DocumentTargetArgs":{"bin?":"string"},
-  "DocumentTarget":{"series":"string","kind":"string"},
-  "operations":{"documentTarget":{"args":"DocumentTargetArgs","result":"DocumentTarget"}}
+  "module": "mongodb",
+  "DocumentTargetArgs": {
+    "bin?": "string"
+  },
+  "DocumentTarget": {
+    "series": "string",
+    "kind": "string"
+  },
+  "operations": {
+    "documentTarget": {
+      "args": "DocumentTargetArgs",
+      "result": "DocumentTarget"
+    },
+    "dbGateOpen": {
+      "args": "DbGateArguments",
+      "result": "DbGateOpened"
+    },
+    "dbGateStatus": {
+      "args": "DbGateArguments",
+      "result": "DbGateStatus"
+    },
+    "dbGateStop": {
+      "args": "DbGateArguments",
+      "result": "DbGateStatus"
+    }
+  },
+  "DbGateArguments": {},
+  "DbGateOpened": {
+    "url": "string"
+  },
+  "DbGatePhase": [
+    "stopped",
+    "resolving",
+    "installing",
+    "starting",
+    "running",
+    "stopping",
+    "failed"
+  ],
+  "DbGateStatus": {
+    "phase": "DbGatePhase",
+    "pid": "u32?",
+    "port": "u32?",
+    "error": "string?"
+  }
 }

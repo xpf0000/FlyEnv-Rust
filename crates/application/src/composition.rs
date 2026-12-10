@@ -56,12 +56,21 @@ pub(crate) fn register(
     let mongo_root = root.to_owned();
     let mongo_cache = Arc::clone(&cache);
     let mongo_env = Arc::clone(&environment);
+    let mongo_registry = shared.clone();
     registry.register(flyenv_mongodb::MANIFEST, move || {
-        Ok(Arc::new(flyenv_mongodb::MongoModule::new(
-            &mongo_root,
-            mongo_cache.clone(),
-            mongo_env.clone(),
-        )?))
+        let registry = mongo_registry.clone();
+        Ok(Arc::new(
+            flyenv_mongodb::MongoModule::new(&mongo_root, mongo_cache.clone(), mongo_env.clone())?
+                .with_dbgate_node(Arc::new(move || {
+                    let registry = registry
+                        .get()
+                        .and_then(std::sync::Weak::upgrade)
+                        .ok_or_else(|| {
+                            flyenv_shared::Error::new("closing", "Module registry is closing")
+                        })?;
+                    resolve_selected_node(&registry)
+                })),
+        ))
     })?;
     let validation =
         std::env::var_os("FLYENV_ARCH_REDIS").as_deref() == Some(std::ffi::OsStr::new("1"));
@@ -102,7 +111,9 @@ pub fn legacy_transfer_route() -> String {
     format!("{}.downloadStatus", MANIFEST.type_flag)
 }
 
-fn resolve_selected_node(registry: &ModuleRegistry) -> Result<flyenv_redis::NodeBinding> {
+fn resolve_selected_node(
+    registry: &ModuleRegistry,
+) -> Result<flyenv_core::node_package::NodeBinding> {
     use crate::installed::{InstalledQuery, ListStatus, ListTarget, QueryMode};
     use flyenv_shared::Error;
     let node = registry.get("node")?;
@@ -129,7 +140,7 @@ fn resolve_selected_node(registry: &ModuleRegistry) -> Result<flyenv_redis::Node
     let bin = flyenv_node::confirmed_selection(&before, &prefs.get_preferences()?, &row.items)?;
     let selected = bin.clone();
     let identity = flyenv_platform::version_cache::Fingerprint::read(&bin)?;
-    Ok(flyenv_redis::NodeBinding {
+    Ok(flyenv_core::node_package::NodeBinding {
         bin,
         confirm: Box::new(move || {
             let current = node

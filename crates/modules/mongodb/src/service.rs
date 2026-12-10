@@ -40,6 +40,23 @@ impl MongoModule {
         }
         Ok(())
     }
+    fn clean_observed_stop(&self, generation: u64) -> Result<ServiceStatus> {
+        // start_process holds this lock through installation of both the child and its runtime.
+        // Panel operations may ask for service state while a stop waits, so drop the service
+        // mutex before waiting on the panel.
+        let _files = lock(&self.files)?;
+        let mut service = lock(&self.service)?;
+        let state = service.observe("MongoDB")?;
+        if service.has_child() || state.generation != generation {
+            return Ok(state);
+        }
+        drop(service);
+        self.clean_stopped()?;
+        if self.dbgate.in_use() {
+            self.dbgate.stop()?;
+        }
+        Ok(state)
+    }
     pub(super) fn stop_process(&self, action: ServiceAction) -> Result<ServiceStatus> {
         self.stop_bound(action, None)
     }
@@ -52,8 +69,9 @@ impl MongoModule {
                 // Validate the new configuration before interrupting a healthy database.
                 doc.options(&files::read_config(&doc.config, &self.owner.path)?.text)?;
             }
+            lock(&self.service)?.check_before_stop(action)?;
+            self.dbgate.stop()?;
             let mut owner = lock(&self.service)?;
-            owner.check_before_stop(action)?;
             owner.request_stop(|_| {
                 Err(Error::new(
                     "platform",
@@ -187,10 +205,13 @@ impl MongoModule {
 
 impl ServiceProvider for MongoModule {
     fn status(&self) -> Result<ServiceStatus> {
-        let mut service = lock(&self.service)?;
-        let state = service.observe("MongoDB")?;
-        if !service.has_child() {
-            self.clean_stopped()?;
+        let (state, stopped) = {
+            let mut service = lock(&self.service)?;
+            let state = service.observe("MongoDB")?;
+            (state, !service.has_child())
+        };
+        if stopped {
+            return self.clean_observed_stop(state.generation);
         }
         Ok(state)
     }
@@ -257,5 +278,38 @@ impl CheckProvider for MongoModule {
             cfg.net.bind_ip.as_deref().unwrap_or("127.0.0.1"),
             cfg.net.port.unwrap_or(27017)
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_late_stopped_observation_cannot_remove_the_new_runtime() {
+        let data = tempfile::tempdir().unwrap();
+        let mongo = MongoModule::new(
+            data.path(),
+            std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
+                data.path().into(),
+            )),
+            Default::default(),
+        )
+        .unwrap();
+        let prior = mongo.status().unwrap().generation;
+        let private = tempfile::tempdir().unwrap();
+        let path = private.path().to_owned();
+        fs::write(path.join("child.pid"), "54321").unwrap();
+        let marker = mongo.owner.path.join("mongodb.pid");
+        fs::write(&marker, "54321").unwrap();
+        lock(&mongo.service)
+            .unwrap()
+            .starting(Path::new("new-generation"));
+        *lock(&mongo.runtime).unwrap() = Some(Runtime {
+            private,
+            pidfile: marker.clone(),
+        });
+        assert_ne!(mongo.clean_observed_stop(prior).unwrap().generation, prior);
+        assert!(path.is_dir() && marker.exists());
+        assert!(lock(&mongo.runtime).unwrap().is_some());
     }
 }

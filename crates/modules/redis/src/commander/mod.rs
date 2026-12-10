@@ -20,11 +20,7 @@ pub(super) struct Connection {
     pub password: Option<super::auth::Password>,
 }
 
-pub struct NodeBinding {
-    pub bin: PathBuf,
-    pub confirm: Box<dyn Fn() -> Result<()> + Send + Sync>,
-}
-pub type NodeSelection = Arc<dyn Fn() -> Result<NodeBinding> + Send + Sync>;
+pub use flyenv_core::node_package::{NodeBinding, NodeSelection};
 #[derive(Serialize, Clone, Copy, Default)]
 #[serde(rename_all = "camelCase")]
 enum Phase {

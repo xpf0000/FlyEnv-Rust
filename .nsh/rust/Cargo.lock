@@ -1259,10 +1259,12 @@ dependencies = [
 name = "flyenv-mongodb"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "flyenv-core",
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "getrandom 0.4.4",
  "serde",
  "serde_json",
  "serde_yaml_ng",
