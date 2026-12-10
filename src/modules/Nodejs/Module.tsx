@@ -91,6 +91,7 @@ export function createNodeModule(sessions: TerminalSessions): ModuleDefinition {
       }
       return {
         page: () => <ModulePage id="node-tabs" tabs={tabs} selected={tab()} onChange={choose} />,
+        groupControl: action => runs.runGroup(services(), action),
         startupTargets: async (): Promise<StartupTarget[]> => {
           const [rows, ready] = await Promise.all([node.specific("groupProjects", {}), runs.refresh()])
           if (!ready) throw new Error(runs.error())

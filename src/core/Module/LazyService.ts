@@ -2,7 +2,7 @@ import { signal } from "nsh"
 import type { ModuleDefinition } from "../AppModules"
 
 type Runtime = Required<Pick<ModuleDefinition, "page">> &
-  Pick<ModuleDefinition, "service" | "startupTargets" | "refreshInstalled" | "monitor" | "tick" | "dirty" | "dispose" | "inUse"> & {
+  Pick<ModuleDefinition, "service" | "startupTargets" | "groupControl" | "refreshInstalled" | "monitor" | "tick" | "dirty" | "dispose" | "inUse"> & {
     initialize(): Promise<boolean>
   }
 type Metadata = Omit<ModuleDefinition, keyof Runtime>
@@ -42,6 +42,8 @@ export function lazyModule(metadata: Metadata, create: (current: () => boolean) 
     ...metadata,
     page: () => get().page(),
     initialize,
+    groupControl: metadata.capabilities?.some(cap => cap === "service" || cap === "projectServices")
+      ? async (action, interactive) => current() && !!await get().groupControl?.(action, interactive) : undefined,
     startupTargets: metadata.capabilities?.some(cap => cap === "service" || cap === "projectServices")
       ? async () => current() ? (get().startupTargets?.() ?? []) : [] : undefined,
     service: metadata.capabilities?.some(cap => cap === "service" || cap === "projectServices") ? {

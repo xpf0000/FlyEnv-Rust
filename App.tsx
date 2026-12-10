@@ -1,7 +1,7 @@
 import { mount, platform } from "nsh"
 import { Application, displays, Menu, Window } from "nsh/desktop"
 import AppShell from "./src/app/AppShell"
-import { modules, sessions, requestExit, closeSessions } from "./src/app/Composition"
+import { modules, sessions, requestExit, closeSessions, groupPower } from "./src/app/Composition"
 
 Application.on("quitRequest", () => {
   void requestExit()
@@ -28,7 +28,7 @@ mount(() => {
       }}
       restoreBounds
     >
-      <AppShell modules={modules} sessions={sessions} requestExit={requestExit} />
+      <AppShell groupPower={groupPower} modules={modules} sessions={sessions} requestExit={requestExit} />
     </Window>
   )
 })

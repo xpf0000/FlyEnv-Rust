@@ -240,6 +240,13 @@ export class InstalledController<Item extends { bin: string }> extends Installat
     }
   }
 
+  groupControl = async (action: "start" | "stop") => {
+    const state = this.service()
+    if (!state || this.serviceBusy()) return false
+    if (action === "start") return this.running() || !this.selected() || this.serviceAction("start", this.selected())
+    return !this.running() || (!!state.bin && this.serviceAction("stop", state.bin, true))
+  }
+
   toggleService = () => {
     void this.serviceAction(
       this.running() ? "stop" : "start",

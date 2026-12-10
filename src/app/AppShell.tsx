@@ -1,5 +1,5 @@
-import { effect, LayoutAnimation, reduceMotion, signal, View, windowSize } from "nsh"
-import type { AppModules } from "../core/AppModules"
+import { effect, LayoutAnimation, reduceMotion, signal, untracked, View, windowSize } from "nsh"
+import type { AppModules, GroupPower } from "../core/AppModules"
 import type { TerminalSessions } from "../components/Terminal/Sessions"
 import { SessionChooser } from "../components/Terminal/Presentation"
 import { Onboarding } from "./Onboarding/Index"
@@ -13,6 +13,7 @@ import TitleBar from "./layout/TitleBar"
 
 export default function AppShell(p: {
   modules: AppModules
+  groupPower?: GroupPower
   sessions: TerminalSessions
   requestExit: () => Promise<void>
 }) {
@@ -32,12 +33,18 @@ export default function AppShell(p: {
     if (p.modules.select(id)) p.sessions.hide()
   }
   bootstrap(p.modules, p.sessions)
+  let warmed = false
+  effect(() => {
+    if (warmed || (p.modules.visibility && p.modules.visibility.state() !== "ready")) return
+    warmed = true
+    untracked(() => { void p.groupPower?.warm() })
+  })
   return (
     <If when={p.modules.visibility?.state() !== "loading"} else={<Empty label={t("loading")} />}>
       <If when={p.modules.visibility?.state() !== "onboarding"} else={<Onboarding modules={p.modules} />}>
         <View class="flex-1 min-w-0 flex-row bg-background">
           <Aside modules={p.modules} folded={folded()} navigate={navigate} activity={() => activity.set(true)}>
-            <TitleBar folded={folded()} canExpand={canExpand()} fold={() => setFolded(!folded())}
+            <TitleBar groupPower={p.groupPower} folded={folded()} canExpand={canExpand()} fold={() => setFolded(!folded())}
               exit={() => void p.requestExit()} />
           </Aside>
           <Main modules={p.modules} sessions={p.sessions} folded={folded()} />

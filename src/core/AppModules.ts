@@ -6,6 +6,14 @@ import { groups, modules } from "../navigation"
 const capabilities = ["installations", "check", "service", "projectServices", "versions", "packageCatalog", "config", "logs", "terminal"] as const
 export type Capability = (typeof capabilities)[number]
 
+export interface GroupPower {
+  warm():Promise<boolean>
+  running():boolean
+  disabled():boolean
+  label():string
+  toggle(interactive?:boolean):Promise<boolean>
+}
+
 export interface ModuleDefinition {
   typeFlag: string
   moduleType: string
@@ -18,6 +26,7 @@ export interface ModuleDefinition {
   capabilities?: readonly Capability[]
   page?: () => JSX.Element
   service?: { running(): boolean; disabled(): boolean; disabledReason?(): string | undefined; toggle(): void }
+  groupControl?(action: "start" | "stop", interactive: boolean): Promise<boolean>
   startupTargets?(): Promise<StartupTarget[]>
   initialize?(): void | Promise<boolean>
   monitor?(): boolean

@@ -26,6 +26,7 @@ export class GroupModel {
   private snapshot=signal<Snapshot|undefined>(undefined)
   private targets=signal<ReadonlyMap<string,StartupTarget[]>>(new Map())
   private sources=new Map<string,Promise<StartupTarget[]>>()
+  private readingDefault=false
   private reading?:Promise<boolean>
   private browsing?:Promise<boolean>
   private active=signal("")
@@ -38,6 +39,7 @@ export class GroupModel {
   readonly defaultId=()=>this.snapshot()?.defaultStartupGroupId
   readonly busy=()=>this.locked()
   constructor(private storage:Storage,private modules:()=>ModuleDefinition[], private current:()=>boolean=()=>true){}
+  moduleInfo(id:string){return this.modules().find(module=>module.typeFlag===id)}
   private forModule(id:string):Promise<StartupTarget[]> {
     const previous=this.sources.get(id)
     if(previous)return previous
@@ -63,15 +65,17 @@ export class GroupModel {
   readonly state=(item:Member):MemberState=>this.active()===memberKey(item) ? "executing" :
     this.targets().get(item.module)?.find(target=>matches(item,target))?.state() ?? "invalid"
 
-  load():Promise<boolean>{
-    if(this.reading)return this.reading
+  load(defaultOnly=false):Promise<boolean>{
+    if(this.reading)return this.readingDefault && !defaultOnly ? this.reading.then(ok=>ok && this.load()) : this.reading
+    this.readingDefault=defaultOnly
     if(this.busy() || !this.current())return Promise.resolve(false)
     this.loading.set(true)
     this.error.set("")
     this.reading=this.storage.read().then(async snap=>{
       if(!this.current())return false
       this.snapshot.set(snap)
-      await this.prepare(snap.groups.flatMap(group=>group.items.map(item=>item.module)))
+      const groups=defaultOnly ? snap.groups.filter(g=>g.id===snap.defaultStartupGroupId) : snap.groups
+      await this.prepare(groups.flatMap(group=>group.items.map(item=>item.module)))
       return this.current()
     }).catch(error=>this.failed(error)).finally(()=>{
       this.reading=undefined

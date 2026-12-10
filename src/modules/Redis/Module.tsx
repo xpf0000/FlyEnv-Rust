@@ -192,6 +192,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
       disabledReason: () => service.serviceBusy() ? "busy" : !service.selected() ? "notSelected" : "serviceStatusUnavailable",
       toggle: service.toggleService,
     },
+    groupControl: service.groupControl,
     startupTargets: serviceTargets(service, () => scan(false)),
     initialize: async () => (await Promise.all([scan(false), service.refreshStatus()])).every(Boolean),
     monitor: () => service.serviceInUse() || commander.opening(),

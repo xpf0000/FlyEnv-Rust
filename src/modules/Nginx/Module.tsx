@@ -95,6 +95,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
         },
   )
   return {
+    groupControl: installed.groupControl,
     startupTargets: serviceTargets(installed, () => profileLoaded() ? scan(false) : loadProfile(current)),
     page: () => <NginxPage versions={versions} />,
     service: {

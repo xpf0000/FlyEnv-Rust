@@ -115,14 +115,18 @@ export class ProjectRuns {
     }
   }
 
-  async toggleGroup(items: NodeProject[]) {
-    if (this.groupBusy() || !this.current()) return
+  toggleGroup(items: NodeProject[]) {
+    const stopping = items.some(item => item.isService && this.owned(item.id))
+    return this.runGroup(items, stopping ? "stop" : "start")
+  }
+  async runGroup(items: NodeProject[], action: "start" | "stop") {
+    if (this.groupBusy() || !this.current()) return false
     const services = items.filter((item) => item.isService)
-    const stopping = services.some((item) => this.owned(item.id))
-    const seen = new Set<number>()
+    const stopping = action === "stop"
+    const seen = new Set(services.filter(item => this.owned(item.id)).map(item => item.projectPort))
     const targets = services.filter((item) => {
       if (stopping) return this.owned(item.id)
-      if (seen.has(item.projectPort)) return false
+      if (this.owned(item.id) || seen.has(item.projectPort)) return false
       seen.add(item.projectPort)
       return true
     })
@@ -134,6 +138,8 @@ export class ProjectRuns {
         results[i] ? [] : [this.rowError(item.id) || item.path],
       )
       if (errors.length) this.report(errors.join("\n"))
+      return !errors.length
     }
+    return false
   }
 }

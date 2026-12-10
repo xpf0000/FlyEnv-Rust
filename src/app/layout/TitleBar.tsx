@@ -1,9 +1,11 @@
 import { platform, Text, View } from "nsh"
 import { Button, Tooltip } from "nsh/base"
+import type { GroupPower } from "../../core/AppModules"
 import { t } from "../../lang/index"
 import { Glyph } from "../../components/UI/index"
 
 export default function TitleBar(p: {
+  groupPower?: GroupPower
   folded: boolean
   canExpand: boolean
   fold(): void
@@ -16,6 +18,8 @@ export default function TitleBar(p: {
     label: string
     press?: () => void
     showTip?: boolean
+    disabled?:boolean
+    active?:boolean
   }) {
     return (
       <View
@@ -34,11 +38,11 @@ export default function TitleBar(p: {
         <Button
           testID={"sidebar-" + q.id}
           accessibilityLabel={q.label}
-          disabled={!q.press}
+          disabled={!q.press || q.disabled}
           onPress={() => q.press?.()}
           class="size-[30px] rounded-full items-center justify-center hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         >
-          <Glyph name={q.icon} size={q.size} />
+          <Glyph name={q.icon} size={q.size} active={q.active} />
         </Button>
       </View>
     )
@@ -54,7 +58,9 @@ export default function TitleBar(p: {
     >
       <Tool id="exit" icon="exit" size={16} label={t("exit")} press={p.exit} />
       <Tool id="app-log" icon="log" size={16} label={t("appLogUnavailable")} />
-      <Tool id="group" icon="switch" size={24} label={t("startupGroupUnavailable")} />
+      <Tool id="group" icon="switch" size={24} label={p.groupPower?.label() ?? t("startupGroupUnavailable")}
+        disabled={p.groupPower?.disabled()} active={p.groupPower?.running()}
+        press={p.groupPower ? () => { void p.groupPower!.toggle() } : undefined} />
       <Each of={[p.folded + "/" + p.canExpand]} key={(state) => state}>
         {() => (
           <Tool

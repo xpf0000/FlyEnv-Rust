@@ -3,6 +3,7 @@ import { Application } from "nsh/desktop"
 import { AppModules, buildNavigation } from "../core/AppModules"
 import { fail } from "../core/Notification"
 import { createNginxModule } from "../modules/Nginx/Module"
+import { createStartupGroups } from "../modules/StartupGroup/Module"
 import { createMongoModule } from "../modules/MongoDB/Module"
 import { createNodeModule } from "../modules/Nodejs/Module"
 import { createRedisModule } from "../modules/Redis/Module"
@@ -20,9 +21,11 @@ export const sessions: TerminalSessions = new TerminalSessions(() => {
     for (const module of modules.all()) module.refreshInstalled?.()
   })
 })
+const startup = createStartupGroups((): AppModules => modules)
+export const groupPower = startup.power
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createMongoModule(), createSetupModule(() => modules)]),
+  buildNavigation([startup.definition, createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createMongoModule(), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")
