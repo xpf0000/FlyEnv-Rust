@@ -1,0 +1,509 @@
+Original git archive 043533fa, source and scripts, package.json, tsconfig.json; existing dependencies; private temporary FLYENV_POC_HOME.
+$ node_modules/.bin/tsx scripts/bin-version-cache-test.ts
+[BinVersionCacheAccess] cached.hit:  /opt/flyenv/nginx { hit: true, value: { version: '1.27.4' } }
+[BinVersionCacheAccess] not cached.hit:  /opt/flyenv/nginx { version: '1.27.5' }
+[BinVersionCacheAccess] not cached.hit:  /opt/flyenv/nginx { version: '' }
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: The input did not match the regular expression /await this\.forkManager\?\.destroy\(\)/. Input:
+
+'import {\n' +
+  '  performanceDiagnosticNow,\n' +
+  '  performanceDiagnosticElapsed\n' +
+  "} from '@shared/PerformanceDiagnostics'\n" +
+  "import { EventEmitter } from 'events'\n" +
+  "import { app, BrowserWindow, globalShortcut, safeStorage, session } from 'electron'\n" +
+  "import is from 'electron-is'\n" +
+  "import WindowManager from './ui/WindowManager'\n" +
+  "import MenuManager from './ui/MenuManager'\n" +
+  "import TrayManager from './ui/TrayManager'\n" +
+  "import { getLanguage, getLocale, logger } from './utils'\n" +
+  "import { applyLanguagePayload, I18nT } from '@lang/runtime'\n" +
+  "import { ForkManager } from './core/ForkManager'\n" +
+  "import AppHelper from './core/AppHelper'\n" +
+  "import { WindowsPrivilegeCoordinator } from './core/WindowsPrivilegeCoordinator'\n" +
+  "import { WindowsPrivilegeBridge } from './core/WindowsPrivilegeBridge'\n" +
+  'import {\n' +
+  '  applyWindowsPrivilegeSnapshot,\n' +
+  '  isWindowsProcessElevated,\n' +
+  '  setWindowsPrivilegeProvider,\n' +
+  '  withWindowsPrivilegeInteraction,\n' +
+  '  type WindowsPrivilegeSnapshot\n' +
+  "} from '@shared/WindowsPrivilege'\n" +
+  "import { WINDOWS_ELEVATION_CHOICE_VERSION } from '@shared/WindowsHelperState'\n" +
+  "import ScreenManager from './core/ScreenManager'\n" +
+  "import AppLog from './core/AppLog'\n" +
+  "import { join, resolve } from 'node:path'\n" +
+  "import { mkdir, readFile, writeFile } from 'node:fs/promises'\n" +
+  "import AppNodeFnManager from './core/AppNodeFn'\n" +
+  "import ServiceProcessManager from './core/ServiceProcess'\n" +
+  "import ServiceVersionManager from './core/ServiceVersionManager'\n" +
+  "import { AppHelperCheck } from '@shared/AppHelperCheck'\n" +
+  "import Helper from '../fork/Helper'\n" +
+  "import ConfigManager from './core/ConfigManager'\n" +
+  "import MCPConfigManager from './core/MCPConfigManager'\n" +
+  "import MCPBridgeManager from './core/MCPBridgeManager'\n" +
+  "import { MCPRuntime } from './core/MCPRuntime'\n" +
+  "import ServerManager from './core/ServerManager'\n" +
+  "import IPCHandler from './core/IPCHandler'\n" +
+  "import { CheckBrewOrPort } from './utils/CheckBrew'\n" +
+  "import { setServerDirectoryPermissionDeniedHandler } from './utils/ServerPath'\n" +
+  'import {\n' +
+  '  createDeferredHelperInstallRequest,\n' +
+  '  type DirectoryPermissionFailureReason\n' +
+  "} from './utils/ServerDirectory'\n" +
+  "import { reactive, watch } from 'vue'\n" +
+  "import { debounce } from '@shared/debounce'\n" +
+  "import { LanguageRepository } from './core/LanguageRepository'\n" +
+  "import { LanguageCoordinator } from './core/LanguageCoordinator'\n" +
+  "import type { LanguageChanged } from '@shared/LanguageProtocol'\n" +
+  'import {\n' +
+  '  capturerRuntime,\n' +
+  '  httpServerRuntime,\n' +
+  '  nodePtyRuntime,\n' +
+  '  oauthRuntime,\n' +
+  '  siteSuckerRuntime\n' +
+  "} from './core/lazy/OptionalRuntimes'\n" +
+  "import { getElectronResourcePath } from './utils/AppRuntimePath'\n" +
+  "import type { TrayAction, TrayPopupSide } from '@shared/Tray'\n" +
+  "import PluginManager from './plugins/PluginManager'\n" +
+  "import { appDebugLog, isLinux, isWindows } from '@shared/utils'\n" +
+  "import { randomUUID } from 'node:crypto'\n" +
+  'import {\n' +
+  '  logServiceStopBoundary,\n' +
+  '  timeServiceStopBoundary,\n' +
+  '  withServiceStopDiagnostics\n' +
+  "} from '@shared/ServiceStopDiagnostics'\n" +
+  '\n' +
+  'export default class Application extends EventEmitter {\n' +
+  '  isReady: boolean = false\n' +
+  '  configManager: ConfigManager\n' +
+  '  mcpConfigManager: MCPConfigManager\n' +
+  '  mcpRuntime?: MCPRuntime\n' +
+  '  mcpBridgeManager?: MCPBridgeManager\n' +
+  '  menuManager!: MenuManager\n' +
+  '  trayManager!: TrayManager\n' +
+  '  windowManager!: WindowManager\n' +
+  '  mainWindow?: BrowserWindow\n' +
+  '  trayWindow?: BrowserWindow\n' +
+  '  forkManager?: ForkManager\n' +
+  '  languageRepository: LanguageRepository\n' +
+  '  languageCoordinator: LanguageCoordinator\n' +
+  '  pluginManager: PluginManager\n' +
+  '\n' +
+  '  // 新提取的管理器\n' +
+  '  private serverManager: ServerManager\n' +
+  '  private ipcHandler!: IPCHandler\n' +
+  '  private stopPromise?: Promise<void>\n' +
+  '  private serverDirectoryInitialization!: Promise<boolean>\n' +
+  '  private serverDirectoryRetry?: Promise<boolean>\n' +
+  '  // 权限选择必须等待主窗口 mount/IPC 完成；冷启动阶段仅保留待处理选择。\n' +
+  '  private rendererReady = false\n' +
+  '  private windowsPrivilege!: WindowsPrivilegeCoordinator\n' +
+  '  private serverDirectoryHelperInstall = createDeferredHelperInstallRequest(\n' +
+  '    () => {\n' +
+  '      void withWindowsPrivilegeInteraction(true, () => this.retryServerDataDirectory())\n' +
+  '    },\n' +
+  '    (reason) => this.notifyDataDirectoryFailure(reason)\n' +
+  '  )\n' +
+  '\n' +
+  '  constructor() {\n' +
+  '    super()\n' +
+  '    this.setupInitialConfig()\n' +
+  '    this.configManager = new ConfigManager()\n' +
+  '    // 在数据目录初始化之前挂接 provider；启动恢复也走同一分流，禁止直接安装 Helper。\n' +
+  '    this.windowsPrivilege = new WindowsPrivilegeCoordinator({\n' +
+  '      read: () => ({\n' +
+  "        method: this.configManager.getConfig('setup.windowsElevationMethod'),\n" +
+  "        choiceVersion: this.configManager.getConfig('setup.windowsElevationChoiceVersion')\n" +
+  '      }),\n' +
+  '      save: (method, version) => this.configManager.setWindowsElevationChoice(method, version),\n' +
+  '      elevated: isWindowsProcessElevated,\n' +
+  '      onNotificationError: (error) => {\n' +
+  "        void appDebugLog('[WindowsPrivilege][notify]', String(error)).catch(() => {})\n" +
+  '      },\n' +
+  '      publish: (snapshot) => this.publishWindowsPrivilege(snapshot),\n' +
+  '      dismiss: (id) => {\n' +
+  '        if (!this.mainWindow || this.mainWindow.isDestroyed()) return\n' +
+  "        const command = 'APP-Windows-Privilege-Choice-Closed'\n" +
+  '        this.windowManager.sendCommandTo(this.mainWindow, command, command, id)\n' +
+  '      },\n' +
+  '      prompt: (choice) => {\n' +
+  '        if (!this.rendererReady || !this.mainWindow || this.mainWindow.isDestroyed()) return false\n' +
+  '        this.mainWindow.show()\n' +
+  "        const command = 'APP-Windows-Privilege-Choice'\n" +
+  '        this.windowManager.sendCommandTo(this.mainWindow, command, command, choice)\n' +
+  '        return true\n' +
+  '      }\n' +
+  '    })\n' +
+  '    if (isWindows()) {\n' +
+  '      setWindowsPrivilegeProvider({\n' +
+  '        resolve: async (request) => {\n' +
+  '          const method = await this.windowsPrivilege.resolve(request)\n' +
+  "          if (method === 'helper' && request.operation === 'helper/ready')\n" +
+  '            await this.ensureWindowsHelper(request.interactive)\n' +
+  '          return method\n' +
+  '        },\n' +
+  '        acquire: () => this.windowsPrivilege.acquire(this),\n' +
+  '        release: (lease) => this.windowsPrivilege.release(lease, this)\n' +
+  '      })\n' +
+  '      // before-quit 会被 Launcher 延迟以等待 stop；此时释放协调器会让 hosts\n' +
+  '      // 清理无法申请 UAC。正常路径在 doStop 末尾释放，真正退出时再幂等兜底。\n' +
+  "      app.once('will-quit', () => this.windowsPrivilege.dispose())\n" +
+  '    }\n' +
+  '    this.mcpConfigManager = new MCPConfigManager()\n' +
+  '    this.mcpBridgeManager = new MCPBridgeManager()\n' +
+  '    this.serverManager = new ServerManager(this.configManager)\n' +
+  '    this.pluginManager = new PluginManager({\n' +
+  '      stopPluginServices: (moduleId) => this.stopPluginServices(moduleId),\n' +
+  "      licenseCheck: process.env.FLYENV_PLUGIN_SMOKE === '1' ? async () => true : undefined,\n" +
+  '      // OS account keychain (Keychain / DPAPI / system keyring) encryption for\n' +
+  '      // the plugin install secret, so copying the secret file to another\n' +
+  '      // machine yields undecryptable ciphertext. Falls back to plain storage\n' +
+  '      // where no system encryption is available.\n' +
+  '      // Resolve only when a plugin secret needs encryption/decryption: checking\n' +
+  '      // availability itself can prompt for Keychain access on macOS.\n' +
+  '      secretProtect: () =>\n' +
+  '        safeStorage.isEncryptionAvailable()\n' +
+  '          ? {\n' +
+  "              encrypt: (text) => safeStorage.encryptString(text).toString('base64'),\n" +
+  "              decrypt: (data) => safeStorage.decryptString(Buffer.from(data, 'base64'))\n" +
+  '            }\n' +
+  '          : undefined\n' +
+  '    })\n' +
+  '    setServerDirectoryPermissionDeniedHandler((reason) => {\n' +
+  '      this.serverDirectoryHelperInstall.notifyPermissionDenied(reason)\n' +
+  '    })\n' +
+  '    this.serverDirectoryInitialization = this.serverManager.initServerDir().then((ready) => {\n' +
+  '      global.Server.DataDirectoryReady = ready\n' +
+  '      return ready\n' +
+  '    })\n' +
+  '\n' +
+  '    this.languageRepository = new LanguageRepository({\n' +
+  "      builtInRoot: resolve(global.Server.Static!, 'lang'),\n" +
+  "      customRoot: resolve(global.Server.BaseDir!, '../lang')\n" +
+  '    })\n' +
+  '    this.languageCoordinator = new LanguageCoordinator({\n' +
+  '      repository: this.languageRepository,\n' +
+  '      runtime: { apply: applyLanguagePayload },\n' +
+  "      persist: (locale) => this.configManager.setConfig('setup.lang', locale),\n" +
+  '      setServerLocale: (locale) => {\n' +
+  '        global.Server.Lang = locale\n' +
+  '      },\n' +
+  '      refreshNativeUi: () => {\n' +
+  '        this.menuManager?.rebuild()\n' +
+  '        if (this.trayManager?.status) {\n' +
+  '          this.trayManager.menuChange(this.trayManager.status)\n' +
+  '        }\n' +
+  '      },\n' +
+  '      publish: (message) => this.publishLanguage(message),\n' +
+  "      onError: (error) => logger.error('[Language]', error)\n" +
+  '    })\n' +
+  '  }\n' +
+  '\n' +
+  '  async init() {\n' +
+  "    const requestedLocale = getLanguage(this.configManager.getConfig('setup.lang'))\n" +
+  '    await this.languageRepository.ready()\n' +
+  '    await this.languageCoordinator.initialize(requestedLocale)\n' +
+  '    await this.serverDirectoryInitialization\n' +
+  '    if (isWindows()) this.publishWindowsPrivilege(await this.windowsPrivilege.snapshot())\n' +
+  '    await this.pluginManager.refresh()\n' +
+  "    if (process.env.FLYENV_PLUGIN_SMOKE === '1') {\n" +
+  '      await this.preparePluginRuntimeSmoke()\n' +
+  '    }\n' +
+  '    ;(global.Server as any).Plugins = this.pluginManager.getForkSnapshot()\n' +
+  '\n' +
+  '    AppNodeFnManager.nativeTheme_watch()\n' +
+  '    AppNodeFnManager.configManager = this.configManager\n' +
+  '\n' +
+  '    this.menuManager = new MenuManager()\n' +
+  '    this.menuManager.setup()\n' +
+  '\n' +
+  '    this.serverManager.setProxy()\n' +
+  '    this.serverManager.updateGlobalConfig()\n' +
+  '    this.windowManager = new WindowManager({\n' +
+  '      configManager: this.configManager\n' +
+  '    })\n' +
+  '    this.initWindowManager()\n' +
+  '\n' +
+  '    ScreenManager.initWatch()\n' +
+  '    this.trayManager = new TrayManager()\n' +
+  '    this.windowManager.trayManager = this.trayManager\n' +
+  '\n' +
+  '    this.ipcHandler = new IPCHandler({\n' +
+  '      configManager: this.configManager,\n' +
+  '      mcpConfigManager: this.mcpConfigManager,\n' +
+  '      mcpBridgeManager: this.mcpBridgeManager,\n' +
+  '      windowManager: this.windowManager,\n' +
+  '      trayManager: this.trayManager,\n' +
+  '      serverManager: this.serverManager,\n' +
+  '      languageCoordinator: this.languageCoordinator,\n' +
+  '      appNodeFnManager: AppNodeFnManager,\n' +
+  '      pluginManager: this.pluginManager,\n' +
+  '      onPluginsChanged: () => this.syncPlugins(),\n' +
+  '      retryDataDirectory: () => this.retryServerDataDirectory(),\n' +
+  '      windowsPrivilege: this.windowsPrivilege\n' +
+  '    })\n' +
+  '\n' +
+  '    this.setupEventHandlers()\n' +
+  '    this.ipcHandler.init()\n' +
+  '    this.initFontAccessPermission()\n' +
+  '    this.initAppHelper()\n' +
+  '    this.initForkM'... 36739 more characters
+
+    at <anonymous> (/private<fixture>/scripts/bin-version-cache-test.ts:369:8) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 'import {\n' +
+    '  performanceDiagnosticNow,\n' +
+    '  performanceDiagnosticElapsed\n' +
+    "} from '@shared/PerformanceDiagnostics'\n" +
+    "import { EventEmitter } from 'events'\n" +
+    "import { app, BrowserWindow, globalShortcut, safeStorage, session } from 'electron'\n" +
+    "import is from 'electron-is'\n" +
+    "import WindowManager from './ui/WindowManager'\n" +
+    "import MenuManager from './ui/MenuManager'\n" +
+    "import TrayManager from './ui/TrayManager'\n" +
+    "import { getLanguage, getLocale, logger } from './utils'\n" +
+    "import { applyLanguagePayload, I18nT } from '@lang/runtime'\n" +
+    "import { ForkManager } from './core/ForkManager'\n" +
+    "import AppHelper from './core/AppHelper'\n" +
+    "import { WindowsPrivilegeCoordinator } from './core/WindowsPrivilegeCoordinator'\n" +
+    "import { WindowsPrivilegeBridge } from './core/WindowsPrivilegeBridge'\n" +
+    'import {\n' +
+    '  applyWindowsPrivilegeSnapshot,\n' +
+    '  isWindowsProcessElevated,\n' +
+    '  setWindowsPrivilegeProvider,\n' +
+    '  withWindowsPrivilegeInteraction,\n' +
+    '  type WindowsPrivilegeSnapshot\n' +
+    "} from '@shared/WindowsPrivilege'\n" +
+    "import { WINDOWS_ELEVATION_CHOICE_VERSION } from '@shared/WindowsHelperState'\n" +
+    "import ScreenManager from './core/ScreenManager'\n" +
+    "import AppLog from './core/AppLog'\n" +
+    "import { join, resolve } from 'node:path'\n" +
+    "import { mkdir, readFile, writeFile } from 'node:fs/promises'\n" +
+    "import AppNodeFnManager from './core/AppNodeFn'\n" +
+    "import ServiceProcessManager from './core/ServiceProcess'\n" +
+    "import ServiceVersionManager from './core/ServiceVersionManager'\n" +
+    "import { AppHelperCheck } from '@shared/AppHelperCheck'\n" +
+    "import Helper from '../fork/Helper'\n" +
+    "import ConfigManager from './core/ConfigManager'\n" +
+    "import MCPConfigManager from './core/MCPConfigManager'\n" +
+    "import MCPBridgeManager from './core/MCPBridgeManager'\n" +
+    "import { MCPRuntime } from './core/MCPRuntime'\n" +
+    "import ServerManager from './core/ServerManager'\n" +
+    "import IPCHandler from './core/IPCHandler'\n" +
+    "import { CheckBrewOrPort } from './utils/CheckBrew'\n" +
+    "import { setServerDirectoryPermissionDeniedHandler } from './utils/ServerPath'\n" +
+    'import {\n' +
+    '  createDeferredHelperInstallRequest,\n' +
+    '  type DirectoryPermissionFailureReason\n' +
+    "} from './utils/ServerDirectory'\n" +
+    "import { reactive, watch } from 'vue'\n" +
+    "import { debounce } from '@shared/debounce'\n" +
+    "import { LanguageRepository } from './core/LanguageRepository'\n" +
+    "import { LanguageCoordinator } from './core/LanguageCoordinator'\n" +
+    "import type { LanguageChanged } from '@shared/LanguageProtocol'\n" +
+    'import {\n' +
+    '  capturerRuntime,\n' +
+    '  httpServerRuntime,\n' +
+    '  nodePtyRuntime,\n' +
+    '  oauthRuntime,\n' +
+    '  siteSuckerRuntime\n' +
+    "} from './core/lazy/OptionalRuntimes'\n" +
+    "import { getElectronResourcePath } from './utils/AppRuntimePath'\n" +
+    "import type { TrayAction, TrayPopupSide } from '@shared/Tray'\n" +
+    "import PluginManager from './plugins/PluginManager'\n" +
+    "import { appDebugLog, isLinux, isWindows } from '@shared/utils'\n" +
+    "import { randomUUID } from 'node:crypto'\n" +
+    'import {\n' +
+    '  logServiceStopBoundary,\n' +
+    '  timeServiceStopBoundary,\n' +
+    '  withServiceStopDiagnostics\n' +
+    "} from '@shared/ServiceStopDiagnostics'\n" +
+    '\n' +
+    'export default class Application extends EventEmitter {\n' +
+    '  isReady: boolean = false\n' +
+    '  configManager: ConfigManager\n' +
+    '  mcpConfigManager: MCPConfigManager\n' +
+    '  mcpRuntime?: MCPRuntime\n' +
+    '  mcpBridgeManager?: MCPBridgeManager\n' +
+    '  menuManager!: MenuManager\n' +
+    '  trayManager!: TrayManager\n' +
+    '  windowManager!: WindowManager\n' +
+    '  mainWindow?: BrowserWindow\n' +
+    '  trayWindow?: BrowserWindow\n' +
+    '  forkManager?: ForkManager\n' +
+    '  languageRepository: LanguageRepository\n' +
+    '  languageCoordinator: LanguageCoordinator\n' +
+    '  pluginManager: PluginManager\n' +
+    '\n' +
+    '  // 新提取的管理器\n' +
+    '  private serverManager: ServerManager\n' +
+    '  private ipcHandler!: IPCHandler\n' +
+    '  private stopPromise?: Promise<void>\n' +
+    '  private serverDirectoryInitialization!: Promise<boolean>\n' +
+    '  private serverDirectoryRetry?: Promise<boolean>\n' +
+    '  // 权限选择必须等待主窗口 mount/IPC 完成；冷启动阶段仅保留待处理选择。\n' +
+    '  private rendererReady = false\n' +
+    '  private windowsPrivilege!: WindowsPrivilegeCoordinator\n' +
+    '  private serverDirectoryHelperInstall = createDeferredHelperInstallRequest(\n' +
+    '    () => {\n' +
+    '      void withWindowsPrivilegeInteraction(true, () => this.retryServerDataDirectory())\n' +
+    '    },\n' +
+    '    (reason) => this.notifyDataDirectoryFailure(reason)\n' +
+    '  )\n' +
+    '\n' +
+    '  constructor() {\n' +
+    '    super()\n' +
+    '    this.setupInitialConfig()\n' +
+    '    this.configManager = new ConfigManager()\n' +
+    '    // 在数据目录初始化之前挂接 provider；启动恢复也走同一分流，禁止直接安装 Helper。\n' +
+    '    this.windowsPrivilege = new WindowsPrivilegeCoordinator({\n' +
+    '      read: () => ({\n' +
+    "        method: this.configManager.getConfig('setup.windowsElevationMethod'),\n" +
+    "        choiceVersion: this.configManager.getConfig('setup.windowsElevationChoiceVersion')\n" +
+    '      }),\n' +
+    '      save: (method, version) => this.configManager.setWindowsElevationChoice(method, version),\n' +
+    '      elevated: isWindowsProcessElevated,\n' +
+    '      onNotificationError: (error) => {\n' +
+    "        void appDebugLog('[WindowsPrivilege][notify]', String(error)).catch(() => {})\n" +
+    '      },\n' +
+    '      publish: (snapshot) => this.publishWindowsPrivilege(snapshot),\n' +
+    '      dismiss: (id) => {\n' +
+    '        if (!this.mainWindow || this.mainWindow.isDestroyed()) return\n' +
+    "        const command = 'APP-Windows-Privilege-Choice-Closed'\n" +
+    '        this.windowManager.sendCommandTo(this.mainWindow, command, command, id)\n' +
+    '      },\n' +
+    '      prompt: (choice) => {\n' +
+    '        if (!this.rendererReady || !this.mainWindow || this.mainWindow.isDestroyed()) return false\n' +
+    '        this.mainWindow.show()\n' +
+    "        const command = 'APP-Windows-Privilege-Choice'\n" +
+    '        this.windowManager.sendCommandTo(this.mainWindow, command, command, choice)\n' +
+    '        return true\n' +
+    '      }\n' +
+    '    })\n' +
+    '    if (isWindows()) {\n' +
+    '      setWindowsPrivilegeProvider({\n' +
+    '        resolve: async (request) => {\n' +
+    '          const method = await this.windowsPrivilege.resolve(request)\n' +
+    "          if (method === 'helper' && request.operation === 'helper/ready')\n" +
+    '            await this.ensureWindowsHelper(request.interactive)\n' +
+    '          return method\n' +
+    '        },\n' +
+    '        acquire: () => this.windowsPrivilege.acquire(this),\n' +
+    '        release: (lease) => this.windowsPrivilege.release(lease, this)\n' +
+    '      })\n' +
+    '      // before-quit 会被 Launcher 延迟以等待 stop；此时释放协调器会让 hosts\n' +
+    '      // 清理无法申请 UAC。正常路径在 doStop 末尾释放，真正退出时再幂等兜底。\n' +
+    "      app.once('will-quit', () => this.windowsPrivilege.dispose())\n" +
+    '    }\n' +
+    '    this.mcpConfigManager = new MCPConfigManager()\n' +
+    '    this.mcpBridgeManager = new MCPBridgeManager()\n' +
+    '    this.serverManager = new ServerManager(this.configManager)\n' +
+    '    this.pluginManager = new PluginManager({\n' +
+    '      stopPluginServices: (moduleId) => this.stopPluginServices(moduleId),\n' +
+    "      licenseCheck: process.env.FLYENV_PLUGIN_SMOKE === '1' ? async () => true : undefined,\n" +
+    '      // OS account keychain (Keychain / DPAPI / system keyring) encryption for\n' +
+    '      // the plugin install secret, so copying the secret file to another\n' +
+    '      // machine yields undecryptable ciphertext. Falls back to plain storage\n' +
+    '      // where no system encryption is available.\n' +
+    '      // Resolve only when a plugin secret needs encryption/decryption: checking\n' +
+    '      // availability itself can prompt for Keychain access on macOS.\n' +
+    '      secretProtect: () =>\n' +
+    '        safeStorage.isEncryptionAvailable()\n' +
+    '          ? {\n' +
+    "              encrypt: (text) => safeStorage.encryptString(text).toString('base64'),\n" +
+    "              decrypt: (data) => safeStorage.decryptString(Buffer.from(data, 'base64'))\n" +
+    '            }\n' +
+    '          : undefined\n' +
+    '    })\n' +
+    '    setServerDirectoryPermissionDeniedHandler((reason) => {\n' +
+    '      this.serverDirectoryHelperInstall.notifyPermissionDenied(reason)\n' +
+    '    })\n' +
+    '    this.serverDirectoryInitialization = this.serverManager.initServerDir().then((ready) => {\n' +
+    '      global.Server.DataDirectoryReady = ready\n' +
+    '      return ready\n' +
+    '    })\n' +
+    '\n' +
+    '    this.languageRepository = new LanguageRepository({\n' +
+    "      builtInRoot: resolve(global.Server.Static!, 'lang'),\n" +
+    "      customRoot: resolve(global.Server.BaseDir!, '../lang')\n" +
+    '    })\n' +
+    '    this.languageCoordinator = new LanguageCoordinator({\n' +
+    '      repository: this.languageRepository,\n' +
+    '      runtime: { apply: applyLanguagePayload },\n' +
+    "      persist: (locale) => this.configManager.setConfig('setup.lang', locale),\n" +
+    '      setServerLocale: (locale) => {\n' +
+    '        global.Server.Lang = locale\n' +
+    '      },\n' +
+    '      refreshNativeUi: () => {\n' +
+    '        this.menuManager?.rebuild()\n' +
+    '        if (this.trayManager?.status) {\n' +
+    '          this.trayManager.menuChange(this.trayManager.status)\n' +
+    '        }\n' +
+    '      },\n' +
+    '      publish: (message) => this.publishLanguage(message),\n' +
+    "      onError: (error) => logger.error('[Language]', error)\n" +
+    '    })\n' +
+    '  }\n' +
+    '\n' +
+    '  async init() {\n' +
+    "    const requestedLocale = getLanguage(this.configManager.getConfig('setup.lang'))\n" +
+    '    await this.languageRepository.ready()\n' +
+    '    await this.languageCoordinator.initialize(requestedLocale)\n' +
+    '    await this.serverDirectoryInitialization\n' +
+    '    if (isWindows()) this.publishWindowsPrivilege(await this.windowsPrivilege.snapshot())\n' +
+    '    await this.pluginManager.refresh()\n' +
+    "    if (process.env.FLYENV_PLUGIN_SMOKE === '1') {\n" +
+    '      await this.preparePluginRuntimeSmoke()\n' +
+    '    }\n' +
+    '    ;(global.Server as any).Plugins = this.pluginManager.getForkSnapshot()\n' +
+    '\n' +
+    '    AppNodeFnManager.nativeTheme_watch()\n' +
+    '    AppNodeFnManager.configManager = this.configManager\n' +
+    '\n' +
+    '    this.menuManager = new MenuManager()\n' +
+    '    this.menuManager.setup()\n' +
+    '\n' +
+    '    this.serverManager.setProxy()\n' +
+    '    this.serverManager.updateGlobalConfig()\n' +
+    '    this.windowManager = new WindowManager({\n' +
+    '      configManager: this.configManager\n' +
+    '    })\n' +
+    '    this.initWindowManager()\n' +
+    '\n' +
+    '    ScreenManager.initWatch()\n' +
+    '    this.trayManager = new TrayManager()\n' +
+    '    this.windowManager.trayManager = this.trayManager\n' +
+    '\n' +
+    '    this.ipcHandler = new IPCHandler({\n' +
+    '      configManager: this.configManager,\n' +
+    '      mcpConfigManager: this.mcpConfigManager,\n' +
+    '      mcpBridgeManager: this.mcpBridgeManager,\n' +
+    '      windowManager: this.windowManager,\n' +
+    '      trayManager: this.trayManager,\n' +
+    '      serverManager: this.serverManager,\n' +
+    '      languageCoordinator: this.languageCoordinator,\n' +
+    '      appNodeFnManager: AppNodeFnManager,\n' +
+    '      pluginManager: this.pluginManager,\n' +
+    '      onPluginsChanged: () => this.syncPlugins(),\n' +
+    '      retryDataDirectory: () => this.retryServerDataDirectory(),\n' +
+    '      windowsPrivilege: this.windowsPrivilege\n' +
+    '    })\n' +
+    '\n' +
+    '    this.setupEventHandlers()\n' +
+    '    this.ipcHandler.init()\n' +
+    '    this.initFontAccessPermission()\n' +
+    '    this.initAppHelper()\n' +
+    '    this.initForkM'... 36739 more characters,
+  expected: /await this\.forkManager\?\.destroy\(\)/,
+  operator: 'match',
+  diff: 'simple'
+}
+
+Node.js v24.14.0
+
+EXIT 1

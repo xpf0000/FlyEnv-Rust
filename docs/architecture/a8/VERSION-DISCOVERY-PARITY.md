@@ -1,0 +1,36 @@
+# 版本查询行为矩阵
+
+本表记录 A8.0 调查时的新版基线。原版缩写 C 指 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c；表中相对原版的 util 指 src/fork/util，module 指 src/fork/module，main 指 src/main/core，render 指 src/render。验证列只标已实际运行的新版证据或已明确注明的原版断言；原版源码与原版 fixture 不能代替新版验收。扫描来源与探测命令互相独立。macOS 以外的实机结论均待验证。
+
+|行为 ID|原版 SHA/路径/符号|调用链与效果|平台/模块|历史/测试|A7 当时表现|策略|新版位置|回归证据|行为状态|验证状态|
+|---|---|---|---|---|---|---|---|---|---|---|
+|D01|C util/Version.versionLocalFetch|custom → root/bin/sbin + 一层子目录|NG/RD|c1a4f9a7|NG 支持，RD 仅直接路径|ADAPT 公共候选枚举|nginx/scan.rs、redis/lib.rs|待 A8.1|MISSING|NOT_RUN|
+|D02|C versionLocalFetch、Dir.getSubDirAsync|AppDir 两层、系统目录一层、真实目录链接|Unix，管理目录跨平台|5a045ef0|NG 有部分固定位置，RD 无管理目录|ADAPT 深度和循环检查|同上|待 A8.1|MISSING|NOT_RUN|
+|D03|C fetchBrewCellarDirs|brew/nanobrew → --cellar/--prefix/推导 + 备用根 → formula/version|macOS/Linux NG/RD|9f8dd196|NG 有部分动态根；RD 无|ADAPT 共用枚举|同上|待 A8.1|MISSING|NOT_RUN|
+|D04|C versionLocalFetch、portinfo|/opt/local 属安装发现；port 在线标记按软件核验|macOS NG/RD|原版 portSearch|NG 有常规根，RD 缺失|ADAPT|同上|待 A8.1|MISSING|NOT_RUN|
+|D05|C versionLocalFetch、Fn.fetchPathByBin|which/where → 真实文件，首个 PATH 与安装根|跨平台 NG/RD|fa00b796|NG 有 canonical 与 PATH 判断，RD 将所有 PATH 行标为当前|ADAPT|同上|待 A8.1|MISSING|NOT_RUN|
+|D06|C util/Version.versionCheckBin、versionFilterSame|重复真实路径一次；坏链接/非文件排除|跨平台 NG/RD|232574ca|均 canonicalize + is_file|REUSE|两模块 scan|A7 实现|ALIGNED|NOT_RUN|
+|D07|C module/Nginx.allInstalledVersions|实际 -v，stderr/stdout，斜杠后数字|NG|817241a3|NG 严格检查 nginx/ 和退出成功|ADAPT 防误认|nginx/scan.rs|A7 真实 nginx workflow|ADAPTED|OS_VERIFIED macOS A7|
+|D08|C module/Redis.allInstalledVersions|实际 -v，解析数字|RD|817241a3|用 --version，需同时限定解析结果|ADAPT 模块解析|redis/lib.rs|待 A8.1|MISSING|NOT_RUN|
+|D09|C util/Version.versionSort|分段数字降序|NG/RD|versionFixed|RD 按发现顺序|ADAPT 公共比较器|两模块 scan|待 A8.1|MISSING|NOT_RUN|
+|D10|C render/core/Module/Module.applyInstalledVersions、resetCurrentVersion|保留原行、已选版本及运行态；失去选择时按条件选择有效项|NG/RD|a9c8714d|已存在 controller 和配置；退化验证待跑|ADAPT|core/Module|升级刷新原版 fixture|ADAPTED|NOT_RUN 新版|
+|D11|C render/components/ServiceManager/setup、EXT/store|备注/alias 与路径关联；刷新不修改用户配置|NG/RD|4f02b8aa|NG 只读旧 wrapper，RD alias 空|ADAPT|nginx/scan.rs、ServiceManager|待 A8.1|MISSING|NOT_RUN|
+|L01|C main/ServiceVersionManager.getCachedVersionsBatch|get-only 零 fork；已扫描空/未查可用 cache keys 判断|多模块|5e0463d9|TS controller 保存本页；Rust 公共 owner 缺|ADAPT 显式状态|application|待 A8.2|MISSING|NOT_RUN|
+|L02|C getVersions、getVersionsBatch|遗漏 flags 批查、命中直接返回|多模块|5e0463d9|只有 scan route|ADAPT|application|待 A8.2|MISSING|NOT_RUN|
+|L03|C module/Version.allInstalledVersions|批次内单模块失败隔离|多模块|5e0463d9|无公共批查|ADAPT 错误保留未知/旧列表|application|待 A8.2|MISSING|NOT_RUN|
+|L04|C render/core/Module/Module.fetchInstalled|同模块合并，fresh 等先前查询结束再扫描|UI|9a80af44、a9c8714d|UI scanQueue/freshQueue 可复用；其他消费者未共享|ADAPT|ModuleInstalledItem.ts、application|升级刷新原版 fixture|MISSING|NOT_RUN 新版共享 owner|
+|L05|C module/Base、render/core/Module/ModuleStaticItem|安装、卸载完成 → 静态标记与已安装列表各自重新查|NG|a9c8714d|包任务/刷新已分离，原生缓存失效待接入|ADAPT|ModuleStaticItem.ts|待 A8.2|MISSING|NOT_RUN|
+|L06|C render/App.vue、main/MCPTools|启动按显示模块扫描；MCP 选择只读或按需|所有|A7 scheduling|激活时加载，避免预扫 64 模块|ADAPT|LazyService.ts、AppModules.ts|A7 scheduling.mjs|ADAPTED|FIXTURE_VERIFIED A7|
+|P01|C util/BinVersionCache.getBinVersionFingerprint|realpath、size、mtime、Windows 小写|两模块|ed81b3b0|Unix 加 inode/ctime 等，仅内存|REUSE 更强指纹|platform/scan.rs|A7 scan tests|SUPERSEDED|FIXTURE_VERIFIED Unix A7|
+|P02|C util/BinVersionCache.run|缓存命中验证结构，失败不写；跨模块专属结果可带复合字段|跨模块|b437993d、e771c376|缓存字符串，按规则和文件区分；需持久验证值和类型|ADAPT|platform/scan.rs|53800878 原版 fixture|MISSING|NOT_RUN 新版持久化|
+|P03|C main/BinVersionCachePersistence.load/save|schema/ready；重启读取原值跳过探测|两模块|8ed2dafc|进程结束后内存消失|ADAPT 数据根内原子存储|platform/scan.rs|待 A8.3 独立进程|MISSING|NOT_RUN|
+|P04|C main/BinVersionCacheStore.flush|debounce 2s，save 期间新增 revision，失败保留 dirty|两模块|53800878|无落盘|ADAPT|platform、application|原版 53800878 退出 0|MISSING|NOT_RUN 新版|
+|P05|C main/ForkManager.destroy|正常退出收取 flush|两模块|53800878|Admission 排空，缺少缓存 flush|ADAPT|application/lib.rs|待 A8.3|MISSING|NOT_RUN|
+|T01|C fork/TaskQueue、render/core/Module.fetchInstalled|限制并行并向界面结算超时|两模块|fa00b796|2 许可、30s 扫描与定长外部命令，剩余预算未传递|ADAPT|platform/scan.rs、command.rs|A7 permit test|MISSING|NOT_RUN 端到端剩余预算|
+|X01|C module/Node、Node.win.allInstalledVersions|补 FNM/NVM 本地版本再去重|Node|平台分支|无 Node provider|DEFERRED Node 迁移|未来 Node|源码|DEFERRED|NOT_RUN|
+|X02|C module/Java.allInstalledVersions|SDKMAN、macOS bundle、java -version|Java|38783b11|无 Java provider|DEFERRED Java 迁移|未来 Java|源码|DEFERRED|NOT_RUN|
+|X03|C module/Php、Php.win|MacPorts 多 FPM／Windows CGI|PHP|d3728173|无 PHP provider|DEFERRED PHP 迁移|未来 PHP|源码|DEFERRED|NOT_RUN|
+|X04|C module/Python.allInstalledVersions|Framework 根、多个 bin 布局、安装根合并|Python|当前源码|无 Python provider|DEFERRED Python 迁移|未来 Python|源码|DEFERRED|NOT_RUN|
+|X05|C module/GoLang.allInstalledVersions|GVM、gofmt → 实际 go 指纹|Go|232574ca|无 Go provider|DEFERRED Go 迁移|未来 Go|源码|DEFERRED|NOT_RUN|
+
+NG 表示 Nginx，RD 表示 Redis opt-in。A8.0 中的 MISSING 为后续验收的输入。原版回归日志和平台限制见 [原版调查](LEGACY-ALIGNMENT.md)。

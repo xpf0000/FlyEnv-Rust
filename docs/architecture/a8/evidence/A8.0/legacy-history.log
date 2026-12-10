@@ -1,0 +1,35 @@
+885e2c2b 1. Add MSSQL Plugin
+f84aed13 1. Fix Issues
+64e3a266 test: add fork worker idle regression suite
+d728f6a3 1. Fix Issues
+53800878 fix: drain bin version cache on flush
+232574ca test: finalize bin version cache coverage
+e771c376 perf: cache file-based version probes
+b437993d perf: cache custom bin version probes
+817241a3 perf: cache shared bin version probes
+e2792c2b feat: bridge bin version cache through main
+ed81b3b0 feat: add cached bin version wrapper
+fc4b7c57 feat: add bin version cache IPC
+8ed2dafc feat: add persistent bin version cache store
+4b7a1747 feat: add bin version cache protocol
+d3728173 fix: distinguish Homebrew PHP formula sources (#839)
+9f8dd196 1. Fixed Issues
+8fc3e88e2 (徐鹏飞 2025-07-19 23:26:50 +0800 379)   } else {
+5a045ef02 (徐鹏飞 2025-08-11 17:51:13 +0800 380)     searchDepth1Dir = ['/', '/opt', '/opt/local/', '/usr', ...customDirs]
+ade8411fd (徐鹏飞 2025-06-25 22:10:02 +0800 381)     searchDepth2Dir = [global.Server.AppDir!]
+ade8411fd (徐鹏飞 2025-06-25 22:10:02 +0800 382)     if (searchName) {
+9f8dd1965 (徐鹏飞 2026-05-31 10:24:00 +0800 383)       const base = await fetchBrewCellarDirs()
+ade8411fd (徐鹏飞 2025-06-25 22:10:02 +0800 384)       for (const b of base) {
+ade8411fd (徐鹏飞 2025-06-25 22:10:02 +0800 385)         const subDir = versionDirCache?.[b] ?? (await getSubDirAsync(b))
+ade8411fd (徐鹏飞 2025-06-25 22:10:02 +0800 386)         if (!versionDirCache?.[b]) {
+a9c8714d fix(homebrew): restore shared terminal for formula operations
+9a80af44 fix(homebrew): constrain service stops and close package admission gaps
+4f02b8aa feat(homebrew): control upgrades without migrating user settings
+53800878 fix: drain bin version cache on flush
+ scripts/bin-version-cache-test.ts     | 39 ++++++++++++++++++++++++++
+ src/main/core/BinVersionCacheStore.ts | 53 +++++++++++++++++++----------------
+ 2 files changed, 68 insertions(+), 24 deletions(-)
+232574ca test: finalize bin version cache coverage
+ scripts/bin-version-cache-test.ts | 2 ++
+ 1 file changed, 2 insertions(+)
+043533fa41973ca81e9bb3863a99314fb637bbe3

@@ -1,0 +1,5 @@
+Original git archive c39c72df, source and scripts, package.json, tsconfig.json; existing dependencies; private temporary FLYENV_POC_HOME.
+$ node_modules/.bin/tsx scripts/homebrew-upgrade-query-failure-test.ts
+PASS catalog queries: partial/all failures, malformed JSON, missing metadata, identity prerequisite, timeout JSON rejected, explicit outdated exit accepted
+
+EXIT 0

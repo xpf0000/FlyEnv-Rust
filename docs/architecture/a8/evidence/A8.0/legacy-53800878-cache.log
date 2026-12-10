@@ -1,0 +1,5 @@
+git archive 53800878 src scripts package.json tsconfig.json; private FLYENV_POC_HOME, reference dependencies
+$ node_modules/.bin/tsx scripts/bin-version-cache-test.ts
+bin version cache tests passed
+
+EXIT 0

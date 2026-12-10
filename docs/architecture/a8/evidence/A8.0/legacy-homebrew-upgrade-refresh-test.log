@@ -1,0 +1,7 @@
+Original git archive c39c72df, source and scripts, package.json, tsconfig.json; existing dependencies; private temporary FLYENV_POC_HOME.
+$ node_modules/.bin/tsx scripts/homebrew-upgrade-refresh-test.ts
+PASS refresh: restrictive coalescing, new list, unchanged current/PATH/alias/hosts/startup/notes/config, failure reported
+PASS refresh: fresh query after older flight settles, with preservation policy retained
+PASS fresh Homebrew catalog waits for the old query and updates each formula in place
+
+EXIT 0

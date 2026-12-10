@@ -1,0 +1,6 @@
+ohmyrust doctor --cwd . --json	0	1.69	ohmyrust-doctor---cwd-.---json.log
+nsh --version	0	0.03	nsh---version.log
+rustc --version	0	0.05	rustc---version.log
+node --version	0	0.02	node---version.log
+cargo test -p flyenv-platform --locked scan::tests	0	1.62	cargo-test--p-flyenv-platform---locked-scan-tests.log
+node --experimental-transform-types tests/architecture/scheduling.mjs	0	0.12	node---experimental-transform-types-tests-architecture-scheduling.mjs.log
