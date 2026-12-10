@@ -20,8 +20,12 @@
   "ProjectRunState": {"id":"string","state":"ProjectPhase","pid":"u32?","generation":"uint53","error":"string?"},
   "ProjectDocument": {"name":"string","key":"string","path":"string"},
   "ProjectFiles": {"configs":"ProjectDocument[]","logs":"ProjectDocument[]"},
+  "ProjectScriptManager":["npm","yarn","pnpm"],
+  "ScriptRequest":{"id":"string","manager":"ProjectScriptManager","script":"string","expected":"string","cols":"u32","rows":"u32","resumeOnly":"boolean"},
+  "ScriptOpened":{"id":"uint53","pid":"u32?","resumed":"boolean"},
   "operations": {
     "projectFiles":{"args":"ProjectId","result":"ProjectFiles"},
+    "runScript":{"args":"ScriptRequest","result":"ScriptOpened"},
     "projectStatuses":{"args":"NoArgs","result":"ProjectRunState[]"},
     "projectStart":{"args":"ProjectId","result":"ProjectRunState"},
     "projectStop":{"args":"ProjectId","result":"ProjectRunState"},

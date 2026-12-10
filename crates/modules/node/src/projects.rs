@@ -2,6 +2,7 @@
 mod documents;
 pub(super) use documents::PickedBinding;
 pub(crate) mod run;
+mod scripts;
 use super::NodeModule;
 use flyenv_core::files;
 use flyenv_module_api::module::ModuleOperation;
@@ -310,6 +311,26 @@ impl NodeModule {
             Ok(())
         })
     }
+    fn verified_project_node<'a>(&self, project: &'a NodeProject) -> Result<&'a Path> {
+        use flyenv_module_api::{
+            module::InstallationProvider, preferences::VersionPreferencesProvider,
+        };
+        let bin = Path::new(&project.bin_bin);
+        if !lock(&self.verified)?.contains_key(bin) {
+            self.scan(&self.get_preferences()?.dirs)?;
+        }
+        let version = lock(&self.verified)?.get(bin).map(|x| x.0.clone());
+        if version.as_deref() != Some(&project.bin_version)
+            || crate::parse_version(flyenv_platform::process::version_output(bin, "-v")?)?
+                != project.bin_version
+        {
+            return Err(Error::new(
+                "selection",
+                "The bound Node runtime changed. Select its version again",
+            ));
+        }
+        Ok(bin)
+    }
     pub(super) fn project_operations(&self) -> Vec<ModuleOperation<'_>> {
         vec![
             ModuleOperation::new("projectFiles", |p: ProjectId| self.project_files(&p.id)),
@@ -320,6 +341,7 @@ impl NodeModule {
             ModuleOperation::new("projectStop", |p: ProjectId| {
                 self.control_project(&p.id, false)
             }),
+            ModuleOperation::new("runScript", |args| self.open_script(args)),
             ModuleOperation::new("package", |request: ProjectId| {
                 let _guard = lock(&self.project_lock)?;
                 let snapshot = self.project_snapshot(&self.project_file()?)?;

@@ -1,3 +1,5 @@
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import { scriptTerminal } from "./ScriptTerminal"
 import { cleanup, Clipboard, openUrl, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Button, Sheet } from "nsh/base"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -5,7 +7,7 @@ import type { Installation } from "../../bridge"
 import { Action, Empty, font, IconButton, outline } from "../../components/UI/index"
 import { fail, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang/index"
-import type { Operations, PackageEntry, ProjectPackage } from "./Wire"
+import type { Operations, PackageEntry, ProjectPackage, ProjectScriptManager } from "./Wire"
 
 registerMessages("nodePackage", {
   missing: ["No package.json in this project.", "项目中没有 package.json。"],
@@ -26,12 +28,13 @@ async function copy(value: string) {
   } catch (error) { fail(error) }
 }
 
-function PackageTable(p: { title: string; rows: PackageEntry[]; scripts?: boolean }) {
+const managers = ["npm", "yarn", "pnpm"] as const
+function PackageTable(p: { title: string; rows: PackageEntry[]; scripts?: boolean; run?: (entry: PackageEntry, manager: ProjectScriptManager) => void }) {
   return <View class={outline}>
     <Text class="border-b border-border px-4 py-3 text-base font-semibold text-foreground">{p.title}</Text>
     <View class="flex-row border-b border-border px-4 py-2">
       <Text class={"w-[38%] " + font}>{text(p.scripts ? "script" : "name")}</Text>
-      <Text class={font}>{text(p.scripts ? "command" : "version")}</Text>
+      <Text class={"flex-1 " + font}>{text(p.scripts ? "command" : "version")}</Text>
     </View>
     <If when={p.rows.length} else={<Empty label={t("empty")} />}>
       <Each of={p.rows} key={row => row.name}>{row =>
@@ -47,13 +50,19 @@ function PackageTable(p: { title: string; rows: PackageEntry[]; scripts?: boolea
               <Text class={font}>{row().value}</Text>
             </Button>
           </If>
+          <If when={!!p.run}><View class="flex-row flex-wrap gap-1">
+            <Each of={managers}>{manager =>
+              <Action id={"script-" + manager() + "-" + encodeURIComponent(row().name)} label={manager()}
+                onPress={() => p.run?.(row(), manager())} />
+            }</Each>
+          </View></If>
         </View>
       }</Each>
     </If>
   </View>
 }
 
-export function PackageButton(p: { id: string }) {
+export function PackageButton(p: { id: string; sessions: TerminalSessions }) {
   const open = signal(false)
   const data = signal<ProjectPackage | null>(null)
   const error = signal("")
@@ -85,7 +94,11 @@ export function PackageButton(p: { id: string }) {
         </View>
         <If when={!!data()?.exists} else={<Empty label={error() || (data() ? text("missing") : t("loading"))} />}>
           <Scroll class="flex-1"><View class="gap-5 p-5">
-            <PackageTable title="scripts" rows={data()?.scripts ?? []} scripts />
+            <PackageTable title="scripts" rows={data()?.scripts ?? []} scripts run={(entry, manager) => {
+              const target = scriptTerminal(p.id, data()!.path, entry, manager)
+              close()
+              void p.sessions.run(target).catch(fail)
+            }} />
             <PackageTable title="dependencies" rows={data()?.dependencies ?? []} />
             <If when={!!data()?.devDependencies.length}>
               <PackageTable title="devDependencies" rows={data()?.devDependencies ?? []} />

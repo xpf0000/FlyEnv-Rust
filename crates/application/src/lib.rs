@@ -28,8 +28,9 @@ impl AppContext {
         let cache = Arc::new(flyenv_platform::version_cache::VersionCache::new(
             root.clone(),
         ));
-        let modules = composition::register(&root, cache.clone())?;
-        let mut app = Self::from_shared_registry(root, modules);
+        let terminal = Arc::new(TerminalRuntime::new());
+        let modules = composition::register(&root, cache.clone(), Arc::clone(&terminal.terminals))?;
+        let mut app = Self::from_shared_registry(root, modules, terminal);
         app.probe_cache = Some(cache);
         if let Some(env) = &app.modules.environment {
             env.prewarm();
@@ -38,15 +39,19 @@ impl AppContext {
     }
 
     pub fn with_registry(root: PathBuf, modules: ModuleRegistry) -> Self {
-        Self::from_shared_registry(root, Arc::new(modules))
+        Self::from_shared_registry(root, Arc::new(modules), Arc::new(TerminalRuntime::new()))
     }
 
-    fn from_shared_registry(root: PathBuf, modules: Arc<ModuleRegistry>) -> Self {
+    fn from_shared_registry(
+        root: PathBuf,
+        modules: Arc<ModuleRegistry>,
+        terminal: Arc<TerminalRuntime>,
+    ) -> Self {
         Self {
             probe_cache: None,
             root,
             modules,
-            terminal: Arc::new(TerminalRuntime::new()),
+            terminal,
             admission: Arc::default(),
         }
     }

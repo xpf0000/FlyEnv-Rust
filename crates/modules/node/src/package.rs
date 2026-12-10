@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 #[derive(Serialize)]
 pub(super) struct PackageEntry {
-    name: String,
-    value: String,
+    pub(super) name: String,
+    pub(super) value: String,
 }
 
 #[derive(Serialize)]
@@ -16,7 +16,7 @@ pub(super) struct PackageEntry {
 pub(super) struct ProjectPackage {
     path: PathBuf,
     exists: bool,
-    scripts: Vec<PackageEntry>,
+    pub(super) scripts: Vec<PackageEntry>,
     dependencies: Vec<PackageEntry>,
     dev_dependencies: Vec<PackageEntry>,
 }

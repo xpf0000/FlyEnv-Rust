@@ -72,8 +72,24 @@ export interface ProjectFiles {
   configs: ProjectDocument[]
   logs: ProjectDocument[]
 }
+export type ProjectScriptManager = "npm" | "yarn" | "pnpm"
+export interface ScriptRequest {
+  id: string
+  manager: ProjectScriptManager
+  script: string
+  expected: string
+  cols: number
+  rows: number
+  resumeOnly: boolean
+}
+export interface ScriptOpened {
+  id: number
+  pid: number | null
+  resumed: boolean
+}
 export interface Operations {
   projectFiles: { args: ProjectId; result: ProjectFiles }
+  runScript: { args: ScriptRequest; result: ScriptOpened }
   projectStatuses: { args: NoArgs; result: ProjectRunState[] }
   projectStart: { args: ProjectId; result: ProjectRunState }
   projectStop: { args: ProjectId; result: ProjectRunState }

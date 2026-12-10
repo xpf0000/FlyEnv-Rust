@@ -1301,10 +1301,12 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "flyenv-terminal",
  "getrandom 0.4.4",
  "indexmap",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
 ]
 

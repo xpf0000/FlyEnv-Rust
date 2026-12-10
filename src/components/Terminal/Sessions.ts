@@ -25,6 +25,8 @@ export class TerminalSessions {
   readonly shell: TerminalRequest
   // One binding per accepted lifetime, including the time before the first native receipt.
   private readonly bindings = new Map<string, TerminalRequest>()
+  private reopening = new Map<string, Promise<void>>()
+  private navigation = 0
   private disposed = false
   private generation = 0
 
@@ -46,6 +48,7 @@ export class TerminalSessions {
   }
   show(source: TerminalRequest, resume = false) {
     if (this.disposed) return
+    this.navigation++
     const identity = terminalIdentity(source)
     let target = this.bindings.get(identity)
     if (!target) {
@@ -60,6 +63,27 @@ export class TerminalSessions {
         generation: ++this.generation,
       })
     return target
+  }
+  /** An explicit launch reuses a running command and starts a new session after its confirmed exit. */
+  run(source: TerminalRequest): Promise<void> {
+    if (this.disposed) return Promise.resolve()
+    const identity = terminalIdentity(source)
+    const pending = this.reopening.get(identity)
+    if (pending) return pending
+    const previous = this.find(source)
+    if (!previous || !previous.completed) {
+      this.show(source)
+      return Promise.resolve()
+    }
+    const navigation = ++this.navigation
+    const next = previous.target.channel.close(previous.id).then(() => {
+      if (this.find(source) !== previous) return
+      const visible = !this.disposed && this.navigation === navigation
+      this.ended(previous.target, previous.id)
+      if (visible) this.show(source)
+    }).finally(() => { this.reopening.delete(identity) })
+    this.reopening.set(identity, next)
+    return next
   }
   private bind(source: TerminalRequest, identity: string) {
     let flight: Promise<TerminalOpened> | undefined
@@ -99,10 +123,12 @@ export class TerminalSessions {
     return target
   }
   open() {
+    this.navigation++
     if (this.known().length) this.chooser.set(true)
     else this.show(this.shell)
   }
   hide() {
+    this.navigation++
     this.current.set(null)
   }
   ended(target: TerminalRequest, id: number) {

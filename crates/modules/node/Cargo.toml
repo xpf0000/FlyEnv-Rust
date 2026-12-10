@@ -5,6 +5,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
+flyenv-terminal = { path = "../../terminal" }
+sha2 = "0.10"
 flyenv-core = { path = "../../core" }
 flyenv-module-api = { path = "../../module-api" }
 flyenv-platform = { path = "../../platform" }

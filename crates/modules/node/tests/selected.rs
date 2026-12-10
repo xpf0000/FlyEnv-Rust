@@ -15,6 +15,7 @@ fn dependencies_use_the_confirmed_path_after_rescanning_user_directories() {
             root.path().into(),
         )),
         Default::default(),
+        Default::default(),
     )
     .unwrap();
     let selected_after_scan = || {

@@ -32,7 +32,7 @@ pub const SCAN_ENVIRONMENT: &[&str] = &[];
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "node",
-    capabilities: &["installations", "projectServices", "config", "logs"],
+    capabilities: &["installations", "projectServices", "config", "logs", "terminal"],
 };
 
 pub struct NodeModule {
@@ -45,6 +45,7 @@ pub struct NodeModule {
     picked_files: Mutex<std::collections::VecDeque<projects::PickedBinding>>,
     runs: projects::run::ProjectRuns,
     preferences_lock: Mutex<()>,
+    terminals: Arc<flyenv_terminal::TerminalManager>,
 }
 
 /// Resolve a dependent tool's explicit Node preference after its registry refresh.
@@ -71,6 +72,7 @@ impl NodeModule {
         root: &Path,
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
+        terminals: Arc<flyenv_terminal::TerminalManager>,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "node")?;
         if !owner.initialized()? {
@@ -84,6 +86,7 @@ impl NodeModule {
             verified: Default::default(),
             preferences_lock: Default::default(),
             picked_files: Default::default(),
+            terminals,
             project_lock: Default::default(),
             runs: Default::default(),
         })

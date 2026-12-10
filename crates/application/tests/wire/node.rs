@@ -39,9 +39,11 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
             other.path().into(),
         )),
         Default::default(),
+        Default::default(),
     )
     .unwrap();
-    let operations = json!({"projectFiles":{"args":id,"result":documents},"projectStart":{"args":id,"result":started},"projectStop":{"args":id,"result":stopped},"projectStatuses":{"args":{},"result":statuses},"package":{"args":id,"result":package},"projects":{"args":{},"result":empty},"saveProject":{"args":save,"result":saved},"removeProject":{"args":remove,"result":removed}});
+    let (args, opened) = script_sample(app, root, save["project"].clone());
+    let operations = json!({"projectFiles":{"args":id,"result":documents},"runScript":{"args":args,"result":opened},"projectStart":{"args":id,"result":started},"projectStop":{"args":id,"result":stopped},"projectStatuses":{"args":{},"result":statuses},"package":{"args":id,"result":package},"projects":{"args":{},"result":empty},"saveProject":{"args":save,"result":saved},"removeProject":{"args":remove,"result":removed}});
     let mut names = module
         .operations()
         .into_iter()
@@ -58,4 +60,90 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
             .collect::<Vec<_>>()
     );
     operations
+}
+
+#[cfg(unix)]
+fn script_sample(app: &AppContext, root: &Path, mut project: Value) -> (Value, Value) {
+    use std::{
+        fs,
+        os::unix::fs::PermissionsExt,
+        time::{Duration, Instant},
+    };
+    let dir = tempfile::tempdir_in(root).unwrap();
+    let path = dir.path().canonicalize().unwrap();
+    for (exe, contents) in [
+        ("node", "#!/bin/sh\necho v22.0.0\n"),
+        (
+            "npm",
+            "#!/bin/sh\nprintf '[%s] ' \"$@\"\nprintf '\\n'\nexit 6\n",
+        ),
+    ] {
+        let exe = path.join(exe);
+        fs::write(&exe, contents).unwrap();
+        fs::set_permissions(exe, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    fs::write(
+        path.join("package.json"),
+        r#"{"scripts":{"--wire test":"fixture"}}"#,
+    )
+    .unwrap();
+    let call = |route, args: Value| -> Value {
+        serde_json::from_str(&app.request(route, &args.to_string()).unwrap()).unwrap()
+    };
+    call(
+        "application.installed",
+        json!({"mode":"refresh","targets":[{"module":"node","dirs":[path]}]}),
+    );
+    let list = call("node.ext.projects", json!({}));
+    project["path"] = json!(path);
+    project["binBin"] = json!(path.join("node"));
+    project["isService"] = json!(false);
+    let saved = call(
+        "node.ext.saveProject",
+        json!({"revision":list["revision"],"project":project}),
+    );
+    let id = &saved["items"][0]["id"];
+    let mut args = json!({"id":id,"manager":"npm","script":"--wire test","expected":"fixture","cols":80,"rows":24,"resumeOnly":true});
+    assert!(
+        app.request("node.ext.runScript", &args.to_string())
+            .unwrap_err()
+            .message
+            .contains("session_missing")
+    );
+    args["resumeOnly"] = json!(false);
+    let opened = call("node.ext.runScript", args.clone());
+    assert_eq!(opened["resumed"], false);
+    let resuming = call("node.ext.runScript", args.clone());
+    assert_eq!(resuming["id"], opened["id"]);
+    assert_eq!(resuming["resumed"], true);
+    let until = Instant::now() + Duration::from_secs(5);
+    loop {
+        let batch = call("terminal.read", json!({"id":opened["id"],"after":0}));
+        if batch["finished"] == true {
+            assert_eq!(batch["code"], 6);
+            assert!(
+                batch["data"]
+                    .as_str()
+                    .unwrap()
+                    .contains("[run] [--] [--wire test]")
+            );
+            break;
+        }
+        assert!(Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    call("terminal.close", json!({"id":opened["id"]}));
+    (args, opened)
+}
+
+#[cfg(not(unix))]
+fn script_sample(_: &AppContext, _: &Path, _: Value) -> (Value, Value) {
+    (
+        json!({"id":"platform-sample","manager":"npm","script":"wire","expected":"one","cols":80,"rows":24,"resumeOnly":false}),
+        json!(flyenv_terminal::Opened {
+            id: 1,
+            pid: Some(42),
+            resumed: false
+        }),
+    )
 }

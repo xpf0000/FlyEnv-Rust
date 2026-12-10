@@ -8,7 +8,7 @@ use serde::Deserialize;
 use std::{collections::BTreeMap, path::PathBuf};
 
 pub(crate) struct TerminalRuntime {
-    terminals: TerminalManager,
+    pub(crate) terminals: std::sync::Arc<TerminalManager>,
     packages: HomebrewCoordinator,
 }
 
@@ -72,7 +72,7 @@ fn terminal_error(message: impl ToString) -> Error {
 impl TerminalRuntime {
     pub(crate) fn new() -> Self {
         Self {
-            terminals: TerminalManager::default(),
+            terminals: std::sync::Arc::default(),
             packages: HomebrewCoordinator::default(),
         }
     }

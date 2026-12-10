@@ -106,7 +106,7 @@ impl Drop for ProjectRuns {
 }
 
 impl NodeModule {
-    fn registered_project(&self, id: &str) -> Result<NodeProject> {
+    pub(super) fn registered_project(&self, id: &str) -> Result<NodeProject> {
         let _files = lock(&self.project_lock)?;
         let list = self.project_snapshot(&self.project_file()?)?.result()?;
         list.items
@@ -284,23 +284,7 @@ impl NodeModule {
             }
         }
         if !project.bin_bin.is_empty() {
-            use flyenv_module_api::{
-                module::InstallationProvider, preferences::VersionPreferencesProvider,
-            };
-            let bin = Path::new(&project.bin_bin);
-            if !lock(&self.verified)?.contains_key(bin) {
-                self.scan(&self.get_preferences()?.dirs)?;
-            }
-            let version = lock(&self.verified)?.get(bin).map(|x| x.0.clone());
-            if version.as_deref() != Some(&project.bin_version)
-                || crate::parse_version(flyenv_platform::process::version_output(bin, "-v")?)?
-                    != project.bin_version
-            {
-                return Err(Error::new(
-                    "selection",
-                    "The bound Node runtime changed. Select its version again",
-                ));
-            }
+            let bin = self.verified_project_node(project)?;
             let dir = bin
                 .parent()
                 .ok_or_else(|| Error::new("selection", "Invalid Node binary path"))?;

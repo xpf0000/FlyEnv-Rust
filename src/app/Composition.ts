@@ -22,7 +22,7 @@ export const sessions: TerminalSessions = new TerminalSessions(() => {
 })
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([createNginxModule(sessions), createRedisModule(sessions), createNodeModule(), createMongoModule(), createSetupModule(() => modules)]),
+  buildNavigation([createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createMongoModule(), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

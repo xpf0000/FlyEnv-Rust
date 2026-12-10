@@ -6,6 +6,7 @@ use std::{path::Path, sync::Arc};
 pub(crate) fn register(
     root: &Path,
     cache: Arc<flyenv_platform::version_cache::VersionCache>,
+    terminals: Arc<flyenv_terminal::TerminalManager>,
 ) -> Result<Arc<ModuleRegistry>> {
     let shared = Arc::new(std::sync::OnceLock::<std::sync::Weak<ModuleRegistry>>::new());
     let node_registry = shared.clone();
@@ -32,6 +33,7 @@ pub(crate) fn register(
                 &directory,
                 Arc::clone(&node_cache),
                 Arc::clone(&node_environment),
+                Arc::clone(&terminals),
             )?))
         },
     )?;

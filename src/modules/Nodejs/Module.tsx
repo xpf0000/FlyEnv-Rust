@@ -1,3 +1,4 @@
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { signal } from "nsh"
 import { ProjectDocuments } from "./ProjectDocuments"
 import { confirm } from "../../components/UI/index"
@@ -15,7 +16,7 @@ import { installationTable } from "../../components/ServiceManager/Installations
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 
-export function createNodeModule(): ModuleDefinition {
+export function createNodeModule(sessions: TerminalSessions): ModuleDefinition {
   return lazyModule(
     {
       typeFlag: "node",
@@ -25,7 +26,7 @@ export function createNodeModule(): ModuleDefinition {
       asideIndex: 17,
       isService: true,
       isTray: true,
-      capabilities: ["installations", "projectServices", "config", "logs"],
+      capabilities: ["installations", "projectServices", "config", "logs", "terminal"],
     },
     (current) => {
       const node = new ModuleClient<Installation, Operations>("node")
@@ -73,6 +74,7 @@ export function createNodeModule(): ModuleDefinition {
               files={files}
               client={node}
               runs={runs}
+              sessions={sessions}
               installations={list.installations}
               scanError={list.scanError}
               scan={loadInstalled}
@@ -117,7 +119,7 @@ export function createNodeModule(): ModuleDefinition {
           void runs.refresh()
         },
         dirty: () => dirty() || files.dirty(),
-        inUse: () => projects.busy() || runs.inUse() || files.saving(),
+        inUse: () => projects.busy() || runs.inUse() || files.saving() || sessions.owns("node"),
         refreshInstalled: () => {
           if (installedLoaded || list.fetching()) void list.refreshAfterChange()
         },

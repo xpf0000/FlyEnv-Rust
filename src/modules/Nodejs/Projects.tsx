@@ -8,6 +8,7 @@ import { newProject, ProjectStore } from "./ProjectStore"
 import { ProjectFileDrawer, type ProjectFileClient } from "./ProjectFiles"
 import type { ProjectDocuments } from "./ProjectDocuments"
 import { ProjectEditor } from "./ProjectEditor"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import type { ProjectRuns } from "./ProjectRuns"
 import type { NodeProject } from "./Wire"
 import { PackageButton } from "./Package"
@@ -74,6 +75,7 @@ export function Projects(p: {
   files: ProjectDocuments
   client: ProjectFileClient
   runs: ProjectRuns
+  sessions: TerminalSessions
   scanError: () => string
   installations: () => Installation[]
   scan: () => Promise<boolean>
@@ -262,7 +264,7 @@ export function Projects(p: {
                     <IconButton id={"project-configs-" + item().id} label={t("config")} name="config"
                       onPress={() => void p.files.open(item().id, "configs")} />
                   </If>
-                  <PackageButton id={item().id} />
+                  <PackageButton id={item().id} sessions={p.sessions} />
                   <Action
                     id={"project-edit-" + item().id}
                     label={label("editAction")}
