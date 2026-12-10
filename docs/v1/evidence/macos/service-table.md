@@ -13,3 +13,5 @@
 | `nsh check`、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`python3 scripts/check-architecture.py` | 均退出 0。 |
 
 [1200×800 正常页面](service-table-wide.png) · [860×640 窄窗](service-table-narrow.png)。两张 PNG 分别为 2400×1600 与 1720×1280 像素。测试器报告锁屏时截图从 AppKit 进程内绘制。安装目录打开与扫描目录选择分别通过实际 NSH `open_path` 与 `OpenDialog::folders` 调用；目录权属由 Rust 实测，UI 取消、确认、失败和重试由选择器替身实测。当前桌面锁定，系统文件面板完成选择和 Finder 可见窗口实测仍待补充。PATH 与 alias 的系统写入、Windows 删除、完整原版备注键及专属 EXT 不在此首段。[桌面权限观测](config-system-panel.md)
+
+提交后的独立临时 Cargo target 从零编译并执行 `cargo test --workspace --locked`，退出 0，合计 87 项通过、6 项按既有环境条件跳过。`ohmyrust doctor`、`audit` 与 `deps` 退出 0；`ohmyrust gate --strict` 退出 2。其测试、fmt、deny、machete 通过，静态审计列出 `.nsh/rust` 自动生成宿主中的 42 条无 reason 的 allow，Clippy 子进程在 120 秒超时。另行运行的严格 workspace Clippy 退出 0。
