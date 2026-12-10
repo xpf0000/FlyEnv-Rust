@@ -33,3 +33,15 @@
 | 平台与历史 | `79705416`、`28373a21`、`36e08db5` 分别关联原项目入口、项目增强与公共语言项目；`860e354e`、`bc29eeeb` 关联 Linux 与 Windows 运行角色。没有从这个 Python 入口查到专用 pyenv、conda 或 uv 管理页。 |
 
 本次未执行全局包安装、系统 PATH 改写、真实模板联网初始化、pgAdmin 安装或 Windows/Linux 桌面。以上保留单项验收。
+
+## 已选解释器、项目命令与环境的补审
+
+原版 LanguageProject.startService 把项目自己的 binBin、执行类型、工作目录和环境交给 ServiceStart.customerServiceStartExec。命令分支在所选程序目录前置 PATH 后再执行登录 shell 的命令。文件分支在项目目录按文件自己的 shebang 直接执行。服务标准输出和标准错误分别对应 module-customer/<id>-out.log 和 <id>-error.log。进程回执包含当次子 PID 与身份。原 Unix 分支还尝试对执行文件 chmod 0777 和递归 chown，交付新版时必须实际验证用户文件保留原权限和所有者。Windows 终端按 PowerShell 语法向 PATH 前置解释器所在目录；该平台尚未实机验证。
+
+用 c39c72d 的原始 buildUnixCustomerServiceStartScript 和 createPythonBinShims，在 macOS 新建临时 HOME 与带空格的项目目录，选中 MacPorts 3.13.3，并将另一套 MacPorts 3.10 的私有 shim 放到传入的 PATH。三条原程序均输出真实 sys.executable、当前目录和带空格的环境变量。执行裸 python 命令实际运行 3.10.17；执行 python3 命令实际运行登录 shell 重新排在前面的 Xcode 3.9；执行带 env python3 shebang 的项目文件实际运行所选 3.13.3。三个工作目录和环境变量均正确。3.13 的 bin 有 python3 与 python3.13、缺少 python。新版有绑定的项目需要在实际工作子进程验证所选解释器，尤其要覆盖同版本不同路径、解释器消失和没有无版本别名的布局。
+
+原版项目支持无环境、表单文本或环境文件。LanguageProject/index.ts 解析 KEY=value 或 export KEY=value、去掉外围引号，空值与不匹配行被跳过，读取文件失败时该版本原实现继续执行。项目环境值、启动目录、stdout/stderr、进程组、端口、关闭回收及固定日志可以共用语言项目所有者。Python 需要自己的可执行文件验证、解释器别名和文件执行策略；用户自带可执行文件的 shebang 与非可执行 .py 的启动方式应分别验收。有绑定但已消失的解释器须向项目返回失败。显式项目环境、文件权限、全局选择和不相关语言均须保持原状。
+
+全局选择和项目环境各有入口。Tool/path.ts 的全局 Python 分支用 PythonShim.ts 创建选定二进制及同一文件的别名。实际对 3.13.3 在临时目录创建了 python、python3、python3.13，三条均解析到该 3.13.3 可执行程序。LanguageProjects/Project.ts 的 setDirEnv 维护带本项目 #FlyEnv-ID 标记的 .flyenv 行，检查 binPath 及其 bin/sbin，另外更新 flyenv-projects-dirs 和 shell 初始化。有失败回滚与不同平台路径转义；不能把全局偏好、应用内运行环境和用户 shell 初始化合并成一次保存。此次仅执行了临时目录中的 shim 和项目命令，没有修改系统 PATH、用户 shell 配置或注册目录。
+
+另在隔离 HOME 中执行原 Python.brewinfo、portinfo，实际返回 7 个 Homebrew formula 和 14 个 MacPorts port，目录中的可用版本与本机已安装版本分别记录。CreateProject 的原定义含 13 种模板，包括 uv 和 PDM；PgAdmin 的原选择函数在候选 3.14、3.13、3.10 中选择兼容版本，Windows 安装脚本渲染通过。安装脚本含 Machine PATHEXT 写入，测试仅渲染。静态下载、安装、全局 PATH、项目模板生成以及 pgAdmin 的正式调用分别待验。
