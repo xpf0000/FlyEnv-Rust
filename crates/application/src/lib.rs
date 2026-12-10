@@ -150,6 +150,21 @@ impl AppContext {
         }
     }
 
+    /// Resolve a log through the same module capability and file checks used to read it.
+    pub fn log_file_for_reveal(&self, module_id: &str, kind: &str) -> Result<PathBuf> {
+        self.admission.request(false, || {
+            let module = self.modules.get(module_id)?;
+            let logs = module
+                .logs()
+                .ok_or_else(|| Error::new("unsupported_capability", "logs"))?;
+            let chunk = logs.read_log(kind, None)?;
+            if !chunk.exists {
+                return Err(Error::new("missing", "Log file does not exist"));
+            }
+            Ok(chunk.path)
+        })
+    }
+
     pub fn shutdown(&self) -> Result<()> {
         let modules = self.modules.clone();
         let terminal = self.terminal.clone();

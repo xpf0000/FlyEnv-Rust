@@ -18,6 +18,12 @@ pub fn checked_file(path: &Path, root: &Path) -> Result<PathBuf> {
 }
 pub fn checked_private_file(path: &Path, root: &Path) -> Result<PathBuf> {
     let target = checked_file(path, root)?;
+    if target != path {
+        return Err(Error::new(
+            "ownership",
+            "Log path does not identify its assigned file",
+        ));
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -168,12 +174,50 @@ pub fn save_config(path: &Path, root: &Path, text: &str, revision: &str) -> Resu
     })
 }
 
+fn file_id(meta: &std::fs::Metadata) -> Result<String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Ok(format!("{}-{}", meta.dev(), meta.ino()))
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(format!("{:?}", meta.created()?))
+    }
+}
+
 pub fn clear_log(path: &Path, root: &Path, kind: &str) -> Result<LogChunk> {
-    File::options()
+    let file = File::options()
         .write(true)
-        .open(checked_private_file(path, root)?)?
-        .set_len(0)?;
-    read_log(path, root, kind, None)
+        .open(checked_private_file(path, root)?)?;
+    let meta = file.metadata()?;
+    let id = file_id(&meta)?;
+    let current = path.symlink_metadata()?;
+    if !current.is_file() || id != file_id(&current)? {
+        return Err(Error::new("ownership", "Log file changed before clearing"));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if meta.nlink() != 1 {
+            return Err(Error::new("ownership", "Log file has multiple links"));
+        }
+    }
+    file.set_len(0)?;
+    // A concurrent writer may already be appending. Report the committed truncation,
+    // then let the next read consume that data with the actual open file's identity.
+    Ok(LogChunk {
+        path: path.to_owned(),
+        exists: true,
+        reset: true,
+        text: String::new(),
+        cursor: Some(LogCursor {
+            kind: kind.to_owned(),
+            id,
+            offset: 0,
+            anchor: digest(&[]),
+        }),
+    })
 }
 pub fn read_log(
     path: &Path,
@@ -192,13 +236,7 @@ pub fn read_log(
     }
     let mut file = File::open(checked_private_file(path, root)?)?;
     let meta = file.metadata()?;
-    #[cfg(unix)]
-    let id = {
-        use std::os::unix::fs::MetadataExt;
-        format!("{}-{}", meta.dev(), meta.ino())
-    };
-    #[cfg(not(unix))]
-    let id = format!("{:?}", meta.created()?);
+    let id = file_id(&meta)?;
     let len = meta.len();
 
     let offset = cursor.map_or(0, |c| c.offset);
@@ -305,5 +343,17 @@ mod tests {
         let unchanged = read_log(&first, &root, "server", first_chunk.cursor.as_ref()).unwrap();
         assert!(!unchanged.reset);
         assert!(unchanged.text.is_empty());
+        let cleared = clear_log(&first, &root, "server").unwrap();
+        fs::write(&first, "after clear").unwrap();
+        let appended = read_log(&first, &root, "server", cleared.cursor.as_ref()).unwrap();
+        assert!(!appended.reset);
+        assert_eq!(appended.text, "after clear");
+        assert_eq!(fs::read_to_string(&second).unwrap(), "second");
+        #[cfg(unix)]
+        {
+            let alias = root.join("alias.log");
+            std::os::unix::fs::symlink(&second, &alias).unwrap();
+            assert!(checked_private_file(&alias, &root).is_err());
+        }
     }
 }

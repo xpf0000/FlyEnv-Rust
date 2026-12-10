@@ -147,7 +147,14 @@ fn log_cursor_tracks_rotation_truncation_utf8_and_large_files() {
     let empty = call(&b, "logs", q.clone());
     assert_eq!(empty["exists"], false);
     let path = Path::new(empty["path"].as_str().unwrap());
+    assert_eq!(
+        b.0.log_file_for_reveal("nginx", "access").unwrap_err().code,
+        "missing"
+    );
+    assert!(b.0.log_file_for_reveal("nginx", "../outside").is_err());
+    assert!(b.0.log_file_for_reveal("unknown", "access").is_err());
     let mut file = fs::File::create(path).unwrap();
+    assert_eq!(b.0.log_file_for_reveal("nginx", "access").unwrap(), path);
     file.seek(SeekFrom::Start(100 * 1024 * 1024)).unwrap();
     file.write_all("tail\n".as_bytes()).unwrap();
     let t = Instant::now();
@@ -188,6 +195,10 @@ fn log_cursor_tracks_rotation_truncation_utf8_and_large_files() {
             b.dispatch("logClear", json!({"kind":"access"}))
                 .unwrap_err()
                 .code,
+            "ownership"
+        );
+        assert_eq!(
+            b.0.log_file_for_reveal("nginx", "access").unwrap_err().code,
             "ownership"
         );
         assert_eq!(fs::read_to_string(outside).unwrap(), "untouched");

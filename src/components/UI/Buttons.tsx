@@ -3,9 +3,9 @@ import { Button, Tooltip } from "nsh/base"
 import { icon } from "./icons"
 import { button } from "./styles"
 
-export function Tip(p: { text: string }) {
+export function Tip(p: { text: string; fileTool?: boolean }) {
   return (
-    <Tooltip placement="bottom" class="rounded-md border border-border bg-popover px-2 py-1">
+    <Tooltip placement={p.fileTool ? "top" : "bottom"} delay={p.fileTool ? 600 : undefined} class="rounded-md border border-border bg-popover px-2 py-1">
       <Text class="text-xs text-popover-foreground">{p.text}</Text>
     </Tooltip>
   )
@@ -21,6 +21,7 @@ export function Glyph(p: { name: string; size?: number; active?: boolean }) {
 }
 export function IconButton(p: {
   name: string
+  fileTool?: boolean
   label: string
   onPress: () => void
   disabled?: boolean
@@ -30,10 +31,10 @@ export function IconButton(p: {
     <Button
       testID={p.id}
       accessibilityLabel={p.label}
-      tooltip={<Tip text={p.label} />}
+      tooltip={<Tip text={p.label} fileTool={p.fileTool} />}
       onPress={p.onPress}
       disabled={p.disabled}
-      class={button + " size-8"}
+      class={button + (p.fileTool ? " w-12 h-8 border border-border bg-card" : " size-8")}
     >
       <Glyph name={p.name} />
     </Button>

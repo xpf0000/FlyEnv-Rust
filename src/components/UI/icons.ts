@@ -1,3 +1,6 @@
+import FolderOpened from "../../../assets/icons/element-plus/FolderOpened.svg"
+import Refresh from "../../../assets/icons/element-plus/Refresh.svg"
+import Notebook from "../../../assets/icons/element-plus/Notebook.svg"
 import i_temporal from "../../../assets/icons/temporal.svg"
 import i_neo4j from "../../../assets/icons/neo4j.svg"
 import i_clickhouse from "../../../assets/icons/clickhouse.svg"
@@ -85,6 +88,9 @@ import i_dirpath from "../../../assets/icons/dirpath.svg"
 import i_module from "../../../assets/icons/custom.svg"
 import logo from "../../../assets/flyenv.png"
 export const images = {
+  FolderOpened,
+  Refresh,
+  Notebook,
   logo,
   temporal: i_temporal,
   neo4j: i_neo4j,

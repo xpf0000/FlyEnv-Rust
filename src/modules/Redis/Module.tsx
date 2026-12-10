@@ -87,6 +87,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
           editorId="redis-server-log"
           label={t("redis.serverLog")}
           read={(cursor) => redis.readLog("server", cursor)}
+          reveal={() => redis.revealLog("server")}
           clear={() => redis.clearLog("server")}
           fail={fail}
         />

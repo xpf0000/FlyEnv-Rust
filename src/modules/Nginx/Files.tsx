@@ -33,12 +33,14 @@ export function Configuration() {
 }
 
 export function Logs(p: { kind: "access" | "error" }) {
+  const kind = p.kind
   return (
     <LogView
       editorId={"nginx-" + p.kind + "-log"}
       label={t(p.kind === "access" ? "accessPath" : "errorPath")}
-      read={(cursor) => nginx.readLog(p.kind, cursor)}
-      clear={() => nginx.clearLog(p.kind)}
+      read={(cursor) => nginx.readLog(kind, cursor)}
+      reveal={() => nginx.revealLog(kind)}
+      clear={() => nginx.clearLog(kind)}
       fail={fail}
     />
   )

@@ -62,6 +62,18 @@ impl FlyEnv {
         subscribe(flyenv_application::legacy_transfer_route(), listener, cx)
     }
 
+    /// Select a registered module's existing log in the platform file manager.
+    pub async fn reveal_log(module_id: String, kind: String) -> Result<(), String> {
+        let path = blocking(move || {
+            context()?
+                .log_file_for_reveal(&module_id, &kind)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        reveal_path(path).await.map_err(|e| failure("reveal", e))
+    }
+
     /// Execute one application request off the UI thread and return its serialized result.
     pub async fn request(route: String, body: String) -> Result<String, String> {
         blocking(move || {
