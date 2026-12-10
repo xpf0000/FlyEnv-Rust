@@ -16,6 +16,10 @@ pub struct ModuleManifest {
 }
 
 pub trait InstallationProvider: Send + Sync {
+    /// Advances when this provider publishes or removes managed software.
+    fn installation_revision(&self) -> u64 {
+        0
+    }
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>>;
 }
 

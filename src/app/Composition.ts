@@ -13,7 +13,9 @@ import { createExitHandler } from "./Lifecycle"
 
 const osName = platform.os === "macos" ? "macOS" : platform.os === "windows" ? "Windows" : "Linux"
 export const sessions: TerminalSessions = new TerminalSessions(() => {
-  for (const module of modules.all()) module.refreshInstalled?.()
+  void request("application.invalidateInstallations").catch(fail).finally(() => {
+    for (const module of modules.all()) module.refreshInstalled?.()
+  })
 })
 export const modules: AppModules = new AppModules(
   osName,

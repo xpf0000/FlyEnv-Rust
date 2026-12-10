@@ -23,6 +23,7 @@ use std::{
 };
 
 pub struct NginxModule {
+    installed_revision: Arc<std::sync::atomic::AtomicU64>,
     scans: flyenv_platform::scan::ScanControl,
     root: PathBuf,
     instance: Arc<File>,
@@ -69,6 +70,7 @@ impl NginxModule {
             }
         }
         Ok(Self {
+            installed_revision: Arc::default(),
             scans: Default::default(),
             root,
             instance: owned.lease,

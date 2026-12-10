@@ -58,6 +58,10 @@ fn required<'a>(value: &'a Option<String>, key: &str) -> Result<&'a str> {
     value.as_deref().ok_or_else(|| Error::new("argument", key))
 }
 
+pub(crate) fn scan_dirs(body: &str) -> Result<Vec<PathBuf>> {
+    Ok(parse::<Option<Args>>(body)?.unwrap_or_default().dirs)
+}
+
 pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -> Result<String> {
     if let Some(name) = operation.strip_prefix("ext.") {
         return module
@@ -74,12 +78,6 @@ pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -
     let config = || module.config().ok_or_else(unsupported);
     let logs = || module.logs().ok_or_else(unsupported);
     match operation {
-        "scan" => encode(
-            module
-                .installations()
-                .ok_or_else(unsupported)?
-                .scan(&args.dirs)?,
-        ),
         "status" => encode(service()?.status()?),
         "start" | "restart" => {
             let action = if operation == "start" {

@@ -1,0 +1,374 @@
+//! One installed-list owner per registered module. Scans run outside the state lock.
+use crate::registry::ModuleRegistry;
+use flyenv_module_api::service::Installation;
+use flyenv_shared::{Error, Result, lock};
+use serde::{Deserialize, Serialize};
+use std::{
+    ffi::OsString,
+    path::PathBuf,
+    sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock},
+    time::{Duration, Instant},
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum QueryMode {
+    Cached,
+    Load,
+    Refresh,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ListStatus {
+    #[default]
+    Unscanned,
+    Ready,
+    Stale,
+    Failed,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListTarget {
+    pub module: String,
+    pub dirs: Vec<PathBuf>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InstalledQuery {
+    pub targets: Vec<ListTarget>,
+    pub mode: QueryMode,
+}
+
+#[derive(Clone, Default, Serialize)]
+pub struct InstalledList {
+    pub module: String,
+    pub state: ListStatus,
+    pub items: Vec<Installation>,
+    pub error: Option<Error>,
+}
+
+#[derive(PartialEq, Eq)]
+pub(crate) struct ScanInputs {
+    dirs: Vec<PathBuf>,
+    environment: Vec<Option<OsString>>,
+    revision: u64,
+}
+impl ScanInputs {
+    pub fn new(dirs: &[PathBuf], revision: u64) -> Self {
+        Self {
+            dirs: dirs.into(),
+            environment: [
+                "PATH",
+                "HOME",
+                "FLYENV_DATA_ROOT",
+                "HOMEBREW_PREFIX",
+                "HOMEBREW_CELLAR",
+                "PORTABLE_EXECUTABLE_DIR",
+                "XDG_CONFIG_HOME",
+            ]
+            .iter()
+            .map(std::env::var_os)
+            .collect(),
+            revision,
+        }
+    }
+}
+
+type Flight = OnceLock<Result<InstalledList>>;
+
+#[derive(Default)]
+struct State {
+    executing: bool,
+    inputs: Option<ScanInputs>,
+    last: InstalledList,
+    flight: Option<Arc<Flight>>,
+}
+impl State {
+    fn invalidate(&mut self) {
+        self.flight = None;
+        if self.last.state != ListStatus::Unscanned {
+            self.last.state = ListStatus::Stale;
+            self.last.error = None;
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct ListCache {
+    state: Mutex<State>,
+    changed: Condvar,
+}
+impl ListCache {
+    pub fn invalidate(&self) -> Result<()> {
+        lock(&self.state)?.invalidate();
+        self.changed.notify_all();
+        Ok(())
+    }
+
+    pub fn preferences_saved(&self, dirs: &[PathBuf]) -> Result<()> {
+        let mut state = lock(&self.state)?;
+        if state
+            .inputs
+            .as_ref()
+            .is_some_and(|scope| scope.dirs != dirs)
+        {
+            state.invalidate();
+            self.changed.notify_all();
+        }
+        Ok(())
+    }
+
+    pub fn query(
+        &self,
+        module: &str,
+        mode: QueryMode,
+        inputs: ScanInputs,
+        scan: impl FnOnce() -> Result<Vec<Installation>>,
+    ) -> Result<InstalledList> {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let flight = {
+            let mut state = lock(&self.state)?;
+            if mode == QueryMode::Cached {
+                let mut snapshot = state.last.clone();
+                snapshot.module = module.into();
+                if snapshot.state != ListStatus::Unscanned && state.inputs.as_ref() != Some(&inputs)
+                {
+                    snapshot.state = ListStatus::Stale;
+                    snapshot.error = None;
+                }
+                return Ok(snapshot);
+            }
+            if state.inputs.as_ref() != Some(&inputs) {
+                state.invalidate();
+                state.inputs = Some(inputs);
+            }
+            state.last.module = module.into();
+            if mode == QueryMode::Load && state.last.state == ListStatus::Ready {
+                return Ok(state.last.clone());
+            }
+            if state.last.state == ListStatus::Ready {
+                state.last.state = ListStatus::Stale;
+            }
+            if let Some(flight) = state.flight.clone() {
+                loop {
+                    if let Some(result) = flight.get() {
+                        return result.clone();
+                    }
+                    state = self.wait(state, deadline)?;
+                }
+            }
+            let flight = Arc::new(OnceLock::new());
+            state.flight = Some(flight.clone());
+            self.changed.notify_all();
+            flight
+        };
+        let result = self.execute(&flight, deadline, scan);
+        let mut state = lock(&self.state)?;
+        let result = if state
+            .flight
+            .as_ref()
+            .is_some_and(|f| Arc::ptr_eq(f, &flight))
+        {
+            state.flight = None;
+            match result {
+                Ok(rows) => {
+                    state.last.items = rows;
+                    state.last.error = None;
+                    state.last.state = ListStatus::Ready;
+                }
+                Err(error) => {
+                    state.last.error = Some(error);
+                    state.last.state = ListStatus::Failed;
+                }
+            }
+            Ok(state.last.clone())
+        } else {
+            Err(Error::new(
+                "superseded",
+                "Installation query was superseded",
+            ))
+        };
+        let _ = flight.set(result.clone());
+        self.changed.notify_all();
+        result
+    }
+
+    fn execute(
+        &self,
+        flight: &Arc<Flight>,
+        deadline: Instant,
+        scan: impl FnOnce() -> Result<Vec<Installation>>,
+    ) -> Result<Vec<Installation>> {
+        let mut state = lock(&self.state)?;
+        loop {
+            if !state
+                .flight
+                .as_ref()
+                .is_some_and(|f| Arc::ptr_eq(f, flight))
+            {
+                return Err(Error::new(
+                    "superseded",
+                    "Installation query was superseded",
+                ));
+            }
+            flyenv_platform::command::check_active()?;
+            if !state.executing {
+                break;
+            }
+            state = self.wait(state, deadline)?;
+        }
+        state.executing = true;
+        drop(state);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(scan))
+            .unwrap_or_else(|_| Err(Error::new("internal", "Installation provider stopped")));
+        lock(&self.state)?.executing = false;
+        self.changed.notify_all();
+        result
+    }
+
+    fn wait<'a>(
+        &self,
+        state: MutexGuard<'a, State>,
+        deadline: Instant,
+    ) -> Result<MutexGuard<'a, State>> {
+        flyenv_platform::command::check_active()?;
+        let remaining = deadline
+            .checked_duration_since(Instant::now())
+            .ok_or_else(|| Error::new("timeout", "Installation query deadline exceeded"))?;
+        self.changed
+            .wait_timeout(state, remaining.min(Duration::from_millis(25)))
+            .map(|(state, _)| state)
+            .map_err(|_| Error::new("internal", "Installation list lock poisoned"))
+    }
+}
+
+impl InstalledQuery {
+    pub fn run(&self, registry: &ModuleRegistry) -> Result<Vec<InstalledList>> {
+        if self.targets.len() > 64 {
+            return Err(Error::new("argument", "At most 64 modules per query"));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        if self
+            .targets
+            .iter()
+            .any(|target| !seen.insert(&target.module))
+        {
+            return Err(Error::new(
+                "argument",
+                "Duplicate installation query target",
+            ));
+        }
+        let query = |target: &ListTarget| {
+            flyenv_platform::command::check_active()
+                .map_err(Error::from)
+                .and_then(|()| registry.installed(&target.module, &target.dirs, self.mode))
+                .unwrap_or_else(|error| InstalledList {
+                    module: target.module.clone(),
+                    state: ListStatus::Failed,
+                    error: Some(error),
+                    items: vec![],
+                })
+        };
+        if self.targets.len() <= 1 || self.mode == QueryMode::Cached {
+            return Ok(self.targets.iter().map(query).collect());
+        }
+        // Two workers match the platform scan allowance. Preserve request order.
+        let (first, second) = self.targets.split_at(self.targets.len().div_ceil(2));
+        std::thread::scope(|scope| {
+            let cancellation = flyenv_platform::command::Cancellation::current();
+            let worker = scope.spawn(move || {
+                let work = || first.iter().map(query).collect::<Vec<_>>();
+                match cancellation {
+                    Some(token) => token.run(work),
+                    None => work(),
+                }
+            });
+            let tail = second.iter().map(query).collect::<Vec<_>>();
+            let mut rows = worker
+                .join()
+                .map_err(|_| Error::new("internal", "Installation query worker stopped"))?;
+            rows.extend(tail);
+            Ok(rows)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    #[test]
+    fn superseded_queued_provider_never_runs_and_followers_share_result() {
+        let lists = ListCache::default();
+        let (running, started) = mpsc::sync_channel(0);
+        let (release, blocked) = mpsc::sync_channel(0);
+        let inputs = |dir| ScanInputs::new(&[PathBuf::from(dir)], 0);
+        std::thread::scope(|scope| {
+            let owner = &lists;
+            let old = scope.spawn(move || {
+                owner.query("fixture", QueryMode::Load, inputs("old"), || {
+                    running.send(()).unwrap();
+                    blocked.recv().unwrap();
+                    Ok(vec![])
+                })
+            });
+            started.recv().unwrap();
+            let token = flyenv_platform::command::Cancellation::default();
+            let waiter_token = token.clone();
+            let waiter = scope.spawn(move || {
+                waiter_token.run(|| {
+                    owner.query("fixture", QueryMode::Refresh, inputs("old"), || {
+                        panic!("joined provider ran twice")
+                    })
+                })
+            });
+            let deadline = Instant::now() + Duration::from_secs(2);
+            loop {
+                if lists
+                    .state
+                    .lock()
+                    .unwrap()
+                    .flight
+                    .as_ref()
+                    .is_some_and(|f| Arc::strong_count(f) >= 3)
+                {
+                    break;
+                }
+                assert!(Instant::now() < deadline);
+                std::thread::yield_now();
+            }
+            token.cancel();
+            assert!(waiter.join().unwrap().is_err());
+            let waited = |dir| {
+                let deadline = Instant::now() + Duration::from_secs(2);
+                let mut state = lists.state.lock().unwrap();
+                while state.inputs.as_ref() != Some(&inputs(dir)) {
+                    state = lists.wait(state, deadline).unwrap();
+                }
+            };
+            let late = scope.spawn(|| {
+                lists.query("fixture", QueryMode::Load, inputs("late"), || {
+                    panic!("obsolete provider ran")
+                })
+            });
+            waited("late");
+            let latest = scope
+                .spawn(|| lists.query("fixture", QueryMode::Load, inputs("latest"), || Ok(vec![])));
+            waited("latest");
+            let joined = scope.spawn(|| {
+                lists.query("fixture", QueryMode::Load, inputs("latest"), || {
+                    panic!("duplicate provider ran")
+                })
+            });
+            release.send(()).unwrap();
+            assert_eq!(old.join().unwrap().err().unwrap().code, "superseded");
+            assert_eq!(late.join().unwrap().err().unwrap().code, "superseded");
+            assert_eq!(latest.join().unwrap().unwrap().state, ListStatus::Ready);
+            assert_eq!(joined.join().unwrap().unwrap().state, ListStatus::Ready);
+        });
+    }
+}

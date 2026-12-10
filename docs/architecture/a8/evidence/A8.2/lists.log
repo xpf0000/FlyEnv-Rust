@@ -1,0 +1,22 @@
+    Blocking waiting for file lock on build directory
+   Compiling flyenv-application v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 2.69s
+     Running unittests src/lib.rs (target/debug/build/flyenv-application/84f4d97b3937eb5b/out/flyenv_application-84f4d97b3937eb5b)
+
+running 5 tests
+test terminal::tests::package_operations_require_a_registered_formula_and_reject_caller_commands ... ok
+test settings::tests::validates_before_replacing_existing_settings ... ok
+test installed::tests::superseded_queued_provider_never_runs_and_followers_share_result ... ok
+test admission::tests::timed_out_caller_does_not_release_late_work_or_open_a_second_cleanup ... ok
+test terminal::tests::scoped_packages_resume_legacy_sessions_and_scope_each_module_independently ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/installed_lists.rs (target/debug/build/flyenv-application/cd1aca8f76d01b10/out/installed_lists-cd1aca8f76d01b10)
+
+running 1 test
+test cache_modes_bulk_failure_revision_and_legacy_route_share_one_owner ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+EXIT 0

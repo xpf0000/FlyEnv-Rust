@@ -34,7 +34,7 @@ export async function loadProfile(current = () => true) {
     if (current()) await scan()
     return false
   }
-  return scan()
+  return scan(false)
 }
 export function selectVersion(bin: string) {
   selected.set(bin)
@@ -75,7 +75,7 @@ export function fail(err: unknown) {
 
 // The module owns its binary selection, service controller and persisted profile.
 const installed = new InstalledController<Installation>({
-  scan: () => nginx.scan(profile().dirs),
+  scan: (force) => nginx.scan(profile().dirs, force),
   status: nginx.status,
   control: nginx.control,
   check: { run: nginx.check, checked: (output) => notify("checkOk", output) },

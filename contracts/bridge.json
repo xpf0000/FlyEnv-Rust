@@ -1,4 +1,9 @@
 {
+  "QueryMode": ["cached", "load", "refresh"],
+  "ListStatus": ["unscanned", "ready", "stale", "failed"],
+  "ListTarget": {"module":"string","dirs":"string[]"},
+  "InstalledList": {"module":"string","state":"ListStatus","items":"Installation[]","error":"WireError?"},
+  "InstalledQuery": {"targets":"ListTarget[]","mode":"QueryMode"},
   "Phase": ["stopped", "starting", "running", "stopping", "error"],
   "TransferState": ["idle", "downloading", "verifying", "installing", "installed", "cancelled", "error"],
   "Capability": ["installations", "check", "service", "versions", "config", "logs", "terminal"],

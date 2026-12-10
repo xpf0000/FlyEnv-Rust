@@ -1,6 +1,9 @@
 import { FlyEnv } from "flyenv-native"
 import {
   request,
+  BackendError,
+  type InstalledList,
+  type InstalledQuery,
   type ConfigFile,
   type Download,
   type Installation,
@@ -25,7 +28,12 @@ export class ModuleClient<
     return this.call<Operations[K]["result"]>("ext." + name, args)
   }
 
-  scan = (dirs: string[]) => this.call<Item[]>("scan", { dirs })
+  scan = async (dirs: string[], force = true): Promise<Item[]> => {
+    const query: InstalledQuery = { targets: [{ module: this.moduleId, dirs }], mode: force ? "refresh" : "load" }
+    const [list] = await request<InstalledList[]>("application.installed", query)
+    if (list.error) throw new BackendError(list.error.code, list.error.message)
+    return list.items as Item[]
+  }
   status = () => this.call<Service>("status")
   control = (action: "start" | "stop" | "restart", bin: string) =>
     this.call<Service>(action, { bin })

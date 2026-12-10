@@ -24,6 +24,10 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 };
 
 impl InstallationProvider for NginxModule {
+    fn installation_revision(&self) -> u64 {
+        self.installed_revision
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
         NginxModule::scan(self, directories)
     }

@@ -127,6 +127,7 @@ def main():
     if args.self_test:
         for name, changes in [("Service", {"pid":"123"}), ("Download", {"state":"publishing"}),
                               ("TerminalOpened", {"id":2**53}), ("TerminalBatch", {"extra":True}),
+                              ("InstalledQuery", {"mode":"silent"}), ("InstalledList", {"state":"success"}),
                               ("LogCursor", {"offset":-1}), ("ConfigFile", {"revision":None})]:
             broken = deepcopy(data["common"])
             broken[name][0].update(changes)

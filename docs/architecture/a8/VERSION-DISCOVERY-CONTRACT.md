@@ -15,3 +15,11 @@ Nginx 和 Redis 使用各自的 -v 输出规则。两者读取 stdout、stderr�
 ## 生命周期
 
 A8.1 使用 A7 的进程内成功探测缓存与两份扫描许可。列表查询所有者、持久化、刷新与剩余预算规则由后续阶段在此接续。
+
+## 已安装列表的所有者和查询方式
+
+每个 AppContext 的 ModuleRegistry 为每个已注册模块保存一个 ListCache。注册条目尚未构造 Rust 模块时也可读取状态。TSX InstallationsController 只将结果映射到 signals、选择与加载反馈。产品启动和按需激活使用 load，手动刷新、安装或卸载完成以及模块 Shell 完成后的刷新使用 refresh。全局 Shell 完成时先失效所有已知列表，再刷新已激活模块。旧的 <module>.scan 仍返回行数组，并通过同一 owner 做真实刷新。查询列表不会启动或停止服务。
+
+跨桥 application.installed 的输入为 mode 和 targets，每个目标显式携带 module 和 dirs，最多 64 个不同模块。返回值是顺序对应的数组，模块专属目录等附加行字段仍随原始行提供。cached 不构造模块、不调用探测，load 在未扫描、失效或失败时发起请求，refresh 始终重新发现。unscanned、ready、stale、failed 是独立状态。ready 可以含零行。failed 带独立 WireError，可保留旧成功行供诊断。UI 遇到错误保留已经显示的行。用户应依据 state 判断这些行的新鲜程度。
+
+同模块同范围共用进行中的查询。改变 dirs、发现所依赖的环境变量或模块的安装 revision 会打断旧查询的发布资格。只读请求遇到不同范围仅返回 stale 视图，不会替其他调用者改变缓存或中断其任务。新旧 provider 在同模块串行进入，排队后再核对请求身份。批量最多两条执行路径，单个模块失败独立结算，沿用请求取消信号。队列等待定期核查取消。Nginx 成功发布包后或卸载完成 rename 后推进安装 revision。更新备注/选择且 dirs 相同时保持缓存，修改扫描目录后显式刷新。外部任意文件变化由下次真实刷新重新发现。

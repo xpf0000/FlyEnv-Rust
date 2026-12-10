@@ -4,7 +4,7 @@ import type { Service } from "../../bridge"
 export type ServiceAction = "start" | "stop" | "restart" | "check"
 
 export interface DiscoveryProvider<Item> {
-  scan(): Promise<Item[]>
+  scan(force?: boolean): Promise<Item[]>
   fail(error: unknown): void
 }
 
@@ -52,12 +52,12 @@ export class InstallationsController<Item extends { bin: string }> {
     return this.currentOwner() && this.generation === generation
   }
 
-  scan = (): Promise<boolean> => {
+  scan = (force = true): Promise<boolean> => {
     if (this.scanQueue) return this.scanQueue
     const generation = this.generation
     this.fetching.set(true)
     this.scanQueue = this.discovery
-      .scan()
+      .scan(force)
       .then((items) => {
         if (!this.isCurrent(generation)) return false
         this.installations.set(items)

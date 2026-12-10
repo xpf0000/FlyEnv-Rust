@@ -1,6 +1,7 @@
 //! Resource ownership and composition for a single application data root.
 mod admission;
 mod composition;
+pub mod installed;
 pub mod registry;
 mod routes;
 mod settings;
@@ -59,6 +60,26 @@ impl AppContext {
             .ok_or_else(|| Error::new("unknown_operation", route))?;
         match (name, operation) {
             ("application", "modules") => routes::encode(self.modules.manifests()),
+            ("application", "installed") => routes::encode(
+                routes::parse::<installed::InstalledQuery>(body)?.run(&self.modules)?,
+            ),
+            ("application", "invalidateInstallations") => {
+                routes::parse::<serde::de::IgnoredAny>(body)?;
+                routes::encode(self.modules.invalidate_lists()?)
+            }
+            (module, "scan")
+                if !matches!(module, "settings" | "terminal" | "application")
+                    && !module.ends_with("Preferences") =>
+            {
+                let dirs = routes::scan_dirs(body)?;
+                let list = self
+                    .modules
+                    .installed(module, &dirs, installed::QueryMode::Refresh)?;
+                if let Some(error) = list.error {
+                    return Err(error);
+                }
+                routes::encode(list.items)
+            }
             ("settings", "get") => {
                 routes::encode(settings::get(&self.root).map_err(|e| Error::new("settings", e))?)
             }
@@ -81,7 +102,12 @@ impl AppContext {
                     .ok_or_else(|| Error::new("unsupported_capability", name))?;
                 match op {
                     "get" => routes::encode(prefs.get_preferences()?),
-                    "save" => routes::encode(prefs.save_preferences(routes::parse(body)?)?),
+                    "save" => {
+                        let value = prefs.save_preferences(routes::parse(body)?)?;
+                        self.modules
+                            .preferences_saved(module.manifest().type_flag, &value.dirs)?;
+                        routes::encode(value)
+                    }
                     _ => Err(Error::new("unknown_operation", route)),
                 }
             }

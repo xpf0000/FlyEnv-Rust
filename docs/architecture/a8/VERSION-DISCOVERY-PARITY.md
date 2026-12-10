@@ -15,12 +15,12 @@
 |D09|C util/Version.versionSort|分段数字降序|NG/RD|versionFixed|RD 按发现顺序|ADAPT 公共比较器|platform/discovery.rs 与模块扫描|70.10.1 > 70.9.1 fixture|ADAPTED|FIXTURE_VERIFIED macOS|
 |D10|C render/core/Module/Module.applyInstalledVersions、resetCurrentVersion|保留原行、已选版本及运行态；失去选择时按条件选择有效项|NG/RD|a9c8714d|已存在 controller 和配置；退化验证待跑|ADAPT|core/Module|升级刷新原版 fixture|ADAPTED|NOT_RUN 新版|
 |D11|C render/components/ServiceManager/setup、EXT/store|备注/alias 与路径关联；刷新不修改用户配置|NG/RD|4f02b8aa|NG 只读旧 wrapper，RD alias 空|ADAPT|platform/discovery.rs 与模块扫描|Redis wrapper 可见；备注 UI 在 A8.5 复测|ADAPTED|FIXTURE_VERIFIED macOS|
-|L01|C main/ServiceVersionManager.getCachedVersionsBatch|get-only 零 fork；已扫描空/未查可用 cache keys 判断|多模块|5e0463d9|TS controller 保存本页；Rust 公共 owner 缺|ADAPT 显式状态|application|待 A8.2|MISSING|NOT_RUN|
-|L02|C getVersions、getVersionsBatch|遗漏 flags 批查、命中直接返回|多模块|5e0463d9|只有 scan route|ADAPT|application|待 A8.2|MISSING|NOT_RUN|
-|L03|C module/Version.allInstalledVersions|批次内单模块失败隔离|多模块|5e0463d9|无公共批查|ADAPT 错误保留未知/旧列表|application|待 A8.2|MISSING|NOT_RUN|
-|L04|C render/core/Module/Module.fetchInstalled|同模块合并，fresh 等先前查询结束再扫描|UI|9a80af44、a9c8714d|UI scanQueue/freshQueue 可复用；其他消费者未共享|ADAPT|ModuleInstalledItem.ts、application|升级刷新原版 fixture|MISSING|NOT_RUN 新版共享 owner|
-|L05|C module/Base、render/core/Module/ModuleStaticItem|安装、卸载完成 → 静态标记与已安装列表各自重新查|NG|a9c8714d|包任务/刷新已分离，原生缓存失效待接入|ADAPT|ModuleStaticItem.ts|待 A8.2|MISSING|NOT_RUN|
-|L06|C render/App.vue、main/MCPTools|启动按显示模块扫描；MCP 选择只读或按需|所有|A7 scheduling|激活时加载，避免预扫 64 模块|ADAPT|LazyService.ts、AppModules.ts|A7 scheduling.mjs|ADAPTED|FIXTURE_VERIFIED A7|
+|L01|C main/ServiceVersionManager.getCachedVersionsBatch|get-only 零 fork；已扫描空/未查可用 cache keys 判断|多模块|5e0463d9|TS controller 保存本页；Rust 公共 owner 缺|ADAPT 显式状态|registry::Entry.lists|A8.2/lists.log、scheduling.log|ADAPTED|FIXTURE_VERIFIED macOS arm64|
+|L02|C getVersions、getVersionsBatch|遗漏 flags 批查、命中直接返回|多模块|5e0463d9|只有 scan route|ADAPT|InstalledQuery::run|A8.2/lists.log、scheduling.log|ADAPTED|FIXTURE_VERIFIED macOS arm64|
+|L03|C module/Version.allInstalledVersions|批次内单模块失败隔离|多模块|5e0463d9|无公共批查|ADAPT 错误保留未知/旧列表|InstalledQuery 独立结果|A8.2/lists.log、scheduling.log|ADAPTED|FIXTURE_VERIFIED macOS arm64|
+|L04|C render/core/Module/Module.fetchInstalled|同模块合并，fresh 等先前查询结束再扫描|UI|9a80af44、a9c8714d|UI scanQueue/freshQueue 可复用；其他消费者未共享|ADAPT|ListCache::query 和 UI controller|A8.2/lists.log、scheduling.log|ADAPTED|FIXTURE_VERIFIED macOS arm64|
+|L05|C module/Base、render/core/Module/ModuleStaticItem|安装、卸载完成 → 静态标记与已安装列表各自重新查|NG|a9c8714d|包任务/刷新已分离，原生缓存失效待接入|ADAPT|Nginx transfer revision、ModuleStaticItem|A8.2/lists.log、scheduling.log|ADAPTED|FIXTURE_VERIFIED macOS arm64|
+|L06|C render/App.vue、main/MCPTools|启动按显示模块扫描；MCP 选择只读或按需|所有|A7 scheduling|激活时加载，避免预扫 64 模块|ADAPT|lazy activation / load|A8.2/lists.log、scheduling.log|ADAPTED|FIXTURE_VERIFIED macOS arm64|
 |P01|C util/BinVersionCache.getBinVersionFingerprint|realpath、size、mtime、Windows 小写|两模块|ed81b3b0|Unix 加 inode/ctime 等，仅内存|REUSE 更强指纹|platform/scan.rs|A7 scan tests|SUPERSEDED|FIXTURE_VERIFIED Unix A7|
 |P02|C util/BinVersionCache.run|缓存命中验证结构，失败不写；跨模块专属结果可带复合字段|跨模块|b437993d、e771c376|缓存字符串，按规则和文件区分；需持久验证值和类型|ADAPT|platform/scan.rs|53800878 原版 fixture|MISSING|NOT_RUN 新版持久化|
 |P03|C main/BinVersionCachePersistence.load/save|schema/ready；重启读取原值跳过探测|两模块|8ed2dafc|进程结束后内存消失|ADAPT 数据根内原子存储|platform/scan.rs|待 A8.3 独立进程|MISSING|NOT_RUN|

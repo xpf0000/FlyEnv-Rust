@@ -62,6 +62,34 @@ fn serialize_bridge_contracts() {
         TransferState::Error,
     ];
     let mut common = BTreeMap::new();
+    use flyenv_application::installed::{InstalledQuery, ListStatus, ListTarget, QueryMode};
+    common.insert(
+        "QueryMode",
+        json!([QueryMode::Cached, QueryMode::Load, QueryMode::Refresh]),
+    );
+    common.insert(
+        "ListStatus",
+        json!([
+            ListStatus::Unscanned,
+            ListStatus::Ready,
+            ListStatus::Stale,
+            ListStatus::Failed
+        ]),
+    );
+    let query = InstalledQuery {
+        mode: QueryMode::Cached,
+        targets: ["nginx", "missing"]
+            .into_iter()
+            .map(|module| ListTarget {
+                module: module.into(),
+                dirs: vec![],
+            })
+            .collect(),
+    };
+    let results = call("application.installed", json!(query));
+    common.insert("ListTarget", json!(query.targets));
+    common.insert("InstalledQuery", json!([query]));
+    common.insert("InstalledList", results);
     common.insert("Phase", json!(phase));
     common.insert("TransferState", json!(transfer));
     common.insert("Capability", manifest["capabilities"].clone());

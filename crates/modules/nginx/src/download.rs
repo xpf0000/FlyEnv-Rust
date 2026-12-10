@@ -138,9 +138,12 @@ impl VersionProvider for NginxModule {
         let folder = self.packages();
         let install = folder.join(format!("nginx-{version}"));
         let instance = Arc::clone(&self.instance);
+        let revision = self.installed_revision.clone();
         self.transfer.start(version, &install, move |context| {
             let _instance = instance;
-            install_release(&release, context)
+            install_release(&release, context)?;
+            revision.fetch_add(1, std::sync::atomic::Ordering::Release);
+            Ok(())
         })
     }
     fn uninstall(&self, version: &str) -> Result<()> {
@@ -182,6 +185,8 @@ impl NginxModule {
             .prefix(".uninstall-")
             .tempdir_in(self.packages())?;
         fs::rename(&dir, trash.path().join("package"))?;
+        self.installed_revision
+            .fetch_add(1, std::sync::atomic::Ordering::Release);
         trash.close()?;
         Ok(())
     }
