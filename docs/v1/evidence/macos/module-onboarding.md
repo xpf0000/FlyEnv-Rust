@@ -22,4 +22,6 @@ macOS arm64，Darwin 24.0.0，2026-12-11。原版基准为 `c39c72dfa6bbfcd61c65
 | `python3 tests/ui/verify-package-sources.py --screenshots-dir /tmp/flyenv-onboard-source-images` | 0。Nginx、Redis 的 Homebrew 和 MacPorts 四个真实行命令与独立系统剪贴板一致，Redis 全新业务数据仍先进入 Version，显式选择跨进程保留。 |
 | `cargo check --locked -p flyenv-native`、`nsh check`、`python3 scripts/check-architecture.py --self-test` | 各 0。 |
 
+独立复核发现，首读文件损坏后临时进入 Settings，修复成版本 0 后点“应用”仍停留在 Settings。修订前正常 AppKit 的 `nginx-tabs` 等待 5 秒超时。修订后运行 `python3 tests/ui/verify-onboarding.py --screenshots-dir /tmp/flyenv-onboard-repair-final`，退出 0。九次独立正常窗口覆盖原有六次及三个修复分支。Apply 和 Show all 分别回到 Nginx，自定义进入 Settings→Module；三个临时根都写为版本 1。读失败时保留损坏文件，修复后完成引导前均未创建 Nginx 目录。另复跑 `nsh check`、架构 self-test 与调度测试，退出均为 0。最终宽窄图均使用顶部 15% 窗高、780px 弹窗及 16px 横向留白，原版图见[原版宽窗](original/original-onboarding-wide.png)和[原版窄窗](original/original-onboarding-narrow.png)。
+
 Win/Linux 的平台选择是注册表断言；本次窗口、持久化和服务复验运行在 macOS。多窗口写事务及旧客户端差异另由 Rust 公共路由测试覆盖。

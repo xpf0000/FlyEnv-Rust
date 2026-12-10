@@ -42,7 +42,7 @@ export function Onboarding(p: { modules: AppModules }) {
   const choices = computed(() => presetVisibility(supported(), selected()))
   const width = () => Math.max(1, Math.min(780, windowSize().width - 32))
   const narrow = () => windowSize().width < 640
-  const cardWidth = () => Math.floor(narrow() ? width() - 50 : (width() - 62) / 2)
+  const cardWidth = () => Math.floor(narrow() ? width() - 32 : (width() - 44) / 2)
   const toggle = (id: Preset) => {
     if (store.saving()) return
     selected.update((items) => (items.includes(id) ? items.filter((value) => value !== id) : [...items, id]))
@@ -61,8 +61,8 @@ export function Onboarding(p: { modules: AppModules }) {
         closeOnSwipe={false}
         animation="fade"
         backdropClass="bg-overlay"
-        class="m-auto rounded-lg border border-border bg-card p-6"
-        style={{ width: width(), height: Math.min(600, Math.floor(windowSize().height * 0.75)) }}
+        class="mx-auto mb-auto rounded-lg bg-onboarding-panel p-4"
+        style={{ marginTop: Math.floor(windowSize().height * 0.15), width: width(), height: Math.min(600, Math.floor(windowSize().height * 0.75)) }}
       >
         <View class="flex-1 min-h-0 gap-3">
           <View class="gap-2">
@@ -85,8 +85,8 @@ export function Onboarding(p: { modules: AppModules }) {
                       class={
                         "min-w-0 flex-row items-center gap-3 rounded-lg border px-4 py-3 focus-visible:outline disabled:opacity-70 " +
                         (selected().includes(preset().id)
-                          ? "border-primary bg-accent"
-                          : "border-border bg-card hover:bg-muted")
+                          ? "border-primary bg-onboarding-selected"
+                          : "border-border bg-onboarding-card hover:bg-muted")
                       }
                     >
                       <Image

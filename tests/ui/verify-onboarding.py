@@ -96,3 +96,20 @@ with tempfile.TemporaryDirectory(prefix="flyenv-existing-first-run-") as tmp:
         steps('await app.waitFor("id:nginx-tabs")\nexpect(app.count("id:onboarding")).toBe(0)')
     assert saved(home) == {"showItem": {}, "onboardingVersion": 1} and (home / "settings.json").read_text() == appearance
     print("Show all and existing installation without prior onboarding marker passed", flush=True)
+
+for action, destination in (("apply", "nginx-tabs"), ("all", "nginx-tabs"), ("customize", "visible-hosts")):
+    with tempfile.TemporaryDirectory(prefix="flyenv-repaired-onboarding-") as tmp:
+        home = Path(tmp)
+        (home / prefs).write_text("{")
+        with live_window("App.tsx", home) as steps:
+            steps('await app.waitFor("id:visibility-reload")\nexpect(app.count("id:nav-nginx")).toBe(0)')
+            assert (home / prefs).read_text() == "{"
+            (home / prefs).write_text('{"showItem":{},"onboardingVersion":0}')
+            steps('await app.press("id:visibility-reload")\n' + wait
+                  + 'expect(app.count("id:sidebar")).toBe(0)')
+            assert not (home / "nginx").exists()
+            steps(f'await app.press("id:onboarding-{action}")\nawait app.waitFor("id:{destination}")')
+        assert saved(home)["onboardingVersion"] == 1
+        if action == "customize":
+            assert not (home / "nginx").exists()
+        print("Repaired first-run read and", action, "reached", destination, flush=True)

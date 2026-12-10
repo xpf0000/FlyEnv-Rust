@@ -12,6 +12,7 @@ export class ModuleVisibility {
   readonly state = signal<"loading" | "onboarding" | "ready" | "failed">("loading")
   readonly saving = signal(false)
   private version = 0
+  private pageBeforeReadFailure?: string
   readonly error = signal("")
   readonly pending = signal<readonly string[]>([])
   private queue = Promise.resolve()
@@ -38,6 +39,12 @@ export class ModuleVisibility {
       await this.queue
       const startup = await this.storage.read()
       if (epoch !== this.epoch || !this.active) return
+      // The recovery Settings page is only a temporary destination. Restore the interrupted
+      // selection before applying the snapshot so newly hidden pages use the normal fallback.
+      if (this.pageBeforeReadFailure !== undefined) {
+        this.modules.select(this.pageBeforeReadFailure)
+        this.pageBeforeReadFailure = undefined
+      }
       this.apply(startup.visibility)
       this.version = startup.onboardingVersion
       this.error.set("")
@@ -45,6 +52,7 @@ export class ModuleVisibility {
     } catch (error) {
       if (epoch !== this.epoch || !this.active) return
       this.error.set(error instanceof Error ? error.message : String(error))
+      this.pageBeforeReadFailure ??= this.modules.activeId()
       this.modules.openSettings("module")
       this.state.set("failed")
     }
