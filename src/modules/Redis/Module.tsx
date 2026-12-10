@@ -1,7 +1,7 @@
 import { redisNavigation } from "./Navigation"
 import "./lang"
 import { lazyService } from "../../core/Module/LazyService"
-import { signal, View } from "nsh"
+import { platform, signal, View } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { type ModuleDefinition } from "../../core/AppModules"
@@ -11,16 +11,32 @@ import { fail, notify } from "../../core/Notification"
 import { Configuration } from "../../components/Conf"
 import { LogView } from "../../components/Log"
 import ModulePage, { type ModuleTab } from "../../components/ModulePage/Index"
+import VersionManager from "../../components/VersionManager/Index"
+import { PackageSources } from "../../components/VersionManager/PackageSources"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { shellTerminal } from "../../components/Terminal/Provider"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { Action, confirm, panel } from "../../components/UI/index"
 import { t } from "../../lang/index"
 
+export function redisVersionTabs(hasSources: boolean) {
+  const tab = signal("service")
+  let awaitingSelection = true
+  return {
+    tab,
+    choose(id: string) { awaitingSelection = false; tab.set(id) },
+    scanned(bin: string) {
+      if (!awaitingSelection) return
+      awaitingSelection = false
+      if (!bin && hasSources) tab.set("versions")
+    },
+  }
+}
+
 export function createRedisModule(sessions: TerminalSessions): ModuleDefinition {
   return lazyService({
     ...redisNavigation,
-    capabilities: ["installations", "check", "service", "config", "logs", "terminal"],
+    capabilities: ["installations", "packageCatalog", "check", "service", "config", "logs", "terminal"],
   }, (current) => createRuntime(sessions, current))
 }
 
@@ -40,6 +56,13 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     saved: (file) => notify("saved", file.path),
     fail,
   })
+  const catalogs = new PackageSources(platform.os, false, redis)
+  const navigation = redisVersionTabs(catalogs.options.length > 0)
+  const scan = async (force = true) => {
+    const completed = await service.scan(force)
+    if (completed && current()) navigation.scanned(service.selected())
+    return completed
+  }
   const provider = {
     name: "Redis",
     installations: service.installations,
@@ -52,7 +75,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     selected: service.selected,
     selectVersion: (bin: string) => service.selected.set(bin),
     fetching: service.fetching,
-    scan: service.scan,
+    scan,
     service: { status: service.service, busy: service.serviceBusy, run: service.serviceAction },
   }
   const terminal = {
@@ -64,13 +87,14 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     }),
     title: () => "Redis · " + t("terminal"),
   }
-  const tab = signal("service")
+  const versions = {catalogs, homepage:platform.os === "macos" ? {label:"Redis releases", url:"https://github.com/redis-windows/redis-windows/releases"} : undefined}
   const tabs: ModuleTab[] = [
     {
       id: "service",
       title: () => t("service"),
-      page: () => <ServiceManager provider={provider} />,
+      page: () => <ServiceManager provider={provider} onVersions={catalogs.options.length ? () => navigation.choose("versions") : undefined} />,
     },
+    ...(catalogs.options.length ? [{id:"versions",title:()=>t("versions"),page:()=> <VersionManager provider={versions} />}] : []),
     {
       id: "config",
       title: () => t("config"),
@@ -116,7 +140,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
   ]
   return {
     page: () => (
-      <ModulePage id="redis-tabs" tabs={tabs} selected={tab()} onChange={(id) => tab.set(id)} />
+      <ModulePage id="redis-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />
     ),
     service: {
       running: service.running,
@@ -124,11 +148,12 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
       disabledReason: () => service.serviceBusy() ? "busy" : !service.selected() ? "notSelected" : "serviceStatusUnavailable",
       toggle: service.toggleService,
     },
-    initialize: async () => (await Promise.all([service.scan(false), service.refreshStatus()])).every(Boolean),
+    initialize: async () => (await Promise.all([scan(false), service.refreshStatus()])).every(Boolean),
     monitor: () => service.running() || service.serviceBusy(),
     inUse: () => service.running() || service.serviceBusy() || sessions.owns("redis"),
     tick: () => void service.refreshStatus(),
     refreshInstalled: () => void service.refreshAfterChange(),
+    dispose: () => catalogs.dispose(),
     dirty: document.dirty,
 
   }

@@ -14,6 +14,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "nginx",
     capabilities: &[
         "installations",
+        "packageCatalog",
         "check",
         "service",
         "versions",
@@ -102,6 +103,13 @@ impl SoftwareModule for NginxModule {
             ModuleOperation::new("prefix", |_: NoArgs| Ok(self.prefix())),
             ModuleOperation::new("logPath", |args: LogPathArgs| self.log_path(&args.kind)),
         ]
+    }
+    fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
+        Some(flyenv_module_api::package_catalog::CatalogSpec {
+            package: "nginx",
+            brew_versioned: false,
+            port_description: "High-performance HTTP(S) server",
+        })
     }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST

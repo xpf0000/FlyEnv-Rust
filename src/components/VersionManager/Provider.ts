@@ -2,6 +2,7 @@ import type {
   ModuleStaticItem as StaticVersion,
   Transfer,
 } from "../../core/Module/ModuleStaticItem"
+import type { PackageSources } from "./PackageSources"
 export type { StaticVersion, Transfer }
 export type PackageCommand = "shell" | "version" | "install" | "uninstall"
 export interface StaticSource {
@@ -18,6 +19,8 @@ export interface StaticSource {
   cancel(): Promise<void>
 }
 export interface VersionManagerProvider {
+  title?: string
+  catalogs?: PackageSources
   static?: StaticSource
   brew?: { formula: string; run(action: PackageCommand): void }
   homepage?: { label: string; url: string }

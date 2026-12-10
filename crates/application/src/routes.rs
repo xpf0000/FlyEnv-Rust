@@ -91,6 +91,22 @@ pub(crate) fn invoke(module: &dyn SoftwareModule, operation: &str, body: &str) -
         "check" => encode(
             serde_json::json!({ "output": module.check_provider().ok_or_else(unsupported)?.check(args.executable()?)? }),
         ),
+        "packageManagers" => {
+            module.package_catalog().ok_or_else(unsupported)?;
+            encode(flyenv_core::package_manager::catalog::managers())
+        }
+        "packageCatalog" => {
+            let spec = module.package_catalog().ok_or_else(unsupported)?;
+            #[derive(Deserialize)]
+            struct CatalogQuery {
+                source: flyenv_module_api::package_catalog::PackageSource,
+            }
+            let query: CatalogQuery = parse(body)?;
+            encode(flyenv_core::package_manager::catalog::query(
+                &spec,
+                query.source,
+            )?)
+        }
         "catalog" => encode(versions()?.catalog()?),
         "download" => encode(versions()?.install(args.version()?)?),
         "downloadStatus" => encode(versions()?.progress()?),

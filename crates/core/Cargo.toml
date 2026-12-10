@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+serde_json = "1"
 flyenv-module-api = { path = "../module-api" }
 flyenv-shared = { path = "../shared" }
 flyenv-terminal = { path = "../terminal" }

@@ -1,0 +1,166 @@
+//! Read-only package catalogs. The registered module owns the package name and
+//! the allowed version family. Query output never supplies an executable or shell command.
+mod brew;
+mod port;
+use flyenv_module_api::package_catalog::{
+    CatalogSpec, PackageCatalog, PackageManagers, PackageSource,
+};
+use flyenv_shared::{Error, Result};
+use std::{
+    env,
+    path::{Path, PathBuf},
+    process::Command,
+    time::{Duration, Instant},
+};
+
+fn locate(source: PackageSource) -> Result<Option<PathBuf>> {
+    let (name, defaults): (&str, &[&str]) = match source {
+        PackageSource::Brew if cfg!(target_os = "macos") => (
+            "brew",
+            &[
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/local/Homebrew/bin",
+            ],
+        ),
+        PackageSource::Brew if cfg!(target_os = "linux") => {
+            ("brew", &["/home/linuxbrew/.linuxbrew/bin"])
+        }
+        PackageSource::Port if cfg!(target_os = "macos") => ("port", &["/opt/local/bin"]),
+        _ => {
+            return Err(Error::new(
+                "unsupported_platform",
+                "This package source is unavailable on this platform",
+            ));
+        }
+    };
+    let mut dirs: Vec<_> = env::split_paths(&env::var_os("PATH").unwrap_or_default()).collect();
+    if matches!(source, PackageSource::Brew) {
+        if let Some(prefix) = env::var_os("HOMEBREW_PREFIX") {
+            dirs.push(PathBuf::from(prefix).join("bin"));
+        }
+        if cfg!(target_os = "linux")
+            && let Some(home) = env::var_os("HOME")
+        {
+            dirs.push(PathBuf::from(home).join(".linuxbrew/bin"));
+        }
+    }
+    dirs.extend(defaults.iter().map(PathBuf::from));
+    let mut broken = None;
+    for dir in dirs.into_iter().filter(|p| p.is_absolute()) {
+        let path = dir.join(name);
+        if path.symlink_metadata().is_err() {
+            continue;
+        }
+        if let Ok(meta) = path.metadata()
+            && meta.is_file()
+        {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if meta.permissions().mode() & 0o111 != 0 {
+                    return Ok(Some(path));
+                }
+            }
+        }
+        broken.get_or_insert(path);
+    }
+    // An unusable installation still has a diagnostic page.
+    Ok(broken)
+}
+
+pub fn managers() -> PackageManagers {
+    PackageManagers {
+        brew: locate(PackageSource::Brew).ok().flatten().is_some(),
+        port: locate(PackageSource::Port).ok().flatten().is_some(),
+    }
+}
+
+struct Reader<'a> {
+    bin: &'a Path,
+    deadline: Instant,
+    notices: std::cell::RefCell<Vec<String>>,
+}
+
+impl Reader<'_> {
+    fn read(&self, args: &[&str]) -> Result<String> {
+        if Instant::now() >= self.deadline {
+            return Err(Error::new(
+                "managerTimeout",
+                "Package catalog query timed out",
+            ));
+        }
+        let output = flyenv_platform::command::command_output(
+            Command::new(self.bin)
+                .args(args)
+                .env("LC_ALL", "C")
+                .env("HOMEBREW_NO_AUTO_UPDATE", "1")
+                .env("HOMEBREW_NO_ANALYTICS", "1")
+                .env("HOMEBREW_NO_ENV_HINTS", "1"),
+            self.deadline.saturating_duration_since(Instant::now()),
+        )
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::Interrupted => Error::new("closing", e),
+            std::io::ErrorKind::TimedOut => Error::new("managerTimeout", e),
+            _ => Error::new("managerFailed", format!("{}: {e}", self.bin.display())),
+        })?;
+        if !output.status.success() {
+            let diagnostic = String::from_utf8_lossy(&output.stderr);
+            let detail: String = diagnostic.trim().chars().take(512).collect();
+            return Err(Error::new(
+                "managerFailed",
+                format!(
+                    "{} {} ({}): {detail}",
+                    self.bin.display(),
+                    args[0],
+                    output.status
+                ),
+            ));
+        }
+        let mut notices = self.notices.borrow_mut();
+        for line in String::from_utf8_lossy(&output.stderr)
+            .lines()
+            .filter(|s| s.starts_with("Warning:"))
+        {
+            let line: String = line.chars().take(512).collect();
+            if notices.len() < 8 && !notices.contains(&line) {
+                notices.push(line);
+            }
+        }
+        String::from_utf8(output.stdout).map_err(|e| Error::new("catalogFormat", e))
+    }
+}
+
+pub fn query(spec: &CatalogSpec, source: PackageSource) -> Result<PackageCatalog> {
+    let bin = locate(source)?
+        .ok_or_else(|| Error::new("managerMissing", "Package manager is not installed"))?;
+    let reader = Reader {
+        bin: &bin,
+        deadline: Instant::now() + Duration::from_secs(25),
+        notices: Default::default(),
+    };
+    let mut result = match source {
+        PackageSource::Brew => brew::catalog(spec, &reader),
+        PackageSource::Port => port::catalog(spec, &reader),
+    }?;
+    result.warnings.extend(reader.notices.into_inner());
+    Ok(result)
+}
+
+fn partial(error: Error, result: &mut PackageCatalog) -> Result<()> {
+    if error.code == "closing" || (error.code == "managerTimeout" && result.rows.is_empty()) {
+        return Err(error);
+    }
+    let message = error.to_string();
+    if !result.warnings.contains(&message) {
+        result.warnings.push(message);
+    }
+    Ok(())
+}
+
+fn malformed(detail: &str) -> Error {
+    Error::new("catalogFormat", detail)
+}
+
+#[cfg(test)]
+mod tests;

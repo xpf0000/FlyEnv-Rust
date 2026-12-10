@@ -23,7 +23,7 @@ export interface InstalledQuery {
 }
 export type Phase = "stopped" | "starting" | "running" | "stopping" | "error"
 export type TransferState = "idle" | "downloading" | "verifying" | "installing" | "installed" | "cancelled" | "error"
-export type Capability = "installations" | "check" | "service" | "versions" | "config" | "logs" | "terminal"
+export type Capability = "installations" | "check" | "service" | "versions" | "packageCatalog" | "config" | "logs" | "terminal"
 export interface Service {
   state: Phase
   bin: string | null
@@ -37,6 +37,21 @@ export interface Installation {
   inPath: boolean
   aliases: string[]
   installDir: string
+}
+export interface PackageManagers {
+  brew: boolean
+  port: boolean
+}
+export interface PackageRow {
+  name: string
+  version: string
+  installed: string[]
+  active: string | null
+  installationKnown: boolean
+}
+export interface PackageCatalog {
+  rows: PackageRow[]
+  warnings: string[]
 }
 export interface Version {
   version: string

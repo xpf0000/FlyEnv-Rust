@@ -113,6 +113,29 @@ fn serialize_bridge_contracts() {
             })
         ]),
     );
+    use flyenv_module_api::package_catalog::{PackageCatalog, PackageRow};
+    common.insert(
+        "PackageManagers",
+        json!([call("nginx.packageManagers", json!({}))]),
+    );
+    let package = |active| PackageRow {
+        name: "fixture".into(),
+        version: "2".into(),
+        installed: vec!["1".into()],
+        active,
+        installation_known: true,
+    };
+    common.insert(
+        "PackageRow",
+        json!([package(None), package(Some("1".into()))]),
+    );
+    common.insert(
+        "PackageCatalog",
+        json!([PackageCatalog {
+            rows: vec![package(None)],
+            warnings: vec![]
+        }]),
+    );
     common.insert(
         "Installation",
         json!([Installation {

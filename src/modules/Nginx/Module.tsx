@@ -33,7 +33,7 @@ export function createNginxModule(sessions: TerminalSessions): ModuleDefinition 
     asideIndex: 4,
     isService: true,
     isTray: true,
-    capabilities: ["installations", "check", "service", "versions", "config", "logs", "terminal"],
+    capabilities: ["installations", "packageCatalog", "check", "service", "versions", "config", "logs", "terminal"],
   }, (current) => createRuntime(sessions, current))
 }
 
@@ -63,6 +63,10 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
           return t("versions")
         },
         run: () => versions.static.refresh(),
+      },
+      {
+        name: "Homebrew",
+        run: () => versions.catalogs.load("brew", true),
       },
     ],
     busy: () => notify("busy"),
@@ -111,6 +115,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
       invalidateInstalled()
       packages.dispose()
       versions.static.dispose()
+      versions.catalogs.dispose()
     },
     dirty,
 

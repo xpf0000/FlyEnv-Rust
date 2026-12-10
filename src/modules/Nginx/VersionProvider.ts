@@ -1,3 +1,5 @@
+import { platform } from "nsh"
+import { PackageSources } from "../../components/VersionManager/PackageSources"
 import { nginx } from "./Api"
 import { StaticController } from "../../core/Module/ModuleStaticItem"
 import { t } from "../../lang/index"
@@ -20,7 +22,12 @@ export function createVersionProvider(brew?: VersionManagerProvider["brew"]) {
     fail,
   })
   return {
-    homepage: { label: "nginx.org", url: "https://nginx.org/en/download.html" },
+    title: platform.os === "windows" ? "Nginx" : undefined,
+    catalogs: new PackageSources(platform.os, true, nginx),
+    homepage:
+      platform.os === "linux"
+        ? undefined
+        : { label: "nginx.org", url: "https://nginx.org/en/download.html" },
     static: source,
     brew,
   }
