@@ -25,7 +25,7 @@ const startup = createStartupGroups((): AppModules => modules)
 export const groupPower = startup.power
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([startup.definition, createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createMongoModule(), createSetupModule(() => modules)]),
+  buildNavigation([startup.definition, createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createMongoModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

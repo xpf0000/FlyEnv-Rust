@@ -26,7 +26,14 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "mongodb",
-    capabilities: &["installations", "service", "check", "config", "logs"],
+    capabilities: &[
+        "installations",
+        "packageCatalog",
+        "service",
+        "check",
+        "config",
+        "logs",
+    ],
 };
 
 pub struct MongoModule {
@@ -149,6 +156,19 @@ impl VersionPreferencesProvider for MongoModule {
 }
 
 impl SoftwareModule for MongoModule {
+    fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
+        use flyenv_module_api::package_catalog::{CatalogSpec, OfficialBrew};
+        Some(CatalogSpec {
+            package: "mongodb",
+            brew_versioned: true,
+            row_actions: true,
+            official_brew: Some(OfficialBrew {
+                tap: "mongodb/brew",
+                families: &["mongodb-community", "mongodb-enterprise"],
+            }),
+            port_description: "high-performance, schema-free, document-oriented",
+        })
+    }
     fn service(&self) -> Option<&dyn flyenv_module_api::module::ServiceProvider> {
         Some(self)
     }

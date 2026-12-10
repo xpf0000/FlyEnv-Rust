@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+state=${0%/*}
+[ -f "$state/isolated-test" ] || exit 120
+printf 'brew %s\n' "$*" >> "$state/calls"
+formula=mongodb/brew/mongodb-community@7.0
+case "$1" in
+    shellenv) printf 'export HOMEBREW_CELLAR="%s/Cellar";\n' "$state" ;;
+    --cellar) echo "$state/Cellar" ;;
+    tap)
+        if [ "$#" -eq 1 ]; then
+            [ ! -f "$state/tapped" ] || echo mongodb/brew
+        else
+            [ "$2" = mongodb/brew ] && touch "$state/tapped"
+        fi ;;
+    search) [ -f "$state/tapped" ] && printf '%s\n' "$formula" mongodb/brew/mongodb-enterprise other/tap/mongodb-community ;;
+    info)
+        shift 3
+        rows=''
+        for name in "$@"; do
+            case "$name" in
+                "$formula") version=7.0.34 ;;
+                mongodb/brew/mongodb-enterprise) version=8.2.9 ;;
+                *) exit 88 ;;
+            esac
+            installed='[]'
+            if [ -f "$state/${name##*/}" ]; then installed='[{"version":"'$version'"}]'; fi
+            rows="$rows${rows:+,}{\"full_name\":\"$name\",\"versions\":{\"stable\":\"$version\"},\"installed\":$installed}"
+        done
+        printf '[%s]\n' "$rows" ;;
+    install|uninstall)
+        [ "$#" -eq 2 ] && [ "$2" = "$formula" ] || exit 89
+        [ ! -f "$state/deny" ] || exit 19
+        if [ "$1" = install ]; then touch "$state/${2##*/}"; else rm "$state/${2##*/}"; fi ;;
+    *) exit 90 ;;
+esac

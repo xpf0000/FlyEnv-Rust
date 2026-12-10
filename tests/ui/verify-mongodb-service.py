@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mongodb-workflow-") as tmp:
         cmd = ([str(args.node)] if args.node else []) + [str(args.mongosh),"--quiet","--norc",
                f"mongodb://127.0.0.1:{ports[i]}/proof?serverSelectionTimeoutMS=5000","--eval",text]
         assert json.loads(subprocess.check_output(cmd,env=shell_env,cwd=client,text=True,timeout=20).strip()) == [1,series[i]]
-    enter = 'await app.waitFor("id:nav-mongodb")\nawait app.press("id:nav-mongodb")\nawait app.waitFor("id:mongodb-tabs")\n'
+    enter = 'await app.waitFor("id:nav-mongodb")\nawait app.press("id:nav-mongodb")\nawait app.waitFor("id:mongodb-tabs")\nawait app.press("id:tab-service")\n'
     def control(i,start):
         a,b = ("start","stop") if start else ("stop","start")
         q=quote(str(bins[i]),safe="")

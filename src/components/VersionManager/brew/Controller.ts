@@ -8,14 +8,18 @@ export type PackageResult =
   | { outcome: "succeeded" | "failed" | "partial"; code: number; refreshErrors: string[] }
   | { outcome: "openFailed"; error: string }
 
-interface Dependencies {
+export interface PackageTasks {
   sessions: TerminalSessions
-  shell: TerminalRequest
-  request: (action: PackageAction) => TerminalRequest
   confirm: (command: string) => Promise<boolean>
-  refresh: ReadonlyArray<{ name: string; run: () => Promise<boolean> }>
   complete: (result: PackageResult) => void
   busy: () => void
+}
+
+type Refresh = ReadonlyArray<{ name: string; run: () => Promise<boolean> }>
+interface Dependencies extends PackageTasks {
+  shell: TerminalRequest
+  request: (action: PackageAction) => TerminalRequest
+  refresh: Refresh
 }
 
 interface Job {
@@ -23,12 +27,12 @@ interface Job {
 }
 
 /** One module's package operations survive leaving its page. TerminalSessions owns PTY attachment. */
-export class HomebrewController {
+export class PackageTaskController {
   readonly result = signal<PackageResult | null>(null)
   private readonly jobs = new Map<PackageAction, Job>()
-  private active = true
+  protected active = true
 
-  constructor(private readonly deps: Dependencies) {}
+  constructor(private readonly deps: PackageTasks) {}
 
   pending() {
     return this.jobs.size > 0
@@ -42,14 +46,9 @@ export class HomebrewController {
     this.jobs.clear()
   }
 
-  async run(action: PackageCommand) {
+  async runTask(action: PackageAction, source: TerminalRequest, refresh: Refresh) {
     if (!this.active) return
     const { sessions } = this.deps
-    if (action === "shell") {
-      sessions.show(this.deps.shell)
-      return
-    }
-    const source = this.deps.request(action)
     const existing = sessions.find(source)
     if (existing && !existing.completed) {
       sessions.show(existing.target, true)
@@ -79,7 +78,7 @@ export class HomebrewController {
         ...source,
         observeWhileHidden: true,
         onExit: (code) => {
-          void this.finish(action, job, code)
+          void this.finish(action, job, code, refresh)
         },
       })
       if (!target) {
@@ -97,18 +96,18 @@ export class HomebrewController {
     }
   }
 
-  private async finish(action: PackageAction, job: Job, code: number) {
+  private async finish(action: PackageAction, job: Job, code: number, refresh: Refresh) {
     if (this.jobs.get(action) !== job || job.finishing) return
     job.finishing = true
     // A failed refresh must not erase a known command exit or cause a second package operation.
     const settled = await Promise.allSettled(
-      this.deps.refresh.map((source) => Promise.resolve().then(source.run)),
+      refresh.map((source) => Promise.resolve().then(source.run)),
     )
     if (this.jobs.get(action) !== job) return
     this.jobs.delete(action)
     const refreshErrors = settled.flatMap((res, index) => {
       if (res.status === "fulfilled" && res.value) return []
-      const name = this.deps.refresh[index].name
+      const name = refresh[index].name
       return [res.status === "rejected" ? name + ": " + String(res.reason) : name]
     })
     const outcome = code !== 0 ? "failed" : refreshErrors.length ? "partial" : "succeeded"
@@ -118,5 +117,19 @@ export class HomebrewController {
   private publish(result: PackageResult) {
     this.result.set(result)
     this.deps.complete(result)
+  }
+}
+
+export class HomebrewController extends PackageTaskController {
+  constructor(private readonly brew: Dependencies) {
+    super(brew)
+  }
+
+  async run(action: PackageCommand) {
+    if (action === "shell") {
+      if (this.active) this.brew.sessions.show(this.brew.shell)
+      return
+    }
+    await this.runTask(action, this.brew.request(action), this.brew.refresh)
   }
 }

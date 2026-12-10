@@ -70,30 +70,56 @@ impl HomebrewCoordinator {
             operation.action.verb(),
             operation.formula.0
         );
+        self.admit(
+            terminals,
+            options,
+            &owner,
+            operation.action.changes_packages(),
+            operation.confirmation,
+            || command(&operation, cwd).map_err(|s| flyenv_shared::Error::new("terminal", s)),
+        )
+        .map_err(|e| e.message)
+    }
+
+    pub(super) fn admit(
+        &self,
+        terminals: &TerminalManager,
+        options: SessionOptions,
+        owner: &str,
+        changes: bool,
+        confirmation: Confirmation,
+        command: impl FnOnce() -> flyenv_shared::Result<CommandSpec>,
+    ) -> flyenv_shared::Result<Opened> {
+        let terminal_error = |s: String| flyenv_shared::Error::new("terminal", s);
         // A single admission lock covers the liveness check and receipt of the next PTY id.
         let mut active = self
             .active_mutation
             .lock()
             .unwrap_or_else(|p| p.into_inner());
-        if let Some(opened) = terminals.existing(&options, &owner)? {
+        if let Some(opened) = terminals
+            .existing(&options, owner)
+            .map_err(terminal_error)?
+        {
             return Ok(opened);
         }
         if options.mode == OpenMode::ResumeOnly {
-            return Err("terminal.session_missing".into());
+            return Err(terminal_error("terminal.session_missing".into()));
         }
-        if operation.action.changes_packages() {
+        if changes {
             if let Some(id) = *active
-                && terminals.running(id)? == Some(true)
+                && terminals.running(id).map_err(terminal_error)? == Some(true)
             {
-                return Err("terminal.brew_busy".into());
+                return Err(terminal_error("terminal.brew_busy".into()));
             }
-            if operation.confirmation != Confirmation::Confirmed {
-                return Err("terminal.confirmation_required".into());
+            if confirmation != Confirmation::Confirmed {
+                return Err(terminal_error("terminal.confirmation_required".into()));
             }
         }
-        let spec = command(&operation, cwd)?;
-        let opened = terminals.open(options, &owner, spec)?;
-        if operation.action.changes_packages() {
+        let spec = command()?;
+        let opened = terminals
+            .open(options, owner, spec)
+            .map_err(terminal_error)?;
+        if changes {
             *active = Some(opened.id);
         }
         Ok(opened)

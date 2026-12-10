@@ -55,6 +55,23 @@ export interface PackageManagers {
   brew: boolean
   port: boolean
 }
+export type PackageSource = "brew" | "port"
+export type CatalogChange = "tap" | "install" | "uninstall"
+export interface CatalogTarget {
+  source: PackageSource
+  action: CatalogChange
+  name: string
+  version: string
+}
+export interface CatalogOpen {
+  module: string
+  key: string
+  target: CatalogTarget
+  confirmed: boolean
+  resumeOnly: boolean
+  cols: number
+  rows: number
+}
 export interface PackageRow {
   name: string
   version: string

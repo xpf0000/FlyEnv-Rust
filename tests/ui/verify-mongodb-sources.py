@@ -1,0 +1,122 @@
+"""Verify MongoDB package sources in normal AppKit windows. System managers are read-only."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from urllib.parse import quote
+
+from native_window import live_window, root
+from node_window import application_environment, show_node_navigation
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--screenshots-dir", required=True, type=Path)
+parser.add_argument("--mode", choices=["controlled", "system", "both"], default="both")
+args = parser.parse_args()
+screens = args.screenshots_dir.resolve()
+screens.mkdir(exist_ok=True, parents=True)
+
+
+def click(identity):
+    return f'await app.press("id:{identity}")\n'
+
+
+def wait(identity):
+    return f'await app.waitFor("id:{identity}",{{timeout:50000}})\n'
+
+
+def shot(file):
+    return f'await app.screenshot({json.dumps(str(screens / file))})\n'
+
+
+def system(steps, env):
+    def read(name, *arguments):
+        return subprocess.run([name, *arguments], text=True, capture_output=True,
+                              env=env, timeout=45)
+
+    steps(click("tab-brew"))
+    taps = read("brew", "tap")
+    assert taps.returncode == 0 and "mongodb/brew" in taps.stdout.splitlines()
+    names = read("brew", "search", "-q", "--formula", "/(mongodb-community|mongodb-enterprise)(@[0-9.]+)?$/")
+    assert names.returncode == 0
+    names = [name for name in names.stdout.split() if name.startswith("mongodb/brew/")]
+    assert names
+    metadata = read("brew", "info", "--json", "--formula", *names)
+    if metadata.returncode:
+        assert "untrusted tap" in metadata.stderr, metadata.stderr
+        steps('await app.waitUntil(()=>app.texts().some(s=>s.includes("untrusted tap")),{timeout:50000})\n'
+              + shot("mongodb-brew-diagnostic.png"))
+    else:
+        row = json.loads(metadata.stdout)[0]
+        steps(wait("change-brew-" + quote(row["full_name"], safe="")) + shot("mongodb-brew-catalog.png"))
+    print("System brew reports", len(names), "server formula names; metadata status", metadata.returncode, flush=True)
+    lookup = read("port", "search", "--name", "--line", "--regex", "^mongodb[0-9]*$")
+    assert lookup.returncode == 0
+    name, version, _, _ = next(line.split("\t") for line in lookup.stdout.splitlines() if line.startswith("mongodb\t"))
+    steps(click("tab-port") + wait("copy-catalog-port-" + name + "-" + version) + shot("mongodb-port-catalog.png"))
+    print("System MacPorts reports", name, version, flush=True)
+
+
+def controlled(steps, private):
+    name = "mongodb/brew/mongodb-community@7.0"
+    brew = "change-brew-" + quote(name, safe="")
+    steps(click("tab-brew") + wait("catalog-add-tap") + 'app.onDialog(()=>"Cancel")\n' + click("catalog-add-tap"))
+    assert not (private / "tapped").exists()
+
+    def change(identity, completed):
+        steps('app.onDialog(()=>"Confirm")\n' + click(identity) + wait("terminal-hide") + click("terminal-hide")
+              + completed)
+
+    change("catalog-add-tap", wait(brew))
+    for identity, state in [(brew, private / "mongodb-community@7.0"), ("change-port-mongodb", private / "port-installed")]:
+        if identity != brew:
+            steps(click("tab-port") + wait(identity))
+        change(identity, f'await app.waitUntil(()=>app.accessibility("id:{identity}")?.label==="Uninstall",{{timeout:30000}})\n')
+        assert state.exists()
+        if identity == brew:
+            steps('if(app.count("id:notice-close")) await app.press("id:notice-close")\nawait app.setViewport(860,640)\n' + shot("mongodb-brew-controlled-narrow.png"))
+        change(identity, f'await app.waitUntil(()=>app.accessibility("id:{identity}")?.label==="Install",{{timeout:30000}})\n')
+        assert not state.exists()
+    calls = (private / "calls").read_text().splitlines()
+    assert calls.count("brew tap mongodb/brew") == 1
+    assert calls.count("brew install " + name) == calls.count("brew uninstall " + name) == 1
+    assert calls.count("port clean -v mongodb") == 2
+    assert "port uninstall --follow-dependents -v mongodb" in calls
+    assert not any("trust" in line for line in calls)
+
+
+for mode in (["system", "controlled"] if args.mode == "both" else [args.mode]):
+    with tempfile.TemporaryDirectory(prefix="flyenv-mongo-catalog-") as tmp:
+        base = Path(tmp).resolve()
+        home = base / "data"
+        home.mkdir()
+        show_node_navigation(home)
+        file = home / "module-visibility.json"
+        flags = json.loads(file.read_text())
+        flags["showItem"].update({"node": False, "mongodb": True})
+        file.write_text(json.dumps(flags))
+        env = application_environment(base, base / "fnm", base / "nvm")
+        private_home = base / "user"
+        private_home.mkdir()
+        env.update(HOME=str(private_home), HOMEBREW_CACHE=str(base / "brew-cache"), HOMEBREW_LOGS=str(base / "brew-logs"))
+        private = base / "managers"
+        env.update(HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1", HOMEBREW_NO_ENV_HINTS="1", LC_ALL="C")
+        if mode == "controlled":
+            private.mkdir()
+            (private / "Cellar").mkdir()
+            (private / "isolated-test").touch()
+            for name in ["brew", "port"]:
+                exe = private / name
+                shutil.copyfile(root / "tests/fixtures/mongodb-catalog" / name, exe)
+                exe.chmod(0o700)
+            env["PATH"] = str(private) + os.pathsep + env["PATH"]
+        with live_window("App.tsx", home, env=env, startup_timeout=420) as steps:
+            steps(wait("nav-mongodb") + click("nav-mongodb") + wait("version-source") +
+                  'expect(app.accessibility("id:tab-versions")?.selected).toBe(true)\n')
+            if mode == "system":
+                system(steps, env)
+            else:
+                controlled(steps, private)
+        print("Passed MongoDB normal AppKit", mode, flush=True)

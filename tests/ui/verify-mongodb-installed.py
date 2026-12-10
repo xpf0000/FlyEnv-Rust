@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mongo-ui-") as tmp:
     env["PATH"] = os.pathsep.join([str(b.parent) for b in bins]+[env["PATH"]])
     first, second = (quote(str(b),safe="") for b in bins)
     enter = ('await app.waitFor("id:nav-mongodb")\nawait app.press("id:nav-mongodb")\n'
-             'await app.waitFor("id:mongodb-tabs")\n'
+             'await app.waitFor("id:mongodb-tabs")\nawait app.press("id:tab-service")\n'
              + f'await app.waitFor("id:select-{first}",{{timeout:20000}})\nawait app.waitFor("id:select-{second}")\n')
     with live_window("App.tsx",home,env=env) as steps:
         steps(enter + f'await app.press("id:select-{first}")\n'

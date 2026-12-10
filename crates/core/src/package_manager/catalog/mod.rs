@@ -1,6 +1,7 @@
 //! Read-only package catalogs. The registered module owns the package name and
 //! the allowed version family. Query output never supplies an executable or shell command.
 mod brew;
+pub mod operation;
 mod port;
 use flyenv_module_api::package_catalog::{
     CatalogSpec, PackageCatalog, PackageManagers, PackageSource,

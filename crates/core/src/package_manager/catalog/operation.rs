@@ -1,0 +1,118 @@
+//! A package operation accepts a catalog identity. Only the registered provider can name a tap or declare formula families.
+use super::{CatalogSpec, PackageSource, Reader, brew, locate, port};
+use crate::package_manager::homebrew::{Confirmation, HomebrewCoordinator};
+use flyenv_module_api::package_catalog::{CatalogChange as Change, CatalogTarget as Target};
+use flyenv_shared::{Error, Result};
+use flyenv_terminal::{CommandSpec, Opened, Program, SessionOptions, TerminalManager};
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
+
+fn command(target: &Target, spec: &CatalogSpec) -> Result<CommandSpec> {
+    let bin = locate(target.source, false)?
+        .ok_or_else(|| Error::new("managerMissing", "Manager executable not found"))?;
+    command_at(target, spec, &bin)
+}
+
+fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<CommandSpec> {
+    let reader = Reader {
+        bin,
+        deadline: Instant::now() + Duration::from_secs(25),
+        notices: Default::default(),
+    };
+    let mut path = bin.to_owned();
+    let args = if target.action == Change::Tap {
+        let official = spec
+            .official_brew
+            .ok_or_else(|| Error::new("argument", "No official tap declared"))?;
+        if target.source != PackageSource::Brew
+            || target.name != official.tap
+            || !target.version.is_empty()
+        {
+            return Err(Error::new("argument", "Unknown catalog tap"));
+        }
+        if reader
+            .read(&["tap"])?
+            .lines()
+            .any(|s| s.trim() == official.tap)
+        {
+            return Err(Error::new("catalogChanged", "The tap is already installed"));
+        }
+        vec!["tap".into(), official.tap.into()]
+    } else {
+        let catalog = match target.source {
+            PackageSource::Brew => brew::catalog(spec, &reader),
+            PackageSource::Port => port::catalog(spec, &reader),
+        }?;
+        let row = catalog
+            .rows
+            .iter()
+            .find(|row| {
+                row.name == target.name && row.version == target.version && row.installation_known
+            })
+            .ok_or_else(|| {
+                Error::new(
+                    "catalogChanged",
+                    "The requested catalog row is no longer available",
+                )
+            })?;
+        if (target.action == Change::Install) != row.installed.is_empty() {
+            return Err(Error::new(
+                "catalogChanged",
+                "The package installation has changed",
+            ));
+        }
+        let verb = if target.action == Change::Install {
+            "install"
+        } else {
+            "uninstall"
+        };
+        match target.source {
+            PackageSource::Brew => vec![verb.into(), row.name.clone()],
+            PackageSource::Port => {
+                path = "/bin/sh".into();
+                // The system MacPorts prefix uses the interactive PTY for sudo.
+                // Custom prefixes execute their own port as the current user.
+                vec![
+                    "-c".into(),
+                    include_str!("port-change.sh").into(),
+                    "port-change".into(),
+                    bin.to_string_lossy().into_owned(),
+                    verb.into(),
+                    row.name.clone(),
+                ]
+            }
+        }
+    };
+    flyenv_platform::command::check_active()?;
+    Ok(CommandSpec {
+        program: Program::Executable { path, args },
+        ..Default::default()
+    })
+}
+
+impl HomebrewCoordinator {
+    pub fn open_catalog(
+        &self,
+        terminals: &TerminalManager,
+        options: SessionOptions,
+        spec: &CatalogSpec,
+        target: &Target,
+        confirmation: Confirmation,
+    ) -> Result<Opened> {
+        if !spec.row_actions {
+            return Err(Error::new(
+                "unsupported_capability",
+                "Catalog operations were not registered",
+            ));
+        }
+        let owner = format!(
+            "catalog:{:?}:{:?}:{}:{}",
+            target.source, target.action, target.name, target.version
+        );
+        self.admit(terminals, options, &owner, true, confirmation, || {
+            command(target, spec)
+        })
+    }
+}

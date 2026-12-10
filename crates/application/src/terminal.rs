@@ -94,6 +94,52 @@ impl TerminalRuntime {
         }
     }
 
+    pub(crate) fn catalog_open(
+        &self,
+        body: &str,
+        lookup: impl FnOnce(&str) -> Result<flyenv_module_api::package_catalog::CatalogSpec>,
+    ) -> Result<String> {
+        use flyenv_module_api::package_catalog::CatalogOpen;
+        flyenv_platform::command::check_active()?;
+        let req: CatalogOpen = parse(body)?;
+        let spec = lookup(&req.module)?;
+        if !spec.row_actions {
+            return Err(Error::new(
+                "unsupported_capability",
+                "Catalog operations were not registered",
+            ));
+        }
+        let options = SessionOptions {
+            namespace: Some(req.module),
+            key: req.key,
+            cols: req
+                .cols
+                .try_into()
+                .map_err(|_| Error::new("argument", "Invalid terminal width"))?,
+            rows: req
+                .rows
+                .try_into()
+                .map_err(|_| Error::new("argument", "Invalid terminal height"))?,
+            mode: if req.resume_only {
+                OpenMode::ResumeOnly
+            } else {
+                OpenMode::CreateOrResume
+            },
+        };
+        let confirmed = if req.confirmed {
+            Confirmation::Confirmed
+        } else {
+            Confirmation::Required
+        };
+        encode(self.packages.open_catalog(
+            &self.terminals,
+            options,
+            &spec,
+            &req.target,
+            confirmed,
+        )?)
+    }
+
     fn open(
         &self,
         req: Open,

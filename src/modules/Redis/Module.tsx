@@ -1,11 +1,12 @@
 import { serviceTargets } from "../../core/Module/StartupTargets"
+import { versionTabs } from "../../components/VersionManager/Navigation"
 import { CommanderButton, RedisCommander } from "./Commander"
 import { RedisFiles } from "./Files"
 import type { Operations } from "./Wire"
 import { redisNavigation } from "./Navigation"
 import "./lang"
 import { lazyService } from "../../core/Module/LazyService"
-import { platform, signal, View } from "nsh"
+import { platform, View } from "nsh"
 import { request, type Installation } from "../../bridge"
 import { RedisSelection, type RedisPreferences } from "./Selection"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -23,20 +24,6 @@ import { shellTerminal } from "../../components/Terminal/Provider"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { Action, confirm, panel } from "../../components/UI/index"
 import { t } from "../../lang/index"
-
-export function redisVersionTabs(hasSources: boolean) {
-  const tab = signal("service")
-  let awaitingSelection = true
-  return {
-    tab,
-    choose(id: string) { awaitingSelection = false; tab.set(id) },
-    scanned(bin: string) {
-      if (!awaitingSelection) return
-      awaitingSelection = false
-      if (!bin && hasSources) tab.set("versions")
-    },
-  }
-}
 
 export function createRedisModule(sessions: TerminalSessions, mode: "product" | "validation" = "product"): ModuleDefinition {
   return lazyService({
@@ -87,7 +74,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
     saved: file => notify("saved", file.path), fail,
   })
   const catalogs = new PackageSources(platform.os, false, redis)
-  const navigation = redisVersionTabs(catalogs.options.length > 0)
+  const navigation = versionTabs(catalogs.options.length > 0)
   const scan = async (force = true) => {
     try {
       await selection.load()

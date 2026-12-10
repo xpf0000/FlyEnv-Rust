@@ -166,6 +166,12 @@ impl AppContext {
                 settings::save(&self.root, routes::parse(body)?)
                     .map_err(|e| Error::new("settings", e))?,
             ),
+            ("terminal", "catalogOpen") => self.terminal.catalog_open(body, |id| {
+                self.modules
+                    .get(id)?
+                    .package_catalog()
+                    .ok_or_else(|| Error::new("unsupported_capability", "packageCatalog"))
+            }),
             ("terminal", op) => self.terminal.request(op, body, |id| {
                 self.modules
                     .get(composition::terminal_owner(id))

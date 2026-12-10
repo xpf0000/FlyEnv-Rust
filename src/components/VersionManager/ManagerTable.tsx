@@ -2,13 +2,15 @@ import { Clipboard, Scroll, signal, Text, View } from "nsh"
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "nsh/base"
 import { registerMessages, t } from "../../lang/index"
 import { fail, notify } from "../../core/Notification"
-import { Empty, faint, font, Tip } from "../UI/index"
+import type { VersionManagerProvider } from "./Provider"
+import { Action, Empty, faint, font, Tip } from "../UI/index"
 import { packageCommand, type Manager, type ManagerCatalog } from "./PackageSources"
 
 registerMessages("managerCatalog", {
   library: ["Library", "库"],
   available: ["Available version", "可用版本"],
   installed: ["Installed versions", "已安装版本"],
+  exited: ["Package command exited with code {code}.", "包管理器命令已退出，返回码为 {code}。"],
   unknown: ["Unknown", "未知"],
   inactive: ["Inactive", "未激活"],
   active: ["Active", "已激活"],
@@ -19,6 +21,9 @@ registerMessages("managerCatalog", {
   failed: ["Could not read the {manager} catalog.", "无法读取 {manager} 目录。"],
   retained: ["Showing the last successful result.", "显示上次读取成功的结果。"],
   partialEmpty: ["No packages could be confirmed.", "未能确认软件包信息。"],
+  tap: ["Add official tap {tap}", "添加官方 tap {tap}"],
+  tapMissing: ["The official Homebrew tap is missing.", "尚未添加官方 Homebrew tap。"],
+  confirm: ["Run this package operation?\n{command}", "执行以下软件包操作？\n{command}"],
   empty: ["No matching packages", "没有匹配的软件包"],
 })
 
@@ -32,7 +37,11 @@ async function copy(command: string) {
   }
 }
 
-export function ManagerTable(p: { manager: Manager; catalog: ManagerCatalog }) {
+export function ManagerTable(p: {
+  manager: Manager
+  catalog: ManagerCatalog
+  operations?: VersionManagerProvider["operations"]
+}) {
   const width = signal(640)
   const versionWidth = () => Math.min(150, width() * 0.25)
   const installedWidth = () => Math.min(170, width() * 0.32)
@@ -40,6 +49,7 @@ export function ManagerTable(p: { manager: Manager; catalog: ManagerCatalog }) {
   const failureKey = (code: string) =>
     (
       ({
+        tapMissing: "tapMissing",
         managerMissing: "missing",
         managerTimeout: "timeout",
         catalogFormat: "invalid",
@@ -54,6 +64,20 @@ export function ManagerTable(p: { manager: Manager; catalog: ManagerCatalog }) {
             {t("managerCatalog." + failureKey(p.catalog.error()?.code ?? ""), { manager: name() })}
           </Text>
           <Text class={"select-text " + faint}>{p.catalog.error()?.message}</Text>
+          <If
+            when={
+              p.manager === "brew" &&
+              p.catalog.error()?.code === "tapMissing" &&
+              !!p.operations?.tap
+            }
+          >
+            <Action
+              id="catalog-add-tap"
+              label={t("managerCatalog.tap", { tap: p.operations?.tap ?? "" })}
+              disabled={p.catalog.loading()}
+              onPress={() => p.operations?.prepare()}
+            />
+          </If>
           <If when={!!p.catalog.data()}>
             <Text class={faint}>{t("managerCatalog.retained")}</Text>
           </If>
@@ -77,6 +101,11 @@ export function ManagerTable(p: { manager: Manager; catalog: ManagerCatalog }) {
               <TableHead style={{ width: installedWidth() }} class="px-2">
                 <Text class={faint}>{t("managerCatalog.installed")}</Text>
               </TableHead>
+              <If when={!!p.operations}>
+                <TableHead class="w-[104px] px-2">
+                  <Text class={faint}>{t("action")}</Text>
+                </TableHead>
+              </If>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -138,6 +167,18 @@ export function ManagerTable(p: { manager: Manager; catalog: ManagerCatalog }) {
                         </Text>
                       </If>
                     </TableCell>
+                    <If when={!!p.operations}>
+                      <TableCell class="w-[104px] px-2">
+                        <Action
+                          id={"change-" + p.manager + "-" + encodeURIComponent(row().name)}
+                          label={t(row().installed.length ? "uninstall" : "install")}
+                          disabled={
+                            !row().installationKnown || !!p.catalog.error() || p.catalog.loading()
+                          }
+                          onPress={() => p.operations?.run(p.manager, row())}
+                        />
+                      </TableCell>
+                    </If>
                   </TableRow>
                 )
               }}

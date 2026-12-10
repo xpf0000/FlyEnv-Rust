@@ -1,13 +1,22 @@
 //! The declaration comes from the built-in module, never from a UI command line.
 use serde::{Deserialize, Serialize};
 
+#[derive(Clone, Copy)]
+pub struct OfficialBrew {
+    pub tap: &'static str,
+    pub families: &'static [&'static str],
+}
+
+#[derive(Clone, Copy)]
 pub struct CatalogSpec {
     pub package: &'static str,
     pub brew_versioned: bool,
+    pub row_actions: bool,
+    pub official_brew: Option<OfficialBrew>,
     pub port_description: &'static str,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum PackageSource {
     Brew,
@@ -34,4 +43,33 @@ pub struct PackageRow {
 pub struct PackageCatalog {
     pub rows: Vec<PackageRow>,
     pub warnings: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum CatalogChange {
+    Tap,
+    Install,
+    Uninstall,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CatalogTarget {
+    pub source: PackageSource,
+    pub action: CatalogChange,
+    pub name: String,
+    pub version: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CatalogOpen {
+    pub module: String,
+    pub key: String,
+    pub target: CatalogTarget,
+    pub confirmed: bool,
+    pub resume_only: bool,
+    pub rows: u32,
+    pub cols: u32,
 }

@@ -87,7 +87,7 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
         <StaticTable source={p.provider.static!} />
       </If>
       <If when={!!catalog()}>
-        <ManagerTable manager={source() as Manager} catalog={catalog()!} />
+        <ManagerTable manager={source() as Manager} catalog={catalog()!} operations={p.provider.operations} />
       </If>
       <If when={!source()}>
         <Empty label={t(options().length ? "loading" : "unavailable")} />

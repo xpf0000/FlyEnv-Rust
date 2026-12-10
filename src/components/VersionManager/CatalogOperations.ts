@@ -1,0 +1,88 @@
+import { request, type CatalogOpen, type PackageRow } from "../../bridge"
+import { nativeTerminalChannel, type TerminalOpened } from "../Terminal/Provider"
+import type { TerminalSessions } from "../Terminal/Sessions"
+import { confirm } from "../UI"
+import { PackageTaskController } from "./brew/Controller"
+import { packageCommand, type Manager, type PackageSources } from "./PackageSources"
+import { notify } from "../../core/Notification"
+import { t } from "../../lang"
+
+interface Owner {
+  module: string
+  label: string
+  tap?: string
+  installed: () => Promise<boolean>
+}
+
+export class CatalogOperations extends PackageTaskController {
+  get tap() {
+    return this.owner.tap
+  }
+
+  constructor(
+    sessions: TerminalSessions,
+    private readonly catalogs: PackageSources,
+    private readonly owner: Owner,
+  ) {
+    super({
+      sessions,
+      confirm: (command) => confirm(owner.label, t("managerCatalog.confirm", { command })),
+      busy: () => notify("busy"),
+      complete: (result) => {
+        if (result.outcome === "openFailed") return notify("operationFailed", result.error, true)
+        const detail = result.refreshErrors.length
+          ? t("packageRefreshFailed", { sources: result.refreshErrors.join(", ") })
+          : undefined
+        notify("managerCatalog.exited", detail, result.outcome !== "succeeded", { code: result.code })
+      },
+    })
+  }
+  prepare() {
+    if (this.tap && this.catalogs.brew.error()?.code === "tapMissing")
+      this.change("brew", "tap", this.tap, "", "brew tap " + this.tap)
+  }
+  run(source: Manager, row: PackageRow) {
+    const command = packageCommand(source, row)
+    if (command && !this.catalogs[source].error())
+      this.change(
+        source,
+        row.installed.length ? "uninstall" : "install",
+        row.name,
+        row.version,
+        command,
+      )
+  }
+  private change(
+    source: Manager,
+    action: "tap" | "install" | "uninstall",
+    name: string,
+    version: string,
+    command: string,
+  ) {
+    const key = [source, action, name, version].join(":")
+    void this.runTask(
+      action === "tap" ? "install" : action,
+      {
+        namespace: this.owner.module,
+        key,
+        title: () => command,
+        channel: nativeTerminalChannel,
+        open: (size) =>
+          request<TerminalOpened>("terminal.catalogOpen", {
+            module: this.owner.module,
+            key,
+            target: { source, action, name, version },
+            confirmed: !size.resumeOnly,
+            ...size,
+          } satisfies CatalogOpen),
+      },
+      [
+        {
+          name: source === "brew" ? "Homebrew" : "MacPorts",
+          run: () => this.catalogs.load(source, true),
+        },
+        ...(action === "tap" ? [] : [{ name: t("installed"), run: this.owner.installed }]),
+      ],
+    )
+  }
+}

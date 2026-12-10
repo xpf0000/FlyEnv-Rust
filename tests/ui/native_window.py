@@ -12,7 +12,7 @@ root = Path(__file__).resolve().parents[2]
 
 
 @contextmanager
-def live_window(entry, home, *, env=None):
+def live_window(entry, home, *, env=None, startup_timeout=150):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -23,7 +23,7 @@ def live_window(entry, home, *, env=None):
             cwd=root, env=session_env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
         )
         try:
-            until = time.monotonic() + 150
+            until = time.monotonic() + startup_timeout
             while time.monotonic() < until:
                 # pread leaves the shared host log's write offset alone.
                 output = os.pread(log.fileno(), os.fstat(log.fileno()).st_size, 0).decode(errors="replace")

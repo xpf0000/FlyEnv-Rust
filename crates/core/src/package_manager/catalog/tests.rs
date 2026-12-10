@@ -1,5 +1,6 @@
 #![cfg(unix)]
 use super::*;
+use flyenv_module_api::package_catalog::OfficialBrew;
 use std::{fs, os::unix::fs::PermissionsExt};
 
 fn fake(contents: &str) -> (tempfile::TempDir, PathBuf) {
@@ -19,6 +20,8 @@ fn reader(path: &Path) -> Reader<'_> {
 const SPEC: CatalogSpec = CatalogSpec {
     package: "sample",
     brew_versioned: true,
+    row_actions: false,
+    official_brew: None,
     port_description: "Example port",
 };
 
@@ -194,5 +197,46 @@ esac"#,
         data.warnings
             .iter()
             .any(|v| v.contains("Invalid MacPorts catalog row"))
+    );
+}
+
+#[test]
+fn official_tap_only_queries_registered_family_and_keeps_trust_errors() {
+    let spec = CatalogSpec {
+        package: "mongodb",
+        brew_versioned: true,
+        row_actions: true,
+        official_brew: Some(OfficialBrew {
+            tap: "mongodb/brew",
+            families: &["mongodb-community", "mongodb-enterprise"],
+        }),
+        port_description: "document-oriented",
+    };
+    let (_tmp, bin) = fake(
+        r#"
+case "$1" in
+ tap) echo mongodb/brew;;
+ search) printf 'mongodb/brew/mongodb-community@7.0\nother/tap/mongodb-community\nmongodb/brew/mongodb-enterprise\nmongodb/brew/mongosh\n';;
+ info)
+  [ "$#" = 5 ] && [ "$4" = mongodb/brew/mongodb-community@7.0 ] && [ "$5" = mongodb/brew/mongodb-enterprise ] || exit 8
+  printf '[{"full_name":"%s","versions":{"stable":"7"},"installed":[]},{"full_name":"%s","versions":{"stable":"8"},"installed":[]}]' "$4" "$5";;
+ *) exit 3;;
+esac"#,
+    );
+    let rows = brew::catalog(&spec, &reader(&bin)).unwrap().rows;
+    assert_eq!(rows.len(), 2);
+    let (_tmp, bin) = fake("case \"$1\" in tap) echo elsewhere/repo;; *) exit 10;; esac");
+    assert_eq!(
+        brew::catalog(&spec, &reader(&bin)).unwrap_err().code,
+        "tapMissing"
+    );
+    let (_tmp, bin) = fake(
+        "case \"$1\" in tap) echo mongodb/brew;; search) echo mongodb/brew/mongodb-community;; info) echo 'untrusted tap mongodb/brew' >&2; exit 9;; esac",
+    );
+    assert!(
+        brew::catalog(&spec, &reader(&bin))
+            .unwrap_err()
+            .message
+            .contains("untrusted tap mongodb/brew")
     );
 }

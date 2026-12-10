@@ -1,5 +1,5 @@
 import { RedisSelection } from "../../src/modules/Redis/Selection"
-import { redisVersionTabs } from "../../src/modules/Redis/Module"
+import { versionTabs } from "../../src/components/VersionManager/Navigation"
 import { mount, signal, Text, View } from "nsh"
 import { Window } from "nsh/desktop"
 import { Action } from "../../src/components/UI/index"
@@ -136,17 +136,17 @@ async function contracts() {
   await Promise.all([firstSave, staleSave, readAfterWrite])
   assert(writes.join() === "/failed,/b" && oldSelection.confirmed() === "/a", "disposed owner saved or applied a late selection")
   assert(newSelection.confirmed() === "/b" && disk.dirs[0] === "/fixture" && disk.notes["/a"] === "first", "new runtime did not observe the last committed choice")
-  const emptyRedis = redisVersionTabs(true)
+  const emptyRedis = versionTabs(true)
   emptyRedis.scanned("")
   assert(emptyRedis.tab() === "versions", "empty Redis selects Versions")
-  const installedRedis = redisVersionTabs(true)
+  const installedRedis = versionTabs(true)
   installedRedis.scanned("/fixture/redis")
   assert(installedRedis.tab() === "service", "installed Redis keeps Service")
-  const manualRedis = redisVersionTabs(true)
+  const manualRedis = versionTabs(true)
   manualRedis.choose("config")
   manualRedis.scanned("")
   assert(manualRedis.tab() === "config", "manual page survives late selection")
-  const windowsRedis = redisVersionTabs(false)
+  const windowsRedis = versionTabs(false)
   windowsRedis.scanned("")
   assert(windowsRedis.tab() === "service", "missing Windows provider has no Versions page")
   const recovered = new PackageSources("macos", false, {

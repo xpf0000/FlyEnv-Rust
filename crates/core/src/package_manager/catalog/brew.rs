@@ -20,17 +20,25 @@ fn allowed(name: &str, spec: &CatalogSpec) -> bool {
         return false;
     }
     let base = parts[parts.len() - 1];
-    base == spec.package
-        || (spec.brew_versioned
-            && base
-                .strip_prefix(spec.package)
-                .and_then(|s| s.strip_prefix('@'))
-                .is_some_and(|s| {
-                    !s.is_empty()
-                        && s.split('.').all(|part| {
+    let matches = |family: &str| {
+        base == family
+            || (spec.brew_versioned
+                && base
+                    .strip_prefix(family)
+                    .and_then(|s| s.strip_prefix('@'))
+                    .is_some_and(|s| {
+                        s.split('.').all(|part| {
                             !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit())
                         })
-                }))
+                    }))
+    };
+    if let Some(official) = spec.official_brew {
+        name.rsplit_once('/')
+            .is_some_and(|(tap, _)| tap == official.tap)
+            && official.families.iter().any(|family| matches(family))
+    } else {
+        matches(spec.package)
+    }
 }
 
 fn matches(requested: &str, canonical: &str, entry: &Value) -> bool {
@@ -127,19 +135,41 @@ fn info<'a>(
 
 pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<PackageCatalog> {
     let mut result = PackageCatalog::default();
-    let mut names = BTreeSet::from([spec.package.to_owned()]);
-    if spec.brew_versioned {
-        let pattern = format!("/^{}@[0-9.]+$/", spec.package);
-        match reader.read(&["search", "-q", "--formula", &pattern]) {
-            Ok(search) => {
-                for name in search.lines().map(str::trim).filter(|s| !s.is_empty()) {
-                    if !allowed(name, spec) {
-                        return Err(malformed("Unexpected Homebrew search result"));
+    let mut names = BTreeSet::new();
+    if let Some(official) = spec.official_brew {
+        if !reader
+            .read(&["tap"])?
+            .lines()
+            .any(|tap| tap.trim() == official.tap)
+        {
+            return Err(Error::new("tapMissing", official.tap));
+        }
+        let pattern = format!("/({})(@[0-9.]+)?$/", official.families.join("|"));
+        let search = reader.read(&["search", "-q", "--formula", &pattern])?;
+        names.extend(
+            search
+                .split_whitespace()
+                .filter(|name| allowed(name, spec))
+                .map(str::to_owned),
+        );
+        if names.is_empty() {
+            return Ok(result);
+        }
+    } else {
+        names.insert(spec.package.to_owned());
+        if spec.brew_versioned {
+            let pattern = format!("/^{}@[0-9.]+$/", spec.package);
+            match reader.read(&["search", "-q", "--formula", &pattern]) {
+                Ok(search) => {
+                    for name in search.lines().map(str::trim).filter(|s| !s.is_empty()) {
+                        if !allowed(name, spec) {
+                            return Err(malformed("Unexpected Homebrew search result"));
+                        }
+                        names.insert(name.to_owned());
                     }
-                    names.insert(name.to_owned());
                 }
+                Err(e) => partial(e, &mut result)?,
             }
-            Err(e) => partial(e, &mut result)?,
         }
     }
     if names.len() > 64 {
@@ -148,7 +178,8 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
     let names: Vec<_> = names.iter().map(String::as_str).collect();
     let mut supplied = BTreeSet::new();
     if let Err(e) = info(reader, &names, spec, &mut result, &mut supplied) {
-        if names.len() == 1 {
+        if names.len() == 1 || (spec.official_brew.is_some() && e.message.contains("untrusted tap"))
+        {
             return Err(e);
         }
         partial(e, &mut result)?;

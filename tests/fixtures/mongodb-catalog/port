@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+state=${0%/*}
+[ -f "$state/isolated-test" ] || exit 120
+printf 'port %s\n' "$*" >> "$state/calls"
+case "$1" in
+    search) printf 'mongodb\t6.0.7\tdatabases\thigh-performance, schema-free, document-oriented database\nmongodb4\t4.4\tdatabases\tunrelated client\n' ;;
+    installed)
+        if [ -f "$state/port-installed" ]; then printf 'The following ports are currently installed:\n  mongodb @6.0.7_0 (active)\n'
+        else echo 'None of the specified ports are installed.'; fi ;;
+    clean) [ "$*" = 'clean -v mongodb' ] && [ ! -f "$state/deny" ] ;;
+    install) [ "$*" = 'install -v mongodb' ] && touch "$state/port-installed" ;;
+    uninstall) [ "$*" = 'uninstall --follow-dependents -v mongodb' ] && rm "$state/port-installed" ;;
+    *) exit 90 ;;
+esac
