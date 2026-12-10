@@ -35,6 +35,16 @@ pub(crate) fn register(
             )?))
         },
     )?;
+    let mongo_root = root.to_owned();
+    let mongo_cache = Arc::clone(&cache);
+    let mongo_env = Arc::clone(&environment);
+    registry.register(flyenv_mongodb::MANIFEST, move || {
+        Ok(Arc::new(flyenv_mongodb::MongoModule::new(
+            &mongo_root,
+            mongo_cache.clone(),
+            mongo_env.clone(),
+        )?))
+    })?;
     let validation =
         std::env::var_os("FLYENV_ARCH_REDIS").as_deref() == Some(std::ffi::OsStr::new("1"));
     let directory = root.to_owned();

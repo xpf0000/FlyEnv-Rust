@@ -1214,6 +1214,7 @@ version = "0.1.0"
 dependencies = [
  "flyenv-core",
  "flyenv-module-api",
+ "flyenv-mongodb",
  "flyenv-nginx",
  "flyenv-node",
  "flyenv-platform",
@@ -1248,6 +1249,18 @@ dependencies = [
  "flyenv-shared",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "flyenv-mongodb"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]

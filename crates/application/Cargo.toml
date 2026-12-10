@@ -8,6 +8,7 @@ publish = false
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 flyenv-core = { path = "../core" }
 flyenv-module-api = { path = "../module-api" }
+flyenv-mongodb = { path = "../modules/mongodb" }
 flyenv-node = { path = "../modules/node" }
 flyenv-redis = { path = "../modules/redis" }
 flyenv-nginx = { path = "../modules/nginx" }

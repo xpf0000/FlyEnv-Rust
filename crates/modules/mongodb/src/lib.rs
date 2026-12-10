@@ -1,0 +1,151 @@
+//! MongoDB server installations and module-owned data, independent of the shell client.
+use flyenv_core::version_preferences;
+use flyenv_module_api::{
+    module::{InstallationProvider, ModuleManifest, SoftwareModule},
+    preferences::{VersionPreferences, VersionPreferencesProvider},
+    service::{Installation, InstallationScan},
+};
+use flyenv_platform::{
+    discovery::{discover, version_components},
+    discovery_env::DiscoveryEnvironment,
+    scan::{self, ScanControl},
+    version_cache::VersionCache,
+};
+use flyenv_shared::{
+    Error, Result, directory_batch::DirectoryBatch, lock, managed::ManagedDirectory,
+};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+};
+
+pub const MANIFEST: ModuleManifest = ModuleManifest {
+    type_flag: "mongodb",
+    capabilities: &["installations"],
+};
+
+pub struct MongoModule {
+    owner: ManagedDirectory,
+    cache: Arc<VersionCache>,
+    environment: Arc<DiscoveryEnvironment>,
+    scans: ScanControl,
+    verified: Mutex<BTreeMap<PathBuf, String>>,
+    files: Mutex<()>,
+}
+impl MongoModule {
+    pub fn new(
+        root: &Path,
+        cache: Arc<VersionCache>,
+        environment: Arc<DiscoveryEnvironment>,
+    ) -> Result<Self> {
+        let owner = ManagedDirectory::open(root, "mongodb")?;
+        owner.mark_initialized()?;
+        Ok(Self {
+            owner,
+            cache,
+            environment,
+            scans: Default::default(),
+            verified: Default::default(),
+            files: Default::default(),
+        })
+    }
+}
+
+fn server_version((ok, text): (bool, String)) -> Result<String> {
+    let result = text
+        .lines()
+        .map(str::trim)
+        .find_map(|line| line.strip_prefix("db version v"))
+        .and_then(|version| version.split('-').next())
+        .filter(|version| ok && version_components(version).is_some_and(|v| v.len() >= 2));
+    result.map(str::to_owned).ok_or_else(|| {
+        Error::new(
+            "version",
+            "Executable did not report a mongod server version",
+        )
+    })
+}
+
+impl InstallationProvider for MongoModule {
+    fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
+        scan::with_deadline(scan::deadline(), || {
+            self.environment.generation();
+            self.scan_in_batch(dirs, &Default::default())
+        })
+    }
+    fn scan_in_batch(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<Vec<Installation>> {
+        self.scan_report_in_batch(dirs, batch)?.verified()
+    }
+    fn scan_report_in_batch(
+        &self,
+        dirs: &[PathBuf],
+        batch: &DirectoryBatch,
+    ) -> Result<InstallationScan> {
+        let permit = self.scans.start()?;
+        let mut report = InstallationScan::default();
+        for candidate in discover(
+            "mongod",
+            "mongodb",
+            None,
+            dirs,
+            &permit,
+            &self.environment,
+            batch,
+        )? {
+            let version = self.cache.version(
+                &candidate.bin,
+                "mongod/--version/1",
+                || permit.check(),
+                |v| version_components(v).is_some_and(|parts| parts.len() >= 2),
+                |bin| server_version(permit.version_output(bin, "--version")?),
+            );
+            report.record(
+                Installation {
+                    bin: candidate.bin,
+                    version: String::new(),
+                    source: candidate.source.into(),
+                    in_path: candidate.in_path,
+                    install_dir: candidate.install_dir,
+                    aliases: candidate.aliases,
+                    paths: Default::default(),
+                },
+                version,
+            );
+        }
+        report
+            .items
+            .sort_by_key(|row| std::cmp::Reverse(version_components(&row.version)));
+        let mut verified = lock(&self.verified)?;
+        permit.check()?;
+        *verified = report
+            .items
+            .iter()
+            .map(|i| (i.bin.clone(), i.version.clone()))
+            .collect();
+        Ok(report)
+    }
+}
+impl VersionPreferencesProvider for MongoModule {
+    fn get_preferences(&self) -> Result<VersionPreferences> {
+        version_preferences::read(&self.owner.path)
+    }
+    fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
+        let _files = lock(&self.files)?;
+        version_preferences::save(&self.owner.path, value, |bin| {
+            Ok(lock(&self.verified)?.contains_key(bin))
+        })
+    }
+}
+
+impl SoftwareModule for MongoModule {
+    fn manifest(&self) -> ModuleManifest {
+        MANIFEST
+    }
+    fn installations(&self) -> Option<&dyn InstallationProvider> {
+        Some(self)
+    }
+    fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
+        Some(self)
+    }
+}
