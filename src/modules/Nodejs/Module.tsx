@@ -1,5 +1,6 @@
 import { signal } from "nsh"
 import { Projects } from "./Projects"
+import { ProjectRuns } from "./ProjectRuns"
 import { ProjectStore } from "./ProjectStore"
 import type { Operations } from "./Wire"
 import { request, type Installation } from "../../bridge"
@@ -81,7 +82,7 @@ export function createNodeModule(): ModuleDefinition {
       asideIndex: 17,
       isService: true,
       isTray: true,
-      capabilities: ["installations"],
+      capabilities: ["installations", "projectServices"],
     },
     (current) => {
       const { list, provider, node } = installedVersions(current)
@@ -93,6 +94,17 @@ export function createNodeModule(): ModuleDefinition {
         },
         current,
       )
+      const runs = new ProjectRuns(
+        {
+          statuses: () => node.specific("projectStatuses", {}),
+          start: (id) => node.specific("projectStart", { id }),
+          stop: (id) => node.specific("projectStop", { id }),
+        },
+        current,
+        fail,
+      )
+      const services = () => projects.snapshot()?.items.filter((item) => item.isService) ?? []
+      const hasRunning = () => services().some((item) => runs.owned(item.id))
       const tab = signal("projects"),
         dirty = signal(false)
       let installedLoaded = false
@@ -107,8 +119,9 @@ export function createNodeModule(): ModuleDefinition {
           page: () => (
             <Projects
               store={projects}
+              runs={runs}
               installations={list.installations}
-                scanError={list.scanError}
+              scanError={list.scanError}
               scan={loadInstalled}
               dirty={dirty.set}
             />
@@ -122,9 +135,36 @@ export function createNodeModule(): ModuleDefinition {
       }
       return {
         page: () => <ModulePage id="node-tabs" tabs={tabs} selected={tab()} onChange={choose} />,
-        initialize: () => (tab() === "service" ? loadInstalled() : projects.load()),
+        initialize: async () => {
+          const [loaded, status] = await Promise.all([projects.load(), runs.refresh()])
+          if (tab() === "service") await loadInstalled()
+          return loaded && status
+        },
+        service: {
+          running: hasRunning,
+          disabled: () =>
+            projects.busy() ||
+            runs.groupBusy() ||
+            !services().length ||
+            (!runs.ready() && !hasRunning()),
+          disabledReason: () =>
+            runs.groupBusy()
+              ? "busy"
+              : !runs.ready()
+                ? "serviceStatusUnavailable"
+                : !services().length
+                  ? "nodeProjects.noServices"
+                  : undefined,
+          toggle: () => {
+            void runs.toggleGroup(services())
+          },
+        },
+        monitor: runs.inUse,
+        tick: () => {
+          void runs.refresh()
+        },
         dirty,
-        inUse: () => projects.busy(),
+        inUse: () => projects.busy() || runs.inUse(),
         refreshInstalled: () => {
           if (installedLoaded || list.fetching()) void list.refreshAfterChange()
         },

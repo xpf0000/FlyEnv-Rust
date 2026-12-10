@@ -6,6 +6,7 @@ import type { Installation } from "../../bridge"
 import { t } from "../../lang/index"
 import { newProject, ProjectStore } from "./ProjectStore"
 import { ProjectEditor } from "./ProjectEditor"
+import type { ProjectRuns } from "./ProjectRuns"
 import type { NodeProject } from "./Wire"
 import { PackageButton } from "./Package"
 import "./lang"
@@ -68,6 +69,7 @@ function ProjectLinks(p: { project: NodeProject }) {
 
 export function Projects(p: {
   store: ProjectStore
+  runs: ProjectRuns
   scanError: () => string
   installations: () => Installation[]
   scan: () => Promise<boolean>
@@ -141,7 +143,10 @@ export function Projects(p: {
           name="icon_refresh"
           label={t("refresh")}
           disabled={p.store.busy() || pendingRemove()}
-          onPress={() => void p.store.load(true)}
+          onPress={() => {
+            void p.store.load(true)
+            void p.runs.refresh()
+          }}
         />
         <Action id="project-add" label={label("add")} onPress={() => edit()} disabled={disabled()} />
       </View>
@@ -149,6 +154,17 @@ export function Projects(p: {
         <Text accessibilityLiveRegion="assertive" class="select-text p-3 text-sm text-destructive">
           {notice() || p.store.error()}
         </Text>
+      </If>
+      <If when={!!p.runs.error()}>
+        <View class="flex-row items-center gap-2 px-3 py-2">
+          <Text class="flex-1 text-sm text-destructive">{p.runs.error()}</Text>
+          <Action
+            id="project-status-retry"
+            label={t("retry")}
+            onPress={() => void p.runs.refresh()}
+            disabled={p.runs.reading()}
+          />
+        </View>
       </If>
       <Scroll class="min-h-0 flex-1">
         <If
@@ -161,11 +177,12 @@ export function Projects(p: {
             </If>
           }
         >
-          <If when={width() >= 800}>
+          <If when={width() >= 940}>
             <View class="flex-row items-center gap-2 border-b border-border bg-muted px-3 py-2">
               <Text class={font + " min-w-0 flex-1"}>{label("directory")}</Text>
               <Text class={font + " w-[100px]"}>{label("version")}</Text>
               <Text class={font + " w-[148px]"}>{label("ports")}</Text>
+              <Text class={font + " w-[108px]"}>{t("service")}</Text>
               <Text class={font + " w-[248px]"}>{label("actions")}</Text>
             </View>
           </If>
@@ -174,7 +191,7 @@ export function Projects(p: {
               <View
                 testID={"project-row-" + item().id}
                 class={
-                  (width() >= 800 ? "flex-row items-center " : "") +
+                  (width() >= 940 ? "flex-row items-center " : "") +
                   "min-h-[59px] gap-2 border-b border-border px-3 py-2"
                 }
               >
@@ -186,15 +203,54 @@ export function Projects(p: {
                     <Text class="select-text text-xs text-muted-foreground">{item().comment}</Text>
                   </If>
                 </View>
-                <Text class={font + (width() >= 800 ? " w-[100px]" : "")}>
+                <Text class={font + (width() >= 940 ? " w-[100px]" : "")}>
                   {item().binVersion || "—"}
                 </Text>
-                <View style={{ width: width() >= 800 ? 148 : undefined }}>
+                <View style={{ width: width() >= 940 ? 148 : undefined }}>
                   <ProjectLinks project={item()} />
+                </View>
+                <View style={{ width: width() >= 940 ? 108 : undefined }}>
+                  <If when={item().isService}>
+                    <View class="items-start gap-1">
+                      <Action
+                        id={"project-run-" + item().id}
+                        disabled={
+                          !!p.runs.pending(item().id) ||
+                          (!p.runs.ready() && !p.runs.owned(item().id)) ||
+                          p.store.busy()
+                        }
+                        label={t(
+                          p.runs.pending(item().id) === "start"
+                            ? "starting"
+                            : p.runs.pending(item().id) === "stop"
+                              ? "stopping"
+                              : p.runs.owned(item().id)
+                                ? "stop"
+                                : "start",
+                        )}
+                        onPress={() =>
+                          void p.runs.run(item().id, p.runs.owned(item().id) ? "stop" : "start")
+                        }
+                      />
+                      <If when={!!p.runs.state(item().id)?.pid}>
+                        <Text class="text-xs text-muted-foreground">
+                          PID {p.runs.state(item().id)?.pid}
+                        </Text>
+                      </If>
+                      <If when={!!p.runs.rowError(item().id)}>
+                        <Text
+                          accessibilityLiveRegion="assertive"
+                          class="select-text text-xs text-destructive"
+                        >
+                          {p.runs.rowError(item().id)}
+                        </Text>
+                      </If>
+                    </View>
+                  </If>
                 </View>
                 <View
                   class="min-w-0 flex-row flex-wrap gap-2"
-                  style={{ width: width() >= 800 ? 248 : undefined }}
+                  style={{ width: width() >= 940 ? 248 : undefined }}
                 >
                   <PackageButton id={item().id} />
                   <Action

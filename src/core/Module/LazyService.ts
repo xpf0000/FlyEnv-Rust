@@ -42,7 +42,7 @@ export function lazyModule(metadata: Metadata, create: (current: () => boolean) 
     ...metadata,
     page: () => get().page(),
     initialize,
-    service: metadata.capabilities?.includes("service") ? {
+    service: metadata.capabilities?.some(cap => cap === "service" || cap === "projectServices") ? {
       running: () => !!runtime()?.service?.running(),
       disabled: () => loading() || (ready() && !!runtime()?.service?.disabled()),
       disabledReason: () => loading() ? "loading" : runtime()?.service?.disabledReason?.(),

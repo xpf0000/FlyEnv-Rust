@@ -1,6 +1,7 @@
 import { registerMessages } from "../../lang/index"
 
 registerMessages("nodeProjects", {
+  noServices: ["No service projects", "没有服务项目"],
   title: ["Node.js Projects", "Node.js 项目"],
   empty: ["No projects", "暂无项目"],
   noMatch: ["No matching projects", "没有匹配的项目"],
