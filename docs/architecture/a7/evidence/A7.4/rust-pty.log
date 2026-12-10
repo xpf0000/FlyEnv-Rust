@@ -1,0 +1,26 @@
+   Compiling flyenv-terminal v0.1.0 (<isolated checkout>/crates/terminal)
+    Finished `test` profile [unoptimized] target(s) in 1.12s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-terminal/fb2568eb77a39371/out/flyenv_terminal-fb2568eb77a39371)
+
+running 3 tests
+test output::tests::split_utf8_and_invalid_bytes ... ok
+test output::tests::lagging_view_gets_truncation_and_can_catch_up ... ok
+test tests::terminal_io_remains_available_while_lifecycle_changes_are_serialized ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/pty.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-terminal/841258fa47eb8f76/out/pty-841258fa47eb8f76)
+
+running 4 tests
+test providers_can_reuse_the_same_key_without_attaching_to_another_shell ... ok
+test trusted_command_runs_literal_arguments_and_preserves_the_original_owner ... ok
+test tty_resize_environment_unicode_ctrl_c_and_exit_status ... ok
+test ending_a_session_removes_its_stubborn_foreground_job ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+   Doc-tests flyenv_terminal
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

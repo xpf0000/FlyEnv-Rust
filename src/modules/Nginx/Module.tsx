@@ -15,6 +15,7 @@ import {
   serviceBusy,
   toggleService,
 } from "./Store"
+import { shellTerminal } from "../../components/Terminal/Provider"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { createVersionProvider } from "./VersionProvider"
 import { HomebrewController } from "../../components/VersionManager/brew/Controller"
@@ -40,6 +41,15 @@ export function createNginxModule(sessions: TerminalSessions): ModuleDefinition 
 function createRuntime(sessions: TerminalSessions, current: () => boolean) {
   const packages = new HomebrewController({
     sessions,
+    shell: {
+      ...shellTerminal("shell", {
+        module: "nginx",
+        onExit: () => {
+          if (current()) void refreshAfterChange()
+        },
+      }),
+      title: () => "Nginx · " + t("terminal"),
+    },
     request: (action) => nginxPackageTerminal(action, action !== "version"),
     confirm: (command) => confirm("Homebrew", t("confirmBrew", { command })),
     refresh: [
@@ -90,7 +100,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
       return (await Promise.all([refreshStatus(), loadProfile(current)])).every(Boolean)
     },
     monitor: () => running() || serviceBusy(),
-    inUse: () => running() || serviceBusy() || versions.static.active() || versions.static.busy() || packages.pending(),
+    inUse: () => running() || serviceBusy() || versions.static.active() || versions.static.busy() || packages.pending() || sessions.owns("nginx"),
     tick: () => {
       void refreshStatus()
     },

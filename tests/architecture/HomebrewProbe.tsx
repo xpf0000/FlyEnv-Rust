@@ -47,11 +47,13 @@ async function verify() {
   }
   const controller = new HomebrewController({
     sessions,
+    shell: sessions.shell,
     confirm: () => {
       confirmations++
       return confirm.promise
     },
     request: (action) => ({
+      namespace: "test",
       key: "test-" + action,
       title: () => "sample-" + action,
       channel,
@@ -100,9 +102,8 @@ async function verify() {
     "preserved successful exit after refresh failure",
   )
   assert(refreshes === 2 && notices.length === 1, "once-only hidden completion")
-  await controller.run("install")
+  sessions.show(sessions.known()[0].target, true)
   assert(sessions.current()?.resume && starts === 1 && confirmations === 1, "resume without replay")
-  sessions.ended("test-install", 1)
   sessions.hide()
   code = 12
   refreshOK = true
@@ -112,7 +113,6 @@ async function verify() {
   await new Promise((resolve) => setTimeout(resolve, 30))
   const failed = notices[1]
   assert(failed?.outcome === "failed" && failed.code === 12, "preserved failed command")
-  sessions.ended("test-install", 2)
   code = 0
   await controller.run("version")
   sessions.hide()

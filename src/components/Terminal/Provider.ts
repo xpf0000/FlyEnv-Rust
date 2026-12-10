@@ -30,6 +30,7 @@ export interface TerminalChannel {
   close(id: number): Promise<TerminalBatch>
 }
 export interface TerminalRequest {
+  namespace: string | null
   key: string
   title: () => string
   open: (options: TerminalOpen) => Promise<TerminalOpened>
@@ -37,6 +38,10 @@ export interface TerminalRequest {
   observeWhileHidden?: boolean
   onExit?: (code: number) => void
 }
+export function terminalIdentity(target: Pick<TerminalRequest, "namespace" | "key">): string {
+  return JSON.stringify([target.namespace, target.key])
+}
+
 export const nativeTerminalChannel: TerminalChannel = {
   read: (id, after) => request<TerminalBatch>("terminal.read", { id, after }),
   write: (id, data) => request("terminal.write", { id, data }),
@@ -51,6 +56,7 @@ interface ShellOptions {
 }
 export function shellTerminal(key = "flyenv-shell", options: ShellOptions = {}): TerminalRequest {
   return {
+    namespace: options.module ?? null,
     key,
     title: () => t("terminal"),
     open: (size) =>

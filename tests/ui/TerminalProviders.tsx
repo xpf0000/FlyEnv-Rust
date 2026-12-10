@@ -21,7 +21,8 @@ function Fixture() {
       error: null,
     })
     const target: TerminalRequest = {
-      key: name,
+      namespace: name,
+      key: "same",
       title: () => name + "-title",
       observeWhileHidden: true,
       open: async (size) => {

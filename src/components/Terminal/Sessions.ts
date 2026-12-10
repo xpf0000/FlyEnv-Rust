@@ -1,5 +1,11 @@
 import { signal } from "nsh"
-import { shellTerminal, type TerminalRequest } from "./Provider"
+import {
+  shellTerminal,
+  terminalIdentity,
+  type TerminalOpen,
+  type TerminalOpened,
+  type TerminalRequest,
+} from "./Provider"
 
 interface KnownSession {
   id: number
@@ -7,16 +13,20 @@ interface KnownSession {
   reading: boolean
   completed: boolean
 }
+
 export class TerminalSessions {
-  readonly current = signal<{ target: TerminalRequest; resume: boolean } | null>(null)
+  readonly current = signal<{
+    target: TerminalRequest
+    resume: boolean
+    generation: number
+  } | null>(null)
   readonly known = signal<KnownSession[]>([])
   readonly chooser = signal(false)
   readonly shell: TerminalRequest
+  // One binding per accepted lifetime, including the time before the first native receipt.
+  private readonly bindings = new Map<string, TerminalRequest>()
   private disposed = false
   private generation = 0
-  get lifecycleGeneration() {
-    return this.generation
-  }
 
   constructor(
     onShellExit: () => void,
@@ -27,10 +37,66 @@ export class TerminalSessions {
   activate() {
     this.disposed = false
   }
-  show(target: TerminalRequest, resume = false) {
+  owns(namespace: string) {
+    return [...this.bindings.values()].some((item) => item.namespace === namespace)
+  }
+  find(target: TerminalRequest) {
+    const binding = this.bindings.get(terminalIdentity(target))
+    return this.known().find((session) => session.target === binding)
+  }
+  show(source: TerminalRequest, resume = false) {
     if (this.disposed) return
+    const identity = terminalIdentity(source)
+    let target = this.bindings.get(identity)
+    if (!target) {
+      target = this.bind(source, identity)
+      this.bindings.set(identity, target)
+    }
     this.chooser.set(false)
-    this.current.set({ target, resume })
+    if (this.current()?.target !== target)
+      this.current.set({
+        target,
+        resume: resume || !!this.find(target),
+        generation: ++this.generation,
+      })
+    return target
+  }
+  private bind(source: TerminalRequest, identity: string) {
+    let flight: Promise<TerminalOpened> | undefined
+    let receipt: TerminalOpened | undefined
+    const attach = async (options: TerminalOpen) => {
+      try {
+        const opened = await source.open(options)
+        if (this.bindings.get(identity) !== target || (receipt && receipt.id !== opened.id))
+          throw new Error("terminal.session_missing")
+        if (!receipt)
+          this.known.update((sessions) => [
+            ...sessions,
+            { id: opened.id, target, reading: false, completed: false },
+          ])
+        receipt = opened
+        return opened
+      } catch (error) {
+        if (receipt && error instanceof Error && error.message === "terminal.session_missing")
+          this.ended(target, receipt.id)
+        if (!receipt && this.bindings.get(identity) === target) this.bindings.delete(identity)
+        throw error
+      } finally {
+        flight = undefined
+      }
+    }
+    // The wrapped object is also the generation token for close, exit and hidden polls.
+    const target: TerminalRequest = {
+      ...source,
+      open: (options) => {
+        if (this.bindings.get(identity) !== target)
+          return Promise.reject(new Error("terminal.session_missing"))
+        if (receipt && !options.resumeOnly) return Promise.resolve(receipt)
+        flight ??= attach(options)
+        return flight
+      },
+    }
+    return target
   }
   open() {
     if (this.known().length) this.chooser.set(true)
@@ -39,32 +105,23 @@ export class TerminalSessions {
   hide() {
     this.current.set(null)
   }
-  opened(target: TerminalRequest, id: number) {
-    if (
-      this.disposed ||
-      this.known().some((session) => session.id === id && session.target.key === target.key)
-    )
-      return
-    this.known.update((sessions) => [
-      ...sessions.filter((session) => session.target.key !== target.key),
-      { id, target, reading: false, completed: false },
-    ])
+  ended(target: TerminalRequest, id: number) {
+    const session = this.find(target)
+    if (session?.target !== target || session.id !== id) return
+    this.bindings.delete(terminalIdentity(target))
+    if (this.current()?.target === target) this.hide()
+    this.known.update((sessions) => sessions.filter((item) => item !== session))
   }
-  ended(key: string, id: number) {
-    this.known.update((sessions) =>
-      sessions.filter((session) => session.target.key !== key || session.id !== id),
-    )
-  }
-  exited(key: string, id: number, code: number) {
-    const session = this.known().find((item) => item.target.key === key && item.id === id)
-    if (!session || session.completed) return
+  exited(target: TerminalRequest, id: number, code: number) {
+    const session = this.find(target)
+    if (session?.target !== target || session.id !== id || session.completed) return
     session.completed = true
     this.known.update((sessions) => [...sessions])
-    session.target.onExit?.(code)
+    target.onExit?.(code)
   }
   needsObservation() {
     return this.known().some((session) => session.target.observeWhileHidden &&
-      !session.completed && this.current()?.target.key !== session.target.key)
+      !session.completed && this.current()?.target !== session.target)
   }
   tick() {
     for (const session of this.known()) {
@@ -72,7 +129,7 @@ export class TerminalSessions {
         !session.target.observeWhileHidden ||
         session.completed ||
         session.reading ||
-        this.current()?.target.key === session.target.key
+        this.current()?.target === session.target
       )
         continue
       session.reading = true
@@ -80,17 +137,11 @@ export class TerminalSessions {
       void session.target.channel
         .read(session.id, Number.MAX_SAFE_INTEGER)
         .then(({ code }) => {
-          if (code !== null && this.known().includes(session))
-            this.exited(session.target.key, session.id, code)
+          if (code !== null) this.exited(session.target, session.id, code)
         })
         .catch((error) => {
-          if (
-            error instanceof Error &&
-            error.message === "terminal.session_missing" &&
-            this.known().includes(session)
-          ) {
-            this.ended(session.target.key, session.id)
-          }
+          if (error instanceof Error && error.message === "terminal.session_missing")
+            this.ended(session.target, session.id)
         })
         .finally(() => {
           session.reading = false
@@ -98,9 +149,10 @@ export class TerminalSessions {
     }
   }
   dispose() {
-    this.generation++
     this.disposed = true
+    this.bindings.clear()
     this.known.set([])
+    this.chooser.set(false)
     this.hide()
   }
 }

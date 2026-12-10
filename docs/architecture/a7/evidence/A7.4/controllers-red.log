@@ -1,0 +1,11 @@
+AssertionError [ERR_ASSERTION]: concurrent open of one identity
+
+2 !== 1
+
+    at verify (<isolated checkout>/docs/architecture/a7/evidence/A7.4/controllers.cjs:43:10) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 2,
+  expected: 1,
+  operator: 'strictEqual'
+}

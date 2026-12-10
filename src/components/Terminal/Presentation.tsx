@@ -1,6 +1,7 @@
 import { View } from "nsh"
 import { Dialog } from "nsh/base"
 import { t } from "../../lang/index"
+import { terminalIdentity } from "./Provider"
 import TerminalPanel from "./index"
 import { Action, Header, IconButton } from "../UI/index"
 import type { TerminalSessions } from "./Sessions"
@@ -8,23 +9,19 @@ import type { TerminalSessions } from "./Sessions"
 export function SessionView(p: { sessions: TerminalSessions }) {
   const active = () => (p.sessions.current() ? [p.sessions.current()!] : [])
   return (
-    <Each of={active()} key={(session) => session.target.key}>
+    <Each of={active()} key={(session) => session.generation}>
       {(item) => {
         const target = item().target
         const active = item()
-        const epoch = p.sessions.lifecycleGeneration
         return (
           <TerminalPanel
             target={target}
             resumeOnly={active.resume}
-            onOpened={(id) => {
-              if (epoch === p.sessions.lifecycleGeneration) p.sessions.opened(target, id)
-            }}
             onEnd={(id) => {
-              if (epoch === p.sessions.lifecycleGeneration) p.sessions.ended(target.key, id)
+              p.sessions.ended(target, id)
             }}
             onExit={(id, code) => {
-              if (epoch === p.sessions.lifecycleGeneration) p.sessions.exited(target.key, id, code)
+              p.sessions.exited(target, id, code)
             }}
             onClose={() => {
               if (p.sessions.current() === active) p.sessions.hide()
@@ -56,7 +53,7 @@ export function SessionChooser(p: { sessions: TerminalSessions }) {
             />
           }
         />
-        <Each of={p.sessions.known()} key={(item) => item.target.key}>
+        <Each of={p.sessions.known()} key={(item) => terminalIdentity(item.target)}>
           {(item) => (
             <Action
               label={item().target.title()}
@@ -64,7 +61,7 @@ export function SessionChooser(p: { sessions: TerminalSessions }) {
             />
           )}
         </Each>
-        <If when={!p.sessions.known().some((item) => item.target.key === p.sessions.shell.key)}>
+        <If when={!p.sessions.find(p.sessions.shell)}>
           <Action label={t("newTerminal")} onPress={() => p.sessions.show(p.sessions.shell)} />
         </If>
       </View>

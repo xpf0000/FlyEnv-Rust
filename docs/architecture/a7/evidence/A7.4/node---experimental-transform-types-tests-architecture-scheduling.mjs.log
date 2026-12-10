@@ -1,0 +1,5 @@
+(node:83425) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"registered":64,"initialConstructed":1,"initialScans":1,"initialStatus":1,"idleClocks":0}
+{"visible":"2","hiddenServiceRequestsPerTick":1,"clocksAfterExit":0}
+PASS concurrent activation, retry, stale disposal, coalesced refresh, hidden exit and idle teardown

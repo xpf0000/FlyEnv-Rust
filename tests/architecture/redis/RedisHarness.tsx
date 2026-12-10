@@ -1,6 +1,7 @@
-import { mount, platform } from "nsh"
+import { mount, platform, signal, Text, View } from "nsh"
 import { Window, Application } from "nsh/desktop"
 import { AppModules, buildNavigation } from "../../../src/core/AppModules"
+import type { TerminalRequest } from "../../../src/components/Terminal/Provider"
 import { TerminalSessions } from "../../../src/components/Terminal/Sessions"
 import AppShell from "../../../src/app/AppShell"
 import { createExitHandler } from "../../../src/app/Lifecycle"
@@ -10,7 +11,25 @@ import { setupModule } from "../../../src/modules/Setup/Module"
 import { request } from "../../../src/bridge"
 import { fail } from "../../../src/core/Notification"
 
-const sessions = new TerminalSessions(() => {
+const exits = signal<string[]>([])
+class RecordedSessions extends TerminalSessions {
+  override show(source: TerminalRequest, resume = false) {
+    return super.show(
+      {
+        ...source,
+        onExit(code) {
+          exits.update((all) => [
+            ...all,
+            [source.namespace ?? "global", source.key, code].join("/"),
+          ])
+          source.onExit?.(code)
+        },
+      },
+      resume,
+    )
+  }
+}
+const sessions = new RecordedSessions(() => {
   for (const module of modules.all()) module.refreshInstalled?.()
 })
 const osName = platform.os === "macos" ? "macOS" : platform.os === "windows" ? "Windows" : "Linux"
@@ -39,6 +58,9 @@ mount(() => (
     onClosePress={() => void exit()}
     closeOnPress={false}
   >
-    <AppShell modules={modules} sessions={sessions} requestExit={exit} />
+    <View class="flex-1">
+      <AppShell modules={modules} sessions={sessions} requestExit={exit} />
+      <Text>{exits().join(" · ")}</Text>
+    </View>
   </Window>
 ))

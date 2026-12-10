@@ -1,0 +1,8 @@
+✓ built the Rust crate flyenv-native (204ms)
+✓ built the headless runner of flyenv-native (284ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ bundled tests/architecture/HomebrewProbe.tsx (23236 B in 24.4 ms)
+✓ tests/architecture/Homebrew.test.tsx › package confirmation, hidden completion, partial refresh, retry, and teardown (141ms)
+✓ 1 test: 1 passed, 0 failed (1.3s)

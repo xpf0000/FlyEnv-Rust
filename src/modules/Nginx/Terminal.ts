@@ -15,6 +15,7 @@ export function nginxPackageTerminal(
   key = "flyenv-" + action,
 ): TerminalRequest {
   return {
+    namespace: "nginx",
     key,
     title: () => (action === "version" ? "brew --version" : "brew " + action + " nginx"),
     open: async (size) => {

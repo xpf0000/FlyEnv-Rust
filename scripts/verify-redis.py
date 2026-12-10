@@ -15,7 +15,10 @@ project = Path(__file__).resolve().parents[1]
 fixture = project / "tests/architecture/redis"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--screenshots-dir", type=Path, required=True)
-screens = (project / parser.parse_args().screenshots_dir).resolve()
+parser.add_argument("--terminal-target", choices=["headless", "macos"],
+                    help="Run only the three real PTYs with the selected NSH host")
+options = parser.parse_args()
+screens = (project / options.screenshots_dir).resolve()
 screens.mkdir(parents=True, exist_ok=True)
 
 
@@ -26,7 +29,7 @@ def executable_names(name):
     return [binary, str(Path(binary).resolve())]
 
 
-def suite(title, steps, env):
+def suite(title, steps, env, target="macos"):
     with tempfile.NamedTemporaryFile(mode="w", prefix="RedisWorkflow", suffix=".test.tsx",
                                      dir=fixture) as source:
         source.write('import {expect, open, test} from "nsh/test"\n')
@@ -35,7 +38,8 @@ def suite(title, steps, env):
         source.write(steps)
         source.write('\n},120000)\n')
         source.flush()
-        subprocess.run(["nsh", "test", "--target", "macos", source.name], cwd=project, env=env, check=True)
+        target_args = [] if target == "headless" else ["--target", target]
+        subprocess.run(["nsh", "test", *target_args, source.name], cwd=project, env=env, check=True)
 
 
 def port():
@@ -55,6 +59,16 @@ def verify_redis(port):
                 b"*2\r\n", b"$7\r\n", b"timeout\r\n", b"$2\r\n", b"23\r\n"
             ]
 
+
+terminal_steps = (fixture / "terminals.steps").read_text()
+if options.terminal_target:
+    with tempfile.TemporaryDirectory(prefix="flyenv-pty-") as root:
+        env = dict(os.environ, FLYENV_POC_HOME=root, FLYENV_ARCH_REDIS="1", HISTFILE="/dev/null")
+        image = str(screens / "redis-terminal.png") if options.terminal_target == "macos" else None
+        steps = terminal_steps.replace("REDIS_TERMINAL_IMAGE", json.dumps(image))
+        suite("same-key native module shells and global shell keep their output and exit callbacks",
+              steps, env, options.terminal_target)
+    raise SystemExit(0)
 
 redis_bins, nginx_bins = executable_names("redis-server"), executable_names("nginx")
 with tempfile.TemporaryDirectory(prefix="flyenv-redis-appkit-") as home:
@@ -114,7 +128,7 @@ await app.waitFor("id:nginx-config-editor")
     names = {"REDIS_BINS":redis_bins, "NGINX_BINS":nginx_bins, "REDIS_CONFIG":redis_config}
     for image in ("config","service","log","terminal"):
         names["REDIS_"+image.upper()+"_IMAGE"] = str(screens / ("redis-"+image+".png"))
-    lines = (fixture / "redis.steps").read_text()
+    lines = (fixture / "redis.steps").read_text().replace("TERMINAL_WORKFLOW", terminal_steps)
     for key in sorted(names, key=len, reverse=True):
         lines = lines.replace(key,json.dumps(names[key]))
     try:

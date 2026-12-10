@@ -50,7 +50,12 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     service: { status: service.service, busy: service.serviceBusy, run: service.serviceAction },
   }
   const terminal = {
-    ...shellTerminal("redis-shell", { module: "redis" }),
+    ...shellTerminal("shell", {
+      module: "redis",
+      onExit: () => {
+        void service.scan()
+      },
+    }),
     title: () => "Redis · " + t("terminal"),
   }
   const tab = signal("service")
@@ -95,12 +100,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
           <Action
             id="redis-open-terminal"
             label={terminal.title()}
-            onPress={() =>
-              sessions.show(
-                terminal,
-                sessions.known().some((s) => s.target.key === terminal.key),
-              )
-            }
+            onPress={() => sessions.show(terminal)}
           />
         </View>
       ),
@@ -117,7 +117,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     },
     initialize: async () => (await Promise.all([service.scan(), service.refreshStatus()])).every(Boolean),
     monitor: () => service.running() || service.serviceBusy(),
-    inUse: () => service.running() || service.serviceBusy() || sessions.known().some((s) => s.target === terminal) || sessions.current()?.target === terminal,
+    inUse: () => service.running() || service.serviceBusy() || sessions.owns("redis"),
     tick: () => void service.refreshStatus(),
     refreshInstalled: () => void service.scan(),
     dirty: document.dirty,

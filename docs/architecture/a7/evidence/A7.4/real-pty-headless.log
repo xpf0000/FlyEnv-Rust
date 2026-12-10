@@ -1,0 +1,8 @@
+✓ built the Rust crate flyenv-native (576ms)
+✓ built the headless runner of flyenv-native (472ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ bundled tests/architecture/redis/RedisHarness.tsx (148487 B in 57.7 ms)
+✓ tests/architecture/redis/RedisWorkflowmdnq_zko.test.tsx › same-key native module shells and global shell keep their output and exit callbacks (16.2s)
+✓ 1 test: 1 passed, 0 failed (17.6s)

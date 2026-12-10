@@ -10,6 +10,7 @@ export type PackageResult =
 
 interface Dependencies {
   sessions: TerminalSessions
+  shell: TerminalRequest
   request: (action: PackageAction) => TerminalRequest
   confirm: (command: string) => Promise<boolean>
   refresh: ReadonlyArray<{ name: string; run: () => Promise<boolean> }>
@@ -18,7 +19,6 @@ interface Dependencies {
 }
 
 interface Job {
-  target: TerminalRequest
   finishing: boolean
 }
 
@@ -46,12 +46,12 @@ export class HomebrewController {
     if (!this.active) return
     const { sessions } = this.deps
     if (action === "shell") {
-      sessions.show(sessions.shell)
+      sessions.show(this.deps.shell)
       return
     }
     const source = this.deps.request(action)
-    const existing = sessions.known().find(({ target }) => target.key === source.key)
-    if (existing) {
+    const existing = sessions.find(source)
+    if (existing && !existing.completed) {
       sessions.show(existing.target, true)
       return
     }
@@ -60,7 +60,7 @@ export class HomebrewController {
       this.deps.busy()
       return
     }
-    const job: Job = { target: source, finishing: false }
+    const job: Job = { finishing: false }
     this.jobs.set(action, job)
     try {
       if (action !== "version" && !(await this.deps.confirm(source.title()))) {
@@ -69,19 +69,24 @@ export class HomebrewController {
       }
       if (this.jobs.get(action) !== job) return
 
-      // Accept once, independently of rendering. A hidden view can still discover its real receipt.
-      const receipt = source.open({ cols: 80, rows: 24, resumeOnly: false })
-      job.target = {
+      // Keep finished output available from the chooser until a new run is accepted.
+      if (existing && sessions.find(source) === existing) {
+        await existing.target.channel.close(existing.id)
+        sessions.ended(existing.target, existing.id)
+        if (this.jobs.get(action) !== job) return
+      }
+      const target = sessions.show({
         ...source,
         observeWhileHidden: true,
-        open: (options) => (options.resumeOnly ? source.open(options) : receipt),
         onExit: (code) => {
           void this.finish(action, job, code)
         },
+      })
+      if (!target) {
+        this.jobs.delete(action)
+        return
       }
-      sessions.show(job.target)
-      const { id } = await receipt
-      if (this.jobs.get(action) === job) sessions.opened(job.target, id)
+      await target.open({ cols: 80, rows: 24, resumeOnly: false })
     } catch (error) {
       if (this.jobs.get(action) !== job) return
       this.jobs.delete(action)

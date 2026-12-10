@@ -1,0 +1,8 @@
+../FlyEnv/node_modules/.bin/tsc --noEmit -p tsconfig.json	2	0.59	FlyEnv-node_modules-.bin-tsc---noEmit--p-tsconfig.json.log
+python3 scripts/check-architecture.py	0	0.17	python3-scripts-check-architecture.py.log
+nsh test tests/architecture/Homebrew.test.tsx --target macos	0	3.60	nsh-test-tests-architecture-Homebrew.test.tsx---target-macos.log
+nsh test tests/ui/TerminalProviders.test.tsx --target macos	0	3.86	nsh-test-tests-ui-TerminalProviders.test.tsx---target-macos.log
+python3 scripts/verify-redis.py --terminal-target macos --screenshots-dir SCREENSHOTS	0	25.55	python3-scripts-verify-redis.py---terminal-target-macos---screenshots-dir-SCREENSHOTS.log
+python3 scripts/verify-redis.py --screenshots-dir SCREENSHOTS	0	51.61	python3-scripts-verify-redis.py---screenshots-dir-SCREENSHOTS.log
+../FlyEnv/node_modules/.bin/tsc --noEmit -p tsconfig.json	0	0.61	FlyEnv-node_modules-.bin-tsc---noEmit--p-tsconfig.json-run2.log
+node --experimental-transform-types tests/architecture/scheduling.mjs	0	0.11	node---experimental-transform-types-tests-architecture-scheduling.mjs.log

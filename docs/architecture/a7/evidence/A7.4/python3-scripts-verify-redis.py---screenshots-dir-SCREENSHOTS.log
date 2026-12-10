@@ -1,0 +1,34 @@
+Redis = /opt/homebrew/Cellar/redis/8.6.0/bin/redis-server
+Nginx = /opt/homebrew/Cellar/nginx/1.27.5/bin/nginx
+Isolated root = <tmp>/flyenv-redis-appkit-fsou141o
+✓ built the Rust crate flyenv-native (511ms)
+✓ built the development host for macOS (537ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ tests/architecture/redis/RedisWorkflowjqdi7cim.test.tsx › initialize isolated module configuration (2.1s)
+✓ 1 test: 1 passed, 0 failed (2.6s)
+✓ built the Rust crate flyenv-native (212ms)
+✓ built the development host for macOS (322ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ tests/architecture/redis/RedisWorkflowkfx42vg9.test.tsx › activate Nginx before configuring its owned prefix (6.8s)
+✓ 1 test: 1 passed, 0 failed (7.2s)
+✓ built the Rust crate flyenv-native (1.4s)
+✓ built the development host for macOS (364ms)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn macos: Tokens(Tokens is not supported on this platform and is ignored
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+✓ tests/architecture/redis/RedisWorkflowd1pz2n1o.test.tsx › edit Redis, run both isolated services, inspect Redis logs and reuse its shell (38.7s)
+✓ 1 test: 1 passed, 0 failed (39.1s)
+Verified RESP PONG on 51401, concurrent HTTP 200 on 51438, Redis CONFIG GET timeout = 23, continued Redis after Nginx stopped, both logs and both closed ports.
