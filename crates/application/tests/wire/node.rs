@@ -21,6 +21,8 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let saved = call("saveProject", save.clone());
     assert!(!saved["items"][0]["id"].as_str().unwrap().is_empty());
     let remove = json!({"id":saved["items"][0]["id"],"revision":saved["revision"]});
+    let id = json!({"id":saved["items"][0]["id"]});
+    let package = call("package", id.clone());
     let removed = call("removeProject", remove.clone());
     assert_eq!(removed["items"], json!([]));
     let other = tempfile::tempdir().unwrap();
@@ -32,7 +34,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         Default::default(),
     )
     .unwrap();
-    let operations = json!({"projects":{"args":{},"result":empty},"saveProject":{"args":save,"result":saved},"removeProject":{"args":remove,"result":removed}});
+    let operations = json!({"package":{"args":id,"result":package},"projects":{"args":{},"result":empty},"saveProject":{"args":save,"result":saved},"removeProject":{"args":remove,"result":removed}});
     let mut names = module
         .operations()
         .into_iter()

@@ -69,6 +69,11 @@ struct ProjectList {
 struct NoArgs {}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ProjectId {
+    id: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Save {
     revision: String,
     project: NodeProject,
@@ -261,6 +266,15 @@ impl NodeModule {
     }
     pub(super) fn project_operations(&self) -> Vec<ModuleOperation<'_>> {
         vec![
+            ModuleOperation::new("package", |request: ProjectId| {
+                let _guard = lock(&self.project_lock)?;
+                let snapshot = self.project_snapshot(&self.project_file()?)?;
+                let row = &snapshot.rows[snapshot.position(&request.id)?];
+                let path = row["path"]
+                    .as_str()
+                    .ok_or_else(|| Error::new("projects", "Invalid registered path"))?;
+                super::package::read(Path::new(path))
+            }),
             ModuleOperation::new("projects", |_: NoArgs| {
                 let _guard = lock(&self.project_lock)?;
                 self.project_snapshot(&self.project_file()?)?.result()

@@ -13,7 +13,11 @@
   "ProjectList": {"revision":"string","items":"NodeProject[]"},
   "SaveProject": {"revision":"string","project":"NodeProject"},
   "RemoveProject": {"revision":"string","id":"string"},
+  "ProjectId": {"id":"string"},
+  "PackageEntry": {"name":"string","value":"string"},
+  "ProjectPackage": {"path":"string","exists":"boolean","scripts":"PackageEntry[]","dependencies":"PackageEntry[]","devDependencies":"PackageEntry[]"},
   "operations": {
+    "package":{"args":"ProjectId","result":"ProjectPackage"},
     "projects":{"args":"NoArgs","result":"ProjectList"},
     "saveProject":{"args":"SaveProject","result":"ProjectList"},
     "removeProject":{"args":"RemoveProject","result":"ProjectList"}

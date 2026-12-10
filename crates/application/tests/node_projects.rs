@@ -136,3 +136,55 @@ fn project_metadata_does_not_follow_a_replaced_private_file() {
     );
     assert_eq!(fs::read(external).unwrap(), b"[]");
 }
+
+#[test]
+fn package_drawer_reads_only_the_registered_manifest_preserving_script_order() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app = AppContext::open(tmp.path().join("owner")).unwrap();
+    let project_dir = tmp.path().join("project");
+    fs::create_dir(&project_dir).unwrap();
+    let list = call(&app, "projects", json!({}));
+    let saved = call(
+        &app,
+        "saveProject",
+        json!({"revision":list["revision"],"project":project(&project_dir)}),
+    );
+    let req = json!({"id":saved["items"][0]["id"]});
+    assert_eq!(call(&app, "package", req.clone())["exists"], false);
+    let package = project_dir.join("package.json");
+    fs::write(&package,br#"{"scripts":{"z":"node z","a":"node a"},"dependencies":{"@scope/pkg":"1"},"devDependencies":{"@scope/pkg":"2"}}"#).unwrap();
+    let contents = call(&app, "package", req.clone());
+    assert_eq!(
+        contents["scripts"],
+        json!([{"name":"z","value":"node z"},{"name":"a","value":"node a"}])
+    );
+    assert_eq!(contents["dependencies"][0]["value"], "1");
+    assert_eq!(contents["devDependencies"][0]["value"], "2");
+    fs::write(&package, b"{bad").unwrap();
+    assert_eq!(error(&app, "package", req.clone()), "packageJson");
+    assert_eq!(error(&app, "package", json!({"id":"unknown"})), "missing");
+    #[cfg(unix)]
+    {
+        let outside = tmp.path().join("unrelated");
+        fs::write(&outside, b"{}").unwrap();
+        fs::remove_file(&package).unwrap();
+        std::os::unix::fs::symlink(outside, package).unwrap();
+        assert_eq!(error(&app, "package", req), "outsideRoot");
+    }
+}
+
+#[test]
+fn separate_application_contexts_cannot_replace_the_same_project_revision() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("app");
+    let app = AppContext::open(home.clone()).unwrap();
+    let other = AppContext::open(home).unwrap();
+    let first = call(&app, "projects", json!({}));
+    let save = json!({"revision":first["revision"],"project":project(tmp.path())});
+    assert_eq!(error(&other, "projects", json!({})), "inUse");
+    assert_eq!(error(&other, "saveProject", save.clone()), "inUse");
+    let saved = call(&app, "saveProject", save.clone());
+    drop(app);
+    assert_eq!(call(&other, "projects", json!({})), saved);
+    assert_eq!(error(&other, "saveProject", save), "conflict");
+}

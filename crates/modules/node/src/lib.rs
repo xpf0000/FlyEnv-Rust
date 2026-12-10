@@ -1,6 +1,7 @@
 //! Installed Node runtimes for projects and modules which require a Node executable.
 #[cfg(unix)]
 mod managers;
+mod package;
 mod projects;
 
 use flyenv_core::version_preferences;

@@ -40,7 +40,22 @@ export interface RemoveProject {
   revision: string
   id: string
 }
+export interface ProjectId {
+  id: string
+}
+export interface PackageEntry {
+  name: string
+  value: string
+}
+export interface ProjectPackage {
+  path: string
+  exists: boolean
+  scripts: PackageEntry[]
+  dependencies: PackageEntry[]
+  devDependencies: PackageEntry[]
+}
 export interface Operations {
+  package: { args: ProjectId; result: ProjectPackage }
   projects: { args: NoArgs; result: ProjectList }
   saveProject: { args: SaveProject; result: ProjectList }
   removeProject: { args: RemoveProject; result: ProjectList }
