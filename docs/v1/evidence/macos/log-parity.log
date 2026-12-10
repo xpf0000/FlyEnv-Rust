@@ -1,0 +1,22 @@
+macOS arm64, NSH 0.8.1, rustup stable 1.100.1. Original FlyEnv pinned at c39c72dfa6bbfcd61c65fae29231b99460e8bc7c. Original Electron component outputs are in original/renderer.log. Production NSH exercised in a separate fresh directory.
+
+Before: nsh test tests/ui/LogReader.test.tsx --target macos (with regression assertion enabled)
+✗ tests/ui/LogReader.test.tsx › an empty file keeps its editor and file actions, then follows new content (7.7s)
+    `id:fixture-log` showing never happened in 5000 ms; on screen: ["Create", "Append", "Remove", "Toggle access", "No Logs"]
+error 1 test: 0 passed, 1 failed (9.2s)
+
+After: nsh test tests/ui/LogReader.test.tsx --target macos
+✓ tests/ui/LogReader.test.tsx › an empty file keeps its editor and file actions, then follows new content (9.5s)
+✓ tests/ui/LogReader.test.tsx › visible INI decorations use logical lines and UTF-16 columns (3ms)
+✓ 2 tests: 2 passed, 0 failed (11.3s)
+
+python3 tests/ui/verify-log-files.py --screenshots-dir <temporary-captures>
+✓ App.tsx › steps (17.9s)
+✓ 1 test: 1 passed, 0 failed (19.1s)
+AppKit Log panel at (294, 78), 884 × 702 points.
+Production workflow asserted exact byte length of the truncated file and contents of the companion log, with both cancellation and confirmed truncation. Exported the missing/empty/content states as window captures and cropped them to the actual component bounds. WindowServer's capture was blank; NSH captured the AppKit window in-process.
+
+cargo test --locked -p flyenv-core different_file_or_kind_resets_cursor_and_does_not_modify_either_file
+test files::tests::different_file_or_kind_resets_cursor_and_does_not_modify_either_file ... ok
+cargo test --locked -p flyenv-application --test workflow log_cursor_tracks_rotation_truncation_utf8_and_large_files
+test log_cursor_tracks_rotation_truncation_utf8_and_large_files ... ok

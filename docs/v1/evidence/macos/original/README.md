@@ -11,8 +11,8 @@ Electron 临时 session 禁止对外请求、文件对话框和系统权限，�
 | Common，1519×934，英文浅色 | [宽窗面板](original-common-wide.png) | [AppKit](../v1-common-wide.png) |
 | Common，860×640，英文浅色 | [窄窗面板](original-common-narrow.png) | [AppKit](../v1-common-narrow.png) |
 | Common，1519×934，简中深色 | [深色面板](original-common-dark.png) | [AppKit](../v1-common-dark-zh.png) |
-| Error Log，1200×800，英文浅色，同一两行日志 | [有内容](original-log-content.png) | [AppKit](../log-error.png) |
-| Log，1200×800，英文浅色，缺文件或零字节 | [缺文件](original-log-missing.png)、[已存在零字节](original-log-empty.png) | [缺文件](../shell-wide.png)；零字节截图待补 |
+| Error Log，1200×800，英文浅色，同一两行日志 | [有内容](original-log-content.png) | [AppKit 业务面板](../log-content-pane.png) |
+| Log，1200×800，英文浅色，缺文件或零字节 | [缺文件](original-log-missing.png)、[已存在零字节](original-log-empty.png) | [缺文件](../log-missing-pane.png)、[已存在零字节](../log-empty-pane.png) |
 | Static，1200×800，英文浅色，两个已安装版本 | [宽窗表格](original-static-wide.png) | [AppKit](../static-wide.png) |
 | Static，1024×630，英文浅色，两个已安装版本 | [参照尺寸](original-static-reference.png) | [AppKit](../static-reference-size.png) |
 | Static，860×640，英文浅色，两个已安装版本 | [窄窗表格](original-static-narrow.png) | [AppKit](../static-narrow.png) |

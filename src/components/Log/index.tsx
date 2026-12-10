@@ -1,6 +1,7 @@
-import { cleanup, Clipboard, keymap, signal, Text, View } from "nsh"
-import { Editor, type EditorRef } from "nsh/base"
+import { cleanup, Clipboard, computed, keymap, signal, Text, View } from "nsh"
+import { Editor, type EditorRange, type EditorRef } from "nsh/base"
 import type { LogChunk, LogCursor } from "../../bridge"
+import { logDecorations } from "./Ini"
 import { LogOverview } from "./Overview"
 import { notify } from "../../core/Notification"
 import { t } from "../../lang/index"
@@ -40,13 +41,19 @@ export function LogView(p: {
   const clearing = signal(false)
   const readError = signal("")
   const available = () => loaded() && exists() && !readError() && !clearing()
-  const visible = signal({ first: 0, last: 0 })
+  const display = () => exists() ? text() : t("missingLog")
+  const lines = computed(() => display().split("\n"))
+  const visible = signal<EditorRange>({ start: { line: 0, column: 0 }, end: { line: 0, column: 0 } })
+  const colors = computed(() => logDecorations(lines(), visible()))
   let scrollGeneration = 0
   const onScroll = async () => {
     const current = ++scrollGeneration
     const range = await editor?.visibleRange()
     if (alive && current === scrollGeneration && range) {
-      visible.set({ first: range.start.line, last: range.end.line })
+      const old = visible()
+      if (range.start.line !== old.start.line || range.start.column !== old.start.column ||
+          range.end.line !== old.end.line || range.end.column !== old.end.column)
+        visible.set(range)
     }
   }
   const end = () => {
@@ -144,42 +151,43 @@ export function LogView(p: {
     clearInterval(clock)
   })
   return (
-    <View class={panel}>
+    <View class={panel} testID="log-panel">
       <View class="min-h-0 flex-1 p-2">
         <If
           when={!!readError()}
           else={
             <If
-              when={loaded() && exists()}
-              else={<Empty label={t(loaded() ? "missingLog" : "loading")} />}
+              when={loaded()}
+              else={<Empty label={t("loading")} />}
             >
               <View class="flex-1 min-h-0 flex-row" onLayout={() => void onScroll()}>
                 <Editor
                   ref={editor}
                   testID={p.editorId}
-                  value={text()}
+                  value={display()}
                   readOnly
                   lineNumbers
                   softWrap
-                  language="flyenv-log-ini"
+                  decorations={colors()}
                   onScroll={() => void onScroll()}
                   scrollBeyondLastLine={false}
                   search={{ query: tools() ? query() : "" }}
                   onFindWithSelection={({ query: selection }) => {
+                    if (!available()) return
                     query.set(selection)
                     tools.set(true)
                   }}
                   accessibilityLabel={p.label}
                   {...editorLook}
+                  fontFamily="system-ui"
+                  class={editorLook.class + " text-log-text"}
                 />
-                <If when={!!text()}>
-                  <LogOverview
-                    text={text()}
-                    first={visible().first}
-                    last={visible().last}
-                    jump={(line) => editor?.revealPosition({ line, column: 0 }, true)}
-                  />
-                </If>
+                <LogOverview
+                  lines={lines()}
+                  first={visible().start.line}
+                  last={visible().end.line}
+                  jump={(line) => editor?.revealPosition({ line, column: 0 }, true)}
+                />
               </View>
             </If>
           }
@@ -210,7 +218,7 @@ export function LogView(p: {
           />
         </View>
       </If>
-      <View class={footer}>
+      <View class="flex-row items-center gap-3 border-t border-border px-5 py-5">
         <IconButton
           id="log-reveal"
           name="FolderOpened"
