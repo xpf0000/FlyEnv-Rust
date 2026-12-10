@@ -97,7 +97,10 @@ impl RedisModule {
     }
 
     fn version(bin: &Path) -> Result<String> {
-        let (ok, output) = version_output(bin, "-v")?;
+        Self::parse_version(version_output(bin, "-v")?)
+    }
+
+    fn parse_version((ok, output): (bool, String)) -> Result<String> {
         let banner = output.trim_start().strip_prefix("Redis server ");
         if ok
             && let Some(version) = banner
@@ -218,19 +221,17 @@ fn ping(address: SocketAddr) -> bool {
 impl InstallationProvider for RedisModule {
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
         let permit = self.scans.start()?;
-        let mut items = Vec::new();
-        for candidate in discover("redis-server", "redis", None, directories, &permit)? {
+        let candidates = discover("redis-server", "redis", None, directories, &permit)?;
+        let probes = candidates.into_iter().map(|candidate| {
             permit.check()?;
-            let Ok(version) = self.cache.version(
+            let version = self.cache.version(
                 &candidate.bin,
                 "redis/-v/1",
                 || permit.check(),
                 Self::valid_version,
-                Self::version,
-            ) else {
-                continue;
-            };
-            items.push(Installation {
+                |path| Self::parse_version(permit.version_output(path, "-v")?),
+            )?;
+            Ok(Installation {
                 bin: candidate.bin,
                 install_dir: candidate.install_dir,
                 source: candidate.source.into(),
@@ -238,8 +239,9 @@ impl InstallationProvider for RedisModule {
                 in_path: candidate.in_path,
                 version,
                 paths: Default::default(),
-            });
-        }
+            })
+        });
+        let mut items = flyenv_module_api::service::verified_installations(probes)?;
         items.sort_by_key(|v| std::cmp::Reverse(version_components(&v.version)));
         let mut latest = lock(&self.bins)?;
         permit.check()?;

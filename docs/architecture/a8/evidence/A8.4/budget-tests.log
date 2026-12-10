@@ -1,0 +1,59 @@
+A7 fixed-duration command semantics reinserted at permit boundary in isolated source tree; expected negative control, exit 101
+running 2 tests
+
+thread 'scan::budget_tests::queue_time_reduces_the_running_candidate_budget' (68604683) panicked at crates/platform/src/scan_budget_tests.rs:53:5:
+candidate reset deadline: 5.484684s
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test scan::budget_tests::queue_time_reduces_the_running_candidate_budget ... FAILED
+
+thread 'scan::budget_tests::replaced_scan_interrupts_package_query_and_reaps_its_descendant' (68604684) panicked at crates/platform/src/scan_budget_tests.rs:83:9:
+assertion `left == right` failed
+  left: TimedOut
+ right: Interrupted
+test scan::budget_tests::replaced_scan_interrupts_package_query_and_reaps_its_descendant ... FAILED
+
+failures:
+
+failures:
+    scan::budget_tests::queue_time_reduces_the_running_candidate_budget
+    scan::budget_tests::replaced_scan_interrupts_package_query_and_reaps_its_descendant
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 6 filtered out; finished in 8.03s
+
+error: test failed, to rerun pass `-p flyenv-platform --lib`
+
+A8.4 production branch
+cargo test --locked -p flyenv-platform -- --nocapture
+    Blocking waiting for file lock on build directory
+   Compiling flyenv-platform v0.1.0 (./crates/platform)
+    Finished `test` profile [unoptimized] target(s) in 2m 28s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-platform/82b43b3e4684cc54/out/flyenv_platform-82b43b3e4684cc54)
+
+running 13 tests
+test scan::tests::permits_limit_work_and_reject_expired_or_superseded_scans ... ok
+test version_cache::tests::cache_process ... ok
+test process::tests::stops_the_owned_process_and_keeps_an_unrelated_child_alive ... ok
+test version_cache::tests::flush_drains_revisions_accepted_during_write ... ok
+Version cache flush failed
+test process::command_tests::abrupt_probe_host_exit_releases_the_private_group ... ok
+test process::command_tests::completed_probes_preserve_output_and_exit_status ... ok
+test version_cache::tests::coalesces_probes_and_retries_save_without_reprobing ... ok
+test version_cache::tests::parser_rule_can_store_a_structured_result ... ok
+test version_cache::tests::independent_processes_validate_schema_rule_file_and_cached_value ... ok
+test process::command_tests::hanging_probe_terminates_its_group_without_signalling_an_unrelated_process ... ok
+test discovery::tests::alternate_brew_uses_both_roots_and_incomplete_shellenv_falls_back ... ok
+superseded package query elapsed 473.7625ms, descendant reaped
+test scan::budget_tests::replaced_scan_interrupts_package_query_and_reaps_its_descendant ... ok
+queue + candidate elapsed 1.227144333s, descendant reaped
+test scan::budget_tests::queue_time_reduces_the_running_candidate_budget ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.23s
+
+   Doc-tests flyenv_platform
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+exit 0

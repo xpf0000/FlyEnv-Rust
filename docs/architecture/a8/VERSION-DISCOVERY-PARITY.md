@@ -26,7 +26,7 @@
 |P03|C main/BinVersionCachePersistence.load/save|schema/ready；重启读取原值跳过探测|两模块|8ed2dafc|进程结束后内存消失|ADAPT 数据根内原子存储|platform/version_cache.rs、AppContext|[A8.3 测试及原始数据](GATE-A8.3.md)|ADAPTED|OS_VERIFIED macOS；Windows NOT_RUN|
 |P04|C main/BinVersionCacheStore.flush|debounce 2s，save 期间新增 revision，失败保留 dirty|两模块|53800878|无落盘|ADAPT|platform/version_cache.rs、AppContext|[A8.3 测试及原始数据](GATE-A8.3.md)|ADAPTED|FIXTURE_VERIFIED macOS|
 |P05|C main/ForkManager.destroy|正常退出收取 flush|两模块|53800878|Admission 排空，缺少缓存 flush|ADAPT|platform/version_cache.rs、AppContext|[A8.3 测试及原始数据](GATE-A8.3.md)|ADAPTED|OS_VERIFIED macOS；Windows NOT_RUN|
-|T01|C fork/TaskQueue、render/core/Module.fetchInstalled|限制并行并向界面结算超时|两模块|fa00b796|2 许可、30s 扫描与定长外部命令，剩余预算未传递|ADAPT|platform/scan.rs、command.rs|A7 permit test|MISSING|NOT_RUN 端到端剩余预算|
+|T01|C fork/TaskQueue、render/core/Module.fetchInstalled|限制并行并向界面结算超时|两模块|fa00b796|2 许可、30s 扫描与定长外部命令，剩余预算未传递|ADAPT|application/installed.rs、platform/scan.rs、discovery.rs 与两个模块|A8.4 实际双模块查询与命令组回收|ADAPTED|OS_VERIFIED macOS|
 |X01|C module/Node、Node.win.allInstalledVersions|补 FNM/NVM 本地版本再去重|Node|平台分支|无 Node provider|DEFERRED Node 迁移|未来 Node|源码|DEFERRED|NOT_RUN|
 |X02|C module/Java.allInstalledVersions|SDKMAN、macOS bundle、java -version|Java|38783b11|无 Java provider|DEFERRED Java 迁移|未来 Java|源码|DEFERRED|NOT_RUN|
 |X03|C module/Php、Php.win|MacPorts 多 FPM／Windows CGI|PHP|d3728173|无 PHP provider|DEFERRED PHP 迁移|未来 PHP|源码|DEFERRED|NOT_RUN|

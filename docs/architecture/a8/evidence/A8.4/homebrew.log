@@ -1,0 +1,7 @@
+macOS arm64; temporary Unix supervisor observation of child executable/first argument; same opt-in routes as A8.1, exit 0
+/opt/homebrew/bin/brew	shellenv
+/opt/homebrew/bin/brew	shellenv
+nginx.scan [private path omitted] "1.28.0" "FlyEnv" PATH=false
+nginx.scan /opt/homebrew/Cellar/nginx/1.27.5/bin/nginx "1.27.5" "Homebrew" PATH=true
+nginx.scan [private path omitted] "1.27.4" "FlyEnv" PATH=false
+redis.scan /opt/homebrew/Cellar/redis/8.6.0/bin/redis-server "8.6.0" "Homebrew" PATH=true

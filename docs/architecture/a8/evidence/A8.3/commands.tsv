@@ -6,3 +6,4 @@ cargo metadata --offline --locked --manifest-path .nsh/rust/Cargo.toml --format-
 cargo test --locked -p flyenv-application --test restart_probes	0	5.40	cargo-test---locked--p-flyenv-application---test-restart_probes-run3.log
 cargo test --locked -p flyenv-platform version_cache	0	1.25	cargo-test---locked--p-flyenv-platform-version_cache-run2.log
 cargo clippy --workspace --all-targets --locked -- -D warnings	0	2.56	cargo-clippy---workspace---all-targets---locked-----D-warnings.log
+nsh package --target macos -o dist/a8	0	234.70	nsh-package---target-macos--o-dist-a8.log

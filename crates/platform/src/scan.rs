@@ -8,6 +8,74 @@ use std::{
 };
 
 const SCAN_TIMEOUT: Duration = Duration::from_secs(30);
+thread_local! {
+    static REQUEST_DEADLINE: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+}
+
+// Superseding a module list invalidates its own scan while the independent
+// application cancellation token continues to cover every admitted request.
+thread_local! {
+    static LIST_CANCEL: std::cell::RefCell<Option<crate::command::Cancellation>> = const { std::cell::RefCell::new(None) };
+}
+
+pub fn with_list_cancellation<T>(
+    token: &crate::command::Cancellation,
+    action: impl FnOnce() -> T,
+) -> T {
+    struct Restore(Option<crate::command::Cancellation>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            LIST_CANCEL.replace(self.0.take());
+        }
+    }
+    let _restore = Restore(LIST_CANCEL.replace(Some(token.clone())));
+    action()
+}
+
+fn check_scan_active() -> io::Result<()> {
+    crate::command::check_active()?;
+    if LIST_CANCEL.with_borrow(|c| {
+        c.as_ref()
+            .is_some_and(crate::command::Cancellation::cancelled)
+    }) {
+        Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            "installation scan superseded",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+/// One absolute budget follows a query through list waits, scan admission and child processes.
+pub fn deadline() -> Instant {
+    REQUEST_DEADLINE
+        .get()
+        .unwrap_or_else(|| Instant::now() + SCAN_TIMEOUT)
+}
+
+pub fn with_deadline<T>(limit: Instant, action: impl FnOnce() -> T) -> T {
+    struct Restore(Option<Instant>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            REQUEST_DEADLINE.set(self.0);
+        }
+    }
+    let previous = REQUEST_DEADLINE.get();
+    let _restore = Restore(previous);
+    REQUEST_DEADLINE.set(Some(previous.map_or(limit, |old| old.min(limit))));
+    action()
+}
+
+pub fn check_deadline(limit: Instant) -> io::Result<()> {
+    check_scan_active()?;
+    if Instant::now() >= limit {
+        Err(timeout())
+    } else {
+        Ok(())
+    }
+}
+
 const MAX_SCANS: usize = 2;
 
 struct Slots {
@@ -69,13 +137,15 @@ impl Slots {
 
 impl ScanControl {
     pub fn start(&self) -> io::Result<ScanPermit<'_>> {
+        let deadline = deadline();
+        check_deadline(deadline)?;
         let revision = self.0.fetch_add(1, Ordering::AcqRel).wrapping_add(1);
         SLOTS.changed.notify_all();
-        SLOTS.acquire(self, revision, Instant::now() + SCAN_TIMEOUT)
+        SLOTS.acquire(self, revision, deadline)
     }
 
     fn check(&self, revision: u64) -> io::Result<()> {
-        crate::command::check_active()?;
+        check_scan_active()?;
         if self.0.load(Ordering::Acquire) == revision {
             Ok(())
         } else {
@@ -88,6 +158,39 @@ impl ScanControl {
 }
 
 impl ScanPermit<'_> {
+    pub fn command_output(
+        &self,
+        command: &mut std::process::Command,
+        limit: Duration,
+    ) -> io::Result<std::process::Output> {
+        let remaining = self
+            .deadline
+            .checked_duration_since(Instant::now())
+            .ok_or_else(timeout)?;
+        crate::command::command_output_checked(command, remaining.min(limit), || self.check())
+    }
+
+    pub fn version_output(
+        &self,
+        executable: &std::path::Path,
+        arg: &str,
+    ) -> io::Result<(bool, String)> {
+        let mut command = std::process::Command::new(executable);
+        command.arg(arg);
+        if let Some(directory) = executable.parent() {
+            command.current_dir(directory);
+        }
+        let output = self.command_output(&mut command, Duration::from_secs(5))?;
+        if !output.status.success() {
+            executable.metadata()?;
+            return Err(io::Error::other(format!(
+                "Version command exited with {}",
+                output.status
+            )));
+        }
+        Ok(crate::process::version_text(output))
+    }
+
     pub fn check(&self) -> io::Result<()> {
         self.control.check(self.revision)?;
         self.deadline
@@ -131,3 +234,7 @@ mod tests {
         assert_eq!(*slots.active.lock().unwrap(), 0);
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "scan_budget_tests.rs"]
+mod budget_tests;

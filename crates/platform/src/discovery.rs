@@ -114,8 +114,72 @@ fn legacy_roots() -> Vec<PathBuf> {
 }
 
 #[cfg(unix)]
-fn cellars(path: &[PathBuf], permit: &ScanPermit<'_>) -> io::Result<BTreeSet<PathBuf>> {
+fn shellenv_cellars(output: &[u8]) -> Option<[PathBuf; 2]> {
+    let text = std::str::from_utf8(output).ok()?;
+    let literal = |key: &str| {
+        let prefix = format!("export {key}=");
+        let mut lines = text.lines().filter_map(|l| l.strip_prefix(&prefix));
+        let value = lines.next()?.strip_prefix('"')?.strip_suffix("\";")?;
+        let path = Path::new(value);
+        (lines.next().is_none()
+            && path.is_absolute()
+            && !value
+                .chars()
+                .any(|c| c.is_control() || matches!(c, '$' | '\\' | '`' | '"')))
+        .then(|| path.to_owned())
+    };
+    Some([
+        literal("HOMEBREW_CELLAR")?,
+        literal("HOMEBREW_PREFIX")?.join("Cellar"),
+    ])
+}
+
+#[cfg(unix)]
+fn homebrew_roots(bin: &Path, permit: &ScanPermit<'_>) -> io::Result<BTreeSet<PathBuf>> {
     use std::{process::Command, time::Duration};
+    let mut roots = BTreeSet::new();
+    let homebrew = bin
+        .parent()
+        .and_then(Path::parent)
+        .map(|p| p.join("Library/Homebrew"));
+    if bin.ends_with("bin/brew")
+        && homebrew.is_some_and(|dir| {
+            dir.join("brew.sh").is_file() && dir.join("cmd/shellenv.sh").is_file()
+        })
+    {
+        permit.check()?;
+        if let Ok(out) = permit.command_output(
+            Command::new(bin).args(["shellenv", "bash"]),
+            Duration::from_secs(8),
+        ) && out.status.success()
+            && let Some(dirs) = shellenv_cellars(&out.stdout)
+        {
+            roots.extend(dirs);
+            return Ok(roots);
+        }
+    }
+    for arg in ["--cellar", "--prefix"] {
+        permit.check()?;
+        if let Ok(out) = permit.command_output(Command::new(bin).arg(arg), Duration::from_secs(8))
+            && out.status.success()
+        {
+            for line in String::from_utf8_lossy(&out.stdout).lines() {
+                let dir = Path::new(line.trim());
+                if dir.is_absolute() {
+                    roots.insert(if arg == "--prefix" {
+                        dir.join("Cellar")
+                    } else {
+                        dir.to_owned()
+                    });
+                }
+            }
+        }
+    }
+    Ok(roots)
+}
+
+#[cfg(unix)]
+fn cellars(path: &[PathBuf], permit: &ScanPermit<'_>) -> io::Result<BTreeSet<PathBuf>> {
     let mut prefixes = vec![
         PathBuf::from("/usr/local"),
         "/usr/local/Homebrew".into(),
@@ -167,25 +231,7 @@ fn cellars(path: &[PathBuf], permit: &ScanPermit<'_>) -> io::Result<BTreeSet<Pat
             if !checked.insert(bin.clone()) {
                 continue;
             }
-            for arg in ["--cellar", "--prefix"] {
-                permit.check()?;
-                if let Ok(out) = crate::command::command_output(
-                    Command::new(&bin).arg(arg),
-                    Duration::from_secs(8),
-                ) && out.status.success()
-                {
-                    for line in String::from_utf8_lossy(&out.stdout).lines() {
-                        let dir = Path::new(line.trim());
-                        if dir.is_absolute() {
-                            roots.insert(if arg == "--prefix" {
-                                dir.join("Cellar")
-                            } else {
-                                dir.to_owned()
-                            });
-                        }
-                    }
-                }
-            }
+            roots.extend(homebrew_roots(&bin, permit)?);
         }
     }
     Ok(roots
@@ -351,4 +397,54 @@ pub fn version_components(version: &str) -> Option<Vec<u32>> {
         })
         .collect();
     parts.filter(|p| (2..=5).contains(&p.len()))
+}
+
+#[cfg(all(unix, test))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn alternate_brew_uses_both_roots_and_incomplete_shellenv_falls_back() {
+        let temp = tempfile::tempdir().unwrap();
+        let prefix = temp.path();
+        let bin = prefix.join("bin/brew");
+        let library = prefix.join("Library/Homebrew");
+        fs::create_dir_all(prefix.join("bin")).unwrap();
+        fs::write(
+            &bin,
+            r#"#!/bin/sh
+echo "$1" >> "$0.calls"
+case "$1" in
+shellenv) echo 'export HOMEBREW_PREFIX="/partial";'; echo 'export HOMEBREW_CELLAR="$UNKNOWN";';;
+--prefix) echo /alternate-prefix;;
+--cellar) echo /separate-cellar;;
+esac
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        let control = crate::scan::ScanControl::default();
+        let permit = control.start().unwrap();
+        let expected = BTreeSet::from([
+            PathBuf::from("/alternate-prefix/Cellar"),
+            "/separate-cellar".into(),
+        ]);
+        assert_eq!(homebrew_roots(&bin, &permit).unwrap(), expected);
+        fs::create_dir_all(library.join("cmd")).unwrap();
+        fs::write(library.join("brew.sh"), "").unwrap();
+        fs::write(library.join("cmd/shellenv.sh"), "").unwrap();
+        assert_eq!(homebrew_roots(&bin, &permit).unwrap(), expected);
+        assert_eq!(
+            fs::read_to_string(bin.with_extension("calls")).unwrap(),
+            "--cellar\n--prefix\nshellenv\n--cellar\n--prefix\n"
+        );
+        let good =
+            b"export HOMEBREW_PREFIX=\"/alternate prefix\";\nexport HOMEBREW_CELLAR=\"/actual\";\n";
+        assert_eq!(
+            shellenv_cellars(good),
+            Some(["/actual".into(), "/alternate prefix/Cellar".into()])
+        );
+        assert!(shellenv_cellars(b"export HOMEBREW_PREFIX=\"/tmp\";").is_none());
+    }
 }

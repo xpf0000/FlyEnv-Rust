@@ -4,7 +4,10 @@ use flyenv_platform::discovery::{discover, version_components};
 use flyenv_module_api::service::Installation;
 
 pub(crate) fn version(bin: &Path) -> Result<String> {
-    let (success, text) = flyenv_platform::process::version_output(bin, "-v")?;
+    parse_version(flyenv_platform::process::version_output(bin, "-v")?)
+}
+
+fn parse_version((success, text): (bool, String)) -> Result<String> {
     text.split_whitespace()
         .filter_map(|token| token.split_once('/'))
         .find_map(|(name, version)| {
@@ -30,20 +33,17 @@ impl NginxModule {
             directories,
             &permit,
         )?;
-        let mut list = Vec::new();
-        for candidate in candidates {
+        let probes = candidates.into_iter().map(|candidate| {
             permit.check()?;
             let bin = candidate.bin;
-            let Ok(version) = self.cache.version(
+            let version = self.cache.version(
                 &bin,
                 "nginx/-v/1",
                 || permit.check(),
                 valid_version,
-                version,
-            ) else {
-                continue;
-            };
-            list.push(Installation {
+                |path| parse_version(permit.version_output(path, "-v")?),
+            )?;
+            Ok(Installation {
                 install_dir: candidate.install_dir,
                 in_path: candidate.in_path,
                 aliases: candidate.aliases,
@@ -55,8 +55,9 @@ impl NginxModule {
                     ("accessLog".into(), self.prefix().join("logs/access.log")),
                     ("errorLog".into(), self.prefix().join("logs/error.log")),
                 ]),
-            });
-        }
+            })
+        });
+        let mut list = flyenv_module_api::service::verified_installations(probes)?;
         list.sort_by_key(|v| {
             (
                 std::cmp::Reverse(version_components(&v.version)),

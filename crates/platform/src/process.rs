@@ -96,12 +96,16 @@ pub fn version_output(executable: &Path, arg: &str) -> io::Result<(bool, String)
         Command::new(executable).arg(arg),
         std::time::Duration::from_secs(5),
     )?;
+    Ok(version_text(output))
+}
+
+pub(crate) fn version_text(output: std::process::Output) -> (bool, String) {
     let text = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stderr),
         String::from_utf8_lossy(&output.stdout)
     );
-    Ok((output.status.success(), text))
+    (output.status.success(), text)
 }
 
 #[cfg(all(test, unix))]

@@ -1,0 +1,92 @@
+cargo test --locked -p flyenv-module-api failed_probes
+   Compiling flyenv-module-api v0.1.0 (./crates/module-api)
+    Finished `test` profile [unoptimized] target(s) in 0.37s
+     Running unittests src/lib.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-module-api/78b608c10d90d948/out/flyenv_module_api-78b608c10d90d948)
+
+running 1 test
+test service::discovery_tests::failed_probes_preserve_unknown_state_and_independent_installations ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+exit 0
+cargo test --locked -p flyenv-nginx -p flyenv-redis --test discovery
+   Compiling flyenv-platform v0.1.0 (./crates/platform)
+   Compiling flyenv-module-api v0.1.0 (./crates/module-api)
+   Compiling flyenv-core v0.1.0 (./crates/core)
+   Compiling flyenv-redis v0.1.0 (./crates/modules/redis)
+   Compiling flyenv-nginx v0.1.0 (./crates/modules/nginx)
+    Finished `test` profile [unoptimized] target(s) in 1.91s
+     Running tests/discovery.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-nginx/b1b7ee1e63ce680f/out/discovery-b1b7ee1e63ce680f)
+
+running 1 test
+test custom_nginx_release_is_found_once_and_uses_the_private_config ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+     Running tests/discovery.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-redis/cca729927e5f5162/out/discovery-cca729927e5f5162)
+
+running 2 tests
+test check_redis_fixture ... ignored, subprocess of redis_discovers_sources_and_refreshes_live_files
+
+running 1 test
+test check_redis_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 1.61s
+
+test redis_discovers_sources_and_refreshes_live_files ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.62s
+
+
+exit 0
+cargo fmt --all -- --check
+
+exit 0
+cargo clippy --locked -p flyenv-platform -p flyenv-module-api -p flyenv-application --all-targets -- -D warnings
+    Checking serde_core v1.0.229
+    Checking serde v1.0.229
+    Checking serde_json v1.0.157
+    Checking string_cache v0.8.9
+    Checking markup5ever v0.12.1
+    Checking flyenv-shared v0.1.0 (./crates/shared)
+    Checking serde_urlencoded v0.7.1
+    Checking reqwest v0.12.28
+    Checking flyenv-module-api v0.1.0 (./crates/module-api)
+    Checking flyenv-terminal v0.1.0 (./crates/terminal)
+    Checking flyenv-platform v0.1.0 (./crates/platform)
+    Checking html5ever v0.27.0
+    Checking flyenv-core v0.1.0 (./crates/core)
+    Checking xml5ever v0.18.1
+    Checking flyenv-redis v0.1.0 (./crates/modules/redis)
+    Checking markup5ever_rcdom v0.3.0
+    Checking flyenv-nginx v0.1.0 (./crates/modules/nginx)
+    Checking flyenv-application v0.1.0 (./crates/application)
+    Finished `dev` profile [unoptimized] target(s) in 3.59s
+
+exit 0
+python3 scripts/check-architecture.py
+Cargo and frontend production boundaries passed.
+
+exit 0
+python3 scripts/check-wire.py --self-test
+   Compiling flyenv-application v0.1.0 (./crates/application)
+    Finished `test` profile [unoptimized] target(s) in 0.89s
+     Running tests/wire.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/bdd7a242f4993a43/out/wire-bdd7a242f4993a43)
+
+running 1 test
+test serialize_bridge_contracts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+Rejected drift: Service.pid: expected u32, got '123'
+Rejected drift: Download.state: expected TransferState, got 'publishing'
+Rejected drift: TerminalOpened.id: expected uint53, got 9007199254740992
+Rejected drift: TerminalBatch: expected TerminalBatch, got {'code': None, 'data': 'hello', 'error': None, 'finished': False, 'more': False, 'next': 5, 'signal': None, 'truncated': False, 'extra': True}
+Rejected drift: InstalledQuery.mode: expected QueryMode, got 'silent'
+Rejected drift: InstalledList.state: expected ListStatus, got 'success'
+Rejected drift: LogCursor.offset: expected uint53, got -1
+Rejected drift: ConfigFile.revision: expected string, got None
+Matched 19 DTOs/enums and 2 module methods.
+
+exit 0

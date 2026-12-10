@@ -1,0 +1,21 @@
+{
+  "errors": 0,
+  "exit_code": 0,
+  "warnings": 42,
+  "status": "warn",
+  "score": 0,
+  "findings_by_file": {
+    ".nsh/rust/ios-app/main.rs": 4,
+    ".nsh/rust/macos-app/main.rs": 4,
+    ".nsh/rust/test/main.rs": 2,
+    ".nsh/rust/windows-host/main.rs": 4,
+    ".nsh/rust/ios-host/main.rs": 4,
+    ".nsh/rust/web/lib.rs": 2,
+    ".nsh/rust/windows-app/main.rs": 4,
+    ".nsh/rust/describe/main.rs": 2,
+    ".nsh/rust/macos-host/main.rs": 4,
+    ".nsh/rust/android/lib.rs": 4,
+    ".nsh/rust/linux-app/main.rs": 4,
+    ".nsh/rust/linux-host/main.rs": 4
+  }
+}

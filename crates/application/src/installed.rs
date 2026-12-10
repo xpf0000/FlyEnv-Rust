@@ -46,7 +46,7 @@ pub struct InstalledQuery {
 pub struct InstalledList {
     pub module: String,
     pub state: ListStatus,
-    pub items: Vec<Installation>,
+    pub items: Arc<[Installation]>,
     pub error: Option<Error>,
 }
 
@@ -77,7 +77,11 @@ impl ScanInputs {
     }
 }
 
-type Flight = OnceLock<Result<InstalledList>>;
+#[derive(Default)]
+struct Flight {
+    result: OnceLock<Result<InstalledList>>,
+    cancel: flyenv_platform::command::Cancellation,
+}
 
 #[derive(Default)]
 struct State {
@@ -88,7 +92,9 @@ struct State {
 }
 impl State {
     fn invalidate(&mut self) {
-        self.flight = None;
+        if let Some(flight) = self.flight.take() {
+            flight.cancel.cancel();
+        }
         if self.last.state != ListStatus::Unscanned {
             self.last.state = ListStatus::Stale;
             self.last.error = None;
@@ -128,7 +134,7 @@ impl ListCache {
         inputs: ScanInputs,
         scan: impl FnOnce() -> Result<Vec<Installation>>,
     ) -> Result<InstalledList> {
-        let deadline = Instant::now() + Duration::from_secs(30);
+        let deadline = flyenv_platform::scan::deadline();
         let flight = {
             let mut state = lock(&self.state)?;
             if mode == QueryMode::Cached {
@@ -152,16 +158,26 @@ impl ListCache {
             if state.last.state == ListStatus::Ready {
                 state.last.state = ListStatus::Stale;
             }
-            if let Some(flight) = state.flight.clone() {
+            if let Some(flight) = state.flight.as_ref().map(Arc::clone) {
                 loop {
-                    if let Some(result) = flight.get() {
+                    if let Some(result) = flight.result.get() {
                         return result.clone();
+                    }
+                    if !state
+                        .flight
+                        .as_ref()
+                        .is_some_and(|active| Arc::ptr_eq(active, &flight))
+                    {
+                        return Err(Error::new(
+                            "superseded",
+                            "Installation query was superseded",
+                        ));
                     }
                     state = self.wait(state, deadline)?;
                 }
             }
-            let flight = Arc::new(OnceLock::new());
-            state.flight = Some(flight.clone());
+            let flight = Arc::new(Flight::default());
+            state.flight = Some(Arc::clone(&flight));
             self.changed.notify_all();
             flight
         };
@@ -175,7 +191,7 @@ impl ListCache {
             state.flight = None;
             match result {
                 Ok(rows) => {
-                    state.last.items = rows;
+                    state.last.items = rows.into();
                     state.last.error = None;
                     state.last.state = ListStatus::Ready;
                 }
@@ -191,7 +207,7 @@ impl ListCache {
                 "Installation query was superseded",
             ))
         };
-        let _ = flight.set(result.clone());
+        let _ = flight.result.set(result.clone());
         self.changed.notify_all();
         result
     }
@@ -214,7 +230,7 @@ impl ListCache {
                     "Installation query was superseded",
                 ));
             }
-            flyenv_platform::command::check_active()?;
+            flyenv_platform::scan::check_deadline(deadline)?;
             if !state.executing {
                 break;
             }
@@ -222,8 +238,16 @@ impl ListCache {
         }
         state.executing = true;
         drop(state);
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(scan))
-            .unwrap_or_else(|_| Err(Error::new("internal", "Installation provider stopped")));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            flyenv_platform::scan::with_deadline(deadline, || {
+                flyenv_platform::scan::with_list_cancellation(&flight.cancel, || {
+                    let result = scan()?;
+                    flyenv_platform::scan::check_deadline(deadline)?;
+                    Ok(result)
+                })
+            })
+        }))
+        .unwrap_or_else(|_| Err(Error::new("internal", "Installation provider stopped")));
         lock(&self.state)?.executing = false;
         self.changed.notify_all();
         result
@@ -261,15 +285,20 @@ impl InstalledQuery {
                 "Duplicate installation query target",
             ));
         }
+        let deadline = flyenv_platform::scan::deadline();
         let query = |target: &ListTarget| {
             flyenv_platform::command::check_active()
                 .map_err(Error::from)
-                .and_then(|()| registry.installed(&target.module, &target.dirs, self.mode))
+                .and_then(|()| {
+                    flyenv_platform::scan::with_deadline(deadline, || {
+                        registry.installed(&target.module, &target.dirs, self.mode)
+                    })
+                })
                 .unwrap_or_else(|error| InstalledList {
                     module: target.module.clone(),
                     state: ListStatus::Failed,
                     error: Some(error),
-                    items: vec![],
+                    items: Arc::default(),
                 })
         };
         if self.targets.len() <= 1 || self.mode == QueryMode::Cached {

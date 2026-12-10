@@ -19,6 +19,10 @@ thread_local! {
 }
 
 impl Cancellation {
+    pub(crate) fn cancelled(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+
     pub fn cancel(&self) {
         self.0.store(true, Ordering::Release);
     }
@@ -38,7 +42,7 @@ impl Cancellation {
 }
 
 pub fn check_active() -> io::Result<()> {
-    if ACTIVE.with_borrow(|token| token.as_ref().is_some_and(|t| t.0.load(Ordering::Acquire))) {
+    if ACTIVE.with_borrow(|token| token.as_ref().is_some_and(Cancellation::cancelled)) {
         Err(io::Error::new(
             io::ErrorKind::Interrupted,
             "Application is closing",
@@ -100,7 +104,15 @@ fn terminate(child: &mut Child) -> io::Result<()> {
 }
 
 pub fn command_output(command: &mut Command, timeout: Duration) -> io::Result<Output> {
-    check_active()?;
+    command_output_checked(command, timeout, check_active)
+}
+
+pub(crate) fn command_output_checked(
+    command: &mut Command,
+    timeout: Duration,
+    check: impl Fn() -> io::Result<()>,
+) -> io::Result<Output> {
+    check()?;
     let mut stdout = tempfile::tempfile()?;
     let mut stderr = tempfile::tempfile()?;
     // The supervisor owns the private process group. EOF on its control pipe also
@@ -148,7 +160,7 @@ exit $?
         .spawn()?;
     let deadline = Instant::now() + timeout;
     let outcome = (|| loop {
-        check_active()?;
+        check()?;
         if stdout.metadata()?.len().max(stderr.metadata()?.len()) > OUTPUT_LIMIT {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,

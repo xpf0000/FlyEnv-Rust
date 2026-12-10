@@ -1,0 +1,40 @@
+cargo test --locked -p flyenv-application --test installed_budget --test installed_lists --test restart_probes -- --nocapture
+   Compiling flyenv-module-api v0.1.0 (./crates/module-api)
+   Compiling flyenv-platform v0.1.0 (./crates/platform)
+   Compiling flyenv-core v0.1.0 (./crates/core)
+   Compiling flyenv-redis v0.1.0 (./crates/modules/redis)
+   Compiling flyenv-nginx v0.1.0 (./crates/modules/nginx)
+   Compiling flyenv-application v0.1.0 (./crates/application)
+    Finished `test` profile [unoptimized] target(s) in 2.99s
+     Running tests/installed_budget.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/fb8ea06d86f9cdc5/out/installed_budget-fb8ea06d86f9cdc5)
+
+running 1 test
+
+running 1 test
+nginx + redis batch expired in 3.019384209s; both probe descendants exited
+directory-change supersession returned the new version in 374.612375ms
+test combined_scan_uses_one_deadline_and_releases_both_children ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.50s
+
+test combined_scan_uses_one_deadline_and_releases_both_children ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.53s
+
+     Running tests/installed_lists.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/a2611b90c57a19cc/out/installed_lists-a2611b90c57a19cc)
+
+running 1 test
+test cache_modes_bulk_failure_revision_and_legacy_route_share_one_owner ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/restart_probes.rs (/tmp/flyenv-arch-nsh-target/debug/build/flyenv-application/c61d6f3fac0f859b/out/restart_probes-c61d6f3fac0f859b)
+
+running 2 tests
+test scan_in_child_process ... ok
+test restart_reuses_both_module_probes_and_rediscovers_changed_path ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+
+
+exit 0
