@@ -32,7 +32,7 @@ fn request(port: u16, path: &str) -> TcpStream {
 
 #[test]
 #[ignore = "requires an installed nginx executable"]
-fn saves_replace_only_the_captured_master_and_explicit_stop_wins_during_drain() {
+fn saved_restarts_preserve_the_owned_master_boundary_on_stop_failure_and_shutdown() {
     let root = tempfile::tempdir().unwrap();
     let app = Arc::new(AppContext::open(root.path().into()).unwrap());
     let bin = call(&app, "nginx.scan", json!({}))[0]["bin"].clone();
@@ -109,18 +109,20 @@ fn saves_replace_only_the_captured_master_and_explicit_stop_wins_during_drain() 
         "argument"
     );
 
-    let downstream = request(port, "/hold");
-    let mut held = None;
-    until(|| {
-        held = upstream.accept().ok();
-        held.is_some()
-    });
-    let args = guarded(&next);
-    let restart = {
-        let app = app.clone();
-        std::thread::spawn(move || app.request("nginx.restartSaved", &args))
+    let begin_drain = |service: &Value| {
+        let downstream = request(port, "/hold");
+        let mut held = None;
+        until(|| {
+            held = upstream.accept().ok();
+            held.is_some()
+        });
+        let args = guarded(service);
+        let owner = app.clone();
+        let restart = std::thread::spawn(move || owner.request("nginx.restartSaved", &args));
+        until(|| call(&app, "nginx.status", json!({}))["state"] == "stopping");
+        (downstream, held.unwrap().0, restart)
     };
-    until(|| call(&app, "nginx.status", json!({}))["state"] == "stopping");
+    let (downstream, held, restart) = begin_drain(&next);
     let stop = {
         let app = app.clone();
         std::thread::spawn(move || call(&app, "nginx.stop", json!({})))
@@ -154,5 +156,21 @@ fn saves_replace_only_the_captured_master_and_explicit_stop_wins_during_drain() 
         persisted["text"]
     );
     assert!(TcpStream::connect(occupied.local_addr().unwrap()).is_ok());
-    app.shutdown().unwrap();
+    save(&updated, &persisted);
+    let running = call(&app, "nginx.start", json!({"bin":bin}));
+    let (downstream, held, restart) = begin_drain(&running);
+    let shutdown = {
+        let owner = app.clone();
+        std::thread::spawn(move || owner.shutdown())
+    };
+    until(|| {
+        app.request("nginx.status", "{}")
+            .is_err_and(|error| error.code == "closing")
+    });
+    drop(held);
+    drop(downstream);
+    assert_eq!(restart.join().unwrap().unwrap_err().code, "closing");
+    shutdown.join().unwrap().unwrap();
+    assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    assert!(TcpStream::connect(occupied.local_addr().unwrap()).is_ok());
 }
