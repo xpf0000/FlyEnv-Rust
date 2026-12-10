@@ -220,7 +220,7 @@ export function Configuration(p: {
               id="config-save"
               name="Save"
               label={t("save")}
-              disabled={!dirty() || unavailable() || !canSave()}
+              disabled={unavailable() || !canSave()}
               onPress={() => void saveFile()}
             />
             <If when={dirty()}>

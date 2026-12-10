@@ -6,6 +6,10 @@ test("configuration exchange shares a draft and discards obsolete picker replies
     width: 960,
     height: 640,
   })
+  await app.waitFor("text:state disk | disk | 0 | ")
+  await app.press("id:config-save")
+  await app.keyboard.press("mod+s")
+  await app.waitFor("text:state disk | disk | 0 | ")
   await app.press("id:config-default")
   await app.waitFor("text:state template | disk | 0 | ")
   await app.press("id:config-import")
