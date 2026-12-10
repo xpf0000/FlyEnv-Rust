@@ -112,6 +112,28 @@ pub(crate) fn command_output_checked(
     timeout: Duration,
     check: impl Fn() -> io::Result<()>,
 ) -> io::Result<Output> {
+    supervised_output(command, timeout, false, check)
+}
+
+/// Isolated tools receive only the environment explicitly set on the Command.
+/// The Unix supervisor itself must clear its environment before forwarding it.
+pub fn isolated_output(
+    command: &mut Command,
+    timeout: Duration,
+    check: impl Fn() -> io::Result<()>,
+) -> io::Result<Output> {
+    supervised_output(command, timeout, true, || {
+        check_active()?;
+        check()
+    })
+}
+
+fn supervised_output(
+    command: &mut Command,
+    timeout: Duration,
+    isolated: bool,
+    check: impl Fn() -> io::Result<()>,
+) -> io::Result<Output> {
     check()?;
     let mut stdout = tempfile::tempfile()?;
     let mut stderr = tempfile::tempfile()?;
@@ -121,6 +143,9 @@ pub(crate) fn command_output_checked(
     let mut supervisor = {
         use std::os::unix::process::CommandExt;
         let mut shell = Command::new("/bin/sh");
+        if isolated {
+            shell.env_clear();
+        }
         shell
             .process_group(0)
             .args([
@@ -153,7 +178,10 @@ exit $?
     #[cfg(unix)]
     let command = &mut supervisor;
     #[cfg(not(unix))]
-    command.stdin(Stdio::null());
+    {
+        let _ = isolated;
+        command.stdin(Stdio::null());
+    }
     let mut child = command
         .stdout(stdout.try_clone()?)
         .stderr(stderr.try_clone()?)
@@ -213,4 +241,24 @@ exit $?
         stdout: collect(&mut stdout)?,
         stderr: collect(&mut stderr)?,
     })
+}
+
+#[cfg(all(test, unix))]
+mod isolated_tests {
+    use super::*;
+    #[test]
+    fn private_command_receives_only_explicit_environment() {
+        let mut cmd = Command::new("/bin/sh");
+        cmd.env_clear().env("FLYENV_PACKAGE_TEST", "private").args([
+            "-c",
+            r#"test "$FLYENV_PACKAGE_TEST" = private && test -z "$HOME" && test -z "$USER""#,
+        ]);
+        let result = isolated_output(&mut cmd, Duration::from_secs(2), || Ok(())).unwrap();
+        assert!(result.status.success());
+        let interrupted = isolated_output(&mut cmd, Duration::from_secs(2), || {
+            Err(io::ErrorKind::Interrupted.into())
+        })
+        .unwrap_err();
+        assert_eq!(interrupted.kind(), io::ErrorKind::Interrupted);
+    }
 }
