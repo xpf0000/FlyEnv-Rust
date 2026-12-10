@@ -717,7 +717,7 @@
       ],
       "implementation": [
         "crates/core/src/language_projects/mod.rs",
-        "src/modules/Nodejs/Projects.tsx"
+        "src/components/LanguageProjects/Projects.tsx"
       ],
       "acceptance": "docs/v1/modules/node-projects.md",
       "depends": [
@@ -959,8 +959,8 @@
       ],
       "implementation": [
         "crates/core/src/language_projects/documents.rs",
-        "src/modules/Nodejs/ProjectFiles.tsx",
-        "src/modules/Nodejs/ProjectDocuments.ts"
+        "src/components/LanguageProjects/ProjectFiles.tsx",
+        "src/components/LanguageProjects/ProjectDocuments.ts"
       ],
       "acceptance": "docs/v1/modules/node-projects.md",
       "depends": [
@@ -1157,6 +1157,126 @@
           "command": "node --experimental-transform-types tests/architecture/startup-groups.mjs",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/startup-groups.md"
+        }
+      }
+    },
+    {
+      "id": "python.foreground-projects",
+      "owner": "PythonModule / LanguageProjects",
+      "source": [
+        "src/fork/module/Python/index.ts",
+        "src/render/components/Python/Module.ts",
+        "src/render/components/LanguageProjects/Project.ts"
+      ],
+      "implementation": [
+        "crates/modules/python/src/lib.rs",
+        "crates/core/src/language_projects/run.rs",
+        "src/components/LanguageProjects/Module.tsx",
+        "src/modules/Python/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/python.md",
+      "depends": [
+        "shared version discovery",
+        "private foreground process groups",
+        "revision-bound project files"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/python-pre.md",
+        "post": "docs/v1/reviews/python-project-run-post.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/python-projects.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-node-running.py --python /opt/homebrew/bin/python3 /opt/local/bin/python3.13 --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/python-projects.md"
+        }
+      }
+    },
+    {
+      "id": "mongodb.package-sources",
+      "owner": "MongoModule / CatalogOperations",
+      "source": [
+        "src/render/components/MongoDB/Index.vue",
+        "src/fork/module/Mongodb/index.ts",
+        "src/render/components/VersionManager/port/setup.ts"
+      ],
+      "implementation": [
+        "src/modules/MongoDB/Module.tsx",
+        "crates/core/src/package_manager/catalog/operation.rs"
+      ],
+      "acceptance": "docs/v1/modules/mongodb-package-sources.md",
+      "depends": [
+        "trusted package row",
+        "shared terminal ownership"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/mongodb-sources-pre.md",
+        "post": "docs/v1/reviews/mongodb-sources-post.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/mongodb-sources.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-mongodb-sources.py --mode both --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/mongodb-sources.md"
+        }
+      }
+    },
+    {
+      "id": "mongodb.dbgate",
+      "owner": "MongoModule / DbGate",
+      "source": [
+        "src/render/components/MongoDB/Index.vue",
+        "src/fork/module/Mongodb/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/mongodb/src/dbgate/mod.rs",
+        "src/modules/MongoDB/DbGate.tsx"
+      ],
+      "acceptance": "docs/v1/modules/mongodb.md",
+      "depends": [
+        "owned MongoDB process",
+        "selected Node with npm",
+        "private loopback credentials"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/dbgate-pre.md",
+        "post": "docs/v1/reviews/dbgate-post.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/mongodb-dbgate.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked -p flyenv-application --test mongodb_dbgate -- --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/mongodb-dbgate.md"
         }
       }
     }

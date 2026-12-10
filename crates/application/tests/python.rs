@@ -220,10 +220,28 @@ time.sleep(60)
     }
     let runtime = home.join("python/project-runtimes");
     assert_eq!(fs::read_dir(&runtime).unwrap().count(), 2);
+    let sibling = |app: &AppContext| {
+        api(app, "python.ext.projectStatuses", json!({}))
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == ids[1]["id"])
+            .unwrap()
+            .clone()
+    };
+    let before = sibling(&app);
+    assert_eq!(before["state"], "running");
     assert_eq!(
         api(&app, "python.ext.projectStop", ids[0].clone())["state"],
         "stopped"
     );
+    let removed = &cases[0].2;
+    fs::rename(removed, removed.with_extension("removed")).unwrap();
+    assert!(
+        app.request("python.ext.projectStart", &ids[0].to_string())
+            .is_err()
+    );
+    assert_eq!(sibling(&app), before);
     assert_eq!(fs::read_dir(&runtime).unwrap().count(), 1);
     api(&app, "application.shutdown", json!({}));
     assert_eq!(fs::read_dir(&runtime).unwrap().count(), 0);

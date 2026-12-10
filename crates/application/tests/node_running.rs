@@ -151,10 +151,26 @@ http.createServer((_,res)=>res.end(JSON.stringify([process.pid,process.execPath,
     assert!(TcpStream::connect(("127.0.0.1", ports[0])).is_err());
     assert_eq!(read_server(ports[1])[0], b["pid"]);
     fs::remove_file(paths[0].join("app.js")).unwrap();
-    assert!(
-        app.request("node.ext.projectStart", &ids[0].to_string())
-            .is_err()
-    );
+    let _ = app.request("node.ext.projectStart", &ids[0].to_string());
+    // A loaded host can report a live process before Node reaches its entry point.
+    let until = Instant::now() + Duration::from_secs(5);
+    loop {
+        let statuses = project(&app, "projectStatuses", json!({}));
+        let failed = statuses
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["id"] == ids[0]["id"] && row["state"] == "error");
+        if failed {
+            break;
+        }
+        assert!(
+            Instant::now() < until,
+            "Missing entry point never reached error state"
+        );
+        std::thread::sleep(Duration::from_millis(15));
+    }
+    assert!(TcpStream::connect(("127.0.0.1", ports[0])).is_err());
     assert_eq!(read_server(ports[1])[0], b["pid"]);
     // The committed document and failed restart have separate outcomes.
     let mut bad = edited["items"]
