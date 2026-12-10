@@ -1,0 +1,15 @@
+# 已安装版本表首段验证
+
+2026-12-11 macOS arm64，Darwin 24.0.0，Rust 1.100.1，NSH 0.8.1。使用隔离的 `FLYENV_POC_HOME` 和临时目录。Rust、AppKit 入口和实际服务各自验证不同结果。
+
+| 命令 | 结果 |
+| --- | --- |
+| `python3 tests/ui/verify-service-table.py --screenshots-dir docs/v1/evidence/macos` | 退出 0。将本机真实 nginx 1.27.5 复制到两个不同的临时安装目录，在第三个候选返回不匹配的版本输出。两次启动 `App.tsx`，各 1/1。验证只有两个合法路径可选，失败行有原因且不可启动，选择第二行和给第一行写备注互不串行，第二行 Escape 后磁盘无备注。刷新并重启，第二行保持选中，第一行保留备注。移除扫描根并确认后两行及失败行离开列表，三个文件仍存在。 |
+| `nsh test tests/ui/ServiceTable.test.tsx --target macos` | 退出 0，2/2。无 service 的 provider 不显示启停，支持空结果、刷新、目录打开错误与重试，窄窗可打开详情。选目录替身返回取消、错误、有效目录；覆盖替换、写失败重试及移除后取消，核实动作作用于正确的临时列表。 |
+| `nsh test tests/architecture/Installed.test.tsx --target macos` | 退出 0，1/1。扫描共享、控制命令互斥、迟到的状态查询、单行错误及独立模块，另覆盖选 B、整轮失败时只读、不能启动 B、恢复后仍选择 B。 |
+| `cargo test --locked -p flyenv-application --test service_directories` | 退出 0，1/1。模块仅能解析该次扫描的安装目录，拒绝未知身份、错模块、消失的可执行文件和移出的扫描根。两个相同版本保留不同目录，识别失败可打开其发现目录，但不能执行配置检查。目录选择校验拒绝文件和相对路径。 |
+| `cargo test --locked -p flyenv-application --test installed_lists`、`cargo test --locked -p flyenv-module-api`、`python3 scripts/check-wire.py --write --self-test` | 均退出 0。缓存、批量查询及旧扫描入口保留已有语义，失败候选与合法项分离。20 个 DTO/枚举和 2 个模块方法通过协议对照。 |
+| `python3 scripts/verify-redis.py --screenshots-dir "$(mktemp -d)"` | 退出 0。独立 harness 通过两张服务表启动 Redis 和 Nginx，真实 RESP PONG、CONFIG GET timeout=23、并发 HTTP 200，停止 Nginx 后 Redis 继续响应，然后核对两个日志与端口关闭。 |
+| `nsh check`、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`python3 scripts/check-architecture.py` | 均退出 0。 |
+
+[1200×800 正常页面](service-table-wide.png) · [860×640 窄窗](service-table-narrow.png)。两张 PNG 分别为 2400×1600 与 1720×1280 像素。测试器报告锁屏时截图从 AppKit 进程内绘制。安装目录打开与扫描目录选择分别通过实际 NSH `open_path` 与 `OpenDialog::folders` 调用；目录权属由 Rust 实测，UI 取消、确认、失败和重试由选择器替身实测。当前桌面锁定，系统文件面板完成选择和 Finder 可见窗口实测仍待补充。PATH 与 alias 的系统写入、Windows 删除、完整原版备注键及专属 EXT 不在此首段。[桌面权限观测](config-system-panel.md)

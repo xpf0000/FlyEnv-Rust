@@ -55,6 +55,21 @@ function InstalledProbe() {
     })
     await service.scan()
     assert(!(await service.serviceAction("check")), "service without a syntax checker")
+    const sameVersion = [{bin:"/one/bin/tool"}, {bin:"/two/bin/tool"}]
+    let reportFailed = false, controls = 0
+    const retried = new InstalledController({
+      scan: async () => ({items:sameVersion, issues:[], error:reportFailed ? new Error("Scan failed") : null}),
+      status: async () => ({state:"stopped", pid:null, bin:null, error:null}),
+      control: async () => {controls++; return {state:"stopped", pid:null, bin:null,error:null}},
+      fail:()=>{},
+    })
+    await retried.scan()
+    retried.selected.set(sameVersion[1].bin)
+    reportFailed = true
+    assert(!(await retried.scan()) && retried.selected()==="" && retried.staleInstallations().length===2,"failed rows read only")
+    assert(!(await retried.serviceAction("start",sameVersion[1].bin)) && controls===0,"stale controls rejected")
+    reportFailed = false
+    assert(await retried.scan() && retried.selected()===sameVersion[1].bin,"restore explicit choice after retry")
     const one = fixture("/one/service")
     const two = fixture("/two/service")
     assert(one.module.scan() === one.module.scan(), "duplicate scan")

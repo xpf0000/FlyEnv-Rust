@@ -28,7 +28,7 @@ impl NginxModule {
         &self,
         directories: &[PathBuf],
         batch: &flyenv_shared::directory_batch::DirectoryBatch,
-    ) -> Result<Vec<Installation>> {
+    ) -> Result<flyenv_module_api::service::InstallationScan> {
         let permit = self.scans.start()?;
         let candidates = discover(
             "nginx",
@@ -39,7 +39,8 @@ impl NginxModule {
             &self.environment,
             batch,
         )?;
-        let probes = candidates.into_iter().map(|candidate| {
+        let mut report = flyenv_module_api::service::InstallationScan::default();
+        for candidate in candidates {
             permit.check()?;
             let bin = candidate.bin;
             let version = self.cache.version(
@@ -48,23 +49,25 @@ impl NginxModule {
                 || permit.check(),
                 valid_version,
                 |path| parse_version(permit.version_output(path, "-v")?),
-            )?;
-            Ok(Installation {
-                install_dir: candidate.install_dir,
-                in_path: candidate.in_path,
-                aliases: candidate.aliases,
-                bin,
+            );
+            report.record(
+                Installation {
+                    install_dir: candidate.install_dir,
+                    in_path: candidate.in_path,
+                    aliases: candidate.aliases,
+                    bin,
+                    version: String::new(),
+                    source: candidate.source.into(),
+                    paths: BTreeMap::from([
+                        ("configPath".into(), self.config()),
+                        ("accessLog".into(), self.prefix().join("logs/access.log")),
+                        ("errorLog".into(), self.prefix().join("logs/error.log")),
+                    ]),
+                },
                 version,
-                source: candidate.source.into(),
-                paths: BTreeMap::from([
-                    ("configPath".into(), self.config()),
-                    ("accessLog".into(), self.prefix().join("logs/access.log")),
-                    ("errorLog".into(), self.prefix().join("logs/error.log")),
-                ]),
-            })
-        });
-        let mut list = flyenv_module_api::service::verified_installations(probes)?;
-        list.sort_by_key(|v| {
+            );
+        }
+        report.items.sort_by_key(|v| {
             (
                 std::cmp::Reverse(version_components(&v.version)),
                 v.source != "PoC",
@@ -72,8 +75,12 @@ impl NginxModule {
         });
         let mut latest = lock(&self.versions)?;
         permit.check()?;
-        *latest = list.iter().map(|v| (v.bin.clone(), v.clone())).collect();
-        Ok(list)
+        *latest = report
+            .items
+            .iter()
+            .map(|v| (v.bin.clone(), v.clone()))
+            .collect();
+        Ok(report)
     }
     pub(crate) fn selected(&self, executable: &Path) -> Result<PathBuf> {
         let bin = executable.canonicalize()?;

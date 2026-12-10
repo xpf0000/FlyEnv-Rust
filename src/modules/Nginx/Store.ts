@@ -14,10 +14,12 @@ export const profile = signal<NginxPreferences>(emptyProfile)
 export const profileLoaded = signal(false)
 let writes = Promise.resolve()
 let profileRevision = 0
-function persistProfile(value: NginxPreferences) {
+function persistProfile(change: (saved: NginxPreferences) => NginxPreferences) {
   profileRevision++
-  profile.set(value)
-  const write = writes.then(() => request("nginxPreferences.save", { ...value })).then(() => {})
+  const write = writes.then(async () => {
+    const next = await request<NginxPreferences>("nginxPreferences.save", change(profile()))
+    profile.set(next)
+  })
   writes = write.catch(fail)
   return write
 }
@@ -40,14 +42,18 @@ export async function loadProfile(current = () => true) {
 }
 export function selectVersion(bin: string) {
   selected.set(bin)
-  void persistProfile({ ...profile(), selected: bin }).catch(() => {})
+  void persistProfile(saved => ({ ...saved, selected: bin })).catch(() => {})
 }
 export function saveNote(bin: string, value: string) {
-  const notes = { ...profile().notes, [bin]: value.trim().slice(0, 200) }
-  return persistProfile({ ...profile(), notes })
+  return persistProfile(saved => {
+    const notes = { ...saved.notes }, text = value.trim().slice(0, 200)
+    if (text) notes[bin] = text
+    else delete notes[bin]
+    return { ...saved, notes }
+  })
 }
 export async function saveDirs(dirs: string[]) {
-  await persistProfile({ ...profile(), dirs })
+  await persistProfile(saved => ({ ...saved, dirs }))
   await refreshAfterChange()
 }
 export function fail(err: unknown) {
@@ -77,7 +83,7 @@ export function fail(err: unknown) {
 
 // The module owns its binary selection, service controller and persisted profile.
 const installed = new InstalledController<Installation>({
-  scan: (force) => nginx.scan(profile().dirs, force),
+  scan: (force) => nginx.scanReport(profile().dirs, force),
   status: nginx.status,
   control: nginx.control,
   check: { run: nginx.check, checked: (output) => notify("checkOk", output) },
@@ -85,6 +91,9 @@ const installed = new InstalledController<Installation>({
 })
 export const {
   installations,
+  staleInstallations,
+  scanError,
+  issues,
   selected,
   service,
   serviceBusy,

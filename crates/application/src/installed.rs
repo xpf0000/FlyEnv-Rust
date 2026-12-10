@@ -1,6 +1,6 @@
 //! One installed-list owner per registered module. Scans run outside the state lock.
 use crate::registry::ModuleRegistry;
-use flyenv_module_api::service::Installation;
+use flyenv_module_api::service::{Installation, InstallationIssue, InstallationScan};
 use flyenv_shared::{Error, Result, lock};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -47,6 +47,7 @@ pub struct InstalledList {
     pub module: String,
     pub state: ListStatus,
     pub items: Arc<[Installation]>,
+    pub issues: Arc<[InstallationIssue]>,
     pub error: Option<Error>,
 }
 
@@ -116,6 +117,43 @@ impl ListCache {
         Ok(())
     }
 
+    pub fn installation_directory(&self, bin: &std::path::Path) -> Result<PathBuf> {
+        let state = lock(&self.state)?;
+        let list = &state.last;
+        if !matches!(list.state, ListStatus::Ready | ListStatus::Failed) {
+            return Err(Error::new("selection", "Refresh the installation list"));
+        }
+        let directory = list
+            .issues
+            .iter()
+            .find(|row| row.bin == bin)
+            .map(|row| &row.install_dir)
+            .or_else(|| {
+                if list.state != ListStatus::Ready {
+                    return None;
+                }
+                list.items
+                    .iter()
+                    .find(|row| row.bin == bin)
+                    .map(|row| &row.install_dir)
+            })
+            .ok_or_else(|| Error::new("selection", "Choose a discovered installation"))?
+            .clone();
+        drop(state);
+        if !bin.is_file()
+            || bin.canonicalize()? != bin
+            || !bin.starts_with(&directory)
+            || !directory.is_dir()
+            || directory.canonicalize()? != directory
+        {
+            return Err(Error::new(
+                "selection",
+                "Installation directory changed; refresh the list",
+            ));
+        }
+        Ok(directory)
+    }
+
     pub fn preferences_saved(&self, dirs: &[PathBuf]) -> Result<()> {
         let mut state = lock(&self.state)?;
         if state
@@ -134,7 +172,7 @@ impl ListCache {
         module: &str,
         mode: QueryMode,
         inputs: ScanInputs,
-        scan: impl FnOnce() -> Result<Vec<Installation>>,
+        scan: impl FnOnce() -> Result<InstallationScan>,
     ) -> Result<InstalledList> {
         let deadline = flyenv_platform::scan::deadline();
         let flight = {
@@ -193,11 +231,17 @@ impl ListCache {
             state.flight = None;
             match result {
                 Ok(rows) => {
-                    state.last.items = rows.into();
-                    state.last.error = None;
-                    state.last.state = ListStatus::Ready;
+                    state.last.error = rows.failure();
+                    state.last.issues = rows.issues.into();
+                    if state.last.error.is_some() {
+                        state.last.state = ListStatus::Failed;
+                    } else {
+                        state.last.items = rows.items.into();
+                        state.last.state = ListStatus::Ready;
+                    }
                 }
                 Err(error) => {
+                    state.last.issues = Arc::default();
                     state.last.error = Some(error);
                     state.last.state = ListStatus::Failed;
                 }
@@ -218,8 +262,8 @@ impl ListCache {
         &self,
         flight: &Arc<Flight>,
         deadline: Instant,
-        scan: impl FnOnce() -> Result<Vec<Installation>>,
-    ) -> Result<Vec<Installation>> {
+        scan: impl FnOnce() -> Result<InstallationScan>,
+    ) -> Result<InstallationScan> {
         let mut state = lock(&self.state)?;
         loop {
             if !state
@@ -309,6 +353,7 @@ impl InstalledQuery {
                     state: ListStatus::Failed,
                     error: Some(error),
                     items: Arc::default(),
+                    issues: Arc::default(),
                 })
         };
         if self.targets.len() <= 1 || self.mode == QueryMode::Cached {
@@ -352,7 +397,7 @@ mod tests {
                 owner.query("fixture", QueryMode::Load, inputs("old"), || {
                     running.send(()).unwrap();
                     blocked.recv().unwrap();
-                    Ok(vec![])
+                    Ok(InstallationScan::default())
                 })
             });
             started.recv().unwrap();
@@ -395,8 +440,11 @@ mod tests {
                 })
             });
             waited("late");
-            let latest = scope
-                .spawn(|| lists.query("fixture", QueryMode::Load, inputs("latest"), || Ok(vec![])));
+            let latest = scope.spawn(|| {
+                lists.query("fixture", QueryMode::Load, inputs("latest"), || {
+                    Ok(InstallationScan::default())
+                })
+            });
             waited("latest");
             let joined = scope.spawn(|| {
                 lists.query("fixture", QueryMode::Load, inputs("latest"), || {

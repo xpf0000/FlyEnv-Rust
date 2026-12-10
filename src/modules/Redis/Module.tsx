@@ -27,7 +27,7 @@ export function createRedisModule(sessions: TerminalSessions): ModuleDefinition 
 function createRuntime(sessions: TerminalSessions, current: () => boolean) {
   const redis = new ModuleClient("redis")
   const service = new InstalledController<Installation>({
-    scan: (force) => redis.scan([], force),
+    scan: (force) => redis.scanReport([], force),
     status: redis.status,
     control: redis.control,
     check: { run: redis.check, checked: (output) => notify("checkOk", output) },
@@ -43,6 +43,12 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
   const provider = {
     name: "Redis",
     installations: service.installations,
+    issues: service.issues,
+    staleInstallations: service.staleInstallations,
+    scanError: service.scanError,
+    openInstallation: redis.openInstallation,
+    environment: true,
+    aliases: true,
     selected: service.selected,
     selectVersion: (bin: string) => service.selected.set(bin),
     fetching: service.fetching,
@@ -114,7 +120,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     ),
     service: {
       running: service.running,
-      disabled: () => service.serviceBusy() || !service.selected() || !service.service(),
+      disabled: () => service.serviceBusy() || (!service.running() && !service.selected()) || !service.service(),
       disabledReason: () => service.serviceBusy() ? "busy" : !service.selected() ? "notSelected" : "serviceStatusUnavailable",
       toggle: service.toggleService,
     },

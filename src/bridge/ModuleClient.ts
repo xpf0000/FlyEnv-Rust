@@ -28,11 +28,21 @@ export class ModuleClient<
     return this.call<Operations[K]["result"]>("ext." + name, args)
   }
 
-  scan = async (dirs: string[], force = true): Promise<Item[]> => {
+  scanReport = async (dirs: string[], force = true) => {
     const query: InstalledQuery = { targets: [{ module: this.moduleId, dirs }], mode: force ? "refresh" : "load" }
     const [list] = await request<InstalledList[]>("application.installed", query)
-    if (list.error) throw new BackendError(list.error.code, list.error.message)
-    return list.items as Item[]
+    return {
+      items: list.items as Item[],
+      issues: list.issues,
+      error: list.error && new BackendError(list.error.code, list.error.message),
+    }
+  }
+  openInstallation = (bin: string) => FlyEnv.openInstallation(this.moduleId, bin)
+  chooseScanDirectory = () => FlyEnv.chooseScanDirectory(this.moduleId)
+  scan = async (dirs: string[], force = true): Promise<Item[]> => {
+    const result = await this.scanReport(dirs, force)
+    if (result.error) throw result.error
+    return result.items
   }
   status = () => this.call<Service>("status")
   control = (action: "start" | "stop" | "restart", bin: string) =>

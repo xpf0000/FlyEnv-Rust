@@ -40,6 +40,13 @@ impl InstallationProvider for NginxModule {
         directories: &[PathBuf],
         batch: &flyenv_shared::directory_batch::DirectoryBatch,
     ) -> Result<Vec<Installation>> {
+        self.discover_versions(directories, batch)?.verified()
+    }
+    fn scan_report_in_batch(
+        &self,
+        directories: &[PathBuf],
+        batch: &flyenv_shared::directory_batch::DirectoryBatch,
+    ) -> Result<flyenv_module_api::service::InstallationScan> {
         self.discover_versions(directories, batch)
     }
 }

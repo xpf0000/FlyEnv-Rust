@@ -1,10 +1,10 @@
 import { signal } from "nsh"
-import type { Service } from "../../bridge"
+import type { InstallationIssue, Service } from "../../bridge"
 
 export type ServiceAction = "start" | "stop" | "restart" | "check"
 
 export interface DiscoveryProvider<Item> {
-  scan(force?: boolean): Promise<Item[]>
+  scan(force?: boolean): Promise<Item[] | { items: Item[]; issues: InstallationIssue[]; error: Error | null }>
   fail(error: unknown): void
 }
 
@@ -16,10 +16,14 @@ export interface InstalledProvider<Item> extends DiscoveryProvider<Item> {
 
 export class InstallationsController<Item extends { bin: string }> {
   readonly installations = signal<Item[]>([])
+  readonly scanError = signal("")
+  readonly staleInstallations = signal<Item[]>([])
+  readonly issues = signal<InstallationIssue[]>([])
   readonly selected = signal("")
   readonly fetching = signal(false)
   readonly current = () => this.installations().find((v) => v.bin === this.selected())
   private scanQueue?: Promise<boolean>
+  private selectionBeforeFailure = ""
 
   protected generation = 0
   private freshQueue?: Promise<boolean>
@@ -29,11 +33,20 @@ export class InstallationsController<Item extends { bin: string }> {
 
   invalidate = () => {
     this.generation++
+    this.selectionBeforeFailure = ""
     this.scanQueue = this.freshQueue = undefined
     this.fetching.set(false)
     this.installations.set([])
+    this.issues.set([])
+    this.staleInstallations.set([])
+    this.scanError.set("")
     this.selected.set("")
     this.onInvalidated()
+  }
+
+  private suspendSelection() {
+    if (this.selected()) this.selectionBeforeFailure = this.selected()
+    this.selected.set("")
   }
 
   protected onInvalidated() {}
@@ -62,17 +75,40 @@ export class InstallationsController<Item extends { bin: string }> {
     this.fetching.set(true)
     this.scanQueue = this.discovery
       .scan(force)
-      .then((items) => {
+      .then((result) => {
         if (!this.isCurrent(generation)) return false
+        const report = Array.isArray(result) ? {items: result, issues: [], error: null} : result
+        this.issues.set(report.issues)
+        if (report.error) {
+          this.staleInstallations.set(report.items.filter(v => !report.issues.some(issue => issue.bin === v.bin)))
+          this.installations.set([])
+          this.suspendSelection()
+          this.scanError.set(report.error.message)
+          this.discovery.fail(report.error)
+          return false
+        }
+        this.staleInstallations.set([])
+        this.scanError.set("")
+        const items = report.items
         this.installations.set(items)
-        if (!items.some((v) => v.bin === this.selected()))
+        const choice = this.selected() || this.selectionBeforeFailure
+        this.selectionBeforeFailure = ""
+        if (items.some(v=>v.bin===choice)) this.selected.set(choice)
+        else
           this.selected.set(
             items.find((v) => v.bin === this.preferredBin())?.bin ?? items[0]?.bin ?? "",
           )
         return true
       })
       .catch((error) => {
-        if (this.isCurrent(generation)) this.discovery.fail(error)
+        if (this.isCurrent(generation)) {
+          if (this.installations().length) this.staleInstallations.set(this.installations())
+          this.installations.set([])
+          this.issues.set([])
+          this.suspendSelection()
+          this.scanError.set(error instanceof Error ? error.message : String(error))
+          this.discovery.fail(error)
+        }
         return false
       })
       .finally(() => {
@@ -133,7 +169,7 @@ export class InstalledController<Item extends { bin: string }> extends Installat
   }
 
   serviceAction = async (action: ServiceAction, bin = this.selected()): Promise<boolean> => {
-    if (this.serviceBusy() || (!bin && action !== "stop")) return false
+    if (this.serviceBusy() || (action !== "stop" && !this.installations().some(item => item.bin === bin))) return false
     const generation = this.generation
     const check = this.provider.check
     this.serviceBusy.set(true)

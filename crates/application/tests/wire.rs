@@ -90,6 +90,14 @@ fn serialize_bridge_contracts() {
     common.insert("ListTarget", json!(query.targets));
     common.insert("InstalledQuery", json!([query]));
     common.insert("InstalledList", results);
+    common.insert(
+        "InstallationIssue",
+        json!([flyenv_module_api::service::InstallationIssue {
+            bin: path.clone(),
+            install_dir: path.clone(),
+            error: flyenv_shared::Error::new("version", "Unknown version")
+        }]),
+    );
     common.insert("Phase", json!(phase));
     common.insert("TransferState", json!(transfer));
     common.insert("Capability", manifest["capabilities"].clone());

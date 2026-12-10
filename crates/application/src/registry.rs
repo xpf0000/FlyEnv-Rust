@@ -127,6 +127,18 @@ impl ModuleRegistry {
         Ok(())
     }
 
+    pub(crate) fn installation_directory(
+        &self,
+        id: &str,
+        bin: &std::path::Path,
+    ) -> Result<std::path::PathBuf> {
+        let entry = self
+            .entries
+            .get(id)
+            .ok_or_else(|| Error::new("unknown_module", id))?;
+        entry.lists.installation_directory(bin)
+    }
+
     pub(crate) fn observe_environment(&self) -> u64 {
         self.environment.as_ref().map_or(0, |env| env.generation())
     }
@@ -162,7 +174,7 @@ impl ModuleRegistry {
                 let rows = module
                     .installations()
                     .ok_or_else(|| Error::new("unsupported_capability", "scan"))?
-                    .scan_in_batch(dirs, batch)?;
+                    .scan_report_in_batch(dirs, batch)?;
                 if revision()? != before
                     || self
                         .environment

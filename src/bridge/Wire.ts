@@ -9,7 +9,13 @@ export interface InstalledList {
   module: string
   state: ListStatus
   items: Installation[]
+  issues: InstallationIssue[]
   error: WireError | null
+}
+export interface InstallationIssue {
+  bin: string
+  installDir: string
+  error: WireError
 }
 export interface InstalledQuery {
   targets: ListTarget[]

@@ -91,7 +91,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     page: () => <NginxPage versions={versions} />,
     service: {
       running,
-      disabled: () => !selected() || serviceBusy() || !service(),
+      disabled: () => (!running() && !selected()) || serviceBusy() || !service(),
       disabledReason: () => serviceBusy() ? "busy" : !selected() ? "notSelected" : "serviceStatusUnavailable",
       toggle: toggleService,
     },

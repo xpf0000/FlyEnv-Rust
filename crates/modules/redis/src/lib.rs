@@ -237,6 +237,13 @@ impl InstallationProvider for RedisModule {
         directories: &[PathBuf],
         batch: &flyenv_shared::directory_batch::DirectoryBatch,
     ) -> Result<Vec<Installation>> {
+        self.scan_report_in_batch(directories, batch)?.verified()
+    }
+    fn scan_report_in_batch(
+        &self,
+        directories: &[PathBuf],
+        batch: &flyenv_shared::directory_batch::DirectoryBatch,
+    ) -> Result<flyenv_module_api::service::InstallationScan> {
         let permit = self.scans.start()?;
         let candidates = discover(
             "redis-server",
@@ -247,7 +254,8 @@ impl InstallationProvider for RedisModule {
             &self.environment,
             batch,
         )?;
-        let probes = candidates.into_iter().map(|candidate| {
+        let mut report = flyenv_module_api::service::InstallationScan::default();
+        for candidate in candidates {
             permit.check()?;
             let version = self.cache.version(
                 &candidate.bin,
@@ -255,23 +263,27 @@ impl InstallationProvider for RedisModule {
                 || permit.check(),
                 Self::valid_version,
                 |path| Self::parse_version(permit.version_output(path, "-v")?),
-            )?;
-            Ok(Installation {
-                bin: candidate.bin,
-                install_dir: candidate.install_dir,
-                source: candidate.source.into(),
-                aliases: candidate.aliases,
-                in_path: candidate.in_path,
+            );
+            report.record(
+                Installation {
+                    bin: candidate.bin,
+                    install_dir: candidate.install_dir,
+                    source: candidate.source.into(),
+                    aliases: candidate.aliases,
+                    in_path: candidate.in_path,
+                    version: String::new(),
+                    paths: Default::default(),
+                },
                 version,
-                paths: Default::default(),
-            })
-        });
-        let mut items = flyenv_module_api::service::verified_installations(probes)?;
-        items.sort_by_key(|v| std::cmp::Reverse(version_components(&v.version)));
+            );
+        }
+        report
+            .items
+            .sort_by_key(|v| std::cmp::Reverse(version_components(&v.version)));
         let mut latest = lock(&self.bins)?;
         permit.check()?;
-        *latest = items.iter().map(|v| v.bin.clone()).collect();
-        Ok(items)
+        *latest = report.items.iter().map(|v| v.bin.clone()).collect();
+        Ok(report)
     }
 }
 

@@ -22,6 +22,17 @@ pub trait InstallationProvider: Send + Sync {
     }
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>>;
 
+    fn scan_report_in_batch(
+        &self,
+        directories: &[PathBuf],
+        batch: &flyenv_shared::directory_batch::DirectoryBatch,
+    ) -> Result<crate::service::InstallationScan> {
+        Ok(crate::service::InstallationScan {
+            items: self.scan_in_batch(directories, batch)?,
+            issues: vec![],
+        })
+    }
+
     /// Modules that enumerate common directories share this query's filesystem snapshot.
     fn scan_in_batch(
         &self,

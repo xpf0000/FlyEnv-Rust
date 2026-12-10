@@ -1,0 +1,40 @@
+import { expect, open, test } from "nsh/test"
+
+test("registered columns, empty result and installation folder errors", async () => {
+  const app = await open("./ServiceTableProbe.tsx", { platform: "macos", width: 1080, height: 640 })
+  await app.waitUntil(() => app.texts().some((v) => v.includes("Fixture")))
+  for (const caption of ["Env", "Alias", "Service", "Remark"])
+    expect(app.texts()).not.toContain(caption)
+  await app.press("id:service-refresh")
+  const target = "id:open-installation-%2Ffixture%2Fbin%2Ftool"
+  await app.press(target)
+  await app.waitUntil(() =>
+    app.texts().some((text) => text.includes("Folder temporarily unavailable")),
+  )
+  await app.press(target)
+  await app.waitFor('text:state [[],"/fixture/bin/tool"]')
+  await app.setViewport(540, 550)
+  await app.press("id:details-%2Ffixture%2Fbin%2Ftool")
+  await app.waitUntil(() => app.texts().includes("/fixture/bin/tool"))
+})
+
+test("scan directory selection stages cancellation, retry, replacement and removal", async () => {
+  const app = await open("./ServiceTableProbe.tsx", { platform: "macos", width: 920, height: 680 })
+  await app.press("id:service-directories")
+  await app.press("id:add-scan-directory")
+  expect(app.enabled("id:save-scan-directories")).toBe(false)
+  await app.press("id:add-scan-directory")
+  await app.waitUntil(() => app.texts().some((text) => text.includes("Picker failed")))
+  await app.press("id:add-scan-directory")
+  await app.waitUntil(() => app.texts().includes("/fixture/chosen"))
+  await app.press("text:Change directory")
+  await app.waitUntil(() => app.texts().includes("/fixture/changed"))
+  await app.press("id:save-scan-directories")
+  await app.waitUntil(() => app.texts().some((text) => text.includes("Save failed")))
+  await app.press("id:save-scan-directories")
+  await app.waitFor('text:state [["/fixture/changed"],""]')
+  await app.press("id:service-directories")
+  await app.press("text:Remove")
+  await app.press("text:Cancel")
+  await app.waitFor('text:state [["/fixture/changed"],""]')
+})

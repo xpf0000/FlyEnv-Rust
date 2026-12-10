@@ -171,6 +171,33 @@ impl AppContext {
         }
     }
 
+    pub fn installation_directory(
+        &self,
+        module_id: &str,
+        bin: &std::path::Path,
+    ) -> Result<PathBuf> {
+        self.admission.request(false, || {
+            self.modules.installation_directory(module_id, bin)
+        })
+    }
+
+    pub fn selected_scan_directory(
+        &self,
+        module_id: &str,
+        path: &std::path::Path,
+    ) -> Result<PathBuf> {
+        self.admission.request(false, || {
+            let module = self.modules.get(module_id)?;
+            if module.installations().is_none() || module.preferences().is_none() {
+                return Err(Error::new("unsupported_capability", "scan directories"));
+            }
+            if !path.is_absolute() || !path.is_dir() {
+                return Err(Error::new("argument", "Choose an existing directory"));
+            }
+            Ok(path.canonicalize()?)
+        })
+    }
+
     /// Resolve a log through the same module capability and file checks used to read it.
     pub fn log_file_for_reveal(&self, module_id: &str, kind: &str) -> Result<PathBuf> {
         self.admission.request(false, || {

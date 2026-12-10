@@ -40,29 +40,53 @@ pub struct Installation {
     pub paths: BTreeMap<String, PathBuf>,
 }
 
-/// Only verified candidates become selectable. A disappeared file or an unrelated
-/// version banner is an ordinary miss. A failed OS probe leaves the list unknown
-/// when no independent candidate succeeded.
-pub fn verified_installations(
-    probes: impl IntoIterator<Item = flyenv_shared::Result<Installation>>,
-) -> flyenv_shared::Result<Vec<Installation>> {
-    let mut rows = Vec::new();
-    let mut error = None;
-    for probe in probes {
-        match probe {
-            Ok(row) => rows.push(row),
-            Err(e) if matches!(e.code, "missing" | "version") => {}
-            Err(e) => {
-                error.get_or_insert(e);
+/// A discovered executable whose version could not be verified. Kept outside
+/// selectable installations so legacy clients cannot accidentally start it.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallationIssue {
+    pub bin: PathBuf,
+    pub install_dir: PathBuf,
+    pub error: flyenv_shared::Error,
+}
+
+#[derive(Default)]
+pub struct InstallationScan {
+    pub items: Vec<Installation>,
+    pub issues: Vec<InstallationIssue>,
+}
+
+impl InstallationScan {
+    pub fn record(&mut self, mut item: Installation, version: flyenv_shared::Result<String>) {
+        match version {
+            Ok(version) => {
+                item.version = version;
+                self.items.push(item);
             }
+            Err(error) if error.code != "missing" => self.issues.push(InstallationIssue {
+                bin: item.bin,
+                install_dir: item.install_dir,
+                error,
+            }),
+            Err(_) => {}
         }
     }
-    if rows.is_empty()
-        && let Some(error) = error
-    {
-        return Err(error);
+
+    /// A missing file or unrelated version banner is an ordinary miss. A failed
+    /// OS probe leaves the list unknown only when no independent candidate succeeded.
+    pub fn failure(&self) -> Option<flyenv_shared::Error> {
+        if !self.items.is_empty() {
+            return None;
+        }
+        self.issues
+            .iter()
+            .find(|issue| issue.error.code != "version")
+            .map(|issue| issue.error.clone())
     }
-    Ok(rows)
+
+    pub fn verified(self) -> flyenv_shared::Result<Vec<Installation>> {
+        self.failure().map_or(Ok(self.items), Err)
+    }
 }
 
 #[cfg(test)]
@@ -80,12 +104,6 @@ mod discovery_tests {
         };
         let ignored = || Error::new("version", "unrelated banner");
         let gone = || Error::new("missing", "candidate removed");
-        assert!(
-            verified_installations([Err(ignored()), Err(gone())])
-                .unwrap()
-                .is_empty()
-        );
-        assert!(verified_installations([Err(timeout()), Err(ignored())]).is_err());
         let bin = PathBuf::from("verified");
         let verified = Installation {
             bin: bin.clone(),
@@ -96,7 +114,15 @@ mod discovery_tests {
             install_dir: PathBuf::new(),
             paths: BTreeMap::new(),
         };
-        let rows = verified_installations([Err(timeout()), Ok(verified)]).unwrap();
+        let mut report = InstallationScan::default();
+        report.record(verified.clone(), Err(ignored()));
+        report.record(verified.clone(), Err(gone()));
+        assert_eq!(report.issues.len(), 1);
+        assert!(report.failure().is_none());
+        report.record(verified.clone(), Err(timeout()));
+        assert!(report.failure().is_some());
+        report.record(verified, Ok("1.2".into()));
+        let rows = report.verified().unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].bin, bin);
     }

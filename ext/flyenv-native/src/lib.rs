@@ -62,6 +62,34 @@ impl FlyEnv {
         subscribe(flyenv_application::legacy_transfer_route(), listener, cx)
     }
 
+    /// Only a row discovered by this module may resolve an installation directory.
+    pub async fn open_installation(module_id: String, bin: String) -> Result<(), String> {
+        let path = blocking(move || {
+            context()?
+                .installation_directory(&module_id, bin.as_ref())
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        open_path(path).await.map_err(|e| failure("open", e))
+    }
+
+    /// Ask the user to choose an existing directory for this module’s scan preferences.
+    pub async fn choose_scan_directory(module_id: String) -> Result<Option<String>, String> {
+        let paths = pick_paths(nsh_core::file_dialog::OpenDialog::folders()).await?;
+        let Some(path) = paths.and_then(|paths| paths.into_iter().next()) else {
+            return Ok(None);
+        };
+        blocking(move || {
+            context()?
+                .selected_scan_directory(&module_id, &path)
+                .map(|dir| Some(dir.to_string_lossy().into_owned()))
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))?
+    }
+
     /// Select a registered module's existing log in the platform file manager.
     pub async fn reveal_log(module_id: String, kind: String) -> Result<(), String> {
         let path = blocking(move || {

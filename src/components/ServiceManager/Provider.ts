@@ -1,3 +1,5 @@
+import type { InstallationIssue } from "../../bridge"
+
 export interface InstalledVersion {
   bin: string
   installDir: string
@@ -17,6 +19,12 @@ export interface ProcessStatus {
 export interface ServiceManagerProvider<Item extends InstalledVersion = InstalledVersion> {
   name: string
   installations(): Item[]
+  issues?(): InstallationIssue[]
+  staleInstallations?(): Item[]
+  scanError?(): string
+  openInstallation?(bin: string): Promise<void>
+  environment?: boolean
+  aliases?: boolean
   selected(): string
   selectVersion(bin: string): void
   fetching(): boolean
@@ -31,6 +39,7 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
     save(bin: string, text: string): Promise<void>
   }
   directories?: {
+    choose(): Promise<string | null>
     get(): string[]
     save(paths: string[]): Promise<void>
   }
