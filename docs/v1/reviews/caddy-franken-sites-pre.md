@@ -29,7 +29,7 @@
 | 2.8.4 | 8.3.32 | 1.12.2 | Caddy 42670（55424 / 55425），FrankenPHP 42705（55426 / 55427） |
 | 2.11.2 | 8.4.23 | 1.10.1 | Caddy 43345（55472 / 55473），FrankenPHP 43354（55474 / 55475） |
 
-复跑需要原版检出中已有的 TypeScript/Vue/tsx、三个明确指定的真实二进制和 macOS 受支持的私有监听。两对均退出 0。[独立夹具](../../../tests/parity/verify-original-franken-sites.mjs)
+复跑需要原版检出中已有的 TypeScript/Vue/tsx、三个明确指定的真实二进制和 macOS 受支持的私有监听。[独立夹具](../../../tests/parity/verify-original-franken-sites.mjs)
 
 ```sh
 ../FlyEnv/node_modules/.bin/tsx --tsconfig ../FlyEnv/tsconfig.json \
@@ -39,3 +39,7 @@
 ```
 
 普通回环 HTTP 的静态、FPM、嵌入 PHP 与按路径代理具备开发前置证据。新版 TLS、自动证书/外部证书、同状态窗口、旧配置和失败事务仍要在各自正式入口验收。主清单中的外部签名证书回放与本次内部 CA 相互补充。
+
+## 夹具退出复验
+
+历史第一轮完成请求后残留了 FrankenPHP 42705、Caddy 42670 和 PHP-FPM 42664，原夹具在等子进程退出时没有超时。三个进程及私有监听已回收。修正后两组 HTTP、私有 CA 校验的 HTTPS、代理和两类 PHP 响应重跑通过，夹具均退出 0。两套 FrankenPHP 的终止都触发了三秒超时，夹具只对自己启动的 PID 补发 SIGKILL，并等待退出。第一组 Caddy 4720、FrankenPHP 4725 的四个端口为 58322、58323、58325、58326。第二组 Caddy 4820、FrankenPHP 4822 的端口为 58434–58437。进程均已退出，所有八个端口均拒绝新连接。额外在最后一次 HTTP 断言后暂停一个夹具子进程，确认强制回收路径在可重复施加的卡死中也释放四个端口。此处记录的是原版对照夹具的退出方式。

@@ -64,6 +64,20 @@ async function reserve(server) {
   return server.address().port
 }
 function close(server) { return new Promise(resolve => server.close(resolve)) }
+async function stopChild(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return
+  const done = once(child, 'exit')
+  const force = setTimeout(() => {
+    console.warn(`Fixture PID ${child.pid} did not exit on SIGTERM; sending SIGKILL.`)
+    child.kill('SIGKILL')
+  }, 3000)
+  try {
+    child.kill('SIGTERM')
+    await done
+  } finally {
+    clearTimeout(force)
+  }
+}
 function get(port, pathname, ca, hostname = 'localhost') {
   return new Promise((resolve, reject) => {
     const client = ca ? https : http
@@ -175,9 +189,7 @@ try {
   assert.deepEqual(await get(ch, '/sapi.php', undefined, 'php.localhost'), [200, 'fpm-fcgi'])
   console.log('Both engines answered independently and concurrently on four private loopback listeners.')
 } finally {
-  for (const child of children.reverse()) if (child.exitCode === null && child.signalCode === null) {
-    const done = once(child, 'exit'); child.kill('SIGTERM'); await done
-  }
+  await Promise.all(children.map(stopChild))
   for (const server of [upstream, ...listeners]) if (server.listening) await close(server)
   await rm(root, { recursive: true, force: true })
 }
