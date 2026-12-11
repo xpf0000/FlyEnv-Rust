@@ -1,0 +1,7 @@
+{
+  "module": "meilisearch",
+  "Empty": {},
+  "Selected": {"bin":"string"},
+  "DocumentTarget": {"stdoutKind":"string","stderrKind":"string","directory":"string"},
+  "operations": {"documentTarget":{"args":"Selected","result":"DocumentTarget"},"webUrl":{"args":"Empty","result":"string?"}}
+}

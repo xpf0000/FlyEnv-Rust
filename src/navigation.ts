@@ -238,14 +238,6 @@ export const modules: ModuleEntry[] = [
     service: true,
   },
   {
-    id: "meilisearch",
-    en: "Meilisearch",
-    zh: "Meilisearch",
-    group: "searchEngine",
-    icon: "meilisearch",
-    service: true,
-  },
-  {
     id: "typesense",
     en: "Typesense",
     zh: "Typesense",
