@@ -44,7 +44,7 @@ export const Setup = () => ({
   fetching: ref(false),
   appStore: AppStore(),
   versions: ref(rows),
-  versionRunning: computed(() => rows.some((row) => row.run)),
+  versionRunning: computed(() => rows.some((row) => row.running)),
   editingNoteKey: ref(undefined),
   editingNoteValue: ref(""),
   noteKey: (row) => row.bin,

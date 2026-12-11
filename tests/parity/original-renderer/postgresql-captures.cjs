@@ -41,6 +41,7 @@ module.exports = async ({ root, w, js, until, wait }) => {
     row("17").directory,
   )
   assert.equal(await js(edit + ".disabled"), true)
+  assert.equal(await js("document.querySelector('button.status.start').disabled"), false)
   await capture("running")
   for (const major of ["17", "18"]) {
     await open(major, major, 1200, 800)
