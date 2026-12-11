@@ -1,0 +1,11 @@
+[package]
+name = "flyenv-maven"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+flyenv-core = { path = "../../core" }
+flyenv-module-api = { path = "../../module-api" }
+flyenv-platform = { path = "../../platform" }
+flyenv-shared = { path = "../../shared" }

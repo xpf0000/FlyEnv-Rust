@@ -6,7 +6,9 @@ registerMessages("javaProjects", {
   bind: ["Java version", "Java 版本"],
 })
 
-export function createJavaModule() {
+type Additional = NonNullable<Parameters<typeof languageProjectModule>[1]["additional"]>
+
+export function createJavaModule(additional: Additional) {
   return languageProjectModule({
     typeFlag: "java",
     moduleType: "language",
@@ -19,5 +21,6 @@ export function createJavaModule() {
   }, {
     title: () => t("javaProjects.title"),
     runtimeLabel: () => t("javaProjects.bind"),
+    additional,
   })
 }

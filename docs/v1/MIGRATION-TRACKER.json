@@ -2083,6 +2083,34 @@
       }
     },
     {
+      "id": "java.maven-installed-and-catalogs",
+      "owner": "Maven installation provider consumed by the Java workspace",
+      "source": [
+        "src/fork/module/Maven/index.ts",
+        "src/render/components/Java/Index.vue",
+        "src/render/components/VersionManager/all.vue"
+      ],
+      "implementation": [
+        "crates/modules/maven/src/lib.rs",
+        "src/modules/Maven/Module.tsx",
+        "src/app/Composition.ts"
+      ],
+      "acceptance": "docs/v1/modules/maven.md",
+      "depends": ["Maven foreground version identity", "Java runtime", "system catalogs"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/maven-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/maven-installed.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-maven-installed.py --maven MAVEN3 MAVEN4 --java-home JDK21 --brew --brew-cache CACHE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/maven-installed.md"
+        }
+      }
+    },
+    {
       "id": "java.bound-foreground-projects",
       "owner": "Java toolchains and shared LanguageProjects",
       "source": [

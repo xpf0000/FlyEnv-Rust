@@ -1254,6 +1254,7 @@ dependencies = [
  "flyenv-hosts",
  "flyenv-java",
  "flyenv-mailpit",
+ "flyenv-maven",
  "flyenv-meilisearch",
  "flyenv-memcached",
  "flyenv-minio",
@@ -1409,6 +1410,16 @@ dependencies = [
  "libc",
  "serde",
  "tempfile",
+]
+
+[[package]]
+name = "flyenv-maven"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
 ]
 
 [[package]]

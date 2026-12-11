@@ -1,0 +1,64 @@
+import { effect, platform, signal, untracked, View } from "nsh"
+import type { Installation } from "../../bridge"
+import { ModuleClient } from "../../bridge/ModuleClient"
+import { installationTable } from "../../components/ServiceManager/Installations"
+import ServiceManager from "../../components/ServiceManager/Index"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import { Segments } from "../../components/UI"
+import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
+import VersionManager from "../../components/VersionManager/Index"
+import { PackageSources } from "../../components/VersionManager/PackageSources"
+import { t } from "../../lang"
+
+const Maven = {
+  typeFlag: "maven",
+  label: "Maven",
+  capabilities: ["installations", "packageCatalog"],
+} as const
+
+export function createMavenTab(sessions: TerminalSessions, current: () => boolean) {
+  const client = new ModuleClient<Installation>(Maven.typeFlag)
+  const { list, provider } = installationTable(Maven.typeFlag, Maven.label, client, current)
+  const source = signal("local")
+  const catalogs = new PackageSources(platform.os, false, client)
+  const operations = new CatalogOperations(sessions, catalogs, {
+    module: Maven.typeFlag,
+    label: Maven.label,
+    installed: list.refreshAfterChange,
+  })
+  let loaded = false
+  const page = () => {
+    effect(() => {
+      if (source() !== "local") return
+      untracked(() => {
+        if (!loaded && !list.fetching()) void list.scan(false).then(result => { loaded = result })
+      })
+    })
+    return <View class="flex-1 min-h-0 gap-3">
+      <If when={catalogs.options.length > 0}>
+        <Segments id="maven-source" value={source()} onChange={source.set}
+          items={[{ value: "local", title: t("installed") }, { value: "library", title: t("versions") }]} />
+      </If>
+      <If when={source() === "local"} else={<VersionManager provider={{
+        title: Maven.label,
+        catalogs,
+        operations,
+        homepage: { label: "maven.apache.org", url: "https://maven.apache.org/" },
+      }} />}>
+        <ServiceManager provider={provider} />
+      </If>
+    </View>
+  }
+  return {
+    tabs: [{ id: "maven", title: () => Maven.label, page }],
+    pending: () => operations.pending() || sessions.owns(Maven.typeFlag),
+    refreshInstalled: () => {
+      if (loaded || list.fetching()) void list.refreshAfterChange()
+    },
+    dispose: () => {
+      operations.dispose()
+      catalogs.dispose()
+      list.invalidate()
+    },
+  }
+}

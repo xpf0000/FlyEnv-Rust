@@ -28,9 +28,10 @@ type Options = {
   inUse?: () => boolean
   catalogSessions?: TerminalSessions
   staticSource?: (refreshInstalled: () => Promise<boolean>) => StaticController
-  additional?: (refreshInstalled: () => Promise<boolean>) => {
+  additional?: (refreshInstalled: () => Promise<boolean>, current: () => boolean) => {
     tabs: ModuleTab[]
     pending?: () => boolean
+    refreshInstalled?: () => void
     dispose?: () => void
   }
 }
@@ -49,7 +50,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         })
       : undefined
     const versions = catalogs && operations ? { catalogs, operations, static: staticSource } : undefined
-    const additional = options.additional?.(list.refreshAfterChange)
+    const additional = options.additional?.(list.refreshAfterChange, current)
     const files = new ProjectDocuments({
       list: id => client.specific("projectFiles", {id}),
       read: key => client.readConfig(key),
@@ -166,6 +167,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         !!staticSource?.active() || !!staticSource?.busy(),
       refreshInstalled: () => {
         if (installedLoaded || list.fetching()) void list.refreshAfterChange()
+        additional?.refreshInstalled?.()
       },
       dispose: () => {
         operations?.dispose()
