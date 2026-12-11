@@ -1240,6 +1240,43 @@
       }
     },
     {
+      "id": "mcp.transport-and-approval",
+      "owner": "Private HTTP listener, settings and typed capability approvals",
+      "source": [
+        "src/main/core/MCPServer.ts",
+        "src/main/core/MCPRuntime.ts",
+        "src/main/core/MCPConfigManager.ts",
+        "src/main/core/MCPTools.ts",
+        "src/shared/httpServerStop.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/mcp.md",
+      "depends": ["owned listener and shutdown", "token and browser origins", "typed tool capabilities and existing permissions"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/mcp-runtime-pre.md"},
+      "evidence": []
+    },
+    {
+      "id": "mcp.plugin-workflow",
+      "owner": "Plugin installation generation, shared worker and MCP diagnostics",
+      "source": [
+        "src/main/core/PluginMCPRegistry.ts",
+        "src/main/core/MCPAudit.ts",
+        "src/main/core/ForkManager.ts",
+        "src/main/plugins/PluginManager.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/mcp.md",
+      "depends": ["verified plugin installation", "tool registry and approval policy", "worker drain and private data"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/mcp-runtime-pre.md"},
+      "evidence": []
+    },
+    {
       "id": "application.legacy-data-copy",
       "owner": "Explicit migration preview, data ownership and rollback",
       "source": [
