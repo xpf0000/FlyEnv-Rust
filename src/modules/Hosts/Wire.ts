@@ -29,6 +29,14 @@ export interface SiteList {
   applyError: string | null
   staged: boolean
 }
+export interface SystemHostsPreview {
+  path: string
+  content: string
+  digest: string
+  entries: string
+  merged: string | null
+  error: string | null
+}
 export interface SaveSite {
   revision: string
   id?: string
@@ -39,6 +47,7 @@ export interface RemoveSite {
   id: string
 }
 export interface Operations {
+  systemHostsPreview: { args: NoArgs; result: SystemHostsPreview }
   sites: { args: NoArgs; result: SiteList }
   saveSite: { args: SaveSite; result: SiteList }
   removeSite: { args: RemoveSite; result: SiteList }

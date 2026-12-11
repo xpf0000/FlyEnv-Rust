@@ -1,6 +1,15 @@
 import { registerMessages, t } from "../../lang"
 
 registerMessages("sites", {
+  openHosts: ["Open Hosts", "打开 Hosts"],
+  currentFile: ["Current file", "系统文件"],
+  plannedEntries: ["Site entries", "站点条目"],
+  mergedFile: ["Preview changes", "预览变更"],
+  hostsReadOnly: ["Read-only preview. Changes have not been written to the system file.", "只读预览。变更尚未写入系统文件。"],
+  hostsSame: ["The system file already matches the preview.", "系统文件与预览一致。"],
+  hostsChanged: ["The FlyEnv block would change.", "FlyEnv 托管块将发生变更。"],
+  noHostEntries: ["No site entries to apply", "暂无待应用的站点条目"],
+  emptyHostsFile: ["The file is empty", "文件为空"],
   title: ["Site", "站点"],
   add: ["Add site", "添加站点"],
   edit: ["Edit site", "编辑站点"],

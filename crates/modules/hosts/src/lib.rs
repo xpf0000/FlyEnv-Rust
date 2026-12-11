@@ -1,6 +1,7 @@
 //! Private site definitions and web-server configuration inputs.
 mod nginx;
 mod store;
+mod system_hosts;
 pub use nginx::{VirtualHosts, render_nginx};
 pub use store::{Site, SiteDraft, SiteList, Sites};
 

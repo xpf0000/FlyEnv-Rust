@@ -59,6 +59,10 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 | 第三方插件 | [签名实验及宿主缺口](PLUGIN-FEASIBILITY.md) | 已有签名包正反验签；接续验证受限能力调用、装卸、撤销和后台任务回收。现有 flyenv-native 桥仅供受信任的内置页面调用。 |
 | 桌面交互和系统安装 | [终端实机范围](TERMINAL-FEASIBILITY.md)、[配置与日志](GATE-4.md) | 已有中文输入与拖选记录。系统剪贴板往返、候选窗位置、带密码交互各自需要独立证据。实际 Homebrew 安装与卸载应在允许变更的账户中验收。 |
 
+### 验证系统 hosts 只读预览
+
+在 macOS 运行 `python3 tests/ui/verify-system-hosts.py`。流程使用新数据根登记测试域名、重新打开站点抽屉、恢复无效清单，并检查系统文件的 inode、修改时间和摘要。文件合并、临时发布和冲突运行 `cargo test -p flyenv-hosts`；读取失败和迟到结果运行 `nsh test tests/ui/SystemHosts.test.tsx --target macos`。
+
 ### 重现 A6 的 macOS Release 对照
 
 从仓库根运行以下命令。比较脚本使用同一台 Mac、两个 Release bundle 及每次启动独立的数据根。测量首窗和页面切换需要当前会话具备 macOS 辅助功能权限。

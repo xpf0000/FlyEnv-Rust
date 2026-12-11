@@ -63,6 +63,9 @@ impl SoftwareModule for HostModule {
 
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         vec![
+            ModuleOperation::new("systemHostsPreview", |_: Empty| {
+                crate::system_hosts::preview(&self.sites)
+            }),
             ModuleOperation::new("sites", |_: Empty| self.sites.list()),
             ModuleOperation::new("saveSite", |args: Save| {
                 let _edit = lock(&self.mutation)?;

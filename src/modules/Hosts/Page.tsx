@@ -6,7 +6,8 @@ import { fail } from "../../core/Notification"
 import { Action, ChoiceField, Empty, Field, font, IconButton, panel, Toggle } from "../../components/UI"
 import { t } from "../../lang"
 import { siteText as text } from "./lang"
-import type { Site, SiteDraft, SiteList } from "./Wire"
+import { SystemHosts } from "./SystemHosts"
+import type { Site, SiteDraft, SiteList, SystemHostsPreview } from "./Wire"
 
 export interface Draft {
   id?: string
@@ -29,11 +30,13 @@ interface PageProps {
   remove(site: Site): void
   apply(): void
   change(patch: Partial<Draft>): void
+  readHosts(): Promise<SystemHostsPreview>
   refresh(): void
 }
 
 export function Page(p: PageProps) {
   const search = signal("")
+  const hostsOpen = signal(false)
   const items = () => {
     const filter = search().trim().toLowerCase()
     return p.snapshot?.items.filter(site => [site.name, site.alias, site.root].some(value =>
@@ -49,6 +52,7 @@ export function Page(p: PageProps) {
       <View class="min-w-[140px] flex-1">
         <Field id="site-search" value={search()} placeholder={text("search")} onChange={search.set} />
       </View>
+      <Action id="site-open-hosts" label={text("openHosts")} onPress={() => hostsOpen.set(true)} />
       <IconButton id="site-refresh" name="icon_refresh" label={t("refresh")} disabled={p.busy} onPress={p.refresh} />
       <If when={!!p.snapshot?.items.length && !p.snapshot?.applyError}>
         <Action id="site-apply" label={text("apply")} disabled={p.busy} onPress={p.apply} />
@@ -85,6 +89,7 @@ export function Page(p: PageProps) {
         </View>}</Each>
       </If>
     </Scroll>
+    <If when={hostsOpen()}><SystemHosts read={p.readHosts} close={() => hostsOpen.set(false)} /></If>
     <If when={!!p.draft}>
       <Editor state={p.draft!} busy={p.busy} error={p.error} versions={p.versions} versionError={p.versionError}
         lookup={p.lookup} close={p.close} save={p.save} change={p.change} />

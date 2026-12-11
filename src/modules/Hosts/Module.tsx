@@ -103,6 +103,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     const apply = () => { void workflow(() => client.specific("applySites", {})).catch(fail) }
     return {
       page: () => <Page snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} running={server.running()}
+        readHosts={() => client.specific("systemHostsPreview", {})}
         versions={versions()} versionError={versionError()} lookup={lookup}
         edit={edit} close={close} save={save} remove={remove} apply={apply}
         change={patch => {

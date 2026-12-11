@@ -257,6 +257,11 @@ impl Sites {
         })
     }
 
+    pub(super) fn hosts_entries(&self) -> Result<String> {
+        let _guard = lock(&self.edit)?;
+        crate::system_hosts::entries(&self.read()?.rows)
+    }
+
     pub fn list(&self) -> Result<SiteList> {
         let _guard = lock(&self.edit)?;
         Ok(self.read()?.list())

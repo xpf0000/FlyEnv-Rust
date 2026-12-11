@@ -18,12 +18,32 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     }});
     let saved = call("saveSite", &args);
     assert_eq!(saved["items"][0]["name"], "wire.test");
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    let preview = {
+        let mut data = call("systemHostsPreview", &json!({}));
+        assert!(data["digest"].as_str().is_some_and(|v| v.len() == 64));
+        assert!(
+            data["entries"]
+                .as_str()
+                .is_some_and(|value| value.contains("wire.test"))
+        );
+        // Never export a developer's live system hosts mappings into wire samples.
+        data["content"] = json!("fixture");
+        if data["merged"].is_string() {
+            data["merged"] = json!("fixture");
+        }
+        data["digest"] = json!("fixture");
+        data
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    let preview = json!({"path":"","content":"","digest":"","entries":"","merged":null,"error":"unsupported_platform"});
     let applied = call("applySites", &json!({}));
     assert_eq!(applied["revision"], saved["revision"]);
     let remove = json!({"id":saved["items"][0]["id"],"revision":applied["revision"]});
     let removed = call("removeSite", &remove);
     assert_eq!(removed["items"], json!([]));
     json!({
+        "systemHostsPreview":{"args":{},"result":preview},
         "sites":{"args":{},"result":initial},
         "applySites":{"args":{},"result":applied},
         "saveSite":{"args":args,"result":saved},
