@@ -220,8 +220,49 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
         for name, bins in families:
             key = quote(str(bins[-1]), safe="")
             steps(enter(name) + f'await app.waitUntil(()=>app.accessibility("id:select-{key}")?.selected===true)')
-            for i, bin in enumerate(bins):
-                steps(power(bin, True))
-                assert sql(name, bin, i, "SELECT value FROM proof.data;").stdout.strip() == name + "-" + series[name][i]
-                steps(power(bin, False))
+            old, new = bins
+            old_key = quote(str(old), safe="")
+            next_key = quote(str(new), safe="")
+            preferences = home / name / "preferences.json"
+            with socket.socket() as occupied:
+                occupied.bind(("127.0.0.1", 0))
+                occupied.listen()
+                target_port = occupied.getsockname()[1]
+                config = home / name / f"my-{series[name][1]}.cnf"
+                original_port = f"port = {ports[name, 1]}"
+                text = config.read_text()
+                assert text.count(original_port) == 1
+                changed = text.replace(original_port, f"port = {target_port}")
+                steps('await app.press("id:tab-config")\n'
+                      + f'await app.waitFor("id:{name}-config-editor")\n'
+                      + edit(name, changed) + 'await app.press("id:tab-service")')
+                assert config.read_text() == changed
+                ports[name, 1] = target_port
+                steps(power(old, True))
+                old_pid = int(receipt(name, 0).read_text().strip())
+                assert sql(name, old, 0, "SELECT value FROM proof.data;").stdout.strip() == name + "-" + series[name][0]
+                steps(f'await app.waitUntil(()=>app.accessibility("id:select-{old_key}")?.selected===true)')
+                steps(f'await app.waitFor("id:service-start-{next_key}")\n'
+                      f'await app.waitUntil(()=>app.enabled("id:service-start-{next_key}"))\n'
+                      f'await app.press("id:service-start-{next_key}")\n'
+                      f'await app.waitUntil(()=>app.texts().some(s=>s.includes("Cannot bind loopback port {ports[name, 1]}")),{{timeout:20000}})\n'
+                      'await app.press("id:notice-close")\n'
+                      f'await app.waitUntil(()=>app.accessibility("id:select-{old_key}")?.selected===true)')
+                assert json.loads(preferences.read_text())["selected"] == str(old)
+                assert int(receipt(name, 0).read_text().strip()) == old_pid
+                assert not receipt(name, 1).exists()
+                assert sql(name, old, 0, "SELECT value FROM proof.data;").stdout.strip() == name + "-" + series[name][0]
+            steps(power(new, True) +
+                  f'await app.waitUntil(()=>app.accessibility("id:select-{next_key}")?.selected===true)' +
+                  shot(name + "-direct-switch"))
+            assert json.loads(preferences.read_text())["selected"] == str(new)
+            assert not receipt(name, 0).exists() and not running(old_pid)
+            with socket.socket() as probe:
+                assert probe.connect_ex(("127.0.0.1", ports[name, 0])) != 0
+            new_pid = int(receipt(name, 1).read_text().strip())
+            assert old_pid != new_pid
+            assert sql(name, new, 1, "SELECT value FROM proof.data;").stdout.strip() == name + "-" + series[name][1]
+            steps(power(new, False))
+            assert not receipt(name, 1).exists() and not running(new_pid)
+            print(f"{name} occupied port preserved {old_pid}, direct switch acquired {new_pid}", flush=True)
     print("All four authenticated SQL profiles retained independent data after reopening", flush=True)
