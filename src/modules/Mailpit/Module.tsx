@@ -15,6 +15,7 @@ import type { Installation } from "../../bridge"
 import type { Operations } from "./Wire"
 
 registerMessages("mailpit", { inbox: ["Open Mailpit inbox", "打开 Mailpit 收件箱"], log: ["Log", "日志"],
+  logChanged: ["Reload the Mailpit log before clearing it.", "请重新加载 Mailpit 日志后再清空。"],
   stopped: ["Start Mailpit to open the inbox.", "请先启动 Mailpit 再打开收件箱。"] })
 
 export function createMailpitModule() {
@@ -50,7 +51,10 @@ export function createMailpitModule() {
           check={{disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check")}} />},
       {id: "logs", title: () => t("mailpit.log"), page: () =>
         <LogView editorId="mailpit-log" label="Mailpit" read={cursor => client.readLog("server", cursor)}
-          reveal={() => client.revealLog("server")} clear={() => client.clearLog("server")} fail={fail} />},
+          reveal={() => client.revealLog("server")} clear={(cursor) => {
+            if (!cursor) throw new Error(t("mailpit.logChanged"))
+            return client.clearLog("server", cursor.id)
+          }} fail={fail} />},
     ]
     const scan = () => list.scan(false)
     return {

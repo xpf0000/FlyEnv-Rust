@@ -120,12 +120,13 @@ export function LogView(p: {
   const clear = async () => {
     if (!available()) return
     const target = path()
+    const confirmedCursor = cursor
     clearing.set(true)
     try {
       if (!application && !(await confirm(t("clear"), t("clearLog", { path: target })))) return
       if (!alive || path() !== target) return
       generation++
-      await p.clear(cursor)
+      await p.clear(confirmedCursor)
       if (alive) {
         text.set("")
         notify("logCleared")

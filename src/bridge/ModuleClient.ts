@@ -87,7 +87,7 @@ export class ModuleClient<
   readLog = (kind: string, cursor?: LogCursor) =>
     this.call<LogChunk>("logs", { kind, cursor })
   revealLog = (kind: string) => FlyEnv.revealLog(this.moduleId, kind)
-  clearLog = (kind: string) => this.call<LogChunk>("logClear", { kind })
+  clearLog = (kind: string, expectedId?: string) => this.call<LogChunk>("logClear", { kind, expectedId })
   watchDownload = (receive: (snapshot: Download) => void) =>
     FlyEnv.watchTransfer(this.moduleId, (raw) => receive(JSON.parse(raw) as Download))
 }

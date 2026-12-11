@@ -26,6 +26,8 @@ struct Args {
     bin: Option<PathBuf>,
     version: Option<String>,
     kind: Option<String>,
+    #[serde(rename = "expectedId")]
+    expected_id: Option<String>,
     text: Option<String>,
     revision: Option<String>,
     target: Option<String>,
@@ -180,7 +182,14 @@ pub(crate) fn invoke(
             required(&args.revision, "revision")?,
         )?),
         "logs" => encode(logs()?.read_log(args.kind()?, args.cursor.as_ref())?),
-        "logClear" => encode(logs()?.clear(args.kind()?)?),
+        "logClear" => {
+            let provider = logs()?;
+            let kind = args.kind()?;
+            encode(match args.expected_id.as_deref() {
+                Some(id) => provider.clear_confirmed(kind, id)?,
+                None => provider.clear(kind)?,
+            })
+        }
         _ => Err(Error::new("method", operation)),
     }
 }

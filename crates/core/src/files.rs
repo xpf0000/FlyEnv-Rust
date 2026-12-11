@@ -422,7 +422,22 @@ fn next_journal_id(path: &Path, root: &Path, metadata: &std::fs::Metadata) -> Re
 }
 
 pub fn clear_log(path: &Path, root: &Path, kind: &str) -> Result<LogChunk> {
-    clear_log_if_current(path, root, kind, None)
+    clear_module_log(path, root, kind, None)
+}
+
+/// Clear the same physical file the module displayed before confirmation.
+pub fn clear_module_log(
+    path: &Path,
+    root: &Path,
+    kind: &str,
+    expected_id: Option<&str>,
+) -> Result<LogChunk> {
+    let file = open_private_log(path, root, File::options().write(true))?;
+    let id = file_id(&current_log_metadata(&file, path, root)?)?;
+    if expected_id.is_some_and(|expected| expected != id) {
+        return Err(Error::new("conflict", "Log file changed before clearing"));
+    }
+    truncate_log(file, path, kind, id)
 }
 
 pub fn clear_log_if_current(
@@ -446,6 +461,10 @@ pub fn clear_log_if_current(
     } else {
         file_id(&current_log_metadata(&file, path, root)?)?
     };
+    truncate_log(file, path, kind, id)
+}
+
+fn truncate_log(file: File, path: &Path, kind: &str, id: String) -> Result<LogChunk> {
     file.set_len(0)?;
     // A concurrent writer may already be appending. Report the committed truncation,
     // then let the next read consume that data with the actual open file's identity.

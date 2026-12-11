@@ -67,6 +67,12 @@ pub trait ConfigProvider: Send + Sync {
 pub trait LogProvider: Send + Sync {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk>;
     fn clear(&self, kind: &str) -> Result<LogChunk>;
+    fn clear_confirmed(&self, _kind: &str, _id: &str) -> Result<LogChunk> {
+        Err(flyenv_shared::Error::new(
+            "unsupported_capability",
+            "Identity-checked log clear",
+        ))
+    }
 }
 pub trait VersionProvider: Send + Sync {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>>;

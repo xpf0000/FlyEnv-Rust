@@ -347,3 +347,143 @@ echo 'mailpit v1.2.3 compiled with a fixture'
     );
     app.shutdown().unwrap();
 }
+
+#[test]
+#[ignore = "requires two installed Mailpit releases in FLYENV_TEST_MAILPIT_BINS"]
+fn unexpected_exit_recovers_ephemeral_and_persistent_inboxes() {
+    let bins: Vec<_> = env::split_paths(&env::var_os("FLYENV_TEST_MAILPIT_BINS").unwrap())
+        .map(|p| p.canonicalize().unwrap())
+        .collect();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let app = AppContext::open(root.clone()).unwrap();
+    let dirs: Vec<_> = bins.iter().map(|p| p.parent().unwrap()).collect();
+    call(&app, "mailpit.scan", json!({"dirs":dirs}));
+    let (web, smtp) = free_ports();
+    let base = call(&app, "mailpit.configRead", json!({}))["text"]
+        .as_str()
+        .unwrap()
+        .replace(":8025", &format!(":{web}"))
+        .replace(":1025", &format!(":{smtp}"));
+    let save = |text: &str| {
+        let doc = call(&app, "mailpit.configRead", json!({}));
+        call(
+            &app,
+            "mailpit.configSave",
+            json!({"revision":doc["revision"],"text":text}),
+        );
+    };
+    for (i, bin) in bins.iter().enumerate() {
+        let text = if i == 0 {
+            base.clone()
+        } else {
+            format!("{base}\nMP_DATABASE=data/inbox.sqlite\n")
+        };
+        save(&text);
+        call(
+            &app,
+            "mailpitPreferences.save",
+            json!({"dirs":dirs,"selected":bin,"notes":{}}),
+        );
+        let start = || call(&app, "mailpit.start", json!({"bin":bin}));
+        let state = start();
+        assert_eq!(&state["bin"], &json!(bin));
+        let pid = state["pid"].as_u64().unwrap();
+        deliver(smtp, "private crash proof");
+        let messages = || {
+            serde_json::from_str::<Value>(&http(web, "/api/v1/messages")).unwrap()["messages"]
+                .as_array()
+                .unwrap()
+                .clone()
+        };
+        let id = messages()[0]["ID"].clone();
+        let sent = std::process::Command::new("/bin/kill")
+            .args(["-KILL", &pid.to_string()])
+            .status()
+            .unwrap();
+        assert!(sent.success());
+        let mut status = Value::Null;
+        for _ in 0..100 {
+            status = call(&app, "mailpit.status", json!({}));
+            if status["state"] == "error" {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        assert_eq!(status["state"], "error", "{status}");
+        assert!(status["pid"].is_null());
+        assert_eq!(call(&app, "mailpit.ext.webUrl", json!({})), Value::Null);
+        assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, web)).is_err());
+        let external = TcpListener::bind((Ipv4Addr::LOCALHOST, smtp)).unwrap();
+        assert!(
+            app.request("mailpit.start", &json!({"bin":bin}).to_string())
+                .is_err()
+        );
+        assert_eq!(call(&app, "mailpit.ext.webUrl", json!({})), Value::Null);
+        drop(external);
+        let next = start();
+        assert_ne!(next["pid"], pid);
+        if i == 0 {
+            assert!(messages().is_empty())
+        } else {
+            assert_eq!(messages()[0]["ID"], id)
+        }
+        println!(
+            "crash and recovery release {i}: {pid} -> {}, private HTTP {web} / SMTP {smtp}, SMTP occupation refused",
+            next["pid"]
+        );
+        call(&app, "mailpit.stop", json!({}));
+    }
+}
+
+#[test]
+fn log_confirmation_survives_config_changes_and_file_rotation() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let app = AppContext::open(root.clone()).unwrap();
+    let base = call(&app, "mailpit.configRead", json!({}))["text"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let save = |text: &str| {
+        let doc = call(&app, "mailpit.configRead", json!({}));
+        call(
+            &app,
+            "mailpit.configSave",
+            json!({"revision":doc["revision"],"text":text}),
+        );
+    };
+    let log_a = root.join("mailpit/a.log");
+    let log_b = root.join("mailpit/b.log");
+    fs::write(&log_a, "first log").unwrap();
+    fs::write(&log_b, "second log").unwrap();
+    save(&format!("{base}\nMP_LOG_FILE={}\n", log_a.display()));
+    let shown = call(&app, "mailpit.logs", json!({"kind":"server"}));
+    assert_eq!(shown["text"], "first log");
+    save(&format!("{base}\nMP_LOG_FILE={}\n", log_b.display()));
+    let clear = |id: &Value| {
+        app.request(
+            "mailpit.logClear",
+            &json!({"kind":"server","expectedId":id}).to_string(),
+        )
+    };
+    assert_eq!(clear(&shown["cursor"]["id"]).unwrap_err().code, "conflict");
+    assert_eq!(fs::read_to_string(&log_b).unwrap(), "second log");
+    let log = || call(&app, "mailpit.logs", json!({"kind":"server"}));
+    let before_rotation = log();
+    fs::rename(&log_b, log_b.with_extension("old")).unwrap();
+    fs::write(&log_b, "replacement").unwrap();
+    assert_eq!(
+        clear(&before_rotation["cursor"]["id"]).unwrap_err().code,
+        "conflict"
+    );
+    assert_eq!(fs::read_to_string(&log_b).unwrap(), "replacement");
+    let current = log();
+    clear(&current["cursor"]["id"]).unwrap();
+    assert_eq!(fs::read_to_string(&log_b).unwrap(), "");
+    assert_eq!(fs::read_to_string(&log_a).unwrap(), "first log");
+    assert_eq!(
+        fs::read_to_string(log_b.with_extension("old")).unwrap(),
+        "second log"
+    );
+}
