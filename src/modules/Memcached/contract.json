@@ -1,0 +1,6 @@
+{
+  "module": "memcached",
+  "Selected": {"bin?":"string"},
+  "DocumentTarget": {"version":"string","kind":"string","stdoutKind":"string","stderrKind":"string","port?":"u32","runningPort?":"u32"},
+  "operations": {"documentTarget":{"args":"Selected","result":"DocumentTarget"}}
+}

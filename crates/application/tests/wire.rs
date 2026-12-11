@@ -5,6 +5,8 @@ mod groups;
 mod hosts;
 #[path = "wire/language_projects.rs"]
 mod language_projects;
+#[path = "wire/memcached.rs"]
+mod memcached;
 #[path = "wire/mysql_family.rs"]
 mod mysql_family;
 #[path = "wire/php.rs"]
@@ -380,7 +382,7 @@ fn serialize_bridge_contracts() {
         std::fs::write(
             dest,
             serde_json::to_vec(
-                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app)}}),
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"memcached":memcached::samples(&app, root.path()),"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app)}}),
             )
             .unwrap(),
         )

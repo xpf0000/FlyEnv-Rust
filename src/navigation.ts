@@ -187,14 +187,6 @@ export const modules: ModuleEntry[] = [
     service: true,
   },
   {
-    id: "memcached",
-    en: "Memcached",
-    zh: "Memcached",
-    group: "cacheAndQueue",
-    icon: "memcached",
-    service: true,
-  },
-  {
     id: "rabbitmq",
     en: "RabbitMQ",
     zh: "RabbitMQ",
