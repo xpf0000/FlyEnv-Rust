@@ -290,19 +290,28 @@ fn open_private_log(path: &Path, root: &Path, options: &mut std::fs::OpenOptions
             .mode(0o600);
     }
     let file = options.open(&checked)?;
-    let meta = file.metadata()?;
+    current_log_metadata(&file, path, root)?;
+    Ok(file)
+}
+
+fn current_log_metadata(file: &File, path: &Path, root: &Path) -> Result<std::fs::Metadata> {
+    let checked = checked_private_file(path, root)?;
+    let entry = checked.symlink_metadata()?;
+    let handle = file.metadata()?;
+    if !handle.is_file() || !entry.is_file() {
+        return Err(Error::new("ownership", "Expected a regular log file"));
+    }
+    if file_id(&handle)? != file_id(&entry)? {
+        return Err(Error::new("conflict", "Log file was replaced"));
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        if meta.nlink() != 1 {
+        if handle.nlink() != 1 || entry.nlink() != 1 {
             return Err(Error::new("ownership", "Log file has multiple links"));
         }
     }
-    let checked = checked_private_file(path, root)?;
-    if !meta.is_file() || file_id(&meta)? != file_id(&checked.metadata()?)? {
-        return Err(Error::new("ownership", "Log file changed while opening"));
-    }
-    Ok(file)
+    Ok(handle)
 }
 
 fn lock_journal(file: &File) -> Result<()> {
@@ -325,6 +334,16 @@ fn lock_journal(file: &File) -> Result<()> {
 
 /// Keep historical text without a final newline and append one complete record under a file lock.
 pub fn append_log_line(path: &Path, root: &Path, line: &str) -> Result<()> {
+    match append_current_log(path, root, line) {
+        // Rotation may leave a gap before the replacement is created. Reopen once.
+        Err(error) if matches!(error.code, "conflict" | "missing") => {
+            append_current_log(path, root, line)
+        }
+        result => result,
+    }
+}
+
+fn append_current_log(path: &Path, root: &Path, line: &str) -> Result<()> {
     let parent = path
         .parent()
         .ok_or_else(|| Error::new("ownership", "Missing log directory"))?;
@@ -350,7 +369,7 @@ pub fn append_log_line(path: &Path, root: &Path, line: &str) -> Result<()> {
     }
     let mut file = open_private_log(path, root, File::options().read(true).append(true))?;
     lock_journal(&file)?;
-    let len = file.metadata()?.len();
+    let len = current_log_metadata(&file, path, root)?.len();
     let mut entry = String::with_capacity(line.len() + 2);
     if len > 0 {
         let mut last = [0u8; 1];
@@ -362,6 +381,7 @@ pub fn append_log_line(path: &Path, root: &Path, line: &str) -> Result<()> {
     }
     entry.push_str(line);
     entry.push('\n');
+    current_log_metadata(&file, path, root)?;
     file.write_all(entry.as_bytes())?;
     Ok(())
 }
@@ -380,21 +400,9 @@ pub fn clear_log_if_current(
     if expected_id.is_some() {
         lock_journal(&file)?;
     }
-    let meta = file.metadata()?;
-    let id = file_id(&meta)?;
+    let id = file_id(&current_log_metadata(&file, path, root)?)?;
     if expected_id.is_some_and(|expected| expected != id) {
         return Err(Error::new("conflict", "Log file was replaced"));
-    }
-    let current = path.symlink_metadata()?;
-    if !current.is_file() || id != file_id(&current)? {
-        return Err(Error::new("ownership", "Log file changed before clearing"));
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if meta.nlink() != 1 {
-            return Err(Error::new("ownership", "Log file has multiple links"));
-        }
     }
     file.set_len(0)?;
     // A concurrent writer may already be appending. Report the committed truncation,

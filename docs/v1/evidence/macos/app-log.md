@@ -20,3 +20,5 @@ python3 tests/parity/verify-original-renderer.py --views app-log --original-chec
 ```
 
 TypeScript、NSH check、架构静态/负例、wire 自测（31 类声明、33 项模块方法）通过。变更的 Rust 三个 crate 使用 Clippy 全目标、警告即错误通过。并行工作树曾复用到另一版 core 编译产物；单独区分本工作树相关 crate 的编译 fingerprint、继续复用同一热 target 后，Rust 三项和 Clippy 均通过。
+
+后审还复现了等待独占锁期间的外部轮转。macOS 的 F_GETPATH 确认写入线程确实已经打开旧 inode，随后轮转并释放锁。修复前归档包含新增事件；修复后归档逐字节不变，当前替换文件仅追加一次。锁等待期间新增硬链接会拒绝写入，两条目录项的内容均保留。两项回归可用 `cargo test --locked -p flyenv-core --test log_rotation` 复跑。
