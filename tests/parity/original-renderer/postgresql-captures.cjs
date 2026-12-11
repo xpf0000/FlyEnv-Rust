@@ -35,7 +35,7 @@ module.exports = async ({ root, w, js, until, wait }) => {
     "/read-only-fixture/chosen",
   )
   await open("17", "18", 860, 640)
-  // The original computes runningDataDir but its getter still displays the selected site.
+  // The original computes runningDataDir but its getter still displays the selected installation.
   assert.equal(
     await js(header + ".querySelector('span.cursor-pointer').innerText.trim()"),
     row("17").directory,
@@ -44,6 +44,7 @@ module.exports = async ({ root, w, js, until, wait }) => {
   await capture("running")
   for (const major of ["17", "18"]) {
     await open(major, major, 1200, 800)
+    await capture(major + "-service")
     for (const [tab, view, suffix] of [
       [2, "config", "conf"],
       [3, "log", "log"],
