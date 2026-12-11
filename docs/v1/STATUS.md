@@ -24,7 +24,8 @@
 | Mailpit | 两个正式窗口和两个真实版本已跑通 Web、SMTP、版本切换、重开和日志。默认临时收件箱停止后清空，显式 SQLite 保留原邮件；迟发启动失败恢复旧版本和临时邮件。独立复跑确认意外退出后回收两个监听，修复日志路径切换时清错文件。原版全配置、TLS、外部操作、软件源和默认系统浏览器仍待验证。[双版本实测](evidence/macos/mailpit-service.md) · [独立后审](reviews/mailpit-service-post.md) |
 | Memcached | 1.6.42 的正常窗口、配置检查、真实 TCP SET/GET、诊断日志与退出重开通过。外部占用候选端口时原缓存还可读取。已完成固定原版服务表的同状态对照，软件源和跨平台实机继续迁移。[实测](evidence/macos/memcached-service.md) |
 | Cron | 正常窗口创建、执行、重开及删除私有任务。真实退出码 7 的输出和错误均可查回，实际工作目录有回执。原版日历规则和表达式兼容已复验。Unix 调度从正常页面确认启用、停用和恢复刷新，使用私有 crontab 进程验证旧包装脚本、工作目录、失败回滚及回执丢失。真实系统 crontab、定时触发及 Windows 待验。[实测](evidence/macos/cron.md) · [调度夹具](evidence/macos/cron-unix-scheduler.md) |
-| 现有插件目录 | 本地只读路由已按固定原版 13 个清单核对安装资格、重复记录、已知模块和 API/平台约束。真实 UI、市场、签名安装和第三方运行待实现。[夹具](evidence/macos/plugin-catalog.md) |
+| 现有插件目录 | 本地只读路由已按固定原版 13 个清单核对安装资格、重复记录、已知模块和 API/平台约束。正式设置页已通过本地列表、损坏存储时保留上次结果和修复后重试。市场、签名安装和第三方运行待实现。[夹具](evidence/macos/plugin-catalog.md) · [正常窗口](evidence/macos/setup-local.md) |
+| 离线许可证 | 使用原版发布公钥核对本机绑定。正式设置窗口验证拒绝无效代码、清空输入、重试及未知状态。合成隔离凭据使 Cron 与启动组第二项在重开后保留，目录锁故障同时传播至两模块。账户、在线状态、旧配置导入、其他消费者和跨平台继续。[独立复验](reviews/license-offline-post.md) · [正常窗口](evidence/macos/setup-local.md) |
 | 工具箱 | 正式窗口已验证反向搜索、Unicode Base64、URL 参数和 URI 编解码。收藏侧栏与原分类都可打开同一工具，顺序随原持久数据，关闭重开和取消收藏已通过双窗口实测。固定原版独立复跑补齐数字查询键次序和非标准空白。原版资料显式导入、自定义工具及其他工具继续。[窗口实测](evidence/macos/tools.md) · [独立后审](reviews/tools-converters-post.md) · [视觉后审](reviews/tools-converters-visual-post.md) · [收藏复测](evidence/macos/tools-favorites.md) |
 | Node 项目工具 | 配置/日志抽屉、项目间同名文件、保存冲突和清空已[独立复查](reviews/node-project-files-post.md)。npm、Yarn、pnpm 经过两套真实 Node 的正常 AppKit 脚本执行、恢复相同 PID、非零退出与回收，[脚本后审](reviews/node-package-scripts-post.md)。 |
 
