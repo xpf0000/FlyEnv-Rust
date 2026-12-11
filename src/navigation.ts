@@ -189,14 +189,6 @@ export const modules: ModuleEntry[] = [
   { id: "mysql", en: "MySQL", zh: "MySQL", group: "dataBaseServer", icon: "mysql", service: true },
   { id: "neo4j", en: "Neo4j", zh: "Neo4j", group: "dataBaseServer", icon: "neo4j", service: true },
   {
-    id: "postgresql",
-    en: "PostgreSQL",
-    zh: "PostgreSQL",
-    group: "dataBaseServer",
-    icon: "postgresql",
-    service: true,
-  },
-  {
     id: "qdrant",
     en: "Qdrant",
     zh: "Qdrant",

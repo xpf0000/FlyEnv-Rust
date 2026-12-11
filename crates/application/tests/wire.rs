@@ -7,6 +7,8 @@ mod hosts;
 mod language_projects;
 #[path = "wire/php.rs"]
 mod php;
+#[path = "wire/postgresql.rs"]
+mod postgresql;
 use flyenv_application::AppContext;
 use flyenv_module_api::{
     download::{Progress, ReleaseInfo, TransferState},
@@ -367,13 +369,14 @@ fn serialize_bridge_contracts() {
         "dbGateStatus":{"args":{},"result":panel_status},"dbGateStop":{"args":{},"result":panel_stop}});
     let site_ops = hosts::samples(&app, root.path());
     let php_ops = php::samples(&app, root.path());
+    let postgres_ops = postgresql::samples(&app, root.path());
     let node_ops = language_projects::samples(&app, root.path(), "node");
     let python_ops = language_projects::samples(&app, root.path(), "python");
     if let Some(dest) = std::env::var_os("FLYENV_WIRE_SAMPLES") {
         std::fs::write(
             dest,
             serde_json::to_vec(
-                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"startup-group":groups::samples(&app)}}),
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"startup-group":groups::samples(&app)}}),
             )
             .unwrap(),
         )

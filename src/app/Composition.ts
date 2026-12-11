@@ -7,6 +7,7 @@ import { createStartupGroups } from "../modules/StartupGroup/Module"
 import { createMongoModule } from "../modules/MongoDB/Module"
 import { createHostsModule } from "../modules/Hosts/Module"
 import { createPhpModules } from "../modules/PHP/Module"
+import { createPostgresModule } from "../modules/PostgreSQL/Module"
 import { createPythonModule } from "../modules/Python/Module"
 import { createNodeModule } from "../modules/Nodejs/Module"
 import { createRedisModule } from "../modules/Redis/Module"
@@ -41,7 +42,7 @@ export const modules: AppModules = new AppModules(
   buildNavigation([startup.definition, createHostsModule(siteVersions, {
     running: () => !!modules.get("nginx")?.service?.running(),
     refresh: () => modules.get("nginx")?.tick?.(),
-  }), ...createPhpModules(), createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createMongoModule(sessions), createSetupModule(() => modules)]),
+  }), ...createPhpModules(), createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createMongoModule(sessions), createPostgresModule(), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

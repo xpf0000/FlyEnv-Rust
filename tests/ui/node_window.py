@@ -18,6 +18,7 @@ def show_node_navigation(home, *, python=False):
     hidden["hosts"] = False
     hidden["php"] = False
     hidden["php-fpm"] = False
+    hidden["postgresql"] = False
     hidden["python"] = python
     if python:
         hidden["node"] = False

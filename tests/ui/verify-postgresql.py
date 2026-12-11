@@ -1,0 +1,163 @@
+"""Run two real PostgreSQL installations through the normal macOS application."""
+import argparse
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+from urllib.parse import quote
+
+from native_window import live_window
+from node_window import application_environment, show_node_navigation
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--pg-ctl", type=Path, nargs=2, required=True)
+parser.add_argument("--screenshots-dir", type=Path)
+args = parser.parse_args()
+bins = [path.resolve(strict=True) for path in args.pg_ctl]
+versions = [subprocess.check_output([bin, "--version"], text=True).split()[2] for bin in bins]
+majors = [version.split(".")[0] for version in versions]
+assert len(set(majors)) == 2
+if args.screenshots_dir:
+    args.screenshots_dir.mkdir(parents=True, exist_ok=True)
+
+
+def free_ports():
+    with socket.socket() as first, socket.socket() as second:
+        for server in (first, second):
+            server.bind(("127.0.0.1", 0))
+        return [first.getsockname()[1], second.getsockname()[1]]
+
+
+def process_gone(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    return False
+
+
+def screenshot(name):
+    if not args.screenshots_dir:
+        return ""
+    path = json.dumps(str((args.screenshots_dir / f"{name}.png").resolve()))
+    return f"\nawait app.screenshot({path})"
+
+
+def select(index):
+    key = quote(str(bins[index]), safe="")
+    return (f'await app.waitFor("id:select-{key}")\nawait app.press("id:select-{key}")\n'
+            f'await app.waitUntil(()=>app.accessibility("id:select-{key}")?.selected===true)\n')
+
+
+def control(index, start):
+    action, next_action = ("start", "stop") if start else ("stop", "start")
+    key = quote(str(bins[index]), safe="")
+    return (f'await app.press("id:service-{action}-{key}")\n'
+            f'await app.waitFor("id:service-{next_action}-{key}",{{timeout:25000}})\n')
+
+
+def save(contents):
+    return ('await app.paste("id:postgresql-config-editor",{text:" "})\n'
+            'await app.keyboard.press("mod+a")\n'
+            f'await app.paste("id:postgresql-config-editor",{{text:{json.dumps(contents)}}})\n'
+            'await app.keyboard.press("mod+s")\n'
+            'await app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")))\n'
+            'await app.press("id:notice-close")\n')
+
+
+enter = ('await app.waitFor("id:nav-postgresql")\nawait app.press("id:nav-postgresql")\n'
+         'await app.waitFor("id:postgresql-tabs")\nawait app.press("id:tab-service")\n')
+
+with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
+    root = Path(tmp).resolve()
+    home = root / "data"
+    home.mkdir()
+    show_node_navigation(home)
+    visibility = home / "module-visibility.json"
+    saved = json.loads(visibility.read_text())
+    saved["showItem"].update({"postgresql": True, "node": False})
+    visibility.write_text(json.dumps(saved))
+    env = application_environment(root, root / "fnm", root / "nvm")
+    env["PATH"] = os.pathsep.join([*(str(bin.parent) for bin in bins), env["PATH"]])
+    profiles = [home / "postgresql" / f"postgresql{major}" for major in majors]
+    ports = free_ports()
+
+    def pidfile(index):
+        return (profiles[index] / "postmaster.pid").read_text().splitlines()
+
+    def sql(index, statement):
+        receipt = pidfile(index)
+        assert Path(receipt[1]).resolve() == profiles[index], receipt
+        assert int(receipt[3]) == ports[index], receipt
+        socket_path = Path(receipt[4])
+        assert socket_path.stat().st_mode & 0o777 == 0o700
+        result = subprocess.check_output([
+            bins[index].with_name("psql"), "-XAtq", "-v", "ON_ERROR_STOP=1", "-h", socket_path,
+            "-p", str(ports[index]), "-U", "root", "-d", "postgres", "-c", statement,
+        ], cwd=root, env={"HOME": str(root), "LC_ALL": "C", "PATH": "/usr/bin:/bin"}, text=True, timeout=12)
+        return result.strip()
+
+    with live_window("App.tsx", home, env=env) as steps:
+        steps(enter)
+        for i, major in enumerate(majors):
+            profile = json.dumps(str(profiles[i]))
+            steps(select(i) + 'await app.waitFor("id:postgresql-data-directory")\n'
+                  f'await app.waitUntil(()=>app.texts().some(s=>s.includes({profile})))\n'
+                  'app.onDialog(()=>"Confirm")\nawait app.press("id:postgresql-initialize")\n'
+                  'await app.waitUntil(()=>app.texts().includes("Data directory is ready"),{timeout:90000})\n'
+                  'await app.press("id:tab-config")\nawait app.waitFor("id:postgresql-config-editor")')
+            cfg = profiles[i] / "postgresql.conf"
+            contents = cfg.read_text() + f"\nlisten_addresses = '127.0.0.1'\nport = {ports[i]}\n"
+            steps(save(contents) + 'await app.press("id:config-check")\n'
+                  'await app.waitUntil(()=>app.texts().some(s=>s.includes("Configuration check passed")))\n'
+                  'await app.press("id:notice-close")' + screenshot(f"postgresql-{major}-config") + '\n'
+                  'await app.press("id:tab-service")\n' + control(i, True) +
+                  'await app.waitFor("id:postgresql-socket-directory")' + screenshot(f"postgresql-{major}-service"))
+            assert cfg.read_text() == contents
+            pid = int(pidfile(i)[0])
+            assert sql(i, f"CREATE TABLE proof (series text); INSERT INTO proof VALUES ('{major}'); SELECT series FROM proof;") == major
+            server_version = sql(i, "SHOW server_version")
+            assert server_version.split()[0] == versions[i], server_version
+            if i == 0:
+                steps('await app.press("id:tab-config")\nawait app.waitFor("id:postgresql-config-editor")\n'
+                      + save(contents + "max_connections = 42\n"))
+                until = time.monotonic() + 25
+                while time.monotonic() < until:
+                    receipt = profiles[i] / "postmaster.pid"
+                    try:
+                        lines = pidfile(i)
+                    except FileNotFoundError:
+                        lines = []
+                    if lines and lines[-1].strip() == "ready" and int(lines[0]) != pid:
+                        break
+                    time.sleep(0.1)
+                assert int(pidfile(i)[0]) != pid and process_gone(pid)
+                assert sql(i, "SHOW max_connections") == "42"
+                pid = int(pidfile(i)[0])
+            if i == 1:
+                steps(select(i - 1) + f'await app.waitUntil(()=>app.texts().some(s=>s.includes({profile})))' +
+                      screenshot(f"postgresql-{major}-owner-with-other-selection") + '\n' + select(i))
+            steps('await app.press("id:tab-logs")\nawait app.waitFor("id:postgresql-log")\n'
+                  'await app.waitUntil(()=>app.texts().some(s=>s.includes("ready to accept connections")))' +
+                  screenshot(f"postgresql-{major}-log") + '\n'
+                  'await app.press("id:tab-service")\n' + control(i, False))
+            assert process_gone(pid) and not (profiles[i] / "postmaster.pid").exists()
+            with socket.socket() as probe:
+                assert probe.connect_ex(("127.0.0.1", ports[i])) != 0
+            if args.screenshots_dir:
+                for document in (cfg, profiles[i] / "pg.log"):
+                    (args.screenshots_dir / f"postgresql-{major}-{document.name}").write_bytes(document.read_bytes())
+            print(f"PostgreSQL {versions[i]} AppKit, port {ports[i]}, stopped PID {pid}", flush=True)
+
+    with live_window("App.tsx", home, env=env) as steps:
+        last_key = quote(str(bins[-1]), safe="")
+        steps(enter + f'await app.waitUntil(()=>app.accessibility("id:select-{last_key}")?.selected===true)')
+        for i, major in enumerate(majors):
+            steps(control(i, True))
+            assert sql(i, "SELECT series FROM proof") == major
+            steps(control(i, False))
+    print(f"Both versions {versions} retained separate SQL data after reopening the application", flush=True)

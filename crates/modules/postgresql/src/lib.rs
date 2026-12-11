@@ -48,6 +48,7 @@ impl PostgresModule {
         environment: Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "postgresql")?;
+        owner.create_subdirectory(Path::new("profiles"))?;
         owner.mark_initialized()?;
         use std::os::unix::fs::PermissionsExt;
         let sockets = tempfile::Builder::new()
@@ -123,11 +124,11 @@ impl SoftwareModule for PostgresModule {
         vec![
             ModuleOperation::new("documentTarget", |r: Selected| {
                 let _guard = lock(&self.files)?;
-                Ok(self.selected(r.bin.as_deref())?.target)
+                Ok(self.document_for_read(r.bin.as_deref())?.target)
             }),
             ModuleOperation::new("dataProfile", |r: Selected| {
                 let _guard = lock(&self.files)?;
-                Ok(self.selected(r.bin.as_deref())?.profile)
+                Ok(self.document_for_read(r.bin.as_deref())?.profile)
             }),
             ModuleOperation::new("setDataProfile", |r: Choose| {
                 self.set_directory(&r.bin, r.directory.as_deref(), r.target.as_deref())

@@ -64,6 +64,12 @@ impl PostgresModule {
         }
         self.documents(&selected)
     }
+    pub(super) fn document_for_read(&self, bin: Option<&Path>) -> Result<Documents> {
+        match bin {
+            Some(bin) => self.documents(bin),
+            None => self.selected(None),
+        }
+    }
     pub(super) fn documents(&self, bin: &Path) -> Result<Documents> {
         let map = self.profile_map()?;
         let verified = lock(&self.verified)?;
@@ -167,7 +173,6 @@ impl PostgresModule {
             if dir.try_exists()? && fs::read_dir(dir)?.next().is_some() {
                 self.validate_marker(dir, &doc.target.major)?;
             }
-            self.owner.create_subdirectory(Path::new("profiles"))?;
             map.insert(bin.into(), dir.into());
         } else {
             map.remove(bin);

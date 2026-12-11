@@ -1,0 +1,14 @@
+{
+  "module": "postgresql",
+  "Selected": {"bin?":"string"},
+  "ChooseProfile": {"bin":"string","directory?":"string","target?":"string"},
+  "Initialize": {"bin?":"string","target?":"string"},
+  "DataProfile": {"directory":"string","defaultDirectory":"string","customRoot":"string"},
+  "DocumentTarget": {"major":"string","kind":"string","socketDirectory":"string"},
+  "operations": {
+    "dataProfile": {"args":"Selected","result":"DataProfile"},
+    "setDataProfile": {"args":"ChooseProfile","result":"DataProfile"},
+    "documentTarget": {"args":"Selected","result":"DocumentTarget"},
+    "initialize": {"args":"Initialize","result":"DocumentTarget"}
+  }
+}
