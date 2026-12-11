@@ -1318,6 +1318,48 @@
           "artifact": "docs/v1/evidence/macos/python-package-sources.md"
         }
       }
+    },
+    {
+      "id": "php.fpm-owner",
+      "owner": "PhpModule / PHP-FPM process owners",
+      "source": [
+        "src/fork/module/Php/index.ts",
+        "src/render/components/PHP/Module.ts",
+        "src/render/components/PHPFPM/Index.vue"
+      ],
+      "implementation": [
+        "crates/modules/php/src/service.rs",
+        "crates/modules/php/src/document.rs",
+        "src/modules/PHP/Module.tsx",
+        "src/components/ServiceManager/Index.tsx"
+      ],
+      "acceptance": "docs/v1/modules/php-fpm.md",
+      "depends": [
+        "verified PHP-FPM",
+        "private Unix FastCGI socket",
+        "bound ini and pool documents"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/php-fpm-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/php-fpm-window.md",
+        "docs/v1/evidence/macos/php-fpm-services.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-php-fpm.py --fpm FPM_A FPM_B --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/php-fpm-window.md"
+        }
+      }
     }
   ]
 }

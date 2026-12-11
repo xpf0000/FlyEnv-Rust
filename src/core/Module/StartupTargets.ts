@@ -10,6 +10,7 @@ export interface StartupTarget {
   identity: string
   path: string
   bin?: string
+  legacyPath?: string
   label: string
   port?: number
   state(): MemberState

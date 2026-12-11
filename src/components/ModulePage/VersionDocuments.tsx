@@ -8,12 +8,12 @@ import { DocumentController } from "../../core/Module/DocumentController"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 
-interface Target { kind: string }
+interface Target { kind: string; bin?: string }
 export interface FileOwner {
   current(): Installation | undefined
   target(bin: string): Promise<Target>
   read(target: string): Promise<ConfigFile>
-  save(text: string, revision: string): Promise<ConfigFile>
+  save(text: string, revision: string, target: Target): Promise<ConfigFile>
   tools(target: string): ModuleClient["configTools"]
   log(kind: string, cursor?: LogCursor): Promise<LogChunk>
   clear(kind: string): Promise<LogChunk>
@@ -42,7 +42,7 @@ export class VersionDocuments {
     if (!document) {
       document = new DocumentController({
         read: () => this.owner.read(target.kind),
-        save: this.owner.save,
+        save: (text, revision) => this.owner.save(text, revision, target),
         discard: this.owner.discard,
         saved: file => notify("saved", file.path),
         fail,

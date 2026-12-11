@@ -3,7 +3,8 @@ import { registerHooks } from "node:module"
 
 const fake = 'export const signal = initial => {let value=initial; const read=()=>value; read.set=v=>{value=v};read.update=f=>{value=f(value)};return read}'
 registerHooks({resolve(specifier, context, next) {
-  return specifier==="nsh" ? {url:"data:text/javascript,"+encodeURIComponent(fake),shortCircuit:true} : next(specifier,context)
+  if (specifier === "nsh") return {url:"data:text/javascript,"+encodeURIComponent(fake),shortCircuit:true}
+  return next(specifier.endsWith("/ProcessRuns") ? specifier + ".ts" : specifier, context)
 }})
 const { ProjectRuns }=await import("../../src/components/LanguageProjects/ProjectRuns.ts")
 const state=(id,generation,pid)=>({id,generation,pid,state:pid ? "running":"stopped",error:null})

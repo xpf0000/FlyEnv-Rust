@@ -31,7 +31,8 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   scan(): Promise<unknown>
   service?: {
     status(): ProcessStatus | null
-    busy(): boolean
+    rowStatus?(bin: string): ProcessStatus | null
+    busy(bin?: string): boolean
     run(action: "start" | "stop" | "restart", bin: string): Promise<unknown>
   }
   notes?: {

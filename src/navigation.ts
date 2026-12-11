@@ -151,8 +151,6 @@ export const modules: ModuleEntry[] = [
   { id: "gradle", en: "Gradle", zh: "Gradle", group: "language", icon: "gradle", service: false },
   { id: "java", en: "Java", zh: "Java", group: "language", icon: "java", service: true },
   { id: "perl", en: "Perl", zh: "Perl", group: "language", icon: "perl", service: true },
-  { id: "php", en: "PHP", zh: "PHP", group: "language", icon: "php", service: true },
-  { id: "php-fpm", en: "PHP-FPM", zh: "PHP-FPM", group: "language", icon: "php", service: true },
   {
     id: "roadrunner",
     en: "RoadRunner",

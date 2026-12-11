@@ -1,0 +1,13 @@
+{
+  "module": "php",
+  "NoArgs": {},
+  "DocumentType": ["ini", "fpm"],
+  "DocumentTargetArgs": {"bin?":"string","document?":"DocumentType"},
+  "DocumentTarget": {"kind":"string","series":"string","socket":"string","logKind":"string"},
+  "Phase": ["stopped", "starting", "running", "stopping", "error"],
+  "Service": {"state":"Phase","generation":"uint53","pid":"u32?","bin":"string?","error":"string?"},
+  "operations": {
+    "documentTarget": {"args":"DocumentTargetArgs","result":"DocumentTarget"},
+    "serviceStatuses": {"args":"NoArgs","result":"Service[]"}
+  }
+}

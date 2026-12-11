@@ -174,3 +174,32 @@ assert.deepEqual(powerOutcomes(), [["offline", "failed"], ["database", "started"
 assert.deepEqual(dispatch, [["database", "start", true]])
 assert.match(alerts.at(-1), /offline.*status failed/)
 console.log("PASS title power, per-member preflight and stop, failed snapshot, explicit retry and hidden fallback")
+
+const samePrefix = "/opt/local"
+const macportsBins = ["83", "84"].map(minor => samePrefix + "/sbin/php-fpm" + minor)
+const oldFpm = {
+  id: "legacy-php",
+  name: "Legacy MacPorts peer",
+  items: [{ id: "member", type: "service-version", module: "php-fpm", versionPath: samePrefix, versionBin: macportsBins[1] }],
+}
+const fpmCalls = []
+const fpmStates = new Set()
+const fpm = new GroupModel({
+  read: async () => ({ groups: [oldFpm], revision: "php", defaultStartupGroupId: oldFpm.id }),
+}, () => [{
+  typeFlag: "php-fpm",
+  startupTargets: async () => macportsBins.map(bin => ({
+    kind: "service-version", identity: bin, path: samePrefix, bin, legacyPath: samePrefix, label: bin,
+    state: () => fpmStates.has(bin) ? "running" : "stopped",
+    async run(action) {
+      fpmCalls.push(bin)
+      if (action === "start") fpmStates.add(bin)
+      else fpmStates.delete(bin)
+    },
+  })),
+}])
+assert.equal(await fpm.load(), true)
+assert.deepEqual(fpm.candidates().map(({item}) => item.versionPath), macportsBins)
+assert.equal(await fpm.run(oldFpm.id, "start"), true)
+assert.deepEqual(fpmCalls, [macportsBins[1]])
+console.log("PASS a stored PHP-FPM member in a shared prefix resolves its original binary")

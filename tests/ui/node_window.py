@@ -15,6 +15,8 @@ def show_node_navigation(home, *, python=False):
         cwd=root, text=True)
     hidden = {module: False for module in json.loads(metadata) if module != "node"}
     hidden["redis"] = False
+    hidden["php"] = False
+    hidden["php-fpm"] = False
     hidden["python"] = python
     if python:
         hidden["node"] = False

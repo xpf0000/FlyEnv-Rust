@@ -1,6 +1,6 @@
 # IN_PROGRESS
 
-固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录），逐项行为仍在展开。W1 公共界面仍有系统交互待验。Redis、Node、MongoDB、Python 和启动组已有正式入口的 macOS 证据，V1 候选尚待构建和验收。Release 硬条件见 RELEASE-CHECKLIST.md。
+固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录），逐项行为仍在展开。W1 公共界面仍有系统交互待验。Redis、Node、MongoDB、Python、PHP-FPM 和启动组已有正式入口的 macOS 证据，V1 候选尚待构建和验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
@@ -9,8 +9,9 @@
 | 日志 | 两种实际文件、原生阅读器、轮转、缺失/空文件、清空确认及失败身份已核实。Nginx 完整实测 HTTP 200、配置、日志与偏好重开；与 Redis 双进程实测 RESP PONG、CONFIG GET、独立停止与三 PTY。缺失、零字节及非空的颜色、字号、行高已按原版实际 Monaco 回归，见 [视觉后审](reviews/log-parity-post.md)。Finder 实际选中项及 Windows/Linux 待验。 |
 | 壳层及服务表 | 壳层首段在两类选中状态与 959/960/961 点宽度上通过 AppKit 验证，独立前后审见 reviews/shell-post.md。新增的 Settings→Module 已验证真实窗口、磁盘锁失败和重开。普通 Nginx 隐藏前后仍响应 HTTP，退出确认后原 PID 及端口回收。后审发现并修正初次加载可能提前构造隐藏模块，独立复验冷启动无 Nginx 页面或数据目录。首启八组预设、落盘失败重试及重开已在 AppKit 实测。修复读错重试的导航后，独立审查验证九个正常窗口，Apply/All 返回业务页，Custom 打开模块设置，见[首启后审](reviews/onboarding-post.md)。系统拖动、托盘及真实启动组待验。安装表已接入模块目录操作及失败行，两个同版本独立路径的选择、备注、移除扫描目录和重开通过。独立后审后保留 Finder 最终打开位置与选择器待验。 |
 | 后续产品 | 正式 Redis 前置调查见 reviews/redis-pre.md。正式入口已使用逐主版本文档及数据目录，保留原 harness 单独运行。真实 7.2.1、8.6.0 的 Rust 回归与 RDB/AOF 恢复通过，正式 App.tsx 已完成两版本配置填写、日志读取、启动/停机、RDB 恢复、未选行启动及重开，见[运行证据](evidence/macos/redis-product.md)。已有口令及轮换在两个主版本均通过真实 AUTH 与受管重启复查，见[认证实测](evidence/macos/redis-auth.md)。Commander 私有安装、认证 Redis 客户端、SSO 303、并发与回收已在 macOS 实测，正常 Redis 页的按钮和缺少 Node 提示通过。[面板记录](evidence/macos/redis-commander.md)。后审发现的包发布回滚和并发签发前复查均已修复并[独立复验](reviews/redis-commander-post.md)，系统浏览器跳转另验。显式选择已接入 Redis 私有偏好，新数据根、选择、重开及使用前再次校验见 [运行证据](evidence/macos/redis-selection.md)。Node 首段在正常应用实测两份 22.x、坏程序、目录与备注、跨页和重开，[安装表记录](evidence/macos/node-installed.md)。项目登记与 package.json 抽屉已在正常窗口实测，见[项目登记](evidence/macos/node-projects.md)及[依赖和脚本列表](evidence/macos/node-package.md)。Node 普通前台监管通过两套运行时的真实 HTTP 并发测试，正常窗口行开关、侧栏组控、失败隔离和退出回收也已通过[实测](evidence/macos/node-project-run.md)。运行中编辑与移除的服务重启顺序已在真实 HTTP 验证。MongoDB 7.0.34 与 8.2.9 已从正式 App.tsx 选择、填写配置并启动，真实 mongosh 分别写入同名集合并在应用重开后查回，见[数据库运行证据](evidence/macos/mongodb-owner.md)。DbGate 的真实认证、查询与父子回收，以及 MongoDB 的两个系统软件源和受控 PTY 已通过。系统浏览器、系统包写入、其他平台与 YAML 专属选项仍待验。其余 W2–W9、Helper 和旧数据副本验证、全量性能与发行均待完成。 |
-| 启动组 | 正式 Console 入口已接三步编辑器、卡片、默认组和组控。持久化与组成员独立于当前页面选择，两个 7 系服务在两个 8 系仍选中的情况下同时通过真实启动、错误目标停止拒绝、逆序释放。首轮正常窗口通过创建和两服务操作，双版本补测、独立后审和托盘等继续进行。[执行记录](evidence/macos/startup-groups.md) |
+| 启动组 | 正式 Console 入口已接三步编辑器、卡片、默认组和组控。持久化与组成员独立于当前页面选择，两个 7 系服务在两个 8 系仍选中的情况下同时通过真实启动、错误目标停止拒绝、逆序释放。首轮正常窗口通过创建和两服务操作，原版实际拖动保存与双版本对照已独立验证。标题栏遇到单成员错误按组策略执行，损坏组文件保留并可重试，真实 PID 验证通过。托盘和其他系统入口继续进行。[执行记录](evidence/macos/startup-groups.md) |
 | Python | 正常 AppKit 同时运行 Homebrew 3.14.6 与 MacPorts 3.13.3 项目，独立停止、跨页、错误退出和应用回收通过。换用私有启动器后，两套 venv 的实际包导入、子 Python 和普通权限 shebang 路径通过。正式版本库真实读取 Homebrew/MacPorts，受控终端以同一 argv 安装卸载解释器与 pip。[运行与恢复](evidence/macos/python-projects.md) · [独立后审](reviews/python-project-run-post.md) |
+| PHP-FPM | PHP 和 PHP-FPM 可见入口共用安装表与进程所有者。两套真实 8.3.32/8.4.23 同时响应 FastCGI，行详情保存 8.4 的 ini 后只重启该行，退出回收。独立 Nginx 的 HTTP、HTTPS 也已有真实后端测试。下一段为正式站点绑定及独立后审。[窗口](evidence/macos/php-fpm-window.md) · [后端](evidence/macos/php-fpm-services.md) |
 | Node 项目工具 | 配置/日志抽屉、项目间同名文件、保存冲突和清空已[独立复查](reviews/node-project-files-post.md)。npm、Yarn、pnpm 经过两套真实 Node 的正常 AppKit 脚本执行、恢复相同 PID、非零退出与回收，[脚本后审](reviews/node-package-scripts-post.md)。 |
 
 上一集成点实测 fmt、locked workspace check/test、Clippy、NSH、架构运行时和负例、wire、调度及完整性检查通过。ohmyrust strict 退出 2，42 条警告均来自生成的 .nsh runner；其 fmt、Clippy、test、deny 和 machete 分项通过。新增的目录探测计数回归已通过。首启引导的落盘、竞争提交与旧数据兼容已通过公开路由测试；首启显式释放文件锁后连续 100 轮 onboarding 路由测试通过，独立复跑 30 轮通过。正式 Redis 集成后 workspace test、Clippy、架构与 wire 门禁通过。

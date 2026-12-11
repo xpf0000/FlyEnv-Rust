@@ -3,6 +3,8 @@
 mod groups;
 #[path = "wire/language_projects.rs"]
 mod language_projects;
+#[path = "wire/php.rs"]
+mod php;
 use flyenv_application::AppContext;
 use flyenv_module_api::{
     download::{Progress, ReleaseInfo, TransferState},
@@ -361,13 +363,14 @@ fn serialize_bridge_contracts() {
     let mongo_ops = json!({"documentTarget":{"args":{"bin":"/fixture/bin/mongod"},"result":flyenv_mongodb::Target{series:"8.2".into(),kind:"server:8.2.9:/fixture/bin/mongod".into()}},
         "dbGateOpen":{"args":{},"result":flyenv_mongodb::DbGateOpened{url:"http://127.0.0.1:3000".into()}},
         "dbGateStatus":{"args":{},"result":panel_status},"dbGateStop":{"args":{},"result":panel_stop}});
+    let php_ops = php::samples(&app, root.path());
     let node_ops = language_projects::samples(&app, root.path(), "node");
     let python_ops = language_projects::samples(&app, root.path(), "python");
     if let Some(dest) = std::env::var_os("FLYENV_WIRE_SAMPLES") {
         std::fs::write(
             dest,
             serde_json::to_vec(
-                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"mongodb":mongo_ops,"startup-group":groups::samples(&app)}}),
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"php":php_ops,"mongodb":mongo_ops,"startup-group":groups::samples(&app)}}),
             )
             .unwrap(),
         )

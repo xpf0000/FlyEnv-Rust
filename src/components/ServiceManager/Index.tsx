@@ -45,6 +45,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   provider: ServiceManagerProvider<Item>
   tools?: () => JSX.Element
   onVersions?: () => void
+  detailActions?: (item: Item, close: () => void) => JSX.Element
 }) {
   const packageVersionCounts = computed(() => {
     const counts = new Map<string, number>()
@@ -174,7 +175,12 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               {(item) => {
                 const versionClass = () =>
                   p.provider.selected() === item().bin ? "text-sm text-primary" : font
-                const live = () => running() && service()?.bin === item().bin
+                const rowStatus = () => p.provider.service?.rowStatus
+                  ? p.provider.service.rowStatus(item().bin)
+                  : service()
+                const rowBusy = () => p.provider.service?.busy(item().bin) ?? false
+                const rowRunning = () => rowStatus()?.state === "running"
+                const live = () => rowRunning() && rowStatus()?.bin === item().bin
                 const testSuffix = () =>
                   item().source === "PoC" && packageVersionCounts().get(item().version) === 1
                     ? "poc-" + item().version
@@ -252,11 +258,11 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                             name={live() ? "stop2" : "play"}
                             id={"service-" + (live() ? "stop" : "start") + "-" + testSuffix()}
                             disabled={
-                              busy() ||
-                              !service() ||
-                              service()?.state === "starting" ||
-                              service()?.state === "stopping" ||
-                              (!live() && running())
+                              rowBusy() ||
+                              !rowStatus() ||
+                              rowStatus()?.state === "starting" ||
+                              rowStatus()?.state === "stopping" ||
+                              (!live() && rowRunning())
                             }
                             label={live() ? t("stop") : t("start")}
                             onPress={() => act(live() ? "stop" : "start")}
@@ -265,11 +271,16 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                             <IconButton
                               name="icon_refresh"
                               label={t("restart")}
-                              disabled={busy()}
+                              disabled={rowBusy()}
                               onPress={() => act("restart")}
                             />
                           </If>
                         </View>
+                        <If when={!!p.provider.service?.rowStatus && !!rowStatus()?.error}>
+                          <Text class="text-xs text-destructive" style={{ numberOfLines: 2 }}>
+                            {rowStatus()?.error}
+                          </Text>
+                        </If>
                       </TableCell>
                     </If>
                     <TableCell style={actionsStyle()} class="items-center">
@@ -425,6 +436,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
           </If>
           <If when={!!noteError()}>
             <Text class="text-sm text-destructive">{noteError()}</Text>
+          </If>
+          <If when={!!detail() && !!p.detailActions}>
+            {p.detailActions?.(detail()!, closeDetail)}
           </If>
           <View class="flex-row justify-end">
             <Action label={t("close")} onPress={closeDetail} />
