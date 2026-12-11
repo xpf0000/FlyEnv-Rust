@@ -245,6 +245,7 @@ pub(crate) fn register(
         Ok(Arc::new(host_module))
     })?;
     let directory = root.to_owned();
+    let go_terminals = Arc::clone(&terminals);
     let node_cache = Arc::clone(&cache);
     let node_environment = Arc::clone(&environment);
     registry.register_with_scan_environment(
@@ -511,6 +512,7 @@ pub(crate) fn register(
                 &directory,
                 cache.clone(),
                 environment.clone(),
+                go_terminals.clone(),
             )?))
         })?;
     }

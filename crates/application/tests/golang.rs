@@ -84,3 +84,37 @@ fn go_discovery_requires_companion_and_probes_with_the_runtime_environment() {
         json!(valid)
     );
 }
+
+#[test]
+fn gvm_request_rejects_non_release_names_before_opening_a_terminal() {
+    let temp = tempfile::tempdir().unwrap();
+    let app = AppContext::open(temp.path().join("app")).unwrap();
+    let error = app
+        .request(
+            "golang.ext.gvmOpen",
+            &json!({"name":"go1.26.5rc1","action":"uninstall","confirmed":true,
+                "cols":80,"rows":24,"resumeOnly":false})
+            .to_string(),
+        )
+        .unwrap_err();
+    assert!(
+        error.message.contains("Select an official Go release"),
+        "{error}"
+    );
+}
+
+#[test]
+#[ignore = "queries the actual official Go release metadata"]
+fn gvm_catalog_uses_real_platform_binary_archives() {
+    let temp = tempfile::tempdir().unwrap();
+    let app = AppContext::open(temp.path().join("app")).unwrap();
+    let versions = api(&app, "golang.ext.gvmReleases", json!({}));
+    let versions = versions.as_array().unwrap();
+    let index = |name| versions.iter().position(|row| row == name).unwrap();
+    assert!(index("go1.26.5") < index("go1.26.2"));
+    assert!(versions.contains(&json!("go1.25.0")));
+    assert!(versions.iter().all(|name| {
+        let name = name.as_str().unwrap().strip_prefix("go").unwrap();
+        name.split('.').count() == 3 && name.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+    }));
+}

@@ -61,7 +61,32 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
             .unwrap(),
         )
     } else if module == "golang" {
-        Box::new(flyenv_golang::GoModule::new(other.path(), cache, Default::default()).unwrap())
+        #[cfg(unix)]
+        {
+            let empty = json!({});
+            let names = vec!["go1.26.5".to_owned()];
+            let selection = json!({"name":"go1.26.5"});
+            let open = json!({"name":"go1.26.5","action":"install","confirmed":false,"rows":24,"cols":80,"resumeOnly":false});
+            assert!(
+                app.request("golang.ext.gvmOpen", &open.to_string())
+                    .is_err()
+            );
+            operations["gvmStatus"] =
+                json!({"args":empty,"result":call("gvmStatus", empty.clone())});
+            operations["gvmReleases"] = json!({"args":empty,"result":names});
+            operations["gvmSetDefault"] =
+                json!({"args":selection,"result":operations["gvmStatus"]["result"]});
+            operations["gvmOpen"] = json!({"args":open,"result":flyenv_terminal::Opened { id: 5, pid: Some(32), resumed: false }});
+        }
+        Box::new(
+            flyenv_golang::GoModule::new(
+                other.path(),
+                cache,
+                Default::default(),
+                Default::default(),
+            )
+            .unwrap(),
+        )
     } else {
         Box::new(flyenv_python::PythonModule::new(other.path(), cache, Default::default()).unwrap())
     };

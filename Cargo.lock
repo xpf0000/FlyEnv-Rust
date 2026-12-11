@@ -734,6 +734,10 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "flyenv-terminal",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

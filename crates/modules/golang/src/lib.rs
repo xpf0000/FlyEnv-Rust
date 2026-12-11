@@ -1,4 +1,9 @@
 //! Installed Go toolchains and their independently bound project processes.
+#[cfg(unix)]
+mod gvm;
+#[cfg(unix)]
+mod releases;
+
 use flyenv_core::{
     language_projects::{LanguageProject, LanguageProjects, ProjectRuntime},
     version_preferences,
@@ -39,6 +44,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
         "projectServices",
         "config",
         "logs",
+        "terminal",
     ],
 };
 
@@ -49,6 +55,8 @@ pub struct GoModule {
     scans: ScanControl,
     verified: Mutex<BTreeMap<PathBuf, (String, PathBuf)>>,
     preferences_lock: Mutex<()>,
+    #[cfg(unix)]
+    gvm: gvm::Manager,
 }
 
 impl GoModule {
@@ -56,7 +64,10 @@ impl GoModule {
         root: &Path,
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
+        terminals: Arc<flyenv_terminal::TerminalManager>,
     ) -> Result<Self> {
+        #[cfg(not(unix))]
+        let _ = terminals;
         let owner = ManagedDirectory::open(root, "golang")?;
         owner.mark_initialized()?;
         Ok(Self {
@@ -66,6 +77,8 @@ impl GoModule {
             scans: Default::default(),
             verified: Default::default(),
             preferences_lock: Default::default(),
+            #[cfg(unix)]
+            gvm: gvm::Manager::new(terminals),
         })
     }
 }
@@ -137,12 +150,11 @@ fn probe_command(bin: &Path, root: &Path) -> Command {
 }
 
 #[cfg(unix)]
-fn gvm_installations() -> Option<PathBuf> {
+fn gvm_root() -> Option<PathBuf> {
     env::var_os("GVM_ROOT")
         .map(PathBuf::from)
         .filter(|root| root.is_absolute())
         .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".gvm")))
-        .map(|root| root.join("gos"))
 }
 
 impl InstallationProvider for GoModule {
@@ -165,7 +177,7 @@ impl InstallationProvider for GoModule {
         let permit = self.scans.start()?;
         let mut roots = Vec::new();
         #[cfg(unix)]
-        let gvm = gvm_installations();
+        let gvm = gvm_root().map(|root| root.join("gos"));
         #[cfg(unix)]
         if let Some(root) = gvm.as_deref() {
             roots.push((root, "GVM"));
@@ -334,6 +346,23 @@ impl SoftwareModule for GoModule {
     }
 
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
-        self.projects.operations(self)
+        let shared = self.projects.operations(self);
+        #[cfg(unix)]
+        {
+            let mut operations = shared;
+            operations.extend([
+                ModuleOperation::new("gvmStatus", |_: gvm::Empty| self.gvm.status()),
+                ModuleOperation::new("gvmReleases", |_: gvm::Empty| self.gvm.releases()),
+                ModuleOperation::new("gvmSetDefault", |request: gvm::DefaultRequest| {
+                    self.gvm.set_default(request)
+                }),
+                ModuleOperation::new("gvmOpen", |request: gvm::OpenRequest| {
+                    self.gvm.open(request)
+                }),
+            ]);
+            operations
+        }
+        #[cfg(not(unix))]
+        shared
     }
 }

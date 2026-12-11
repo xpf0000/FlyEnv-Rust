@@ -10,7 +10,7 @@ import { type Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { ModuleDefinition } from "../../core/AppModules"
 import { lazyModule } from "../../core/Module/LazyService"
-import ModulePage from "../ModulePage/Index"
+import ModulePage, { type ModuleTab } from "../ModulePage/Index"
 import ServiceManager from "../ServiceManager/Index"
 import { installationTable } from "../ServiceManager/Installations"
 import { fail, notify } from "../../core/Notification"
@@ -26,6 +26,11 @@ type Options = {
   rowAction?: (id: string) => JSX.Element
   inUse?: () => boolean
   catalogSessions?: TerminalSessions
+  additional?: (refreshInstalled: () => Promise<boolean>) => {
+    tabs: ModuleTab[]
+    pending?: () => boolean
+    dispose?: () => void
+  }
 }
 
 export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0], options: Options): ModuleDefinition {
@@ -41,6 +46,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         })
       : undefined
     const versions = catalogs && operations ? { catalogs, operations } : undefined
+    const additional = options.additional?.(list.refreshAfterChange)
     const files = new ProjectDocuments({
       list: id => client.specific("projectFiles", {id}),
       read: key => client.readConfig(key),
@@ -99,6 +105,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         onVersions={versions ? () => tab.set("versions") : undefined} /> },
       ...(versions ? [{ id: "versions", title: () => t("versions"),
         page: () => <VersionManager provider={versions} /> }] : []),
+      ...(additional?.tabs ?? []),
     ]
     const choose = (id: string) => {
       tab.set(id)
@@ -152,12 +159,13 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       },
       dirty: () => dirty() || files.dirty(),
       inUse: () => projects.busy() || runs.inUse() || files.saving() || !!operations?.pending() ||
-        !!options.catalogSessions?.owns(metadata.typeFlag) || !!options.inUse?.(),
+        !!options.catalogSessions?.owns(metadata.typeFlag) || !!options.inUse?.() || !!additional?.pending?.(),
       refreshInstalled: () => {
         if (installedLoaded || list.fetching()) void list.refreshAfterChange()
       },
       dispose: () => {
         operations?.dispose()
+        additional?.dispose?.()
         catalogs?.dispose()
         list.invalidate()
       },
