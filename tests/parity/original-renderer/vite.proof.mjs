@@ -5,6 +5,7 @@ import { resolve } from "node:path"
 const memcached = process.env.FLYENV_CAPTURE_VIEWS === "memcached"
 const mysqlFamily = process.env.FLYENV_CAPTURE_VIEWS === "mysql-family"
 const apacheHosts = process.env.FLYENV_CAPTURE_VIEWS === "apache-hosts"
+const tools = process.env.FLYENV_CAPTURE_VIEWS === "tools"
 const franken = process.env.FLYENV_CAPTURE_VIEWS === "frankenphp"
 const apache = process.env.FLYENV_CAPTURE_VIEWS === "apache"
 const serviceFixture = franken || apache
@@ -41,7 +42,11 @@ const unusedSetupViews = {
 await build({
   configFile: false,
   base: "./",
-  plugins: [memcached && {
+  plugins: [tools && {
+    name: "tools-closed-custom-form", enforce: "pre",
+    resolveId(id,from="") {if (id === "./add.vue" && from.includes("/Tools/Index.vue")) return "\0closed-custom-tool"},
+    load(id) {if (id === "\0closed-custom-tool") return "export default {}"},
+  }, memcached && {
     name:"memcached-readonly-state",enforce:"pre",
     resolveId(id,importer){
       const from=importer ?? ""
@@ -109,6 +114,10 @@ await build({
   }, projects && projectViews, settings && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
+      ...(tools ? [{
+        find: /^@\/(?:core\/(?:AppTool|Base)|util\/(?:Index|AsyncComponent|Element))$/,
+        replacement: resolve("tools-adapters.mjs"),
+      }] : []),
       ...(memcached ? [{
         find:/^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/ServiceManager\/(?:EXT\/store|Pgsql\/extension.vue)))$/,
         replacement:resolve("memcached-adapters.mjs"),

@@ -1,7 +1,7 @@
 import editorConfig from "./src/render/store/module/EditorConfig"
 
 const dictionaries = import.meta.glob(
-  "./src/lang/{en,zh}/{base,nginx,redis,mysql,apache,common,menu,conf}.json",
+  "./src/lang/{en,zh}/{base,nginx,redis,mysql,apache,common,menu,conf,tools,toolType}.json",
   {
     eager: true,
     import: "default",
