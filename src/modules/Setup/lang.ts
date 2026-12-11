@@ -30,6 +30,7 @@ registerMessages("setup", {
     "Module",
     "模块"
   ],
+  plugins: ["Plugins", "插件"],
   trayStyle: ["Tray Popup Style", "托盘弹窗样式"],
   classic: ["Classic", "经典"],
   modern: ["Modern", "现代"],

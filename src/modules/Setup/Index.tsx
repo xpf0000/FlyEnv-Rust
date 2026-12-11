@@ -8,16 +8,17 @@ import { accents } from "../../theme/index"
 import { ChoiceField, font, panel, Segments, Tip } from "../../components/UI/index"
 
 import type { AppModules } from "../../core/AppModules"
+import { PluginCatalog } from "./PluginCatalog"
 import { Visibility } from "./Visibility"
 
 export default function Settings(p: { modules: AppModules; tab: { (): string; set(v: string): void } }) {
   return (
     <View class="flex-1 min-w-0 gap-3">
       <Segments id="setup-tabs" value={p.tab()} onChange={v => p.tab.set(v)}
-        items={["base", "module"].map(value => ({ value, title: t("setup." + value) }))} />
-      <If when={p.tab() === "module"} else={<Appearance />}>
-        <Visibility modules={p.modules} />
-      </If>
+        items={["base", "module", "plugins"].map(value => ({ value, title: t("setup." + value) }))} />
+      <If when={p.tab() === "base"}><Appearance /></If>
+      <If when={p.tab() === "module"}><Visibility modules={p.modules} /></If>
+      <If when={p.tab() === "plugins"}><PluginCatalog /></If>
     </View>
   )
 }
