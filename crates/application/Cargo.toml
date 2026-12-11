@@ -18,6 +18,7 @@ flyenv-apache = { path = "../modules/apache" }
 flyenv-hosts = { path = "../modules/hosts" }
 flyenv-module-api = { path = "../module-api" }
 flyenv-rabbitmq = { path = "../modules/rabbitmq" }
+flyenv-elasticsearch = { path = "../modules/elasticsearch" }
 flyenv-meilisearch = { path = "../modules/meilisearch" }
 flyenv-typesense = { path = "../modules/typesense" }
 flyenv-minio = { path = "../modules/minio" }

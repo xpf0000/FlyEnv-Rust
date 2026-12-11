@@ -393,6 +393,19 @@ pub(crate) fn register(
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        registry.register(flyenv_elasticsearch::MANIFEST, move || {
+            Ok(Arc::new(flyenv_elasticsearch::ElasticsearchModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(unix)]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
         registry.register(flyenv_meilisearch::MANIFEST, move || {
             Ok(Arc::new(flyenv_meilisearch::MeilisearchModule::new(
                 &directory,

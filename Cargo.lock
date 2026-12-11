@@ -619,6 +619,7 @@ dependencies = [
  "flyenv-caddy",
  "flyenv-core",
  "flyenv-cron",
+ "flyenv-elasticsearch",
  "flyenv-hosts",
  "flyenv-mailpit",
  "flyenv-meilisearch",
@@ -703,6 +704,22 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "sha2 0.10.9",
+ "tempfile",
+]
+
+[[package]]
+name = "flyenv-elasticsearch"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "libc",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
  "sha2 0.10.9",
  "tempfile",
 ]

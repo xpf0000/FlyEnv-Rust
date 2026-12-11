@@ -230,14 +230,6 @@ export const modules: ModuleEntry[] = [
     platforms: ["macOS", "Linux"],
   },
   {
-    id: "elasticsearch",
-    en: "Elasticsearch",
-    zh: "Elasticsearch",
-    group: "searchEngine",
-    icon: "elasticsearch",
-    service: true,
-  },
-  {
     id: "zincsearch",
     en: "ZincSearch",
     zh: "ZincSearch",
