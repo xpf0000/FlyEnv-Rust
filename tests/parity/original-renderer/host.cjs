@@ -38,6 +38,15 @@ app
         }
       }
     }
+    if (process.env.FLYENV_CAPTURE_VIEWS === "elasticsearch") {
+      const rows = JSON.parse(fs.readFileSync(path.join(root, "elasticsearch-rows.json"), "utf8"))
+      if (rows.length !== 2) throw Error("Expected two Elasticsearch installations")
+      rows.forEach((row, i) => {
+        for (const file of ["elasticsearch.yml","jvm.options","log4j2.properties"])
+          names[path.join(row.path, "config", file)] = i+"-"+file
+        names[path.join(row.path, "logs", "elasticsearch.log")] = i+"-elasticsearch.log"
+      })
+    }
     let sqlProfiles
     if (process.env.FLYENV_CAPTURE_VIEWS === "mysql-family") {
       sqlProfiles = JSON.parse(fs.readFileSync(path.join(root, "mysql-family-profiles.json"), "utf8"))
@@ -126,7 +135,7 @@ app
       throw Error("UI timed out " + test + " " + (await js("document.body.innerText.slice(0,200)")))
     }
     const view = process.env.FLYENV_CAPTURE_VIEWS
-    if (["settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "mailpit", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools"].includes(view)) {
+    if (["settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools"].includes(view)) {
       const capture = require("./" + view + "-captures.cjs")
       await capture({ root, w, until, js, wait })
       watcher.close()

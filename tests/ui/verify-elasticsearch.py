@@ -16,6 +16,7 @@ from node_window import application_environment, show_node_navigation
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--elasticsearch", nargs=2, required=True, type=Path)
 parser.add_argument("--screenshots-dir", type=Path)
+parser.add_argument("--original-fixtures", type=Path)
 args = parser.parse_args()
 bins = [p.resolve(strict=True) for p in args.elasticsearch]
 rows = [quote(str(p), safe="") for p in bins]
@@ -120,6 +121,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-elasticsearch-window-") as fixtu
             node_pid = next(iter(info["nodes"].values()))["process"]["id"]
             assert status == 200 and node_pid == owner(http) == owner(transport)
             pids.append(node_pid)
+            if args.original_fixtures:
+                args.original_fixtures.mkdir(parents=True, exist_ok=True)
+                for name in ("elasticsearch.yml", "jvm.options", "log4j2.properties"):
+                    (args.original_fixtures / f"{i}-{name}").write_bytes((profile / "config" / name).read_bytes())
+                (args.original_fixtures / f"{i}-elasticsearch.log").write_bytes((profile / "logs/elasticsearch.log").read_bytes())
             assert request(http, "/window/_doc/1")[0] == 404
             assert request(http, "/window/_doc/1?refresh=true", {"version": version})[0] == 201
             steps(press("tab-logs") + wait("elasticsearch-log")
@@ -137,4 +143,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-elasticsearch-window-") as fixtu
     for port in ports:
         with socket.socket() as sock:
             assert sock.connect_ex(("127.0.0.1",port)) != 0
+    if args.original_fixtures:
+        records = [{"bin": str(p), "path": str(p.parent.parent), "version": version, "inEnvironment": False,
+                    "running": False, "enable": True, "pid": pid} for p, version, pid in zip(bins, versions, pids)]
+        (args.original_fixtures / "rows.json").write_text(json.dumps(records))
     print(f"Verified Elasticsearch {versions}, server JVMs {pids}, both persistent indexes, both listeners released.")

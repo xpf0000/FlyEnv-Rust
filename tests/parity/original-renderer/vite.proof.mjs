@@ -2,6 +2,7 @@ import { build } from "vite"
 import vue from "@vitejs/plugin-vue"
 import jsx from "@vitejs/plugin-vue-jsx"
 import { resolve } from "node:path"
+const elasticsearch = process.env.FLYENV_CAPTURE_VIEWS === "elasticsearch"
 const mailpit = process.env.FLYENV_CAPTURE_VIEWS === "mailpit"
 const memcached = process.env.FLYENV_CAPTURE_VIEWS === "memcached"
 const mysqlFamily = process.env.FLYENV_CAPTURE_VIEWS === "mysql-family"
@@ -47,12 +48,13 @@ await build({
     name: "tools-closed-custom-form", enforce: "pre",
     resolveId(id,from="") {if (id === "./add.vue" && from.includes("/Tools/Index.vue")) return "\0closed-custom-tool"},
     load(id) {if (id === "\0closed-custom-tool") return "export default {}"},
-  }, (memcached || mailpit) && {
+  }, (memcached || mailpit || elasticsearch) && {
     name:"installed-service-readonly-state",enforce:"pre",
     resolveId(id,importer){
       const from=importer ?? ""
       if ((from.includes("/ServiceManager/index.vue") && id==="./setup") || (from.includes("/ServiceManager/EXT/index.vue") && id==="./store"))
-        return resolve(mailpit ? "mailpit-adapters.mjs" : "memcached-adapters.mjs")
+        return resolve(elasticsearch ? "elasticsearch-adapters.mjs" : mailpit ? "mailpit-adapters.mjs" : "memcached-adapters.mjs")
+      if (elasticsearch && from.includes("/Elasticsearch/Index.vue") && id === "../VersionManager/index.vue") return "\0closed-service-tab"
       if (mailpit && from.includes("/MailPit/Index.vue") && ["./Config.vue", "./Logs.vue", "../VersionManager/index.vue"].includes(id)) return "\0closed-service-tab"
       if(from.includes("/Memcached/Index.vue") && id==="../VersionManager/index.vue")return "\0closed-service-tab"
     },
@@ -120,9 +122,9 @@ await build({
         find: /^@\/(?:core\/(?:AppTool|Base)|util\/(?:Index|AsyncComponent|Element))$/,
         replacement: resolve("tools-adapters.mjs"),
       }] : []),
-      ...((memcached || mailpit) ? [{
+      ...((memcached || mailpit || elasticsearch) ? [{
         find:/^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/ServiceManager\/(?:EXT\/store|Pgsql\/extension.vue)))$/,
-        replacement:resolve(mailpit ? "mailpit-adapters.mjs" : "memcached-adapters.mjs"),
+        replacement:resolve(elasticsearch ? "elasticsearch-adapters.mjs" : mailpit ? "mailpit-adapters.mjs" : "memcached-adapters.mjs"),
       }] : []),
       ...(mysqlFamily ? [{
         find: /^@\/components\/(?:ServiceManager\/Pgsql\/extension|Mysql\/Manage\/index)\.vue$/,
