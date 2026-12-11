@@ -1391,7 +1391,8 @@
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/host-sites-pre.md"
+        "pre": "docs/v1/reviews/host-sites-pre.md",
+        "post": "docs/v1/reviews/host-sites-post.md"
       },
       "evidence": [
         "docs/v1/evidence/macos/host-sites.md"
@@ -1401,6 +1402,92 @@
           "command": "python3 tests/ui/verify-host-sites.py --nginx /opt/homebrew/bin/nginx --openssl /opt/homebrew/bin/openssl --screenshots-dir OUTPUT",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/host-sites.md"
+        }
+      }
+    },
+    {
+      "id": "postgresql.service-profiles",
+      "owner": "PostgresModule / working PostgreSQL process",
+      "source": [
+        "src/fork/module/Postgresql/index.ts",
+        "src/fork/module/Postgresql/startupDiagnosis.ts",
+        "src/render/components/PostgreSql/Index.vue",
+        "src/render/components/PostgreSql/Config.vue",
+        "src/render/components/PostgreSql/Logs.vue"
+      ],
+      "implementation": [
+        "crates/modules/postgresql/src/lib.rs",
+        "crates/modules/postgresql/src/service.rs",
+        "crates/modules/postgresql/src/document.rs",
+        "src/modules/PostgreSQL/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/postgresql.md",
+      "depends": [
+        "verified pg_ctl and adjacent tools",
+        "one supervised postmaster",
+        "private Unix socket and profile identity"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/postgresql-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/postgresql-service.md",
+        "docs/v1/evidence/macos/postgresql-window.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-postgresql.py --pg-ctl /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/postgresql-window.md"
+        }
+      }
+    },
+    {
+      "id": "surface.app-log",
+      "owner": "Application journal / AppLog drawer",
+      "source": [
+        "src/render/components/AppLog/btn.vue",
+        "src/render/components/AppLog/log.vue",
+        "src/render/components/AppLog/store.ts",
+        "src/fork/Fn.ts"
+      ],
+      "implementation": [
+        "crates/application/src/app_log.rs",
+        "crates/core/src/files.rs",
+        "src/app/layout/AppLog.tsx"
+      ],
+      "acceptance": "docs/v1/modules/app-log.md",
+      "depends": [
+        "isolated application data root",
+        "verified service action result",
+        "native log reader"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/app-log-pre.md",
+        "post": "docs/v1/reviews/app-log-post.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/app-log.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-app-log.py --redis /opt/homebrew/bin/redis-server --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/app-log.md"
         }
       }
     },
