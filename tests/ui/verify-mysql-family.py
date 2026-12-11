@@ -1,0 +1,206 @@
+"""Run two MySQL and two MariaDB releases through the normal macOS application."""
+import argparse
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+from contextlib import ExitStack
+from urllib.parse import quote
+
+from native_window import live_window
+from node_window import application_environment, show_node_navigation
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--mysql", type=Path, nargs=2, required=True)
+parser.add_argument("--mariadb", type=Path, nargs=2, required=True)
+parser.add_argument("--screenshots-dir", type=Path)
+args = parser.parse_args()
+if args.screenshots_dir:
+    args.screenshots_dir.mkdir(parents=True, exist_ok=True)
+
+families = [(name, [path.resolve(strict=True) for path in getattr(args, name)]) for name in ("mysql", "mariadb")]
+versions = {
+    name: [subprocess.check_output([bin, "--version"], text=True).split("Ver ", 1)[1].split()[0].split("-")[0]
+           for bin in bins]
+    for name, bins in families
+}
+series = {name: [".".join(version.split(".")[:2]) for version in releases] for name, releases in versions.items()}
+assert all(len(set(releases)) == 2 for releases in series.values())
+
+
+def shot(name):
+    if not args.screenshots_dir:
+        return ""
+    return "\nawait app.screenshot(" + json.dumps(str((args.screenshots_dir / f"{name}.png").resolve())) + ")"
+
+
+def enter(family):
+    return (f'await app.waitFor("id:nav-{family}")\nawait app.press("id:nav-{family}")\n'
+            f'await app.waitFor("id:{family}-tabs")\nawait app.press("id:tab-service")\n')
+
+
+def select(bin):
+    key = quote(str(bin), safe="")
+    return (f'await app.waitFor("id:select-{key}")\nawait app.press("id:select-{key}")\n'
+            f'await app.waitUntil(()=>app.accessibility("id:select-{key}")?.selected===true)\n')
+
+
+def power(bin, start):
+    action, next_action = ("start", "stop") if start else ("stop", "start")
+    key = quote(str(bin), safe="")
+    return (f'await app.press("id:service-{action}-{key}")\n'
+            f'await app.waitFor("id:service-{next_action}-{key}",{{timeout:40000}})\n')
+
+
+def edit(family, text):
+    editor = f"id:{family}-config-editor"
+    return (f'await app.paste("{editor}",{{text:" "}})\nawait app.keyboard.press("mod+a")\n'
+            f'await app.paste("{editor}",{{text:{json.dumps(text)}}})\n'
+            'await app.keyboard.press("mod+s")\n'
+            'await app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")), {timeout:20000})\n'
+            'await app.press("id:notice-close")\n')
+
+
+def find_log(query):
+    needle = json.dumps("".join(query.lower().split()))
+    return ('await app.waitUntil(()=>app.accessibility("id:log-tools")?.disabled===false)\n'
+            'await app.press("id:log-tools")\nawait app.waitFor("id:log-search")\n'
+            f'await app.paste("id:log-search",{{text:{json.dumps(query)}}})\n'
+            'await app.press("text:Next match")\n'
+            'await app.press("id:log-tools")\n'
+            f'await app.waitUntil(()=>app.texts().join("").toLowerCase().replace(/\\s+/g, "").includes({needle}),{{timeout:15000}})')
+
+
+def running(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+
+
+with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
+    root = Path(tmp).resolve()
+    home = root / "data"
+    home.mkdir()
+    show_node_navigation(home)
+    visibility = home / "module-visibility.json"
+    saved = json.loads(visibility.read_text())
+    saved["showItem"].update({"mysql": True, "mariadb": True, "node": False, "mongodb": False})
+    visibility.write_text(json.dumps(saved))
+    env = application_environment(root, root / "fnm", root / "nvm")
+    env["PATH"] = os.pathsep.join([*(str(bin.parent) for _, bins in families for bin in bins), env["PATH"]])
+    with ExitStack() as stack:
+        sockets = {(name, i): stack.enter_context(socket.socket()) for name, _ in families for i in range(2)}
+        for listener in sockets.values():
+            listener.bind(("127.0.0.1", 0))
+        ports = {key: listener.getsockname()[1] for key, listener in sockets.items()}
+
+    def receipt(name, i):
+        data = home / name / f"data-{series[name][i]}"
+        return data / ".flyenv-server.pid"
+
+    def sql(name, bin, i, command, *, credentials=True, sock=None):
+        auth = root / ("sql-credentials" if credentials else "sql-wrong")
+        if not auth.exists():
+            with os.fdopen(os.open(auth, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as stream:
+                stream.write("[client]\nuser=root\npassword=" + ("root" if credentials else "wrong-fixture-password") + "\n")
+        transport = (["--protocol=TCP", "-h", "127.0.0.1", "-P", str(ports[name, i])]
+                     if sock is None else ["--protocol=SOCKET", "--socket=" + str(sock)])
+        return subprocess.run(
+            [bin.with_name(name), "--defaults-file=" + str(auth), *transport, "--connect-timeout=3", "-BN"],
+            env={"HOME": str(root), "PATH": "/usr/bin:/bin", "LC_ALL": "C"}, cwd=root,
+            input=command, capture_output=True, text=True, timeout=15, check=credentials,
+        )
+
+    with live_window("App.tsx", home, env=env) as steps:
+        for i in range(2):
+            processes = {}
+            for name, bins in families:
+                current, release = bins[i], series[name][i]
+                editor = f'id:{name}-config-editor'
+                steps(enter(name) + select(current) + 'await app.press("id:tab-config")\n'
+                      + f'await app.waitFor("{editor}")')
+                config = home / name / f"my-{release}.cnf"
+                error_log = home / name / f"error-{release}.log"
+                slow_log = home / name / f"slow-{release}.log"
+                contents = config.read_text().replace("port = 3306", f"port = {ports[name, i]}")
+                assert contents.startswith("[mariadbd]" if name == "mariadb" else "[mysqld]")
+                if name == "mariadb" and i == 1:
+                    contents = contents.replace("[mariadbd]", "[mysqld]", 1)
+                contents += "\nslow-query-log = 1\nlong-query-time = 0\n"
+                steps(edit(name, contents) + 'await app.press("id:config-check")\n'
+                      'await app.waitUntil(()=>app.texts().some(s=>s.includes("Configuration check passed")), {timeout:15000})\n'
+                      'await app.press("id:notice-close")' + shot(f"{name}-{release}-config") + '\n'
+                      'await app.press("id:tab-service")\n' + power(current, True) +
+                      f'await app.waitFor("id:{name}-socket")')
+                assert config.read_text() == contents
+                marker = name + "-" + release
+                connected = sql(name, current, i, "SELECT VERSION(), @@port, @@datadir, @@socket;").stdout.strip().split("\t")
+                assert connected[0].startswith(versions[name][i]), connected
+                assert connected[1] == str(ports[name, i]), connected
+                assert Path(connected[2]).resolve() == receipt(name, i).parent
+                sock = Path(connected[3])
+                assert sock.is_socket() and sock.parent.stat().st_mode & 0o777 == 0o700
+                assert sql(name, current, i, "SELECT VERSION();", credentials=False).returncode != 0
+                created = sql(name, current, i,
+                              "CREATE DATABASE proof; CREATE TABLE proof.data(value VARCHAR(32)); "
+                              f"INSERT INTO proof.data VALUES ('{marker}'); SELECT value FROM proof.data;",
+                              sock=sock).stdout.strip()
+                assert created == marker
+                processes[name] = int(receipt(name, i).read_text().strip())
+                if i == 1:
+                    steps(select(bins[0]) + f'await app.waitUntil(()=>app.texts().some(s=>s.includes("Unix socket ({release})")))' +
+                          shot(f"{name}-{release}-other-selection") + '\n' + select(current))
+                    assert running(processes[name])
+                else:
+                    steps('await app.press("id:tab-config")\n' + f'await app.waitFor("{editor}")\n'
+                          + edit(name, contents + "max-connections = 66\n"))
+                    until = time.monotonic() + 35
+                    while time.monotonic() < until:
+                        try:
+                            replacement = int(receipt(name, i).read_text().strip())
+                        except (FileNotFoundError, ValueError):
+                            replacement = 0
+                        if replacement and replacement != processes[name]:
+                            result = sql(name, current, i, "SELECT @@max_connections;", credentials=False)
+                            if "Access denied" in result.stderr:
+                                break
+                        time.sleep(0.1)
+                    assert replacement and replacement != processes[name] and not running(processes[name])
+                    processes[name] = replacement
+                    assert sql(name, current, i, "SELECT @@max_connections;").stdout.strip() == "66"
+                probe = "flyenv-slow-proof-" + marker
+                assert sql(name, current, i, f"SELECT '{probe}';").stdout.strip() == probe
+                assert "ready for connections" in error_log.read_text().lower()
+                assert probe in slow_log.read_text()
+                steps('await app.press("id:tab-error-log")\n' + f'await app.waitFor("id:{name}-error-log")\n' +
+                      find_log("ready for connections")
+                      + shot(f"{name}-{release}-error-log") + '\n'
+                      + 'await app.press("id:tab-slow-log")\n' + f'await app.waitFor("id:{name}-slow-log")\n' +
+                      find_log(probe)
+                      + shot(f"{name}-{release}-slow-log"))
+                if args.screenshots_dir:
+                    for document in (config, error_log, slow_log):
+                        (args.screenshots_dir / f"{name}-{document.name}").write_bytes(document.read_bytes())
+            for name, bins in families:
+                assert sql(name, bins[i], i, "SELECT value FROM proof.data;").stdout.strip() == name + "-" + series[name][i]
+                assert running(processes[name])
+            for name, bins in families:
+                steps(enter(name) + power(bins[i], False))
+                assert not receipt(name, i).exists() and not running(processes[name])
+                print(f"{name} {versions[name][i]} SQL and both native logs, port {ports[name, i]}, stopped PID {processes[name]}", flush=True)
+
+    with live_window("App.tsx", home, env=env) as steps:
+        for name, bins in families:
+            key = quote(str(bins[-1]), safe="")
+            steps(enter(name) + f'await app.waitUntil(()=>app.accessibility("id:select-{key}")?.selected===true)')
+            for i, bin in enumerate(bins):
+                steps(power(bin, True))
+                assert sql(name, bin, i, "SELECT value FROM proof.data;").stdout.strip() == name + "-" + series[name][i]
+                steps(power(bin, False))
+    print("All four authenticated SQL profiles retained independent data after reopening", flush=True)

@@ -13,7 +13,10 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 COMMON = ROOT / "contracts/bridge.json"
 FEATURES = ROOT / "src/modules"
-SHARED = {"language-projects": ROOT / "src/components/LanguageProjects/Wire.ts"}
+SHARED = {
+    "language-projects": ROOT / "src/components/LanguageProjects/Wire.ts",
+    "mysql-family": ROOT / "src/bridge/MySQLFamilyWire.ts",
+}
 LIMIT = 2**53 - 1
 
 

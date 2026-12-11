@@ -178,15 +178,6 @@ export const modules: ModuleEntry[] = [
     service: true,
     platforms: ["macOS", "Linux"],
   },
-  {
-    id: "mariadb",
-    en: "MariaDB",
-    zh: "MariaDB",
-    group: "dataBaseServer",
-    icon: "mariadb",
-    service: true,
-  },
-  { id: "mysql", en: "MySQL", zh: "MySQL", group: "dataBaseServer", icon: "mysql", service: true },
   { id: "neo4j", en: "Neo4j", zh: "Neo4j", group: "dataBaseServer", icon: "neo4j", service: true },
   {
     id: "qdrant",

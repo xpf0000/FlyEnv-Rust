@@ -129,25 +129,30 @@ def manifests(root, packages):
         if not manifest.is_relative_to(root / "crates/modules"):
             continue
         text = "\n".join(p.read_text() for p in (manifest.parent / "src").rglob("*.rs"))
-        match = re.search(r'pub const MANIFEST\s*:\s*ModuleManifest\s*=\s*ModuleManifest\s*\{\s*type_flag:\s*"([^"]+)",\s*capabilities:\s*&\[([^\]]*)\]', text)
-        if not match:
+        declarations = re.findall(r'pub const MANIFEST\s*:\s*ModuleManifest\s*=\s*ModuleManifest\s*\{\s*type_flag:\s*"([^"]+)",\s*capabilities:\s*&\[([^\]]*)\]', text)
+        if not declarations:
             errors.append(f"{package['name']}: missing inspectable capability manifest")
             continue
-        key, caps = match.groups()
-        if key in backend:
-            errors.append("duplicate backend module " + key)
-        backend[key] = sorted(re.findall(r'"([^"]+)"', caps))
+        for key, caps in declarations:
+            if key in backend:
+                errors.append("duplicate backend module " + key)
+            backend[key] = sorted(re.findall(r'"([^"]+)"', caps))
     for module in (root / "src/modules").glob("*/Module.ts*"):
         text = module.read_text()
         metadata = module.parent / "Navigation.ts"
         if metadata.is_file():
             text += metadata.read_text()
-        key = re.search(r'typeFlag:\s*"([^"]+)"', text)
-        caps = re.search(r'capabilities:\s*\[([^\]]*)\]', text)
-        if key and caps:
-            if key[1] in frontend:
-                errors.append("duplicate frontend module " + key[1])
-            frontend[key[1]] = sorted(re.findall(r'"([^"]+)"', caps[1]))
+        keys = list(re.finditer(r'typeFlag:\s*"([^"]+)"', text))
+        for index, key in enumerate(keys):
+            # One owner may take its name from Navigation.ts. With more than
+            # one owner, a capability list must follow its own declaration.
+            end = keys[index + 1].start() if index + 1 < len(keys) else len(text)
+            definition = text if len(keys) == 1 else text[key.end():end]
+            caps = re.search(r'capabilities:\s*\[([^\]]*)\]', definition)
+            if caps:
+                if key[1] in frontend:
+                    errors.append("duplicate frontend module " + key[1])
+                frontend[key[1]] = sorted(re.findall(r'"([^"]+)"', caps[1]))
     if frontend != backend:
         errors.append(f"module capability mismatch: TSX {frontend}, Rust {backend}")
     return backend, errors
@@ -220,6 +225,18 @@ def third_module_tests():
         definition.write_text('const definition = {typeFlag: "draw-tool", capabilities: []}')
         ids, errors = manifests(root, packages)
         assert ids == {"draw-tool": []} and not errors
+        original = rust.read_text()
+        extra = original.replace("draw-tool", "second-tool")
+        rust.write_text(original + "\nmod second { " + extra + " }")
+        assert manifests(root, packages)[0] == {"draw-tool": [], "second-tool": []}
+        assert any("capability mismatch" in e for e in manifests(root, packages)[1])
+        first_ui = definition.read_text()
+        definition.write_text(first_ui + '\nconst second = {typeFlag: "second-tool", capabilities: []}')
+        assert not manifests(root, packages)[1]
+        definition.write_text(first_ui)
+        rust.write_text(original + "\nmod second { " + original + " }")
+        assert any("duplicate backend" in e for e in manifests(root, packages)[1])
+        rust.write_text(original)
         def frontend(source):
             common.write_text(source)
             return production_frontend(root, ids)

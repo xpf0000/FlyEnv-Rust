@@ -1,0 +1,174 @@
+//! Independent MySQL and MariaDB foreground service owners.
+#![cfg(unix)]
+mod discovery;
+mod document;
+mod initialize;
+
+mod service;
+mod socket;
+use flyenv_core::version_preferences;
+use flyenv_module_api::{
+    module::{
+        CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
+        ModuleOperation, ServiceProvider, SoftwareModule,
+    },
+    preferences::{VersionPreferences, VersionPreferencesProvider},
+};
+use flyenv_platform::{
+    discovery_env::DiscoveryEnvironment, scan::ScanControl, version_cache::VersionCache,
+};
+use flyenv_shared::{Result, lock, managed::ManagedDirectory};
+use serde::Deserialize;
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+};
+
+pub mod mysql {
+    use super::ModuleManifest;
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "mysql",
+        capabilities: &["installations", "service", "check", "config", "logs"],
+    };
+}
+pub mod mariadb {
+    use super::ModuleManifest;
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "mariadb",
+        capabilities: &["installations", "service", "check", "config", "logs"],
+    };
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    Mysql,
+    Mariadb,
+}
+impl Family {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Mysql => "mysql",
+            Self::Mariadb => "mariadb",
+        }
+    }
+    fn server(self) -> &'static str {
+        match self {
+            Self::Mysql => "mysqld",
+            Self::Mariadb => "mariadbd",
+        }
+    }
+    fn client(self) -> &'static str {
+        self.name()
+    }
+    pub fn manifest(self) -> ModuleManifest {
+        match self {
+            Self::Mysql => mysql::MANIFEST,
+            Self::Mariadb => mariadb::MANIFEST,
+        }
+    }
+}
+pub struct SqlModule {
+    family: Family,
+    owner: ManagedDirectory,
+    environment: Arc<DiscoveryEnvironment>,
+    cache: Arc<VersionCache>,
+    scans: ScanControl,
+    verified: Mutex<BTreeMap<PathBuf, discovery::Install>>,
+    files: Mutex<()>,
+    service: Mutex<flyenv_core::service::OwnedService>,
+    operation: Mutex<()>,
+    active_port: Mutex<Option<u16>>,
+    // Keep AF_UNIX paths short even when the application data directory is deeply nested.
+    sockets: tempfile::TempDir,
+    endpoints: socket::Sockets,
+}
+impl SqlModule {
+    pub fn new(
+        family: Family,
+        root: &Path,
+        cache: Arc<VersionCache>,
+        environment: Arc<DiscoveryEnvironment>,
+    ) -> Result<Self> {
+        let owner = ManagedDirectory::open(root, family.name())?;
+        owner.mark_initialized()?;
+        use std::os::unix::fs::PermissionsExt;
+        let sockets = tempfile::Builder::new()
+            .prefix("flyenv-sql-")
+            .permissions(std::fs::Permissions::from_mode(0o700))
+            .tempdir_in("/tmp")?;
+        let endpoints = socket::Sockets::open(&owner.path)?;
+        Ok(Self {
+            owner,
+            endpoints,
+            family,
+            cache,
+            environment,
+            sockets,
+            scans: Default::default(),
+            verified: Default::default(),
+            files: Default::default(),
+            service: Default::default(),
+            operation: Default::default(),
+            active_port: Default::default(),
+        })
+    }
+}
+impl VersionPreferencesProvider for SqlModule {
+    fn get_preferences(&self) -> Result<VersionPreferences> {
+        version_preferences::read(&self.owner.path)
+    }
+    fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
+        let _files = lock(&self.files)?;
+        version_preferences::save(&self.owner.path, value, |bin| {
+            Ok(lock(&self.verified)?.contains_key(bin))
+        })
+    }
+}
+impl SoftwareModule for SqlModule {
+    fn manifest(&self) -> ModuleManifest {
+        self.family.manifest()
+    }
+    fn installations(&self) -> Option<&dyn InstallationProvider> {
+        Some(self)
+    }
+    fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
+        Some(self)
+    }
+    fn service(&self) -> Option<&dyn ServiceProvider> {
+        Some(self)
+    }
+    fn check_provider(&self) -> Option<&dyn CheckProvider> {
+        Some(self)
+    }
+    fn config(&self) -> Option<&dyn ConfigProvider> {
+        Some(self)
+    }
+    fn logs(&self) -> Option<&dyn LogProvider> {
+        Some(self)
+    }
+    fn operations(&self) -> Vec<ModuleOperation<'_>> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Selected {
+            bin: Option<PathBuf>,
+        }
+        vec![ModuleOperation::new("documentTarget", |r: Selected| {
+            let _guard = lock(&self.files)?;
+            Ok(match r.bin {
+                Some(bin) => self.documents(&bin)?,
+                None => self.selected(None)?,
+            }
+            .target)
+        })]
+    }
+    fn shutdown(&self) -> Result<()> {
+        let _op = lock(&self.operation)?;
+        self.stop(flyenv_module_api::service::ServiceAction::Stop)
+            .map(|_| ())
+    }
+}
+impl Drop for SqlModule {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
+    }
+}

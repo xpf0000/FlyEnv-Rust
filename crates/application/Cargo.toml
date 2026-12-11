@@ -12,6 +12,7 @@ flyenv-core = { path = "../core" }
 flyenv-hosts = { path = "../modules/hosts" }
 flyenv-module-api = { path = "../module-api" }
 flyenv-mongodb = { path = "../modules/mongodb" }
+flyenv-mysql-family = { path = "../modules/mysql-family" }
 flyenv-postgresql = { path = "../modules/postgresql" }
 flyenv-php = { path = "../modules/php" }
 flyenv-python = { path = "../modules/python" }

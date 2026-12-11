@@ -5,6 +5,7 @@ import { fail } from "../core/Notification"
 import { createNginxModule } from "../modules/Nginx/Module"
 import { createStartupGroups } from "../modules/StartupGroup/Module"
 import { createMongoModule } from "../modules/MongoDB/Module"
+import { createSqlModules } from "../modules/MySQLFamily/Module"
 import { createHostsModule } from "../modules/Hosts/Module"
 import { createPhpModules } from "../modules/PHP/Module"
 import { createPostgresModule } from "../modules/PostgreSQL/Module"
@@ -42,7 +43,7 @@ export const modules: AppModules = new AppModules(
   buildNavigation([startup.definition, createHostsModule(siteVersions, {
     running: () => !!modules.get("nginx")?.service?.running(),
     refresh: () => modules.get("nginx")?.tick?.(),
-  }), ...createPhpModules(), createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }), ...createPhpModules(), createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), ...createSqlModules(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

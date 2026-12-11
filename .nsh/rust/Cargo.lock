@@ -1217,6 +1217,7 @@ dependencies = [
  "flyenv-hosts",
  "flyenv-module-api",
  "flyenv-mongodb",
+ "flyenv-mysql-family",
  "flyenv-nginx",
  "flyenv-node",
  "flyenv-php",
@@ -1287,6 +1288,21 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
+ "tempfile",
+]
+
+[[package]]
+name = "flyenv-mysql-family"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "getrandom 0.4.4",
+ "libc",
+ "serde",
+ "sha2 0.10.9",
  "tempfile",
 ]
 

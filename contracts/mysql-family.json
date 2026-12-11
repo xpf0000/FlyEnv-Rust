@@ -1,0 +1,7 @@
+{
+  "Selected": {"bin?":"string"},
+  "DocumentTarget": {"series":"string","kind":"string","socket":"string","errorKind":"string","slowKind":"string"},
+  "operations": {
+    "documentTarget": {"args":"Selected","result":"DocumentTarget"}
+  }
+}

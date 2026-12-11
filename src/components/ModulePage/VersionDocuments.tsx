@@ -8,7 +8,8 @@ import { DocumentController } from "../../core/Module/DocumentController"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 
-interface Target { kind: string; bin?: string }
+interface Target { kind: string; bin?: string; logs?: Record<string, string> }
+interface LogDisplay { id: string; label(): string; name?: string }
 export interface FileOwner {
   current(): Installation | undefined
   target(bin: string): Promise<Target>
@@ -30,6 +31,7 @@ export class VersionDocuments {
     configId: string
     logId: string
     logLabel(): string
+    logName?: string
     language?: string
     common?(document: DocumentController, setValid: (valid: boolean) => void): JSX.Element
   }) {}
@@ -52,18 +54,19 @@ export class VersionDocuments {
     return document
   }
 
-  private page(page: "config" | "log") {
+  private page(log?: LogDisplay) {
     const files = this, owner = this.owner
-    return <FilePage files={files} owner={owner} page={page} />
+    return <FilePage files={files} owner={owner} log={log} />
   }
-  config = () => this.page("config")
-  log = () => this.page("log")
+  config = () => this.page()
+  log = () => this.logPage(this.display.logId, this.display.logLabel, this.display.logName)
+  logPage = (id: string, label: () => string, name?: string) => this.page({ id, label, name })
 }
 
 interface PageProps {
   files: VersionDocuments
   owner: FileOwner
-  page: "config" | "log"
+  log?: LogDisplay
 }
 
 function FilePage(p: PageProps) {
@@ -73,7 +76,7 @@ function FilePage(p: PageProps) {
   }
   return <If when={rows().length} else={<View class={panel}><Empty label={t("notSelected")} /></View>}>
     <Each of={rows()} key={item => JSON.stringify([item.bin, item.version])}>
-      {row => <TargetView files={p.files} owner={p.owner} page={p.page} bin={row().bin} />}
+      {row => <TargetView files={p.files} owner={p.owner} log={p.log} bin={row().bin} />}
     </Each>
   </If>
 }
@@ -100,17 +103,20 @@ function TargetView(p: PageProps & { bin: string }) {
       } />
     </View>
   }>
-    <BoundFile files={p.files} owner={p.owner} page={p.page} target={target()!} />
+    <BoundFile files={p.files} owner={p.owner} log={p.log} target={target()!} />
   </If>
 }
 
 function BoundFile(p: PageProps & {target: Target}) {
   const target = p.target
-  if (p.page === "log")
-    return <LogView editorId={p.files.display.logId} label={p.files.display.logLabel()}
-      read={cursor => p.owner.log(target.kind, cursor)}
-      reveal={() => p.owner.reveal(target.kind)}
-      clear={() => p.owner.clear(target.kind)} fail={fail} />
+  if (p.log) {
+    const kind = p.log.name ? target.logs?.[p.log.name] : target.kind
+    if (!kind) return <View class={panel}><Empty label={t("unavailable")} /></View>
+    return <LogView editorId={p.log.id} label={p.log.label()}
+      read={cursor => p.owner.log(kind, cursor)}
+      reveal={() => p.owner.reveal(kind)}
+      clear={() => p.owner.clear(kind)} fail={fail} />
+  }
   const document = p.files.document(target)
   const common = p.files.display.common
   return <Configuration tools={p.owner.tools(target.kind)} editorId={p.files.display.configId}

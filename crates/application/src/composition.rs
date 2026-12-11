@@ -123,6 +123,23 @@ pub(crate) fn register(
             )?))
         })?;
     }
+    #[cfg(unix)]
+    for family in [
+        flyenv_mysql_family::Family::Mysql,
+        flyenv_mysql_family::Family::Mariadb,
+    ] {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
+        registry.register(family.manifest(), move || {
+            Ok(Arc::new(flyenv_mysql_family::SqlModule::new(
+                family,
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
     let python_root = root.to_owned();
     let python_cache = cache.clone();
     let python_env = environment.clone();
