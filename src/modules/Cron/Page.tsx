@@ -168,7 +168,7 @@ export function Page(p: { model: CronPageModel }) {
         <Action id="cron-local" label={tr("localJobs")} disabled={model.busy() || !system()} onPress={() => select(false)} />
         <Action id="cron-system" label={tr("systemTasks")} disabled={model.busy() || system()} onPress={() => select(true)} />
       </If>
-      <If when={!system()}><Action id="cron-add" label={tr(jobs().length ? "addLicensed" : "add")} primary={!jobs().length} disabled={model.busy() || !model.snapshot()} onPress={() => model.open()} /></If>
+      <If when={!system()}><Action id="cron-add" label={tr("add")} primary={!jobs().length} disabled={model.busy() || !model.snapshot()} onPress={() => model.open()} /></If>
       <Action id="cron-refresh" label={t("refresh")} disabled={model.busy()} onPress={() => void (system() ? model.loadSystem() : model.load())} />
       <If when={!supportsSystem}><Text class={faint}>{tr("scheduler")}</Text></If>
     </View>

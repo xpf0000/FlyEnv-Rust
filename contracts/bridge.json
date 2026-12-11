@@ -12,6 +12,7 @@
   "AppLocale": ["en", "zh-CN"],
   "AppTheme": ["system", "light", "dark"],
   "TrayStyle": ["classic", "modern"],
+  "LicenseStatus": ["inactive", "active", "invalid", "identityUnavailable"],
   "AppPreferences": {"locale":"AppLocale","theme":"AppTheme","accent":"string","trayStyle?":"TrayStyle"},
   "VisibilityItem": {"module":"string","visible":"boolean"},
   "InstalledQuery": {"targets":"ListTarget[]","mode":"QueryMode"},

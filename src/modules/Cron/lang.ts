@@ -2,7 +2,6 @@ import { registerMessages, t } from "../../lang"
 
 registerMessages("cron", {
   add: ["Add Task", "添加任务"],
-  addLicensed: ["Add Task · License required", "添加任务 · 需要许可"],
   licenseRequired: ["An active license is required to add another Cron task in this scope.", "在当前范围继续新增定时任务需要有效许可。"],
   edit: ["Edit Task", "编辑任务"],
   name: ["Task name", "任务名称"],

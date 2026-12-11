@@ -94,6 +94,7 @@ pub struct Cron {
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     scheduler: scheduler::UnixScheduler,
     active: Mutex<BTreeSet<String>>,
+    active_license: Box<dyn Fn() -> bool + Send + Sync>,
 }
 
 impl Cron {
@@ -106,7 +107,13 @@ impl Cron {
             #[cfg(any(target_os = "linux", target_os = "macos"))]
             scheduler: scheduler::UnixScheduler::system(),
             active: Mutex::new(BTreeSet::new()),
+            active_license: Box::new(|| false),
         })
+    }
+
+    pub fn with_entitlement(mut self, active: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        self.active_license = Box::new(active);
+        self
     }
 
     fn snapshot(&self, catalog: Catalog, host_id: Option<u64>) -> Snapshot {
@@ -176,11 +183,11 @@ impl Cron {
             (previous.clone(), scheduled(previous))
         } else {
             // Original statistics count the whole selected scope, before text/state filters.
-            // No trusted active-license provider is registered yet.
             if catalog.jobs.iter().any(|job| {
                 args.host_id
                     .is_none_or(|scope| job.host_id.unwrap_or(0) == scope)
-            }) {
+            }) && !(self.active_license)()
+            {
                 return Err(Error::new(
                     "license",
                     "An active license is required to add another Cron task in this scope",

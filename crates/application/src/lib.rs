@@ -3,6 +3,7 @@ mod admission;
 mod app_log;
 mod composition;
 pub mod installed;
+mod licensing;
 mod plugins;
 pub mod registry;
 mod routes;
@@ -12,6 +13,7 @@ mod visibility;
 
 pub use composition::legacy_transfer_route;
 use flyenv_shared::{Error, Result};
+pub use licensing::Status as LicenseStatus;
 use registry::ModuleRegistry;
 pub use settings::data_dir;
 use std::{path::PathBuf, sync::Arc};
@@ -25,16 +27,27 @@ pub struct AppContext {
     modules: Arc<ModuleRegistry>,
     terminal: Arc<TerminalRuntime>,
     admission: Arc<admission::Admission>,
+    license: Arc<licensing::Authority>,
 }
 
 impl AppContext {
     pub fn open(root: PathBuf) -> Result<Self> {
+        let license = Arc::new(licensing::Authority::new(&root));
+        Self::open_with_license(root, license)
+    }
+
+    fn open_with_license(root: PathBuf, license: Arc<licensing::Authority>) -> Result<Self> {
         let cache = Arc::new(flyenv_platform::version_cache::VersionCache::new(
             root.clone(),
         ));
         let terminal = Arc::new(TerminalRuntime::new());
-        let modules = composition::register(&root, cache.clone(), Arc::clone(&terminal.terminals))?;
-        let mut app = Self::from_shared_registry(root, modules, terminal);
+        let modules = composition::register(
+            &root,
+            cache.clone(),
+            Arc::clone(&terminal.terminals),
+            Arc::clone(&license),
+        )?;
+        let mut app = Self::from_shared_registry(root, modules, terminal, license);
         app.probe_cache = Some(cache);
         if let Some(env) = &app.modules.environment {
             env.prewarm();
@@ -43,13 +56,20 @@ impl AppContext {
     }
 
     pub fn with_registry(root: PathBuf, modules: ModuleRegistry) -> Self {
-        Self::from_shared_registry(root, Arc::new(modules), Arc::new(TerminalRuntime::new()))
+        let license = Arc::new(licensing::Authority::new(&root));
+        Self::from_shared_registry(
+            root,
+            Arc::new(modules),
+            Arc::new(TerminalRuntime::new()),
+            license,
+        )
     }
 
     fn from_shared_registry(
         root: PathBuf,
         modules: Arc<ModuleRegistry>,
         terminal: Arc<TerminalRuntime>,
+        license: Arc<licensing::Authority>,
     ) -> Self {
         Self {
             app_log: app_log::AppLog::new(&root),
@@ -59,6 +79,7 @@ impl AppContext {
             modules,
             terminal,
             admission: Arc::default(),
+            license,
         }
     }
 
@@ -95,6 +116,18 @@ impl AppContext {
             .split_once('.')
             .ok_or_else(|| Error::new("unknown_operation", route))?;
         match (name, operation) {
+            ("settings", "licenseStatus") => {
+                routes::parse::<licensing::Empty>(body)?;
+                routes::encode(self.license.status()?)
+            }
+            ("settings", "activateOfflineLicense") => {
+                let invalid = || Error::new("argument", "Invalid offline license submission");
+                if body.len() > licensing::MAX_ACTIVATION_BODY {
+                    return Err(invalid());
+                }
+                let activation = routes::parse(body).map_err(|_| invalid())?;
+                routes::encode(self.license.activate(activation)?)
+            }
             ("settings", "moduleStartup") => {
                 routes::parse::<serde::de::IgnoredAny>(body)?;
                 routes::encode(visibility::startup(&self.root)?)

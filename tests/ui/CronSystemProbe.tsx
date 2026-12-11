@@ -33,7 +33,7 @@ function Probe() {
     }
     throw Error("Unexpected fixture call")
   }
-  const module=createCronModule({specific})
+  const module=createCronModule({specific}, async () => false)
   void module.initialize?.()
   return <View class="flex-1 p-3"><Text>{trace()}</Text>{module.page?.()}</View>
 }

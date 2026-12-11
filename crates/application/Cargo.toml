@@ -5,6 +5,9 @@ edition = "2024"
 publish = false
 
 [dependencies]
+base64 = "0.22"
+sha2 = "0.10"
+rsa = "=0.10.0-rc.19"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 flyenv-cron = { path = "../modules/cron" }
 flyenv-tools = { path = "../modules/tools" }
@@ -30,6 +33,9 @@ flyenv-shared = { path = "../shared" }
 flyenv-terminal = { path = "../terminal" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.10"
 
 [dev-dependencies]
 tempfile = "3"

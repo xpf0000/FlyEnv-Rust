@@ -177,6 +177,7 @@ struct Empty {}
 pub struct StartupGroups {
     owner: ManagedDirectory,
     access: Mutex<()>,
+    active_license: Box<dyn Fn() -> bool + Send + Sync>,
 }
 impl StartupGroups {
     pub fn new(root: &Path) -> Result<Self> {
@@ -185,8 +186,14 @@ impl StartupGroups {
         Ok(Self {
             owner,
             access: Mutex::new(()),
+            active_license: Box::new(|| false),
         })
     }
+    pub fn with_entitlement(mut self, active: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        self.active_license = Box::new(active);
+        self
+    }
+
     fn path(&self) -> Result<PathBuf> {
         let root = &self.owner.path;
         if root.canonicalize()? != *root {
@@ -250,8 +257,7 @@ impl StartupGroups {
                 group.draft = args.draft;
                 group.updated_at = now;
             } else {
-                // The license owner will supply the active entitlement when integrated.
-                if !config.groups.is_empty() {
+                if !config.groups.is_empty() && !(self.active_license)() {
                     return Err(Error::new(
                         "license",
                         "An active license is required to create a second startup group",

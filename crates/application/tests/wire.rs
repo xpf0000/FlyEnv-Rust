@@ -79,6 +79,18 @@ fn serialize_bridge_contracts() {
         TransferState::Error,
     ];
     let mut common = BTreeMap::new();
+    common.insert(
+        "LicenseStatus",
+        json!([
+            call("settings.licenseStatus", json!({})),
+            call(
+                "settings.activateOfflineLicense",
+                json!({"code":"X".repeat(4097)})
+            ),
+            flyenv_application::LicenseStatus::Active,
+            flyenv_application::LicenseStatus::IdentityUnavailable,
+        ]),
+    );
     let app_preferences = [
         call("settings.get", json!({})),
         call(

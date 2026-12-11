@@ -2,13 +2,17 @@ import { signal } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { ModuleDefinition } from "../../core/AppModules"
+import { hasActiveLicense } from "../../store/License"
 import { fail } from "../../core/Notification"
 import { Page } from "./Page"
 import { cronText } from "./lang"
 import type { Draft, Job, Operations, Record as JobRun, Removal, Snapshot, SystemTasks, Target } from "./Wire"
 
 type CronClient = Pick<ModuleClient<Installation, Operations>, "specific">
-export function createCronModule(client: CronClient = new ModuleClient<Installation, Operations>("cron")): ModuleDefinition {
+export function createCronModule(
+  client: CronClient = new ModuleClient<Installation, Operations>("cron"),
+  licensed = hasActiveLicense,
+): ModuleDefinition {
   const snapshot = signal<Snapshot | undefined>(undefined)
   const systemTasks = signal<SystemTasks | null>(null)
   const busy = signal(false)
@@ -45,12 +49,16 @@ export function createCronModule(client: CronClient = new ModuleClient<Installat
       const result = await client.specific("systemTasks", {})
       if (active) systemTasks.set(result)
     }),
-    open(job?: Job) {
+    async open(job?: Job) {
       const revision = snapshot()?.revision
       if (!revision || busy()) return
       if (!job && snapshot()?.jobs.length) {
-        error.set(cronText("licenseRequired"))
-        return
+        let allowed = false
+        if (!await task(async () => { allowed = await licensed() })) return
+        if (!allowed) {
+          error.set(cronText("licenseRequired"))
+          return
+        }
       }
       error.set("")
       draft.set({ original: job, revision, dirty: false, value: job?.draft ?? {

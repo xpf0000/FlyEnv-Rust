@@ -47,6 +47,7 @@ export interface OnboardingCompletion {
 export type AppLocale = "en" | "zh-CN"
 export type AppTheme = "system" | "light" | "dark"
 export type TrayStyle = "classic" | "modern"
+export type LicenseStatus = "inactive" | "active" | "invalid" | "identityUnavailable"
 export interface AppPreferences {
   locale: AppLocale
   theme: AppTheme

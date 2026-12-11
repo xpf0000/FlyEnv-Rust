@@ -1227,6 +1227,7 @@ dependencies = [
 name = "flyenv-application"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "chrono",
  "flyenv-apache",
  "flyenv-caddy",
@@ -1250,11 +1251,13 @@ dependencies = [
  "flyenv-terminal",
  "flyenv-tools",
  "regex",
+ "rsa",
  "rustix",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tracing",
+ "winreg",
 ]
 
 [[package]]

@@ -1,4 +1,4 @@
-import { Scroll, signal, Text, View, windowSize } from "nsh"
+import { cleanup, Scroll, signal, Text, View, windowSize } from "nsh"
 import {
   Action,
   Check,
@@ -12,6 +12,8 @@ import {
   row,
   Toggle,
 } from "../../components/UI/index"
+import { fail } from "../../core/Notification"
+import { hasActiveLicense } from "../../store/License"
 import { t } from "../../lang/index"
 import { Editor } from "./Editor"
 import { groupText as tr } from "./lang"
@@ -151,14 +153,27 @@ export default function Page(p: { model: GroupModel }) {
     warning = signal("")
   const frames = new OrderPositions()
   const refresh = () => m.load()
-  const add = () => {
-    if (m.busy() || m.loading() || !m.hasSnapshot()) return
-    if (m.groups().length) {
-      warning.set(tr("licenseTips"))
-      return
-    }
+  const checking = signal(false)
+  let open = true
+  cleanup(() => { open = false })
+  const add = async () => {
+    if (m.busy() || m.loading() || checking() || !m.hasSnapshot()) return
     warning.set("")
-    editing.set({})
+    if (m.groups().length) {
+      checking.set(true)
+      try {
+        if (!await hasActiveLicense()) {
+          if (open) warning.set(tr("licenseTips"))
+          return
+        }
+      } catch (error) {
+        if (open) fail(error)
+        return
+      } finally {
+        if (open) checking.set(false)
+      }
+    }
+    if (open) editing.set({})
   }
   const changeOrder = (from: number, to: number) => {
     if (m.busy() || to < 0 || from === to) return
@@ -182,7 +197,7 @@ export default function Page(p: { model: GroupModel }) {
           disabled={m.loading() || m.busy()}
           onPress={() => void refresh()}
         />
-        <Action primary label={tr("add")} id="group-add" disabled={m.loading() || m.busy() || !m.hasSnapshot()} onPress={add} />
+        <Action primary label={tr("add")} id="group-add" disabled={m.loading() || m.busy() || checking() || !m.hasSnapshot()} onPress={() => void add()} />
       </View>
       <If when={!!warning() || !!m.error()}>
         <View class="px-4 pt-2">

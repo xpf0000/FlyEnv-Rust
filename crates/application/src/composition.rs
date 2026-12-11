@@ -11,20 +11,25 @@ pub(crate) fn register(
     root: &Path,
     cache: Arc<flyenv_platform::version_cache::VersionCache>,
     terminals: Arc<flyenv_terminal::TerminalManager>,
+    license: Arc<crate::licensing::Authority>,
 ) -> Result<Arc<ModuleRegistry>> {
     let shared = Arc::new(std::sync::OnceLock::<std::sync::Weak<ModuleRegistry>>::new());
     let node_registry = shared.clone();
     let environment = Arc::new(flyenv_platform::discovery_env::DiscoveryEnvironment::default());
     let mut registry = ModuleRegistry::with_environment(Arc::clone(&environment));
     let groups_root = root.to_owned();
+    let groups_license = Arc::clone(&license);
     registry.register(flyenv_startup_group::MANIFEST, move || {
-        Ok(Arc::new(flyenv_startup_group::StartupGroups::new(
-            &groups_root,
-        )?))
+        let license = Arc::clone(&groups_license);
+        let module = flyenv_startup_group::StartupGroups::new(&groups_root)?
+            .with_entitlement(move || license.active());
+        Ok(Arc::new(module))
     })?;
     let cron_root = root.to_owned();
     registry.register(flyenv_cron::MANIFEST, move || {
-        Ok(Arc::new(flyenv_cron::Cron::new(&cron_root)?))
+        let license = Arc::clone(&license);
+        let module = flyenv_cron::Cron::new(&cron_root)?.with_entitlement(move || license.active());
+        Ok(Arc::new(module))
     })?;
     let tools_root = root.to_owned();
     registry.register(flyenv_tools::MANIFEST, move || {
