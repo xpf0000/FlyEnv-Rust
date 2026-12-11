@@ -8,6 +8,7 @@ publish = false
 flyenv-startup-group = { path = "../modules/startup-group" }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 flyenv-core = { path = "../core" }
+flyenv-hosts = { path = "../modules/hosts" }
 flyenv-module-api = { path = "../module-api" }
 flyenv-mongodb = { path = "../modules/mongodb" }
 flyenv-php = { path = "../modules/php" }

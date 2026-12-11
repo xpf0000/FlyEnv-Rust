@@ -1,0 +1,351 @@
+use flyenv_core::files;
+use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeSet,
+    io::Write,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SiteDraft {
+    pub name: String,
+    pub alias: String,
+    pub root: PathBuf,
+    pub http_port: u16,
+    pub https_port: u16,
+    pub use_ssl: bool,
+    pub cert: PathBuf,
+    pub key: PathBuf,
+    pub php_bin: Option<PathBuf>,
+}
+
+#[derive(Serialize)]
+pub struct Site {
+    pub id: String,
+    #[serde(flatten)]
+    pub draft: SiteDraft,
+}
+
+#[derive(Serialize)]
+pub struct SiteList {
+    pub revision: String,
+    pub items: Vec<Site>,
+    #[serde(rename = "applyError")]
+    pub apply_error: Option<String>,
+    pub staged: bool,
+}
+
+struct Document {
+    path: PathBuf,
+    revision: String,
+    rows: Vec<Value>,
+}
+
+pub struct Sites {
+    directory: ManagedDirectory,
+    edit: Mutex<()>,
+}
+
+fn id(row: &Value) -> Option<String> {
+    let key = &row["id"];
+    key.as_str()
+        .map(str::to_owned)
+        .or_else(|| key.as_u64().map(|value| value.to_string()))
+        .filter(|value| {
+            !value.is_empty()
+                && value.len() <= 64
+                && value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        })
+}
+fn is_web_site(row: &Value) -> bool {
+    matches!(
+        row.get("type").and_then(Value::as_str),
+        None | Some("" | "php")
+    )
+}
+fn port(row: &Value, name: &str, default: u16) -> u16 {
+    row["port"][name]
+        .as_u64()
+        .and_then(|value| u16::try_from(value).ok())
+        .unwrap_or(default)
+}
+fn path(row: &Value, name: &str) -> PathBuf {
+    row[name].as_str().map(PathBuf::from).unwrap_or_default()
+}
+
+impl SiteDraft {
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.name.as_str())
+            .chain(
+                self.alias
+                    .split(|c: char| c.is_whitespace() || c == ',' || c == ';'),
+            )
+            .filter(|alias| !alias.is_empty())
+    }
+
+    fn validate(&mut self) -> Result<()> {
+        self.name = self.name.trim().to_ascii_lowercase();
+        self.alias = self.alias.trim().to_ascii_lowercase();
+        self.check_render_paths()?;
+        self.root = self.root.canonicalize()?;
+        if self.use_ssl {
+            self.cert = self.cert.canonicalize()?;
+            self.key = self.key.canonicalize()?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn check_render_paths(&self) -> Result<()> {
+        let valid_name = |name: &str| {
+            let host = name.strip_prefix("*.").unwrap_or(name);
+            host.len() <= 253
+                && host
+                    .strip_suffix('.')
+                    .unwrap_or(host)
+                    .split('.')
+                    .all(|label| {
+                        !label.is_empty()
+                            && label.len() <= 63
+                            && !label.starts_with('-')
+                            && !label.ends_with('-')
+                            && label
+                                .bytes()
+                                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                    })
+        };
+        if self.name.starts_with('*')
+            || !valid_name(&self.name)
+            || self.names().count() > 32
+            || self.names().any(|name| !valid_name(name))
+        {
+            return Err(Error::new("host", "Enter a hostname and valid aliases"));
+        }
+        if self.http_port == 0
+            || (self.use_ssl && (self.https_port == 0 || self.http_port == self.https_port))
+        {
+            return Err(Error::new(
+                "port",
+                "Enter separate nonzero HTTP and HTTPS ports",
+            ));
+        }
+        if !self.root.is_absolute() || !self.root.is_dir() {
+            return Err(Error::new("root", "Choose an existing site directory"));
+        }
+        if self.use_ssl {
+            for file in [&self.cert, &self.key] {
+                if !file.is_absolute() || !file.is_file() {
+                    return Err(Error::new(
+                        "certificate",
+                        "Select a certificate and private key",
+                    ));
+                }
+            }
+        }
+        if self.php_bin.as_ref().is_some_and(|bin| !bin.is_absolute()) {
+            return Err(Error::new(
+                "selection",
+                "Select an installed PHP-FPM executable",
+            ));
+        }
+        Ok(())
+    }
+
+    fn into_row(self, before: Option<&Value>, id: &str) -> Value {
+        let mut row = before.cloned().unwrap_or_else(|| json!({
+            "id":id,"type":"php","url":"","envFile":"","autoSSL":false,
+            "nginx":{"rewrite":""},
+            "port":{"apache":80,"apache_ssl":443,"caddy":80,"caddy_ssl":443,"tomcat":8080,"tomcat_ssl":8443},
+            "ssl":{}
+        }));
+        row["name"] = json!(self.name);
+        row["alias"] = json!(self.alias);
+        row["root"] = json!(self.root);
+        row["useSSL"] = json!(self.use_ssl);
+        row["port"]["nginx"] = json!(self.http_port);
+        row["port"]["nginx_ssl"] = json!(self.https_port);
+        row["ssl"]["cert"] = json!(self.cert);
+        row["ssl"]["key"] = json!(self.key);
+        row["phpBin"] = json!(self.php_bin);
+        row
+    }
+}
+
+impl Document {
+    fn list(&self) -> SiteList {
+        SiteList {
+            revision: self.revision.clone(),
+            apply_error: None,
+            staged: false,
+            items: self
+                .rows
+                .iter()
+                .filter(|row| is_web_site(row))
+                .filter_map(|row| {
+                    Some(Site {
+                        id: id(row)?,
+                        draft: SiteDraft {
+                            name: row["name"].as_str().unwrap_or_default().to_owned(),
+                            alias: row["alias"].as_str().unwrap_or_default().to_owned(),
+                            root: path(row, "root"),
+                            http_port: port(row, "nginx", 80),
+                            https_port: port(row, "nginx_ssl", 443),
+                            use_ssl: row["useSSL"].as_bool().unwrap_or(false),
+                            cert: path(&row["ssl"], "cert"),
+                            key: path(&row["ssl"], "key"),
+                            php_bin: row["phpBin"]
+                                .as_str()
+                                .filter(|value| !value.is_empty())
+                                .map(PathBuf::from),
+                        },
+                    })
+                })
+                .collect(),
+        }
+    }
+
+    fn position(&self, key: &str) -> Result<usize> {
+        self.rows
+            .iter()
+            .position(|row| is_web_site(row) && id(row).as_deref() == Some(key))
+            .ok_or_else(|| Error::new("missing", "Site registration no longer exists"))
+    }
+}
+
+impl Sites {
+    pub fn open(root: &Path) -> Result<Self> {
+        let directory = ManagedDirectory::open(root, "hosts")?;
+        directory.mark_initialized()?;
+        Ok(Self {
+            directory,
+            edit: Default::default(),
+        })
+    }
+
+    fn read(&self) -> Result<Document> {
+        let root = &self.directory.path;
+        if root.canonicalize()? != *root {
+            return Err(Error::new("ownership", root.display()));
+        }
+        let path = root.join("host.json");
+        if !path.is_symlink() && !path.try_exists()? {
+            let mut file = tempfile::NamedTempFile::new_in(root)?;
+            file.write_all(b"[]")?;
+            file.as_file().sync_all()?;
+            file.persist_noclobber(&path).map_err(|error| error.error)?;
+        }
+        let path = files::checked_private_file(&path, root)?;
+        let doc = files::read_config(&path, root)?;
+        let rows: Vec<Value> =
+            serde_json::from_str(&doc.text).map_err(|error| Error::new("sites", error))?;
+        let mut ids = BTreeSet::new();
+        if rows
+            .iter()
+            .any(|row| id(row).is_none_or(|key| !ids.insert(key)))
+        {
+            return Err(Error::new("sites", "Invalid or duplicate site ID"));
+        }
+        Ok(Document {
+            path,
+            revision: doc.revision,
+            rows,
+        })
+    }
+
+    pub fn list(&self) -> Result<SiteList> {
+        let _guard = lock(&self.edit)?;
+        Ok(self.read()?.list())
+    }
+
+    fn update(
+        &self,
+        revision: &str,
+        change: impl FnOnce(&mut Document) -> Result<()>,
+    ) -> Result<SiteList> {
+        let _guard = lock(&self.edit)?;
+        let mut doc = self.read()?;
+        if doc.revision != revision {
+            return Err(Error::new(
+                "conflict",
+                "Sites changed. Reload before saving.",
+            ));
+        }
+        change(&mut doc)?;
+        let text =
+            serde_json::to_string_pretty(&doc.rows).map_err(|error| Error::new("sites", error))?;
+        doc.revision =
+            files::save_private_config(&doc.path, &self.directory.path, &text, revision)?.revision;
+        Ok(doc.list())
+    }
+
+    pub fn save(
+        &self,
+        revision: &str,
+        key: Option<&str>,
+        mut draft: SiteDraft,
+    ) -> Result<SiteList> {
+        draft.validate()?;
+        self.update(revision, |doc| {
+            let position = key.map(|id| doc.position(id)).transpose()?;
+            let names: BTreeSet<_> = draft.names().collect();
+            let occupied = doc.list().items.into_iter().any(|row| {
+                if key == Some(&row.id) {
+                    return false;
+                }
+                let http = row.draft.http_port == draft.http_port;
+                let https =
+                    row.draft.use_ssl && draft.use_ssl && row.draft.https_port == draft.https_port;
+                let mixed_protocols = (row.draft.use_ssl
+                    && row.draft.https_port == draft.http_port)
+                    || (draft.use_ssl && row.draft.http_port == draft.https_port);
+                mixed_protocols
+                    || ((http || https) && row.draft.names().any(|alias| names.contains(alias)))
+            });
+            if occupied {
+                return Err(Error::new(
+                    "conflict",
+                    "The requested ports conflict with an existing hostname or site protocol",
+                ));
+            }
+            if let Some(index) = position {
+                let before = &doc.rows[index];
+                for field in ["port", "ssl"] {
+                    if before
+                        .get(field)
+                        .is_some_and(|value| !value.is_null() && !value.is_object())
+                    {
+                        return Err(Error::new("sites", format!("Invalid site {field} data")));
+                    }
+                }
+                doc.rows[index] = draft.into_row(Some(before), "");
+            } else {
+                if doc.rows.len() >= 3 {
+                    return Err(Error::new("limit", "The free edition supports three sites"));
+                }
+                let mut bytes = [0; 16];
+                getrandom::fill(&mut bytes).map_err(|error| Error::new("random", error))?;
+                let key = format!("{:032x}", u128::from_be_bytes(bytes));
+                let first_regular = doc
+                    .rows
+                    .iter()
+                    .position(|row| row["isTop"] != true)
+                    .unwrap_or(doc.rows.len());
+                doc.rows.insert(first_regular, draft.into_row(None, &key));
+            }
+            Ok(())
+        })
+    }
+
+    pub fn remove(&self, revision: &str, key: &str) -> Result<SiteList> {
+        self.update(revision, |doc| {
+            let index = doc.position(key)?;
+            doc.rows.remove(index);
+            Ok(())
+        })
+    }
+}

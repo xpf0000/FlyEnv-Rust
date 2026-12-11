@@ -5,13 +5,15 @@ import { fail } from "../core/Notification"
 import { createNginxModule } from "../modules/Nginx/Module"
 import { createStartupGroups } from "../modules/StartupGroup/Module"
 import { createMongoModule } from "../modules/MongoDB/Module"
+import { createHostsModule } from "../modules/Hosts/Module"
 import { createPhpModules } from "../modules/PHP/Module"
 import { createPythonModule } from "../modules/Python/Module"
 import { createNodeModule } from "../modules/Nodejs/Module"
 import { createRedisModule } from "../modules/Redis/Module"
 import { visibilityStorage } from "../store/ModuleVisibility"
 import { createSetupModule } from "../modules/Setup/Module"
-import { request } from "../bridge"
+import { request, type InstalledList } from "../bridge"
+import type { VersionPreferences } from "../core/Module/VersionPreferences"
 import { TerminalSessions } from "../components/Terminal/Sessions"
 import { t } from "../lang/index"
 import { confirm } from "../components/UI/index"
@@ -25,9 +27,21 @@ export const sessions: TerminalSessions = new TerminalSessions(() => {
 })
 const startup = createStartupGroups((): AppModules => modules)
 export const groupPower = startup.power
+const siteVersions = async () => {
+  if (platform.os === "windows") return []
+  const preferences = await request<VersionPreferences>("phpPreferences.get")
+  const [list] = await request<InstalledList[]>("application.installed", {
+    mode: "load", targets: [{module: "php", dirs: preferences.dirs}],
+  })
+  if (list.error) throw new Error(list.error.message)
+  return list.items
+}
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([startup.definition, ...createPhpModules(), createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createMongoModule(sessions), createSetupModule(() => modules)]),
+  buildNavigation([startup.definition, createHostsModule(siteVersions, {
+    running: () => !!modules.get("nginx")?.service?.running(),
+    refresh: () => modules.get("nginx")?.tick?.(),
+  }), ...createPhpModules(), createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createMongoModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

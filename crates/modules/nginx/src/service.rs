@@ -50,7 +50,11 @@ impl NginxModule {
             "pid logs/nginx.pid; error_log logs/error.log; daemon off;".into(),
         ]
     }
-    fn validate(&self, bin: &Path) -> Result<String> {
+    fn validate(&self, bin: &Path) -> Result<(String, BTreeSet<u16>)> {
+        let sites = self.prepare_sites(false)?;
+        for warning in sites.warnings {
+            tracing::warn!("Managed site: {warning}");
+        }
         self.checked_file(&self.config())?;
         for name in ["nginx.pid", "access.log", "error.log"] {
             let log = self.prefix().join("logs").join(name);
@@ -68,7 +72,7 @@ impl NginxModule {
             String::from_utf8_lossy(&out.stdout)
         );
         if out.status.success() {
-            Ok(text.trim().to_owned())
+            Ok((text.trim().to_owned(), sites.ports))
         } else {
             Err(service_error(text))
         }
@@ -80,6 +84,7 @@ impl NginxModule {
         let _operation = self.service_operation()?;
         self.status()?;
         self.validate(&self.selected(executable)?)
+            .map(|(notice, _)| notice)
     }
     fn service_operation(&self) -> Result<std::sync::MutexGuard<'_, ()>> {
         self.operations
@@ -99,7 +104,7 @@ impl NginxModule {
         let executable = executable.ok_or_else(|| Error::new("argument", "bin"))?;
         let bin = self.selected(executable)?;
         // Check before stopping a running service on restart.
-        self.validate(&bin).inspect_err(|e| {
+        let (_, site_ports) = self.validate(&bin).inspect_err(|e| {
             if let Ok(mut s) = self.service.lock()
                 && !s.has_child()
             {
@@ -124,6 +129,7 @@ impl NginxModule {
             s.failed(error.message.clone());
             return Err(error);
         }
+        *lock(&self.live_site_ports)? = site_ports;
         self.status()
     }
     fn spawn(&self, bin: &Path, action: ServiceAction) -> Result<()> {
@@ -160,16 +166,19 @@ impl NginxModule {
         opts.create(true).append(true);
         let err = opts.open(&error_log)?;
         let offset = err.metadata()?.len();
+        let receipt = tempfile::NamedTempFile::new_in(self.prefix().join("run"))?;
         {
             let mut owner = lock(&self.service)?;
             owner.require_intent(action)?;
             owner.starting(bin);
-            let child = OwnedProcess::start(
+            let child = OwnedProcess::start_with_config(
                 bin,
                 &self.arguments(),
                 &self.prefix(),
                 err,
                 StopSignal::Quit,
+                None,
+                Some(receipt.path()),
             )?;
             owner.attach(child);
         }
@@ -187,6 +196,9 @@ impl NginxModule {
             if let Ok(raw) = fs::read_to_string(&pidfile)
                 && let Ok(pid) = raw.trim().parse::<u32>()
                 && pid > 1
+                && (!cfg!(unix)
+                    || fs::read_to_string(receipt.path())
+                        .is_ok_and(|owned| owned.trim() == raw.trim()))
             {
                 let mut s = lock(&self.service)?;
                 s.ready(pid);

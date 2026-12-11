@@ -12,11 +12,13 @@ mod github;
 mod preferences;
 mod scan;
 mod service;
+mod sites;
+pub use sites::SiteConfiguration;
 
 use flyenv_platform::{discovery_env::DiscoveryEnvironment, version_cache::VersionCache};
 use flyenv_shared::managed::ManagedDirectory;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs::{self, File},
     io::Write,
     path::{Path, PathBuf},
@@ -36,6 +38,8 @@ pub struct NginxModule {
     service: Mutex<service::Service>,
     operations: Mutex<()>,
     file_write: Mutex<()>,
+    sites: Option<sites::SiteSource>,
+    live_site_ports: Mutex<BTreeSet<u16>>,
 }
 
 impl NginxModule {
@@ -98,6 +102,8 @@ impl NginxModule {
             service: Mutex::default(),
             operations: Mutex::default(),
             file_write: Mutex::default(),
+            sites: None,
+            live_site_ports: Mutex::default(),
         })
     }
     fn prefix(&self) -> PathBuf {

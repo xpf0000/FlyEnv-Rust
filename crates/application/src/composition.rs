@@ -1,7 +1,11 @@
 use crate::registry::ModuleRegistry;
+use flyenv_hosts::Sites;
 use flyenv_nginx::{MANIFEST, NginxModule};
-use flyenv_shared::Result;
-use std::{path::Path, sync::Arc};
+use flyenv_shared::{Error, Result, lock};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, Weak},
+};
 
 pub(crate) fn register(
     root: &Path,
@@ -21,12 +25,65 @@ pub(crate) fn register(
     let nginx_environment = Arc::clone(&environment);
     let directory = root.to_owned();
     let nginx_cache = Arc::clone(&cache);
+    let site_store = Arc::new(Mutex::new(None));
+    let nginx_instance = Arc::new(Mutex::new(None::<Weak<NginxModule>>));
+    let source_store = site_store.clone();
+    let source_registry = shared.clone();
+    let slot = nginx_instance.clone();
     registry.register(MANIFEST, move || {
-        Ok(Arc::new(NginxModule::with_discovery(
-            directory.clone(),
-            Arc::clone(&nginx_cache),
-            Arc::clone(&nginx_environment),
-        )?))
+        let root = directory.clone();
+        let sites = source_store.clone();
+        let registry = source_registry.clone();
+        let module = Arc::new(
+            NginxModule::with_discovery(
+                directory.clone(),
+                Arc::clone(&nginx_cache),
+                Arc::clone(&nginx_environment),
+            )?
+            .with_sites(Arc::new(move || {
+                let path = root.join("hosts/host.json");
+                if !path.is_symlink() && !path.try_exists()? {
+                    return Ok(None);
+                }
+                let list = open_sites(&sites, &root)?.list()?;
+                let rendered = flyenv_hosts::render_nginx(&list, |bin| {
+                    let registry = registry
+                        .get()
+                        .and_then(Weak::upgrade)
+                        .ok_or_else(|| Error::new("closing", "Module registry is closing"))?;
+                    php_site_socket(&registry, bin)
+                });
+                Ok(Some(flyenv_nginx::SiteConfiguration {
+                    content: rendered.text,
+                    warnings: rendered.warnings,
+                    ports: rendered.ports,
+                }))
+            })),
+        );
+        *lock(&slot)? = Some(Arc::downgrade(&module));
+        Ok(module)
+    })?;
+    let hosts_root = root.to_owned();
+    let hosts_registry = shared.clone();
+    registry.register(flyenv_hosts::MANIFEST, move || {
+        let sites = open_sites(&site_store, &hosts_root)?;
+        let nginx = nginx_instance.clone();
+        let modules = hosts_registry.clone();
+        Ok(Arc::new(flyenv_hosts::HostModule::new(
+            sites,
+            Arc::new(move || {
+                let modules = modules
+                    .get()
+                    .and_then(Weak::upgrade)
+                    .ok_or_else(|| Error::new("closing", "Module registry is closing"))?;
+                let _server = modules.get("nginx")?;
+                let server = lock(&nginx)?
+                    .as_ref()
+                    .and_then(Weak::upgrade)
+                    .ok_or_else(|| Error::new("siteServer", "Nginx is unavailable"))?;
+                server.apply_sites()
+            }),
+        )))
     })?;
     let directory = root.to_owned();
     let node_cache = Arc::clone(&cache);
@@ -172,4 +229,57 @@ fn resolve_selected_node(
             Ok(())
         }),
     })
+}
+
+fn open_sites(slot: &Mutex<Option<Arc<Sites>>>, root: &Path) -> Result<Arc<Sites>> {
+    let mut owner = lock(slot)?;
+    if let Some(sites) = &*owner {
+        return Ok(sites.clone());
+    }
+    let sites = Arc::new(Sites::open(root)?);
+    *owner = Some(sites.clone());
+    Ok(sites)
+}
+
+#[cfg(unix)]
+fn php_site_socket(registry: &ModuleRegistry, bin: &Path) -> Result<PathBuf> {
+    use crate::installed::{InstalledQuery, ListTarget, QueryMode};
+    let module = registry.get("php")?;
+    let operations = module.operations();
+    let target = operations
+        .iter()
+        .find(|op| op.name == "documentTarget")
+        .ok_or_else(|| Error::new("selection", "PHP-FPM configuration is unavailable"))?;
+    let request = serde_json::json!({ "bin": bin }).to_string();
+    let read = || target.invoke(&request);
+    let output = match read() {
+        Ok(value) => value,
+        Err(error) if error.code == "selection" => {
+            let prefs = module
+                .preferences()
+                .ok_or_else(|| Error::new("selection", "PHP-FPM preferences are unavailable"))?;
+            InstalledQuery {
+                mode: QueryMode::Load,
+                targets: vec![ListTarget {
+                    module: "php".into(),
+                    dirs: prefs.get_preferences()?.dirs,
+                }],
+            }
+            .run(registry)?;
+            read()?
+        }
+        Err(error) => return Err(error),
+    };
+    let target: serde_json::Value =
+        serde_json::from_str(&output).map_err(|error| Error::new("siteServer", error))?;
+    target["socket"]
+        .as_str()
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .ok_or_else(|| Error::new("siteServer", "PHP-FPM did not provide a socket identity"))
+}
+
+#[cfg(not(unix))]
+fn php_site_socket(_: &ModuleRegistry, _: &Path) -> Result<PathBuf> {
+    Err(Error::new("platform", "PHP-FPM site sockets require Unix"))
 }

@@ -199,7 +199,26 @@ pub fn read_config(path: &Path, root: &Path) -> Result<ConfigFile> {
     })
 }
 pub fn save_config(path: &Path, root: &Path, text: &str, revision: &str) -> Result<ConfigFile> {
-    let target = checked_file(path, root)?;
+    save_checked_config(path, root, text, revision, checked_file)
+}
+
+pub fn save_private_config(
+    path: &Path,
+    root: &Path,
+    text: &str,
+    revision: &str,
+) -> Result<ConfigFile> {
+    save_checked_config(path, root, text, revision, checked_private_file)
+}
+
+fn save_checked_config(
+    path: &Path,
+    root: &Path,
+    text: &str,
+    revision: &str,
+    check: fn(&Path, &Path) -> Result<PathBuf>,
+) -> Result<ConfigFile> {
+    let target = check(path, root)?;
     let original = read_bounded(&target)?;
     if digest(&original) != revision {
         return Err(Error::new(
@@ -238,7 +257,7 @@ pub fn save_config(path: &Path, root: &Path, text: &str, revision: &str) -> Resu
     out.write_all(&bytes)?;
     out.as_file().set_permissions(permissions)?;
     out.as_file().sync_all()?;
-    if checked_file(path, root)? != target || digest(&read_bounded(&target)?) != revision {
+    if check(path, root)? != target || digest(&read_bounded(&target)?) != revision {
         return Err(Error::new("conflict", "Configuration changed during save"));
     }
     out.persist(target).map_err(|e| e.error)?;

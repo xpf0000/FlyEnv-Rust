@@ -1,6 +1,6 @@
 # IN_PROGRESS
 
-固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录），逐项行为仍在展开。W1 公共界面仍有系统交互待验。Redis、Node、MongoDB、Python、PHP-FPM 和启动组已有正式入口的 macOS 证据，V1 候选尚待构建和验收。Release 硬条件见 RELEASE-CHECKLIST.md。
+固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录），逐项行为仍在展开。W1 公共界面仍有系统交互待验。Redis、Node、MongoDB、Python、PHP-FPM 和启动组已有正式入口的 macOS 证据，已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
@@ -12,8 +12,11 @@
 | 启动组 | 正式 Console 入口已接三步编辑器、卡片、默认组和组控。持久化与组成员独立于当前页面选择，两个 7 系服务在两个 8 系仍选中的情况下同时通过真实启动、错误目标停止拒绝、逆序释放。首轮正常窗口通过创建和两服务操作，原版实际拖动保存与双版本对照已独立验证。标题栏遇到单成员错误按组策略执行，损坏组文件保留并可重试，真实 PID 验证通过。托盘和其他系统入口继续进行。[执行记录](evidence/macos/startup-groups.md) |
 | Python | 正常 AppKit 同时运行 Homebrew 3.14.6 与 MacPorts 3.13.3 项目，独立停止、跨页、错误退出和应用回收通过。换用私有启动器后，两套 venv 的实际包导入、子 Python 和普通权限 shebang 路径通过。正式版本库真实读取 Homebrew/MacPorts，受控终端以同一 argv 安装卸载解释器与 pip。[运行与恢复](evidence/macos/python-projects.md) · [独立后审](reviews/python-project-run-post.md) |
 | PHP-FPM | PHP 和 PHP-FPM 可见入口共用安装表与进程所有者。两套真实 8.3.32/8.4.23 同时响应 FastCGI，行详情保存 8.4 的 ini 后只重启该行，退出回收。独立 Nginx 的 HTTP、HTTPS 也已有真实后端测试。下一段为正式站点绑定及独立后审。[窗口](evidence/macos/php-fpm-window.md) · [后端](evidence/macos/php-fpm-services.md) |
+| Site | 按固定原版 ID、端口和证书行为接入真实 Nginx。AppKit 增改删、同根两站、真实 HTTP 和经过证书校验的 TLS 均通过。AppContext 另有真 PHP-FPM 响应、冲突拒绝、精确旧配置升级和同一 master 端口复用。系统 hosts、证书信任及其他 Web 服务待验。[站点实测](evidence/macos/host-sites.md) |
 | Node 项目工具 | 配置/日志抽屉、项目间同名文件、保存冲突和清空已[独立复查](reviews/node-project-files-post.md)。npm、Yarn、pnpm 经过两套真实 Node 的正常 AppKit 脚本执行、恢复相同 PID、非零退出与回收，[脚本后审](reviews/node-package-scripts-post.md)。 |
 
 上一集成点实测 fmt、locked workspace check/test、Clippy、NSH、架构运行时和负例、wire、调度及完整性检查通过。ohmyrust strict 退出 2，42 条警告均来自生成的 .nsh runner；其 fmt、Clippy、test、deny 和 machete 分项通过。新增的目录探测计数回归已通过。首启引导的落盘、竞争提交与旧数据兼容已通过公开路由测试；首启显式释放文件锁后连续 100 轮 onboarding 路由测试通过，独立复跑 30 轮通过。正式 Redis 集成后 workspace test、Clippy、架构与 wire 门禁通过。
+
+独立源码 78029b1 的本地预检归档位于 dist/v1-preflight-78029b1，解包、签名校验和三次独立进程开窗通过。[预检证据](evidence/macos/release-preflight.md)
 
 从当前 Git 状态和 MIGRATION-TRACKER.json 恢复。先按 README 将 rustup 放在 PATH 前部。本机系统 rustc 1.86 无法构建 NSH，rustup stable 为 1.100.1。运行 `python3 scripts/check-migration.py --self-test`，按各条 purpose 读原版、评审、证据与最近失败。离线配置复测用 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images`。Nginx 完整流程去掉 --common-fields-only，使用本机既有网络代理及回环 NO_PROXY。所有脚本均使用隔离数据目录。

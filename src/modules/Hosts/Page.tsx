@@ -1,0 +1,177 @@
+import { cleanup, openUrl, Scroll, signal, Text, View, windowSize } from "nsh"
+import { Sheet } from "nsh/base"
+import { FlyEnv } from "flyenv-native"
+import type { Installation } from "../../bridge"
+import { fail } from "../../core/Notification"
+import { Action, ChoiceField, Empty, Field, font, IconButton, panel, Toggle } from "../../components/UI"
+import { t } from "../../lang"
+import { siteText as text } from "./lang"
+import type { Site, SiteDraft, SiteList } from "./Wire"
+
+export interface Draft {
+  id?: string
+  site: SiteDraft
+  httpPort: string
+  httpsPort: string
+}
+interface PageProps {
+  snapshot?: SiteList
+  draft?: Draft
+  busy: boolean
+  running: boolean
+  error: string
+  versions: Installation[]
+  versionError: string
+  lookup(): void
+  edit(site?: Site): void
+  close(): void
+  save(site: SiteDraft): void
+  remove(site: Site): void
+  apply(): void
+  change(patch: Partial<Draft>): void
+  refresh(): void
+}
+
+export function Page(p: PageProps) {
+  const search = signal("")
+  const items = () => {
+    const filter = search().trim().toLowerCase()
+    return p.snapshot?.items.filter(site => [site.name, site.alias, site.root].some(value =>
+      value.toLowerCase().includes(filter))) ?? []
+  }
+  const visit = (site: Site, tls = false) => {
+    const url = (tls ? "https://" : "http://") + site.name + ":" + (tls ? site.httpsPort : site.httpPort)
+    void openUrl(url).catch(fail)
+  }
+  return <View class={panel}>
+    <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
+      <Text class="text-base font-semibold text-foreground">{text("title")}</Text>
+      <View class="min-w-[140px] flex-1">
+        <Field id="site-search" value={search()} placeholder={text("search")} onChange={search.set} />
+      </View>
+      <IconButton id="site-refresh" name="icon_refresh" label={t("refresh")} disabled={p.busy} onPress={p.refresh} />
+      <If when={!!p.snapshot?.items.length && !p.snapshot?.applyError}>
+        <Action id="site-apply" label={text("apply")} disabled={p.busy} onPress={p.apply} />
+      </If>
+      <Action id="site-add" label={text("add")} disabled={p.busy || !p.snapshot} onPress={() => p.edit()} />
+    </View>
+    <If when={!!p.snapshot?.applyError}>
+      <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
+        <Text class="select-text flex-1 text-sm text-destructive" accessibilityLiveRegion="polite">{p.snapshot?.applyError}</Text>
+        <Action id="site-apply" label={text("apply")} onPress={p.apply} disabled={p.busy}/>
+      </View>
+    </If>
+    <If when={!!p.snapshot?.staged && !p.running && !p.snapshot?.applyError}>
+      <Text class="px-3 py-2 text-sm text-muted-foreground">{text("staged")}</Text>
+    </If>
+    <If when={!!p.error && !p.draft}>
+      <Text class="select-text p-3 text-sm text-destructive" accessibilityLiveRegion="assertive">{p.error}</Text>
+    </If>
+    <Scroll class="min-h-0 flex-1">
+      <If when={items().length > 0} else={
+        <Empty label={!p.snapshot ? (p.error || t("loading")) : text(search() ? "noMatch" : "empty")} />
+      }>
+        <Each of={items()} key={site => site.id}>{site => <View testID={"site-row-" + site().id}
+          class="min-h-[59px] flex-row flex-wrap items-center gap-3 border-b border-border px-3 py-2">
+          <View class="min-w-[180px] flex-1 gap-1">
+            <Text class={font + " font-semibold"}>{site().name}</Text>
+            <Text class="select-text text-xs text-muted-foreground" style={{numberOfLines: 2}}>{site().root}</Text>
+          </View>
+          <Action id={"site-http-" + site().id} label={"HTTP " + site().httpPort} onPress={() => visit(site())} />
+          <If when={site().useSsl}><Action id={"site-https-" + site().id}
+            label={"HTTPS " + site().httpsPort} onPress={() => visit(site(), true)} /></If>
+          <Action id={"site-edit-" + site().id} label={text("editAction")} disabled={p.busy} onPress={() => p.edit(site())} />
+          <Action id={"site-remove-" + site().id} label={t("remove")} disabled={p.busy} onPress={() => p.remove(site())} />
+        </View>}</Each>
+      </If>
+    </Scroll>
+    <If when={!!p.draft}>
+      <Editor state={p.draft!} busy={p.busy} error={p.error} versions={p.versions} versionError={p.versionError}
+        lookup={p.lookup} close={p.close} save={p.save} change={p.change} />
+    </If>
+  </View>
+}
+
+function SiteField(p: {id: string; title: string; value: string; disabled: boolean; change(value: string): void}) {
+  return <View class="gap-1">
+    <Text class={font}>{p.title}</Text>
+    <Field id={p.id} value={p.value} placeholder={p.title} disabled={p.disabled} onChange={p.change} />
+  </View>
+}
+
+function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change"> & { state: Draft }) {
+  const site = () => p.state.site
+  const httpPort = () => p.state.httpPort
+  const httpsPort = () => p.state.httpsPort
+  const choosing = signal(false)
+  const message = signal("")
+  let mounted = true
+  cleanup(() => { mounted = false })
+  const change = (patch: Partial<SiteDraft>) => p.change({site: {...site(), ...patch}})
+  const choose = async () => {
+    if (choosing() || p.busy) return
+    choosing.set(true)
+    try {
+      const path = await FlyEnv.chooseProjectDirectory()
+      if (mounted && path !== null) change({root: path})
+    } catch (error) {
+      if (mounted) fail(error)
+    } finally {
+      if (mounted) choosing.set(false)
+    }
+  }
+  const save = () => {
+    message.set("")
+    const parse = (value: string) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535
+    if (!parse(httpPort()) || (site().useSsl && !parse(httpsPort()))) {
+      message.set(text("ports"))
+      return
+    }
+    p.save({...site(), httpPort: Number(httpPort()), httpsPort: parse(httpsPort()) ? Number(httpsPort()) : 443})
+  }
+  const title = () => text(p.state.id ? "edit" : "add")
+  const choices = () => [
+    { value: "", title: text("static") },
+    ...p.versions.map(item => ({value: item.bin, title: item.version + " · " + item.bin})),
+    ...(site().phpBin && !p.versions.some(item => item.bin === site().phpBin)
+      ? [{value: site().phpBin!, title: site().phpBin!}] : []),
+  ]
+  return <Sheet open side="right" onOpenChange={event => { if (!event.open) p.close() }}
+    accessibilityLabel={title()} backdropClass="bg-overlay" popupClass="bg-card"
+    popupStyle={{ width: Math.min(500, windowSize().width - 20) }}>
+    <View class="min-h-0 flex-1">
+      <View class="flex-row items-center gap-3 border-b border-border p-3">
+        <IconButton name="close" id="site-cancel" label={t("close")} disabled={p.busy} onPress={p.close} />
+        <Text class="flex-1 text-base font-semibold text-foreground">{title()}</Text>
+        <Action id="site-save" label={t("save")} disabled={p.busy} onPress={save} />
+      </View>
+      <Scroll class="min-h-0 flex-1">
+        <View class="gap-3 p-4">
+          <SiteField id="site-name" title={text("name")} value={site().name} disabled={p.busy} change={name => change({name})} />
+          <SiteField id="site-alias" title={text("aliases")} value={site().alias} disabled={p.busy} change={alias => change({alias})} />
+          <SiteField id="site-root" title={text("root")} value={site().root} disabled={p.busy} change={root => change({root})} />
+          <Action id="site-choose-root" label={text("choose")} disabled={p.busy || choosing()} onPress={() => void choose()} />
+          <SiteField id="site-http-port" title={text("httpPort")} value={httpPort()} disabled={p.busy} change={value => p.change({httpPort: value})} />
+          <View class="flex-row items-center gap-3">
+            <Toggle id="site-tls" label={text("useSSL")} checked={site().useSsl} disabled={p.busy} onChange={() => change({useSsl: !site().useSsl})} />
+            <Text class={font}>{text("useSSL")}</Text>
+          </View>
+          <If when={site().useSsl}>
+            <SiteField id="site-https-port" title={text("httpsPort")} value={httpsPort()} disabled={p.busy} change={value => p.change({httpsPort: value})} />
+            <SiteField id="site-certificate" title={text("cert")} value={site().cert} disabled={p.busy} change={cert => change({cert})} />
+            <SiteField id="site-key" title={text("key")} value={site().key} disabled={p.busy} change={key => change({key})} />
+          </If>
+          <ChoiceField id="site-runtime" label={text("runtime")} value={site().phpBin ?? ""}
+            items={choices()} disabled={p.busy} onChange={value => change({phpBin: value || null})} />
+          <If when={!!p.versionError}>
+            <Text class="select-text text-sm text-destructive">{p.versionError}</Text>
+            <Action id="site-runtime-retry" label={t("retry")} onPress={p.lookup} disabled={p.busy} />
+          </If>
+        </View>
+      </Scroll>
+      <If when={!!message() || !!p.error}>
+        <Text class="select-text p-3 text-sm text-destructive" accessibilityLiveRegion="assertive">{message() || p.error}</Text>
+      </If>
+    </View>
+  </Sheet>
+}

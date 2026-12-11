@@ -1,0 +1,128 @@
+"""Verify site registration, TLS and independent removal in the normal Host and Nginx pages."""
+import argparse
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+from urllib.parse import quote
+
+from native_window import live_window
+from node_window import application_environment, show_node_navigation
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--nginx", type=Path, required=True)
+parser.add_argument("--openssl", type=Path, required=True)
+parser.add_argument("--screenshots-dir", type=Path)
+args = parser.parse_args()
+binary = args.nginx.resolve(strict=True)
+target = quote(str(binary), safe="")
+
+
+def port():
+    with socket.socket() as state:
+        state.bind(("127.0.0.1", 0))
+        return state.getsockname()[1]
+
+
+def click(id):
+    return f'await app.press("id:{id}")\n'
+
+
+def wait(id):
+    return f'await app.waitFor("id:{id}",{{timeout:30000}})\n'
+
+
+def field(id, value):
+    return (f'await app.clear("id:{id}")\nawait app.type("id:{id}",{json.dumps(str(value))})\n'
+            f'expect(app.value("id:{id}")).toBe({json.dumps(str(value))})\n')
+
+
+def text(value):
+    return f'await app.waitFor({json.dumps("text:" + value)},{{timeout:30000}})\n'
+
+
+def screenshot(name):
+    if not args.screenshots_dir:
+        return ""
+    args.screenshots_dir.mkdir(exist_ok=True, parents=True)
+    return "await app.screenshot(" + json.dumps(str((args.screenshots_dir / name).resolve())) + ")\n"
+
+
+with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
+    base = Path(temp).resolve()
+    state = base / "app"
+    state.mkdir()
+    show_node_navigation(state)
+    flags = state / "module-visibility.json"
+    config = json.loads(flags.read_text())
+    config["showItem"].update({"hosts": True, "node": False, "mongodb": False})
+    flags.write_text(json.dumps(config))
+    env = application_environment(base, base / "fnm", base / "nvm")
+    env["PATH"] = str(binary.parent) + os.pathsep + env["PATH"]
+    project = base / "shared site directory"
+    project.mkdir()
+    (project / "index.html").write_text("proof from private site directory")
+    crt = base / "cert.pem"
+    key = base / "key.pem"
+    subprocess.run([args.openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                    "-subj", "/CN=first.test", "-addext", "subjectAltName=DNS:first.test,DNS:renamed.test,DNS:alias.test",
+                    "-keyout", key, "-out", crt], env=env, check=True, capture_output=True)
+    first, second, secure, base_port = (port() for _ in range(4))
+    assert len({first, second, secure, base_port}) == 4
+
+    def request(name, number, certificate=None):
+        scheme = "https" if certificate else "http"
+        command = ["/usr/bin/curl", "--noproxy", "*", "-fsS", "--max-time", "6",
+                   "--resolve", f"{name}:{number}:127.0.0.1"]
+        if certificate:
+            command += ["--cacert", str(certificate)]
+        return subprocess.check_output(command + [f"{scheme}://{name}:{number}/"], text=True)
+
+    def new_site(steps, name, port, tls=False):
+        fill = click("site-add") + wait("site-name") + field("site-name", name)
+        fill += field("site-root", project) + field("site-http-port", port)
+        if tls:
+            fill += click("site-tls") + wait("site-https-port") + field("site-https-port", secure)
+            fill += field("site-certificate", crt) + field("site-key", key)
+        steps(fill + click("site-save") + text(name)
+              + 'await app.waitUntil(()=>app.count("id:site-save")===0,{timeout:10000})\n')
+
+    def records():
+        return json.loads((state / "hosts/host.json").read_text())
+
+    with live_window("App.tsx", state, env=env, startup_timeout=420) as steps:
+        steps(wait("nav-hosts") + click("nav-hosts") + text("No sites"))
+        new_site(steps, "first.test", first, True)
+        first_id = records()[0]["id"]
+        nginx_conf = state / "nginx/common/conf/nginx.conf"
+        assert "include flyenv-sites.conf;" in nginx_conf.read_text()
+        nginx_conf.write_text(nginx_conf.read_text().replace("127.0.0.1:18088", f"127.0.0.1:{base_port}"))
+        steps(wait("nav-nginx") + click("nav-nginx") + wait("nginx-tabs") + click("tab-service")
+              + wait("select-" + target) + click("select-" + target)
+              + wait("service-start-" + target) + click("service-start-" + target) + wait("service-stop-" + target))
+        assert request("first.test", first) == "proof from private site directory"
+        assert request("first.test", secure, crt) == "proof from private site directory"
+        steps(click("nav-hosts") + wait("site-row-" + first_id))
+        new_site(steps, "second.test", second)
+        second_id = next(row["id"] for row in records() if row["name"] == "second.test")
+        assert request("second.test", second) == "proof from private site directory"
+        steps(click("site-edit-" + first_id) + wait("site-name") + field("site-name", "renamed.test")
+              + field("site-alias", "alias.test") + screenshot("host-edit.png") + click("site-save") + text("renamed.test"))
+        assert request("alias.test", secure, crt) == "proof from private site directory"
+        assert next(row["id"] for row in records() if row["name"] == "renamed.test") == first_id
+        steps(screenshot("host-sites.png") + 'app.onDialog(()=>"Cancel")\n' + click("site-remove-" + first_id))
+        assert request("alias.test", secure, crt) == "proof from private site directory"
+        steps('app.onDialog(()=>"Confirm")\n' + click("site-remove-" + first_id)
+              + 'await app.waitUntil(()=>app.count("id:site-row-' + first_id + '")===0,{timeout:30000})\n'
+              + wait("site-row-" + second_id))
+        assert [(row["name"], row["id"]) for row in records()] == [("second.test", second_id)]
+        assert (project / "index.html").exists() and crt.exists() and key.exists()
+        with socket.socket() as peer:
+            assert peer.connect_ex(("127.0.0.1", first)) != 0
+        assert request("second.test", second) == "proof from private site directory"
+        steps(click("sidebar-exit"), expect_exit=True)
+    with socket.socket() as peer:
+        assert peer.connect_ex(("127.0.0.1", second)) != 0
+    print(f"Verified real host HTTP {first}/{second}, certificate-verified TLS {secure}, stable IDs and isolated shutdown.")

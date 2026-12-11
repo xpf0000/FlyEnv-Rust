@@ -1,0 +1,15 @@
+{
+  "module": "hosts",
+  "NoArgs": {},
+  "SiteDraft": {"name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","useSsl":"boolean","cert":"string","key":"string","phpBin":"string?"},
+  "Site": {"id":"string","name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","useSsl":"boolean","cert":"string","key":"string","phpBin":"string?"},
+  "SiteList": {"revision":"string","items":"Site[]","applyError":"string?","staged":"boolean"},
+  "SaveSite": {"revision":"string","id?":"string","site":"SiteDraft"},
+  "RemoveSite": {"revision":"string","id":"string"},
+  "operations": {
+    "sites": {"args":"NoArgs","result":"SiteList"},
+    "saveSite": {"args":"SaveSite","result":"SiteList"},
+    "removeSite": {"args":"RemoveSite","result":"SiteList"},
+    "applySites": {"args":"NoArgs","result":"SiteList"}
+  }
+}

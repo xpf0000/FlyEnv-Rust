@@ -1213,6 +1213,7 @@ name = "flyenv-application"
 version = "0.1.0"
 dependencies = [
  "flyenv-core",
+ "flyenv-hosts",
  "flyenv-module-api",
  "flyenv-mongodb",
  "flyenv-nginx",
@@ -1245,6 +1246,19 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "flyenv-hosts"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-shared",
+ "getrandom 0.4.4",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
