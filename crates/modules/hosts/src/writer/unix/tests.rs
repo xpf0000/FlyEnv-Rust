@@ -390,3 +390,69 @@ fn private_peer_cannot_commit_after_waiting_past_deadline_or_after_replacement()
     assert_eq!(peer.content(), initial);
     assert_eq!(peer.events().iter().filter(|e| *e == "replace").count(), 1);
 }
+
+#[test]
+fn shutdown_rechecks_the_owned_block_after_a_transient_snapshot_failure() {
+    let peer = Peer::new();
+    peer.add("retry.test", 18133);
+    let plan = peer.prepare(Action::Sync, None);
+    peer.writer.commit(&peer.sites, &plan.id).unwrap();
+    let path = &peer.writer.endpoint.target;
+    let offline = peer.root.join("offline");
+    fs::rename(path, &offline).unwrap();
+    assert!(peer.writer.shutdown().is_err());
+    assert!(peer.events().iter().all(|op| op != "clear"));
+    fs::rename(&offline, path).unwrap();
+    let edited = peer.content().replace("retry.test", "external.test");
+    fs::write(path, &edited).unwrap();
+    assert_eq!(peer.writer.shutdown().unwrap_err().code, "hostsChanged");
+    assert_eq!(peer.content(), edited);
+    fs::write(
+        path,
+        edited.replace("external.test", "retry.test") + "outside\n",
+    )
+    .unwrap();
+    peer.writer.shutdown().unwrap();
+    assert_eq!(peer.content(), "127.0.0.1 localhost\noutside\n");
+    assert_eq!(peer.events().iter().filter(|op| *op == "clear").count(), 1);
+}
+
+#[test]
+fn shutdown_verifies_an_unexpected_unchanged_receipt_before_retry() {
+    let peer = Peer::new();
+    peer.add("receipt.test", 18134);
+    let plan = peer.prepare(Action::Sync, None);
+    peer.writer.commit(&peer.sites, &plan.id).unwrap();
+    let wrong = peer.root.join("clear-unchanged");
+    fs::write(&wrong, "").unwrap();
+    assert_eq!(peer.writer.shutdown().unwrap_err().code, "hostsUnknown");
+    assert!(peer.content().contains("receipt.test"));
+    fs::remove_file(wrong).unwrap();
+    peer.writer.shutdown().unwrap();
+    assert_eq!(peer.content(), "127.0.0.1 localhost\n");
+}
+
+#[test]
+fn shutdown_recovers_a_lost_receipt_and_retries_only_dns() {
+    let peer = Peer::new();
+    peer.add("receipt.test", 18135);
+    let plan = peer.prepare(Action::Sync, None);
+    peer.writer.commit(&peer.sites, &plan.id).unwrap();
+    fs::write(peer.root.join("drop-reply"), "").unwrap();
+    assert_eq!(peer.writer.shutdown().unwrap_err().code, "hostsUnknown");
+    assert_eq!(peer.content(), "127.0.0.1 localhost\n");
+    fs::remove_file(peer.root.join("drop-reply")).unwrap();
+    if cfg!(target_os = "macos") {
+        let unavailable = peer.root.join("dns-fails");
+        fs::write(&unavailable, "").unwrap();
+        let error = peer.writer.shutdown().unwrap_err();
+        assert_eq!(error.code, "dnsRefresh");
+        assert_eq!(
+            peer.writer.shutdown().unwrap_err().to_string(),
+            error.to_string()
+        );
+        fs::remove_file(unavailable).unwrap();
+    }
+    peer.writer.shutdown().unwrap();
+    assert_eq!(peer.events().iter().filter(|op| *op == "clear").count(), 1);
+}
