@@ -32,6 +32,8 @@ pub struct SiteDraft {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reverse_proxy: Option<Vec<SiteProxy>>,
     pub use_ssl: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_ssl: Option<bool>,
     pub cert: PathBuf,
     pub key: PathBuf,
     pub php_bin: Option<PathBuf>,
@@ -60,6 +62,12 @@ pub struct SiteList {
     #[serde(rename = "applyError")]
     pub apply_error: Option<String>,
     pub staged: bool,
+}
+
+#[derive(Serialize)]
+pub(super) struct SiteAuthority {
+    pub certificate: PathBuf,
+    pub fingerprint: String,
 }
 
 struct Document {
@@ -175,16 +183,24 @@ impl SiteDraft {
     fn validate(&mut self) -> Result<()> {
         self.name = self.name.trim().to_ascii_lowercase();
         self.alias = self.alias.trim().to_ascii_lowercase();
-        self.check_render_paths()?;
+        self.check_site_inputs()?;
         self.root = self.root.canonicalize()?;
-        if self.use_ssl && !self.cert.as_os_str().is_empty() {
-            self.cert = self.cert.canonicalize()?;
-            self.key = self.key.canonicalize()?;
+        if self.auto_ssl != Some(true) {
+            self.check_certificate_paths()?;
+            if self.use_ssl && !self.cert.as_os_str().is_empty() {
+                self.cert = self.cert.canonicalize()?;
+                self.key = self.key.canonicalize()?;
+            }
         }
         Ok(())
     }
 
     pub(super) fn check_render_paths(&self) -> Result<()> {
+        self.check_site_inputs()?;
+        self.check_certificate_paths()
+    }
+
+    fn check_site_inputs(&self) -> Result<()> {
         let valid_name = |name: &str| {
             let host = name.strip_prefix("*.").unwrap_or(name);
             host.len() <= 253
@@ -225,6 +241,16 @@ impl SiteDraft {
         if !self.root.is_absolute() || !self.root.is_dir() {
             return Err(Error::new("root", "Choose an existing site directory"));
         }
+        if self.php_bin.as_ref().is_some_and(|bin| !bin.is_absolute()) {
+            return Err(Error::new(
+                "selection",
+                "Select an installed PHP-FPM executable",
+            ));
+        }
+        Ok(())
+    }
+
+    fn check_certificate_paths(&self) -> Result<()> {
         if self.use_ssl
             && (self.https_port != 0
                 || self.apache_https_port.unwrap_or(0) != 0
@@ -239,12 +265,6 @@ impl SiteDraft {
                     ));
                 }
             }
-        }
-        if self.php_bin.as_ref().is_some_and(|bin| !bin.is_absolute()) {
-            return Err(Error::new(
-                "selection",
-                "Select an installed PHP-FPM executable",
-            ));
         }
         Ok(())
     }
@@ -262,6 +282,9 @@ impl SiteDraft {
         row["alias"] = json!(self.alias);
         row["root"] = json!(self.root);
         row["useSSL"] = json!(self.use_ssl);
+        if let Some(auto) = self.auto_ssl {
+            row["autoSSL"] = json!(auto);
+        }
         row["port"]["nginx"] = json!(self.http_port);
         row["port"]["nginx_ssl"] = json!(self.https_port);
         for (name, value) in [
@@ -323,6 +346,7 @@ impl Document {
                                 .get("reverseProxy")
                                 .and_then(|value| serde_json::from_value(value.clone()).ok()),
                             use_ssl: row["useSSL"].as_bool().unwrap_or(false),
+                            auto_ssl: row["autoSSL"].as_bool(),
                             cert: path(&row["ssl"], "cert"),
                             key: path(&row["ssl"], "key"),
                             php_version: row["phpVersion"]
@@ -450,13 +474,23 @@ impl Sites {
         }
     }
 
+    pub(super) fn site_authority(&self) -> Result<Option<SiteAuthority>> {
+        let _guard = lock(&self.edit)?;
+        #[cfg(unix)]
+        return crate::certificates::authority(&self.directory);
+        #[cfg(not(unix))]
+        Ok(None)
+    }
+
     pub fn save(
         &self,
         revision: &str,
         key: Option<&str>,
         mut draft: SiteDraft,
     ) -> Result<SiteList> {
-        self.update(revision, |doc| {
+        #[cfg(unix)]
+        let mut staged = None;
+        let saved = self.update(revision, |doc| {
             let position = key.map(|id| doc.position(id)).transpose()?;
             // Requests from earlier clients omit engine-specific fields. Keep their
             // saved values, including the missing field used for legacy fallback.
@@ -480,6 +514,19 @@ impl Sites {
                 }
                 *requested = requested.or(previous_port);
             }
+            draft.auto_ssl = draft
+                .auto_ssl
+                .or_else(|| previous.and_then(|row| row["autoSSL"].as_bool()));
+            if let Some(before) = previous {
+                for field in ["port", "ssl"] {
+                    if before
+                        .get(field)
+                        .is_some_and(|value| !value.is_null() && !value.is_object())
+                    {
+                        return Err(Error::new("sites", format!("Invalid site {field} data")));
+                    }
+                }
+            }
             draft.validate()?;
             let requested = draft.ports();
             if requested.iter().any(|(http, tls)| *http > 0 && http == tls) {
@@ -488,8 +535,9 @@ impl Sites {
                     "A Web server's HTTP and HTTPS ports must differ",
                 ));
             }
-            let names: BTreeSet<_> = draft.names().collect();
-            let occupied = doc.list().items.into_iter().any(|row| {
+            let names: BTreeSet<_> = draft.names().map(str::to_owned).collect();
+            let sites = doc.list();
+            let occupied = sites.items.iter().any(|row| {
                 if key == Some(&row.id) {
                     return false;
                 }
@@ -510,33 +558,61 @@ impl Sites {
                     "The requested ports conflict with an existing hostname or site protocol",
                 ));
             }
-            if let Some(index) = position {
-                let before = &doc.rows[index];
-                for field in ["port", "ssl"] {
-                    if before
-                        .get(field)
-                        .is_some_and(|value| !value.is_null() && !value.is_object())
-                    {
-                        return Err(Error::new("sites", format!("Invalid site {field} data")));
-                    }
-                }
-                doc.rows[index] = draft.into_row(Some(before), "");
+            let identity = if let Some(key) = key {
+                key.to_owned()
             } else {
                 if doc.rows.len() >= 3 {
                     return Err(Error::new("limit", "The free edition supports three sites"));
                 }
                 let mut bytes = [0; 16];
                 getrandom::fill(&mut bytes).map_err(|error| Error::new("random", error))?;
-                let key = format!("{:032x}", u128::from_be_bytes(bytes));
+                format!("{:032x}", u128::from_be_bytes(bytes))
+            };
+            if draft.use_ssl && draft.auto_ssl == Some(true) {
+                #[cfg(not(unix))]
+                return Err(Error::new(
+                    "platform",
+                    "Automatic site certificates require Unix",
+                ));
+                #[cfg(unix)]
+                {
+                    let previous = sites
+                        .items
+                        .iter()
+                        .find(|row| row.id == identity && row.draft.auto_ssl == Some(true))
+                        .map(|row| &row.draft);
+                    let leaf = crate::certificates::leaf(
+                        &self.directory,
+                        &identity,
+                        &names.into_iter().collect::<Vec<_>>(),
+                        previous,
+                    )?;
+                    draft.cert = leaf.certificate;
+                    draft.key = leaf.key;
+                    draft.check_certificate_paths()?;
+                    staged = leaf.staged;
+                }
+            }
+            if let Some(index) = position {
+                doc.rows[index] = draft.into_row(previous, &identity);
+            } else {
                 let first_regular = doc
                     .rows
                     .iter()
                     .position(|row| row["isTop"] != true)
                     .unwrap_or(doc.rows.len());
-                doc.rows.insert(first_regular, draft.into_row(None, &key));
+                doc.rows
+                    .insert(first_regular, draft.into_row(None, &identity));
             }
             Ok(())
-        })
+        });
+        #[cfg(unix)]
+        if saved.is_ok()
+            && let Some(staged) = staged
+        {
+            let _ = staged.keep();
+        }
+        saved
     }
 
     pub fn remove(&self, revision: &str, key: &str) -> Result<SiteList> {

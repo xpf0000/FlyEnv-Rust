@@ -15,6 +15,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--nginx", type=Path, required=True)
 parser.add_argument("--httpd", type=Path, help="Also serve and verify the same registrations with this Apache installation")
 parser.add_argument("--openssl", type=Path, required=True)
+parser.add_argument("--generate-certificate", action="store_true")
 parser.add_argument("--screenshots-dir", type=Path)
 parser.add_argument("--original-fixture", type=Path, help="Export the two test site rows for the pinned original renderer")
 args = parser.parse_args()
@@ -50,6 +51,8 @@ def text(value):
 def screenshot(name):
     if not args.screenshots_dir:
         return ""
+    if args.generate_certificate:
+        name = name.removesuffix(".png") + "-generated.png"
     args.screenshots_dir.mkdir(exist_ok=True, parents=True)
     return "await app.screenshot(" + json.dumps(str((args.screenshots_dir / name).resolve())) + ")\n"
 
@@ -70,15 +73,16 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
     (project / "index.html").write_text("proof from private site directory")
     crt = base / "cert.pem"
     key = base / "key.pem"
-    subprocess.run([args.openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-                    "-subj", "/CN=first.test", "-addext", "subjectAltName=DNS:first.test,DNS:renamed.test,DNS:alias.test",
-                    "-keyout", key, "-out", crt], env=env, check=True, capture_output=True)
+    if not args.generate_certificate:
+        subprocess.run([args.openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                        "-subj", "/CN=first.test", "-addext", "subjectAltName=DNS:first.test,DNS:renamed.test,DNS:alias.test",
+                        "-keyout", key, "-out", crt], env=env, check=True, capture_output=True)
     first, second, secure, base_port, apache_http, apache_tls, apache_base = (port() for _ in range(7))
     assert len({first, second, secure, base_port, apache_http, apache_tls, apache_base}) == 7
 
     def request(name, number, certificate=None):
         scheme = "https" if certificate else "http"
-        command = ["/usr/bin/curl", "--noproxy", "*", "-fsS", "--max-time", "6",
+        command = ["/usr/bin/curl", "-q", "--noproxy", "*", "-fsS", "--max-time", "6",
                    "--resolve", f"{name}:{number}:127.0.0.1"]
         if certificate:
             command += ["--cacert", str(certificate)]
@@ -93,17 +97,34 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
             fill += click("site-tls") + wait("site-https-port") + field("site-https-port", secure)
             if httpd:
                 fill += field("site-apache-https-port", apache_tls)
-            fill += field("site-certificate", crt) + field("site-key", key)
+            if args.generate_certificate:
+                fill += click("site-auto-tls")
+                fill += 'await app.scroll("id:site-auto-tls", 120)\n'
+                fill += wait("site-copy-local-authority")
+                fill += 'expect(app.count("id:site-key")).toBe(0)\n'
+                fill += screenshot("host-certificate.png")
+            else:
+                fill += 'await app.scroll("id:site-tls", 120)\n'
+                fill += field("site-certificate", crt) + field("site-key", key)
         steps(fill + click("site-save") + text(name)
               + 'await app.waitUntil(()=>app.count("id:site-save")===0,{timeout:10000})\n')
 
     def records():
         return json.loads((state / "hosts/host.json").read_text())
 
-    with live_window("App.tsx", state, env=env, startup_timeout=420) as steps:
+    with live_window("App.tsx", state, env=env, startup_timeout=900) as steps:
         steps(wait("nav-hosts") + click("nav-hosts") + text("No sites"))
         new_site(steps, "first.test", first, True)
-        first_id = records()[0]["id"]
+        saved = records()[0]
+        first_id = saved["id"]
+        initial_leaf = None
+        if args.generate_certificate:
+            assert saved["autoSSL"] is True
+            initial_leaf = Path(saved["ssl"]["cert"])
+            key = Path(saved["ssl"]["key"])
+            crt = state / "hosts/certificates/authority/FlyEnv-Root-CA.crt"
+            assert initial_leaf.is_file() and crt.is_file()
+            assert key.stat().st_mode & 0o077 == 0
         nginx_conf = state / "nginx/common/conf/nginx.conf"
         assert "include flyenv-sites.conf;" in nginx_conf.read_text()
         nginx_conf.write_text(nginx_conf.read_text().replace("127.0.0.1:18088", f"127.0.0.1:{base_port}"))
@@ -137,7 +158,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         if httpd:
             assert request("alias.test", apache_tls, crt) == "proof from private site directory"
             assert request("second.test", apache_http) == "proof from private site directory"
-        assert next(row["id"] for row in records() if row["name"] == "renamed.test") == first_id
+        renamed = next(row for row in records() if row["name"] == "renamed.test")
+        assert renamed["id"] == first_id
+        if initial_leaf:
+            assert Path(renamed["ssl"]["cert"]) != initial_leaf and initial_leaf.is_file()
         if args.original_fixture:
             args.original_fixture.parent.mkdir(exist_ok=True, parents=True)
             args.original_fixture.write_text(json.dumps({"before": before_edit, "saved": records()}, indent=2))

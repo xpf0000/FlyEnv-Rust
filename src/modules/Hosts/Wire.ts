@@ -2,6 +2,10 @@
 export type NoArgs = Record<string, never>
 export type SiteEngine = "caddy" | "frankenphp"
 export type SiteProtocol = "http" | "https"
+export interface SiteAuthority {
+  certificate: string
+  fingerprint: string
+}
 export interface SiteBinding {
   engine: SiteEngine
   protocol: SiteProtocol
@@ -27,6 +31,7 @@ export interface SiteDraft {
   frankenphpHttpsPort?: number
   reverseProxy?: SiteProxy[]
   useSsl: boolean
+  autoSsl?: boolean
   cert: string
   key: string
   phpBin: string | null
@@ -47,6 +52,7 @@ export interface Site {
   frankenphpHttpsPort?: number
   reverseProxy?: SiteProxy[]
   useSsl: boolean
+  autoSsl?: boolean
   cert: string
   key: string
   phpBin: string | null
@@ -105,6 +111,7 @@ export interface Operations {
   commitSystemHosts: { args: HostsTicket; result: HostsApplied }
   cancelSystemHosts: { args: HostsTicket; result: boolean }
   systemHostsPreview: { args: NoArgs; result: SystemHostsPreview }
+  siteCertificateAuthority: { args: NoArgs; result: SiteAuthority | null }
   siteBindings: { args: NoArgs; result: SiteBinding[] }
   siteUrl: { args: SiteBinding; result: string | null }
   sites: { args: NoArgs; result: SiteList }

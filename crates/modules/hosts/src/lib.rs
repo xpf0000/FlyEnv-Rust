@@ -1,6 +1,8 @@
 //! Private site definitions and web-server configuration inputs.
 mod apache;
 mod caddy;
+#[cfg(unix)]
+mod certificates;
 mod nginx;
 pub use apache::render_apache;
 pub use caddy::{CaddyEngine, CaddyHosts, render_caddy};
@@ -32,6 +34,7 @@ mod tests {
             frankenphp_https_port: None,
             reverse_proxy: None,
             use_ssl: false,
+            auto_ssl: None,
             cert: Default::default(),
             key: Default::default(),
             php_bin: None,

@@ -14,7 +14,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     assert_eq!(initial["items"], json!([]));
     let args = json!({"revision":initial["revision"],"site":{
         "name":"wire.test","alias":"local.wire.test","root":root,"httpPort":18081,
-        "httpsPort":18443,"apachePort":19081,"apacheHttpsPort":19443,"caddyPort":19082,"frankenphpPort":19083,"reverseProxy":[{"path":"/private*","url":"http://127.0.0.1:19084"}],"useSsl":false,"cert":"","key":"","phpBin":null
+        "httpsPort":18443,"apachePort":19081,"apacheHttpsPort":19443,"caddyPort":19082,"frankenphpPort":19083,"reverseProxy":[{"path":"/private*","url":"http://127.0.0.1:19084"}],"useSsl":false,"autoSsl":false,"cert":"","key":"","phpBin":null
     }});
     let saved = call("saveSite", &args);
     assert_eq!(saved["items"][0]["name"], "wire.test");
@@ -64,7 +64,10 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     assert_eq!(bindings, json!([]));
     let url = call("siteUrl", &binding);
     assert!(url.is_null());
+    let authority = call("siteCertificateAuthority", &json!({}));
+    assert!(authority.is_null());
     json!({
+        "siteCertificateAuthority":{"args":{},"result":authority},
         "siteBindings":{"args":{},"result":bindings},
         "siteUrl":{"args":binding,"result":url},
         "systemHostsWriterStatus":{"args":{},"result":status},

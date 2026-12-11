@@ -1,9 +1,9 @@
-import { signal } from "nsh"
+import { Clipboard, signal } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { lazyModule } from "../../core/Module/LazyService"
 import { confirm } from "../../components/UI"
-import { fail } from "../../core/Notification"
+import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
 import type { Operations, Site, SiteDraft, SiteList } from "./Wire"
 import { Page, type Draft } from "./Page"
@@ -109,10 +109,21 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       if (!base || busy() || !await confirm(siteText("remove"), row.name)) return
       await workflow(() => client.specific("removeSite", { id: row.id, revision: base.revision }))
     }
+    const copyCertificateAuthority = async () => {
+      const authority = await client.specific("siteCertificateAuthority", {})
+      if (!current()) return
+      if (!authority) {
+        fail(siteText("issueBeforeCopy"))
+        return
+      }
+      const status = await Clipboard.writeText(authority.certificate)
+      if (current()) notify(status === "failed" ? "clipboardError" : "copied", undefined, status === "failed")
+    }
     const apply = () => { void workflow(() => client.specific("applySites", {})).catch(fail) }
     return {
       page: () => <Page snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
         siteBindings={() => client.specific("siteBindings", {})}
+        copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
         siteUrl={binding => client.specific("siteUrl", binding)}
         readHosts={() => client.specific("systemHostsPreview", {})}
         hostsWriter={{

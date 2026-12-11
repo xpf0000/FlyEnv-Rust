@@ -138,6 +138,9 @@ impl SoftwareModule for HostModule {
             ModuleOperation::new("cancelSystemHosts", |args: crate::writer::Ticket| {
                 self.writer.cancel(&args.id)
             }),
+            ModuleOperation::new("siteCertificateAuthority", |_: Empty| {
+                self.sites.site_authority()
+            }),
             ModuleOperation::new("siteBindings", |_: Empty| self.active_bindings()),
             ModuleOperation::new("siteUrl", |expected: SiteBinding| {
                 Ok(self

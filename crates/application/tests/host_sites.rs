@@ -1209,4 +1209,28 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
         call(&app, "hosts.ext.siteCertificateAuthority", json!({})),
         authority
     );
+    drop(app);
+
+    let legacy_certificate = root.join("legacy.crt");
+    let legacy_key = root.join("legacy.key");
+    fs::copy(active_leaf, &legacy_certificate).unwrap();
+    fs::copy(updated["items"][0]["key"].as_str().unwrap(), &legacy_key).unwrap();
+    let registry = root.join("data/hosts/host.json");
+    let mut raw: Value = serde_json::from_slice(&fs::read(&registry).unwrap()).unwrap();
+    raw[0]["ssl"]["cert"] = json!(legacy_certificate);
+    raw[0]["ssl"]["key"] = json!(legacy_key);
+    fs::write(registry, serde_json::to_vec(&raw).unwrap()).unwrap();
+    let app = AppContext::open(root.join("data")).unwrap();
+    let profile = call(&app, "hosts.ext.sites", json!({}));
+    let retained = call(
+        &app,
+        "hosts.ext.saveSite",
+        save(&profile["revision"], Some(id), "new.private.test"),
+    );
+    assert_eq!(retained["items"][0]["cert"], json!(legacy_certificate));
+    assert_eq!(retained["items"][0]["key"], json!(legacy_key));
+    assert_eq!(
+        fs::read(&legacy_certificate).unwrap(),
+        fs::read(active_leaf).unwrap()
+    );
 }

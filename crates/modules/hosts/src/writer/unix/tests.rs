@@ -94,6 +94,7 @@ impl Peer {
             reverse_proxy: None,
             alias: String::new(),
             use_ssl: false,
+            auto_ssl: None,
             cert: Default::default(),
             key: Default::default(),
             php_bin: None,

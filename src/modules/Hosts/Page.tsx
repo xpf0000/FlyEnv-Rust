@@ -53,6 +53,7 @@ interface PageProps {
   hostsWriter?: HostsWriter
   siteBindings(): Promise<SiteBinding[]>
   siteUrl(binding: SiteBinding): Promise<string | null>
+  copyCertificateAuthority(): void
   readHosts(): Promise<SystemHostsPreview>
   refresh(): void
 }
@@ -181,7 +182,7 @@ export function Page(p: PageProps) {
     <If when={hostsOpen()}><SystemHosts read={p.readHosts} writer={p.hostsWriter} close={() => hostsOpen.set(false)} /></If>
     <If when={!!p.draft}>
       <Editor state={p.draft!} busy={p.busy} error={p.error} versions={p.versions} versionError={p.versionError}
-        lookup={p.lookup} close={p.close} save={p.save} change={p.change} />
+        lookup={p.lookup} close={p.close} save={p.save} change={p.change} copyCertificateAuthority={p.copyCertificateAuthority} />
     </If>
   </View>
 }
@@ -193,7 +194,7 @@ function SiteField(p: {id: string; title: string; value: string; disabled: boole
   </View>
 }
 
-function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change"> & { state: Draft }) {
+function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "copyCertificateAuthority"> & { state: Draft }) {
   const site = () => p.state.site
   const httpPort = () => p.state.httpPort
   const httpsPort = () => p.state.httpsPort
@@ -333,6 +334,13 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
             <Text class={font}>{text("useSSL")}</Text>
           </View>
           <If when={site().useSsl}>
+            <If when={supportsCaddy}>
+              <View class="flex-row items-center gap-3">
+                <Toggle id="site-auto-tls" label={text("autoTls")} checked={!!site().autoSsl} disabled={p.busy}
+                  onChange={() => change({autoSsl: !site().autoSsl})} />
+                <Text class={font}>{text("autoTls")}</Text>
+              </View>
+            </If>
             <If when={supportsApache}><SiteField id="site-apache-https-port" title={text("apacheHttps")} value={p.state.apacheHttpsPort}
               disabled={p.busy} change={value => p.change({apacheHttpsPort: value})} /></If>
             <SiteField id="site-https-port" title={text("httpsPort")} value={httpsPort()} disabled={p.busy} change={value => p.change({httpsPort: value})} />
@@ -341,13 +349,18 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
                 disabled={p.busy} change={value => p.change({caddyHttpsPort: value})} />
               <SiteField id="site-frankenphp-https-port" title={text("frankenphpHttps")} value={frankenphpHttpsInput()}
                 disabled={p.busy} change={value => p.change({frankenphpHttpsPort: value, frankenphpHttpsTouched: true})} />
-              <If when={Number(httpsPort()) === 0 && Number(p.state.apacheHttpsPort) === 0
+              <If when={!site().autoSsl && Number(httpsPort()) === 0 && Number(p.state.apacheHttpsPort) === 0
                 && (Number(p.state.caddyHttpsPort) > 0 || Number(frankenphpHttpsInput()) > 0)}>
                 <Text class="text-sm text-muted-foreground">{text("localTls")}</Text>
               </If>
             </If>
-            <SiteField id="site-certificate" title={text("cert")} value={site().cert} disabled={p.busy} change={cert => change({cert})} />
-            <SiteField id="site-key" title={text("key")} value={site().key} disabled={p.busy} change={key => change({key})} />
+            <If when={supportsCaddy && !!site().autoSsl} else={<View class="gap-3">
+              <SiteField id="site-certificate" title={text("cert")} value={site().cert} disabled={p.busy} change={cert => change({cert})} />
+              <SiteField id="site-key" title={text("key")} value={site().key} disabled={p.busy} change={key => change({key})} />
+            </View>}>
+              <Action id="site-copy-local-authority" label={text("copyAuthority")} disabled={p.busy}
+                onPress={p.copyCertificateAuthority} />
+            </If>
           </If>
           <ChoiceField id="site-runtime" label={text("runtime")} value={site().phpBin ?? (legacy() ? inheritedRuntime() : "static")}
             items={choices()} disabled={p.busy} onChange={selectRuntime} />
