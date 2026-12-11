@@ -1893,6 +1893,47 @@
       }
     },
     {
+      "id": "meilisearch.installed-service",
+      "owner": "Meilisearch / installed executable, shared TOML and versioned indexes",
+      "source": [
+        "src/fork/module/MeiliSearch/index.ts",
+        "src/render/components/MeiliSearch/Config.vue",
+        "src/render/components/MeiliSearch/Logs.vue"
+      ],
+      "implementation": [
+        "crates/modules/meilisearch/src/service.rs",
+        "crates/modules/meilisearch/src/document.rs",
+        "src/modules/MeiliSearch/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/meilisearch.md",
+      "depends": [
+        "shared version cache",
+        "owned authenticated HTTP readiness",
+        "versioned private database",
+        "redacted configuration and log output"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/meilisearch-service-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/meilisearch-service.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-meilisearch.py --meilisearch NEW OLD --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/meilisearch-service.md"
+        }
+      }
+    },
+    {
       "id": "mailpit.dual-listener-inbox",
       "owner": "Mailpit owner / selected engine, Web and SMTP endpoints",
       "source": [
