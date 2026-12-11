@@ -16,6 +16,7 @@ from node_window import application_environment, show_node_navigation
 baseline = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'parity/verify-original-sdkman.py'))
 VERSION = '3.9.11'
 BUTTON = 'sdkman-maven-change-' + VERSION
+JAVA_INSTALL = '8.0.512.0+8.1-amzn'
 
 
 def wait(id):
@@ -62,11 +63,54 @@ def verify_java_uninstall(manager, selections, home, env, shot):
     print(f'SDKMAN removed only {identifier} from a private installation, and Java stayed absent on reopen.')
 
 
+def verify_java_install(manager, selections, home, env, shot):
+    java = manager / 'candidates/java'
+    candidate = java / JAVA_INSTALL
+    current = java / 'current'
+    executable = candidate / 'bin/java'
+    compiler = candidate / 'bin/javac'
+    button = 'sdkman-java-change-' + JAVA_INSTALL
+    current_id = 'sdkman-java-current-' + JAVA_INSTALL
+    installed_row = 'select-' + quote(str(executable), safe='')
+    enter = wait('nav-java') + press('nav-java') + wait('java-tabs')
+    catalog = press('tab-sdkman') + wait('sdkman-java-search')
+    search = f'await app.type("id:sdkman-java-search","{JAVA_INSTALL}")\n'
+
+    with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
+        steps(enter + catalog + search + label('Install', button) +
+              'app.onDialog(()=>"Cancel")\n' + press(button))
+        assert not candidate.exists() and current.readlink() == Path(selections['java'])
+        steps('app.onDialog(()=>"Confirm")\n' + press(button) + wait('terminal-hide') + press('terminal-hide'))
+        until = time.monotonic() + 600
+        while not compiler.is_file() and time.monotonic() < until:
+            time.sleep(1)
+        assert compiler.is_file(), f'SDKMAN did not publish {JAVA_INSTALL}'
+        steps(label('Uninstall', button) + wait(current_id) + shot('sdkman-java-installed'))
+        assert current.readlink().name == JAVA_INSTALL and (java / selections['java'] / 'bin/java').is_file()
+        maven = manager / 'candidates/maven'
+        assert (maven / 'current').readlink() == Path(selections['maven'])
+        runtime = subprocess.check_output([executable, '-version'], env=env, stderr=subprocess.STDOUT,
+                                          text=True, timeout=20)
+        assert '1.8.0_512' in runtime and 'Corretto' in runtime, runtime
+        proof = home / 'SDKMANTest.java'
+        proof.write_text('class SDKMANTest { public static void main(String[] args) { '
+                         'System.out.print("JDK installed"); } }\n')
+        subprocess.run([compiler, proof.name], cwd=home, env=env, check=True, timeout=25)
+        assert subprocess.check_output([executable, 'SDKMANTest'], cwd=home, env=env, text=True,
+                                       timeout=15) == 'JDK installed'
+        steps(press('tab-service') + wait(installed_row))
+    with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
+        steps(enter + press('tab-service') + wait(installed_row) + catalog + search + wait(current_id))
+    print(f'SDKMAN downloaded {JAVA_INSTALL}; its actual javac and JVM worked and the UI recovered it on reopen.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdkman', required=True, type=Path)
     parser.add_argument('--java-home', required=True, type=Path)
-    parser.add_argument('--java-uninstall', action='store_true')
+    java_action = parser.add_mutually_exclusive_group()
+    java_action.add_argument('--java-uninstall', action='store_true')
+    java_action.add_argument('--java-install', action='store_true')
     parser.add_argument('--apache-maven', type=Path, help='extracted Apache 3.9.11 archive verified separately')
     parser.add_argument('--screenshots-dir', type=Path)
     args = parser.parse_args()
@@ -98,6 +142,10 @@ def main():
                    LC_ALL='en_US.UTF-8')
         if args.java_uninstall:
             verify_java_uninstall(manager, selections, home, env, shot)
+            return
+        if args.java_install:
+            config.write_text(config.read_text().replace('sdkman_curl_max_time=35', 'sdkman_curl_max_time=580'))
+            verify_java_install(manager, selections, home, env, shot)
             return
         maven = manager/'candidates/maven'
         dest = maven/VERSION

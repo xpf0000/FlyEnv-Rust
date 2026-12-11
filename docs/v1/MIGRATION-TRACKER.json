@@ -2202,7 +2202,7 @@
       "evidence": ["docs/v1/evidence/macos/sdkman-actions.md"],
       "platformRuns": {
         "macos": {
-          "command": "python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 --java-uninstall --screenshots-dir OUTPUT",
+          "command": "python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 --java-install --screenshots-dir OUTPUT && python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 --java-uninstall --screenshots-dir OUTPUT",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/sdkman-actions.md"
         }

@@ -29,4 +29,15 @@ python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 \
   --java-uninstall --screenshots-dir OUTPUT
 ```
 
-Java 的真实下载安装、SDKMAN 自身安装、默认确认的手工 PTY 输入、原版同状态视觉对照、独立审查和 Linux 实机继续验收。
+## Java 真实下载安装
+
+同一实际 SDKMAN 提供方目录中选择 `8.0.512.0+8.1-amzn`。先取消，隔离管理器的默认链接未变且候选目录不存在。再次确认，隐藏共用终端后继续下载，候选发布并设为当前后 SDKMAN 表显示卸载。实际传输文件为 102,952,216 字节，SHA256 `e6720fb691f51906b0345793353a061f7f8330951fddcdd6dd6d065a9f556cae` 与 Amazon 给该 macOS arm64 tar.gz 的发布值一致。[Amazon Corretto 8.512.08.1 发布](https://github.com/corretto/corretto-8/releases/tag/8.512.08.1)
+
+新 JDK 的 `java -version` 返回 `1.8.0_512` 和 Corretto 标识。同一安装的 `javac` 编译测试类，再用其 `java` 执行并核对输出。Java 服务表出现新安装的绝对路径，重开后服务表与 SDKMAN 当前标记仍一致。此前的 Corretto 8 和 Maven 默认候选保留。两次普通窗口的五步 AppKit 断言均通过，隔离管理器、下载和编译文件随夹具退出回收。[安装后的 SDKMAN 页](sdkman-java-installed.png)
+
+```sh
+python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 \
+  --java-install --screenshots-dir OUTPUT
+```
+
+SDKMAN 自身的正常窗口安装、默认确认的手工 PTY 输入、原版同状态视觉对照、独立审查和 Linux 实机继续验收。
