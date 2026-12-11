@@ -1,8 +1,11 @@
 //! A shared Caddyfile and one foreground Caddy owned by the application.
 #![cfg(unix)]
 
+mod archive;
 mod discovery;
 mod document;
+mod journal;
+mod output;
 mod runtime;
 mod service;
 
@@ -48,6 +51,7 @@ pub struct CaddyModule {
     files: Mutex<()>,
     operation: Mutex<()>,
     service: Mutex<OwnedService>,
+    output: Mutex<Option<output::Output>>,
     runtime: Mutex<Option<runtime::Plan>>,
 }
 
@@ -72,6 +76,7 @@ impl CaddyModule {
             files: Default::default(),
             operation: Default::default(),
             service: Default::default(),
+            output: Default::default(),
             runtime: Default::default(),
         })
     }

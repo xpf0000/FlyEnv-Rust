@@ -17,7 +17,8 @@ fn quote(path: &Path) -> Result<String> {
 
 pub(super) fn initialize(root: &Path) -> Result<()> {
     let default = format!(
-        "{{\n\tadmin off\n\tauto_https off\n\tskip_install_trust\n\tstorage file_system {{\n\t\troot {}\n\t}}\n}}\n\nhttp://127.0.0.1:8180 {{\n\tbind 127.0.0.1\n\troot * {}\n\tfile_server\n\tlog\n}}\n",
+        "{{\n\tadmin off\n\tauto_https off\n\tskip_install_trust\n\tlog {{\n\t\toutput file {} {{\n\t\t\troll_size 1gb\n\t\t\troll_keep 5\n\t\t\troll_keep_for 720h\n\t\t}}\n\t}}\n\tstorage file_system {{\n\t\troot {}\n\t}}\n}}\n\nhttp://127.0.0.1:8180 {{\n\tbind 127.0.0.1\n\troot * {}\n\tfile_server\n\tlog\n}}\n",
+        quote(&root.join("caddy.log"))?,
         quote(&root.join("storage"))?,
         quote(&root.join("www"))?,
     );
@@ -58,6 +59,12 @@ impl CaddyModule {
     pub(super) fn log_path(&self, kind: &str) -> Result<PathBuf> {
         if kind != "error" {
             return Err(Error::new("argument", "Expected Caddy log kind"));
+        }
+        if self.owner.path.canonicalize()? != self.owner.path {
+            return Err(Error::new(
+                "ownership",
+                "The Caddy journal directory changed",
+            ));
         }
         let path = self.owner.path.join("caddy.log");
         if path.try_exists()? || path.is_symlink() {
@@ -100,11 +107,19 @@ impl ConfigProvider for CaddyModule {
 impl LogProvider for CaddyModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::read_log(&self.log_path(kind)?, &self.owner.path, kind, cursor)
+        let path = self.log_path(kind)?;
+        if let Some(output) = lock(&self.output)?.as_ref() {
+            output.flush()?;
+        }
+        files::read_log(&path, &self.owner.path, kind, cursor)
     }
 
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::clear_log(&self.log_path(kind)?, &self.owner.path, kind)
+        let path = self.log_path(kind)?;
+        if let Some(output) = lock(&self.output)?.as_ref() {
+            return output.clear(kind);
+        }
+        files::clear_log(&path, &self.owner.path, kind)
     }
 }

@@ -106,3 +106,7 @@ python3 scripts/measure-architecture.py \
 ## V1 配置与迁移门禁
 
 运行 `python3 scripts/check-migration.py --self-test` 核实固定原版清单、行为和对应证据。运行 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images` 检查配置字段的 AppKit 交互、真实文件、重开后模式、恢复默认及同状态中英文窗口。脚本自建临时数据根，离线分支无需下载安装包。独立文件边界测试使用 `cargo test --locked -p flyenv-core --test config_exchange`。
+
+### 验证 Caddy 运行中清空和归档
+
+准备两套已安装的 Caddy，并将两个规范二进制路径以冒号分隔写入 FLYENV_TEST_CADDY_BINS。运行 `cargo test --locked -p flyenv-application --test caddy_service -- --ignored --nocapture --test-threads=1`；测试使用临时应用目录、回环监听、选择的项目根和实际 gzip 归档。原版 1gb/5/720h 的换算、运行期清空与输出失败的实测见[日志验收](v1/evidence/macos/caddy-journal.md)。

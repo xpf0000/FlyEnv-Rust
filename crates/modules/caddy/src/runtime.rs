@@ -16,6 +16,8 @@ pub(super) struct Plan {
     pub directory: tempfile::TempDir,
     pub addresses: BTreeSet<SocketAddr>,
     pub probe: String,
+    pub logs: Vec<PathBuf>,
+    pub policy: super::archive::Policy,
 }
 
 impl Plan {
@@ -46,6 +48,17 @@ impl Plan {
                 .to_string_lossy()
         );
         let addresses = prepare_routes(&mut adapted, &module.owner.path, &probe)?;
+        let logs = module.runtime_logs(&mut adapted)?;
+        let validation = directory.path().join("validate.json");
+        fs::write(
+            &validation,
+            serde_json::to_vec(&super::journal::validation_config(
+                &adapted,
+                directory.path(),
+            ))
+            .map_err(|e| Error::new("config", e))?,
+        )?;
+        let policy = super::journal::stream_primary(&mut adapted, &module.log_path("error")?)?;
         fs::write(
             directory.path().join("caddy.json"),
             serde_json::to_vec(&adapted).map_err(|error| Error::new("config", error))?,
@@ -55,9 +68,14 @@ impl Plan {
             directory,
             addresses,
             probe,
+            logs,
+            policy,
         };
         execute(
-            &mut plan.command(module, "validate"),
+            module
+                .command(bin)
+                .args(["validate", "--config"])
+                .arg(&validation),
             "Caddy rejected the runtime configuration",
         )?;
         Ok(plan)

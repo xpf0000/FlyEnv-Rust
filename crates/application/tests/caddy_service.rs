@@ -300,6 +300,14 @@ exec "$dir/engine" "$@"
             fs::write(&release, b"").unwrap();
             launched.join().unwrap().unwrap_err()
         });
+        let diagnostic = call(&app, "caddy.logs", json!({"kind":"error"}));
+        assert!(
+            diagnostic["text"]
+                .as_str()
+                .unwrap()
+                .contains("address already in use"),
+            "actual engine error missing"
+        );
         fs::remove_file(&gate).unwrap();
         fs::remove_file(&release).unwrap();
         let state = call(&app, "caddy.status", json!({}));
@@ -356,4 +364,211 @@ exec "$dir/engine" "$@"
     assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, target)).is_err());
     app.shutdown().unwrap();
     assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, target)).is_err());
+}
+
+#[test]
+#[ignore = "requires two real Caddy binaries in FLYENV_TEST_CADDY_BINS"]
+fn both_engines_rotate_the_owned_journal_and_continue_after_clear() {
+    use std::{fs, os::unix::fs::MetadataExt, thread, time::Instant};
+    let bins: Vec<_> = env::split_paths(&env::var_os("FLYENV_TEST_CADDY_BINS").unwrap())
+        .map(|b| b.canonicalize().unwrap())
+        .collect();
+    for bin in bins {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap().join("data");
+        let app = AppContext::open(root.clone()).unwrap();
+        let owner = root.join("caddy");
+        let journal = owner.join("caddy.log");
+        let dirs = [bin.parent().unwrap()];
+        call(&app, "caddy.scan", json!({"dirs":dirs}));
+        call(
+            &app,
+            "caddyPreferences.save",
+            json!({"selected":bin,"dirs":dirs,"notes":{}}),
+        );
+        let config = call(&app, "caddy.configRead", json!({}));
+        let factory = config["text"].as_str().unwrap();
+        for setting in ["roll_size 1gb", "roll_keep 5", "roll_keep_for 720h"] {
+            assert!(factory.contains(setting), "{setting}");
+        }
+        let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let changed = factory
+            .replace(":8180", &format!(":{port}"))
+            .replace("roll_size 1gb", "roll_size 1mib");
+        call(
+            &app,
+            "caddy.configSave",
+            json!({"text":changed,"revision":config["revision"]}),
+        );
+        call(&app, "caddy.check", json!({"bin":bin}));
+        assert!(!journal.exists(), "Validation must use disposable outputs");
+        call(&app, "caddy.start", json!({"bin":bin}));
+        let initial = journal.metadata().unwrap().ino();
+        let padding = "a".repeat(12 * 1024);
+        for i in 0..600 {
+            assert!(http(port, &format!("/rotate-{i}?data={padding}")).contains(" 404 "));
+        }
+        let archives = || {
+            fs::read_dir(&owner)
+                .unwrap()
+                .filter_map(|entry| {
+                    let path = entry.ok()?.path();
+                    path.file_name()?
+                        .to_str()?
+                        .starts_with("caddy-flyenv-")
+                        .then_some(path)
+                })
+                .collect::<Vec<_>>()
+        };
+        let deadline = Instant::now() + Duration::from_secs(4);
+        while (archives().len() != 5
+            || archives()
+                .iter()
+                .any(|p| p.extension().is_none_or(|x| x != "gz")))
+            && Instant::now() < deadline
+        {
+            thread::sleep(Duration::from_millis(25));
+        }
+        assert_eq!(archives().len(), 5);
+        for archive in archives() {
+            assert_eq!(archive.extension().unwrap(), "gz");
+            assert!(
+                std::process::Command::new("/usr/bin/gzip")
+                    .arg("-t")
+                    .arg(archive)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        assert_ne!(journal.metadata().unwrap().ino(), initial);
+        let cursor = call(&app, "caddy.logs", json!({"kind":"error"}))["cursor"].clone();
+        http(port, "/before-clear");
+        assert!(
+            call(&app, "caddy.logs", json!({"kind":"error","cursor":cursor}))["text"]
+                .as_str()
+                .unwrap()
+                .contains("/before-clear")
+        );
+        let cleared = call(&app, "caddy.logClear", json!({"kind":"error"}));
+        assert_eq!(cleared["text"], "");
+        http(port, "/after-clear");
+        let actual = fs::read(&journal).unwrap();
+        assert!(
+            !actual.starts_with(&[0]),
+            "The live writer left a hole after clearing"
+        );
+        let after = call(
+            &app,
+            "caddy.logs",
+            json!({"kind":"error","cursor":cleared["cursor"]}),
+        );
+        assert!(after["text"].as_str().unwrap().contains("/after-clear"));
+        assert!(!after["text"].as_str().unwrap().contains("/before-clear"));
+        assert_eq!(archives().len(), 5);
+        assert!(fs::read(&journal).unwrap().starts_with(b"{"));
+        let pid = call(&app, "caddy.status", json!({}))["pid"].clone();
+        assert!(pid.is_number());
+        let project = temp.path().canonicalize().unwrap().join("chosen project");
+        fs::create_dir(&project).unwrap();
+        fs::write(project.join("index.html"), "chosen project contents").unwrap();
+        let secondary = owner.join("logs/requests.log");
+        let site_config = changed
+            .replace(
+                owner.join("www").to_str().unwrap(),
+                project.to_str().unwrap(),
+            )
+            .replace(
+                "\tlog\n}",
+                &format!(
+                    "\tlog {{\n\t\toutput file \"{}\"\n\t}}\n}}",
+                    secondary.display()
+                ),
+            );
+        let current = call(&app, "caddy.configRead", json!({}));
+        call(
+            &app,
+            "caddy.configSave",
+            json!({"text":site_config,"revision":current["revision"]}),
+        );
+        assert!(
+            !secondary.exists(),
+            "Validation should leave user logs untouched"
+        );
+        let live = call(&app, "caddy.status", json!({}));
+        call(
+            &app,
+            "caddy.restartSaved",
+            json!({"bin":bin,"generation":live["generation"]}),
+        );
+        assert!(http(port, "/").ends_with("chosen project contents"));
+        http(port, "/second-output");
+        assert!(
+            fs::read_to_string(&secondary)
+                .unwrap()
+                .contains("/second-output")
+        );
+        // A directory occupying the assigned file reports a journal failure,
+        // stops the owned process and retains previously committed bytes.
+        let kept = owner.join("previous-journal");
+        fs::rename(&journal, &kept).unwrap();
+        fs::create_dir(&journal).unwrap();
+        let cached = call(&app, "caddy.configRead", json!({}));
+        assert!(
+            app.request(
+                "caddy.configSave",
+                &json!({"text":changed,"revision":cached["revision"]}).to_string()
+            )
+            .is_err()
+        );
+        // Secondary request logging no longer uses the primary journal; return
+        // to the primary configuration before checking a live output failure.
+        fs::remove_dir(&journal).unwrap();
+        fs::rename(&kept, &journal).unwrap();
+        call(
+            &app,
+            "caddy.configSave",
+            json!({"text":changed,"revision":cached["revision"]}),
+        );
+        let live = call(&app, "caddy.status", json!({}));
+        call(
+            &app,
+            "caddy.restartSaved",
+            json!({"bin":bin,"generation":live["generation"]}),
+        );
+        fs::rename(&journal, &kept).unwrap();
+        fs::create_dir(&journal).unwrap();
+        http(port, "/journal-failure");
+        let deadline = Instant::now() + Duration::from_secs(6);
+        loop {
+            let state = call(&app, "caddy.status", json!({}));
+            if state["state"] == "error" {
+                assert!(state["error"].as_str().unwrap().contains("journal"));
+                assert!(state["pid"].is_null());
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "Journal failure did not stop Caddy"
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err());
+        fs::remove_dir(&journal).unwrap();
+        fs::rename(&kept, &journal).unwrap();
+        assert!(
+            fs::read_to_string(&journal)
+                .unwrap()
+                .contains("/after-clear")
+        );
+        app.shutdown().unwrap();
+        eprintln!(
+            "{} private port {port}, five archives, current journal and public clear verified",
+            bin.display()
+        );
+    }
 }

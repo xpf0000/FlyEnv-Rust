@@ -2,14 +2,12 @@ use super::{
     runtime::{Plan, responds},
     *,
 };
-use flyenv_core::files;
 use flyenv_module_api::service::{Phase, ServiceAction, ServiceStatus};
 use flyenv_platform::{command::check_active, process::OwnedProcess};
 use flyenv_shared::Error;
 use std::{
-    fs::{self, File},
+    fs,
     net::TcpListener,
-    os::unix::fs::OpenOptionsExt,
     thread,
     time::{Duration, Instant},
 };
@@ -42,22 +40,16 @@ impl CaddyModule {
         }
         let addresses = plan.addresses.clone();
         let probe = plan.probe.clone();
-        let log_path = self.log_path("error")?;
-        let log = File::options()
-            .append(true)
-            .create(true)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-            .open(&log_path)?;
-        files::checked_private_file(&log_path, &self.owner.path)?;
+        self.check_log_destinations(&plan.logs)?;
+        let (output, diagnostics) = super::output::Output::open(&self.owner.path, plan.policy)?;
         {
             let mut owner = lock(&self.service)?;
             owner.require_intent(*intent)?;
             check_active()?;
             let child = OwnedProcess::start_group(
                 plan.command(self, "run"),
-                log.try_clone()?,
-                log,
+                diagnostics.try_clone()?,
+                diagnostics,
                 &receipt,
             )?;
             owner.starting(&plan.bin);
@@ -65,6 +57,7 @@ impl CaddyModule {
                 *generation = owner.observe("Caddy")?.generation;
             }
             owner.attach(child);
+            *lock(&self.output)? = Some(output);
             *lock(&self.runtime)? = Some(plan);
         }
 
@@ -121,9 +114,33 @@ impl CheckProvider for CaddyModule {
 impl ServiceProvider for CaddyModule {
     fn status(&self) -> Result<ServiceStatus> {
         let mut owner = lock(&self.service)?;
-        let status = owner.observe("Caddy")?;
-        if !owner.has_child() {
+        let mut status = owner.observe("Caddy")?;
+        let mut output = lock(&self.output)?;
+        let problem = output
+            .as_ref()
+            .map(|writer| writer.failure())
+            .transpose()?
+            .flatten();
+        if owner.has_child() {
+            if let Some(error) = problem {
+                if status.state != Phase::Stopping {
+                    owner.request_stop(|_| {
+                        Err(Error::new("platform", "Caddy needs Unix supervision"))
+                    })?;
+                }
+                status = owner.observe("Caddy")?;
+                status.error = Some(format!("Caddy journal failed: {}", error.message));
+            }
+        } else {
             lock(&self.runtime)?.take();
+            if let Some(mut writer) = output.take() {
+                let failed = writer.finish().err().or(problem);
+                drop(writer);
+                if let Some(error) = failed {
+                    owner.failed(format!("Caddy journal failed: {}", error.message));
+                    status = owner.observe("Caddy")?;
+                }
+            }
         }
         Ok(status)
     }
