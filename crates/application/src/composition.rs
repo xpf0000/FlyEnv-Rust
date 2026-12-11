@@ -102,6 +102,16 @@ pub(crate) fn register(
     )?;
     #[cfg(unix)]
     {
+        let pg_root = root.to_owned();
+        let pg_cache = cache.clone();
+        let pg_env = environment.clone();
+        registry.register(flyenv_postgresql::MANIFEST, move || {
+            Ok(Arc::new(flyenv_postgresql::PostgresModule::new(
+                &pg_root,
+                pg_cache.clone(),
+                pg_env.clone(),
+            )?))
+        })?;
         let php_root = root.to_owned();
         let php_cache = Arc::clone(&cache);
         let php_env = Arc::clone(&environment);

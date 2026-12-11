@@ -11,6 +11,7 @@ use std::{
 
 #[derive(Clone, Copy)]
 pub enum StopSignal {
+    Interrupt,
     Quit,
     Term,
 }
@@ -131,6 +132,7 @@ impl OwnedProcess {
         let mut command = {
             let mut command = Command::new("/bin/sh");
             let signal = match stop {
+                StopSignal::Interrupt => "INT",
                 StopSignal::Quit => "QUIT",
                 StopSignal::Term => "TERM",
             };

@@ -1,0 +1,154 @@
+//! Verified PostgreSQL installations and a single foreground postmaster.
+#![cfg(unix)]
+mod discovery;
+mod document;
+
+mod service;
+use flyenv_core::version_preferences;
+use flyenv_module_api::{
+    module::{
+        CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
+        ModuleOperation, ServiceProvider, SoftwareModule,
+    },
+    preferences::{VersionPreferences, VersionPreferencesProvider},
+};
+use flyenv_platform::{
+    discovery_env::DiscoveryEnvironment, scan::ScanControl, version_cache::VersionCache,
+};
+use flyenv_shared::{Result, lock, managed::ManagedDirectory};
+use serde::Deserialize;
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+};
+
+pub const MANIFEST: ModuleManifest = ModuleManifest {
+    type_flag: "postgresql",
+    capabilities: &["installations", "service", "check", "config", "logs"],
+};
+
+pub struct PostgresModule {
+    owner: ManagedDirectory,
+    environment: Arc<DiscoveryEnvironment>,
+    cache: Arc<VersionCache>,
+    scans: ScanControl,
+    verified: Mutex<BTreeMap<PathBuf, discovery::Install>>,
+    files: Mutex<()>,
+    service: Mutex<flyenv_core::service::OwnedService>,
+    operation: Mutex<()>,
+    active_data: Mutex<Option<PathBuf>>,
+    // Keep AF_UNIX paths short even when the application data directory is deeply nested.
+    sockets: tempfile::TempDir,
+}
+impl PostgresModule {
+    pub fn new(
+        root: &Path,
+        cache: Arc<VersionCache>,
+        environment: Arc<DiscoveryEnvironment>,
+    ) -> Result<Self> {
+        let owner = ManagedDirectory::open(root, "postgresql")?;
+        owner.mark_initialized()?;
+        use std::os::unix::fs::PermissionsExt;
+        let sockets = tempfile::Builder::new()
+            .prefix("flyenv-pg-")
+            .permissions(std::fs::Permissions::from_mode(0o700))
+            .tempdir_in("/tmp")?;
+        Ok(Self {
+            owner,
+            cache,
+            environment,
+            sockets,
+            scans: Default::default(),
+            verified: Default::default(),
+            files: Default::default(),
+            service: Default::default(),
+            operation: Default::default(),
+            active_data: Default::default(),
+        })
+    }
+}
+impl VersionPreferencesProvider for PostgresModule {
+    fn get_preferences(&self) -> Result<VersionPreferences> {
+        version_preferences::read(&self.owner.path)
+    }
+    fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
+        let _files = lock(&self.files)?;
+        version_preferences::save(&self.owner.path, value, |bin| {
+            Ok(lock(&self.verified)?.contains_key(bin))
+        })
+    }
+}
+impl SoftwareModule for PostgresModule {
+    fn manifest(&self) -> ModuleManifest {
+        MANIFEST
+    }
+    fn installations(&self) -> Option<&dyn InstallationProvider> {
+        Some(self)
+    }
+    fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
+        Some(self)
+    }
+    fn service(&self) -> Option<&dyn ServiceProvider> {
+        Some(self)
+    }
+    fn check_provider(&self) -> Option<&dyn CheckProvider> {
+        Some(self)
+    }
+    fn config(&self) -> Option<&dyn ConfigProvider> {
+        Some(self)
+    }
+    fn logs(&self) -> Option<&dyn LogProvider> {
+        Some(self)
+    }
+    fn operations(&self) -> Vec<ModuleOperation<'_>> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Selected {
+            bin: Option<PathBuf>,
+        }
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Choose {
+            bin: PathBuf,
+            directory: Option<PathBuf>,
+            target: Option<String>,
+        }
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Initialize {
+            bin: Option<PathBuf>,
+            target: Option<String>,
+        }
+        vec![
+            ModuleOperation::new("documentTarget", |r: Selected| {
+                let _guard = lock(&self.files)?;
+                Ok(self.selected(r.bin.as_deref())?.target)
+            }),
+            ModuleOperation::new("dataProfile", |r: Selected| {
+                let _guard = lock(&self.files)?;
+                Ok(self.selected(r.bin.as_deref())?.profile)
+            }),
+            ModuleOperation::new("setDataProfile", |r: Choose| {
+                self.set_directory(&r.bin, r.directory.as_deref(), r.target.as_deref())
+            }),
+            ModuleOperation::new("initialize", |r: Initialize| {
+                let _guard = lock(&self.files)?;
+                let doc = self.selected(r.bin.as_deref())?;
+                doc.ensure_target(r.target.as_deref())?;
+                self.prepare(&doc)?;
+                Ok(doc.target)
+            }),
+        ]
+    }
+    fn shutdown(&self) -> Result<()> {
+        let _op = lock(&self.operation)?;
+        self.stop(flyenv_module_api::service::ServiceAction::Stop)
+            .map(|_| ())
+    }
+}
+impl Drop for PostgresModule {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
+    }
+}
