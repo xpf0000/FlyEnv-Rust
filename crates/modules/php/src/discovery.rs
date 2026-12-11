@@ -83,12 +83,14 @@ impl InstallationProvider for PhpModule {
                     install_dir: "/opt/local".into(),
                     source: "MacPorts",
                     in_path: false,
+                    in_environment: false,
                     aliases: vec![],
                 });
             }
         }
         let mut known = BTreeMap::new();
         let mut report = InstallationScan::default();
+        let directories = batch.search_path().directories(|| permit.check())?;
         for c in candidates {
             let result = self.cache.version(
                 &c.bin,
@@ -111,6 +113,9 @@ impl InstallationProvider for PhpModule {
                 known.insert(c.bin.clone(), install);
                 Ok(v)
             });
+            // FlyEnv displays the CLI directory for PHP, even when FPM is in sbin.
+            let cli_directory = c.install_dir.join("bin");
+            let in_environment = directories.contains(&cli_directory);
             report.record(
                 Installation {
                     bin: c.bin,
@@ -118,6 +123,7 @@ impl InstallationProvider for PhpModule {
                     source: c.source.into(),
                     version: String::new(),
                     in_path: c.in_path,
+                    in_environment,
                     aliases: c.aliases,
                     paths,
                 },

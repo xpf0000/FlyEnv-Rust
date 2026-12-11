@@ -35,6 +35,7 @@ impl InstallationProvider for Scanner {
                 install_dir: dir.clone(),
                 version: "1.2".into(),
                 in_path: false,
+                in_environment: false,
                 aliases: vec![],
                 source: "fixture".into(),
                 paths: Default::default(),

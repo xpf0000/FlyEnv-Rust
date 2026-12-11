@@ -172,6 +172,7 @@ impl InstallationProvider for NodeModule {
                     source: source.to_owned(),
                     version: String::new(),
                     in_path: item.in_path,
+                    in_environment: item.in_environment,
                     aliases: item.aliases,
                     install_dir: item.install_dir,
                     paths: Default::default(),

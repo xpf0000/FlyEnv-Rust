@@ -139,6 +139,7 @@ impl InstallationProvider for MongoModule {
                     version: String::new(),
                     source: candidate.source.into(),
                     in_path: candidate.in_path,
+                    in_environment: candidate.in_environment,
                     install_dir: candidate.install_dir,
                     aliases: candidate.aliases,
                     paths: Default::default(),

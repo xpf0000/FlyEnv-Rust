@@ -72,6 +72,7 @@ impl InstallationProvider for MemcachedModule {
                     install_dir: c.install_dir,
                     source: c.source.into(),
                     in_path: c.in_path,
+                    in_environment: c.in_environment,
                     aliases: c.aliases,
                     paths: Default::default(),
                 },

@@ -89,6 +89,7 @@ impl InstallationProvider for CaddyModule {
                     install_dir: candidate.install_dir,
                     source: candidate.source.into(),
                     in_path: candidate.in_path,
+                    in_environment: candidate.in_environment,
                     aliases: candidate.aliases,
                     paths: Default::default(),
                 },

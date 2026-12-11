@@ -14,6 +14,7 @@ pub struct Candidate {
     pub install_dir: PathBuf,
     pub source: &'static str,
     pub in_path: bool,
+    pub in_environment: bool,
     pub aliases: Vec<String>,
 }
 
@@ -288,9 +289,8 @@ pub fn discover_with_layout(
     for root in &roots {
         search.walk(&root.join("app"), "FlyEnv", 2)?;
     }
-    let path: Vec<_> = env::var_os("PATH")
-        .map(|raw| env::split_paths(&raw).collect())
-        .unwrap_or_default();
+    let path = batch.search_path();
+    let directories = path.directories(|| permit.check())?;
     #[cfg(unix)]
     {
         for cellar in environment.roots_after_observation(permit)?.iter() {
@@ -320,7 +320,7 @@ pub fn discover_with_layout(
         }
     }
     let mut active = None;
-    for dir in path {
+    for dir in path.entries() {
         permit.check()?;
         if let Some(bin) = executable(&dir.join(&name)) {
             active.get_or_insert_with(|| bin.clone());
@@ -344,6 +344,7 @@ pub fn discover_with_layout(
                 .to_owned();
             Candidate {
                 in_path: active.as_ref() == Some(&bin),
+                in_environment: directories.contains(parent),
                 aliases: aliases.remove(&bin).unwrap_or_default(),
                 bin,
                 install_dir,

@@ -95,6 +95,9 @@ fn check_redis_fixture() {
         ["PATH", "Homebrew", "FlyEnv", "PATH"]
     );
     assert!(rows[0].in_path);
+    // The first command is a file shim, while the second version's directory is on PATH.
+    assert!(!rows[0].in_environment);
+    assert!(rows[3].in_environment);
     assert!(rows[1..].iter().all(|row| !row.in_path));
     assert_eq!(rows[0].aliases, ["redis-dev"]);
     assert_eq!(

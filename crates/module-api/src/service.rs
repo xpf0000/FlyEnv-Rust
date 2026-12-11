@@ -41,6 +41,7 @@ pub struct Installation {
     pub version: String,
     pub source: String,
     pub in_path: bool,
+    pub in_environment: bool,
     pub aliases: Vec<String>,
     pub install_dir: PathBuf,
     #[serde(flatten)]
@@ -117,6 +118,7 @@ mod discovery_tests {
             version: "1.2".into(),
             source: "Custom".into(),
             in_path: false,
+            in_environment: false,
             aliases: Vec::new(),
             install_dir: PathBuf::new(),
             paths: BTreeMap::new(),

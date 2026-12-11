@@ -138,6 +138,7 @@ impl InstallationProvider for PythonModule {
                     install_dir: row.install_dir,
                     version: String::new(),
                     in_path: row.in_path,
+                    in_environment: row.in_environment,
                     source: row.source.into(),
                     aliases: row.aliases,
                     paths: Default::default(),

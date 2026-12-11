@@ -54,6 +54,7 @@ impl NginxModule {
                 Installation {
                     install_dir: candidate.install_dir,
                     in_path: candidate.in_path,
+                    in_environment: candidate.in_environment,
                     aliases: candidate.aliases,
                     bin,
                     version: String::new(),

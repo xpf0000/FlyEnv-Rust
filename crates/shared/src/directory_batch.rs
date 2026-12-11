@@ -1,10 +1,10 @@
 //! Canonical directory listings shared only by the workers of one discovery request.
 use std::{
-    collections::HashMap,
-    fs, io,
+    collections::{HashMap, HashSet},
+    env, fs, io,
     path::{Path, PathBuf},
     sync::{
-        Arc, Condvar, Mutex,
+        Arc, Condvar, Mutex, OnceLock,
         atomic::{AtomicU64, Ordering},
     },
     time::{Duration, SystemTime},
@@ -64,8 +64,65 @@ enum Entry {
     Ready(Stamp, Arc<DirectoryListing>),
 }
 
+/// The ordered process PATH for this request. Each caller can cancel between
+/// entries; another module can reuse the directory identities already observed.
+pub struct SearchPath {
+    entries: Vec<PathEntry>,
+    directories: OnceLock<HashSet<PathBuf>>,
+}
+
+struct PathEntry {
+    path: PathBuf,
+    directory: OnceLock<Option<PathBuf>>,
+}
+
+impl SearchPath {
+    fn read() -> Self {
+        let entries = env::var_os("PATH")
+            .map(|raw| {
+                let mut seen = HashSet::new();
+                env::split_paths(&raw)
+                    .filter(|path| seen.insert(path.clone()))
+                    .map(|path| PathEntry {
+                        path,
+                        directory: OnceLock::new(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self {
+            entries,
+            directories: OnceLock::new(),
+        }
+    }
+
+    pub fn entries(&self) -> impl Iterator<Item = &Path> {
+        self.entries.iter().map(|entry| entry.path.as_path())
+    }
+
+    pub fn directories(&self, check: impl Fn() -> io::Result<()>) -> io::Result<&HashSet<PathBuf>> {
+        check()?;
+        if let Some(ready) = self.directories.get() {
+            return Ok(ready);
+        }
+        for entry in &self.entries {
+            check()?;
+            entry
+                .directory
+                .get_or_init(|| entry.path.canonicalize().ok().filter(|path| path.is_dir()));
+        }
+        Ok(self.directories.get_or_init(|| {
+            self.entries
+                .iter()
+                .filter_map(|entry| entry.directory.get()?.clone())
+                .collect()
+        }))
+    }
+}
+
 #[derive(Default)]
 pub struct DirectoryBatch {
+    search_path: OnceLock<SearchPath>,
     entries: Mutex<HashMap<PathBuf, Entry>>,
     changed: Condvar,
     reads: AtomicU64,
@@ -94,6 +151,10 @@ impl Drop for Reader<'_> {
 }
 
 impl DirectoryBatch {
+    pub fn search_path(&self) -> &SearchPath {
+        self.search_path.get_or_init(SearchPath::read)
+    }
+
     pub fn stats(&self) -> DirectoryStats {
         DirectoryStats {
             reads: self.reads.load(Ordering::Relaxed),

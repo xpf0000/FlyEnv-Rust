@@ -404,6 +404,7 @@ impl InstallationProvider for RedisModule {
                     source: candidate.source.into(),
                     aliases: candidate.aliases,
                     in_path: candidate.in_path,
+                    in_environment: candidate.in_environment,
                     version: String::new(),
                     paths: Default::default(),
                 },

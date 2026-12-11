@@ -21,6 +21,7 @@ impl InstallationProvider for Runtime {
                 version: "1.2".into(),
                 source: "fixture".into(),
                 in_path: false,
+                in_environment: false,
                 aliases: vec![],
                 install_dir: dir.clone(),
                 paths: Default::default(),

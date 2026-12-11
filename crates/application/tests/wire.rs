@@ -227,6 +227,7 @@ fn serialize_bridge_contracts() {
             version: "1".into(),
             source: "fixture".into(),
             in_path: false,
+            in_environment: false,
             aliases: vec![],
             install_dir: path.clone(),
             paths: Default::default()
