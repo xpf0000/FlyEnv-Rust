@@ -1081,6 +1081,7 @@
       "reviews": {"pre": "docs/v1/reviews/tools-converters-pre.md", "post": "docs/v1/reviews/tools-converters-post.md"},
       "evidence": [
         "docs/v1/evidence/macos/tools.md",
+        "docs/v1/evidence/macos/tools-favorites.md",
         "docs/v1/evidence/macos/original/tools/tools-renderer.log"
       ],
       "platformRuns": {
@@ -1789,10 +1790,12 @@
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/mailpit-service-pre.md"
+        "pre": "docs/v1/reviews/mailpit-service-pre.md",
+        "post": "docs/v1/reviews/mailpit-service-post.md"
       },
       "evidence": [
-        "docs/v1/evidence/macos/mailpit-service.md"
+        "docs/v1/evidence/macos/mailpit-service.md",
+        "docs/v1/evidence/macos/mailpit-review/mailpit-renderer.log"
       ],
       "platformRuns": {
         "macos": {
