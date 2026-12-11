@@ -3,6 +3,7 @@ mod admission;
 mod app_log;
 mod composition;
 pub mod installed;
+mod plugins;
 pub mod registry;
 mod routes;
 mod settings;
@@ -18,6 +19,7 @@ use terminal::TerminalRuntime;
 
 pub struct AppContext {
     app_log: app_log::AppLog,
+    plugins: plugins::Catalog,
     probe_cache: Option<Arc<flyenv_platform::version_cache::VersionCache>>,
     root: PathBuf,
     modules: Arc<ModuleRegistry>,
@@ -51,6 +53,7 @@ impl AppContext {
     ) -> Self {
         Self {
             app_log: app_log::AppLog::new(&root),
+            plugins: plugins::Catalog::new(&root),
             probe_cache: None,
             root,
             modules,
@@ -123,6 +126,13 @@ impl AppContext {
                 }
                 let query: Clear = routes::parse(body)?;
                 routes::encode(self.app_log.clear(&query.id)?)
+            }
+            ("plugins", "catalog") => {
+                #[derive(serde::Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Query {}
+                routes::parse::<Query>(body)?;
+                routes::encode(self.plugins.read(&self.modules)?)
             }
             ("application", "modules") => routes::encode(self.modules.manifests()),
             ("application", "installed") => routes::encode(

@@ -35,3 +35,8 @@ tempfile = "3"
 
 [target.'cfg(unix)'.dev-dependencies]
 nix = { version = "0.32", default-features = false, features = ["resource"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+sha2 = "0.10"
+regex = "1"

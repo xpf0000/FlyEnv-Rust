@@ -554,8 +554,11 @@ dependencies = [
  "flyenv-terminal",
  "flyenv-tools",
  "nix 0.32.0",
+ "regex",
+ "rustix",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "tracing",
 ]

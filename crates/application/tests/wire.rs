@@ -110,6 +110,13 @@ fn serialize_bridge_contracts() {
         ]),
     );
     common.insert("AppPreferences", json!(app_preferences));
+    #[cfg(unix)]
+    {
+        let report = plugin_samples(root.path(), &call);
+        common.insert("PluginItem", report["items"].clone());
+        common.insert("PluginDiagnostic", report["diagnostics"].clone());
+        common.insert("PluginCatalog", json!([report]));
+    }
     use flyenv_application::installed::{InstalledQuery, ListStatus, ListTarget, QueryMode};
     common.insert(
         "QueryMode",
@@ -426,4 +433,31 @@ fn serialize_bridge_contracts() {
         )
         .unwrap();
     }
+}
+
+#[cfg(unix)]
+fn plugin_samples(root: &std::path::Path, call: &impl Fn(&str, Value) -> Value) -> Value {
+    use std::fs;
+    for id in ["local-one", "local-two", "bad"] {
+        let package = root.join("plugins").join(id);
+        fs::create_dir_all(&package).unwrap();
+        fs::write(package.join("entry.js"), "").unwrap();
+        let manifest = json!({"id":id,"name":id,"version":"1.0.0","apiVersion":1,"module":{"typeFlag":id},"entry":{"render":"entry.js"}});
+        fs::write(
+            package.join("plugin.json"),
+            if id == "bad" {
+                "{".into()
+            } else {
+                manifest.to_string()
+            },
+        )
+        .unwrap();
+    }
+    fs::write(
+        root.join("plugins.json"),
+        json!({"version":1,"plugins":{"local-one":{"activeVersion":"1.0.0","enabled":false}}})
+            .to_string(),
+    )
+    .unwrap();
+    call("plugins.catalog", json!({}))
 }

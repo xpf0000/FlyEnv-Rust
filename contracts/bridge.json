@@ -1,4 +1,7 @@
 {
+  "PluginItem": {"id":"string","name":"string","version":"string","module":"string","apiVersion":"u32","relativePath":"string","enabledPreference":"boolean?","eligibility":"string","executable":"boolean"},
+  "PluginDiagnostic": {"path":"string","message":"string"},
+  "PluginCatalog": {"items":"PluginItem[]","diagnostics":"PluginDiagnostic[]"},
   "QueryMode": ["cached", "load", "refresh"],
   "ListStatus": ["unscanned", "ready", "stale", "failed"],
   "ListTarget": {"module":"string","dirs":"string[]"},
