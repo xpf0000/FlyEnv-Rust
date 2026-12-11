@@ -105,7 +105,7 @@ pub fn render_caddy(
     list: &SiteList,
     engine: CaddyEngine,
     logs: &Path,
-    socket_for: impl Fn(&Path) -> Result<PathBuf>,
+    socket_for: impl Fn(crate::SitePhp<'_>) -> Result<PathBuf>,
 ) -> Result<CaddyHosts> {
     let mut out = CaddyHosts::default();
     for site in &list.items {
@@ -168,7 +168,7 @@ pub fn render_caddy(
         if engine == CaddyEngine::FrankenPhp {
             body.push_str("  php_server\n");
         } else {
-            if let Some(bin) = draft.php_bin.as_deref() {
+            if let Some(bin) = draft.php_runtime() {
                 let socket = socket_for(bin)?;
                 let socket = socket
                     .to_str()

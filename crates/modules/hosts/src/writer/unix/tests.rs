@@ -97,6 +97,7 @@ impl Peer {
             cert: Default::default(),
             key: Default::default(),
             php_bin: None,
+            php_version: None,
         };
         self.sites
             .save(&self.sites.list().unwrap().revision, None, draft)

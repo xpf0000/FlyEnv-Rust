@@ -35,6 +35,9 @@ pub struct SiteDraft {
     pub cert: PathBuf,
     pub key: PathBuf,
     pub php_bin: Option<PathBuf>,
+    /// Original FlyEnv minor code, e.g. 83 for PHP 8.3. An explicit zero clears it on save.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub php_version: Option<u32>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -121,7 +124,20 @@ fn path(row: &Value, name: &str) -> PathBuf {
     row[name].as_str().map(PathBuf::from).unwrap_or_default()
 }
 
+pub enum SitePhp<'a> {
+    Bin(&'a Path),
+    LegacyMinor(u32),
+}
+
 impl SiteDraft {
+    pub fn php_runtime(&self) -> Option<SitePhp<'_>> {
+        self.php_bin.as_deref().map(SitePhp::Bin).or_else(|| {
+            self.php_version
+                .filter(|&code| code > 0)
+                .map(SitePhp::LegacyMinor)
+        })
+    }
+
     pub fn names(&self) -> impl Iterator<Item = &str> {
         std::iter::once(self.name.as_str())
             .chain(
@@ -255,6 +271,14 @@ impl SiteDraft {
         if let Some(proxy) = self.reverse_proxy {
             row["reverseProxy"] = json!(proxy);
         }
+        if self.php_bin.is_some() || self.php_version == Some(0) {
+            if let Some(fields) = row.as_object_mut() {
+                fields.remove("phpVersion");
+                fields.remove("phpVersionFull");
+            }
+        } else if let Some(code) = self.php_version {
+            row["phpVersion"] = json!(code);
+        }
         row["phpBin"] = json!(self.php_bin);
         row
     }
@@ -291,6 +315,10 @@ impl Document {
                             use_ssl: row["useSSL"].as_bool().unwrap_or(false),
                             cert: path(&row["ssl"], "cert"),
                             key: path(&row["ssl"], "key"),
+                            php_version: row["phpVersion"]
+                                .as_u64()
+                                .and_then(|code| u32::try_from(code).ok())
+                                .filter(|&code| code > 0),
                             php_bin: row["phpBin"]
                                 .as_str()
                                 .filter(|value| !value.is_empty())

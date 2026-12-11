@@ -185,6 +185,8 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
     (p.state.site.caddyPort ?? 0) >= 1024 || frankenphpPort(p.state.site) >= 1024
     || !!p.state.site.reverseProxy?.length,
   )
+  const inheritedFrankenPort = () => p.state.id && site().frankenphpPort == null && !p.state.frankenphpTouched
+    ? p.state.caddyPort : p.state.frankenphpPort
   const proxies = () => site().reverseProxy ?? []
   const updateProxy = (index: number, patch: Partial<SiteProxy>) =>
     change({reverseProxy: proxies().map((proxy, i) => i === index ? {...proxy, ...patch} : proxy)})
@@ -218,7 +220,7 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
       }
     }
     for (const [value, stored] of [
-      [p.state.caddyPort, site().caddyPort], [p.state.frankenphpPort, frankenphpPort(site())],
+      [p.state.caddyPort, site().caddyPort], [inheritedFrankenPort(), frankenphpPort(site())],
     ] as const) {
       if (value && (!parse(value) || (Number(value) < 1024 && Number(value) !== stored))) {
         message.set(text("servicePorts"))
@@ -237,8 +239,22 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
     })
   }
   const title = () => text(p.state.id ? "edit" : "add")
+  const legacy = () => !site().phpBin && (site().phpVersion ?? 0) > 0 ? site().phpVersion : undefined
+  const inheritedRuntime = () => "legacy:" + legacy()
+  const legacyMatches = () => p.versions.filter(row =>
+    Number(row.version.split(".").slice(0, 2).join("")) === legacy())
+  const legacyLabel = () => {
+    const matches = legacyMatches()
+    if (matches.length === 1) return text("inheritedPhp") + " " + matches[0].version + " · " + matches[0].bin
+    return text("inheritedPhp") + " " + legacy() + " · " + text(matches.length ? "ambiguousPhp" : "missingPhp")
+  }
+  const selectRuntime = (value: string) => {
+    if (legacy() && value === inheritedRuntime()) return
+    change({phpBin: value === "static" ? null : value, phpVersion: (legacy() || site().phpVersion === 0) ? 0 : undefined})
+  }
   const choices = () => [
-    { value: "", title: text("static") },
+    ...(legacy() ? [{value: inheritedRuntime(), title: legacyLabel()}] : []),
+    { value: "static", title: text("static") },
     ...p.versions.map(item => ({value: item.bin, title: item.version + " · " + item.bin})),
     ...(site().phpBin && !p.versions.some(item => item.bin === site().phpBin)
       ? [{value: site().phpBin!, title: site().phpBin!}] : []),
@@ -270,7 +286,7 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
             <If when={additional()}>
               <SiteField id="site-caddy-http-port" title={text("caddyHttp")} value={p.state.caddyPort}
                 disabled={p.busy} change={value => p.change({caddyPort: value})} />
-              <SiteField id="site-frankenphp-http-port" title={text("frankenphpHttp")} value={p.state.frankenphpPort}
+              <SiteField id="site-frankenphp-http-port" title={text("frankenphpHttp")} value={inheritedFrankenPort()}
                 disabled={p.busy} change={value => p.change({frankenphpPort: value, frankenphpTouched: true})} />
               <Each of={proxies().map((_, index) => index)} key={index => index}>
                 {index => <View class="gap-2 rounded border border-border p-3">
@@ -297,8 +313,11 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
             <SiteField id="site-certificate" title={text("cert")} value={site().cert} disabled={p.busy} change={cert => change({cert})} />
             <SiteField id="site-key" title={text("key")} value={site().key} disabled={p.busy} change={key => change({key})} />
           </If>
-          <ChoiceField id="site-runtime" label={text("runtime")} value={site().phpBin ?? ""}
-            items={choices()} disabled={p.busy} onChange={value => change({phpBin: value || null})} />
+          <ChoiceField id="site-runtime" label={text("runtime")} value={site().phpBin ?? (legacy() ? inheritedRuntime() : "static")}
+            items={choices()} disabled={p.busy} onChange={selectRuntime} />
+          <If when={!!legacy()}>
+            <Text testID="site-legacy-php" class="select-text text-sm text-muted-foreground">{legacyLabel()}</Text>
+          </If>
           <If when={!!p.versionError}>
             <Text class="select-text text-sm text-destructive">{p.versionError}</Text>
             <Action id="site-runtime-retry" label={t("retry")} onPress={p.lookup} disabled={p.busy} />

@@ -544,7 +544,10 @@ fn open_sites(slot: &Mutex<Option<Arc<Sites>>>, root: &Path) -> Result<Arc<Sites
 }
 
 #[cfg(unix)]
-fn php_site_socket(registry: &ModuleRegistry, bin: &Path) -> Result<PathBuf> {
+fn php_site_socket(
+    registry: &ModuleRegistry,
+    runtime: flyenv_hosts::SitePhp<'_>,
+) -> Result<PathBuf> {
     use crate::installed::{InstalledQuery, ListTarget, QueryMode};
     let module = registry.get("php")?;
     let operations = module.operations();
@@ -552,22 +555,59 @@ fn php_site_socket(registry: &ModuleRegistry, bin: &Path) -> Result<PathBuf> {
         .iter()
         .find(|op| op.name == "documentTarget")
         .ok_or_else(|| Error::new("selection", "PHP-FPM configuration is unavailable"))?;
+    let candidates = |mode| -> Result<crate::installed::InstalledList> {
+        let prefs = module
+            .preferences()
+            .ok_or_else(|| Error::new("selection", "PHP-FPM preferences are unavailable"))?;
+        InstalledQuery {
+            mode,
+            targets: vec![ListTarget {
+                module: "php".into(),
+                dirs: prefs.get_preferences()?.dirs,
+            }],
+        }
+        .run(registry)?
+        .pop()
+        .ok_or_else(|| Error::new("selection", "PHP-FPM list is unavailable"))
+    };
+    let bin = match runtime {
+        flyenv_hosts::SitePhp::Bin(bin) => bin.to_owned(),
+        flyenv_hosts::SitePhp::LegacyMinor(code) => {
+            let list = candidates(QueryMode::Cached)?;
+            if list.state != crate::installed::ListStatus::Ready {
+                return Err(Error::new(
+                    "selection",
+                    format!("Refresh the PHP-FPM list to resolve legacy PHP {code}."),
+                ));
+            }
+            let mut matches = list.items.iter().filter(|install| {
+                let mut parts = install.version.split('.');
+                parts
+                    .next()
+                    .zip(parts.next())
+                    .is_some_and(|(major, minor)| format!("{major}{minor}").parse() == Ok(code))
+            });
+            let first = matches.next().ok_or_else(|| Error::new("selection",
+                format!("No verified PHP-FPM installation matches legacy PHP {code}. Choose an installation.")))?;
+            if matches.next().is_some() {
+                return Err(Error::new(
+                    "selection",
+                    format!(
+                        "Multiple verified PHP-FPM installations match legacy PHP {code}. Choose an installation."
+                    ),
+                ));
+            }
+            first.bin.clone()
+        }
+    };
     let request = serde_json::json!({ "bin": bin }).to_string();
     let read = || target.invoke(&request);
     let output = match read() {
         Ok(value) => value,
-        Err(error) if error.code == "selection" => {
-            let prefs = module
-                .preferences()
-                .ok_or_else(|| Error::new("selection", "PHP-FPM preferences are unavailable"))?;
-            InstalledQuery {
-                mode: QueryMode::Load,
-                targets: vec![ListTarget {
-                    module: "php".into(),
-                    dirs: prefs.get_preferences()?.dirs,
-                }],
-            }
-            .run(registry)?;
+        Err(error)
+            if error.code == "selection" && matches!(runtime, flyenv_hosts::SitePhp::Bin(_)) =>
+        {
+            candidates(QueryMode::Load)?;
             read()?
         }
         Err(error) => return Err(error),
@@ -582,6 +622,6 @@ fn php_site_socket(registry: &ModuleRegistry, bin: &Path) -> Result<PathBuf> {
 }
 
 #[cfg(not(unix))]
-fn php_site_socket(_: &ModuleRegistry, _: &Path) -> Result<PathBuf> {
+fn php_site_socket(_: &ModuleRegistry, _: flyenv_hosts::SitePhp<'_>) -> Result<PathBuf> {
     Err(Error::new("platform", "PHP-FPM site sockets require Unix"))
 }

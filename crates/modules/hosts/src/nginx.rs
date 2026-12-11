@@ -85,7 +85,7 @@ fn site_config(site: &Site, socket: Option<&Path>) -> Result<String> {
 
 pub fn render_nginx(
     list: &SiteList,
-    socket_for: impl Fn(&Path) -> Result<PathBuf>,
+    socket_for: impl Fn(crate::SitePhp<'_>) -> Result<PathBuf>,
 ) -> VirtualHosts {
     let mut hosts = VirtualHosts {
         text: String::new(),
@@ -94,7 +94,7 @@ pub fn render_nginx(
     };
     for site in &list.items {
         let rendered = (|| {
-            let socket = site.draft.php_bin.as_deref().map(&socket_for).transpose()?;
+            let socket = site.draft.php_runtime().map(&socket_for).transpose()?;
             site_config(site, socket.as_deref())
         })();
         match rendered {

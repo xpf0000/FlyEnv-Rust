@@ -10,7 +10,7 @@ mod writer;
 pub use nginx::{VirtualHosts, render_nginx};
 #[cfg(unix)]
 pub use store::SiteLogOwner;
-pub use store::{Site, SiteDraft, SiteList, SiteProxy, Sites};
+pub use store::{Site, SiteDraft, SiteList, SitePhp, SiteProxy, Sites};
 
 #[cfg(test)]
 mod tests {
@@ -35,6 +35,7 @@ mod tests {
             cert: Default::default(),
             key: Default::default(),
             php_bin: None,
+            php_version: None,
         }
     }
 

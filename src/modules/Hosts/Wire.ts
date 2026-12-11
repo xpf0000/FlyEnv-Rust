@@ -30,6 +30,7 @@ export interface SiteDraft {
   cert: string
   key: string
   phpBin: string | null
+  phpVersion?: number
 }
 export interface Site {
   id: string
@@ -49,6 +50,7 @@ export interface Site {
   cert: string
   key: string
   phpBin: string | null
+  phpVersion?: number
 }
 export interface SiteList {
   revision: string

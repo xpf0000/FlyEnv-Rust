@@ -32,7 +32,7 @@ fn quoted(path: &Path) -> Result<String> {
 pub fn render_apache(
     list: &SiteList,
     logs: &Path,
-    socket_for: impl Fn(&Path) -> Result<PathBuf>,
+    socket_for: impl Fn(crate::SitePhp<'_>) -> Result<PathBuf>,
 ) -> Result<ApacheHosts> {
     let mut out = ApacheHosts::default();
     for site in &list.items {
@@ -76,7 +76,7 @@ pub fn render_apache(
                 .push((site.id.clone(), draft.cert.clone(), draft.key.clone()));
         }
         let aliases = draft.names().skip(1).collect::<Vec<_>>().join(" ");
-        let socket = match draft.php_bin.as_deref().map(&socket_for).transpose() {
+        let socket = match draft.php_runtime().map(&socket_for).transpose() {
             Ok(socket) => socket,
             Err(e) => {
                 out.warnings.push(format!("{}: {}", draft.name, e.message));
