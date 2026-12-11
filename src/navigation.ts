@@ -288,5 +288,4 @@ export const modules: ModuleEntry[] = [
     service: true,
   },
   { id: "git", en: "Git", zh: "Git", group: "other", icon: "github", service: false },
-  { id: "tools", en: "Tools", zh: "工具箱", group: "other", icon: "tool", service: false },
 ]

@@ -552,6 +552,7 @@ dependencies = [
  "flyenv-shared",
  "flyenv-startup-group",
  "flyenv-terminal",
+ "flyenv-tools",
  "nix 0.32.0",
  "serde",
  "serde_json",
@@ -823,6 +824,20 @@ dependencies = [
  "nix 0.28.0",
  "portable-pty",
  "serde",
+]
+
+[[package]]
+name = "flyenv-tools"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-shared",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
 ]
 
 [[package]]

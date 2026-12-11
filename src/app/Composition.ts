@@ -5,6 +5,7 @@ import { fail } from "../core/Notification"
 import { createApacheModule } from "../modules/Apache/Module"
 import { createNginxModule } from "../modules/Nginx/Module"
 import { createCronModule } from "../modules/Cron/Module"
+import { createToolsModule } from "../modules/Tools/Module"
 import { createStartupGroups } from "../modules/StartupGroup/Module"
 import { createMongoModule } from "../modules/MongoDB/Module"
 import { createMemcachedModule } from "../modules/Memcached/Module"
@@ -45,7 +46,7 @@ const siteVersions = async () => {
 }
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([startup.definition, createCronModule(), createHostsModule(siteVersions, {
+  buildNavigation([startup.definition, createCronModule(), createToolsModule(), createHostsModule(siteVersions, {
     running: engine => !!modules.get(engine)?.service?.running(),
     refresh: () => {
       modules.get("nginx")?.tick?.()

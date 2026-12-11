@@ -16,6 +16,8 @@ mod mysql_family;
 mod php;
 #[path = "wire/postgresql.rs"]
 mod postgresql;
+#[path = "wire/tools.rs"]
+mod tools;
 use flyenv_application::AppContext;
 use flyenv_module_api::{
     download::{Progress, ReleaseInfo, TransferState},
@@ -418,7 +420,7 @@ fn serialize_bridge_contracts() {
         std::fs::write(
             dest,
             serde_json::to_vec(
-                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"memcached":memcached::samples(&app, root.path()),"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path())}}),
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"memcached":memcached::samples(&app, root.path()),"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}}),
             )
             .unwrap(),
         )

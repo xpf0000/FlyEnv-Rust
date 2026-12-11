@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 flyenv-cron = { path = "../modules/cron" }
+flyenv-tools = { path = "../modules/tools" }
 flyenv-startup-group = { path = "../modules/startup-group" }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 flyenv-core = { path = "../core" }

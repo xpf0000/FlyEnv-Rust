@@ -1,0 +1,20 @@
+{
+  "module": "tools",
+  "NoArgs": {},
+  "Favorites": {"revision":"string","items":"string[]"},
+  "Favorite": {"id":"string","revision":"string","liked":"boolean"},
+  "Direction": ["encode","decode"],
+  "Base64Input": {"direction":"Direction","text":"string","urlSafe":"boolean"},
+  "Conversion": {"text":"string"},
+  "UriInput": {"direction":"Direction","text":"string"},
+  "UrlInput": {"url":"string"},
+  "Parameter": {"name":"string","value":"string"},
+  "UrlParts": {"protocol":"string","username":"string","password":"string","hostname":"string","port":"string","pathname":"string","search":"string","params":"Parameter[]"},
+  "operations": {
+    "favorites": {"args":"NoArgs","result":"Favorites"},
+    "setFavorite": {"args":"Favorite","result":"Favorites"},
+    "convertBase64": {"args":"Base64Input","result":"Conversion"},
+    "parseUrl": {"args":"UrlInput","result":"UrlParts"},
+    "convertUriComponent": {"args":"UriInput","result":"Conversion"}
+  }
+}
