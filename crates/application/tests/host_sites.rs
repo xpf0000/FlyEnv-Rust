@@ -31,7 +31,7 @@ impl Origin<'_> {
     fn command(&self, path: &str) -> Command {
         let mut command = Command::new("/usr/bin/curl");
         command
-            .args(["--noproxy", "*", "--max-time", "5", "--resolve"])
+            .args(["-q", "--noproxy", "*", "--max-time", "5", "--resolve"])
             .arg(format!("{}:{}:127.0.0.1", self.name, self.port));
         if let Some(cert) = self.cert {
             command.arg("--cacert").arg(cert);
@@ -1093,8 +1093,10 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
     fs::write(project.join("index.html"), b"certificate fixture").unwrap();
     let first_port = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let http = first_port.local_addr().unwrap().port();
-    let https = port();
-    drop(first_port);
+    let second_port = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let https = second_port.local_addr().unwrap().port();
+    let base_port = port();
+    drop((first_port, second_port));
     let nginx = PathBuf::from(env::var_os("FLYENV_TEST_NGINX").unwrap())
         .canonicalize()
         .unwrap();
@@ -1143,6 +1145,15 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
     );
     assert_eq!(stored["items"][0]["cert"], site["cert"]);
     assert_eq!(fs::read(&leaf).unwrap(), first_bytes);
+    let config = call(&app, "nginx.configRead", json!({}));
+    call(
+        &app,
+        "nginx.configSave",
+        json!({
+            "revision":config["revision"],
+            "text":config["text"].as_str().unwrap().replace("18088", &base_port.to_string())
+        }),
+    );
     assert_eq!(
         call(&app, "nginx.startVersion", json!({"bin":nginx}))["state"],
         "running"
