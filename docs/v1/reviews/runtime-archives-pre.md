@@ -32,4 +32,4 @@ done
 | `RELEASE.2026-04-17T00-00-00Z` | Go 1.26.2，`f48dbe777d0e066d2e74d5e671a8ca21c2ec1664` | `6d1cb7fe844fcc0a99b14a10fa7ab05c72deac792944185ac57d99600d256eb5` [发布资产](https://github.com/pgsty/silo/releases/expanded_assets/RELEASE.2026-04-17T00-00-00Z) |
 | `RELEASE.2026-06-18T00-00-00Z` | Go 1.26.4，`3e61b1d3a55c67340214ed6dc4612a7e2abc877d` | `58c0464c4c2b91a2840f6abe1a7a5154dac658825b4d6fa0811d8c816e830a92` [发布资产](https://github.com/pgsty/silo/releases/expanded_assets/RELEASE.2026-06-18T00-00-00Z) |
 
-发布页和本地构建信息已核实。原版目录直连实测返回同一发行资产。归档完整下载、摘要校验和内部程序字节比对继续验收。
+发布页和本地构建信息已核实。原版目录直连实测返回同一发行资产。对这两个 GitHub 归档的传输遇到超时，空的临时下载文件已清理。归档完整下载、摘要校验和内部程序字节比对继续验收。

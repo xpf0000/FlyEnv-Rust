@@ -21,3 +21,5 @@
 用实际形态的 MinIO 发布号补充 AppKit 回归。旧界面文本高度为 60 点，公共表更新后在 1080 点和 540 点窗宽下均低于 24 点。选择行的辅助功能标签保留完整发布号。`nsh test --target macos tests/ui/ServiceTable.test.tsx` 三项均通过，`nsh check` 和架构检查通过。实际 MinIO 正常页面、双版本服务与重启读回另有同轮证据。[MinIO 复验](minio-service.md)
 
 用较长的隔离根复跑正常 Nginx 服务表时，详情里的安装、配置和日志路径使 860×640 点窗口的关闭按钮越界。将详情内容放入有高度上限的滚动区，关闭按钮留在窗口内。相同根目录长度、二份真实 nginx 1.27.5 和同一窄窗口的复测通过。两次打开正常应用均可关闭详情，选择及独立备注跨重开保留，移除扫描目录后测试文件仍在。AppKit 的三个服务表夹具再次通过。
+
+公共表更新后再次执行 `python3 tests/ui/verify-redis-major.py --redis7 REDIS_7_2_1 --redis8 REDIS_8_6_0 --screenshots-dir OUTPUT`，退出 0。正常窗口分别操作 MacPorts Redis 7.2.1 提取出的测试程序和 Homebrew Redis 8.6.0。两版分别留存独立 RDB，与开窗时恢复的精确选择及业务值一起验收。私有监听 61524 和 61543 以及本次 PID 10417 和 10502 均已回收。[Redis 完整用户流程](redis-product.md)
