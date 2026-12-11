@@ -540,6 +540,12 @@ pub(crate) fn register(
             )?))
         })?;
     }
+    {
+        let cache = cache.clone();
+        registry.register(flyenv_sdkman::MANIFEST, move || {
+            Ok(Arc::new(flyenv_sdkman::SdkmanModule::new(cache.clone())))
+        })?;
+    }
     let mongo_root = root.to_owned();
     let mongo_cache = Arc::clone(&cache);
     let mongo_env = Arc::clone(&environment);

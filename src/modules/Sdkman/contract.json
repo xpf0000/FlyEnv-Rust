@@ -1,0 +1,10 @@
+{
+  "module": "sdkman",
+  "Candidate": ["java", "maven"],
+  "CatalogRequest": {"candidate":"Candidate"},
+  "CatalogRow": {"identifier":"string","version":"string","vendor":"string?","installed":"boolean","local":"boolean","current":"boolean"},
+  "Catalog": {"available":"boolean","entries":"CatalogRow[]"},
+  "operations": {
+    "catalog": {"args":"CatalogRequest","result":"Catalog"}
+  }
+}

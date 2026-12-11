@@ -1,4 +1,4 @@
-import { effect, platform, signal, untracked, View } from "nsh"
+import { effect, platform, signal, untracked, View, type JSX } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { installationTable } from "../../components/ServiceManager/Installations"
@@ -16,7 +16,7 @@ const Maven = {
   capabilities: ["installations", "packageCatalog"],
 } as const
 
-export function createMavenTab(sessions: TerminalSessions, current: () => boolean) {
+export function createMavenTab(sessions: TerminalSessions, current: () => boolean, sdkman?: () => JSX.Element) {
   const client = new ModuleClient<Installation>(Maven.typeFlag)
   const { list, provider } = installationTable(Maven.typeFlag, Maven.label, client, current)
   const source = signal("local")
@@ -37,16 +37,20 @@ export function createMavenTab(sessions: TerminalSessions, current: () => boolea
     return <View class="flex-1 min-h-0 gap-3">
       <If when={catalogs.options.length > 0}>
         <Segments id="maven-source" value={source()} onChange={source.set}
-          items={[{ value: "local", title: t("installed") }, { value: "library", title: t("versions") }]} />
+          items={[
+            { value: "local", title: t("installed") },
+            { value: "library", title: t("versions") },
+            ...(sdkman ? [{ value: "maven-sdkman", title: "SDKMAN" }] : []),
+          ]} />
       </If>
-      <If when={source() === "local"} else={<VersionManager provider={{
+      <If when={source() === "local"}><ServiceManager provider={provider} /></If>
+      <If when={source() === "library"}><VersionManager provider={{
         title: Maven.label,
         catalogs,
         operations,
         homepage: { label: "maven.apache.org", url: "https://maven.apache.org/" },
-      }} />}>
-        <ServiceManager provider={provider} />
-      </If>
+      }} /></If>
+      <If when={source() === "maven-sdkman" && !!sdkman}>{sdkman?.()}</If>
     </View>
   }
   return {

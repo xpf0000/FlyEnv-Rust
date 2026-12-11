@@ -1,0 +1,104 @@
+//! SDKMAN's existing Java and Maven releases, read from an isolated catalog snapshot.
+mod catalog;
+#[cfg(unix)]
+mod snapshot;
+
+use flyenv_module_api::module::{ModuleManifest, ModuleOperation, SoftwareModule};
+use flyenv_platform::version_cache::VersionCache;
+use flyenv_shared::{Error, Result};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+pub const MANIFEST: ModuleManifest = ModuleManifest {
+    type_flag: "sdkman",
+    capabilities: &[],
+};
+
+pub struct SdkmanModule {
+    #[cfg(unix)]
+    cache: Arc<VersionCache>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Candidate {
+    Java,
+    Maven,
+}
+
+impl Candidate {
+    #[cfg(unix)]
+    fn name(self) -> &'static str {
+        match self {
+            Self::Java => "java",
+            Self::Maven => "maven",
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Request {
+    candidate: Candidate,
+}
+
+#[derive(Serialize)]
+struct Catalog {
+    available: bool,
+    entries: Vec<catalog::Row>,
+}
+
+impl SdkmanModule {
+    pub fn new(cache: Arc<VersionCache>) -> Self {
+        #[cfg(not(unix))]
+        let _ = cache;
+        Self {
+            #[cfg(unix)]
+            cache,
+        }
+    }
+
+    fn list(&self, request: Request) -> Result<Catalog> {
+        #[cfg(unix)]
+        {
+            let Some(root) = snapshot::installed_root()? else {
+                return Ok(Catalog {
+                    available: false,
+                    entries: vec![],
+                });
+            };
+            let output = snapshot::read_catalog(&root, request.candidate, &self.cache)?;
+            let entries = catalog::parse(request.candidate, &output);
+            if entries.is_empty() {
+                return Err(Error::new(
+                    "sdkmanCatalog",
+                    "SDKMAN did not return a version list",
+                ));
+            }
+            Ok(Catalog {
+                available: true,
+                entries,
+            })
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = request.candidate;
+            Err(Error::new(
+                "platform",
+                "SDKMAN is unavailable on this platform",
+            ))
+        }
+    }
+}
+
+impl SoftwareModule for SdkmanModule {
+    fn manifest(&self) -> ModuleManifest {
+        MANIFEST
+    }
+
+    fn operations(&self) -> Vec<ModuleOperation<'_>> {
+        vec![ModuleOperation::new("catalog", |request: Request| {
+            self.list(request)
+        })]
+    }
+}

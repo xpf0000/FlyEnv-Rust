@@ -33,6 +33,7 @@ flyenv-python = { path = "../modules/python" }
 flyenv-golang = { path = "../modules/golang" }
 flyenv-java = { path = "../modules/java" }
 flyenv-maven = { path = "../modules/maven" }
+flyenv-sdkman = { path = "../modules/sdkman" }
 flyenv-node = { path = "../modules/node" }
 flyenv-redis = { path = "../modules/redis" }
 flyenv-nginx = { path = "../modules/nginx" }

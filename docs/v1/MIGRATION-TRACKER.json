@@ -2083,6 +2083,34 @@
       }
     },
     {
+      "id": "sdkman.java-maven-catalog",
+      "owner": "SDKMAN catalog provider and Java/Maven consumers",
+      "source": [
+        "src/fork/module/Sdkman/index.ts",
+        "src/fork/module/Sdkman/parser.ts",
+        "src/render/components/VersionManager/sdkman/index.vue"
+      ],
+      "implementation": [
+        "crates/modules/sdkman/src/lib.rs",
+        "crates/modules/sdkman/src/snapshot.rs",
+        "src/modules/Sdkman/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/sdkman.md",
+      "depends": ["SDKMAN installation", "Bash", "real candidate identities"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "N/A", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/sdkman-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/sdkman-catalog.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-sdkman-catalog.py --sdkman SDKMAN --java-home JDK21 --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/sdkman-catalog.md"
+        }
+      }
+    },
+    {
       "id": "java.maven-installed-and-catalogs",
       "owner": "Maven installation provider consumed by the Java workspace",
       "source": [

@@ -639,6 +639,7 @@ dependencies = [
  "flyenv-python",
  "flyenv-rabbitmq",
  "flyenv-redis",
+ "flyenv-sdkman",
  "flyenv-shared",
  "flyenv-startup-group",
  "flyenv-terminal",
@@ -1006,6 +1007,17 @@ dependencies = [
  "sha2 0.11.3",
  "tempfile",
  "tracing",
+]
+
+[[package]]
+name = "flyenv-sdkman"
+version = "0.1.0"
+dependencies = [
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]
