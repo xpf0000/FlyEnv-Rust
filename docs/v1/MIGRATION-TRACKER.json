@@ -2083,6 +2083,25 @@
       }
     },
     {
+      "id": "etcd.server-lifecycle",
+      "owner": "etcd owned server, version-bound data and both listeners",
+      "source": [
+        "src/fork/module/ETCD/index.ts",
+        "src/render/components/Etcd/Index.vue",
+        "src/render/components/Etcd/Config.vue",
+        "src/render/components/Etcd/Logs.vue",
+        "src/render/components/Etcd/aside.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/etcd.md",
+      "depends": ["verified etcd release", "client and peer owner", "protected prior data and configuration"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/etcd-pre.md"},
+      "evidence": []
+    },
+    {
       "id": "consul.server-lifecycle",
       "owner": "Consul private document, owned agent and listener identities",
       "source": [
