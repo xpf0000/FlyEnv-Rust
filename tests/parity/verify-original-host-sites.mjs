@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 
-const [repoArgument, nginx, openssl] = process.argv.slice(2)
+const [repoArgument, nginx, openssl, ...caddyBins] = process.argv.slice(2)
 assert(repoArgument && nginx && openssl, 'Expected the pinned original checkout, nginx and openssl')
 assert.equal(process.platform, 'darwin')
 const repo = resolve(repoArgument)
@@ -50,10 +50,10 @@ async function portSet(count) {
   }
 }
 
-async function body(name, port, ca) {
+async function body(name, port, ca, path = '/') {
   return new Promise((done, fail) => {
     const request = (ca ? httpsGet : httpGet)(
-      { ...urlFor(name, !!ca), port, ca, timeout: 900 },
+      { ...urlFor(name, !!ca), path, port, ca, timeout: 900 },
       (response) => {
         let text = ''
         response.setEncoding('utf8')
@@ -69,11 +69,11 @@ async function body(name, port, ca) {
   })
 }
 
-async function expectContent(name, port, value, ca) {
+async function expectContent(name, port, value, ca, path) {
   let last
   for (let i = 0; i < 65; i++) {
     try {
-      last = await body(name, port, ca)
+      last = await body(name, port, ca, path)
       if (last[0] === 200 && last[1] === value) return
     } catch (err) {
       last = String(err)
@@ -177,6 +177,10 @@ try {
   await assert.rejects(access(apacheFile(a)), {code:'ENOENT'})
   await access(apacheFile(b))
   console.log('Original Apache generated both named ports, PHP socket and static site, preserved a custom directive, and removed only the renamed ID')
+  if (caddyBins.length) {
+    const { verifyCaddySites } = await import('./original-caddy-sites.mjs')
+    await verifyCaddySites({ root, load, portSet, expectContent, ca, a, b, caddyBins })
+  }
   const generated = (site) => join(root, 'vhost/nginx', site.id + '.conf')
   const rewrite = (site) => join(root, 'vhost/rewrite', site.id + '.conf')
   const config = join(root, 'nginx.conf')
