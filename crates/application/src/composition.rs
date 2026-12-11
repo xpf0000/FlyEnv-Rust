@@ -43,6 +43,19 @@ pub(crate) fn register(
             )?))
         },
     )?;
+    #[cfg(unix)]
+    {
+        let php_root = root.to_owned();
+        let php_cache = Arc::clone(&cache);
+        let php_env = Arc::clone(&environment);
+        registry.register(flyenv_php::MANIFEST, move || {
+            Ok(Arc::new(flyenv_php::PhpModule::new(
+                &php_root,
+                Arc::clone(&php_cache),
+                Arc::clone(&php_env),
+            )?))
+        })?;
+    }
     let python_root = root.to_owned();
     let python_cache = cache.clone();
     let python_env = environment.clone();

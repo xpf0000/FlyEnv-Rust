@@ -1,0 +1,135 @@
+use super::*;
+use flyenv_module_api::service::{Installation, InstallationScan};
+use flyenv_platform::{
+    discovery::{Candidate, discover, version_components},
+    scan::{self, ScanPermit},
+    version_cache::Fingerprint,
+};
+use flyenv_shared::Error;
+use flyenv_shared::directory_batch::DirectoryBatch;
+use std::{process::Command, time::Duration};
+
+#[derive(Clone)]
+pub(super) struct Install {
+    pub version: String,
+    pub prefix: PathBuf,
+    pub fingerprint: Fingerprint,
+}
+fn version(bin: &Path, permit: &ScanPermit<'_>) -> Result<String> {
+    let out =
+        permit.command_output(Command::new(bin).args(["-n", "-v"]), Duration::from_secs(5))?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let banner = text
+        .lines()
+        .find(|s| s.starts_with("PHP ") && s.contains("(fpm-fcgi)"));
+    banner
+        .and_then(|s| s.split_whitespace().nth(1))
+        .filter(|v| out.status.success() && version_components(v).is_some_and(|n| n.len() >= 2))
+        .map(str::to_owned)
+        .ok_or_else(|| Error::new("version", "The executable did not report a PHP-FPM version"))
+}
+pub(super) fn cli(install: &Install, bin: &Path) -> PathBuf {
+    let suffix = bin
+        .file_name()
+        .and_then(|s| s.to_str())
+        .and_then(|s| s.strip_prefix("php-fpm"))
+        .unwrap_or("");
+    install.prefix.join("bin").join(format!("php{suffix}"))
+}
+impl InstallationProvider for PhpModule {
+    fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
+        scan::with_deadline(scan::deadline(), || {
+            self.environment.generation();
+            self.scan_in_batch(dirs, &Default::default())
+        })
+    }
+    fn scan_in_batch(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<Vec<Installation>> {
+        self.scan_report_in_batch(dirs, batch)?.verified()
+    }
+    fn scan_report_in_batch(
+        &self,
+        dirs: &[PathBuf],
+        batch: &DirectoryBatch,
+    ) -> Result<InstallationScan> {
+        let permit = self.scans.start()?;
+        let mut candidates = discover(
+            "php-fpm",
+            "php",
+            None,
+            dirs,
+            &permit,
+            &self.environment,
+            batch,
+        )?;
+        let ports = Path::new("/opt/local/sbin");
+        if cfg!(target_os = "macos") && ports.is_dir() {
+            for file in batch.listing(ports, || permit.check())?.files() {
+                let suffix = file
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .and_then(|n| n.strip_prefix("php-fpm"))
+                    .unwrap_or("");
+                if suffix.is_empty() || !suffix.bytes().all(|c| c.is_ascii_digit()) {
+                    continue;
+                }
+                let Ok(bin) = file.canonicalize() else {
+                    continue;
+                };
+                if !bin.starts_with("/opt/local") || candidates.iter().any(|r| r.bin == bin) {
+                    continue;
+                }
+                candidates.push(Candidate {
+                    bin,
+                    install_dir: "/opt/local".into(),
+                    source: "MacPorts",
+                    in_path: false,
+                    aliases: vec![],
+                });
+            }
+        }
+        let mut known = BTreeMap::new();
+        let mut report = InstallationScan::default();
+        for c in candidates {
+            let result = self.cache.version(
+                &c.bin,
+                "php-fpm/-n/-v/1",
+                || permit.check(),
+                |s| version_components(s).is_some(),
+                |bin| version(bin, &permit),
+            );
+            let mut paths = BTreeMap::new();
+            let result = result.and_then(|v| {
+                let install = Install {
+                    version: v.clone(),
+                    prefix: c.install_dir.clone(),
+                    fingerprint: Fingerprint::read(&c.bin)?,
+                };
+                let php = cli(&install, &c.bin);
+                if php.is_file() {
+                    paths.insert("phpBin".into(), php);
+                }
+                known.insert(c.bin.clone(), install);
+                Ok(v)
+            });
+            report.record(
+                Installation {
+                    bin: c.bin,
+                    install_dir: c.install_dir,
+                    source: c.source.into(),
+                    version: String::new(),
+                    in_path: c.in_path,
+                    aliases: c.aliases,
+                    paths,
+                },
+                result,
+            );
+        }
+        report
+            .items
+            .sort_by_key(|r| std::cmp::Reverse(version_components(&r.version)));
+        let mut verified = lock(&self.verified)?;
+        permit.check()?;
+        *verified = known;
+        Ok(report)
+    }
+}

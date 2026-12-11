@@ -10,6 +10,7 @@ tracing = { version = "0.1", default-features = false, features = ["std"] }
 flyenv-core = { path = "../core" }
 flyenv-module-api = { path = "../module-api" }
 flyenv-mongodb = { path = "../modules/mongodb" }
+flyenv-php = { path = "../modules/php" }
 flyenv-python = { path = "../modules/python" }
 flyenv-node = { path = "../modules/node" }
 flyenv-redis = { path = "../modules/redis" }
