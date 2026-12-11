@@ -26,7 +26,7 @@ export function createCaddyModule(sessions: TerminalSessions) {
     capabilities: ["installations", "packageCatalog", "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient("caddy")
-    const { list, provider } = serviceInstallationTable("caddy", "Caddy", client, current, {switchVersion: client.startVersion})
+    const { list, provider } = serviceInstallationTable("caddy", "Caddy", client, current, {switchVersion: bin => client.control("start", bin)})
     const catalogs = new PackageSources(platform.os, false, client)
     const navigation = versionTabs(catalogs.options.length > 0)
     const operations = new CatalogOperations(sessions, catalogs, {

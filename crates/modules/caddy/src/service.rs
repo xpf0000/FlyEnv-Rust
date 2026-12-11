@@ -34,9 +34,12 @@ impl CaddyModule {
         }
     }
 
-    fn start(&self, plan: Plan, action: ServiceAction) -> Result<ServiceStatus> {
+    fn start(&self, plan: Plan, intent: &mut ServiceAction) -> Result<ServiceStatus> {
         self.verified_bin(&plan.bin)?;
         let receipt = plan.directory.path().join("launched.pid");
+        if receipt.try_exists()? {
+            fs::remove_file(&receipt)?;
+        }
         let addresses = plan.addresses.clone();
         let probe = plan.probe.clone();
         let log_path = self.log_path("error")?;
@@ -49,7 +52,7 @@ impl CaddyModule {
         files::checked_private_file(&log_path, &self.owner.path)?;
         {
             let mut owner = lock(&self.service)?;
-            owner.require_intent(action)?;
+            owner.require_intent(*intent)?;
             check_active()?;
             let child = OwnedProcess::start_group(
                 plan.command(self, "run"),
@@ -58,6 +61,9 @@ impl CaddyModule {
                 &receipt,
             )?;
             owner.starting(&plan.bin);
+            if let ServiceAction::RestartSaved { generation } = intent {
+                *generation = owner.observe("Caddy")?.generation;
+            }
             owner.attach(child);
             *lock(&self.runtime)? = Some(plan);
         }
@@ -65,6 +71,7 @@ impl CaddyModule {
         let deadline = Instant::now() + Duration::from_secs(6);
         loop {
             check_active()?;
+            lock(&self.service)?.require_intent(*intent)?;
             let state = self.status()?;
             if state.state != Phase::Starting {
                 return Err(Error::new(
@@ -81,6 +88,7 @@ impl CaddyModule {
                 && addresses.iter().all(|address| responds(*address, &probe))
             {
                 let mut owner = lock(&self.service)?;
+                owner.require_intent(*intent)?;
                 if owner.observe("Caddy")?.state == Phase::Starting {
                     owner.ready(pid);
                     return Ok(owner.observe("Caddy")?);
@@ -129,7 +137,14 @@ impl ServiceProvider for CaddyModule {
         let old = self.status()?;
         let active = lock(&self.service)?.has_child();
         let _files = lock(&self.files)?;
-        if action != ServiceAction::StartVersion && self.selected()? != bin {
+        let switching = active && old.bin.as_deref() != Some(bin);
+        if switching && action != ServiceAction::Start {
+            return Err(Error::new(
+                "inUse",
+                "A different Caddy installation is running",
+            ));
+        }
+        if !switching && action != ServiceAction::StartVersion && self.selected()? != bin {
             return Err(Error::new(
                 "superseded",
                 "Caddy installation selection changed",
@@ -156,21 +171,75 @@ impl ServiceProvider for CaddyModule {
                     .map_err(|err| Error::new("listen", format!("Cannot bind {address}: {err}")))
             })
             .collect::<Result<Vec<_>>>()?;
-        if active {
-            self.stop(action)?;
+        let previous = if active {
+            lock(&self.runtime)?.take()
+        } else {
+            None
+        };
+        if active && let Err(error) = self.stop(action) {
+            if lock(&self.service)?.has_child() {
+                *lock(&self.runtime)? = previous;
+            }
+            return Err(error);
         }
         drop(reservations);
-        match self.start(plan, action) {
-            Ok(state) => Ok(state),
-            Err(error) => {
-                if lock(&self.service)?.has_child() {
-                    self.stop(ServiceAction::Stop)?;
+        let mut intent = action;
+        let destinations = plan
+            .addresses
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let error = match self.start(plan, &mut intent) {
+            Ok(state) => return Ok(state),
+            Err(error) => Error::new(
+                error.code,
+                format!(
+                    "Caddy {} on {destinations}: {}",
+                    bin.display(),
+                    error.message
+                ),
+            ),
+        };
+        if lock(&self.service)?.has_child() {
+            self.stop(ServiceAction::Stop)?;
+        }
+        if matches!(error.code, "superseded" | "closing") {
+            return Err(error);
+        }
+        if let Some(previous) = previous {
+            let previous_bin = previous.bin.clone();
+            match self.start(previous, &mut intent) {
+                Ok(state) => {
+                    return Err(Error::new(
+                        error.code,
+                        format!(
+                            "{}. Restored {} (PID {}).",
+                            error.message,
+                            previous_bin.display(),
+                            state.pid.unwrap_or_default()
+                        ),
+                    ));
                 }
-                if error.code != "superseded" {
-                    lock(&self.service)?.failed(error.message.clone());
+                Err(restore) => {
+                    if lock(&self.service)?.has_child() {
+                        self.stop(ServiceAction::Stop)?;
+                    }
+                    if matches!(restore.code, "superseded" | "closing") {
+                        return Err(restore);
+                    }
+                    let message = format!(
+                        "{}. Restoring {} also failed: {}",
+                        error.message,
+                        previous_bin.display(),
+                        restore.message
+                    );
+                    lock(&self.service)?.failed(message.clone());
+                    return Err(Error::new("recovery", message));
                 }
-                Err(error)
             }
         }
+        lock(&self.service)?.failed(error.message.clone());
+        Err(error)
     }
 }
