@@ -110,3 +110,7 @@ python3 scripts/measure-architecture.py \
 ### 验证 Caddy 运行中清空和归档
 
 准备两套已安装的 Caddy，并将两个规范二进制路径以冒号分隔写入 FLYENV_TEST_CADDY_BINS。运行 `cargo test --locked -p flyenv-application --test caddy_service -- --ignored --nocapture --test-threads=1`；测试使用临时应用目录、回环监听、选择的项目根和实际 gzip 归档。原版 1gb/5/720h 的换算、运行期清空与输出失败的实测见[日志验收](v1/evidence/macos/caddy-journal.md)。
+
+### 验证 FrankenPHP 内置 PHP 与 Caddy 共存
+
+准备两个可执行的 FrankenPHP 版本和一个 Caddy。设置 FLYENV_TEST_FRANKENPHP_BINS（两个完整路径用冒号分隔）及 FLYENV_TEST_CADDY_BIN。运行 `cargo test --locked -p flyenv-application --test frankenphp_service -- --ignored --nocapture`。正常窗口流程为 `python3 tests/ui/verify-frankenphp.py --frankenphp /path/to/first/frankenphp /path/to/second/frankenphp`，可附加 `--screenshots-dir`。测试创建私有项目、应用目录和两个回环监听。实际版本和原版适配范围见[服务验收](v1/evidence/macos/frankenphp-service.md)。
