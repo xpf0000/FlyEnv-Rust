@@ -201,6 +201,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                   item().source === "PoC" && packageVersionCounts().get(item().version) === 1
                     ? "poc-" + item().version
                     : encodeURIComponent(item().bin)
+                const versionIdentity = () => item().version + " · " + item().bin
                 const pick = () => p.provider.selectVersion(item().bin)
                 const act = (action: "start" | "stop" | "restart") => {
                   void p.provider.service?.run(action, item().bin)
@@ -212,9 +213,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         testID={"select-" + testSuffix()}
                         onPress={pick}
                         accessibilityState={{ selected: p.provider.selected() === item().bin }}
-                        accessibilityLabel={
-                          t("serviceTable.select") + " " + item().version + " · " + item().bin
-                        }
+                        accessibilityLabel={t("serviceTable.select") + " " + versionIdentity()}
                         tooltip={
                           <Tip
                             text={
@@ -222,13 +221,19 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                                 ? t("serviceTable.selected")
                                 : t("serviceTable.select")) +
                               " · " +
-                              item().bin
+                              versionIdentity()
                             }
                           />
                         }
                         class="h-10 justify-center rounded focus-visible:outline"
                       >
-                        <Text class={versionClass()}>{item().version}</Text>
+                        <Text
+                          testID={"service-version-" + testSuffix()}
+                          class={versionClass()}
+                          style={{ numberOfLines: 1, textOverflow: "ellipsis-start" }}
+                        >
+                          {item().version}
+                        </Text>
                       </Button>
                     </TableCell>
                     <TableCell class="flex-1 min-w-0 px-3">

@@ -6,6 +6,11 @@ test("registered columns, empty result and installation folder errors", async ()
   for (const caption of ["Env", "Alias", "Service", "Remark"])
     expect(app.texts()).not.toContain(caption)
   await app.press("id:service-refresh")
+  const version = "id:service-version-%2Ffixture%2Fbin%2Ftool"
+  const row = "id:select-%2Ffixture%2Fbin%2Ftool"
+  await app.waitFor(version)
+  expect(app.layout(version)?.height).toBeLessThan(24)
+  expect(app.accessibility(row)?.label).toContain("RELEASE.2026-04-17T00-00-00Z")
   const target = "id:open-installation-%2Ffixture%2Fbin%2Ftool"
   await app.press(target)
   await app.waitUntil(() =>
@@ -14,6 +19,7 @@ test("registered columns, empty result and installation folder errors", async ()
   await app.press(target)
   await app.waitFor('text:state [[],"/fixture/bin/tool"]')
   await app.setViewport(540, 550)
+  expect(app.layout(version)?.height).toBeLessThan(24)
   await app.press("id:details-%2Ffixture%2Fbin%2Ftool")
   await app.waitUntil(() => app.texts().includes("/fixture/bin/tool"))
 })

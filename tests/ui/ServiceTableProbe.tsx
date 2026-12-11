@@ -22,7 +22,7 @@ function Probe() {
     fetching: () => false,
     scan: async () =>
       rows.set([
-        { bin: "/fixture/bin/tool", installDir: "/fixture", source: "Fixture", version: "1.0" },
+        { bin: "/fixture/bin/tool", installDir: "/fixture", source: "Fixture", version: "RELEASE.2026-04-17T00-00-00Z" },
       ]),
     openInstallation: async (bin) => {
       if (!attempts++) throw Error("Folder temporarily unavailable")

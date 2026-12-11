@@ -47,10 +47,14 @@ cargo test --locked -p flyenv-core -p flyenv-minio --lib
 
 在隔离 Electron 窗口渲染固定原版的 `Minio/Index.vue`、共用服务表和原版样式。使用两个实际二进制读取的发行身份，夹具选择 4 月版为运行项，配置同一 Console 端口。原版四个标签、版本选中标记、带编辑按钮的数据目录和运行时 Web 控件均通过断言。Web 控件读取夹具文件后发出 `http://127.0.0.1:62826/`，停机态保留目录并移除该控件。执行路径使用合成目录，覆盖服务内容区，旁栏由正常原生窗口另验。[原版窗口](original/minio/original-minio-service.png) · [原生正常窗口](minio-native-service.png)
 
-两张图对应 1200×800 点。原版数据目录在表头行内，原生长路径使用独立行以保留按钮与悬浮提示。原版版本列单行截断，原生长发行号换行。原版还有版本库标签，该能力仍在清单。复制凭据是原生服务就绪后的操作。配置、日志同状态和独立视觉复核继续验收。
+两张图对应 1200×800 点。原版数据目录在表头行内，原生长路径使用独立行以保留按钮与悬浮提示。原版版本列在末尾省略，修正后的原生版本列从开头省略，保留此次两个发行号的区分字符。悬浮提示和辅助功能标签保留完整发行号与路径。原版还有版本库标签，该能力仍在清单。复制凭据是原生服务就绪后的操作。配置、日志同状态和独立视觉复核继续验收。
+
+修正前，AppKit 夹具中 `RELEASE.2026-04-17T00-00-00Z` 的文字高度为 60 点。公共版本列修正后，宽窗和窄窗都低于 24 点，完整发行号仍可通过辅助功能读取。正常 MinIO 窗口用原有两版再跑，分别完成选版、存储目录、原文编辑、启动日志、签名对象写入与重启读回。这轮 API 59850、Console 59851，PID 8242 与 8305 属于 4 月版，PID 8436 与 8472 属于 6 月版。结束后两个端口已回收。服务图已替换为该轮实际窗口。配置与日志图沿用此前同版本实测。
 
 ```sh
 python3 tests/parity/verify-original-renderer.py --views minio --minio-binaries MINIO_APRIL MINIO_JUNE --screenshots-dir OUTPUT
+nsh test --target macos tests/ui/ServiceTable.test.tsx
+python3 tests/ui/verify-minio.py --server MINIO_APRIL MINIO_JUNE --screenshots-dir OUTPUT
 ```
 
 本段覆盖原文配置及私有目录的单机已安装服务。29 个常用字段的分组编辑器、静态下载/卸载和 Homebrew、已有外部存储的授权、任意第三方环境变量、证书、复制/集群、生产库跨版本、Windows 与 Linux 原生运行均需独立验证。
