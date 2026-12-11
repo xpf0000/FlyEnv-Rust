@@ -128,5 +128,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-appkit-") as temp, ExitSta
         row = quote(str(bins[-1]), safe="")
         steps(enter + f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n' + power(1, True))
         assert get(ports[1]) == (200, f"Configured Caddy {versions[1]}")
-        steps(power(1, False))
+        previous = pid(ports[1])
+        steps(power(0, True))
+        assert pid(ports[1]) != previous
+        assert get(ports[1]) == (200, f"Configured Caddy {versions[1]}")
+        steps(power(0, False))
     print("Caddy configuration and selected exact version persisted across native windows.", flush=True)
