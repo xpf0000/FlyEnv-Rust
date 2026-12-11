@@ -12,3 +12,5 @@
 | `python3 scripts/check-architecture.py --runtime`、`python3 scripts/check-architecture.py --self-test`、`python3 scripts/check-wire.py --self-test` | 均退出 0。本段复用标准接口，基线共验证 31 个 DTO/枚举、43 项模块专属方法。 |
 
 独立前核发现 Apache 语法检查在端口已被占用时也返回 Syntax OK。启动新监听前现在会预占候选回环端口，已有实例继续使用自己原来的端口，新的端口保留到实际交给 httpd 之前。最终绑定由 httpd 完成。就绪还需自有启动回执及 Apache PID 一致，且本次随机的私有文档能够返回准确正文；该请求会出现在访问日志。退出夹具首次没有确认系统对话框，最终确认后直接验证 PID 与监听都消失。历史受管配置、外部 vhost/PHP、正式低端口、Windows 与其它安装布局请见[模块范围](../../modules/apache.md)和[前审](../../reviews/apache-service-pre.md)。
+
+独立前核用两个真实 httpd 复现 Syntax OK 与实际端口被占用的差异，并复跑了修订后的生产 Rust 路由。[独立核验](../../reviews/apache-service-independent-pre.md)

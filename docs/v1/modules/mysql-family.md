@@ -1,6 +1,6 @@
 # MySQL 与 MariaDB 普通服务
 
-[固定版原始流程、历史修复和四版实跑](../reviews/mysql-family-pre.md) · [macOS 产品验收](../evidence/macos/mysql-family.md)
+[固定版原始流程、历史修复和四版实跑](../reviews/mysql-family-pre.md) · [macOS 后端验收](../evidence/macos/mysql-family.md) · [原生窗口](../evidence/macos/mysql-family-window.md)
 
 | 行为 | 用户入口与受管边界 | 可复验结果 |
 | --- | --- | --- |
@@ -11,3 +11,5 @@
 | DB-CONFIG/LOG | `ext.documentTarget({bin?})` 返回 `{series,kind,socket,errorKind,slowKind}`。显式 bin 可获取另一条可信安装的元数据；配置读/默认/保存、日志读/清空仍绑定当前选择。原版模板的 socket 和 datadir 显示实际私有位置。支持普通调优和慢查询开关，按实际引擎校验。 | 初次打开即可读模板，日志不存在时保留缺文件状态。修订陈旧或含不支持选项的写入保持原文件；用户保存的文档和日志 DTO 不包含探活凭据。 |
 
 原版选用公共 `/tmp/mysql.sock`，普通启动和具名实例可能争用同一路径。当前 Unix 服务给每个应用根、模块和系列分配私有端点，用户可从 `documentTarget.socket` 查看和连接；默认端口仍为 3306，同开两个服务须先更改其中一个版本的端口。每份私有 profile 的初始 root 密码沿用原版，用户可通过数据库客户端更改；探活凭据以 0600 权限存放于其 0700 数据目录。前台服务只接受当前支持的普通选项以及分配的 socket 和 datadir，原版自定义任意路径、具名组、账号界面、备份恢复、升级、安装包来源和 Windows 服务分别跟踪。原版 safe wrapper 偏好的导入和 Linux 分布式软件布局仍待真实环境验证。
+
+MySQL 与 MariaDB 的正常页面分别提供服务、配置、错误日志和慢查询日志。运行信息跟随实际拥有监听的安装，文档跟随所选安装。MariaDB 的默认模板使用原版 `[mariadbd]`，既有的 `[mysqld]` 文件也能继续打开、校验与启动。

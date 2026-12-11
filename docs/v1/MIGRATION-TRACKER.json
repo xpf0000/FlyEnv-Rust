@@ -1428,7 +1428,8 @@
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/helper-hosts-pre.md"
+        "pre": "docs/v1/reviews/helper-hosts-pre.md",
+        "post": "docs/v1/reviews/system-hosts-preview-post.md"
       },
       "evidence": ["docs/v1/evidence/macos/system-hosts-preview.md"],
       "platformRuns": {
@@ -1436,6 +1437,60 @@
           "command": "python3 tests/ui/verify-system-hosts.py --screenshot OUTPUT",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/system-hosts-preview.md"
+        }
+      }
+    },
+    {
+      "id": "mysql-family.service-profiles",
+      "owner": "Independent MySQL and MariaDB service owners",
+      "source": [
+        "src/fork/module/Mysql/index.ts",
+        "src/fork/module/Mariadb/index.ts",
+        "src/render/components/Mysql/Config.vue",
+        "src/render/components/MariaDB/Config.vue"
+      ],
+      "implementation": [
+        "crates/modules/mysql-family/src/service.rs",
+        "crates/modules/mysql-family/src/document.rs",
+        "crates/modules/mysql-family/src/initialize.rs",
+        "src/modules/MySQLFamily/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/mysql-family.md",
+      "depends": ["verified paired client", "private initialized data", "owned authenticated readiness"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/mysql-family-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/mysql-family.md", "docs/v1/evidence/macos/mysql-family-window.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-mysql-family.py --mysql MYSQL57 MYSQL96 --mariadb MARIADB11 MARIADB12 --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/mysql-family-window.md"
+        }
+      }
+    },
+    {
+      "id": "apache.foreground-service",
+      "owner": "Apache module / private runtime configuration and HTTP process",
+      "source": ["src/fork/module/Apache/index.ts", "src/render/components/Apache/Index.vue"],
+      "implementation": [
+        "crates/modules/apache/src/service.rs",
+        "crates/modules/apache/src/runtime.rs",
+        "src/modules/Apache/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/apache.md",
+      "depends": ["verified httpd and modules", "private runtime", "real HTTP readiness"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/apache-service-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/apache-service.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-apache.py --httpd /opt/homebrew/bin/httpd --httpd /usr/sbin/httpd --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/apache-service.md"
         }
       }
     },
