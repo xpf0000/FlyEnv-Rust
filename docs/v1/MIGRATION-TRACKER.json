@@ -2510,6 +2510,20 @@
       }
     },
     {
+      "id": "golang.gvm-manager-bootstrap",
+      "owner": "Go GVM management provider",
+      "source": ["src/render/components/GoLang/gvm/command.ts", "src/render/components/GoLang/gvm/setup.ts", "src/render/components/GoLang/gvm/index.vue"],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/golang.md",
+      "depends": ["golang.gvm-release-operations", "official GVM installer", "explicit shell initialization intent"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/go-gvm-bootstrap-pre.md"},
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
       "id": "golang.bound-foreground-projects",
       "owner": "Go toolchain and shared LanguageProjects",
       "source": [
