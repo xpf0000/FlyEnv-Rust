@@ -2180,6 +2180,19 @@
       }
     },
     {
+      "id": "maven.static-release-archives",
+      "owner": "Maven publisher archive and installed executable identity",
+      "source": ["src/fork/module/Maven/index.ts", "src/fork/module/Base/index.ts", "src/render/components/Java/Index.vue"],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/maven.md",
+      "depends": ["publisher checksum", "selected Java runtime", "safe archive publication and removal"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/runtime-archives-pre.md"},
+      "evidence": []
+    },
+    {
       "id": "java.maven-installed-and-catalogs",
       "owner": "Maven installation provider consumed by the Java workspace",
       "source": [
@@ -2406,6 +2419,19 @@
       }
     },
     {
+      "id": "elasticsearch.static-release-archives",
+      "owner": "Elasticsearch publisher archives, bundled JDK and managed binary directory",
+      "source": ["src/fork/module/Elasticsearch/index.ts", "src/fork/module/Base/index.ts", "src/render/components/Elasticsearch/Index.vue"],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/elasticsearch.md",
+      "depends": ["publisher checksum", "safe distributed runtime layout", "separate data and package ownership"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/runtime-archives-pre.md"},
+      "evidence": []
+    },
+    {
       "id": "elasticsearch.protected-local-profile",
       "owner": "Elasticsearch verified TLS, explicit authentication and owned foreground process",
       "source": [
@@ -2450,6 +2476,19 @@
           "artifact": "docs/v1/evidence/macos/elasticsearch-service.md"
         }
       }
+    },
+    {
+      "id": "minio.version-and-package-library",
+      "owner": "MinIO version library and verified actual server binary",
+      "source": ["src/fork/module/Minio/index.ts", "src/fork/module/Base/index.ts", "src/render/components/Minio/Index.vue"],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/minio.md",
+      "depends": ["trusted release source", "real MinIO executable", "owned installation and retained object data"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/runtime-archives-pre.md"},
+      "evidence": []
     },
     {
       "id": "minio.installed-object-store",
