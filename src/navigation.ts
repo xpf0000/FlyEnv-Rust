@@ -219,14 +219,6 @@ export const modules: ModuleEntry[] = [
     service: true,
   },
   {
-    id: "mailpit",
-    en: "Mailpit",
-    zh: "Mailpit",
-    group: "emailServer",
-    icon: "mailpit",
-    service: true,
-  },
-  {
     id: "dns",
     en: "DNS Server",
     zh: "DNS Server",

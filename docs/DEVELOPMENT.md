@@ -118,3 +118,7 @@ python3 scripts/measure-architecture.py \
 ### 验证 FrankenPHP 内置 PHP 与 Caddy 共存
 
 准备两个可执行的 FrankenPHP 版本和一个 Caddy。设置 FLYENV_TEST_FRANKENPHP_BINS（两个完整路径用冒号分隔）及 FLYENV_TEST_CADDY_BIN。运行 `cargo test --locked -p flyenv-application --test frankenphp_service -- --ignored --nocapture`。正常窗口流程为 `python3 tests/ui/verify-frankenphp.py --frankenphp /path/to/first/frankenphp /path/to/second/frankenphp`，可附加 `--screenshots-dir`。测试创建私有项目、应用目录和两个回环监听。实际版本和原版适配范围见[服务验收](v1/evidence/macos/frankenphp-service.md)。
+
+### 验证 Mailpit 本地收件
+
+将两套已有 Mailpit 的绝对二进制路径用冒号分隔写入 FLYENV_TEST_MAILPIT_BINS，运行 `cargo test --locked -p flyenv-application --test mailpit_service -- --include-ignored --nocapture --test-threads=1`。原生窗口使用 `python3 tests/ui/verify-mailpit.py --mailpit /path/to/first/mailpit /path/to/second/mailpit`，可附加 `--screenshots-dir`。测试通过临时回环端口只向夹具的 Mailpit 发送 .invalid 地址的样本邮件。[实测与适配范围](v1/evidence/macos/mailpit-service.md)

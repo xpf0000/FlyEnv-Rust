@@ -1,0 +1,349 @@
+//! Capture fixture mail through both real Mailpit versions, using only owned loopback listeners.
+#![cfg(unix)]
+use flyenv_application::AppContext;
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    io::{BufRead, BufReader, Read, Write},
+    net::{Ipv4Addr, TcpListener, TcpStream},
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+fn call(app: &AppContext, route: &str, args: Value) -> Value {
+    serde_json::from_str(
+        &app.request(route, &args.to_string())
+            .unwrap_or_else(|e| panic!("{route}: {e}")),
+    )
+    .unwrap()
+}
+fn http(port: u16, path: &str) -> String {
+    let mut socket = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+    socket
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    write!(
+        socket,
+        "GET {path} HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    let mut response = String::new();
+    socket.read_to_string(&mut response).unwrap();
+    assert!(
+        response.starts_with("HTTP/1.0 200") || response.starts_with("HTTP/1.1 200"),
+        "{path}: {response}"
+    );
+    response.split_once("\r\n\r\n").unwrap().1.into()
+}
+fn deliver(port: u16, subject: &str) {
+    let stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    let mut reader = BufReader::new(stream);
+    for (command, code) in [
+        ("", "220"),
+        ("EHLO fixture.local\r\n", "250"),
+        ("MAIL FROM:<sender@fixture.invalid>\r\n", "250"),
+        ("RCPT TO:<receiver@fixture.invalid>\r\n", "250"),
+        ("DATA\r\n", "354"),
+        (
+            &format!(
+                "From: sender@fixture.invalid\r\nTo: receiver@fixture.invalid\r\nSubject: {subject}\r\n\r\nPrivate fixture {subject}\r\n.\r\n"
+            ),
+            "250",
+        ),
+        ("QUIT\r\n", "221"),
+    ] {
+        if !command.is_empty() {
+            reader.get_mut().write_all(command.as_bytes()).unwrap();
+        }
+        loop {
+            let mut raw = String::new();
+            reader.read_line(&mut raw).unwrap();
+            assert!(raw.starts_with(code), "{raw}");
+            if raw.as_bytes().get(3) != Some(&b'-') {
+                break;
+            }
+        }
+    }
+}
+fn free_ports() -> (u16, u16) {
+    let web = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let smtp = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    (
+        web.local_addr().unwrap().port(),
+        smtp.local_addr().unwrap().port(),
+    )
+}
+#[test]
+#[ignore = "requires two local Mailpit executables in FLYENV_TEST_MAILPIT_BINS"]
+fn private_inboxes_bind_both_endpoints_and_preserve_ownership_and_storage() {
+    let bins: Vec<PathBuf> = env::split_paths(&env::var_os("FLYENV_TEST_MAILPIT_BINS").unwrap())
+        .map(|b| b.canonicalize().unwrap())
+        .collect();
+    assert_eq!(bins.len(), 2);
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap().join("private mail");
+    let fallback = dir.path().join("test-bin");
+    fs::create_dir(&fallback).unwrap();
+    let wrapper = fallback.join("mailpit");
+    // This test double supplies only the selected release's genuine version probe. Its
+    // controlled foreground failure is used after stopping a real inbox to exercise recovery.
+    fs::create_dir(fallback.join("actual")).unwrap();
+    let link = fallback.join("actual/mailpit");
+    std::os::unix::fs::symlink(&bins[0], link).unwrap();
+    fs::write(&wrapper,"#!/bin/sh\nif [ \"$1\" = version ]; then exec \"$(dirname \"$0\")/actual/mailpit\" \"$@\"; fi\nexit 41\n").unwrap();
+    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o700)).unwrap();
+    let dirs = vec![
+        bins[0].parent().unwrap(),
+        bins[1].parent().unwrap(),
+        fallback.as_path(),
+    ];
+    let app = AppContext::open(root.clone()).unwrap();
+    let rows = call(&app, "mailpit.scan", json!({"dirs":dirs}));
+    assert!(
+        rows.as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["bin"] == json!(wrapper.canonicalize().unwrap())),
+        "{rows}"
+    );
+    let web = || call(&app, "mailpit.ext.webUrl", json!({}));
+    assert_eq!(web(), Value::Null);
+    let prefs = |bin: &Path| {
+        call(
+            &app,
+            "mailpitPreferences.save",
+            json!({"selected":bin,"dirs":dirs,"notes":{}}),
+        )
+    };
+    prefs(&bins[0]);
+    let (port, smtp) = free_ports();
+    let read = || call(&app, "mailpit.configRead", json!({}));
+    let save = |s: &str| {
+        call(
+            &app,
+            "mailpit.configSave",
+            json!({"revision":read()["revision"],"text":s}),
+        )
+    };
+    let original = read();
+    assert_eq!(
+        original["text"],
+        call(&app, "mailpit.configDefault", json!({}))
+    );
+    let text = original["text"]
+        .as_str()
+        .unwrap()
+        .replace(":8025", &format!(":{port}"))
+        .replace(":1025", &format!(":{smtp}"))
+        .replace("MP_WEBROOT=/", "MP_WEBROOT=/capture/");
+    save(&text);
+    let start = |bin: &Path| call(&app, "mailpit.start", json!({"bin":bin}));
+    let messages = || {
+        serde_json::from_str::<Value>(&http(port, "/capture/api/v1/messages")).unwrap()["messages"]
+            .as_array()
+            .unwrap()
+            .clone()
+    };
+    let running = start(&bins[0]);
+    assert_eq!(running["state"], "running");
+    assert_eq!(web(), format!("http://127.0.0.1:{port}/capture/"));
+    assert!(http(port, "/capture/").to_lowercase().contains("mailpit"));
+    assert!(!http(port, "/capture/api/v1/info").is_empty());
+    deliver(smtp, "ephemeral");
+    let first = messages()[0]["ID"].clone();
+    let content = http(
+        port,
+        &format!("/capture/api/v1/message/{}", first.as_str().unwrap()),
+    );
+    assert!(content.contains("Private fixture ephemeral"));
+    let occupied = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let other = occupied.local_addr().unwrap().port();
+    for local in [port, smtp] {
+        save(&text.replace(&format!(":{local}"), &format!(":{other}")));
+        let state = call(&app, "mailpit.status", json!({}));
+        assert_eq!(
+            app.request(
+                "mailpit.restartSaved",
+                &json!({"bin":bins[0],"generation":state["generation"]}).to_string()
+            )
+            .unwrap_err()
+            .code,
+            "listen"
+        );
+        assert_eq!(web(), format!("http://127.0.0.1:{port}/capture/"));
+        assert_eq!(
+            call(&app, "mailpit.status", json!({}))["pid"],
+            running["pid"]
+        );
+        assert_eq!(messages()[0]["ID"], first);
+    }
+    save(&text);
+    assert_eq!(
+        app.request("mailpit.startVersion", &json!({"bin":bins[1]}).to_string())
+            .unwrap_err()
+            .code,
+        "inUse"
+    );
+    let failure = app
+        .request(
+            "mailpit.start",
+            &json!({"bin":wrapper.canonicalize().unwrap()}).to_string(),
+        )
+        .unwrap_err();
+    assert!(failure.message.contains("Restored"), "{failure}");
+    assert_eq!(messages()[0]["ID"], first);
+    let switched = start(&bins[1]);
+    prefs(&bins[1]);
+    assert_ne!(switched["pid"], running["pid"]);
+    assert!(messages().is_empty());
+    let permanent = format!("{text}\nMP_DATABASE=data/inbox.sqlite\n");
+    save(&permanent);
+    call(
+        &app,
+        "mailpit.restartSaved",
+        json!({"bin":bins[1],"generation":switched["generation"]}),
+    );
+    deliver(smtp, "persisted");
+    let persistent = messages()[0]["ID"].clone();
+    let log = call(&app, "mailpit.logs", json!({"kind":"server"}));
+    assert!(log["text"].as_str().unwrap().contains(&port.to_string()));
+    call(&app, "mailpit.logClear", json!({"kind":"server"}));
+    call(&app, "mailpit.stop", json!({}));
+    assert_eq!(web(), Value::Null);
+    assert!(
+        TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err()
+            && TcpStream::connect((Ipv4Addr::LOCALHOST, smtp)).is_err()
+    );
+    let again = start(&bins[1]);
+    assert_eq!(messages()[0]["ID"], persistent);
+    let log = call(&app, "mailpit.logs", json!({"kind":"server"}));
+    assert!(!log["text"].as_str().unwrap().contains('\0'));
+    eprintln!(
+        "Mailpit Web {port}/capture/, SMTP {smtp}, A pid {}, B {}, reopened {}, rollback retained first message",
+        running["pid"], switched["pid"], again["pid"]
+    );
+    assert!(root.join("mailpit/data/inbox.sqlite").is_file());
+    assert_eq!(
+        fs::metadata(root.join("mailpit"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
+    app.shutdown().unwrap();
+    assert!(
+        TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err()
+            && TcpStream::connect((Ipv4Addr::LOCALHOST, smtp)).is_err()
+    );
+}
+
+#[test]
+fn config_keeps_mail_and_logs_in_the_managed_capture_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap().join("owned");
+    let app = AppContext::open(root.clone()).unwrap();
+    let conf = call(&app, "mailpit.configRead", json!({}));
+    let base = conf["text"].as_str().unwrap();
+    let outsider = dir.path().join("third-party-fixture");
+    fs::write(&outsider, b"unrelated bytes").unwrap();
+    let data = root.join("mailpit/data");
+    std::os::unix::fs::symlink(&outsider, data.join("link.sqlite")).unwrap();
+    fs::hard_link(&outsider, data.join("alias.sqlite")).unwrap();
+    std::os::unix::fs::symlink(&outsider, data.join("later.sqlite-wal")).unwrap();
+    for option in [
+        "MP_UI_BIND_ADDR=0.0.0.0:8025",
+        "MP_SMTP_BIND_ADDR=127.0.0.1:25",
+        "MP_SMTP_BIND_ADDR=127.0.0.1:8025",
+        "MP_WEBROOT=//outside",
+        "MP_DATABASE=../other.sqlite",
+        "MP_DATABASE=data/link.sqlite",
+        "MP_DATABASE=data/alias.sqlite",
+        "MP_DATABASE=data/later.sqlite",
+        "MP_LOG_FILE=../other.log",
+        "MP_SMTP_RELAY_ALL=true",
+        "MP_WEBHOOK_URL=http://fixture.invalid/",
+        "MP_POP3_AUTH_FILE=fixture",
+    ] {
+        let candidate = format!("{base}\n{option}\n");
+        assert!(
+            app.request(
+                "mailpit.configSave",
+                &json!({"text":candidate,"revision":conf["revision"]}).to_string()
+            )
+            .is_err(),
+            "{option}"
+        );
+    }
+    assert_eq!(call(&app, "mailpit.configRead", json!({})), conf);
+    assert_eq!(fs::read(&outsider).unwrap(), b"unrelated bytes");
+    let accepted = format!(
+        "{base}\n# MP_LABEL=inactive\nMP_LABEL=first\nMP_LABEL=local=fixture\nMP_WEBROOT=/archive/\nMP_LOG_FILE=logs/fixture.log\n"
+    );
+    let saved = call(
+        &app,
+        "mailpit.configSave",
+        json!({"text":accepted,"revision":conf["revision"]}),
+    );
+    assert_eq!(saved["text"], accepted);
+    assert!(
+        app.request(
+            "mailpit.configSave",
+            &json!({"text":base,"revision":conf["revision"]}).to_string()
+        )
+        .is_err()
+    );
+    let missing = call(&app, "mailpit.logs", json!({"kind":"server"}));
+    assert_eq!(missing["exists"], false);
+    assert!(
+        missing["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("/logs/fixture.log")
+    );
+    assert_eq!(call(&app, "mailpit.ext.webUrl", json!({})), Value::Null);
+    app.shutdown().unwrap();
+}
+
+#[test]
+fn offline_probe_retries_a_legacy_flag_once_and_caches_the_verified_version() {
+    let fixture = tempfile::tempdir().unwrap();
+    let dir = fixture.path().canonicalize().unwrap();
+    let tools = dir.join("tools");
+    fs::create_dir(&tools).unwrap();
+    let bin = tools.join("mailpit");
+    fs::write(
+        &bin,
+        r#"#!/bin/sh
+test "$MP_DISABLE_VERSION_CHECK" = true || exit 12
+test "$1" = version || exit 13
+echo probed >> "$(dirname "$0")/count"
+if [ "$2" = --no-release-check ]; then echo 'unknown flag: --no-release-check' >&2; exit 1; fi
+echo 'mailpit v1.2.3 compiled with a fixture'
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o700)).unwrap();
+    let app = AppContext::open(dir.join("app")).unwrap();
+    for _ in 0..2 {
+        let rows = call(&app, "mailpit.scan", json!({"dirs":[tools]}));
+        assert!(
+            rows.as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["bin"] == json!(bin) && row["version"] == "1.2.3")
+        );
+    }
+    assert_eq!(
+        fs::read_to_string(tools.join("count"))
+            .unwrap()
+            .lines()
+            .count(),
+        2
+    );
+    app.shutdown().unwrap();
+}

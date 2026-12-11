@@ -285,6 +285,19 @@ pub(crate) fn register(
             )?))
         })?;
     }
+    #[cfg(unix)]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
+        registry.register(flyenv_mailpit::MANIFEST, move || {
+            Ok(Arc::new(flyenv_mailpit::MailpitModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
     let python_root = root.to_owned();
     let python_cache = cache.clone();
     let python_env = environment.clone();

@@ -19,6 +19,7 @@ def show_node_navigation(home, *, python=False):
     hidden["caddy"] = False
     hidden["frankenphp"] = False
     hidden["apache"] = False
+    hidden["mailpit"] = False
     hidden["memcached"] = False
     hidden["php"] = False
     hidden["php-fpm"] = False
