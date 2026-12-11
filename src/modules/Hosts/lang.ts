@@ -2,6 +2,15 @@ import { registerMessages, t } from "../../lang"
 
 registerMessages("sites", {
   openHosts: ["Open Hosts", "打开 Hosts"],
+  writerUnavailable: ["Hosts helper authorization is unavailable. You can still preview the file.", "Hosts 助手尚未获得授权，仍可预览系统文件。"],
+  syncHosts: ["Apply site entries", "应用站点条目"],
+  clearHosts: ["Clear FlyEnv entries", "清除 FlyEnv 条目"],
+  replaceHosts: ["Save hosts file", "保存 hosts 文件"],
+  syncConfirm: ["Apply the registered sites to this file? FlyEnv will remove its managed entries when it quits.", "将已登记的站点写入此文件？退出时 FlyEnv 会移除本次托管的条目。"],
+  clearConfirm: ["Remove the FlyEnv entries from this file?", "从此文件移除 FlyEnv 托管的条目？"],
+  replaceConfirm: ["Replace this file with the edited text?", "将此文件替换为编辑后的内容？"],
+  hostsSaved: ["Hosts file saved.", "已保存 hosts 文件。"],
+  hostsUnchanged: ["The hosts file is unchanged.", "hosts 文件内容未变。"],
   currentFile: ["Current file", "系统文件"],
   plannedEntries: ["Site entries", "站点条目"],
   mergedFile: ["Preview changes", "预览变更"],

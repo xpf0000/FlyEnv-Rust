@@ -251,6 +251,13 @@ impl Sites {
         })
     }
 
+    pub(super) fn application_root(&self) -> &Path {
+        self.directory
+            .path
+            .parent()
+            .expect("managed site directory has a parent")
+    }
+
     fn read(&self) -> Result<Document> {
         let root = &self.directory.path;
         if root.canonicalize()? != *root {

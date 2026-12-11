@@ -6,7 +6,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, fs, io::Read, path::Path};
 
-const LIMIT: usize = 1024 * 1024;
+pub(super) const LIMIT: usize = 1024 * 1024;
 const BEGIN: &str = "#X-HOSTS-BEGIN#";
 const END: &str = "#X-HOSTS-END#";
 
@@ -70,7 +70,7 @@ fn size_error() -> Error {
 
 // Only complete marker lines claim ownership. Comments and end-of-line examples
 // must not let the preview remove unrelated records.
-fn reconcile(content: &str, entries: &str) -> Result<String> {
+pub(super) fn reconcile(content: &str, entries: &str) -> Result<String> {
     let text = content.strip_prefix('\u{feff}').unwrap_or(content);
     let mut output = content[..content.len() - text.len()].to_owned();
     let mut block = (!entries.is_empty()).then(|| format!("{BEGIN}\n{entries}\n{END}"));
@@ -121,7 +121,19 @@ fn reconcile(content: &str, entries: &str) -> Result<String> {
 }
 
 #[cfg(unix)]
-fn read(path: &Path) -> Result<String> {
+pub(super) fn read(path: &Path) -> Result<String> {
+    Ok(snapshot(path)?.content)
+}
+
+#[cfg(unix)]
+pub(super) struct Snapshot {
+    pub(super) content: String,
+    pub(super) dev: u64,
+    pub(super) ino: u64,
+}
+
+#[cfg(unix)]
+pub(super) fn snapshot(path: &Path) -> Result<Snapshot> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     // Both production paths are absolute and under OS-owned directories.
     if path.canonicalize()? != path {
@@ -179,15 +191,29 @@ fn read(path: &Path) -> Result<String> {
             "The hosts file contains binary data",
         ));
     }
-    Ok(text)
+    Ok(Snapshot {
+        content: text,
+        dev: metadata.dev(),
+        ino: metadata.ino(),
+    })
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-pub(super) fn preview(sites: &Sites) -> Result<Preview> {
+pub(super) fn system_path() -> &'static Path {
     #[cfg(target_os = "macos")]
     let path = Path::new("/private/etc/hosts");
     #[cfg(target_os = "linux")]
     let path = Path::new("/etc/hosts");
+    path
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(super) fn preview(sites: &Sites) -> Result<Preview> {
+    preview_at(sites, system_path())
+}
+
+#[cfg(unix)]
+pub(super) fn preview_at(sites: &Sites, path: &Path) -> Result<Preview> {
     let content = read(path)?;
     let mut result = Preview {
         path: path.display().to_string(),

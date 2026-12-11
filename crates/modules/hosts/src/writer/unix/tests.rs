@@ -1,0 +1,392 @@
+use super::*;
+use crate::SiteDraft;
+use std::{
+    fs,
+    os::unix::fs::{MetadataExt, PermissionsExt},
+    path::PathBuf,
+    process::{Child, Command},
+    sync::{Arc, Barrier},
+    thread,
+    time::Duration,
+};
+struct Peer {
+    _directory: tempfile::TempDir,
+    root: PathBuf,
+    child: Child,
+    writer: Arc<Writer>,
+    sites: Arc<Sites>,
+}
+impl Drop for Peer {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+impl Peer {
+    fn new() -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::write(
+            root.join(".flyenv-private-hosts-fixture"),
+            "temporary test peer",
+        )
+        .unwrap();
+        fs::write(root.join("hosts-fixture"), "127.0.0.1 localhost\n").unwrap();
+        let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../tests/fixtures/hosts-helper/peer.py");
+        let child = Command::new("python3")
+            .arg("-I")
+            .arg(script)
+            .arg(&root)
+            .spawn()
+            .unwrap();
+        let sites = Arc::new(Sites::open(&root).unwrap());
+        let writer = Arc::new(Writer {
+            endpoint: Endpoint::private(&root),
+            closing: Default::default(),
+            state: Default::default(),
+        });
+        let peer = Self {
+            root,
+            child,
+            writer,
+            sites,
+            _directory: directory,
+        };
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !peer.root.join("helper.sock").exists() {
+            assert!(Instant::now() < deadline);
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(peer.writer.status(&peer.sites).unwrap().available);
+        peer
+    }
+    fn add(&self, name: &str, port: u16) {
+        let draft = SiteDraft {
+            name: name.into(),
+            root: self.root.clone(),
+            http_port: port,
+            https_port: 0,
+            apache_port: None,
+            apache_https_port: None,
+            alias: String::new(),
+            use_ssl: false,
+            cert: Default::default(),
+            key: Default::default(),
+            php_bin: None,
+        };
+        self.sites
+            .save(&self.sites.list().unwrap().revision, None, draft)
+            .unwrap();
+    }
+    fn content(&self) -> String {
+        fs::read_to_string(self.root.join("hosts-fixture")).unwrap()
+    }
+    fn prepare(&self, action: Action, replacement: Option<&str>) -> Confirmation {
+        self.writer
+            .prepare(
+                &self.sites,
+                Prepare {
+                    action,
+                    digest: digest(&self.content()),
+                    content: replacement.map(str::to_owned),
+                },
+            )
+            .unwrap()
+    }
+    fn events(&self) -> Vec<String> {
+        fs::read_to_string(self.root.join("events"))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+#[test]
+fn private_peer_confirmation_cancel_expiry_conflict_and_concurrent_consumption() {
+    let peer = Peer::new();
+    peer.add("isolated.test", 18111);
+    let initial = peer.content();
+    let plan = peer.prepare(Action::Sync, None);
+    assert!(plan.changed);
+    assert_eq!(plan.path, peer.root.join("hosts-fixture").to_str().unwrap());
+    assert_eq!(peer.content(), initial);
+    assert!(!peer.writer.cancel("wrong-id").unwrap());
+    assert!(peer.writer.cancel(&plan.id).unwrap());
+    assert!(peer.writer.commit(&peer.sites, &plan.id).is_err());
+    let old = peer.prepare(Action::Sync, None);
+    peer.writer
+        .state
+        .lock()
+        .unwrap()
+        .pending
+        .as_mut()
+        .unwrap()
+        .expires = Instant::now();
+    assert_eq!(
+        peer.writer.commit(&peer.sites, &old.id).err().unwrap().code,
+        "hostsTicket"
+    );
+    let altered = peer.prepare(Action::Sync, None);
+    peer.add("later.test", 18112);
+    assert_eq!(
+        peer.writer
+            .commit(&peer.sites, &altered.id)
+            .err()
+            .unwrap()
+            .code,
+        "hostsChanged"
+    );
+    assert!(peer.events().is_empty());
+    let altered = peer.prepare(Action::Sync, None);
+    fs::write(peer.root.join("external-edit"), "").unwrap();
+    assert_eq!(
+        peer.writer
+            .commit(&peer.sites, &altered.id)
+            .err()
+            .unwrap()
+            .code,
+        "hostsChanged"
+    );
+    assert_eq!(peer.content(), "external\n");
+    fs::remove_file(peer.root.join("external-edit")).unwrap();
+    let plan = peer.prepare(Action::Sync, None);
+    let gate = Barrier::new(2);
+    thread::scope(|scope| {
+        let run = || {
+            gate.wait();
+            peer.writer.commit(&peer.sites, &plan.id).is_ok()
+        };
+        let first = scope.spawn(run);
+        assert_ne!(run(), first.join().unwrap());
+    });
+    assert!(peer.content().contains("127.0.0.1     isolated.test"));
+    let inode = fs::metadata(peer.root.join("hosts-fixture")).unwrap().ino();
+    let same = peer.prepare(Action::Sync, None);
+    assert!(!peer.writer.commit(&peer.sites, &same.id).unwrap().changed);
+    assert_eq!(
+        fs::metadata(peer.root.join("hosts-fixture")).unwrap().ino(),
+        inode
+    );
+    let remained = peer.content().replace("external", "a separate editor");
+    fs::write(peer.root.join("hosts-fixture"), &remained).unwrap();
+    peer.writer.shutdown().unwrap();
+    peer.writer.shutdown().unwrap();
+    assert_eq!(peer.content(), "a separate editor\n");
+    assert_eq!(peer.events().iter().filter(|op| *op == "clear").count(), 1);
+    assert_eq!(
+        peer.writer.status(&peer.sites).err().unwrap().code,
+        "closing"
+    );
+}
+#[test]
+fn private_peer_unknown_outcome_stays_consumed_and_manual_edits_do_not_enroll_cleanup() {
+    let peer = Peer::new();
+    peer.add("one.test", 18121);
+    let edit = peer.prepare(Action::Replace, Some("manual\n"));
+    fs::write(peer.root.join("dns-fails"), "").unwrap();
+    let applied = peer.writer.commit(&peer.sites, &edit.id).unwrap();
+    assert!(applied.changed);
+    assert_eq!(applied.warning.is_some(), cfg!(target_os = "macos"));
+    assert_eq!(
+        peer.events().iter().filter(|op| *op == "replace").count(),
+        1
+    );
+    let plan = peer.prepare(Action::Sync, None);
+    fs::write(peer.root.join("drop-reply"), "").unwrap();
+    assert_eq!(
+        peer.writer
+            .commit(&peer.sites, &plan.id)
+            .err()
+            .unwrap()
+            .code,
+        "hostsUnknown"
+    );
+    assert!(peer.content().contains("one.test"));
+    assert!(peer.writer.commit(&peer.sites, &plan.id).is_err());
+    peer.writer.shutdown().unwrap();
+    assert_eq!(peer.events().iter().filter(|op| *op == "sync").count(), 1);
+    assert!(!peer.events().contains(&"clear".into()));
+}
+#[test]
+fn private_peer_shutdown_drains_already_dispatched_write_then_clears() {
+    let peer = Peer::new();
+    peer.add("drain.test", 18123);
+    let plan = peer.prepare(Action::Sync, None);
+    fs::write(peer.root.join("lag"), "").unwrap();
+    thread::scope(|scope| {
+        let writing = scope.spawn(|| peer.writer.commit(&peer.sites, &plan.id));
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while !peer.root.join("received").exists() {
+            assert!(Instant::now() < deadline);
+            thread::sleep(Duration::from_millis(5));
+        }
+        let closing = scope.spawn(|| peer.writer.shutdown());
+        fs::remove_file(peer.root.join("lag")).unwrap();
+        assert!(writing.join().unwrap().unwrap().changed);
+        closing.join().unwrap().unwrap();
+    });
+    assert_eq!(peer.content(), "127.0.0.1 localhost\n");
+    assert_eq!(peer.events().iter().filter(|op| *op == "clear").count(), 1);
+}
+
+#[test]
+fn private_peer_wire_samples() {
+    use flyenv_module_api::module::SoftwareModule;
+    use serde_json::{Value, json};
+    let peer = Peer::new();
+    let module = crate::HostModule::with_writer(
+        peer.sites.clone(),
+        Arc::new(|| Ok((vec![], false))),
+        Writer {
+            endpoint: Endpoint::private(&peer.root),
+            state: Default::default(),
+            closing: Default::default(),
+        },
+    );
+    let methods = module.operations();
+    let call = |name: &str, args: &Value| -> Result<Value> {
+        let reply = methods
+            .iter()
+            .find(|op| op.name == name)
+            .unwrap()
+            .invoke(&args.to_string())?;
+        Ok(serde_json::from_str(&reply).unwrap())
+    };
+    let status = call("systemHostsWriterStatus", &json!({})).unwrap();
+    assert_eq!(status, json!({"available":true,"reason":null}));
+    let args =
+        json!({"action":"replace","digest":digest(&peer.content()),"content":"private snapshot\n"});
+    let plan = call("prepareSystemHosts", &args).unwrap();
+    let ticket = json!({"id":plan["id"]});
+    assert_eq!(
+        call(
+            "commitSystemHosts",
+            &json!({"id":ticket["id"],"target":"/not-enrolled"})
+        )
+        .err()
+        .unwrap()
+        .code,
+        "argument"
+    );
+    assert_eq!(
+        call(
+            "prepareSystemHosts",
+            &json!({"action":"replace","digest":"x","content":"x","path":"/not-enrolled"})
+        )
+        .err()
+        .unwrap()
+        .code,
+        "argument"
+    );
+    assert_eq!(
+        call(
+            "prepareSystemHosts",
+            &json!({"action":"arbitrary","digest":"x"})
+        )
+        .err()
+        .unwrap()
+        .code,
+        "argument"
+    );
+    let applied = call("commitSystemHosts", &ticket).unwrap();
+    assert_eq!(applied, json!({"changed":true,"warning":null}));
+    assert_eq!(peer.content(), "private snapshot\n");
+    if let Some(path) = std::env::var_os("FLYENV_HOSTS_WIRE_SAMPLES") {
+        let samples = json!({"prepareSystemHosts":{"args":args,"result":plan},"commitSystemHosts":{"args":ticket,"result":applied}});
+        fs::write(path, serde_json::to_vec(&samples).unwrap()).unwrap();
+    }
+}
+#[test]
+fn private_peer_rejects_same_bytes_in_a_replaced_inode_and_changed_enrollment() {
+    let peer = Peer::new();
+    let plan = peer.prepare(Action::Replace, Some("updated"));
+    let sibling = peer.root.join("replacement");
+    fs::write(&sibling, peer.content()).unwrap();
+    fs::rename(sibling, &peer.writer.endpoint.target).unwrap();
+    assert_eq!(
+        peer.writer
+            .commit(&peer.sites, &plan.id)
+            .err()
+            .unwrap()
+            .code,
+        "hostsChanged"
+    );
+    let other = tempfile::tempdir().unwrap();
+    let other = Sites::open(&other.path().canonicalize().unwrap()).unwrap();
+    assert!(!peer.writer.status(&other).unwrap().available);
+    assert!(peer.events().is_empty());
+    // This fixture's simpler sync renderer moves a block to EOF. The native preview preserves
+    // its original position. The publisher must compare the final bytes before replacing anything.
+    let ordered = "before\n#X-HOSTS-BEGIN#\n127.0.0.1 old.test\n#X-HOSTS-END#\nafter\n";
+    fs::write(&peer.writer.endpoint.target, ordered).unwrap();
+    peer.add("entry.test", 18128);
+    let plan = peer.prepare(Action::Sync, None);
+    assert_eq!(
+        peer.writer
+            .commit(&peer.sites, &plan.id)
+            .err()
+            .unwrap()
+            .code,
+        "hostsChanged"
+    );
+    assert_eq!(peer.content(), ordered);
+}
+
+#[test]
+fn private_peer_cannot_commit_after_waiting_past_deadline_or_after_replacement() {
+    let mut peer = Peer::new();
+    let initial = peer.content();
+    let plan = peer.prepare(Action::Replace, Some("first"));
+    peer.writer
+        .state
+        .lock()
+        .unwrap()
+        .pending
+        .as_mut()
+        .unwrap()
+        .expires = Instant::now() + Duration::from_millis(250);
+    fs::write(peer.root.join("lag"), "").unwrap();
+    thread::scope(|scope| {
+        let writing = scope.spawn(|| peer.writer.commit(&peer.sites, &plan.id));
+        let limit = Instant::now() + Duration::from_secs(2);
+        while !peer.root.join("received").exists() {
+            assert!(Instant::now() < limit);
+            thread::sleep(Duration::from_millis(5));
+        }
+        thread::sleep(Duration::from_millis(275));
+        fs::remove_file(peer.root.join("lag")).unwrap();
+        assert_eq!(writing.join().unwrap().err().unwrap().code, "hostsTicket");
+    });
+    assert_eq!(peer.content(), initial);
+    let plan = peer.prepare(Action::Replace, Some("second"));
+    peer.child.kill().unwrap();
+    peer.child.wait().unwrap();
+    fs::remove_file(peer.root.join("helper.sock")).unwrap();
+    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/fixtures/hosts-helper/peer.py");
+    peer.child = Command::new("python3")
+        .arg("-I")
+        .arg(script)
+        .arg(&peer.root)
+        .spawn()
+        .unwrap();
+    let until = Instant::now() + Duration::from_secs(3);
+    while !peer.root.join("helper.sock").exists() {
+        assert!(Instant::now() < until);
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert!(peer.writer.status(&peer.sites).unwrap().available);
+    assert_eq!(
+        peer.writer
+            .commit(&peer.sites, &plan.id)
+            .err()
+            .unwrap()
+            .code,
+        "hostsUnknown"
+    );
+    assert_eq!(peer.content(), initial);
+    assert_eq!(peer.events().iter().filter(|e| *e == "replace").count(), 1);
+}

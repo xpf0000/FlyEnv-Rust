@@ -15,6 +15,7 @@ pub struct HostModule {
     sites: Arc<Sites>,
     apply: Apply,
     mutation: Mutex<()>,
+    writer: crate::writer::Writer,
 }
 
 #[derive(Deserialize)]
@@ -36,10 +37,19 @@ struct Remove {
 
 impl HostModule {
     pub fn new(sites: Arc<Sites>, apply: Apply) -> Self {
+        Self::with_writer(sites, apply, crate::writer::Writer::new())
+    }
+
+    pub(super) fn with_writer(
+        sites: Arc<Sites>,
+        apply: Apply,
+        writer: crate::writer::Writer,
+    ) -> Self {
         Self {
             sites,
             apply,
             mutation: Mutex::default(),
+            writer,
         }
     }
 
@@ -61,10 +71,27 @@ impl SoftwareModule for HostModule {
         MANIFEST
     }
 
+    fn shutdown(&self) -> Result<()> {
+        self.writer.shutdown()
+    }
+
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         vec![
             ModuleOperation::new("systemHostsPreview", |_: Empty| {
                 crate::system_hosts::preview(&self.sites)
+            }),
+            ModuleOperation::new("systemHostsWriterStatus", |_: Empty| {
+                self.writer.status(&self.sites)
+            }),
+            ModuleOperation::new("prepareSystemHosts", |args| {
+                self.writer.prepare(&self.sites, args)
+            }),
+            ModuleOperation::new("commitSystemHosts", |args: crate::writer::Ticket| {
+                let _edit = lock(&self.mutation)?;
+                self.writer.commit(&self.sites, &args.id)
+            }),
+            ModuleOperation::new("cancelSystemHosts", |args: crate::writer::Ticket| {
+                self.writer.cancel(&args.id)
             }),
             ModuleOperation::new("sites", |_: Empty| self.sites.list_with_cleanup_status()),
             ModuleOperation::new("saveSite", |args: Save| {

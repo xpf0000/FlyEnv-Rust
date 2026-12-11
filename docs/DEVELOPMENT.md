@@ -61,7 +61,7 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 
 ### 验证系统 hosts 只读预览
 
-在 macOS 运行 `python3 tests/ui/verify-system-hosts.py`。流程使用新数据根登记测试域名、重新打开站点抽屉、恢复无效清单，并检查系统文件的 inode、修改时间和摘要。文件合并、临时发布和冲突运行 `cargo test -p flyenv-hosts`；读取失败和迟到结果运行 `nsh test tests/ui/SystemHosts.test.tsx --target macos`。
+在 macOS 运行 `python3 tests/ui/verify-system-hosts.py`。流程使用新数据根登记测试域名、重新打开站点抽屉、恢复无效清单，并检查系统文件的 inode、修改时间和摘要。授权状态、确认写入及私有 Unix Helper 的覆盖见[系统 hosts 写入](v1/modules/unix-hosts-writer.md)。文件合并、临时发布和冲突运行 `cargo test -p flyenv-hosts`；读取失败和迟到结果运行 `nsh test tests/ui/SystemHosts.test.tsx --target macos`。
 
 ### 验证同根 Apache 与 Nginx 站点
 

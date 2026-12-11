@@ -46,6 +46,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-system-hosts-") as temp:
         steps(click("site-open-hosts")
               + 'await app.waitFor("id:hosts-content")\n'
               + 'await app.waitUntil(() => app.texts().includes("/private/etc/hosts"))\n'
+              + 'await app.waitFor("text:Hosts helper authorization is unavailable. You can still preview the file.")\n'
+              + 'expect(app.shows("id:hosts-save") || app.shows("id:hosts-sync") || app.shows("id:hosts-clear")).toBe(false)\n'
               + click("hosts-plannedEntries")
               + 'await app.waitUntil(() => app.texts().some(line => line.includes("alias.flyenv-preview.invalid")))\n'
               + 'expect(app.texts().some(line => line.includes("sub.localhost"))).toBe(false)\n'

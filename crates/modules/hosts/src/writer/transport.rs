@@ -1,0 +1,245 @@
+//! Fixed hosts-only enrollment endpoint. A successful exchange belongs to a single Unix stream.
+use super::{Action, unavailable};
+use flyenv_shared::{Error, Result};
+use serde::{Deserialize, Serialize};
+use socket2::{Domain, SockAddr, Socket, Type};
+use std::{
+    io::{Read, Write},
+    os::{
+        fd::{AsRawFd, OwnedFd},
+        unix::{
+            fs::{FileTypeExt, MetadataExt},
+            net::UnixStream,
+        },
+    },
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+
+pub(super) struct Endpoint {
+    pub(super) target: PathBuf,
+    socket: PathBuf,
+    boundary: PathBuf,
+    uid: u32,
+}
+impl Endpoint {
+    pub(super) fn system() -> Self {
+        #[cfg(target_os = "macos")]
+        let endpoint = "/private/var/run/flyenv-helper/hosts-v1.sock";
+        #[cfg(target_os = "linux")]
+        let endpoint = "/run/flyenv-helper/hosts-v1.sock";
+        Self {
+            target: crate::system_hosts::system_path().into(),
+            socket: endpoint.into(),
+            boundary: "/".into(),
+            uid: 0,
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn private(directory: &Path) -> Self {
+        Self {
+            target: directory.join("hosts-fixture"),
+            socket: directory.join("helper.sock"),
+            boundary: directory.into(),
+            uid: unsafe { libc::geteuid() },
+        }
+    }
+
+    pub(super) fn open(&self, root: &Path) -> Result<Session> {
+        let metadata = self.socket.symlink_metadata().map_err(|_| unavailable())?;
+        if !metadata.file_type().is_socket()
+            || metadata.uid() != self.uid
+            || self.socket.canonicalize()? != self.socket
+        {
+            return Err(unavailable());
+        }
+        for directory in self.socket.ancestors().skip(1) {
+            let metadata = directory.symlink_metadata()?;
+            if !metadata.is_dir() || metadata.uid() != self.uid || metadata.mode() & 0o022 != 0 {
+                return Err(unavailable());
+            }
+            if directory == self.boundary {
+                break;
+            }
+        }
+        let socket = Socket::new(Domain::UNIX, Type::STREAM, None)?;
+        socket.connect_timeout(&SockAddr::unix(&self.socket)?, TIMEOUT)?;
+        let stream = UnixStream::from(OwnedFd::from(socket));
+        if peer_uid(&stream)? != self.uid {
+            return Err(unavailable());
+        }
+        let mut session = Session(stream);
+        let hello: Hello = session.exchange(&HelloRequest {
+            operation: "enrollHosts",
+            protocol: 1,
+            helper_version: 50,
+            data_root: root,
+            target: &self.target,
+        })?;
+        if hello.protocol != 1
+            || hello.helper_version != 50
+            || hello.data_root != root
+            || hello.target != self.target
+            || !hello.authorized
+        {
+            return Err(unavailable());
+        }
+        Ok(session)
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn peer_uid(stream: &UnixStream) -> Result<u32> {
+    let (mut uid, mut gid) = (0, 0);
+    // SAFETY: getpeereid writes only two uid/gid values on this live socket.
+    if unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) } != 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    Ok(uid)
+}
+#[cfg(target_os = "linux")]
+fn peer_uid(stream: &UnixStream) -> Result<u32> {
+    let mut credentials = libc::ucred {
+        pid: 0,
+        uid: 0,
+        gid: 0,
+    };
+    let mut size = std::mem::size_of_val(&credentials) as libc::socklen_t;
+    // SAFETY: SO_PEERCRED writes at most the allocated credentials structure.
+    if unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            (&raw mut credentials).cast(),
+            &mut size,
+        )
+    } != 0
+        || size as usize != std::mem::size_of_val(&credentials)
+    {
+        return Err(unavailable());
+    }
+    Ok(credentials.uid)
+}
+
+const TIMEOUT: Duration = Duration::from_secs(3);
+pub(super) struct Session(UnixStream);
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HelloRequest<'a> {
+    operation: &'static str,
+    protocol: u8,
+    helper_version: u16,
+    data_root: &'a Path,
+    target: &'a Path,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Hello {
+    protocol: u8,
+    helper_version: u16,
+    data_root: PathBuf,
+    target: PathBuf,
+    authorized: bool,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Apply<'a> {
+    pub(super) request_id: &'a str,
+    pub(super) expires_at: u64,
+    pub(super) device: u64,
+    pub(super) inode: u64,
+    pub(super) operation: Action,
+    pub(super) digest: &'a str,
+    pub(super) result_digest: &'a str,
+    pub(super) entries: Option<&'a str>,
+    pub(super) content: Option<&'a str>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Reply {
+    outcome: Outcome,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Outcome {
+    Changed,
+    Unchanged,
+    Conflict,
+    Denied,
+    Refreshed,
+    Expired,
+}
+
+impl Session {
+    fn exchange<T: serde::de::DeserializeOwned>(&mut self, request: &impl Serialize) -> Result<T> {
+        // The caller supplies at most 1 MiB of UTF-8. All replies are small acknowledgments.
+        let payload = serde_json::to_vec(request).map_err(|_| unavailable())?;
+        let deadline = Instant::now() + TIMEOUT;
+        let remaining = || {
+            deadline
+                .checked_duration_since(Instant::now())
+                .filter(|t| !t.is_zero())
+                .ok_or_else(|| Error::new("timeout", "Helper timed out"))
+        };
+        let mut header = (payload.len() as u32).to_be_bytes();
+        for mut bytes in [&header[..], payload.as_slice()] {
+            while !bytes.is_empty() {
+                self.0.set_write_timeout(Some(remaining()?))?;
+                let n = self.0.write(bytes)?;
+                if n == 0 {
+                    return Err(unavailable());
+                }
+                bytes = &bytes[n..];
+            }
+        }
+        let mut read = |mut buffer: &mut [u8]| -> Result<()> {
+            while !buffer.is_empty() {
+                self.0.set_read_timeout(Some(remaining()?))?;
+                let n = self.0.read(buffer)?;
+                if n == 0 {
+                    return Err(unavailable());
+                }
+                buffer = &mut buffer[n..];
+            }
+            Ok(())
+        };
+        read(&mut header)?;
+        let size = u32::from_be_bytes(header) as usize;
+        if size > 16 * 1024 {
+            return Err(unavailable());
+        }
+        let mut response = vec![0; size];
+        read(&mut response)?;
+        serde_json::from_slice(&response).map_err(|_| unavailable())
+    }
+
+    pub(super) fn apply(&mut self, request: &Apply<'_>) -> Result<bool> {
+        let unknown = || {
+            Error::new(
+                "hostsUnknown",
+                "Helper did not confirm the write. Refresh the file before preparing another change.",
+            )
+        };
+        let reply: Reply = self.exchange(request).map_err(|_| unknown())?;
+        match reply.outcome {
+            Outcome::Changed => Ok(true),
+            Outcome::Unchanged => Ok(false),
+            Outcome::Expired => Err(super::unix::expired()),
+            Outcome::Conflict => Err(super::conflict()),
+            Outcome::Denied => Err(unavailable()),
+            Outcome::Refreshed => Err(unknown()),
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn refresh_dns(&mut self) -> Result<()> {
+        let reply: Reply = self.exchange(&serde_json::json!({"operation":"dnsRefresh"}))?;
+        if matches!(reply.outcome, Outcome::Refreshed) {
+            Ok(())
+        } else {
+            Err(unavailable())
+        }
+    }
+}

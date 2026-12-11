@@ -26,6 +26,8 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     const error = signal("")
     const dirty = signal(false)
     const busy = signal(false)
+    const hostsDirty = signal(false)
+    const hostsBusy = signal(false)
     const versions = signal<Installation[]>([])
     const versionError = signal("")
     let reading: Promise<boolean> | undefined
@@ -105,6 +107,13 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     return {
       page: () => <Page snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")}
         readHosts={() => client.specific("systemHostsPreview", {})}
+        hostsWriter={{
+          stateChanged: (changed, working) => { hostsDirty.set(changed); hostsBusy.set(working) },
+          status: () => client.specific("systemHostsWriterStatus", {}),
+          prepare: args => client.specific("prepareSystemHosts", args),
+          commit: id => client.specific("commitSystemHosts", { id }),
+          cancel: id => client.specific("cancelSystemHosts", { id }),
+        }}
         versions={versions()} versionError={versionError()} lookup={lookup}
         edit={edit} close={close} save={save} remove={remove} apply={apply}
         change={patch => {
@@ -113,8 +122,8 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
           dirty.set(true)
         }} refresh={() => void load()} />,
       initialize: load,
-      dirty,
-      inUse: busy,
+      dirty: () => dirty() || hostsDirty(),
+      inUse: () => busy() || hostsBusy(),
     }
   })
 }

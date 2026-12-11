@@ -144,6 +144,16 @@ def main():
         subprocess.run(["cargo", "test", "--locked", "-p", "flyenv-application", "--test", "wire"],
                        check=True, cwd=ROOT, env={**os.environ, "FLYENV_WIRE_SAMPLES": str(path)})
         data = json.loads(path.read_text())
+        if os.name == "posix":
+            hosts_path = Path(temp) / "hosts-private.json"
+            subprocess.run(["cargo", "test", "--locked", "-p", "flyenv-hosts", "--lib",
+                            "private_peer_wire_samples"], check=True, cwd=ROOT,
+                           env={**os.environ, "FLYENV_HOSTS_WIRE_SAMPLES": str(hosts_path)})
+            data["modules"]["hosts"].update(json.loads(hosts_path.read_text()))
+        else:
+            # These Unix writes explicitly return unsupported/unavailable on Windows.
+            for name in ("prepareSystemHosts", "commitSystemHosts"):
+                features["hosts"]["operations"].pop(name)
     samples(common, data["common"])
     if data["modules"].keys() != features.keys():
         raise ValueError("module contract coverage differs")

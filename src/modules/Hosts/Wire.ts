@@ -50,7 +50,35 @@ export interface RemoveSite {
   revision: string
   id: string
 }
+export type HostsWriteAction = "sync" | "clear" | "replace"
+export interface HostsWriterStatus {
+  available: boolean
+  reason: string | null
+}
+export interface HostsPreparation {
+  action: HostsWriteAction
+  digest: string
+  content?: string
+}
+export interface HostsConfirmation {
+  id: string
+  action: HostsWriteAction
+  path: string
+  digest: string
+  changed: boolean
+}
+export interface HostsTicket {
+  id: string
+}
+export interface HostsApplied {
+  changed: boolean
+  warning: string | null
+}
 export interface Operations {
+  systemHostsWriterStatus: { args: NoArgs; result: HostsWriterStatus }
+  prepareSystemHosts: { args: HostsPreparation; result: HostsConfirmation }
+  commitSystemHosts: { args: HostsTicket; result: HostsApplied }
+  cancelSystemHosts: { args: HostsTicket; result: boolean }
   systemHostsPreview: { args: NoArgs; result: SystemHostsPreview }
   sites: { args: NoArgs; result: SiteList }
   saveSite: { args: SaveSite; result: SiteList }

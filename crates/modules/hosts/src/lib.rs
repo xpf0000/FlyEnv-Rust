@@ -4,6 +4,7 @@ mod nginx;
 pub use apache::render_apache;
 mod store;
 mod system_hosts;
+mod writer;
 pub use nginx::{VirtualHosts, render_nginx};
 pub use store::{Site, SiteDraft, SiteList, Sites};
 

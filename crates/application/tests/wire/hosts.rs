@@ -39,12 +39,22 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     };
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let preview = json!({"path":"","content":"","digest":"","entries":null,"merged":null,"error":"unsupported_platform"});
+    let status = call("systemHostsWriterStatus", &json!({}));
+    assert!(status["available"].is_boolean());
+    let invalid_ticket = json!({"id":"unknown-test-confirmation"});
+    let cancelled = call("cancelSystemHosts",&invalid_ticket);
+    assert_eq!(cancelled,false);
+    assert!(app.request("hosts.ext.commitSystemHosts",&invalid_ticket.to_string()).is_err());
+    // Production is never enrolled or mutated by this sample. The wire gate obtains the two
+    // successful write responses from the same handlers with a separate, unprivileged Unix peer.
     let applied = call("applySites", &json!({}));
     assert_eq!(applied["revision"], saved["revision"]);
     let remove = json!({"id":saved["items"][0]["id"],"revision":applied["revision"]});
     let removed = call("removeSite", &remove);
     assert_eq!(removed["items"], json!([]));
     json!({
+        "systemHostsWriterStatus":{"args":{},"result":status},
+        "cancelSystemHosts":{"args":invalid_ticket,"result":cancelled},
         "systemHostsPreview":{"args":{},"result":preview},
         "sites":{"args":{},"result":initial},
         "applySites":{"args":{},"result":applied},
