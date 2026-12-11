@@ -6,7 +6,6 @@ use std::{
     io::Write,
     os::unix::fs::MetadataExt,
 };
-use toml_edit::value;
 
 pub(super) fn initialize(root: &Path) -> Result<()> {
     for name in ["meilisearch.toml", "meilisearch.default.toml"] {
@@ -108,16 +107,11 @@ impl ConfigProvider for MeilisearchModule {
                 "The Meilisearch configuration changed",
             ));
         }
-        let mut draft = settings::document(text)?;
-        if settings::key(&draft)? == Some(settings::MASK) {
-            let saved = settings::document(&old.text)?;
-            let key = settings::key(&saved)?
-                .ok_or_else(|| Error::new("config", "There is no existing master key to keep"))?;
-            draft["master_key"] = value(key);
-        }
+        let restored = super::redaction::Projection::new(&old.text)?.restore(text)?;
+        let draft = settings::document(&restored)?;
         settings::Settings::parse(&draft)?;
         let mut file =
-            files::save_private_config(&old.path, &self.owner.path, &draft.to_string(), revision)?;
+            files::save_private_config(&old.path, &self.owner.path, &restored, revision)?;
         file.text = settings::masked(&file.text)?;
         Ok(file)
     }

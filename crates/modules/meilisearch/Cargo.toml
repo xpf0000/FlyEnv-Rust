@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+byte-unit = { version = "=5.2.0", default-features = false, features = ["byte"] }
 flyenv-core = { path = "../../core" }
 flyenv-module-api = { path = "../../module-api" }
 flyenv-platform = { path = "../../platform" }

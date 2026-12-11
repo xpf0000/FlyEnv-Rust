@@ -3,6 +3,7 @@
 mod discovery;
 mod document;
 mod output;
+mod redaction;
 mod service;
 mod settings;
 

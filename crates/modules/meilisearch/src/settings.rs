@@ -4,7 +4,7 @@ use std::{
     os::unix::fs::MetadataExt,
     path::{Component, Path},
 };
-use toml_edit::{DocumentMut, value};
+use toml_edit::DocumentMut;
 
 pub(super) const DEFAULT: &str = include_str!("meilisearch.toml");
 pub(super) const MASK: &str = "<keep-existing-master-key>";
@@ -17,7 +17,7 @@ pub(super) struct Settings {
     pub snapshots: String,
 }
 
-fn invalid() -> Error {
+pub(super) fn invalid() -> Error {
     Error::new(
         "config",
         "Invalid Meilisearch TOML or unsupported setting. Use local HTTP and managed relative data paths. TLS files, imports and automatic upgrades require a separate migration.",
@@ -35,36 +35,7 @@ pub(super) fn key(doc: &DocumentMut) -> Result<Option<&str>> {
 }
 
 pub(super) fn masked(text: &str) -> Result<String> {
-    let mut doc = document(text)?;
-    let secret = key(&doc)?.map(str::to_owned);
-    if secret.is_some() {
-        doc["master_key"] = value(MASK);
-    }
-    let mut masked = doc.to_string();
-    if let Some(secret) = secret.filter(|s| !s.is_empty()) {
-        masked = masked
-            .split(MASK)
-            .map(|part| part.replace(&secret, MASK))
-            .collect::<Vec<_>>()
-            .join(MASK);
-    }
-    Ok(masked
-        .lines()
-        .map(|line| {
-            if line
-                .trim_start()
-                .strip_prefix('#')
-                .is_some_and(|s| s.trim_start().starts_with("master_key") && s.contains('='))
-                && line.trim() != "# master_key = \"YOUR_MASTER_KEY_VALUE\""
-            {
-                "# master_key is not set"
-            } else {
-                line
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-        + if masked.ends_with('\n') { "\n" } else { "" })
+    Ok(super::redaction::Projection::new(text)?.text)
 }
 
 fn relative_path(raw: &str) -> Result<String> {
@@ -95,15 +66,15 @@ impl Settings {
         };
         for (name, item) in doc.iter() {
             let allowed = match name {
-                "master_key"
-                | "env"
-                | "http_addr"
-                | "db_path"
-                | "dump_dir"
-                | "snapshot_dir"
-                | "http_payload_size_limit"
-                | "log_level"
-                | "max_indexing_memory" => item.is_str(),
+                "log_level" => item.as_str().is_some_and(|value| {
+                    ["OFF", "ERROR", "WARN", "INFO", "DEBUG", "TRACE"].contains(&value)
+                }),
+                "http_payload_size_limit" | "max_indexing_memory" => item
+                    .as_str()
+                    .is_some_and(|s| s.parse::<byte_unit::Byte>().is_ok()),
+                "master_key" | "env" | "http_addr" | "db_path" | "dump_dir" | "snapshot_dir" => {
+                    item.is_str()
+                }
                 "max_indexing_threads" => item.as_integer().is_some_and(|n| n > 0),
                 "no_analytics"
                 | "ignore_missing_dump"
@@ -119,7 +90,17 @@ impl Settings {
                 _ => false,
             };
             if !allowed {
-                return Err(invalid());
+                return Err(match name {
+                    "log_level" => Error::new(
+                        "config",
+                        "Use OFF, ERROR, WARN, INFO, DEBUG or TRACE for log_level",
+                    ),
+                    "http_payload_size_limit" | "max_indexing_memory" => Error::new(
+                        "config",
+                        "Provide a quoted byte size, for example 100 MB or 2 GiB",
+                    ),
+                    _ => invalid(),
+                });
             }
         }
         if doc.get("no_analytics").and_then(|v| v.as_bool()) == Some(false) {
@@ -298,6 +279,13 @@ mod tests {
         let result = masked(text).unwrap();
         assert_eq!(key(&document(&result).unwrap()).unwrap(), Some(MASK));
         assert!(!result.contains("-secret"));
-        assert!(result.contains(&format!("# {MASK}\n")));
+        assert!(result.contains("# [private Meilisearch comment"));
+        assert_eq!(
+            super::super::redaction::Projection::new(text)
+                .unwrap()
+                .restore(&result)
+                .unwrap(),
+            text
+        );
     }
 }

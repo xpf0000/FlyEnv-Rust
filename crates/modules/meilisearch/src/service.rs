@@ -15,6 +15,7 @@ pub(super) struct Plan {
     settings: settings::Settings,
     version: String,
     cwd: PathBuf,
+    revision: String,
     work: tempfile::TempDir,
 }
 impl Plan {
@@ -232,9 +233,18 @@ impl ServiceProvider for MeilisearchModule {
         }
         let version = self.verified_version(bin)?;
         let cwd = self.working_dir(&version)?;
-        let mut doc = settings::document(&self.file("meilisearch.toml")?.text)?;
+        let file = self.file("meilisearch.toml")?;
+        let mut doc = settings::document(&file.text)?;
         let settings = settings::Settings::parse(&doc)?;
         settings.check_paths(&cwd, &version)?;
+        if matches!(action, ServiceAction::RestartSaved { .. })
+            && old.state == Phase::Running
+            && lock(&self.runtime)?
+                .as_ref()
+                .is_some_and(|plan| plan.bin == bin && plan.revision == file.revision)
+        {
+            return Ok(old);
+        }
         let current = lock(&self.runtime)?.as_ref().map(|p| p.settings.port);
         let reservation = if current == Some(settings.port) {
             None
@@ -260,6 +270,7 @@ impl ServiceProvider for MeilisearchModule {
             settings,
             cwd,
             version,
+            revision: file.revision,
             work,
         });
         let previous = lock(&self.runtime)?.take();

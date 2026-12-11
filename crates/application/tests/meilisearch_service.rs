@@ -195,6 +195,19 @@ fn separate_versions_keep_search_data_and_credentials_private() {
         .to_string()
         .contains(key)
     );
+    // An incidental occurrence in another TOML field must round-trip without
+    // changing the database target or disclosing the actual authentication key.
+    let protected = protected.replace("./data.ms", &format!("./data-{key}"));
+    save(&protected);
+    let display = read()["text"].as_str().unwrap().to_owned();
+    assert!(!display.contains(key));
+    let private_path = PathBuf::from(read()["path"].as_str().unwrap());
+    let before = fs::read(&private_path).unwrap();
+    save(&display);
+    assert!(before == fs::read(&private_path).unwrap());
+    // Keep the original data in place while exercising the remaining restarts.
+    let protected = protected.replace(&format!("./data-{key}"), "./data.ms");
+    save(&protected);
     let b = open(&new);
     assert_ne!(a["pid"], b["pid"]);
     assert_eq!(api(port, "/indexes", None, None).0, 401);
@@ -202,6 +215,55 @@ fn separate_versions_keep_search_data_and_credentials_private() {
     assert_eq!(
         api(port, "/version", Some(key), None).1["pkgVersion"],
         new_version
+    );
+    let guarded = json!({"bin":new,"generation":b["generation"]}).to_string();
+    let prior = fs::read(&private_path).unwrap();
+    for (name, invalid) in [
+        ("log_level", "NO_SUCH_LEVEL"),
+        ("log_level", "info"),
+        ("max_indexing_memory", "invalid-size"),
+        ("http_payload_size_limit", "invalid-size"),
+    ] {
+        let mut bad = protected
+            .lines()
+            .filter(|line| !line.starts_with(&format!("{name} =")))
+            .collect::<Vec<_>>()
+            .join("\n");
+        bad.push_str(&format!("\n{name} = '{invalid}'\n"));
+        assert_eq!(
+            app.request(
+                "meilisearch.configSave",
+                &json!({"revision":read()["revision"],"text":bad}).to_string()
+            )
+            .unwrap_err()
+            .code,
+            "config"
+        );
+        assert!(prior == fs::read(&private_path).unwrap());
+        fs::write(&private_path, &bad).unwrap();
+        assert_eq!(
+            app.request("meilisearch.check", &json!({"bin":new}).to_string())
+                .unwrap_err()
+                .code,
+            "config"
+        );
+        assert_eq!(
+            app.request("meilisearch.restartSaved", &guarded)
+                .unwrap_err()
+                .code,
+            "config"
+        );
+        assert_eq!(call(&app, "meilisearch.status", json!({}))["pid"], b["pid"]);
+        assert_eq!(search(port, Some(key), "Fjord"), 1);
+        fs::write(&private_path, &prior).unwrap();
+    }
+    assert_eq!(
+        call(
+            &app,
+            "meilisearch.restartSaved",
+            serde_json::from_str(&guarded).unwrap()
+        )["pid"],
+        b["pid"]
     );
     let occupied = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let elsewhere = occupied.local_addr().unwrap().port();
@@ -215,7 +277,7 @@ fn separate_versions_keep_search_data_and_credentials_private() {
     );
     assert_eq!(call(&app, "meilisearch.status", json!({}))["pid"], b["pid"]);
     assert_eq!(search(port, Some(key), "Fjord"), 1);
-    save(&protected);
+    save(&(protected.clone() + "\n# accepted revision\n"));
     let restarted: Value =
         serde_json::from_str(&app.request("meilisearch.restartSaved", &guard).unwrap()).unwrap();
     assert_ne!(restarted["pid"], b["pid"]);
