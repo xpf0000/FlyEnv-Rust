@@ -1186,6 +1186,7 @@
       },
       "evidence": [
         "docs/v1/evidence/macos/license-offline.md",
+        "docs/v1/evidence/macos/license-legacy-import.md",
         "docs/v1/evidence/macos/setup-local.md"
       ],
       "platformRuns": {
@@ -1750,6 +1751,47 @@
       }
     },
     {
+      "id": "hosts.caddy-family-http",
+      "owner": "Site registry / Caddy, FrankenPHP and selected PHP-FPM",
+      "source": [
+        "src/fork/module/Caddy/Host.ts",
+        "src/fork/module/FrankenPHP/Host.ts",
+        "src/render/components/Host/Edit.vue"
+      ],
+      "implementation": [
+        "crates/modules/hosts/src/caddy.rs",
+        "crates/modules/caddy/src/runtime.rs",
+        "src/modules/Hosts/Page.tsx"
+      ],
+      "acceptance": "docs/v1/modules/caddy-sites.md",
+      "depends": [
+        "stable registered ID",
+        "verified actual HTTP owner",
+        "independent engine ports",
+        "PHP-FPM socket or embedded SAPI"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/caddy-franken-sites-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/caddy-sites-http.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-caddy-sites.py --caddy CADDY --frankenphp FRANKENPHP --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/caddy-sites-http.md"
+        }
+      }
+    },
+    {
       "id": "caddy.foreground-service",
       "owner": "Caddy module / private Caddyfile and owned HTTP process",
       "source": ["src/fork/module/Caddy/index.ts", "src/render/components/Caddy/Index.vue", "src/render/components/Caddy/Config.vue"],
@@ -1804,6 +1846,48 @@
           "command": "python3 tests/ui/verify-frankenphp.py --frankenphp FRANKENPHP_1101 FRANKENPHP_1122 --screenshots-dir OUTPUT",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/frankenphp-service.md"
+        }
+      }
+    },
+    {
+      "id": "rabbitmq.private-broker",
+      "owner": "RabbitMQ owner / private broker, EPMD and durable mailbox",
+      "source": [
+        "src/fork/module/RabbitMQ/index.ts",
+        "src/fork/module/RabbitMQ/Process.ts",
+        "src/render/components/RabbitMQ/Index.vue"
+      ],
+      "implementation": [
+        "crates/modules/rabbitmq/src/service.rs",
+        "crates/modules/rabbitmq/src/launch.rs",
+        "src/modules/RabbitMQ/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/rabbitmq-service.md",
+      "depends": [
+        "four owned local listeners",
+        "verified broker and EPMD",
+        "durable node identity",
+        "private cookie"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/rabbitmq-service-pre.md",
+        "post": "docs/v1/reviews/rabbitmq-service-post.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/rabbitmq-service.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-rabbitmq.py --rabbitmq RABBITMQ --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/rabbitmq-service.md"
         }
       }
     },
