@@ -433,46 +433,50 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
           <Text class="text-base font-semibold text-foreground">
             {p.provider.name} {detail()?.version}
           </Text>
-          <Each
-            of={[
-              ["binary", detail()?.bin],
-              ["sourceDir", detail()?.installDir],
-              ["source", detail()?.source],
-              ...(p.provider.environment ? [["env", pathSummary(detail())]] : []),
-              ...(p.provider.aliases ? [["alias", detail()?.aliases?.join(", ") || "—"]] : []),
-              ...(detail() ? (p.provider.extraDetails?.(detail()!) ?? []) : []),
-            ]}
-          >
-            {(v) => (
-              <View class="gap-1">
-                <Text class={faint}>{t(v()[0] ?? "")}</Text>
-                <Text class={"select-text " + font}>{v()[1]}</Text>
-              </View>
-            )}
-          </Each>
-          <Each of={p.provider.componentColumns ?? []}>{column =>
-            <View class="gap-1"><Text class={faint}>{column().label}</Text>
-              <Text class={"select-text " + font}>{detail() ? column().value(detail()!) : ""}</Text>
+          <Scroll style={{ maxHeight: Math.max(80, windowSize().height - 160) }}>
+            <View class="gap-3">
+              <Each
+                of={[
+                  ["binary", detail()?.bin],
+                  ["sourceDir", detail()?.installDir],
+                  ["source", detail()?.source],
+                  ...(p.provider.environment ? [["env", pathSummary(detail())]] : []),
+                  ...(p.provider.aliases ? [["alias", detail()?.aliases?.join(", ") || "—"]] : []),
+                  ...(detail() ? (p.provider.extraDetails?.(detail()!) ?? []) : []),
+                ]}
+              >
+                {(v) => (
+                  <View class="gap-1">
+                    <Text class={faint}>{t(v()[0] ?? "")}</Text>
+                    <Text class={"select-text " + font}>{v()[1]}</Text>
+                  </View>
+                )}
+              </Each>
+              <Each of={p.provider.componentColumns ?? []}>{column =>
+                <View class="gap-1"><Text class={faint}>{column().label}</Text>
+                  <Text class={"select-text " + font}>{detail() ? column().value(detail()!) : ""}</Text>
+                </View>
+              }</Each>
+              <If when={!!p.provider.notes}>
+                <View class="flex-row items-center gap-2">
+                  <Field
+                    placeholder={t("note")}
+                    value={note()}
+                    disabled={noteBusy()}
+                    onChange={(v) => note.set(v.slice(0, 200))}
+                    onSubmit={() => void saveNote()}
+                  />
+                  <Action label={t("save")} disabled={noteBusy()} onPress={() => void saveNote()} />
+                </View>
+              </If>
+              <If when={!!noteError()}>
+                <Text class="text-sm text-destructive">{noteError()}</Text>
+              </If>
+              <If when={!!detail() && !!p.detailActions}>
+                {p.detailActions?.(detail()!, closeDetail)}
+              </If>
             </View>
-          }</Each>
-          <If when={!!p.provider.notes}>
-            <View class="flex-row items-center gap-2">
-              <Field
-                placeholder={t("note")}
-                value={note()}
-                disabled={noteBusy()}
-                onChange={(v) => note.set(v.slice(0, 200))}
-                onSubmit={() => void saveNote()}
-              />
-              <Action label={t("save")} disabled={noteBusy()} onPress={() => void saveNote()} />
-            </View>
-          </If>
-          <If when={!!noteError()}>
-            <Text class="text-sm text-destructive">{noteError()}</Text>
-          </If>
-          <If when={!!detail() && !!p.detailActions}>
-            {p.detailActions?.(detail()!, closeDetail)}
-          </If>
+          </Scroll>
           <View class="flex-row justify-end">
             <Action label={t("close")} onPress={closeDetail} />
           </View>
