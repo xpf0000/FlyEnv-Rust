@@ -1469,7 +1469,8 @@
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/postgresql-pre.md"
+        "pre": "docs/v1/reviews/postgresql-pre.md",
+        "post": "docs/v1/reviews/postgresql-post.md"
       },
       "evidence": [
         "docs/v1/evidence/macos/postgresql-service.md",

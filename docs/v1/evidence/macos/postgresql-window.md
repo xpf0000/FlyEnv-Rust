@@ -19,3 +19,5 @@ python3 tests/ui/verify-postgresql.py \
 - TypeScript、NSH check、Rust Clippy、fmt、架构运行时与负例通过。Wire 匹配 31 类 DTO、43 个专属方法。AppContext 的真实双引擎回归、应用日志五项与轮换两项在同一源码通过。第一次原生验收发现 `SHOW server_version` 附带 Homebrew 构建描述，断言现核对确切版本字段。
 
 数据选择器的系统点击与 Finder 定位未实测。自定义目录、旧数据保护和数据持久化的底层实测见[服务证据](postgresql-service.md)。
+
+独立后审又验证了 18.4 运行中选择 17 时，17 的配置可独立保存且其日志仍显示 17 的端口，18 的 PID、配置和 SQL 均持续。原版使用这次实机快照在真实 Vue/Monaco 组件重放。之后长目录改为中间省略，运行行展示实际 major，正常双引擎流程再通过。[独立后审与对照图](../../reviews/postgresql-post.md)
