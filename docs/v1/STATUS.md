@@ -30,7 +30,7 @@
 | Mailpit | 两个正式窗口和两个真实版本已跑通 Web、SMTP、版本切换、重开和日志。默认临时收件箱停止后清空，显式 SQLite 保留原邮件；迟发启动失败恢复旧版本和临时邮件。独立复跑确认意外退出后回收两个监听，修复日志路径切换时清错文件。原版全配置、TLS、外部操作、软件源和默认系统浏览器仍待验证。[双版本实测](evidence/macos/mailpit-service.md) · [独立后审](reviews/mailpit-service-post.md) |
 | Meilisearch | 两个正常窗口运行真实 1.51.0 与 1.24.0，切换独立索引、按版本读日志并跨进程搜索。真实 AppContext 验证认证、占用新端口保留旧服务与错误版本目录拒绝。后审复现的同值目录遮罩和无效日志级别已修正，独立两版本复验确认索引、原文配置与在线 PID 保持。软件源、外部目录、完整常用配置及跨平台另验。[窗口与后端](evidence/macos/meilisearch-service.md) |
 | Typesense | 两个正常窗口及两次独立后端回放通过 29.1、30.2 的 API 与 peering、认证索引、日志、端口抢占和启动失败恢复。新目录首次失败遗留的版本标记已修正并独立复验。已存在的发行记录与已写入数据继续保留。软件源、外部集群与跨平台继续。[实际窗口](evidence/macos/typesense-service.md) · [独立后审](reviews/typesense-service-post.md) |
-| Elasticsearch | 真实 8.19.19、9.4.4 和附带 JDK 在普通窗口验证索引持久、安装切换、文档和回收。独立正式后端复跑同时验证候选失败恢复和两个真实 JVM 监听。固定原版同数据截图已入库，版本库、认证与 TLS、外部集群及跨平台继续。[实测与对照](evidence/macos/elasticsearch-service.md) |
+| Elasticsearch | 真实 8.19.19、9.4.4 和附带 JDK 在普通窗口验证索引持久、安装切换、文档和回收。独立正式后端复跑同时验证候选失败恢复和两个真实 JVM 监听。固定原版同数据截图已入库。原版受保护配置已复跑 8.19.19 与 9.4.4 的认证、TLS 和索引重开。新版受保护模式、版本库、外部集群及跨平台继续。[实测与对照](evidence/macos/elasticsearch-service.md) |
 | MinIO | 两个真实发行的正常窗口已验证私有目录、S3 签名对象、分版本日志、可选 Console 和重开。独立后端复跑验证失败恢复及当前代次凭据。原生复制按钮已接入，实际剪贴板、浏览器、软件源和跨平台继续。[运行证据](evidence/macos/minio-service.md) |
 | Consul | 固定原版用真实 1.22.7、2.1.1 验证按主版本配置、Web UI、DNS、KV、重启和端口释放。原版历史测试核对 16 秒退出与超时保留登记。正式接入和原版同状态视觉对照待独立前审。[原版复跑](reviews/consul-pre.md) |
 | etcd | 固定原版在 3.6.14 与 3.7.1 产生配置并通过真实 `etcdctl` 写入、重开读回、双监听和 SIGTERM 回收验证。正常入口接入等待独立前审。[原版复跑](reviews/etcd-pre.md) |
@@ -47,5 +47,7 @@
 最新本地集成预检 `0a0ffb2` 的 ZIP 保留在 `dist/v1-preflight-0a0ffb2`。清洁源码打包、哈希、许可证、解包签名、三次开窗及包内真实 Nginx/重开/回收通过。旧预检 `78029b1` 曾通过同一包内 Nginx 复跑，其产物已随退役缓存清理，可按记录重建。V1 候选继续按全范围验收。[最新打包证据](evidence/macos/release-preflight-0a0ffb2.md) · [早期预检](evidence/macos/release-preflight.md)
 
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
+
+主线 `81ecbdd` 与 A8.6 后端版本发现完成 60 个独立进程的同机对照。Nginx、Redis 的安装身份相同，冷根各执行一次实际版本命令，同根重开零探测，批量目录计数完全一致。300 候选缓存容量和 64 入口调度在当前主线复验通过。发行窗口及全产品性能仍待验收。[对照样本](evidence/macos/version-discovery-81ecbdd/README.md)
 
 从当前 Git 状态和 MIGRATION-TRACKER.json 恢复。先按 README 将 rustup 放在 PATH 前部。本机系统 rustc 1.86 无法构建 NSH，rustup stable 为 1.100.1。运行 `python3 scripts/check-migration.py --self-test`，按各条 purpose 读原版、评审、证据与最近失败。离线配置复测用 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images`。Nginx 完整流程去掉 --common-fields-only，使用本机既有网络代理及回环 NO_PROXY。所有脚本均使用隔离数据目录。
