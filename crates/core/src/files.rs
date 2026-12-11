@@ -339,7 +339,11 @@ pub fn file_id(meta: &std::fs::Metadata) -> Result<String> {
     }
 }
 
-fn open_private_log(path: &Path, root: &Path, options: &mut std::fs::OpenOptions) -> Result<File> {
+pub(crate) fn open_private_log(
+    path: &Path,
+    root: &Path,
+    options: &mut std::fs::OpenOptions,
+) -> Result<File> {
     let checked = checked_private_file(path, root)?;
     #[cfg(unix)]
     {
@@ -395,16 +399,45 @@ fn lock_journal(
 
 /// Keep historical text without a final newline and append one complete record under a file lock.
 pub fn append_log_line(path: &Path, root: &Path, line: &str) -> Result<()> {
-    match append_current_log(path, root, line) {
-        // Rotation may leave a gap before the replacement is created. Reopen once.
-        Err(error) if matches!(error.code, "conflict" | "missing") => {
-            append_current_log(path, root, line)
+    with_current_log(path, root, |mut file, len| {
+        let mut entry = String::with_capacity(line.len() + 2);
+        if len > 0 {
+            let mut last = [0u8; 1];
+            file.seek(SeekFrom::End(-1))?;
+            file.read_exact(&mut last)?;
+            if last[0] != b'\n' {
+                entry.push('\n');
+            }
         }
+        entry.push_str(line);
+        entry.push('\n');
+        current_log_metadata(file, path, root)?;
+        file.write_all(entry.as_bytes())?;
+        Ok(())
+    })
+}
+
+#[cfg(unix)]
+pub(crate) fn append_service_output(path: &Path, root: &Path, bytes: &[u8]) -> Result<()> {
+    with_current_log(path, root, |mut file, _| Ok(file.write_all(bytes)?))
+}
+
+fn with_current_log(
+    path: &Path,
+    root: &Path,
+    write: impl Fn(&File, u64) -> Result<()>,
+) -> Result<()> {
+    let apply = || {
+        let (file, length) = locked_log(path, root)?;
+        write(&file, length)
+    };
+    match apply() {
+        Err(error) if matches!(error.code, "conflict" | "missing") => apply(),
         result => result,
     }
 }
 
-fn append_current_log(path: &Path, root: &Path, line: &str) -> Result<()> {
+fn locked_log(path: &Path, root: &Path) -> Result<(File, u64)> {
     let parent = path
         .parent()
         .ok_or_else(|| Error::new("ownership", "Missing log directory"))?;
@@ -428,23 +461,10 @@ fn append_current_log(path: &Path, root: &Path, line: &str) -> Result<()> {
             return Err(error.into());
         }
     }
-    let mut file = open_private_log(path, root, File::options().read(true).append(true))?;
+    let file = open_private_log(path, root, File::options().read(true).append(true))?;
     lock_journal(|| file.try_lock())?;
     let len = current_log_metadata(&file, path, root)?.len();
-    let mut entry = String::with_capacity(line.len() + 2);
-    if len > 0 {
-        let mut last = [0u8; 1];
-        file.seek(SeekFrom::End(-1))?;
-        file.read_exact(&mut last)?;
-        if last[0] != b'\n' {
-            entry.push('\n');
-        }
-    }
-    entry.push_str(line);
-    entry.push('\n');
-    current_log_metadata(&file, path, root)?;
-    file.write_all(entry.as_bytes())?;
-    Ok(())
+    Ok((file, len))
 }
 
 // A managed truncate preserves the inode. A replacement with identical length and

@@ -245,7 +245,6 @@ export const modules: ModuleEntry[] = [
     icon: "zincsearch",
     service: true,
   },
-  { id: "minio", en: "MinIO", zh: "MinIO", group: "objectStorage", icon: "minio", service: true },
   {
     id: "rustfs",
     en: "RustFS",

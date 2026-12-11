@@ -1,0 +1,326 @@
+import { cleanup, effect, openUrl, signal, Text, View } from "nsh"
+import { FlyEnv } from "flyenv-native"
+import { ModuleClient } from "../../bridge/ModuleClient"
+import { Configuration } from "../../components/Conf"
+import { LogView } from "../../components/Log"
+import ModulePage from "../../components/ModulePage/Index"
+import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
+import ServiceManager from "../../components/ServiceManager/Index"
+import { Action, confirm, Empty, Field, IconButton, Segments } from "../../components/UI"
+import { lazyService } from "../../core/Module/LazyService"
+import { DocumentController } from "../../core/Module/DocumentController"
+import { serviceTargets } from "../../core/Module/StartupTargets"
+import { fail, notify } from "../../core/Notification"
+import { registerMessages, t } from "../../lang"
+import type { Installation } from "../../bridge"
+import type { Operations, Storage } from "./Wire"
+
+registerMessages("minio", {
+  web: ["Open MinIO Console", "打开 MinIO 控制台"],
+  folder: ["Object data directory", "对象存储目录"],
+  change: ["Change directory", "更改目录"],
+  choose: ["Choose folder", "选择文件夹"],
+  apply: ["Apply directory", "应用目录"],
+  private: ["Private volumes", "私有存储目录"],
+  folderName: ["Directory name or private path", "目录名或私有路径"],
+  stdout: ["Standard output", "标准输出"],
+  stderr: ["Standard error", "标准错误"],
+  log: ["Log", "日志"],
+  changed: ["Reload the MinIO log before clearing it.", "请重新加载 MinIO 日志后再清空。"],
+  credentials: [
+    "Keep <stored-credential> to retain each credential. To rotate it, replace its marker and save.",
+    "保留 <stored-credential> 即可沿用该凭证。要更换凭证，请替换标记并保存。",
+  ],
+})
+type Client = ModuleClient<Installation, Operations>
+const mask = (text: string) =>
+  text.replace(
+    /^([^\S\r\n]*#?[^\S\r\n]*MINIO_ROOT_(?:USER|PASSWORD)[^\S\r\n]*=)[^\r\n]*/gm,
+    "$1<stored-credential>",
+  )
+
+function Selected(p: { client: Client; bin: string; logs?: boolean }) {
+  const target = signal<Storage | null>(null),
+    error = signal(""),
+    edit = signal(false),
+    draft = signal(""),
+    pending = signal(false)
+  const stream = signal("error")
+  let alive = true
+  cleanup(() => {
+    alive = false
+  })
+  const load = async () => {
+    error.set("")
+    try {
+      const item = await p.client.specific("storage", { bin: p.bin })
+      if (alive) target.set(item)
+    } catch (e) {
+      if (alive) error.set(String(e))
+    }
+  }
+  void load()
+  const change = async (path: string) => {
+    if (pending() || !path.trim()) return
+    pending.set(true)
+    try {
+      const item = await p.client.specific("setStorage", { bin: p.bin, path })
+      if (alive) {
+        target.set(item)
+        edit.set(false)
+        error.set("")
+      }
+    } catch (e) {
+      if (alive) error.set(String(e))
+    } finally {
+      if (alive) pending.set(false)
+    }
+  }
+  const pick = async () => {
+    try {
+      const dir = await FlyEnv.chooseProjectDirectory()
+      if (alive && dir) draft.set(dir)
+    } catch (e) {
+      if (alive) error.set(String(e))
+    }
+  }
+  return (
+    <If
+      when={!!target()}
+      else={
+        <Empty
+          label={error() || t("loading")}
+          action={<Action label={t("retry")} onPress={() => void load()} />}
+        />
+      }
+    >
+      <If
+        when={!p.logs}
+        else={
+          <View class="flex-1">
+            <Segments
+              id="minio-log-stream"
+              value={stream()}
+              onChange={stream.set}
+              items={[
+                { value: "error", title: t("minio.stderr") },
+                { value: "out", title: t("minio.stdout") },
+              ]}
+            />
+            <Each
+              of={target() ? [stream() === "out" ? target()!.stdoutKind : target()!.stderrKind] : []}
+              key={(kind) => kind}
+            >
+              {(kind) => (
+                <LogView
+                  editorId="minio-log"
+                  label="MinIO"
+                  read={(cursor) => p.client.readLog(kind(), cursor)}
+                  reveal={() => p.client.revealLog(kind())}
+                  clear={(cursor) => {
+                    if (!cursor) throw new Error(t("minio.changed"))
+                    return p.client.clearLog(kind(), cursor.id)
+                  }}
+                  fail={fail}
+                />
+              )}
+            </Each>
+          </View>
+        }
+      >
+        <View class="px-3 py-2 gap-1">
+          <View class="flex-row items-center gap-2">
+            <Text class="text-xs text-muted-foreground">{t("minio.folder")}</Text>
+            <Action
+              id="minio-directory"
+              label={target()?.path ?? ""}
+              onPress={() => void FlyEnv.openServiceDataDirectory("minio", p.bin).catch(fail)}
+            />
+            <IconButton
+              id="minio-change-directory"
+              name="edit"
+              label={t("minio.change")}
+              onPress={() => {
+                draft.set(target()?.path ?? "")
+                edit.set(!edit())
+              }}
+            />
+          </View>
+          <If when={edit()}>
+            <Text class="text-xs text-muted-foreground">
+              {t("minio.private")} · {target()?.root}
+            </Text>
+            <View class="flex-row items-center gap-2">
+              <Field
+                id="minio-folder"
+                placeholder={t("minio.folderName")}
+                value={draft()}
+                onChange={draft.set}
+                disabled={pending()}
+              />
+              <Action
+                id="minio-choose"
+                label={t("minio.choose")}
+                disabled={pending()}
+                onPress={() => void pick()}
+              />
+              <Action
+                id="minio-apply"
+                label={t("minio.apply")}
+                disabled={pending() || !draft().trim()}
+                onPress={() => void change(draft())}
+              />
+            </View>
+          </If>
+          <If when={!!error()}>
+            <Text class="text-xs text-destructive">{error()}</Text>
+          </If>
+        </View>
+      </If>
+    </If>
+  )
+}
+
+export function createMinioModule() {
+  return lazyService(
+    {
+      typeFlag: "minio",
+      moduleType: "objectStorage",
+      label: { en: "MinIO", zh: "MinIO" },
+      icon: "minio",
+      asideIndex: 4,
+      isService: true,
+      isTray: true,
+      platforms: ["macOS", "Linux"],
+      capabilities: ["installations", "service", "check", "config", "logs"],
+    },
+    (current) => {
+      const client = new ModuleClient<Installation, Operations>("minio")
+      const { list, provider } = serviceInstallationTable("minio", "MinIO", client, current, {
+        switchVersion: (bin) => client.control("start", bin),
+      })
+      const tab = signal("service"),
+        web = signal<string | null>(null)
+      let observed = ""
+      let generation = 0
+      effect(() => {
+        const s = list.service()
+        const identity = s?.state === "running" ? s.bin + "@" + s.generation : ""
+        if (identity === observed) return
+        observed = identity
+        const token = ++generation
+        web.set(null)
+        if (identity)
+          void client
+            .specific("consoleUrl", {})
+            .then((url) => {
+              if (current() && token === generation) web.set(url)
+            })
+            .catch((e) => {
+              if (current() && token === generation) fail(e)
+            })
+      })
+      const document = new DocumentController({
+        read: client.readConfig,
+        save: list.saveWithRestart(client.saveConfig),
+        fail,
+        discard: () => confirm(t("reload"), t("discard")),
+        saved: (f) => notify("saved", f.path),
+      })
+      const tools = {
+        ...client.configTools,
+        importFile: async () => {
+          const raw = await client.configTools.importFile()
+          return raw === null ? null : mask(raw)
+        },
+        exportFile: (name: string, text: string) => client.configTools.exportFile(name, mask(text)),
+      }
+      const openConsole = async () => {
+        try {
+          const url = await client.specific("consoleUrl", {})
+          if (current() && url) await openUrl(url)
+        } catch (e) {
+          if (current()) fail(e)
+        }
+      }
+      const selected = (logs = false) => (
+        <If when={!!list.current()} else={logs ? <Empty label={t("notSelected")} /> : undefined}>
+          <Each of={list.current() ? [list.current()!] : []} key={(item) => item.bin}>
+            {(item) => <Selected client={client} bin={item().bin} logs={logs} />}
+          </Each>
+        </If>
+      )
+      const tabs = [
+        {
+          id: "service",
+          title: () => t("service"),
+          page: () => (
+            <View class="flex-1">
+              {selected()}
+              <ServiceManager
+                provider={provider}
+                tools={() => (
+                  <If when={!!web()}>
+                    <IconButton
+                      id="minio-console"
+                      name="http"
+                      label={t("minio.web")}
+                      onPress={() => void openConsole()}
+                    />
+                  </If>
+                )}
+              />
+            </View>
+          ),
+        },
+        {
+          id: "config",
+          title: () => t("config"),
+          page: () => (
+            <>
+              <Text class="px-3 py-1 text-xs text-muted-foreground">{t("minio.credentials")}</Text>
+              <Configuration
+                editorId="minio-config-editor"
+                language="conf"
+                document={document}
+                tools={tools}
+                check={{
+                  disabled: () => !list.selected() || list.serviceBusy(),
+                  run: () => void list.serviceAction("check"),
+                }}
+              />
+            </>
+          ),
+        },
+        { id: "logs", title: () => t("minio.log"), page: () => selected(true) },
+      ]
+      const scan = () => list.scan(false)
+      return {
+        page: () => <ModulePage id="minio-tabs" tabs={tabs} selected={tab()} onChange={tab.set} />,
+        service: {
+          running: list.running,
+          disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
+          disabledReason: () =>
+            list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
+          toggle: list.toggleService,
+        },
+        groupControl: list.groupControl,
+        startupTargets: serviceTargets(list, scan),
+        initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
+        monitor: list.serviceInUse,
+        tick: () => {
+          void list.refreshStatus()
+        },
+        inUse: () => list.serviceInUse() || document.saving(),
+        dirty: document.dirty,
+        refreshInstalled: () => {
+          void list.refreshAfterChange()
+        },
+        dispose: () => {
+          generation++
+          list.invalidate()
+        },
+      }
+    },
+  )
+}

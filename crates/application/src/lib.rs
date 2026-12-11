@@ -279,6 +279,11 @@ impl AppContext {
         })
     }
 
+    pub fn service_data_directory(&self, module: &str, bin: &std::path::Path) -> Result<PathBuf> {
+        self.admission.request(false, || {
+            self.modules.get(module)?.service_data_directory(bin)
+        })
+    }
     pub fn picked_project_file(
         &self,
         module: &str,

@@ -128,6 +128,13 @@ pub trait SoftwareModule: Send + Sync {
         None
     }
     /// Only the native picker adapter calls this after the user selects an existing file.
+    /// Resolve an installation's module-owned data directory for the native opener.
+    fn service_data_directory(&self, _bin: &Path) -> Result<PathBuf> {
+        Err(flyenv_shared::Error::new(
+            "unsupported_capability",
+            "service data directory",
+        ))
+    }
     fn picked_project_file(
         &self,
         _project: &Path,

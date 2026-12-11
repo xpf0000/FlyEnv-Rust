@@ -80,6 +80,18 @@ impl FlyEnv {
         open_path(path).await.map_err(|e| failure("open", e))
     }
 
+    /// Open only a module-authorized storage directory of a verified installation.
+    pub async fn open_service_data_directory(module_id: String, bin: String) -> Result<(), String> {
+        let path = blocking(move || {
+            context()?
+                .service_data_directory(&module_id, bin.as_ref())
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        open_path(path).await.map_err(|e| failure("open", e))
+    }
+
     /// Return the directory explicitly picked for a project registration.
     pub async fn choose_project_directory() -> Result<Option<String>, String> {
         Ok(pick_paths(nsh_core::file_dialog::OpenDialog::folders())

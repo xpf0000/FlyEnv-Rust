@@ -20,6 +20,7 @@ flyenv-module-api = { path = "../module-api" }
 flyenv-rabbitmq = { path = "../modules/rabbitmq" }
 flyenv-meilisearch = { path = "../modules/meilisearch" }
 flyenv-typesense = { path = "../modules/typesense" }
+flyenv-minio = { path = "../modules/minio" }
 flyenv-mailpit = { path = "../modules/mailpit" }
 flyenv-memcached = { path = "../modules/memcached" }
 flyenv-mongodb = { path = "../modules/mongodb" }

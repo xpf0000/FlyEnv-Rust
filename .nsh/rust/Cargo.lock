@@ -1253,6 +1253,7 @@ dependencies = [
  "flyenv-mailpit",
  "flyenv-meilisearch",
  "flyenv-memcached",
+ "flyenv-minio",
  "flyenv-module-api",
  "flyenv-mongodb",
  "flyenv-mysql-family",
@@ -1392,6 +1393,23 @@ dependencies = [
  "libc",
  "serde",
  "sha2 0.10.9",
+ "tempfile",
+]
+
+[[package]]
+name = "flyenv-minio"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "getrandom 0.4.4",
+ "hmac",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
  "tempfile",
 ]
 

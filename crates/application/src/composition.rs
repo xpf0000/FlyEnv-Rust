@@ -445,6 +445,19 @@ pub(crate) fn register(
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        registry.register(flyenv_minio::MANIFEST, move || {
+            Ok(Arc::new(flyenv_minio::MinioModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(unix)]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
         registry.register(flyenv_mailpit::MANIFEST, move || {
             Ok(Arc::new(flyenv_mailpit::MailpitModule::new(
                 &directory,

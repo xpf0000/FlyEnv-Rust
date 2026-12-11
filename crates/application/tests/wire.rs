@@ -12,6 +12,8 @@ mod language_projects;
 mod meilisearch;
 #[path = "wire/memcached.rs"]
 mod memcached;
+#[path = "wire/minio.rs"]
+mod minio;
 #[path = "wire/mysql_family.rs"]
 mod mysql_family;
 #[path = "wire/php.rs"]
@@ -443,7 +445,7 @@ fn serialize_bridge_contracts() {
         std::fs::write(
             dest,
             serde_json::to_vec(
-                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"rabbitmq":rabbitmq::samples(&app,root.path()),"meilisearch":meilisearch::samples(&app, root.path()),"memcached":memcached::samples(&app, root.path()),"mailpit":{"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("mailpit.ext.webUrl","{}").unwrap()).unwrap()}},"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}}),
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"rabbitmq":rabbitmq::samples(&app,root.path()),"meilisearch":meilisearch::samples(&app, root.path()),"memcached":memcached::samples(&app, root.path()),"minio":minio::samples(&app,root.path()),"mailpit":{"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("mailpit.ext.webUrl","{}").unwrap()).unwrap()}},"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}}),
             )
             .unwrap(),
         )

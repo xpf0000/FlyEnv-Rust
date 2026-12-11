@@ -11,6 +11,7 @@ import { createMongoModule } from "../modules/MongoDB/Module"
 import { createRabbitMQModule } from "../modules/RabbitMQ/Module"
 import { createMeilisearchModule } from "../modules/MeiliSearch/Module"
 import { createTypesenseModule } from "../modules/Typesense/Module"
+import { createMinioModule } from "../modules/Minio/Module"
 import { createMailpitModule } from "../modules/Mailpit/Module"
 import { createMemcachedModule } from "../modules/Memcached/Module"
 import { createSqlModules } from "../modules/MySQLFamily/Module"
@@ -55,7 +56,7 @@ export const modules: AppModules = new AppModules(
     refresh: () => {
       for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
     },
-  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), ...createSqlModules(), createMailpitModule(), createMeilisearchModule(), createTypesenseModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

@@ -123,6 +123,10 @@ python3 scripts/measure-architecture.py \
 
 将两套已有程序的绝对路径写入 FLYENV_TEST_TYPESENSE_BINS（Unix 用冒号分隔），运行 `cargo test --locked -p flyenv-application --test typesense_service -- --include-ignored --nocapture`。原生流程使用 `python3 tests/ui/verify-typesense.py --server /path/to/first/typesense-server /path/to/second/typesense-server`。两版都使用临时数据根、独立索引和随机回环端口。[范围与实测](v1/evidence/macos/typesense-service.md)
 
+### 验证 MinIO 私有对象存储
+
+使用两个本机已有的 MinIO 发行版。macOS 上运行 `python3 tests/parity/verify-minio-service.py --server /path/to/first/minio /path/to/second/minio`。它在临时稀疏卷上执行 Rust 正式 bridge 的 SigV4、对象持久化和回滚用例。正常窗口使用 `python3 tests/ui/verify-minio.py --server /path/to/first/minio /path/to/second/minio`。两项均新建私有根及合成凭据，结束后卸载临时卷。[范围与实测](v1/evidence/macos/minio-service.md)
+
 ### 验证 Mailpit 本地收件
 
 将两套已有 Mailpit 的绝对二进制路径用冒号分隔写入 FLYENV_TEST_MAILPIT_BINS，运行 `cargo test --locked -p flyenv-application --test mailpit_service -- --include-ignored --nocapture --test-threads=1`。原生窗口使用 `python3 tests/ui/verify-mailpit.py --mailpit /path/to/first/mailpit /path/to/second/mailpit`，可附加 `--screenshots-dir`。测试通过临时回环端口只向夹具的 Mailpit 发送 .invalid 地址的样本邮件。[实测与适配范围](v1/evidence/macos/mailpit-service.md)

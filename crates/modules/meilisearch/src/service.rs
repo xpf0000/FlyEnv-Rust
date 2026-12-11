@@ -122,7 +122,11 @@ impl MeilisearchModule {
             &self.owner.path,
             &self.log_name(&plan.version, "out"),
             &self.log_name(&plan.version, "error"),
-            plan.settings.key.as_deref(),
+            output::Filter {
+                secrets: plan.settings.key.clone().into_iter().collect(),
+                fields: &["--master-key", "master_key", "authorization:", "bearer "],
+                omission: b"[Meilisearch diagnostic omitted]\n",
+            },
         )?;
         {
             let mut service = lock(&self.service)?;

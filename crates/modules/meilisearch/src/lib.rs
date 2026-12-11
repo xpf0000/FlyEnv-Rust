@@ -2,7 +2,7 @@
 #![cfg(unix)]
 mod discovery;
 mod document;
-mod output;
+use flyenv_core::service_output as output;
 mod redaction;
 mod service;
 mod settings;

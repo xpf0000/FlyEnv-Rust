@@ -1,0 +1,8 @@
+{
+  "module":"minio",
+  "Empty":{},
+  "Selected":{"bin":"string"},
+  "Storage":{"root":"string","path":"string","stdoutKind":"string","stderrKind":"string"},
+  "Picked":{"bin":"string","path":"string"},
+  "operations":{"storage":{"args":"Selected","result":"Storage"},"setStorage":{"args":"Picked","result":"Storage"},"consoleUrl":{"args":"Empty","result":"string?"}}
+}
