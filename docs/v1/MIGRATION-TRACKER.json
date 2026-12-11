@@ -1406,6 +1406,40 @@
       }
     },
     {
+      "id": "hosts.system-file-preview",
+      "owner": "Hosts site registry / fixed system hosts reader",
+      "source": [
+        "src/render/components/Host/Index.vue",
+        "src/render/components/Host/Hosts.vue",
+        "src/fork/module/Host/UnixHosts.ts",
+        "src/helper-go/unix_hosts.go"
+      ],
+      "implementation": [
+        "crates/modules/hosts/src/system_hosts.rs",
+        "src/modules/Hosts/SystemHosts.tsx"
+      ],
+      "acceptance": "docs/v1/modules/host-sites.md",
+      "depends": ["complete site registry", "fixed system hosts file", "managed block merge"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/helper-hosts-pre.md"
+      },
+      "evidence": ["docs/v1/evidence/macos/system-hosts-preview.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-system-hosts.py --screenshot OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/system-hosts-preview.md"
+        }
+      }
+    },
+    {
       "id": "postgresql.service-profiles",
       "owner": "PostgresModule / working PostgreSQL process",
       "source": [
