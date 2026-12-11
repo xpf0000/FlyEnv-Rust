@@ -126,7 +126,7 @@ app
       throw Error("UI timed out " + test + " " + (await js("document.body.innerText.slice(0,200)")))
     }
     const view = process.env.FLYENV_CAPTURE_VIEWS
-    if (["settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools"].includes(view)) {
+    if (["settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "mailpit", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools"].includes(view)) {
       const capture = require("./" + view + "-captures.cjs")
       await capture({ root, w, until, js, wait })
       watcher.close()
