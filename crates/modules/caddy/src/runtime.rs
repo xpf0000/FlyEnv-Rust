@@ -72,7 +72,7 @@ impl Plan {
 }
 
 impl CaddyModule {
-    fn command(&self, bin: &Path) -> Command {
+    pub(super) fn command(&self, bin: &Path) -> Command {
         let home = self.owner.path.join("home");
         let mut cmd = Command::new(bin);
         cmd.current_dir(&self.owner.path)

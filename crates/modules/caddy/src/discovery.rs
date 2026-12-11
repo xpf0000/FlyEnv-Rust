@@ -5,6 +5,7 @@ use flyenv_platform::{
     scan,
 };
 use flyenv_shared::{Error, directory_batch::DirectoryBatch};
+use std::time::Duration;
 
 impl CaddyModule {
     pub(super) fn verified_bin(&self, path: &Path) -> Result<()> {
@@ -42,6 +43,7 @@ impl InstallationProvider for CaddyModule {
         batch: &DirectoryBatch,
     ) -> Result<InstallationScan> {
         let permit = self.scans.start()?;
+        self.owner.create_subdirectory(Path::new("home"))?;
         let layout = DiscoveryLayout {
             name: "caddy",
             formula: "caddy",
@@ -57,16 +59,21 @@ impl InstallationProvider for CaddyModule {
                 .cache
                 .version(
                     &candidate.bin,
-                    "caddy/version/1",
+                    "caddy/version/2",
                     || permit.check(),
                     |value| version_components(value).is_some(),
                     |bin| {
-                        let (ok, output) = permit.version_output(bin, "version")?;
-                        output
+                        let result = permit.command_output(
+                            self.command(bin).arg("version"),
+                            Duration::from_secs(5),
+                        )?;
+                        String::from_utf8_lossy(&result.stdout)
                             .split_whitespace()
                             .next()
                             .and_then(|value| value.strip_prefix('v'))
-                            .filter(|value| ok && version_components(value).is_some())
+                            .filter(|value| {
+                                result.status.success() && version_components(value).is_some()
+                            })
                             .map(str::to_owned)
                             .ok_or_else(|| Error::new("version", "Expected caddy version"))
                     },

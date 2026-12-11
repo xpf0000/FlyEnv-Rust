@@ -99,7 +99,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-appkit-") as temp, ExitSta
             assert get(ports[i])[0] == 200 and "FlyEnv Caddy" in get(ports[i])[1]
             request = f"/caddy-native-{i}"
             assert get(ports[i], request)[0] == 404
+            assert request in (home / "caddy" / "caddy.log").read_text()
             steps('await app.press("id:tab-logs")\nawait app.waitFor("id:caddy-log")\n'
+                  'await app.waitUntil(()=>app.enabled("id:log-tools"))\n'
+                  'await app.press("id:log-tools")\nawait app.waitFor("id:log-search")\n'
+                  + f'await app.paste("id:log-search",{{text:{json.dumps(request)}}})\n'
+                  'await app.press("text:Next match")\nawait app.press("id:log-tools")\n'
                   + f'await app.waitUntil(()=>app.texts().join("").includes("{request}"),{{timeout:15000}})'
                   + shot(f"caddy-{release}-log.png"))
             steps('await app.press("id:tab-config")\nawait app.waitFor("id:caddy-config-editor")\n'
