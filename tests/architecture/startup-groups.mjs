@@ -180,7 +180,11 @@ const macportsBins = ["83", "84"].map(minor => samePrefix + "/sbin/php-fpm" + mi
 const oldFpm = {
   id: "legacy-php",
   name: "Legacy MacPorts peer",
-  items: [{ id: "member", type: "service-version", module: "php-fpm", versionPath: samePrefix, versionBin: macportsBins[1] }],
+  items: [
+    { id: "member-84", type: "service-version", module: "php-fpm", versionPath: samePrefix + "/", versionBin: macportsBins[1] },
+    { id: "member-83", type: "service-version", module: "php-fpm", versionPath: samePrefix + "/", versionBin: macportsBins[0] },
+    { id: "unknown", type: "service-version", module: "php-fpm", versionPath: samePrefix + "/", versionBin: samePrefix + "/sbin/php-fpm85" },
+  ],
 }
 const fpmCalls = []
 const fpmStates = new Set()
@@ -201,5 +205,6 @@ const fpm = new GroupModel({
 assert.equal(await fpm.load(), true)
 assert.deepEqual(fpm.candidates().map(({item}) => item.versionPath), macportsBins)
 assert.equal(await fpm.run(oldFpm.id, "start"), true)
-assert.deepEqual(fpmCalls, [macportsBins[1]])
+assert.deepEqual(fpmCalls, [macportsBins[1], macportsBins[0]])
+assert.equal(fpm.state(oldFpm.items[2]), "invalid")
 console.log("PASS a stored PHP-FPM member in a shared prefix resolves its original binary")

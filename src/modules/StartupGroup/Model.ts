@@ -32,7 +32,8 @@ function matches(item: Member, target: StartupTarget) {
     item.type === target.kind &&
     (target.kind === "service-version"
       ? item.versionPath === target.identity ||
-        (!!target.legacyPath && item.versionPath === target.legacyPath && item.versionBin === target.bin)
+        (!!target.legacyPath && item.versionPath?.replace(/\/+$/, "") === target.legacyPath &&
+          item.versionBin === target.bin)
       : item.projectId === target.identity && item.projectPath === target.path)
   )
 }
