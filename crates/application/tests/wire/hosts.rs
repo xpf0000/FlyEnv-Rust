@@ -42,9 +42,12 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let status = call("systemHostsWriterStatus", &json!({}));
     assert!(status["available"].is_boolean());
     let invalid_ticket = json!({"id":"unknown-test-confirmation"});
-    let cancelled = call("cancelSystemHosts",&invalid_ticket);
-    assert_eq!(cancelled,false);
-    assert!(app.request("hosts.ext.commitSystemHosts",&invalid_ticket.to_string()).is_err());
+    let cancelled = call("cancelSystemHosts", &invalid_ticket);
+    assert_eq!(cancelled, false);
+    assert!(
+        app.request("hosts.ext.commitSystemHosts", &invalid_ticket.to_string())
+            .is_err()
+    );
     // Production is never enrolled or mutated by this sample. The wire gate obtains the two
     // successful write responses from the same handlers with a separate, unprivileged Unix peer.
     let applied = call("applySites", &json!({}));
