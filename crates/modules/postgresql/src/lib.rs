@@ -2,6 +2,8 @@
 #![cfg(unix)]
 mod discovery;
 mod document;
+mod pgadmin;
+pub use pgadmin::{PythonBinding, compatible as pgadmin_python_version};
 
 mod service;
 use flyenv_core::version_preferences;
@@ -38,6 +40,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 
 pub struct PostgresModule {
     owner: ManagedDirectory,
+    panel: pgadmin::Panel,
     environment: Arc<DiscoveryEnvironment>,
     cache: Arc<VersionCache>,
     scans: ScanControl,
@@ -50,6 +53,13 @@ pub struct PostgresModule {
     sockets: tempfile::TempDir,
 }
 impl PostgresModule {
+    pub fn with_pgadmin_python(
+        mut self,
+        resolve: Arc<dyn Fn() -> Result<PythonBinding> + Send + Sync>,
+    ) -> Self {
+        self.panel.resolver = Some(resolve);
+        self
+    }
     pub fn new(
         root: &Path,
         cache: Arc<VersionCache>,
@@ -64,6 +74,7 @@ impl PostgresModule {
             .permissions(std::fs::Permissions::from_mode(0o700))
             .tempdir_in("/tmp")?;
         Ok(Self {
+            panel: pgadmin::Panel::new(owner.path.clone()),
             owner,
             cache,
             environment,
@@ -141,6 +152,11 @@ impl SoftwareModule for PostgresModule {
             target: Option<String>,
         }
         vec![
+            ModuleOperation::new("pgAdminOpen", |_: pgadmin::Empty| {
+                self.panel.open(&|| self.panel_target())
+            }),
+            ModuleOperation::new("pgAdminStatus", |_: pgadmin::Empty| self.panel.status()),
+            ModuleOperation::new("pgAdminStop", |_: pgadmin::Empty| self.panel.stop()),
             ModuleOperation::new("documentTarget", |r: Selected| {
                 let _guard = lock(&self.files)?;
                 Ok(self.document_for_read(r.bin.as_deref())?.target)

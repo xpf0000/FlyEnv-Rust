@@ -15,6 +15,9 @@ import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
 import { t } from "../../lang"
 import type { Operations } from "./Wire"
+import { LogView } from "../../components/Log"
+import { fail } from "../../core/Notification"
+import { createPgAdmin, PgAdminButton } from "./PgAdmin"
 import { Profiles } from "./Profiles"
 
 export function createPostgresModule(sessions: TerminalSessions) {
@@ -25,6 +28,8 @@ export function createPostgresModule(sessions: TerminalSessions) {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("postgresql")
     const { list, provider } = serviceInstallationTable("postgresql", "PostgreSQL", client, current, {switchVersion: client.startVersion})
+    const pgadmin = createPgAdmin(client, current)
+    const logKind = signal("postgresql")
     const catalogs = new PackageSources(platform.os, false, client)
     const navigation = versionTabs(catalogs.options.length > 0)
     const packages = new CatalogOperations(sessions, catalogs, {
@@ -54,9 +59,22 @@ export function createPostgresModule(sessions: TerminalSessions) {
       configId: "postgresql-config-editor", logId: "postgresql-log", language: "conf", logLabel: () => t("errorLog"),
     })
     const Config = document.config
-    const tools = () => <Profiles client={client} bin={list.running() ? list.service()?.bin ?? "" : list.selected()} running={list.running()}
+    const tools = () => <><If when={list.running()}><PgAdminButton panel={pgadmin} /></If><Profiles client={client} bin={list.running() ? list.service()?.bin ?? "" : list.selected()} running={list.running()}
       disabled={list.serviceBusy() || document.busy() || document.dirty()} busy={profileBusy()} setBusy={profileBusy.set}
-      afterChange={() => profileRevision.update(value => value + 1)} />
+      afterChange={() => profileRevision.update(value => value + 1)} /></>
+    const logs = [
+      {id: "postgresql", title: () => t("errorLog"), page: () =>
+        <Each of={[profileRevision()]} key={value => value}>{() => document.log()}</Each>},
+      ...(["pgadmin-main", "pgadmin-stdout", "pgadmin-stderr"] as const).map(kind => ({
+        id: kind, title: () => t("postgresql." + kind), page: () =>
+          <LogView editorId={kind + "-log"} label={t("postgresql." + kind)}
+            read={cursor => client.readLog(kind, cursor)} reveal={() => client.revealLog(kind)}
+            clear={cursor => {
+              if (!cursor) throw new Error(t("reload"))
+              return client.clearLog(kind, cursor.id)
+            }} fail={fail} />,
+      })),
+    ]
     const tabs = [
       { id: "service", title: () => t("service"), page: () =>
         <ServiceManager provider={provider} tools={tools} onVersions={() => navigation.choose("versions")} /> },
@@ -64,7 +82,7 @@ export function createPostgresModule(sessions: TerminalSessions) {
       { id: "config", title: () => t("config"), page: () =>
         <Each of={[profileRevision()]} key={value => value}>{() => <Config />}</Each> },
       { id: "logs", title: () => t("errorLog"), page: () =>
-        <Each of={[profileRevision()]} key={value => value}>{() => document.log()}</Each> },
+        <ModulePage id="postgresql-log-files" tabs={logs} selected={logKind()} onChange={logKind.set} /> },
     ]
     const scan = async () => {
       const ok = await list.scan(false)
@@ -82,12 +100,12 @@ export function createPostgresModule(sessions: TerminalSessions) {
       groupControl: list.groupControl,
       startupTargets: serviceTargets(list, scan),
       initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
-      monitor: list.serviceInUse,
-      tick: () => { void list.refreshStatus() },
-      inUse: () => list.serviceInUse() || profileBusy() || document.busy() || packages.pending() || sessions.owns("postgresql"),
+      monitor: () => list.serviceInUse() || pgadmin.opening() || pgadmin.running() || pgadmin.stopping(),
+      tick: () => { void list.refreshStatus(); void pgadmin.tick() },
+      inUse: () => pgadmin.opening() || pgadmin.stopping() || list.serviceInUse() || profileBusy() || document.busy() || packages.pending() || sessions.owns("postgresql"),
       dirty: document.dirty,
       refreshInstalled: () => { void list.refreshAfterChange() },
-      dispose: () => { packages.dispose(); catalogs.dispose(); list.invalidate() },
+      dispose: () => { pgadmin.dispose(); packages.dispose(); catalogs.dispose(); list.invalidate() },
     }
   })
 }

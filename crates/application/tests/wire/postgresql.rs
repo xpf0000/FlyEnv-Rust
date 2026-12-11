@@ -56,6 +56,15 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     );
     let final_target = put("postgresql.ext.documentTarget", &args);
     let begin = json!({"bin":bin,"target":final_target["kind"]});
+    let stopped = put("postgresql.ext.pgAdminStop", &json!({}));
+    let status = put("postgresql.ext.pgAdminStatus", &json!({}));
+    assert!(app.request("postgresql.ext.pgAdminOpen", "{}").is_err());
+    for name in ["pgAdminOpen", "pgAdminStatus", "pgAdminStop"] {
+        assert!(
+            app.request(&format!("postgresql.ext.{name}"), r#"{"url":"foreign"}"#)
+                .is_err()
+        );
+    }
     let initialized = put("postgresql.ext.initialize", &begin);
     assert_eq!(initialized, final_target);
     assert_eq!(
@@ -63,6 +72,9 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         "18\n"
     );
     json!({
+        "pgAdminOpen":{"args":{},"result":{"url":"http://127.0.0.1:5050"}},
+        "pgAdminStatus":{"args":{},"result":status},
+        "pgAdminStop":{"args":{},"result":stopped},
         "dataProfile":{"args":args,"result":profile},
         "setDataProfile":{"args":change,"result":changed},
         "documentTarget":{"args":args,"result":target},
@@ -72,10 +84,15 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
 
 #[cfg(not(unix))]
 pub(super) fn samples(_: &AppContext, _: &Path) -> Value {
+    let status = json!({"phase":"stopped","port":null,"pid":null,"error":null});
+    let stopped = status.clone();
     let profile = json!({"directory":"/fixture/postgresql18","defaultDirectory":"/fixture/postgresql18","customRoot":"/fixture/profiles"});
     let target =
         json!({"major":"18","kind":"postgresql:fixture","socketDirectory":"/fixture/socket"});
     json!({
+        "pgAdminOpen":{"args":{},"result":{"url":"http://127.0.0.1:5050"}},
+        "pgAdminStatus":{"args":{},"result":status},
+        "pgAdminStop":{"args":{},"result":stopped},
         "dataProfile":{"args":{},"result":profile},
         "setDataProfile":{"args":{"bin":"/fixture/pg_ctl"},"result":profile},
         "documentTarget":{"args":{},"result":target},

@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-evidence-", dir="/tmp") 
             rel = Path(name)
             if not rel.parts or rel.parts[0] not in {"pgadmin4", dist.name} or ".." in rel.parts:
                 continue
-            if not checksum.startswith("sha256=") or rel.name in {"config_local.py", "config_system.py", "config_distro.py"}:
+            if not checksum.startswith("sha256=") or rel.name in {"config_local.py", "config_system.py", "config_distro.py", "direct_url.json"}:
                 continue
             if rel.suffix in {".db", ".pyc"} or "__pycache__" in rel.parts:
                 continue

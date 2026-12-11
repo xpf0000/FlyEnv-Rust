@@ -149,10 +149,37 @@ impl PostgresModule {
         self.request_stop(action)?;
         self.wait_stopped()
     }
-    fn request_stop(&self, action: ServiceAction) -> Result<()> {
+    pub(super) fn panel_target(&self) -> Result<super::pgadmin::Target> {
         let mut owner = lock(&self.service)?;
-        owner.check_before_stop(action)?;
-        owner.request_stop(|_| {
+        let state = owner.observe("PostgreSQL")?;
+        let pid = state
+            .pid
+            .filter(|_| state.state == Phase::Running && owner.has_child())
+            .ok_or_else(|| Error::new("service", "Start PostgreSQL before opening pgAdmin"))?;
+        let profile = lock(&self.active_profile)?;
+        let net = &profile
+            .as_ref()
+            .ok_or_else(|| Error::new("service", "Running PostgreSQL profile unavailable"))?
+            .network;
+        if !net.addresses.contains(&IpAddr::V4(Ipv4Addr::LOCALHOST)) || net.port == u16::MAX {
+            return Err(Error::new(
+                "port",
+                "pgAdmin needs a PostgreSQL IPv4 loopback port from 1 through 65534",
+            ));
+        }
+        Ok(super::pgadmin::Target {
+            generation: state.generation,
+            pid,
+            port: net.port,
+        })
+    }
+    fn request_stop(&self, action: ServiceAction) -> Result<()> {
+        lock(&self.service)?.check_before_stop(action)?;
+        self.panel
+            .available
+            .store(false, std::sync::atomic::Ordering::Release);
+        self.panel.stop()?;
+        lock(&self.service)?.request_stop(|_| {
             Err(Error::new(
                 "platform",
                 "Unix PostgreSQL supervision required",
@@ -386,6 +413,9 @@ impl PostgresModule {
                         )
                     {
                         lock(&self.service)?.ready(pid);
+                        self.panel
+                            .available
+                            .store(true, std::sync::atomic::Ordering::Release);
                         return Ok(());
                     }
                 }
@@ -401,8 +431,13 @@ impl ServiceProvider for PostgresModule {
     fn status(&self) -> Result<ServiceStatus> {
         let mut owner = lock(&self.service)?;
         let state = owner.observe("PostgreSQL")?;
-        if !owner.has_child() {
-            lock(&self.active_profile)?.take();
+        let ended = !owner.has_child();
+        drop(owner);
+        if ended && lock(&self.active_profile)?.take().is_some() {
+            self.panel
+                .available
+                .store(false, std::sync::atomic::Ordering::Release);
+            self.panel.stop()?;
         }
         Ok(state)
     }

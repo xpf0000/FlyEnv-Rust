@@ -336,11 +336,25 @@ impl ConfigProvider for PostgresModule {
 impl LogProvider for PostgresModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
+        if let Some((path, root)) = self.panel.log(kind)? {
+            return files::read_log(&path, &root, kind, cursor);
+        }
         let doc = self.bound(Some(kind))?;
         files::read_log(&doc.path("pg.log"), &self.owner.path, kind, cursor)
     }
+    fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
+        let _guard = lock(&self.files)?;
+        if let Some((path, root)) = self.panel.log(kind)? {
+            return files::clear_module_log(&path, &root, kind, Some(id));
+        }
+        let doc = self.bound(Some(kind))?;
+        files::clear_module_log(&doc.path("pg.log"), &self.owner.path, kind, Some(id))
+    }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
+        if let Some((path, root)) = self.panel.log(kind)? {
+            return files::clear_module_log(&path, &root, kind, None);
+        }
         let doc = self.bound(Some(kind))?;
         files::clear_log(&doc.path("pg.log"), &self.owner.path, kind)
     }

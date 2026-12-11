@@ -343,15 +343,22 @@ pub(crate) fn register(
                 Ok(native)
             })?;
         }
+        let pg_registry = shared.clone();
         let pg_root = root.to_owned();
         let pg_cache = cache.clone();
         let pg_env = environment.clone();
         registry.register(flyenv_postgresql::MANIFEST, move || {
-            Ok(Arc::new(flyenv_postgresql::PostgresModule::new(
-                &pg_root,
-                pg_cache.clone(),
-                pg_env.clone(),
-            )?))
+            let registry = pg_registry.clone();
+            Ok(Arc::new(
+                flyenv_postgresql::PostgresModule::new(&pg_root, pg_cache.clone(), pg_env.clone())?
+                    .with_pgadmin_python(Arc::new(move || {
+                        let registry = registry
+                            .get()
+                            .and_then(Weak::upgrade)
+                            .ok_or_else(|| Error::new("closing", "Module registry is closing"))?;
+                        resolve_pgadmin_python(&registry)
+                    })),
+            ))
         })?;
         let php_root = root.to_owned();
         let php_cache = Arc::clone(&cache);
@@ -512,6 +519,71 @@ pub(crate) fn terminal_owner(id: &str) -> &str {
 
 pub fn legacy_transfer_route() -> String {
     format!("{}.downloadStatus", MANIFEST.type_flag)
+}
+
+#[cfg(unix)]
+fn resolve_pgadmin_python(registry: &ModuleRegistry) -> Result<flyenv_postgresql::PythonBinding> {
+    use crate::installed::{InstalledQuery, ListStatus, ListTarget, QueryMode};
+    let module = registry.get("python")?;
+    let prefs = module
+        .preferences()
+        .ok_or_else(|| Error::new("python", "Python discovery unavailable"))?;
+    let before = prefs.get_preferences()?;
+    let mut lists = InstalledQuery {
+        mode: QueryMode::Refresh,
+        targets: vec![ListTarget {
+            module: "python".into(),
+            dirs: before.dirs.clone(),
+        }],
+    }
+    .run(registry)?;
+    let list = lists
+        .pop()
+        .ok_or_else(|| Error::new("python", "Python scan did not complete"))?;
+    if list.state != ListStatus::Ready {
+        return Err(list
+            .error
+            .unwrap_or_else(|| Error::new("python", "Python scan failed")));
+    }
+    if prefs.get_preferences()?.dirs != before.dirs {
+        return Err(Error::new("superseded", "Python scan directories changed"));
+    }
+    let compatible: Vec<_> = list
+        .items
+        .iter()
+        .filter_map(|r| flyenv_postgresql::pgadmin_python_version(&r.version).map(|v| (r, v)))
+        .collect();
+    let bin = compatible
+        .iter()
+        .find(|(r, _)| r.in_environment)
+        .or_else(|| compatible.iter().max_by_key(|(_, v)| *v))
+        .map(|(r, _)| r.bin.clone())
+        .ok_or_else(|| {
+            Error::new(
+                "python",
+                "Install a verified Python 3.9–3.13 to open pgAdmin",
+            )
+        })?;
+    let current = bin.clone();
+    let identity = flyenv_platform::version_cache::Fingerprint::read(&bin)?;
+    Ok(flyenv_postgresql::PythonBinding {
+        bin,
+        confirm: Box::new(move || {
+            let now = module
+                .preferences()
+                .ok_or_else(|| Error::new("python", "Python discovery unavailable"))?
+                .get_preferences()?;
+            if now.dirs != before.dirs
+                || flyenv_platform::version_cache::Fingerprint::read(&current)? != identity
+            {
+                return Err(Error::new(
+                    "superseded",
+                    "Python installation or scan directories changed",
+                ));
+            }
+            Ok(())
+        }),
+    })
 }
 
 fn resolve_selected_node(

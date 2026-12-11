@@ -21,7 +21,21 @@ export interface DocumentTarget {
   kind: string
   socketDirectory: string
 }
+export type PanelArgs = Record<string, never>
+export type PanelPhase = "stopped" | "resolving" | "installing" | "starting" | "running" | "stopping" | "failed"
+export interface PanelStatus {
+  phase: PanelPhase
+  pid: number | null
+  port: number | null
+  error: string | null
+}
+export interface PanelOpened {
+  url: string
+}
 export interface Operations {
+  pgAdminOpen: { args: PanelArgs; result: PanelOpened }
+  pgAdminStatus: { args: PanelArgs; result: PanelStatus }
+  pgAdminStop: { args: PanelArgs; result: PanelStatus }
   dataProfile: { args: Selected; result: DataProfile }
   setDataProfile: { args: ChooseProfile; result: DataProfile }
   documentTarget: { args: Selected; result: DocumentTarget }
