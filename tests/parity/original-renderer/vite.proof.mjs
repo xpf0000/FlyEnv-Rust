@@ -2,6 +2,7 @@ import { build } from "vite"
 import vue from "@vitejs/plugin-vue"
 import jsx from "@vitejs/plugin-vue-jsx"
 import { resolve } from "node:path"
+const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
 const settings = process.env.FLYENV_CAPTURE_VIEWS === "settings"
 const projects = process.env.FLYENV_CAPTURE_VIEWS === "node-projects"
@@ -34,7 +35,23 @@ const unusedSetupViews = {
 await build({
   configFile: false,
   base: "./",
-  plugins: [startup && {
+  plugins: [postgresql && {
+    name: "postgresql-fixture-boundaries", enforce: "pre",
+    resolveId(id, from = "") {
+      if ((from.includes("/ServiceManager/index.vue") && id === "./setup") ||
+          (from.includes("/ServiceManager/EXT/index.vue") && id === "./store") ||
+          (from.includes("/PostgreSql/Index.vue") && id === "./setup"))
+        return resolve("postgresql-adapters.mjs")
+      if (from.includes("/PostgreSql/Index.vue") && id === "./PgAdminPanel")
+        return "\0closed-pgadmin"
+      if (from.includes("/PostgreSql/Index.vue") && id === "../VersionManager/index.vue")
+        return "\0unmounted-postgresql-page"
+    },
+    load(id) {
+      if (id === "\0closed-pgadmin") return "export default {opening:false}"
+      if (id === "\0unmounted-postgresql-page") return "export default {}"
+    },
+  }, startup && {
     name:"startup-group-fixture-boundaries", enforce:"pre",
     resolveId(id, importer) {
       if (importer?.includes("/StartupGroup/GroupEditor.vue") && id === "./class/StartupGroupManager") return resolve("startup-adapters.mjs")
@@ -42,6 +59,13 @@ await build({
   }, projects && projectViews, settings && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
+      ...(postgresql ? [{
+        find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|util\/File|components\/(?:ServiceManager\/EXT\/store|PostgreSql\/setup)))$/,
+        replacement: resolve("postgresql-adapters.mjs"),
+      }, {
+        find: "@/components/ServiceManager/Pgsql/extension.vue",
+        replacement: resolve("postgresql-adapters.mjs"),
+      }] : []),
       ...(process.env.FLYENV_CAPTURE_VIEWS === "app-log" ? [{
         find: /^(?:@\/util\/(?:NodeFn|IPC)|@lang\/index|@\/core\/VueExtend)$/,
         replacement: resolve("app-log-adapters.mjs"),

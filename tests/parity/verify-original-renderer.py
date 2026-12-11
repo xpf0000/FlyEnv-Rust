@@ -11,10 +11,11 @@ ROOT = Path(__file__).resolve().parents[2]
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 RESOURCES = Path(__file__).with_name("original-renderer")
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects", "startup-group", "app-log"), default="nginx")
+parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql"), default="nginx")
 parser.add_argument("--redis-fixtures", type=Path, help="Fixture output of verify-redis-major.py --original-fixtures")
 parser.add_argument("--startup-fixture", type=Path, help="Saved native group snapshot to open in the original editor")
 parser.add_argument("--node-fixtures", type=Path, help="Directory with wide.json and narrow.json project rows")
+parser.add_argument("--postgresql-fixtures", type=Path, help="profiles.json and private config/default/log files for 17 and 18")
 parser.add_argument("--app-log-fixtures", type=Path, help="Actual wide and narrow journal snapshots from verify-app-log.py")
 parser.add_argument("--original-checkout", type=Path, default=ROOT.parent / "FlyEnv")
 parser.add_argument("--screenshots-dir", type=Path, required=True)
@@ -46,7 +47,7 @@ def install_rows(tmp):
     (tmp / "static-rows.json").write_text(json.dumps(rows))
 
 
-def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=None, app_log_fixtures=None):
+def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=None, app_log_fixtures=None, postgresql_fixtures=None):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-original-renderer-") as workspace:
         tmp = Path(workspace)
@@ -76,6 +77,16 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
                     name = f"redis-{major}{suffix}"
                     shutil.copyfile(redis_fixtures / name, tmp / name)
             (tmp / "static-rows.json").write_text("[]")
+        elif views == "postgresql":
+            if postgresql_fixtures is None:
+                parser.error("--views postgresql requires --postgresql-fixtures")
+            shutil.copyfile(postgresql_fixtures / "profiles.json", tmp / "postgresql-profiles.json")
+            for major in (17, 18):
+                for suffix in ("conf", "default.conf", "log"):
+                    name = f"postgresql-{major}.{suffix}"
+                    shutil.copyfile(postgresql_fixtures / name, tmp / name)
+            index = tmp / "index.html"
+            index.write_text(index.read_text().replace("/renderer.mjs", "/postgresql-renderer.mjs"))
         elif views == "app-log":
             if app_log_fixtures is None:
                 parser.error("--views app-log requires --app-log-fixtures")
@@ -120,4 +131,4 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
 
 if __name__ == "__main__":
     args = parser.parse_args()
-    run(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.views, args.redis_fixtures, args.node_fixtures, args.startup_fixture, args.app_log_fixtures)
+    run(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.views, args.redis_fixtures, args.node_fixtures, args.startup_fixture, args.app_log_fixtures, args.postgresql_fixtures)
