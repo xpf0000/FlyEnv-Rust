@@ -1,4 +1,6 @@
 //! SDKMAN's existing Java and Maven releases, read from an isolated catalog snapshot.
+#[cfg(unix)]
+mod actions;
 mod catalog;
 #[cfg(unix)]
 mod snapshot;
@@ -11,15 +13,17 @@ use std::sync::Arc;
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "sdkman",
-    capabilities: &[],
+    capabilities: &["terminal"],
 };
 
 pub struct SdkmanModule {
     #[cfg(unix)]
     cache: Arc<VersionCache>,
+    #[cfg(unix)]
+    actions: actions::Actions,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
 #[serde(rename_all = "lowercase")]
 pub enum Candidate {
     Java,
@@ -49,12 +53,14 @@ struct Catalog {
 }
 
 impl SdkmanModule {
-    pub fn new(cache: Arc<VersionCache>) -> Self {
+    pub fn new(cache: Arc<VersionCache>, terminals: Arc<flyenv_terminal::TerminalManager>) -> Self {
         #[cfg(not(unix))]
-        let _ = cache;
+        let _ = (cache, terminals);
         Self {
             #[cfg(unix)]
             cache,
+            #[cfg(unix)]
+            actions: actions::Actions::new(terminals),
         }
     }
 
@@ -75,6 +81,13 @@ impl SdkmanModule {
                     "SDKMAN did not return a version list",
                 ));
             }
+            self.actions.catalog(
+                request.candidate,
+                root,
+                entries
+                    .iter()
+                    .map(|row| (row.identifier.clone(), row.installed)),
+            )?;
             Ok(Catalog {
                 available: true,
                 entries,
@@ -97,8 +110,17 @@ impl SoftwareModule for SdkmanModule {
     }
 
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
-        vec![ModuleOperation::new("catalog", |request: Request| {
-            self.list(request)
-        })]
+        let catalog = ModuleOperation::new("catalog", |request: Request| self.list(request));
+        #[cfg(unix)]
+        {
+            vec![
+                catalog,
+                ModuleOperation::new("open", |request: actions::Request| {
+                    self.actions.open(request, &self.cache)
+                }),
+            ]
+        }
+        #[cfg(not(unix))]
+        vec![catalog]
     }
 }

@@ -40,7 +40,7 @@ pub(super) fn installed_root() -> Result<Option<PathBuf>> {
     Ok(Some(root))
 }
 
-fn bash(cache: &VersionCache) -> Result<PathBuf> {
+pub(super) fn bash(cache: &VersionCache) -> Result<PathBuf> {
     let path = env::var_os("PATH").unwrap_or_default();
     let mut checked = std::collections::BTreeSet::new();
     let roots = [

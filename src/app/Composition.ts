@@ -62,15 +62,16 @@ export const modules: AppModules = new AppModules(
     refresh: () => {
       for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
     },
-  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createGoModule(sessions), createJavaModule((_refresh, current) => {
+  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createGoModule(sessions), createJavaModule((refreshJava, current) => {
     if (platform.os === "windows") return createMavenTab(sessions, current)
-    const java = createSdkmanPage("java", current)
-    const maven = createSdkmanPage("maven", current)
-    const tab = createMavenTab(sessions, current, maven.page)
+    const java = createSdkmanPage("java", current, sessions, refreshJava)
+    const maven = createMavenTab(sessions, current, refreshMaven =>
+      createSdkmanPage("maven", current, sessions, refreshMaven))
     return {
-      ...tab,
-      tabs: [{ id: "sdkman", title: () => "SDKMAN", page: java.page }, ...tab.tabs],
-      dispose: () => { java.dispose(); maven.dispose(); tab.dispose() },
+      ...maven,
+      tabs: [{ id: "sdkman", title: () => "SDKMAN", page: java.page }, ...maven.tabs],
+      pending: () => java.pending() || maven.pending(),
+      dispose: () => { java.dispose(); maven.dispose() },
     }
   }), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,

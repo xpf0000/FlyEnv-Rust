@@ -15,6 +15,22 @@ export interface Catalog {
   available: boolean
   entries: CatalogRow[]
 }
+export type Action = "install" | "uninstall"
+export interface ActionRequest {
+  candidate: Candidate
+  identifier: string
+  action: Action
+  confirmed: boolean
+  resumeOnly: boolean
+  rows: number
+  cols: number
+}
+export interface ActionOpened {
+  id: number
+  pid: number | null
+  resumed: boolean
+}
 export interface Operations {
   catalog: { args: CatalogRequest; result: Catalog }
+  open: { args: ActionRequest; result: ActionOpened }
 }

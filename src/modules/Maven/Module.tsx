@@ -16,10 +16,16 @@ const Maven = {
   capabilities: ["installations", "packageCatalog"],
 } as const
 
-export function createMavenTab(sessions: TerminalSessions, current: () => boolean, sdkman?: () => JSX.Element) {
+type ProviderPage = { page: () => JSX.Element; pending: () => boolean; dispose: () => void }
+
+export function createMavenTab(
+  sessions: TerminalSessions, current: () => boolean,
+  createSdkman?: (refreshInstalled: () => Promise<boolean>) => ProviderPage,
+) {
   const client = new ModuleClient<Installation>(Maven.typeFlag)
   const { list, provider } = installationTable(Maven.typeFlag, Maven.label, client, current)
   const source = signal("local")
+  const sdkman = createSdkman?.(list.refreshAfterChange)
   const catalogs = new PackageSources(platform.os, false, client)
   const operations = new CatalogOperations(sessions, catalogs, {
     module: Maven.typeFlag,
@@ -50,16 +56,17 @@ export function createMavenTab(sessions: TerminalSessions, current: () => boolea
         operations,
         homepage: { label: "maven.apache.org", url: "https://maven.apache.org/" },
       }} /></If>
-      <If when={source() === "maven-sdkman" && !!sdkman}>{sdkman?.()}</If>
+      <If when={source() === "maven-sdkman" && !!sdkman}>{sdkman?.page()}</If>
     </View>
   }
   return {
     tabs: [{ id: "maven", title: () => Maven.label, page }],
-    pending: () => operations.pending() || sessions.owns(Maven.typeFlag),
+    pending: () => operations.pending() || sessions.owns(Maven.typeFlag) || !!sdkman?.pending(),
     refreshInstalled: () => {
       if (loaded || list.fetching()) void list.refreshAfterChange()
     },
     dispose: () => {
+      sdkman?.dispose()
       operations.dispose()
       catalogs.dispose()
       list.invalidate()

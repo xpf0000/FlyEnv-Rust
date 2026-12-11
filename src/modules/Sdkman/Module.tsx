@@ -1,11 +1,15 @@
 import { effect, List, signal, Text, untracked, View } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
-import { Empty, Field, font, Header, IconButton, panel } from "../../components/UI"
+import { Action, confirm, Empty, Field, font, Header, IconButton, panel } from "../../components/UI"
+import { nativeTerminalChannel } from "../../components/Terminal/Provider"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import { PackageTaskController } from "../../components/VersionManager/brew/Controller"
+import { notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
-import type { Candidate, Catalog, Operations } from "./Wire"
+import type { Action as SdkmanAction, Candidate, Catalog, Operations } from "./Wire"
 
-const Sdkman = { typeFlag: "sdkman", capabilities: [] } as const
+const Sdkman = { typeFlag: "sdkman", capabilities: ["terminal"] } as const
 const client = new ModuleClient<Installation, Operations>(Sdkman.typeFlag)
 
 registerMessages("sdkman", {
@@ -15,24 +19,66 @@ registerMessages("sdkman", {
   current: ["Current", "当前"],
 })
 
-export function createSdkmanPage(candidate: Candidate, current: () => boolean) {
+export function createSdkmanPage(
+  candidate: Candidate,
+  current: () => boolean,
+  sessions: TerminalSessions,
+  refreshInstalled: () => Promise<boolean>,
+) {
   const state = signal<Catalog | null>(null)
   const loading = signal(false)
   const search = signal("")
   const error = signal("")
   let disposed = false
-  const load = async () => {
-    if (loading() || disposed) return
+  let inFlight: Promise<Catalog | null> | undefined
+  const load = () => {
+    if (disposed) return Promise.resolve(null)
+    if (inFlight) return inFlight
     loading.set(true)
     error.set("")
-    try {
-      const result = await client.specific("catalog", {candidate})
-      if (!disposed) state.set(result)
-    } catch (cause) {
-      if (!disposed) error.set(cause instanceof Error ? cause.message : String(cause))
-    } finally {
-      if (!disposed) loading.set(false)
-    }
+    inFlight = client.specific("catalog", {candidate})
+      .then(result => {
+        if (disposed) return null
+        state.set(result)
+        return result
+      })
+      .catch(cause => {
+        if (!disposed) error.set(cause instanceof Error ? cause.message : String(cause))
+        return null
+      })
+      .finally(() => {
+        inFlight = undefined
+        if (!disposed) loading.set(false)
+      })
+    return inFlight
+  }
+  const tasks = new PackageTaskController({
+    sessions,
+    confirm: command => confirm("SDKMAN", t("managerCatalog.confirm", {command})),
+    busy: () => notify("busy"),
+    complete: result => {
+      if (result.outcome === "openFailed") return notify("operationFailed", result.error, true)
+      const detail = result.refreshErrors.length
+        ? t("packageRefreshFailed", {sources: result.refreshErrors.join(", ")})
+        : undefined
+      notify("managerCatalog.exited", detail, result.outcome !== "succeeded", {code: result.code})
+    },
+  })
+  const change = (identifier: string, action: SdkmanAction) => {
+    void tasks.runTask(action, {
+      namespace: Sdkman.typeFlag,
+      key: [candidate, action, identifier].join("-"),
+      title: () => ["sdk", action, candidate, identifier].join(" "),
+      channel: nativeTerminalChannel,
+      open: size => client.specific("open", {candidate, identifier, action, confirmed: !size.resumeOnly, ...size}),
+    }, [
+      { name: "SDKMAN", run: async () => {
+        const next = await load()
+        return !!next?.available && next.entries.some(row => row.identifier === identifier && row.installed)
+          === (action === "install")
+      } },
+      { name: t("installed"), run: refreshInstalled },
+    ])
   }
   function page() {
     effect(() => untracked(() => {
@@ -66,11 +112,19 @@ export function createSdkmanPage(candidate: Candidate, current: () => boolean) {
                 <Text testID={prefix + "-current-" + row().identifier}
                   class="text-sm text-muted-foreground">{t("sdkman.current")}</Text>
               </If>
+              <Action id={prefix + "-change-" + row().identifier}
+                label={t(row().installed ? "uninstall" : "install")}
+                disabled={loading()}
+                onPress={() => change(row().identifier, row().installed ? "uninstall" : "install")} />
             </View>
           }
         </List>
       </If>
     </View>
   }
-  return { page, dispose: () => { disposed = true } }
+  return {
+    page,
+    pending: () => tasks.pending() || sessions.owns(Sdkman.typeFlag),
+    dispose: () => { disposed = true; tasks.dispose() },
+  }
 }

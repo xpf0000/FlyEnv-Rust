@@ -20,6 +20,7 @@ def prepare(source, workspace):
     (target/'etc/config').write_text(
         'sdkman_auto_answer=false\nsdkman_auto_env=false\nsdkman_colour_enable=false\n'
         'sdkman_selfupdate_feature=false\nsdkman_healthcheck_enable=false\n'
+        'sdkman_checksum_enable=true\nsdkman_insecure_ssl=false\n'
         'sdkman_curl_connect_timeout=12\nsdkman_curl_max_time=35\n')
     selections = {'java':'8.0.472-amzn', 'maven':'4.0.0-rc-5'}
     for candidate, identifier in selections.items():

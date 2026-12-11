@@ -8,5 +8,6 @@ publish = false
 flyenv-module-api = { path = "../../module-api" }
 flyenv-platform = { path = "../../platform" }
 flyenv-shared = { path = "../../shared" }
+flyenv-terminal = { path = "../../terminal" }
 serde = { version = "1", features = ["derive"] }
 tempfile = "3"

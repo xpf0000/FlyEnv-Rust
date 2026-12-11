@@ -246,6 +246,7 @@ pub(crate) fn register(
     })?;
     let directory = root.to_owned();
     let go_terminals = Arc::clone(&terminals);
+    let sdkman_terminals = Arc::clone(&terminals);
     let node_cache = Arc::clone(&cache);
     let node_environment = Arc::clone(&environment);
     registry.register_with_scan_environment(
@@ -543,7 +544,10 @@ pub(crate) fn register(
     {
         let cache = cache.clone();
         registry.register(flyenv_sdkman::MANIFEST, move || {
-            Ok(Arc::new(flyenv_sdkman::SdkmanModule::new(cache.clone())))
+            Ok(Arc::new(flyenv_sdkman::SdkmanModule::new(
+                cache.clone(),
+                sdkman_terminals.clone(),
+            )))
         })?;
     }
     let mongo_root = root.to_owned();

@@ -42,3 +42,26 @@ fn sdkman_read_only_catalog_keeps_real_local_and_current_markers() {
         );
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn sdkman_change_requires_one_catalog_identifier_and_confirmation() {
+    let root = tempfile::tempdir().unwrap();
+    let app = AppContext::open(root.path().join("app")).unwrap();
+    let request = |identifier, confirmed| {
+        serde_json::json!({"candidate":"maven","identifier":identifier,"action":"install",
+            "confirmed":confirmed,"cols":80,"rows":24,"resumeOnly":false})
+    };
+    for (identifier, confirmed, expected) in [
+        ("release with spaces", true, "Select a valid SDKMAN release"),
+        ("3.9.11", false, "Confirm the SDKMAN change"),
+    ] {
+        let error = app
+            .request(
+                "sdkman.ext.open",
+                &request(identifier, confirmed).to_string(),
+            )
+            .unwrap_err();
+        assert!(error.message.contains(expected), "{error}");
+    }
+}

@@ -5,10 +5,10 @@ use std::collections::BTreeSet;
 
 #[derive(Debug, Serialize)]
 pub struct Row {
-    identifier: String,
+    pub(super) identifier: String,
     version: String,
     vendor: Option<String>,
-    installed: bool,
+    pub(super) installed: bool,
     local: bool,
     current: bool,
 }

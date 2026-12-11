@@ -4,4 +4,4 @@ SDKMAN 目录读取使用已经安装的管理器和可用 Bash。初始化与�
 
 [已验原版行为](../reviews/sdkman-pre.md) · [正常窗口](../evidence/macos/sdkman-catalog.md)
 
-安装、卸载、管理器安装和非 macOS 实机继续验收。
+普通 Java / Maven 页发起确认后的版本变更，用实际 SDKMAN 和共用受管终端。Rust 绑定最近目录中的精确候选、SDKMAN 根目录和初始化脚本身份。两个页共用管理器写入门禁。终端隐藏后任务持续，结束后依据实际改动刷新 SDKMAN 目录和所属安装表。macOS 已全流程验收 Maven 3.9.11。Java 写操作、管理器安装和 Linux 实机继续验收。[版本操作实测](../evidence/macos/sdkman-actions.md)
