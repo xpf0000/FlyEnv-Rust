@@ -295,7 +295,6 @@ export const modules: ModuleEntry[] = [
     icon: "rustfs",
     service: true,
   },
-  { id: "cron", en: "Cron Jobs", zh: "定时任务", group: "other", icon: "time", service: false },
   { id: "git", en: "Git", zh: "Git", group: "other", icon: "github", service: false },
   { id: "tools", en: "Tools", zh: "工具箱", group: "other", icon: "tool", service: false },
 ]

@@ -22,6 +22,10 @@ pub(crate) fn register(
             &groups_root,
         )?))
     })?;
+    let cron_root = root.to_owned();
+    registry.register(flyenv_cron::MANIFEST, move || {
+        Ok(Arc::new(flyenv_cron::Cron::new(&cron_root)?))
+    })?;
     let nginx_environment = Arc::clone(&environment);
     let directory = root.to_owned();
     let nginx_cache = Arc::clone(&cache);
