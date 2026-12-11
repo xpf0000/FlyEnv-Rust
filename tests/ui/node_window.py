@@ -16,6 +16,7 @@ def show_node_navigation(home, *, python=False):
     hidden = {module: False for module in json.loads(metadata) if module != "node"}
     hidden["redis"] = False
     hidden["hosts"] = False
+    hidden["caddy"] = False
     hidden["apache"] = False
     hidden["memcached"] = False
     hidden["php"] = False

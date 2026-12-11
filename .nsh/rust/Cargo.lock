@@ -1228,6 +1228,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "flyenv-apache",
+ "flyenv-caddy",
  "flyenv-core",
  "flyenv-hosts",
  "flyenv-memcached",
@@ -1247,6 +1248,19 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "flyenv-caddy"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "libc",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

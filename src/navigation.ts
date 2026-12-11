@@ -108,7 +108,6 @@ export const modules: ModuleEntry[] = [
     icon: "cloudflare",
     service: false,
   },
-  { asideIndex: 1, id: "caddy", en: "Caddy", zh: "Caddy", group: "webServer", icon: "caddy", service: true },
   {
     id: "frankenphp",
     en: "FrankenPHP",

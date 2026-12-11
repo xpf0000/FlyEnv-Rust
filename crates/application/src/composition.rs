@@ -188,6 +188,16 @@ pub(crate) fn register(
             *lock(&apache_instance)? = Some(Arc::downgrade(&module));
             Ok(module)
         })?;
+        let caddy_root = root.to_owned();
+        let caddy_cache = cache.clone();
+        let caddy_env = environment.clone();
+        registry.register(flyenv_caddy::MANIFEST, move || {
+            Ok(Arc::new(flyenv_caddy::CaddyModule::new(
+                &caddy_root,
+                caddy_cache.clone(),
+                caddy_env.clone(),
+            )?))
+        })?;
         let pg_root = root.to_owned();
         let pg_cache = cache.clone();
         let pg_env = environment.clone();
