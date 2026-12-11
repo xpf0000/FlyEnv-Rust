@@ -337,6 +337,7 @@ impl LanguageProjects {
         }
         let mut aliases = None;
         if let Some(bin) = bin {
+            runtime.configure_environment(bin, &mut env)?;
             let dir = bin
                 .parent()
                 .ok_or_else(|| Error::new("selection", "Invalid interpreter binary path"))?;

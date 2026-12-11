@@ -60,6 +60,8 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
             )
             .unwrap(),
         )
+    } else if module == "golang" {
+        Box::new(flyenv_golang::GoModule::new(other.path(), cache, Default::default()).unwrap())
     } else {
         Box::new(flyenv_python::PythonModule::new(other.path(), cache, Default::default()).unwrap())
     };

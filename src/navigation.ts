@@ -135,7 +135,6 @@ export const modules: ModuleEntry[] = [
     icon: "code_library",
     service: true,
   },
-  { id: "golang", en: "Go", zh: "Go", group: "language", icon: "golang", service: true },
   { id: "gradle", en: "Gradle", zh: "Gradle", group: "language", icon: "gradle", service: false },
   { id: "java", en: "Java", zh: "Java", group: "language", icon: "java", service: true },
   { id: "perl", en: "Perl", zh: "Perl", group: "language", icon: "perl", service: true },

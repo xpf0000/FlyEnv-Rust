@@ -194,6 +194,14 @@ pub trait ProjectRuntime {
         &[]
     }
     #[cfg(unix)]
+    fn configure_environment(
+        &self,
+        _bin: &Path,
+        _environment: &mut std::collections::BTreeMap<std::ffi::OsString, std::ffi::OsString>,
+    ) -> Result<()> {
+        Ok(())
+    }
+    #[cfg(unix)]
     fn script_command(
         &self,
         _project: &LanguageProject,

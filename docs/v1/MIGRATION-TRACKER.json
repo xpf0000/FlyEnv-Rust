@@ -2083,6 +2083,35 @@
       }
     },
     {
+      "id": "golang.bound-foreground-projects",
+      "owner": "Go toolchain and shared LanguageProjects",
+      "source": [
+        "src/fork/module/GoLang/index.ts",
+        "src/fork/module/GoLang/gvm.ts",
+        "src/fork/module/LanguageProject/index.ts",
+        "src/render/components/GoLang/Index.vue"
+      ],
+      "implementation": [
+        "crates/modules/golang/src/lib.rs",
+        "crates/core/src/language_projects/run.rs",
+        "src/modules/Go/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/golang.md",
+      "depends": ["go and gofmt", "scoped toolchain environment", "owned foreground project group"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/go-projects-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/go-projects.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-go-projects.py --go GO_1245 GO_1265 --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/go-projects.md"
+        }
+      }
+    },
+    {
       "id": "tomcat.installed-foreground-jvm",
       "owner": "Tomcat / verified JDK, private CATALINA_BASE and local HTTP",
       "source": [

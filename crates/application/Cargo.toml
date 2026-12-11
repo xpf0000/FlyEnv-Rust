@@ -30,6 +30,7 @@ flyenv-postgresql = { path = "../modules/postgresql" }
 flyenv-caddy = { path = "../modules/caddy" }
 flyenv-php = { path = "../modules/php" }
 flyenv-python = { path = "../modules/python" }
+flyenv-golang = { path = "../modules/golang" }
 flyenv-node = { path = "../modules/node" }
 flyenv-redis = { path = "../modules/redis" }
 flyenv-nginx = { path = "../modules/nginx" }

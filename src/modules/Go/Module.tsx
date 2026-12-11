@@ -1,0 +1,25 @@
+import { languageProjectModule } from "../../components/LanguageProjects/Module"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import { registerMessages, t } from "../../lang/index"
+
+registerMessages("goProjects", {
+  title: ["Go Projects", "Go 项目"],
+  bind: ["Go version", "Go 版本"],
+})
+
+export function createGoModule(sessions: TerminalSessions) {
+  return languageProjectModule({
+    typeFlag: "golang",
+    moduleType: "language",
+    label: { en: "Go", zh: "Go" },
+    icon: "golang",
+    asideIndex: 19,
+    isService: true,
+    isTray: true,
+    capabilities: ["installations", "packageCatalog", "projectServices", "config", "logs"],
+  }, {
+    title: () => t("goProjects.title"),
+    runtimeLabel: () => t("goProjects.bind"),
+    catalogSessions: sessions,
+  })
+}

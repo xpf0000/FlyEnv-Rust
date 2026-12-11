@@ -502,6 +502,18 @@ pub(crate) fn register(
             python_env.clone(),
         )?))
     })?;
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
+        registry.register(flyenv_golang::MANIFEST, move || {
+            Ok(Arc::new(flyenv_golang::GoModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
     let mongo_root = root.to_owned();
     let mongo_cache = Arc::clone(&cache);
     let mongo_env = Arc::clone(&environment);
