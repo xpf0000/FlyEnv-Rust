@@ -44,7 +44,7 @@
 
 上一集成点实测 fmt、locked workspace check/test、Clippy、NSH、架构运行时和负例、wire、调度及完整性检查通过。ohmyrust strict 退出 2，42 条警告均来自生成的 .nsh runner；其 fmt、Clippy、test、deny 和 machete 分项通过。新增的目录探测计数回归已通过。首启引导的落盘、竞争提交与旧数据兼容已通过公开路由测试；首启显式释放文件锁后连续 100 轮 onboarding 路由测试通过，独立复跑 30 轮通过。正式 Redis 集成后 workspace test、Clippy、架构与 wire 门禁通过。
 
-最新本地集成预检 `0a0ffb2` 的 ZIP 保留在 `dist/v1-preflight-0a0ffb2`。清洁源码打包、哈希、许可证、解包签名、三次开窗及包内真实 Nginx/重开/回收通过。旧预检 `78029b1` 曾通过同一包内 Nginx 复跑，其产物已随退役缓存清理，可按记录重建。V1 候选继续按全范围验收。[最新打包证据](evidence/macos/release-preflight-0a0ffb2.md) · [早期预检](evidence/macos/release-preflight.md)
+macOS arm64 最新本地集成预检 `4109eaa` 的 ZIP 保留在 `dist/v1-preflight-macos-4109eaa`。清洁源码打包、哈希、许可证、解包签名和三次开窗通过。锁屏会话中的包内 Nginx 自动操作停在导航控件，上一预检 `0a0ffb2` 保留了包内真实 Nginx、配置重开及正常退出的实测归档。更早的 `78029b1` 归档已随退役缓存清理，可按记录重建。V1 候选继续按全范围验收。[新包启动证据](evidence/macos/release-preflight-4109eaa.md) · [上一包实装](evidence/macos/release-preflight-0a0ffb2.md) · [早期预检](evidence/macos/release-preflight.md)
 
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 
