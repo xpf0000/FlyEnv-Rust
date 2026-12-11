@@ -10,3 +10,5 @@
 [GVM 正常窗口](../evidence/macos/go-gvm.md)
 
 [静态安装](../evidence/macos/go-static.md)
+
+[新建项目的原版复跑与冲突断言](../reviews/go-templates-pre.md)

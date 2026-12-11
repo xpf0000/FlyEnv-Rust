@@ -2196,6 +2196,25 @@
       }
     },
     {
+      "id": "golang.new-standard-project",
+      "owner": "Go project template, selected toolchain and destination",
+      "source": [
+        "src/render/components/GoLang/Index.vue",
+        "src/render/components/Host/CreateProject/go/index.vue",
+        "src/render/components/Host/CreateProject/go/create.vue",
+        "src/render/components/Host/CreateProject/go/create.win.vue",
+        "src/render/components/Host/CreateProject/go/version.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/golang.md",
+      "depends": ["selected Go runtime", "native folder chooser", "safe project destinations"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/go-templates-pre.md"},
+      "evidence": []
+    },
+    {
       "id": "golang.official-static-archives",
       "owner": "Go official release metadata and owned transfer",
       "source": [
