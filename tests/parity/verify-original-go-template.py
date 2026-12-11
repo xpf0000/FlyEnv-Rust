@@ -1,4 +1,4 @@
-"""Replay the pinned original Standard Go template with two actual toolchains on macOS."""
+"""Replay Standard project generation and inspect five web templates from pinned FlyEnv."""
 
 import argparse
 import json
@@ -11,6 +11,7 @@ REVISION = 'c39c72dfa6bbfcd61c65fae29231b99460e8bc7c'
 SOURCE = 'src/render/components/Host/CreateProject/go/version.ts'
 SANDBOX = ('/usr/bin/sandbox-exec', '-p', '(version 1)(allow default)(deny network-outbound)')
 MAIN = b'package main\n\nfunc main() {}\n'
+WEB_TEMPLATES = ('Gin', 'Echo', 'Fiber', 'Iris', 'GoFrame')
 
 
 def load_templates(original, workspace):
@@ -22,16 +23,21 @@ def load_templates(original, workspace):
     return json.loads(data)
 
 
-def replay(go, template, workspace):
+def isolated_go(go, workspace):
     for name in ('home', 'cache', 'gopath', 'tmp', 'destination with spaces'):
         (workspace / name).mkdir(parents=True)
     folder = workspace / 'destination with spaces'
-    (folder / 'notes.txt').write_text('Existing unrelated file\n')
     env = {'HOME': str(workspace / 'home'), 'PATH': f'{go.parent}:/usr/bin:/bin', 'LC_ALL': 'C',
            'TMPDIR': str(workspace / 'tmp'), 'GOCACHE': str(workspace / 'cache'),
            'GOPATH': str(workspace / 'gopath'), 'GOENV': 'off', 'GOWORK': 'off',
            'GOTOOLCHAIN': 'local', 'GOPROXY': 'off', 'GOTELEMETRY': 'off', 'CGO_ENABLED': '0',
            'GOMAXPROCS': '2'}
+    return folder, env
+
+
+def replay(go, template, workspace):
+    folder, env = isolated_go(go, workspace)
+    (folder / 'notes.txt').write_text('Existing unrelated file\n')
 
     def run(*argv):
         result = subprocess.run([*SANDBOX, *argv], cwd=folder, env=env, text=True,
@@ -57,6 +63,19 @@ def replay(go, template, workspace):
     return version
 
 
+def inspect_web_sources(go, templates, workspace):
+    for name in WEB_TEMPLATES:
+        folder, env = isolated_go(go, workspace / name)
+        template, = templates[name]['list']
+        original = subprocess.run([*SANDBOX, '/bin/bash', '--noprofile', '--norc', '-c', template['command']],
+                                  env=env, cwd=folder, timeout=15, text=True, capture_output=True)
+        assert original.returncode == 0 and (folder / 'main.go').is_file(), original.stderr
+        syntax = subprocess.run([*SANDBOX, go.parent / 'gofmt', 'main.go'], env=env, cwd=folder,
+                                timeout=5, text=True, capture_output=True)
+        assert syntax.returncode != 0 and 'missing import path' in syntax.stderr, syntax.stderr
+        print(f'{name}: shell returned success; generated Go failed to parse ({syntax.stderr.splitlines()[0]}).')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--original', required=True, type=Path)
@@ -69,9 +88,10 @@ def main():
                                   'Go-Zero', 'Buffalo', 'Hugo (Static)', 'Cobra (CLI)'}
         template, = templates['Go (Standard)']['list']
         assert template['name'] == 'latest' and template['version'] == '*'
-        versions = {replay(go.resolve(strict=True), template, workspace / str(index))
-                    for index, go in enumerate(args.go)}
+        toolchains = [go.resolve(strict=True) for go in args.go]
+        versions = {replay(go, template, workspace / str(index)) for index, go in enumerate(toolchains)}
         assert len(versions) == 2
+        inspect_web_sources(toolchains[-1], templates, workspace / 'web')
 
 
 if __name__ == '__main__':

@@ -10,4 +10,6 @@ Unix 和 Windows 对话框均可选择目标文件夹、系统 Go 或一个实�
 python3 tests/parity/verify-original-go-template.py --original FLYENV --go GO_1245 GO_1265
 ```
 
+Go 1.26.5 同时复跑 Gin、Echo、Fiber、Iris 和 GoFrame 的原 Unix 命令。无网络时依赖查询失败，后续 `printf` 仍生成文件并返回 0。五份文件的导入路径和路由字符串均失去引号，真实 `gofmt` 全部拒绝。这五个模板须分开验证依赖取得、实际生成源码、构建和对应 HTTP 路由，任何必要步骤失败应保留已有目标文件。Go-Zero、Buffalo、Hugo 和 Cobra 则需分别验证原版依赖的生成器、生成根目录和运行效果。
+
 Standard 的接入验收要求通过普通窗口选目录和真实工具链，显示生成终态，使用实际生成源文件构建并执行，重复选择同一路径时保留已有文件并显示冲突。允许原目录已有无关文件。目录取消及非零退出时不得生成半成品。系统 Go 与显式安装的选择、确认后打开目录、重返界面、Windows/Linux 及另外九个模板分别验收。独立前审待审查代理恢复，当前为主代理调查和原版可复跑测试。

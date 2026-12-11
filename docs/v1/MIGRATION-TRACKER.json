@@ -2236,6 +2236,41 @@
       "evidence": []
     },
     {
+      "id": "golang.new-web-framework-projects",
+      "owner": "Go project templates and real framework dependencies",
+      "source": [
+        "src/render/components/Host/CreateProject/go/index.vue",
+        "src/render/components/Host/CreateProject/go/create.vue",
+        "src/render/components/Host/CreateProject/go/create.win.vue",
+        "src/render/components/Host/CreateProject/go/version.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/golang.md",
+      "depends": ["selected Go runtime", "official framework modules", "valid generated source and working HTTP route"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/go-templates-pre.md"},
+      "evidence": []
+    },
+    {
+      "id": "golang.new-generator-projects",
+      "owner": "Go project templates and fixed generator commands",
+      "source": [
+        "src/render/components/Host/CreateProject/go/create.vue",
+        "src/render/components/Host/CreateProject/go/create.win.vue",
+        "src/render/components/Host/CreateProject/go/version.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/golang.md",
+      "depends": ["selected Go runtime", "verified generator identity", "safe destination and explicit task ownership"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/go-templates-pre.md"},
+      "evidence": []
+    },
+    {
       "id": "golang.official-static-archives",
       "owner": "Go official release metadata and owned transfer",
       "source": [
