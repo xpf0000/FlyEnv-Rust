@@ -125,6 +125,16 @@ impl SoftwareModule for MinioModule {
     fn service_data_directory(&self, bin: &Path) -> Result<PathBuf> {
         Ok(self.storage(bin)?.path)
     }
+    fn console_credential(&self, generation: u64, secret: bool) -> Result<String> {
+        self.with_console(Some(generation), |_, settings| {
+            if secret {
+                settings.password.clone()
+            } else {
+                settings.user.clone()
+            }
+        })?
+        .ok_or_else(|| Error::new("console", "The MinIO Console is not running"))
+    }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         #[derive(serde::Deserialize)]
         #[serde(deny_unknown_fields)]

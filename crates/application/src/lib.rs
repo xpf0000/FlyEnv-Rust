@@ -284,6 +284,15 @@ impl AppContext {
             self.modules.get(module)?.service_data_directory(bin)
         })
     }
+
+    pub fn minio_console_credential(&self, generation: u64, secret: bool) -> Result<String> {
+        self.admission.request(false, || {
+            self.modules
+                .get("minio")?
+                .console_credential(generation, secret)
+        })
+    }
+
     pub fn picked_project_file(
         &self,
         module: &str,

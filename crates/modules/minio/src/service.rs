@@ -43,23 +43,36 @@ impl MinioModule {
         }
     }
     pub(super) fn web_url(&self) -> Result<Option<String>> {
+        self.with_console(None, |port, _| format!("http://127.0.0.1:{port}/"))
+    }
+    pub(super) fn with_console<T>(
+        &self,
+        expected_generation: Option<u64>,
+        use_console: impl FnOnce(u16, &settings::Settings) -> T,
+    ) -> Result<Option<T>> {
         let _guard = lock(&self.operation)?;
         let state = self.status()?;
         let Some(pid) = state.pid.filter(|_| state.state == Phase::Running) else {
             return Ok(None);
         };
+        if expected_generation.is_some_and(|generation| generation != state.generation) {
+            return Err(Error::new("superseded", "The MinIO Console changed"));
+        }
         if !lock(&self.service)?.owns_group_member(pid) {
             return Err(Error::new("ownership", "MinIO process ownership changed"));
         }
-        let plan = lock(&self.runtime)?;
-        let plan = plan
-            .as_ref()
+        let plan = lock(&self.runtime)?
+            .clone()
             .ok_or_else(|| Error::new("ownership", "MinIO runtime is missing"))?;
         let Some(port) = plan.settings.console else {
             return Ok(None);
         };
         readiness::ready(pid, &plan.settings)?;
-        Ok(Some(format!("http://127.0.0.1:{port}/")))
+        let current = self.status()?;
+        if current.state != Phase::Running || current.generation != state.generation {
+            return Err(Error::new("superseded", "The MinIO Console changed"));
+        }
+        Ok(Some(use_console(port, &plan.settings)))
     }
     fn start(&self, plan: Arc<Plan>, action: &mut ServiceAction) -> Result<ServiceStatus> {
         self.verified_version(&plan.bin)?;

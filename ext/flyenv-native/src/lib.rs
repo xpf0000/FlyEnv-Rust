@@ -92,6 +92,27 @@ impl FlyEnv {
         open_path(path).await.map_err(|e| failure("open", e))
     }
 
+    /// Copy an active MinIO Console credential without returning it to the UI.
+    pub async fn copy_minio_console_credential(
+        generation: String,
+        secret: bool,
+    ) -> Result<(), String> {
+        let generation = generation
+            .parse::<u64>()
+            .map_err(|_| failure("argument", "Invalid MinIO service generation"))?;
+        let credential = blocking(move || {
+            context()?
+                .minio_console_credential(generation, secret)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        match set_clipboard(credential).await {
+            ClipboardWrite::Failed => Err(failure("clipboard", "Could not copy MinIO credentials")),
+            ClipboardWrite::Written | ClipboardWrite::Requested => Ok(()),
+        }
+    }
+
     /// Return the directory explicitly picked for a project registration.
     pub async fn choose_project_directory() -> Result<Option<String>, String> {
         Ok(pick_paths(nsh_core::file_dialog::OpenDialog::folders())

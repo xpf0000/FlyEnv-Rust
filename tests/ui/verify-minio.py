@@ -73,7 +73,11 @@ def main():
                       'await app.paste("id:minio-config-editor",{text:'+json.dumps(config)+'})\nawait app.keyboard.press("mod+s")\n'
                       'await app.waitUntil(()=>app.texts().some(v=>v.startsWith("Saved")))\nawait app.press("id:notice-close")\n'
                       +(shot('minio-config.png') if index==0 else '')+'await app.press("id:tab-service")\n'+act('start','stop')
-                      +('await app.waitFor("id:minio-console")\n'+shot('minio-service.png') if index==0 else ''))
+                      +('await app.waitFor("id:minio-console")\n'
+                        'expect(app.enabled("id:minio-copy-username")).toBe(true)\n'
+                        'expect(app.enabled("id:minio-copy-password")).toBe(true)\n'+shot('minio-service.png') if index==0 else
+                        'expect(app.count("id:minio-copy-username")).toBe(0)\n'
+                        'expect(app.count("id:minio-copy-password")).toBe(0)\n'))
                 initial=owner(api)
                 assert len(initial)==1 and (owner(console)==initial if index==0 else not owner(console))
                 assert s3(api,'GET','/',None)[0]==403

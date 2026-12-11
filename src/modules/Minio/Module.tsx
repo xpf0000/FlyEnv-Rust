@@ -17,6 +17,8 @@ import type { Operations, Storage } from "./Wire"
 
 registerMessages("minio", {
   web: ["Open MinIO Console", "打开 MinIO 控制台"],
+  copyUsername: ["Copy username", "复制用户名"],
+  copyPassword: ["Copy password", "复制密码"],
   folder: ["Object data directory", "对象存储目录"],
   change: ["Change directory", "更改目录"],
   choose: ["Choose folder", "选择文件夹"],
@@ -200,7 +202,8 @@ export function createMinioModule() {
         switchVersion: (bin) => client.control("start", bin),
       })
       const tab = signal("service"),
-        web = signal<string | null>(null)
+        web = signal<string | null>(null),
+        copying = signal(false)
       let observed = ""
       let generation = 0
       effect(() => {
@@ -243,6 +246,19 @@ export function createMinioModule() {
           if (current()) fail(e)
         }
       }
+      const copyConsoleCredential = async (secret: boolean) => {
+        const running = list.service()
+        if (!web() || running?.state !== "running" || copying() || list.serviceBusy()) return
+        copying.set(true)
+        try {
+          await FlyEnv.copyMinioConsoleCredential(String(running.generation), secret)
+          if (current()) notify("copied")
+        } catch (e) {
+          if (current()) fail(e)
+        } finally {
+          copying.set(false)
+        }
+      }
       const selected = (logs = false) => (
         <If when={!!list.current()} else={logs ? <Empty label={t("notSelected")} /> : undefined}>
           <Each of={list.current() ? [list.current()!] : []} key={(item) => item.bin}>
@@ -261,12 +277,26 @@ export function createMinioModule() {
                 provider={provider}
                 tools={() => (
                   <If when={!!web()}>
-                    <IconButton
-                      id="minio-console"
-                      name="http"
-                      label={t("minio.web")}
-                      onPress={() => void openConsole()}
-                    />
+                    <View class="flex-row items-center gap-1">
+                      <IconButton
+                        id="minio-console"
+                        name="http"
+                        label={t("minio.web")}
+                        onPress={() => void openConsole()}
+                      />
+                      <Action
+                        id="minio-copy-username"
+                        label={t("minio.copyUsername")}
+                        disabled={copying() || list.serviceBusy()}
+                        onPress={() => void copyConsoleCredential(false)}
+                      />
+                      <Action
+                        id="minio-copy-password"
+                        label={t("minio.copyPassword")}
+                        disabled={copying() || list.serviceBusy()}
+                        onPress={() => void copyConsoleCredential(true)}
+                      />
+                    </View>
                   </If>
                 )}
               />

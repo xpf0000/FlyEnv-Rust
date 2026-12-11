@@ -129,6 +129,8 @@ fn signed_objects_survive_stops_and_isolated_release_switches() {
     let (api, console) = free_ports();
     let app = AppContext::open(root.clone()).unwrap();
     choose(&app, &bins[0], &dirs);
+    assert!(app.minio_console_credential(0, false).is_err());
+    assert!(app.request("minio.ext.consoleCredential", "{}").is_err());
     let raw = fs::read_to_string(root.join("minio/minio.conf")).unwrap();
     let user = raw
         .lines()
@@ -155,6 +157,14 @@ fn signed_objects_survive_stops_and_isolated_release_switches() {
     );
     let a = call(&app, "minio.start", json!({"bin":bins[0]}));
     assert_eq!(a["state"], "running");
+    let generation = a["generation"].as_u64().unwrap();
+    let copy_credentials = |generation| {
+        let access = app.minio_console_credential(generation, false).unwrap();
+        let secret = app.minio_console_credential(generation, true).unwrap();
+        assert!(access == user && secret == key);
+    };
+    copy_credentials(generation);
+    assert!(app.minio_console_credential(generation + 1, true).is_err());
     assert_eq!(
         call(&app, "minio.ext.consoleUrl", json!({})),
         format!("http://127.0.0.1:{console}/")
@@ -184,6 +194,10 @@ fn signed_objects_survive_stops_and_isolated_release_switches() {
             &cfg.replace(
                 &format!("{name}=127.0.0.1:{was}"),
                 &format!("{name}=127.0.0.1:{p}"),
+            )
+            .replace(
+                "MINIO_ROOT_PASSWORD=<stored-credential>",
+                "MINIO_ROOT_PASSWORD=saved-but-inactive-fixture",
             ),
         );
         assert_eq!(
@@ -192,10 +206,20 @@ fn signed_objects_survive_stops_and_isolated_release_switches() {
                 .code,
             "listen"
         );
-        assert_eq!(call(&app, "minio.status", json!({}))["pid"], a["pid"]);
+        let unchanged = call(&app, "minio.status", json!({}));
+        assert_eq!(unchanged["pid"], a["pid"]);
+        assert!(app.minio_console_credential(generation, true).is_err());
+        copy_credentials(unchanged["generation"].as_u64().unwrap());
         assert_eq!(
             s3(api, "GET", "/private-bucket/object", credentials, &[]).1,
             b"release A"
+        );
+        save(
+            &app,
+            &cfg.replace(
+                "MINIO_ROOT_PASSWORD=<stored-credential>",
+                &format!("MINIO_ROOT_PASSWORD={key}"),
+            ),
         );
     }
     let v6 = TcpListener::bind((Ipv6Addr::LOCALHOST, 0)).unwrap();
@@ -238,6 +262,8 @@ fn signed_objects_survive_stops_and_isolated_release_switches() {
     assert!(!late.message.contains(key));
     let recovered = call(&app, "minio.status", json!({}));
     assert_ne!(recovered["pid"], a["pid"]);
+    assert!(app.minio_console_credential(generation, true).is_err());
+    copy_credentials(recovered["generation"].as_u64().unwrap());
     assert_eq!(
         s3(api, "GET", "/private-bucket/object", credentials, &[]).1,
         b"release A"
@@ -296,6 +322,11 @@ fn signed_objects_survive_stops_and_isolated_release_switches() {
     call(&app, "minio.restart", json!({"bin":bins[1]}));
     closed(console);
     assert!(call(&app, "minio.ext.consoleUrl", json!({})).is_null());
+    let without_console = call(&app, "minio.status", json!({}));
+    assert!(
+        app.minio_console_credential(without_console["generation"].as_u64().unwrap(), true)
+            .is_err()
+    );
     assert_eq!(
         s3(api, "GET", "/private-bucket/object", credentials, &[]).1,
         b"release B"

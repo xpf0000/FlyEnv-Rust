@@ -135,6 +135,13 @@ pub trait SoftwareModule: Send + Sync {
             "service data directory",
         ))
     }
+    /// Read one credential of the confirmed running console for the native clipboard.
+    fn console_credential(&self, _generation: u64, _secret: bool) -> Result<String> {
+        Err(flyenv_shared::Error::new(
+            "unsupported_capability",
+            "console credentials",
+        ))
+    }
     fn picked_project_file(
         &self,
         _project: &Path,
