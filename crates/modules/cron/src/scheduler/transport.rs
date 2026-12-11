@@ -74,7 +74,16 @@ impl Transport {
         Ok(())
     }
 }
-pub(super) fn account_lock(directory: &Path) -> Result<fs::File> {
+pub(super) struct AccountLock(fs::File);
+
+impl Drop for AccountLock {
+    fn drop(&mut self) {
+        // A concurrently forked child can briefly retain this open file description.
+        let _ = self.0.unlock();
+    }
+}
+
+pub(super) fn account_lock(directory: &Path) -> Result<AccountLock> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     // SAFETY: reading the effective UID has no pointer arguments.
     let uid = unsafe { libc::geteuid() };
@@ -93,9 +102,29 @@ pub(super) fn account_lock(directory: &Path) -> Result<fs::File> {
     }
     file.try_lock()
         .map_err(|_| Error::new("inUse", "Another FlyEnv scheduler update is running"))?;
+    let lease = AccountLock(file);
     let current = path.symlink_metadata()?;
     if current.dev() != md.dev() || current.ino() != md.ino() {
         return Err(super::conflict());
     }
-    Ok(file)
+    Ok(lease)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn releasing_account_lock_allows_reentry_while_a_duplicate_is_open() {
+        let directory = tempfile::tempdir().unwrap();
+        let lease = account_lock(directory.path()).unwrap();
+        let inherited = lease.0.try_clone().unwrap();
+        assert!(matches!(account_lock(directory.path()), Err(error) if error.code == "inUse"));
+
+        drop(lease);
+        let next_lease = account_lock(directory.path()).unwrap();
+        drop(inherited);
+        assert!(matches!(account_lock(directory.path()), Err(error) if error.code == "inUse"));
+        drop(next_lease);
+    }
 }

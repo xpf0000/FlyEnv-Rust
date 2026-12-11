@@ -1188,6 +1188,7 @@
       "implementation": [
         "crates/modules/cron/src/scheduler.rs",
         "crates/modules/cron/src/scheduler/table.rs",
+        "crates/modules/cron/src/scheduler/transport.rs",
         "src/modules/Cron/Page.tsx"
       ],
       "acceptance": "docs/v1/modules/cron-unix-scheduler.md",
