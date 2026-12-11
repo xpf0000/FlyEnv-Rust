@@ -54,6 +54,16 @@ pub struct Sites {
     edit: Mutex<()>,
 }
 #[cfg(unix)]
+impl Drop for Sites {
+    fn drop(&mut self) {
+        // A fork can briefly keep the file description alive after its owner closes it.
+        if let Some(lease) = std::sync::Arc::get_mut(&mut self.directory.lease) {
+            let _ = lease.unlock();
+        }
+    }
+}
+
+#[cfg(unix)]
 mod retired_logs;
 
 fn valid_id(value: &str) -> bool {
@@ -443,5 +453,43 @@ impl Sites {
             doc.rows.remove(index);
             Ok(())
         })
+    }
+}
+
+#[cfg(all(test, unix))]
+mod lease_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn final_sites_owner_releases_its_lock_while_a_duplicated_descriptor_is_open() {
+        let home = tempfile::tempdir().unwrap();
+        let sites = Sites::open(home.path()).unwrap();
+        // dup and fork both inherit the open file description holding flock.
+        let inherited_fd = sites.directory.lease.try_clone().unwrap();
+        let (released, ready) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let home = home.path();
+            let waiting = scope.spawn(move || {
+                ready.recv().unwrap();
+                let reopened = Sites::open(home);
+                drop(inherited_fd);
+                reopened.unwrap();
+            });
+            drop(sites);
+            released.send(()).unwrap();
+            waiting.join().unwrap();
+        });
+    }
+
+    #[test]
+    fn another_lease_owner_retains_the_lock_after_sites_drops() {
+        let home = tempfile::tempdir().unwrap();
+        let sites = Sites::open(home.path()).unwrap();
+        let owner = Arc::clone(&sites.directory.lease);
+        drop(sites);
+        assert_eq!(Sites::open(home.path()).err().unwrap().code, "inUse");
+        drop(owner);
+        Sites::open(home.path()).unwrap();
     }
 }

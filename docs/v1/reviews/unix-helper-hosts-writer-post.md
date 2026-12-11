@@ -20,3 +20,7 @@
 | 发布前连接断开 | 原截止时间内保留原错误。期限过后以新快照、同一文件身份、同一监听节点及内核对端 PID 验证，发送一项新的清理。换成另一个真正的测试进程后，旧清理不会传给它。同字节替换文件的 inode 也会触发冲突。 |
 
 `cargo test --locked -p flyenv-hosts -- --test-threads=1` 21/21，`python3 scripts/check-wire.py --self-test` 35 个 DTO/枚举及 51 个模块方法，架构静态与反例通过。另两次并行运行中，旧站点测试在 drop 后立即重新打开登记根收到 `inUse`；该次正在派生多个临时进程。这个共享目录锁问题与这里的 writer 关停需要区分，串行复测成功。
+
+## 站点目录锁的独立修补
+
+`Sites` 私有持有 `ManagedDirectory`。并行测试在最后一个站点实例释放后立即打开同一根，两次观察到 `inUse`。以 `File::try_clone` 保持同一 open file description，在另一线程立即重开可稳定复现。Unix 下最终 `Sites` 释放前确认 `Arc<File>` 只剩自身，再显式解除锁；存在另一份真正的 `Arc` 时仍保持独占。对照测试首轮 1 成功、1 失败。仅修补 `Sites` 后，正常并行运行 23/23，使用同一测试程序又独立重复 12 轮，每轮 23/23。`cargo clippy --locked -p flyenv-hosts --all-targets -- -D warnings` 通过。其他模块仍使用各自的现有生命周期。
