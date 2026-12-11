@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import signal
 import socket
+import ssl
 import subprocess
 import tempfile
 import time
@@ -62,7 +63,7 @@ def setup(distribution, area, index):
 
 
 @contextmanager
-def server(home, port, transport):
+def server(home, port, transport, fetch=request):
     env = {"HOME": str(home/"user"), "TMPDIR": str(home/"tmp"), "ES_TMPDIR": str(home/"tmp"),
            "ES_PATH_CONF": str(home/"config"), "PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8"}
     # The engine installs its own macOS process sandbox during bootstrap.
@@ -79,9 +80,9 @@ def server(home, port, transport):
             while time.monotonic()<until and launcher.poll() is None:
                 try:
                     pid = int(receipt.read_text())
-                    status, product, about = request(port,"GET","/")
+                    status, product, about = fetch(port,"GET","/")
                     if status == 200 and product == "Elasticsearch":
-                        node = next(iter(request(port,"GET","/_nodes/_local/process")[2]["nodes"].values()))
+                        node = next(iter(fetch(port,"GET","/_nodes/_local/process")[2]["nodes"].values()))
                         assert node["process"]["id"] == pid and os.getpgid(pid) == launcher.pid
                         owned = subprocess.run(["/usr/sbin/lsof","-anP","-p",str(pid),f"-iTCP:{port}",
                                                 "-sTCP:LISTEN","-Fn"],capture_output=True,text=True)
@@ -91,10 +92,12 @@ def server(home, port, transport):
                         transport_list = subprocess.run(["/usr/sbin/lsof", "-anP", "-p", str(pid),
                             f"-iTCP:{transport}", "-sTCP:LISTEN", "-Fn"], capture_output=True, text=True)
                         assert f"n127.0.0.1:{transport}" in transport_list.stdout.splitlines()
-                        health = request(port, "GET", "/_cluster/health?wait_for_status=yellow&timeout=1s")[2]
+                        health = fetch(port, "GET", "/_cluster/health?wait_for_status=yellow&timeout=1s")[2]
                         if health.get("status") in ("yellow", "green"):
                             ready = (version, pid, launcher.pid)
                             break
+                except ssl.SSLCertVerificationError:
+                    raise
                 except (OSError,ValueError,http.client.HTTPException):
                     pass
                 time.sleep(.2)

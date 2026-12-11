@@ -5,3 +5,5 @@
 三份配置及日志来自明确的安装选择。启动器执行同发行的 JDK，真实运行的 JVM 应同时持有 HTTP 与 transport，API 返回相同进程及版本，索引可搜索后才报告就绪。版本切换或已保存配置的候选失败时，原运行快照可重新启动，保留独立索引。普通组控、手动选择和应用退出沿用现有所有者。
 
 两套真实发行的窗口和后端已验证初次确认、三份配置、日志、跨版、搜索、候选失败恢复及重开。原版版本库、认证与 TLS、受保护集群、已有外部索引、完整配置与多平台实际运行继续迁移。[原版前审](../reviews/elasticsearch-service-pre.md) · [实机证据](../evidence/macos/elasticsearch-service.md)
+
+使用真实 9.4.4 的隔离文件域和证书已复跑受保护服务的 HTTPS、transport TLS、认证拒绝及索引重开，为后续 Rust 接入保留可复跑依据。[认证与 TLS 基线](../reviews/elasticsearch-auth-pre.md)
