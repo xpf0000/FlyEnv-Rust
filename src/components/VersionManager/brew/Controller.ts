@@ -1,6 +1,6 @@
 import { signal } from "nsh"
 import type { TerminalSessions } from "../../Terminal/Sessions"
-import type { TerminalRequest } from "../../Terminal/Provider"
+import { terminalIdentity, type TerminalRequest } from "../../Terminal/Provider"
 import type { PackageCommand } from "../Provider"
 
 export type PackageAction = Exclude<PackageCommand, "shell">
@@ -23,6 +23,7 @@ interface Dependencies extends PackageTasks {
 }
 
 interface Job {
+  target: string
   finishing: boolean
 }
 
@@ -54,12 +55,17 @@ export class PackageTaskController {
       sessions.show(existing.target, true)
       return
     }
-    if (this.jobs.has(action)) return
+    const identity = terminalIdentity(source)
+    const pending = this.jobs.get(action)
+    if (pending) {
+      if (pending.target !== identity) this.deps.busy()
+      return
+    }
     if (action !== "version" && (this.jobs.has("install") || this.jobs.has("uninstall"))) {
       this.deps.busy()
       return
     }
-    const job: Job = { finishing: false }
+    const job: Job = { target: identity, finishing: false }
     this.jobs.set(action, job)
     try {
       if (action !== "version" && !(await this.deps.confirm(source.title()))) {

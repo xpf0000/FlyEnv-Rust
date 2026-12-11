@@ -87,7 +87,8 @@ async function verify() {
   const first = controller.run("install")
   await controller.run("install")
   await controller.run("uninstall")
-  assert(confirmations === 1 && busy === 1 && starts === 0, "confirmation and admission")
+  await controller.runTask("install", {...sessions.shell, namespace: "test", key: "install-another-version"}, [])
+  assert(confirmations === 1 && busy === 2 && starts === 0, "same target coalesces; a different target reports the active change")
   confirm.resolve(true)
   await first
   sessions.hide()

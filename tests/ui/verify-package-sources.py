@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -29,7 +30,7 @@ def expected_row(module, manager):
         data = json.loads(cli("brew", "info", "--json=v2", "--formula", module))["formulae"][0]
         name, version = data["full_name"], data["versions"]["stable"]
         installed = [item["version"] for item in data["installed"]]
-        command = f"brew {'uninstall' if installed else 'install'} {name}"
+        command = f"{shlex.quote(shutil.which('brew', path=env['PATH']))} {'uninstall' if installed else 'install'} {name}"
         inactive = False
     else:
         entries = cli("port", "search", "--name", "--line", "--regex", "^" + module + "[0-9]*$")
@@ -37,7 +38,9 @@ def expected_row(module, manager):
         local = [line.split() for line in cli("port", "installed", name).splitlines() if line.strip().startswith(name + " @")]
         installed = [fields[1].lstrip("@") for fields in local]
         inactive = bool(installed) and all("(active)" not in fields for fields in local)
-        command = f"sudo port clean -v {name}\nsudo port {'uninstall --follow-dependents' if installed else 'install'} -v {name}"
+        program = shutil.which("port", path=env["PATH"])
+        prefix = ("/usr/bin/sudo " if program == "/opt/local/bin/port" else "") + shlex.quote(program)
+        command = f"{prefix} clean -v {name}\n{prefix} {'uninstall --follow-dependents' if installed else 'install'} -v {name}"
     identity = "id:copy-catalog-" + manager + "-" + quote(name, safe="") + "-" + quote(version, safe="")
     print(module, manager, name, version, "installed", installed, "inactive", inactive, flush=True)
     return identity, installed, inactive, command

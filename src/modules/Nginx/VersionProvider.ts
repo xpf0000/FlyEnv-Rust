@@ -1,4 +1,6 @@
 import { platform } from "nsh"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
 import { nginx } from "./Api"
 import { StaticController } from "../../core/Module/ModuleStaticItem"
@@ -8,7 +10,7 @@ import { refreshAfterChange } from "./Store"
 import { confirm } from "../../components/UI/index"
 import type { VersionManagerProvider } from "../../components/VersionManager/Provider"
 
-export function createVersionProvider(brew?: VersionManagerProvider["brew"]) {
+export function createVersionProvider(sessions: TerminalSessions, brew?: VersionManagerProvider["brew"]) {
   const source = new StaticController({
     catalog: async () =>
       (await nginx.catalog()).map((item) => ({ ...item, name: "Nginx-" + item.version })),
@@ -21,9 +23,11 @@ export function createVersionProvider(brew?: VersionManagerProvider["brew"]) {
     partial: (version) => notify("refreshIncomplete", undefined, true, { version }),
     fail,
   })
+  const catalogs = new PackageSources(platform.os, true, nginx)
+  const operations = new CatalogOperations(sessions, catalogs, {module: "nginx", label: "Nginx", installed: refreshAfterChange})
   return {
     title: platform.os === "windows" ? "Nginx" : undefined,
-    catalogs: new PackageSources(platform.os, true, nginx),
+    catalogs, operations,
     homepage:
       platform.os === "linux"
         ? undefined

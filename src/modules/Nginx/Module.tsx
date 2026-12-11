@@ -85,6 +85,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     },
   })
   const versions = createVersionProvider(
+    sessions,
     platform.os === "windows"
       ? undefined
       : {
@@ -109,7 +110,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
       return (await Promise.all([refreshStatus(), loadProfile(current)])).every(Boolean)
     },
     monitor: serviceInUse,
-    inUse: () => serviceInUse() || versions.static.active() || versions.static.busy() || packages.pending() || sessions.owns("nginx"),
+    inUse: () => serviceInUse() || versions.static.active() || versions.static.busy() || packages.pending() || versions.operations.pending() || sessions.owns("nginx"),
     tick: () => {
       void refreshStatus()
     },
@@ -119,6 +120,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     dispose: () => {
       invalidateInstalled()
       packages.dispose()
+      versions.operations.dispose()
       versions.static.dispose()
       versions.catalogs.dispose()
     },

@@ -95,7 +95,7 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
     }
     assert_eq!(catalog("brew").unwrap_err().code, "tapMissing");
     assert_eq!(
-        open("nginx", "brew", "tap", "mongodb/brew", "", true, false)
+        open("node", "brew", "tap", "mongodb/brew", "", true, false)
             .unwrap_err()
             .code,
         "unsupported_capability"

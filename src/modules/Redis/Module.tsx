@@ -18,6 +18,7 @@ import { Configuration } from "../../components/Conf"
 import { LogView } from "../../components/Log"
 import ModulePage, { type ModuleTab } from "../../components/ModulePage/Index"
 import VersionManager from "../../components/VersionManager/Index"
+import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { shellTerminal } from "../../components/Terminal/Provider"
@@ -127,7 +128,8 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
     }),
     title: () => "Redis · " + t("terminal"),
   }
-  const versions = {catalogs, homepage:platform.os === "macos" ? {label:"Redis releases", url:"https://github.com/redis-windows/redis-windows/releases"} : undefined}
+  const operations = new CatalogOperations(sessions, catalogs, {module: "redis", label: "Redis", installed: service.refreshAfterChange})
+  const versions = {catalogs, operations, homepage:platform.os === "macos" ? {label:"Redis releases", url:"https://github.com/redis-windows/redis-windows/releases"} : undefined}
   const tabs: ModuleTab[] = [
     {
       id: "service",
@@ -183,11 +185,12 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
     startupTargets: serviceTargets(service, () => scan(false)),
     initialize: async () => (await Promise.all([scan(false), service.refreshStatus()])).every(Boolean),
     monitor: () => service.serviceInUse() || commander.opening(),
-    inUse: () => service.serviceInUse() || commander.opening() || !!files?.busy() || sessions.owns("redis"),
+    inUse: () => service.serviceInUse() || commander.opening() || !!files?.busy() || operations.pending() || sessions.owns("redis"),
     tick: () => { void service.refreshStatus(); void commander.tick() },
     refreshInstalled: () => void service.refreshAfterChange(),
     dispose: () => {
       commander.dispose()
+      operations.dispose()
       catalogs.dispose()
       service.invalidate()
     },

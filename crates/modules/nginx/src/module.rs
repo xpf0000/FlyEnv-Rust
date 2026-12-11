@@ -108,7 +108,7 @@ impl SoftwareModule for NginxModule {
         Some(flyenv_module_api::package_catalog::CatalogSpec {
             package: "nginx",
             brew_versioned: false,
-            row_actions: false,
+            row_actions: true,
             official_brew: None,
             port_description: "High-performance HTTP(S) server",
             port_companions: None,

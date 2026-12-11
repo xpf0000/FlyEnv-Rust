@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Controlled executable for Nginx and Redis package operations in a temporary prefix."""
+import json
+from pathlib import Path
+import sys
+import time
+
+exe = Path(sys.argv[0])
+root = exe.parent
+manager = exe.name
+if manager not in {"brew", "port"} or not (root / "isolated-test").is_file():
+    sys.exit(120)
+args = sys.argv[1:]
+if not args:
+    sys.exit(2)
+with (root / "calls").open("a") as output:
+    print(manager, *args, file=output)
+
+formulae = {"nginx": "1.28.0", "redis": "8.2.2", "fixture/cache/redis@7": "7.4.7"}
+ports = {"nginx": ("1.28.0", "High-performance HTTP(S) server"),
+         "redis": ("8.2.2", "Redis is an open source, advanced key-value store."),
+         "redis7": ("7.4.7", "Redis is an open source, advanced key-value store.")}
+
+
+def marker(name):
+    return root / (manager + "-" + name.split("/")[-1])
+
+
+if manager == "brew" and args[0] == "shellenv":
+    print(f'export HOMEBREW_CELLAR="{root}/Cellar";')
+elif manager == "brew" and args == ["--cellar"]:
+    print(root / "Cellar")
+elif manager == "brew" and args[:3] == ["search", "-q", "--formula"]:
+    assert "redis@" in args[3], args
+    print("fixture/cache/redis@7")
+elif manager == "brew" and args[:3] == ["info", "--json", "--formula"]:
+    print(json.dumps([{"full_name": name, "versions": {"stable": formulae[name]},
+                       "installed": [{"version": formulae[name]}] if marker(name).exists() else [],
+                       "linked_keg": None} for name in args[3:]]))
+elif manager == "port" and args[:4] == ["search", "--name", "--line", "--regex"]:
+    module = args[4].split("[")[0].lstrip("^")
+    for name, (version, description) in ports.items():
+        if name.startswith(module):
+            print(name, version, "server", description, sep="\t")
+elif manager == "port" and args[0] == "installed":
+    found = [name for name in args[1:] if marker(name).exists()]
+    if found:
+        print("The following ports are currently installed:")
+        for name in found:
+            print("  " + name, "@" + ports[name][0] + "_0", "(active)" if name != "redis7" else "")
+    else:
+        print("None of the specified ports are installed.")
+elif manager == "port" and args[0] == "clean":
+    assert args == ["clean", "-v", args[-1]] and args[-1] in ports
+    if (root / "fail-clean").exists():
+        sys.exit(23)
+elif args[0] in {"install", "uninstall"}:
+    action, name = args[0], args[-1]
+    if manager == "brew":
+        assert args == [action, name] and name in formulae
+    else:
+        flags = ["--follow-dependents", "-v"] if action == "uninstall" else ["-v"]
+        assert args == [action, *flags, name] and name in ports
+    if (root / "pause").exists():
+        (root / "waiting").touch()
+        deadline = time.monotonic() + 15
+        while (root / "pause").exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+    if action == "install":
+        marker(name).touch(exist_ok=False)
+    else:
+        marker(name).unlink()
+else:
+    sys.exit(5)
