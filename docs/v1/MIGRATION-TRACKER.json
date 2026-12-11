@@ -34,7 +34,8 @@
         "docs/v1/evidence/macos/common-fields.log",
         "docs/v1/evidence/macos/v1-common-wide.png",
         "docs/v1/evidence/macos/v1-common-narrow.png",
-        "docs/v1/evidence/macos/v1-common-dark-zh.png"
+        "docs/v1/evidence/macos/v1-common-dark-zh.png",
+        "docs/v1/evidence/linux/release-preflight-e89b50c.md"
       ],
       "platformRuns": {
         "macos": {
@@ -412,7 +413,8 @@
         }
       },
       "evidence": [
-        "docs/v1/evidence/macos/config-restart.md"
+        "docs/v1/evidence/macos/config-restart.md",
+        "docs/v1/evidence/linux/release-preflight-e89b50c.md"
       ],
       "platformRuns": {
         "macos": {
@@ -513,7 +515,8 @@
         "post": "docs/v1/reviews/onboarding-post.md"
       },
       "evidence": [
-        "docs/v1/evidence/macos/module-onboarding.md"
+        "docs/v1/evidence/macos/module-onboarding.md",
+        "docs/v1/evidence/linux/release-preflight-e89b50c.md"
       ],
       "platformRuns": {
         "macos": {

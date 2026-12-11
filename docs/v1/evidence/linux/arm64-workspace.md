@@ -49,4 +49,4 @@ cargo test --locked -p flyenv-application --test workflow \
 
 ### 仍待验证
 
-Linux 图形窗口、桌面集成、安装及发行包为 `NOT_RUN`。这里的 Debian 12 容器未装 GTK，且 glibc 版本低于预构建 NSH v0.8.1 的 Linux 要求。Windows 与 Linux x64 也未实测。Linux arm64 锁定工作区已列入 GitHub Actions，`ubuntu-24.04-arm` 对应 GitHub 托管 ARM64。已在本机解析工作流并检查 shell 语法，远端工作流尚未运行。Redis 权限改动的独立补审仍待进行。[NSH v0.8.1 平台要求](https://github.com/longbridge/nsh/blob/v0.8.1/website/docs/installation.md) · [GitHub 托管 Runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+本页 Debian 12 容器覆盖工作区和服务后端。Ubuntu arm64 的原生窗口和归档另行通过预检，完整 Linux 桌面集成、包安装及其他架构待验。Windows 待实测。Linux arm64 锁定工作区已列入 GitHub Actions，`ubuntu-24.04-arm` 对应 GitHub 托管 ARM64。已在本机解析工作流并检查 shell 语法，远端运行待验。Redis 权限改动的独立补审仍待进行。[Ubuntu arm64 原生预检](release-preflight-e89b50c.md) · [GitHub 托管 Runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)

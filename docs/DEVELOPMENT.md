@@ -36,6 +36,8 @@
 
 Linux arm64 的 Rust 工作区使用普通用户运行 `cargo check --workspace --locked` 与 `cargo test --workspace --locked --no-fail-fast -j 1`。在容器中用具备子进程回收能力的 init，才能验证服务退出后后代确实消失。运行 Redis 的 `instance` 实装用例时将测试版 `redis-server` 加入测试进程 PATH；双 major 用例另读取两个明确的二进制路径。[Linux 环境、命令及证据](v1/evidence/linux/arm64-workspace.md)
 
+Ubuntu arm64 的原生发行预检使用 GTK 4.14+、NSH v0.8.1、`nsh check` 及 `nsh package --target linux`。从已校验的归档解包启动 `FlyEnvNativePoC`，可在隔离 Xvfb 会话验证实际窗口与服务。测试中的内存、回环服务、资源清理及截图见[Ubuntu 原生预检](v1/evidence/linux/release-preflight-e89b50c.md)。
+
 | 变更范围 | 可复现命令 | 前提与观察点 |
 |---|---|---|
 | 模块注册与依赖边界 | `python3 scripts/check-architecture.py`、`python3 scripts/check-architecture.py --self-test`、`nsh test tests/architecture/Registry.test.tsx --target macos` | 确认 Rust 依赖方向、TS 导入、模块 ID 与 capability 一致。 |
