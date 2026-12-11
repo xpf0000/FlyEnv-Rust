@@ -2,6 +2,7 @@ import { platform } from "nsh"
 import { languageProjectModule } from "../../components/LanguageProjects/Module"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { gvmTab } from "./Gvm"
+import { goStaticSource } from "./Static"
 import { registerMessages, t } from "../../lang/index"
 
 registerMessages("goProjects", {
@@ -18,11 +19,12 @@ export function createGoModule(sessions: TerminalSessions) {
     asideIndex: 19,
     isService: true,
     isTray: true,
-    capabilities: ["installations", "packageCatalog", "projectServices", "config", "logs", "terminal"],
+    capabilities: ["installations", "versions", "packageCatalog", "projectServices", "config", "logs", "terminal"],
   }, {
     title: () => t("goProjects.title"),
     runtimeLabel: () => t("goProjects.bind"),
     catalogSessions: sessions,
+    staticSource: goStaticSource,
     additional: platform.os === "windows" ? undefined : refresh => gvmTab(sessions, refresh),
   })
 }

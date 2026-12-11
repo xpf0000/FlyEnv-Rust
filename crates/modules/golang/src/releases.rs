@@ -14,6 +14,8 @@ pub(crate) struct Release {
 #[derive(Deserialize)]
 pub(crate) struct Artifact {
     pub filename: String,
+    #[serde(default)]
+    pub sha256: String,
 }
 
 pub(crate) fn official() -> Result<Vec<Release>> {
@@ -36,5 +38,18 @@ pub(crate) fn official() -> Result<Vec<Release>> {
         )
         .await
     })?;
-    serde_json::from_slice(&data).map_err(|e| Error::new("gvmCatalog", e))
+    serde_json::from_slice(&data).map_err(|e| Error::new("catalog", e))
+}
+
+pub(crate) fn archive_suffix() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("macos", "aarch64") => Some(".darwin-arm64.tar.gz"),
+        ("macos", "x86_64") => Some(".darwin-amd64.tar.gz"),
+        ("linux", "aarch64") => Some(".linux-arm64.tar.gz"),
+        ("linux", "x86_64") => Some(".linux-amd64.tar.gz"),
+        ("windows", "aarch64") => Some(".windows-arm64.zip"),
+        ("windows", "x86_64") => Some(".windows-amd64.zip"),
+        ("windows", "x86") => Some(".windows-386.zip"),
+        _ => None,
+    }
 }

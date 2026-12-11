@@ -2083,6 +2083,35 @@
       }
     },
     {
+      "id": "golang.official-static-archives",
+      "owner": "Go official release metadata and owned transfer",
+      "source": [
+        "src/fork/module/GoLang/index.ts",
+        "src/fork/module/Base/index.ts",
+        "src/render/components/GoLang/Index.vue"
+      ],
+      "implementation": [
+        "crates/modules/golang/src/releases.rs",
+        "crates/modules/golang/src/static_packages.rs",
+        "crates/shared/src/archive.rs",
+        "src/modules/Go/Static.ts"
+      ],
+      "acceptance": "docs/v1/modules/golang.md",
+      "depends": ["Go publisher digest", "atomic transfer publication", "Go executable and compiler"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/go-static-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/go-static.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-go-static.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/go-static.md"
+        }
+      }
+    },
+    {
       "id": "golang.gvm-release-operations",
       "owner": "Go GVM / explicit package operation and fixed toolchain identity",
       "source": [

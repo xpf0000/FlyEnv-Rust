@@ -1,8 +1,8 @@
 //! Installed Go toolchains and their independently bound project processes.
 #[cfg(unix)]
 mod gvm;
-#[cfg(unix)]
 mod releases;
+mod static_packages;
 
 use flyenv_core::{
     language_projects::{LanguageProject, LanguageProjects, ProjectRuntime},
@@ -11,7 +11,7 @@ use flyenv_core::{
 use flyenv_module_api::{
     module::{
         ConfigProvider, InstallationProvider, LogProvider, ModuleManifest, ModuleOperation,
-        SoftwareModule,
+        SoftwareModule, VersionProvider,
     },
     package_catalog::CatalogSpec,
     preferences::{VersionPreferences, VersionPreferencesProvider},
@@ -40,6 +40,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "golang",
     capabilities: &[
         "installations",
+        "versions",
         "packageCatalog",
         "projectServices",
         "config",
@@ -50,6 +51,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 
 pub struct GoModule {
     projects: LanguageProjects,
+    packages: static_packages::Packages,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
@@ -69,9 +71,11 @@ impl GoModule {
         #[cfg(not(unix))]
         let _ = terminals;
         let owner = ManagedDirectory::open(root, "golang")?;
+        let packages = static_packages::Packages::new(&owner)?;
         owner.mark_initialized()?;
         Ok(Self {
             projects: LanguageProjects::new(owner),
+            packages,
             cache,
             environment,
             scans: Default::default(),
@@ -192,7 +196,14 @@ impl InstallationProvider for GoModule {
             system_roots: &roots,
         };
         let mut report = InstallationScan::default();
-        for row in discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)? {
+        for row in discover_with_layout(
+            layout,
+            Some(self.packages.root()?),
+            dirs,
+            &permit,
+            &self.environment,
+            batch,
+        )? {
             // The companion must still exist when returning a cached version.
             let (install_dir, version) = match runtime_root(&row.bin) {
                 Ok(root) => (
@@ -308,6 +319,10 @@ impl SoftwareModule for GoModule {
         Some(self)
     }
 
+    fn versions(&self) -> Option<&dyn VersionProvider> {
+        Some(&self.packages)
+    }
+
     fn package_catalog(&self) -> Option<CatalogSpec> {
         Some(CatalogSpec {
             package: "go",
@@ -342,7 +357,8 @@ impl SoftwareModule for GoModule {
     }
 
     fn shutdown(&self) -> Result<()> {
-        self.projects.shutdown()
+        let transfer = self.packages.shutdown();
+        self.projects.shutdown().and(transfer)
     }
 
     fn operations(&self) -> Vec<ModuleOperation<'_>> {

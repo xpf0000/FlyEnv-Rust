@@ -1,4 +1,4 @@
-use super::{gvm_root, release, runtime_root};
+use super::{gvm_root, release, releases::archive_suffix, runtime_root};
 use flyenv_core::files::{checked_private_file, import_config};
 use flyenv_shared::{Error, Result, lock};
 use flyenv_terminal::{CommandSpec, OpenMode, Opened, Program, SessionOptions, TerminalManager};
@@ -79,16 +79,6 @@ fn sort_names(names: impl IntoIterator<Item = String>) -> Vec<String> {
     let mut names = names.into_iter().collect::<Vec<_>>();
     names.sort_by_cached_key(|name| std::cmp::Reverse(release(&name[2..])));
     names
-}
-
-fn archive_suffix() -> Option<&'static str> {
-    match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("macos", "aarch64") => Some(".darwin-arm64.tar.gz"),
-        ("macos", "x86_64") => Some(".darwin-amd64.tar.gz"),
-        ("linux", "aarch64") => Some(".linux-arm64.tar.gz"),
-        ("linux", "x86_64") => Some(".linux-amd64.tar.gz"),
-        _ => None,
-    }
 }
 
 struct Root(PathBuf);

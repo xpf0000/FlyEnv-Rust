@@ -11,7 +11,7 @@ flyenv-platform = { path = "../../platform" }
 flyenv-shared = { path = "../../shared" }
 flyenv-terminal = { path = "../../terminal" }
 
-[target.'cfg(unix)'.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
+tracing = { version = "0.1", default-features = false, features = ["std"] }

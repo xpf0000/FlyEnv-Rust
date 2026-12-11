@@ -1,3 +1,4 @@
+import type { StaticController } from "../../core/Module/ModuleStaticItem"
 import type { StartupTarget } from "../../core/Module/StartupTargets"
 import { platform, signal, type JSX } from "nsh"
 import { ProjectDocuments } from "./ProjectDocuments"
@@ -26,6 +27,7 @@ type Options = {
   rowAction?: (id: string) => JSX.Element
   inUse?: () => boolean
   catalogSessions?: TerminalSessions
+  staticSource?: (refreshInstalled: () => Promise<boolean>) => StaticController
   additional?: (refreshInstalled: () => Promise<boolean>) => {
     tabs: ModuleTab[]
     pending?: () => boolean
@@ -37,7 +39,8 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
   return lazyModule(metadata, (current) => {
     const client = new ModuleClient<Installation, Operations>(metadata.typeFlag)
     const { list, provider } = installationTable(metadata.typeFlag, metadata.label.en, client, current)
-    const catalogs = options.catalogSessions ? new PackageSources(platform.os, false, client) : undefined
+    const staticSource = options.staticSource?.(list.refreshAfterChange)
+    const catalogs = options.catalogSessions ? new PackageSources(platform.os, !!staticSource, client) : undefined
     const operations = options.catalogSessions && catalogs?.options.length
       ? new CatalogOperations(options.catalogSessions, catalogs, {
           module: metadata.typeFlag,
@@ -45,7 +48,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
           installed: list.refreshAfterChange,
         })
       : undefined
-    const versions = catalogs && operations ? { catalogs, operations } : undefined
+    const versions = catalogs && operations ? { catalogs, operations, static: staticSource } : undefined
     const additional = options.additional?.(list.refreshAfterChange)
     const files = new ProjectDocuments({
       list: id => client.specific("projectFiles", {id}),
@@ -159,12 +162,14 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       },
       dirty: () => dirty() || files.dirty(),
       inUse: () => projects.busy() || runs.inUse() || files.saving() || !!operations?.pending() ||
-        !!options.catalogSessions?.owns(metadata.typeFlag) || !!options.inUse?.() || !!additional?.pending?.(),
+        !!options.catalogSessions?.owns(metadata.typeFlag) || !!options.inUse?.() || !!additional?.pending?.() ||
+        !!staticSource?.active() || !!staticSource?.busy(),
       refreshInstalled: () => {
         if (installedLoaded || list.fetching()) void list.refreshAfterChange()
       },
       dispose: () => {
         operations?.dispose()
+        staticSource?.dispose()
         additional?.dispose?.()
         catalogs?.dispose()
         list.invalidate()
