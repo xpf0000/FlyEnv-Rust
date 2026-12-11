@@ -2091,7 +2091,11 @@
         "src/render/components/PostgreSql/PgAdminPanel.ts",
         "src/render/components/PostgreSql/PgAdminPython.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/postgresql/src/pgadmin/mod.rs",
+        "crates/modules/postgresql/src/pgadmin/registration.rs",
+        "src/modules/PostgreSQL/PgAdmin.tsx"
+      ],
       "acceptance": "docs/v1/modules/pgadmin.md",
       "depends": [
         "owned PostgreSQL process",
@@ -2102,14 +2106,21 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
         "pre": "docs/v1/reviews/pgadmin-companion-pre.md"
       },
-      "evidence": []
+      "evidence": ["docs/v1/evidence/macos/postgresql-pgadmin.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked -p flyenv-application --test postgresql_pgadmin -- --ignored --test-threads=1",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/postgresql-pgadmin.md"
+        }
+      }
     },
     {
       "id": "postgresql.service-profiles",
