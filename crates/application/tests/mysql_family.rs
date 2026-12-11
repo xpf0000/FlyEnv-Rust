@@ -157,6 +157,26 @@ fn two_series_preserve_authenticated_data_and_reject_foreign_targets() {
             "root",
         );
         assert_eq!(foreign_accounts, "0");
+        let grants = success(
+            bin,
+            family,
+            port,
+            "SHOW GRANTS FOR 'flyenv_health'@'localhost'",
+            "root",
+        );
+        assert_eq!(grants.lines().count(), 1);
+        assert!(grants.starts_with("GRANT USAGE ON *.* TO "));
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(data.metadata().unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(
+            data.join(".flyenv-health")
+                .metadata()
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
         assert_eq!(status["state"], "running");
         assert!(!sql(bin, family, port, "SELECT 1", "wrong").status.success());
         assert!(!sql(bin, family, port, "SELECT 1", "").status.success());
