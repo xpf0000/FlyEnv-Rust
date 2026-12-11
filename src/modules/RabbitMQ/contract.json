@@ -1,0 +1,7 @@
+{
+  "module":"rabbitmq",
+  "Empty":{},
+  "Selection":{"bin":"string"},
+  "DocumentTarget":{"kind":"string","logKind":"string"},
+  "operations":{"webUrl":{"args":"Empty","result":"string?"},"documentTarget":{"args":"Selection","result":"DocumentTarget"}}
+}

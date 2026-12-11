@@ -247,6 +247,23 @@ exit $?
                 .is_ok_and(|id| unsafe { libc::getpgid(id) } == self.child.id() as libc::pid_t)
     }
 
+    #[cfg(unix)]
+    pub fn terminate_member(&self, pid: u32) -> io::Result<()> {
+        if !self.owns_group_member(pid) {
+            return Err(io::Error::other(
+                "Service process is no longer in the owned group",
+            ));
+        }
+        // SAFETY: pid is positive, representable and in our unreaped supervisor's private group.
+        if unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) } < 0 {
+            let error = io::Error::last_os_error();
+            if error.raw_os_error() != Some(libc::ESRCH) {
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
         if self.private_group {
             if !crate::command::finished(&mut self.child)? {

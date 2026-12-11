@@ -149,6 +149,7 @@ impl SoftwareModule for CaddyModule {
     fn package_catalog(&self) -> Option<CatalogSpec> {
         (self.engine == Engine::Caddy).then_some(CatalogSpec {
             package: "caddy",
+            port_package: None,
             brew_versioned: false,
             row_actions: true,
             official_brew: None,

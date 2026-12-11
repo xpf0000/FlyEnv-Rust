@@ -19,6 +19,7 @@ fn reader(path: &Path) -> Reader<'_> {
 }
 const SPEC: CatalogSpec = CatalogSpec {
     package: "sample",
+    port_package: None,
     brew_versioned: true,
     row_actions: false,
     official_brew: None,
@@ -205,6 +206,7 @@ esac"#,
 fn official_tap_only_queries_registered_family_and_keeps_trust_errors() {
     let spec = CatalogSpec {
         package: "mongodb",
+        port_package: None,
         brew_versioned: true,
         row_actions: true,
         official_brew: Some(OfficialBrew {
@@ -241,4 +243,26 @@ esac"#,
             .message
             .contains("untrusted tap mongodb/brew")
     );
+}
+
+#[test]
+fn macports_override_uses_the_port_name_for_search_and_rows() {
+    let (_root, bin) = fake(
+        r#"
+case "$1" in
+ search) [ "$5" = '^rabbitmq-server[0-9]*$' ] || exit 8
+         printf 'rabbitmq-server\t4.3.5\tnet\tThe RabbitMQ AMQP Server\n';;
+ installed) printf 'None of the specified ports are installed.\n';;
+ *) exit 9;;
+esac"#,
+    );
+    let spec = CatalogSpec {
+        package: "rabbitmq",
+        port_package: Some("rabbitmq-server"),
+        port_description: "The RabbitMQ AMQP Server",
+        ..SPEC
+    };
+    let catalog = port::catalog(&spec, &reader(&bin)).unwrap();
+    assert_eq!(catalog.rows[0].name, "rabbitmq-server");
+    assert!(catalog.warnings.is_empty());
 }

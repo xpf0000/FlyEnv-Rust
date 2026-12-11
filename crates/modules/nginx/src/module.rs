@@ -107,6 +107,7 @@ impl SoftwareModule for NginxModule {
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         Some(flyenv_module_api::package_catalog::CatalogSpec {
             package: "nginx",
+            port_package: None,
             brew_versioned: false,
             row_actions: true,
             official_brew: None,

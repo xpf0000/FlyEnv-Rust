@@ -1245,6 +1245,7 @@ dependencies = [
  "flyenv-platform",
  "flyenv-postgresql",
  "flyenv-python",
+ "flyenv-rabbitmq",
  "flyenv-redis",
  "flyenv-shared",
  "flyenv-startup-group",
@@ -1486,6 +1487,21 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+]
+
+[[package]]
+name = "flyenv-rabbitmq"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
 ]
 
 [[package]]

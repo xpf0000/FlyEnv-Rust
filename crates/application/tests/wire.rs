@@ -16,6 +16,8 @@ mod mysql_family;
 mod php;
 #[path = "wire/postgresql.rs"]
 mod postgresql;
+#[path = "wire/rabbitmq.rs"]
+mod rabbitmq;
 #[path = "wire/tools.rs"]
 mod tools;
 use flyenv_application::AppContext;
@@ -439,7 +441,7 @@ fn serialize_bridge_contracts() {
         std::fs::write(
             dest,
             serde_json::to_vec(
-                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"memcached":memcached::samples(&app, root.path()),"mailpit":{"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("mailpit.ext.webUrl","{}").unwrap()).unwrap()}},"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}}),
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"rabbitmq":rabbitmq::samples(&app,root.path()),"memcached":memcached::samples(&app, root.path()),"mailpit":{"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("mailpit.ext.webUrl","{}").unwrap()).unwrap()}},"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}}),
             )
             .unwrap(),
         )

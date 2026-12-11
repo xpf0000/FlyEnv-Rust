@@ -178,6 +178,7 @@ impl SoftwareModule for MongoModule {
         use flyenv_module_api::package_catalog::{CatalogSpec, OfficialBrew};
         Some(CatalogSpec {
             package: "mongodb",
+            port_package: None,
             brew_versioned: true,
             row_actions: true,
             official_brew: Some(OfficialBrew {

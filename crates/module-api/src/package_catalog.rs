@@ -10,6 +10,7 @@ pub struct OfficialBrew {
 #[derive(Clone, Copy)]
 pub struct CatalogSpec {
     pub package: &'static str,
+    pub port_package: Option<&'static str>,
     pub brew_versioned: bool,
     pub row_actions: bool,
     pub official_brew: Option<OfficialBrew>,

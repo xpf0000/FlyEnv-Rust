@@ -17,6 +17,7 @@ flyenv-core = { path = "../core" }
 flyenv-apache = { path = "../modules/apache" }
 flyenv-hosts = { path = "../modules/hosts" }
 flyenv-module-api = { path = "../module-api" }
+flyenv-rabbitmq = { path = "../modules/rabbitmq" }
 flyenv-mailpit = { path = "../modules/mailpit" }
 flyenv-memcached = { path = "../modules/memcached" }
 flyenv-mongodb = { path = "../modules/mongodb" }

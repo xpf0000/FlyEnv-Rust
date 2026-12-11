@@ -178,14 +178,6 @@ export const modules: ModuleEntry[] = [
     service: true,
   },
   {
-    id: "rabbitmq",
-    en: "RabbitMQ",
-    zh: "RabbitMQ",
-    group: "cacheAndQueue",
-    icon: "rabbitmq",
-    service: true,
-  },
-  {
     id: "consul",
     en: "Consul",
     zh: "Consul",

@@ -270,6 +270,7 @@ impl SoftwareModule for PythonModule {
     fn package_catalog(&self) -> Option<CatalogSpec> {
         Some(CatalogSpec {
             package: "python",
+            port_package: None,
             brew_versioned: true,
             row_actions: true,
             official_brew: None,

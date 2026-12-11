@@ -2,15 +2,16 @@ use super::*;
 use flyenv_module_api::package_catalog::PackageRow;
 
 pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<PackageCatalog> {
+    let package = spec.port_package.unwrap_or(spec.package);
     let mut result = PackageCatalog::default();
     let search = reader.read(&[
         "search",
         "--name",
         "--line",
         "--regex",
-        &format!("^{}[0-9]*$", spec.package),
+        &format!("^{}[0-9]*$", package),
     ])?;
-    if search.trim() == format!("No match for ^{}[0-9]*$ found", spec.package) {
+    if search.trim() == format!("No match for ^{}[0-9]*$ found", package) {
         return Ok(result);
     }
     for line in search.lines().filter(|s| !s.trim().is_empty()) {
@@ -20,7 +21,7 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
             continue;
         }
         if !fields[0]
-            .strip_prefix(spec.package)
+            .strip_prefix(package)
             .is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit()))
         {
             partial(malformed("Unexpected MacPorts package name"), &mut result)?;

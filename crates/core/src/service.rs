@@ -128,6 +128,29 @@ impl OwnedService {
         Ok(())
     }
 
+    #[cfg(unix)]
+    pub fn owns_group_member(&self, pid: u32) -> bool {
+        self.child
+            .as_ref()
+            .is_some_and(|child| child.owns_group_member(pid))
+    }
+    /// Signal the verified foreground process while keeping its group supervisor alive.
+    /// Stateful services can finish flushing before the ordinary group cleanup.
+    #[cfg(unix)]
+    pub fn begin_graceful_stop(&mut self) -> io::Result<bool> {
+        let Some(pid) = self.status.pid.filter(|&pid| self.owns_group_member(pid)) else {
+            return Ok(false);
+        };
+        if self.status.state != Phase::Stopping {
+            self.child
+                .as_ref()
+                .expect("membership requires a child")
+                .terminate_member(pid)?;
+            self.status.state = Phase::Stopping;
+            self.status.error = None;
+        }
+        Ok(true)
+    }
     pub fn has_child(&self) -> bool {
         self.child.is_some()
     }

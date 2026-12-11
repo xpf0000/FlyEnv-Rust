@@ -98,6 +98,7 @@ impl SoftwareModule for PostgresModule {
     fn package_catalog(&self) -> Option<CatalogSpec> {
         Some(CatalogSpec {
             package: "postgresql",
+            port_package: None,
             brew_versioned: true,
             row_actions: true,
             official_brew: None,

@@ -583,6 +583,7 @@ impl SoftwareModule for RedisModule {
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         Some(flyenv_module_api::package_catalog::CatalogSpec {
             package: "redis",
+            port_package: None,
             brew_versioned: true,
             row_actions: true,
             official_brew: None,
