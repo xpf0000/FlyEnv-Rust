@@ -9,7 +9,10 @@ import { dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 
-const [repoArgument, nginx, openssl, ...caddyBins] = process.argv.slice(2)
+const [repoArgument, nginx, openssl, ...webBins] = process.argv.slice(2)
+const frankenArgument = webBins.indexOf('--frankenphp')
+const caddyBins = frankenArgument < 0 ? webBins : webBins.slice(0, frankenArgument)
+const frankenBins = frankenArgument < 0 ? [] : webBins.slice(frankenArgument + 1)
 assert(repoArgument && nginx && openssl, 'Expected the pinned original checkout, nginx and openssl')
 assert.equal(process.platform, 'darwin')
 const repo = resolve(repoArgument)
@@ -177,9 +180,9 @@ try {
   await assert.rejects(access(apacheFile(a)), {code:'ENOENT'})
   await access(apacheFile(b))
   console.log('Original Apache generated both named ports, PHP socket and static site, preserved a custom directive, and removed only the renamed ID')
-  if (caddyBins.length) {
+  if (caddyBins.length || frankenBins.length) {
     const { verifyCaddySites } = await import('./original-caddy-sites.mjs')
-    await verifyCaddySites({ root, load, portSet, expectContent, ca, a, b, caddyBins })
+    await verifyCaddySites({ root, load, portSet, expectContent, ca, a, b, caddyBins, frankenBins })
   }
   const generated = (site) => join(root, 'vhost/nginx', site.id + '.conf')
   const rewrite = (site) => join(root, 'vhost/rewrite', site.id + '.conf')

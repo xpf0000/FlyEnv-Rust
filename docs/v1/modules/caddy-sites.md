@@ -9,13 +9,15 @@
 | FrankenPHP/Host.ts、FrankenphpVhost | 独立端口优先，只有未记录该字段的旧站点沿用 Caddy 值。使用嵌入 PHP；同根的 Caddy PHP-FPM 与 FrankenPHP 各自回应。内嵌 SAPI、代理、HTTP/TLS 和旧端口重开分别验收。 |
 | 两个 Host.ts 的 update/del 与 Caddy/index.ts | ID 命名的配置、访问日志改名后保持，原文件中的自定义指令需要迁移路径。失败切换保留旧服务，删除应用实际成功后仅清理该 ID 的日志。未受管旧文件由显式迁移处理。 |
 
-原版真实回放命令如下。将普通站点限制在临时根与三个回环高端口，使用一次性签名证书。2.8.4 与 2.11.2 均实际验证两个同名站点、别名与 TLS 证书、代理传递查询串和独立日志。随后对实际原版文本执行更新与删除，核实自定义标记与兄弟文件。FrankenPHP 这一轮验证原版生成文本和旧 Caddy 端口回退，运行中的独立端口、PHP/TLS 与两个并行 owner 是后续实跑要求。
+原版真实回放命令如下。将普通站点限制在临时根与三个回环高端口，使用一次性签名证书。2.8.4 与 2.11.2 均实际验证两个同名站点、别名与 TLS 证书、代理传递查询串和独立日志。随后对实际原版文本执行更新与删除，核实自定义标记与兄弟文件。FrankenPHP 1.10.1 与 1.12.2 分别在独立 HTTP/TLS 端口执行实际 PHP，通过一次性证书、反向代理、稳定 ID 与旧 Caddy 端口回退验证。新旧服务在一个用户流程中并行，仍属产品实现的后续实跑要求。
 
 ```sh
 ../FlyEnv/node_modules/.bin/tsx --tsconfig ../FlyEnv/tsconfig.json \
   tests/parity/verify-original-host-sites.mjs ../FlyEnv \
   /opt/homebrew/bin/nginx /opt/homebrew/bin/openssl \
-  /opt/homebrew/bin/caddy "$HOME/Library/PhpWebStudy/env/caddy/caddy"
+  /opt/homebrew/bin/caddy "$HOME/Library/PhpWebStudy/env/caddy/caddy" \
+  --frankenphp "$HOME/Library/PhpWebStudy/app/frankenphp/1.10.1/frankenphp" \
+  "$HOME/Library/PhpWebStudy/app/frankenphp/1.12.2/frankenphp"
 ```
 
 初段的低端口、自动 DNS 信任、真实 hosts 系统文件、选定进程外的站点内容与跨平台保持独立边界。不能用以上原版结果推断新版已经有相关 Site 路由。

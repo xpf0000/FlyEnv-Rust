@@ -10,7 +10,7 @@ const listen = server => new Promise((resolve, reject) => {
   server.listen(0, '127.0.0.1', () => resolve(server.address().port))
 })
 
-export async function verifyCaddySites({ root, load, portSet, expectContent, ca, a, b, caddyBins }) {
+export async function verifyCaddySites({ root, load, portSet, expectContent, ca, a, b, caddyBins, frankenBins }) {
   const original = await load('src/fork/module/Caddy/Host.ts')
   const frankenphp = await load('src/fork/module/FrankenPHP/Host.ts')
   const [http1, http2, https, frankenHTTP, frankenHTTPS] = await portSet(5)
@@ -47,21 +47,14 @@ export async function verifyCaddySites({ root, load, portSet, expectContent, ca,
       '',
     ].join('\n')
     const local = content => content.replace(/^(https?:\/\/[^\n]+\{)$/gm,'$1\n    bind 127.0.0.1')
-    const publish = async current => writeFile(config, header + '\n' + local(await text(current)) + '\n' + local(await text(second)))
     const env = { HOME: root, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, PATH: '/usr/bin:/bin' }
-    for (const bin of caddyBins) {
-      await publish(first)
-      const version = execFileSync(bin, ['version'], { env, encoding: 'utf8' }).trim()
+    async function run(bin, contents, verify) {
+      await writeFile(config, contents)
       const args = ['--adapter', 'caddyfile', '--config', config]
       execFileSync(bin, ['validate', ...args], { cwd: root, env, stdio: 'pipe' })
       const child = spawn(bin, ['run', ...args], { cwd: root, env, stdio: 'ignore' })
       try {
-        await expectContent('localhost', http1, 'alpha')
-        await expectContent('alias.localhost', https, 'alpha', ca)
-        await expectContent('localhost', http2, 'beta')
-        await expectContent('localhost', http1, 'upstream /backend?keep=1', undefined, '/backend?keep=1')
-        assert.ok((await readFile(log(first), 'utf8')).includes('alias.localhost'))
-        assert.ok((await readFile(log(second), 'utf8')).includes('localhost'))
+        await verify()
       } finally {
         if (child.exitCode === null && child.signalCode === null) {
           const stopped = once(child, 'exit')
@@ -69,7 +62,39 @@ export async function verifyCaddySites({ root, load, portSet, expectContent, ca,
           await stopped
         }
       }
+    }
+    for (const bin of caddyBins) {
+      const version = execFileSync(bin, ['version'], { env, encoding: 'utf8' }).trim()
+      await run(bin, header + '\n' + local(await text(first)) + '\n' + local(await text(second)), async () => {
+        await expectContent('localhost', http1, 'alpha')
+        await expectContent('alias.localhost', https, 'alpha', ca)
+        await expectContent('localhost', http2, 'beta')
+        await expectContent('localhost', http1, 'upstream /backend?keep=1', undefined, '/backend?keep=1')
+        assert.ok((await readFile(log(first), 'utf8')).includes('alias.localhost'))
+        assert.ok((await readFile(log(second), 'utf8')).includes('localhost'))
+      })
       console.log('Original Caddy site files answered HTTP, validated TLS and individual logs on ' + version)
+    }
+    if (frankenBins.length) {
+      const phpHeader = header.replace('  servers {', '  frankenphp {\n    num_threads 2\n  }\n  servers {')
+      const source = "<?php echo PHP_SAPI . ' ' . PHP_VERSION . ' ' . basename(__DIR__);"
+      await writeFile(join(first.root, 'sapi.php'), source)
+      await writeFile(join(second.root, 'sapi.php'), source)
+      const configurations = await Promise.all([first, second].map(site => readFile(vhost(site, 'frankenphp'), 'utf8')))
+      for (const bin of frankenBins) {
+        const version = execFileSync(bin, ['version'], { env, encoding: 'utf8' }).trim()
+        const php = / PHP (\S+) Caddy /.exec(version)?.[1]
+        assert.ok(php, version)
+        await run(bin, phpHeader + '\n' + configurations.map(local).join('\n'), async () => {
+          await expectContent('localhost', frankenHTTP, 'frankenphp ' + php + ' alpha project', undefined, '/sapi.php')
+          await expectContent('alias.localhost', frankenHTTPS, 'frankenphp ' + php + ' alpha project', ca, '/sapi.php')
+          await expectContent('localhost', http2, 'frankenphp ' + php + ' beta project', undefined, '/sapi.php')
+          await expectContent('localhost', frankenHTTP, 'upstream /backend?keep=1', undefined, '/backend?keep=1')
+          assert.ok((await readFile(log(first, 'frankenphp'), 'utf8')).includes('alias.localhost'))
+          assert.ok((await readFile(log(second, 'frankenphp'), 'utf8')).includes('localhost'))
+        })
+        console.log('Original FrankenPHP site files answered embedded PHP, TLS and legacy fallback on ' + version)
+      }
     }
     const edited = { ...first, name: 'renamed.localhost', root: second.root, reverseProxy: [] }
     await appendFile(vhost(first), '\n# independently added directive marker\n')
@@ -80,11 +105,11 @@ export async function verifyCaddySites({ root, load, portSet, expectContent, ca,
     assert.ok(updated.includes('# independently added directive marker'))
     assert.ok(!updated.includes('reverse_proxy /backend*'))
     await original.delVhost(edited)
-    for (const file of [vhost(first), log(first)]) {
+    for (const file of caddyBins.length ? [vhost(first), log(first)] : [vhost(first)]) {
       await assert.rejects(access(file), { code: 'ENOENT' })
     }
     await access(vhost(second))
-    await access(log(second))
+    if (caddyBins.length) await access(log(second))
     console.log('Pinned Caddy and FrankenPHP used stable IDs, separate ports and legacy Caddy port fallback')
   } finally {
     await new Promise(resolve => upstream.close(resolve))
