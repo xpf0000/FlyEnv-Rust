@@ -1,8 +1,16 @@
 # Apache 普通前台服务独立后审
 
-审查对象为 `758fd48`，原版为 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。macOS arm64 的两套直接 httpd、每个二进制的配置、共享日志、端口冲突保留服务及退出通过。**独占安装行从 A 直接切换到 B 需要修订。** 本报告与 Host → Apache 站点集成分立。
+审查对象为 `758fd48`，原版为 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。macOS arm64 的两套直接 httpd、每个二进制的配置、共享日志、端口冲突保留服务及退出通过。首次后审发现普通安装行不能从 A 直接切换到 B，以及 Env 列遗漏次选目录。 本报告与 Host → Apache 站点集成分立。
 
-## 遗漏与可复验条件
+## 两项修订复验
+
+2026-12-11，普通行切换修订 `3895002` 与 PATH 回执 `461e6ae` 均经独立复验。**Apache 普通用户服务首段在 macOS arm64 通过。**
+
+- 应用路由三个用例通过。A 运行时对 B 的具名组启动/停止和 restart 保持严格身份检查。普通启动 B 先检查、保留新端口；端口占用保留 A 的 PID/generation、HTTP 和偏好。另有目标通过预检但在前台启动阶段退出，真实 A 重新以原运行配置启动并恢复 HTTP。成功直切后 B 返回 HTTP，A 监听关闭。
+- 真实 AppKit 宽窗两轮通过。最终复验先仅勾 B，A PID 86496 仍在 56843 服务；选回 A 时，向外部占用端口启动 B 失败，A 偏好、PID 和 HTTP 保留。释放端口再点 B 行启动，改为 B PID 86679、端口 56871，实际响应及 `apache/preferences.json` 一致；随后 B 行停止，下一次独立启动 B 在 56890 的 PID 86733 经确认退出后消失。测试最初在新停止按钮挂载前直接读取 enabled，被原生驱动拒绝；修订测试先等待该控件，再核实可用及实际状态。[仅勾 B、A 仍运行](../evidence/macos/apache-audit/apache-cross-selection-retested.png) · [普通行已切到 B](../evidence/macos/apache-audit/apache-switched-service.png)
+- 两个实际目录均有 Env 勾，首选命令单独标识，实际运行与首选命令可分别属于不同安装。窄窗及旧回执回落另经三个原生表用例验证。FlyEnv 管理或外部设置的来源标识、系统 PATH 写入及其他 OS 仍分开验收。[环境列与 A8.6 实测](../evidence/macos/installation-environment.md)
+
+## 首次后审的遗漏与复验条件
 
 1. 普通安装表从正在运行的 A 切到 B。原版 `ServiceManager/index.vue` 与 `setup.ts` 只在转换期间禁用操作。点 B 的启动，经 `ModuleInstalledItem.startInternal`、`Module.onItemStart` 等待旧服务停止，成功后更新所选并启动 B。原始 renderer 中 A 运行时，B 行仍有可点的启动按钮。冻结版共用表 `src/components/ServiceManager/Index.tsx` 的 `!live() && rowRunning()` 会灰掉 B，后端 `apache/src/service.rs` 对任何不同运行 bin 的控制报 `inUse`。若只取消 UI 禁用，普通行的 `Installations.ts` 又会先存 B 的偏好。需要覆盖普通启动 B、B 配置/端口预检查失败、偏好及原 A 的 HTTP/PID 保留，以及明确绑定到版本的启动组和停止操作。单纯勾选另一行现已实测可以保留 A 运行，两类动作需分别测试。[原版切换状态](../evidence/macos/apache-audit/original-apache-cross-selection.png) · [新版切换状态](../evidence/macos/apache-audit/apache-cross-selection.png)
 2. 两行的 Env 列有不同含义。测试 PATH 同时包含两套可执行文件所在目录，Homebrew 排在前面。原版 `ServiceActionStore.isInEnv` 对 PATH 里每个规范化目录检查，原版画面两行都有勾。原生 `platform::discovery` 只把命令查找首个命中的规范文件标为 `in_path`。新版 Homebrew 行有勾，Apple 行为空。这是公共安装表契约差异，宜分别追踪「目录在 PATH」及「当前解析到此命令」。[原版服务](../evidence/macos/apache-audit/original-apache-service.png) · [新版服务](../evidence/macos/apache-audit/apache-service.png)

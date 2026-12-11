@@ -38,8 +38,17 @@ registerMessages("serviceTable", {
   ],
   invalid: ["Unrecognized", "未识别版本"],
   selected: ["Selected", "已选择"],
+  pathDirectory: ["Directory in PATH", "目录已在 PATH 中"],
+  firstInPath: ["First match", "优先命令"],
   select: ["Select version", "选择版本"],
 })
+
+function pathSummary(item: InstalledVersion | null, short = false) {
+  const parts: string[] = []
+  if (item?.inEnvironment) parts.push(short ? "✓" : t("serviceTable.pathDirectory"))
+  if (item?.inPath) parts.push(t("serviceTable.firstInPath"))
+  return parts.join(short ? " " : " · ") || (short ? "" : "—")
+}
 
 export default function ServiceManager<Item extends InstalledVersion>(p: {
   provider: ServiceManagerProvider<Item>
@@ -240,7 +249,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                       </If>
                       <If when={!!p.provider.environment}>
                         <TableCell class="w-[100px] items-center">
-                          <Text class="text-sm text-success">{item().inPath ? "✓" : ""}</Text>
+                          <Text testID={"environment-" + testSuffix()} class="text-sm text-success" accessibilityLabel={pathSummary(item())}>
+                            {pathSummary(item(), true)}
+                          </Text>
                         </TableCell>
                       </If>
                       <If when={!!p.provider.aliases}>
@@ -410,7 +421,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               ["binary", detail()?.bin],
               ["sourceDir", detail()?.installDir],
               ["source", detail()?.source],
-              ...(p.provider.environment ? [["env", detail()?.inPath ? "PATH" : "—"]] : []),
+              ...(p.provider.environment ? [["env", pathSummary(detail())]] : []),
               ...(p.provider.aliases ? [["alias", detail()?.aliases?.join(", ") || "—"]] : []),
               ...(detail() ? (p.provider.extraDetails?.(detail()!) ?? []) : []),
             ]}

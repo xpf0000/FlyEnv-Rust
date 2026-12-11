@@ -24,3 +24,5 @@ cargo test --locked -p flyenv-platform visited_directory_preserves_source_depth_
 ```
 
 A8.6 的启动管理器调用 2 次；双模块加载、强刷、清列表及四次查询渠道均新增 0 次；显式重探和管理器同路径替换分别新增 2 次。八个并发读者实际枚举 1 次、命中 7 次，双模块别名/循环用例实际枚举 1 次、命中 1 次、跳过 4 次。PATH 增量对每个不同条目取规范目录和文件类型，结果只在本次请求中共享，不增加目录枚举、版本命令、shell 或包管理器调用。Linux、Windows 与 login shell 或系统注册表环境源另验。
+
+正常 Apache 窗口在两套真实安装的 Env 单元格上分别读到 “Directory in PATH · First match” 和 “Directory in PATH”。切选、真实进程切换及已保存偏好均独立于 PATH 顺序。原生 `nsh test tests/ui/ServiceTable.test.tsx --target macos` 三项通过，1080×640 pt 宽表能区分目录与首选，540×550 pt 详情给出同样的状态；缺少新增字段的旧行只报告为首选。截图保留两种安装行状态。[A 运行、B 选中](apache-audit/apache-cross-selection-retested.png) · [B 已运行、A 仍是命令首选](apache-audit/apache-switched-service.png)

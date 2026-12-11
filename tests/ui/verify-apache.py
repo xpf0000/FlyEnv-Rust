@@ -43,6 +43,10 @@ def selected(key):
     return f'await app.waitUntil(() => app.accessibility("id:select-{key}")?.selected === true)\n'
 
 
+def enabled(widget):
+    return wait(widget) + f'await app.waitUntil(() => app.enabled("id:{widget}"))\n'
+
+
 def port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -73,6 +77,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-native-") as temporary:
         (mirror / "profiles.json").write_text(json.dumps({"rows": rows, "path": env["PATH"].split(os.pathsep)}))
     with live_window("App.tsx", home, env=env, startup_timeout=600) as steps:
         steps(button("nav-apache") + wait("apache-tabs") + button("tab-service"))
+        for i, binary in enumerate(bins):
+            cell = "id:environment-" + quote(str(binary), safe="")
+            label = "Directory in PATH · First match" if i == 0 else "Directory in PATH"
+            steps(f'await app.waitUntil(() => app.accessibility({json.dumps(cell)})?.label === {json.dumps(label)})\n')
         for index, binary in enumerate(bins):
             key = quote(str(binary), safe="")
             number = port()
@@ -135,7 +143,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-native-") as temporary:
                           + f'await app.paste("id:apache-config-editor",{{text:{candidate_config}}})\n'
                           + 'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")))\n'
                           + button("notice-close") + button("tab-service") + button("select-" + key) + selected(key)
-                          + f'await app.waitUntil(()=>app.enabled("id:service-start-{other}"))\n'
+                          + enabled("service-start-" + other)
                           + button("service-start-" + other)
                           + 'await app.waitUntil(()=>app.texts().some(line=>line.includes("Cannot bind")))\n'
                           + button("notice-close") + selected(key))
@@ -143,12 +151,18 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-native-") as temporary:
                     assert "FlyEnv Apache" in subprocess.check_output(
                         ["/usr/bin/curl", "--noproxy", "*", "-fsS", "--max-time", "3", f"http://127.0.0.1:{number}/"], text=True)
                 steps(button("service-start-" + other)
-                      + f'await app.waitUntil(()=>app.enabled("id:service-stop-{other}"))\n'
-                      + selected(other))
+                      + enabled("service-stop-" + other)
+                      + selected(other) + shot("apache-switched-service.png"))
                 assert "FlyEnv Apache" in subprocess.check_output(
                     ["/usr/bin/curl", "--noproxy", "*", "-fsS", "--max-time", "3", f"http://127.0.0.1:{candidate_port}/"], text=True)
+                switched = list((home / "apache/runtime").glob("run-*/httpd.pid"))
+                assert len(switched) == 1
+                new_pid = int(switched[0].read_text().strip())
+                assert new_pid != pid
+                assert json.loads((home / "apache/preferences.json").read_text())["selected"] == str(bins[1])
+                print(f"Normal row switched {number}/{pid} to {candidate_port}/{new_pid} after releasing the occupied port.", flush=True)
                 steps(button("service-stop-" + other)
-                      + f'await app.waitUntil(()=>app.enabled("id:service-start-{other}"))\n')
+                      + enabled("service-start-" + other))
             else:
                 steps('app.onDialog(() => "Confirm")\n' + button("sidebar-exit"), expect_exit=True)
             until = time.monotonic() + 10

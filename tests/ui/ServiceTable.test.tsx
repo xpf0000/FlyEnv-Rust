@@ -38,3 +38,20 @@ test("scan directory selection stages cancellation, retry, replacement and remov
   await app.press("text:Cancel")
   await app.waitFor('text:state [["/fixture/changed"],""]')
 })
+
+test("PATH directory membership and first command are independent in both layouts", async () => {
+  const app = await open("./EnvironmentTableProbe.tsx", { platform: "macos", width: 1080, height: 640 })
+  await app.waitFor("text:✓ First match")
+  expect(app.texts()).toContain("✓")
+  expect(app.texts()).toContain("First match")
+  await app.setViewport(540, 550)
+  for (const [folder, summary] of [
+    ["a", "Directory in PATH · First match"],
+    ["b", "Directory in PATH"],
+    ["legacy", "First match"],
+  ]) {
+    await app.press("id:details-%2F" + folder + "%2Ftool")
+    await app.waitUntil(() => app.texts().includes(summary))
+    await app.press("text:Close")
+  }
+})

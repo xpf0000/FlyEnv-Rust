@@ -6,6 +6,7 @@ export interface InstalledVersion {
   source: string
   version: string
   inPath?: boolean
+  inEnvironment?: boolean
   aliases?: string[]
 }
 
