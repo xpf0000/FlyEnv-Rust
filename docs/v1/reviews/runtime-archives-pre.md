@@ -32,4 +32,13 @@ done
 | `RELEASE.2026-04-17T00-00-00Z` | Go 1.26.2，`f48dbe777d0e066d2e74d5e671a8ca21c2ec1664` | `6d1cb7fe844fcc0a99b14a10fa7ab05c72deac792944185ac57d99600d256eb5` [发布资产](https://github.com/pgsty/silo/releases/expanded_assets/RELEASE.2026-04-17T00-00-00Z) |
 | `RELEASE.2026-06-18T00-00-00Z` | Go 1.26.4，`3e61b1d3a55c67340214ed6dc4612a7e2abc877d` | `58c0464c4c2b91a2840f6abe1a7a5154dac658825b4d6fa0811d8c816e830a92` [发布资产](https://github.com/pgsty/silo/releases/expanded_assets/RELEASE.2026-06-18T00-00-00Z) |
 
-发布页和本地构建信息已核实。原版目录直连实测返回同一发行资产。对这两个 GitHub 归档的传输遇到超时，空的临时下载文件已清理。归档完整下载、摘要校验和内部程序字节比对继续验收。
+2026-12-12 从 GitHub Release API 完整下载资产 `398512764` 和 `451020469`，分别为 32,762,799 和 32,824,858 字节。两份下载均通过表中 SHA256。原版目录直连实测返回同一发行资产。
+
+在 macOS arm64 从固定原版加载 `src/fork/util/Zip.ts::unpack`，采用 `Base._installSoftHandle` 在 Unix 使用的解包入口，实际执行系统 `tar`，输出到两个带空格的私有路径。每份得到 `LICENSE`、`README.md` 和权限为 `0755` 的 `minio`。两份 `minio --version` 均返回表中的发行与提交；内部程序的 SHA256 与正常窗口 S3 测试所用的两份安装逐字一致。[实际 S3 和重开](../evidence/macos/minio-service.md)
+
+| 发行 | `minio` 文件字节数 | `minio` SHA256 |
+| --- | --- | --- |
+| 20260417000000.0.0 | 98,463,874 | `a373f1f76614045915efe881e8229e44fb68d9ab25c226f1da27933f5e2b9028` |
+| 20260618000000.0.0 | 98,684,994 | `be40e44d5ffd6806ef402e7bde5d8c52dbfecb20b22554f17ecfc9ffc936f0f5` |
+
+直接复核可先以 `shasum -a 256` 校验归档，再用 `tar -xOf ARCHIVE minio | shasum -a 256` 复算内部文件，并在私有目录解包运行 `minio --version`。原版下载端点曾遇到传输超时，改用同一发布的 GitHub 资产 API 后完整返回。正式 Rust 静态下载安装、取消及卸载仍待接入验证。
