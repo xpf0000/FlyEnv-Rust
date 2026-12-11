@@ -166,3 +166,106 @@ fn concurrent_writers_keep_records_and_a_locked_journal_does_not_block_service_c
             .contains("redis 停止: 已停止")
     );
 }
+
+#[test]
+fn clear_invalidates_matching_tail_in_other_contexts_and_processes() {
+    const CHILD: &str = "FLYENV_TEST_CLEAR_JOURNAL_IN_CHILD";
+    let suffix = "[2026/12/11 08:29:00] [info] : redis stop: stopped\n";
+    if let Some(root) = std::env::var_os(CHILD) {
+        let app = AppContext::open(root.into()).unwrap();
+        let snapshot = read(&app, &Value::Null);
+        app.request(
+            "application.clearLog",
+            &json!({"id":snapshot["cursor"]["id"]}).to_string(),
+        )
+        .unwrap();
+        return;
+    }
+    use std::io::Write;
+    let temp = tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let path = root.join("app.log");
+    let first = AppContext::open(root.clone()).unwrap();
+    let second = AppContext::open(root.clone()).unwrap();
+    fs::write(&path, format!("one event\n{suffix}")).unwrap();
+    let mut before = read(&first, &Value::Null);
+    for (index, text) in ["two event", "new event"].into_iter().enumerate() {
+        if index == 0 {
+            second
+                .request(
+                    "application.clearLog",
+                    &json!({"id": before["cursor"]["id"]}).to_string(),
+                )
+                .unwrap();
+        } else {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "clear_invalidates_matching_tail_in_other_contexts_and_processes",
+                ])
+                .env(CHILD, &root)
+                .status()
+                .unwrap();
+            assert!(status.success());
+        }
+        let replacement = format!("{text}\n{suffix}");
+        fs::write(&path, &replacement).unwrap();
+        let refreshed = read(&first, &before["cursor"]);
+        assert_eq!(
+            refreshed["reset"], true,
+            "sibling clear revokes the previous history"
+        );
+        assert_eq!(refreshed["text"], replacement);
+        assert_ne!(refreshed["cursor"]["id"], before["cursor"]["id"]);
+        assert_eq!(
+            first
+                .request(
+                    "application.clearLog",
+                    &json!({"id": before["cursor"]["id"]}).to_string()
+                )
+                .unwrap_err()
+                .code,
+            "conflict"
+        );
+        before = refreshed;
+    }
+    fs::OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .unwrap()
+        .write_all(b"ordinary append\n")
+        .unwrap();
+    let delta = read(&first, &before["cursor"]);
+    assert_eq!(delta["reset"], false);
+    assert_eq!(delta["text"], "ordinary append\n");
+    assert_eq!(delta["cursor"]["id"], before["cursor"]["id"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn untrusted_generation_cannot_clear_the_journal_or_touch_another_file() {
+    let temp = tempdir().unwrap();
+    let home = temp.path().canonicalize().unwrap();
+    let app = AppContext::open(home.clone()).unwrap();
+    let path = home.join("app.log");
+    fs::write(&path, "keep these entries").unwrap();
+    let snapshot = read(&app, &Value::Null);
+    let request = json!({"id": snapshot["cursor"]["id"]}).to_string();
+    let marker = home.join("app.log.generation");
+    let outside = tempdir().unwrap();
+    let other = outside.path().join("other");
+    fs::write(&other, b"0123456789abcdef").unwrap();
+    std::os::unix::fs::symlink(&other, &marker).unwrap();
+    assert!(app.request("application.log", "{}").is_err());
+    assert!(app.request("application.clearLog", &request).is_err());
+    assert_eq!(fs::read(&other).unwrap(), b"0123456789abcdef");
+    fs::remove_file(&marker).unwrap();
+    fs::write(&marker, b"truncated").unwrap();
+    assert_eq!(
+        app.request("application.clearLog", &request)
+            .unwrap_err()
+            .code,
+        "logState"
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), "keep these entries");
+}

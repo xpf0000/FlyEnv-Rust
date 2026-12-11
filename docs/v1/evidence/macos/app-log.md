@@ -22,3 +22,7 @@ python3 tests/parity/verify-original-renderer.py --views app-log --original-chec
 TypeScript、NSH check、架构静态/负例、wire 自测（31 类声明、33 项模块方法）通过。变更的 Rust 三个 crate 使用 Clippy 全目标、警告即错误通过。并行工作树曾复用到另一版 core 编译产物；单独区分本工作树相关 crate 的编译 fingerprint、继续复用同一热 target 后，Rust 三项和 Clippy 均通过。
 
 后审还复现了等待独占锁期间的外部轮转。macOS 的 F_GETPATH 确认写入线程确实已经打开旧 inode，随后轮转并释放锁。修复前归档包含新增事件；修复后归档逐字节不变，当前替换文件仅追加一次。锁等待期间新增硬链接会拒绝写入，两条目录项的内容均保留。两项回归可用 `cargo test --locked -p flyenv-core --test log_rotation` 复跑。
+
+第二项独立后审复现了同一 inode 清空后产生相同长度、相同尾部 32 字节的历史。旧实现返回 reset=false，另一窗口一直保留旧首行。正式清空现在在当前日志的独占锁内原子写入私有 16 字节 app.log.generation，再截断当前日志；应用日志读取持共享锁，并把文件身份与已保存代次一并写入游标。程序在更新代次后退出、或者最终截断失败时，既有读者至多重新读取完整的旧内容。缺少该文件时可以读取历史旧版日志。普通追加仍使用现有增量锚，无须每次计算全文件摘要。
+
+`cargo test --locked -p flyenv-application --test app_log` 验证同一进程的两个 AppContext 与另一个实际进程清空时，旧游标都重新接收新首行，旧身份被拒绝清空，普通追加只返回新增文本。标记是符号链接或长度错误时读取/清空报错，原内容和链接目标保留。这里的代次由应用的正式清空操作更新；外部工具原地改写任意数据时仍使用文件身份、长度及尾锚判断。

@@ -314,12 +314,14 @@ fn current_log_metadata(file: &File, path: &Path, root: &Path) -> Result<std::fs
     Ok(handle)
 }
 
-fn lock_journal(file: &File) -> Result<()> {
+fn lock_journal(
+    acquire: impl Fn() -> std::result::Result<(), std::fs::TryLockError>,
+) -> Result<()> {
     use std::fs::TryLockError;
     use std::time::{Duration, Instant};
     let deadline = Instant::now() + Duration::from_millis(250);
     loop {
-        match file.try_lock() {
+        match acquire() {
             Ok(()) => return Ok(()),
             Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
                 std::thread::sleep(Duration::from_millis(5));
@@ -368,7 +370,7 @@ fn append_current_log(path: &Path, root: &Path, line: &str) -> Result<()> {
         }
     }
     let mut file = open_private_log(path, root, File::options().read(true).append(true))?;
-    lock_journal(&file)?;
+    lock_journal(|| file.try_lock())?;
     let len = current_log_metadata(&file, path, root)?.len();
     let mut entry = String::with_capacity(line.len() + 2);
     if len > 0 {
@@ -386,6 +388,39 @@ fn append_current_log(path: &Path, root: &Path, line: &str) -> Result<()> {
     Ok(())
 }
 
+// A managed truncate preserves the inode. A replacement with identical length and
+// tail can therefore match the previous cursor; include a durable generation in it.
+fn journal_id(path: &Path, root: &Path, metadata: &std::fs::Metadata) -> Result<String> {
+    let physical = file_id(metadata)?;
+    let marker = path.with_added_extension("generation");
+    let mut file = match open_private_log(&marker, root, File::options().read(true)) {
+        Ok(file) => file,
+        Err(error) if error.code == "missing" && !marker.is_symlink() => return Ok(physical),
+        Err(error) => return Err(error),
+    };
+    let mut bytes = [0; 16];
+    if file.metadata()?.len() != bytes.len() as u64 {
+        return Err(Error::new("logState", "Invalid journal generation"));
+    }
+    file.read_exact(&mut bytes)?;
+    Ok(format!("{physical}/{:032x}", u128::from_be_bytes(bytes)))
+}
+
+fn next_journal_id(path: &Path, root: &Path, metadata: &std::fs::Metadata) -> Result<String> {
+    let marker = path.with_added_extension("generation");
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes).map_err(|error| Error::new("random", error))?;
+    let mut temp = tempfile::NamedTempFile::new_in(root)?;
+    temp.write_all(&bytes)?;
+    temp.as_file().sync_all()?;
+    temp.persist(marker).map_err(|error| error.error)?;
+    Ok(format!(
+        "{}/{:032x}",
+        file_id(metadata)?,
+        u128::from_be_bytes(bytes)
+    ))
+}
+
 pub fn clear_log(path: &Path, root: &Path, kind: &str) -> Result<LogChunk> {
     clear_log_if_current(path, root, kind, None)
 }
@@ -397,13 +432,20 @@ pub fn clear_log_if_current(
     expected_id: Option<&str>,
 ) -> Result<LogChunk> {
     let file = open_private_log(path, root, File::options().write(true))?;
-    if expected_id.is_some() {
-        lock_journal(&file)?;
-    }
-    let id = file_id(&current_log_metadata(&file, path, root)?)?;
-    if expected_id.is_some_and(|expected| expected != id) {
-        return Err(Error::new("conflict", "Log file was replaced"));
-    }
+    let id = if let Some(expected) = expected_id {
+        lock_journal(|| file.try_lock())?;
+        let current = current_log_metadata(&file, path, root)?;
+        if journal_id(path, root, &current)? != expected {
+            return Err(Error::new("conflict", "Journal changed before clearing"));
+        }
+        // Publish the new generation before changing bytes. Readers hold a shared
+        // lock, so they cannot accept an old tail under the new generation.
+        let next = next_journal_id(path, root, &current)?;
+        current_log_metadata(&file, path, root)?;
+        next
+    } else {
+        file_id(&current_log_metadata(&file, path, root)?)?
+    };
     file.set_len(0)?;
     // A concurrent writer may already be appending. Report the committed truncation,
     // then let the next read consume that data with the actual open file's identity.
@@ -456,9 +498,14 @@ fn read_log_chunk(
         });
     }
     let mut file = open_private_log(path, root, File::options().read(true))?;
-    let meta = file.metadata()?;
-    let id = file_id(&meta)?;
-    let len = meta.len();
+    let (id, len) = if from_start {
+        lock_journal(|| file.try_lock_shared())?;
+        let meta = current_log_metadata(&file, path, root)?;
+        (journal_id(path, root, &meta)?, meta.len())
+    } else {
+        let meta = file.metadata()?;
+        (file_id(&meta)?, meta.len())
+    };
 
     let offset = cursor.map_or(0, |c| c.offset);
     let valid = if let Some(c) = cursor {
