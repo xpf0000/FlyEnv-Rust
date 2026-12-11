@@ -49,6 +49,7 @@ export class GroupModel {
   readonly loading = signal(false)
   readonly error = signal("")
   readonly results = signal<Result[]>([])
+  readonly hasSnapshot = () => this.snapshot() !== undefined
   readonly groups = () => this.snapshot()?.groups ?? []
   readonly defaultId = () => this.snapshot()?.defaultStartupGroupId
   readonly busy = () => this.locked()
@@ -69,6 +70,10 @@ export class GroupModel {
       .then((rows) => {
         if (this.current()) this.targets.update((values) => new Map(values).set(id, rows))
         return rows
+      })
+      .catch((error) => {
+        if (this.current()) this.targets.update((values) => new Map(values).set(id, []))
+        throw error
       })
       .finally(() => this.sources.delete(id))
     this.sources.set(id, load)
@@ -105,13 +110,15 @@ export class GroupModel {
               },
       })),
     )
-  readonly state = (item: Member): MemberState =>
-    this.active() === memberKey(item)
-      ? "executing"
-      : (this.targets()
-          .get(item.module)
-          ?.find((target) => matches(item, target))
-          ?.state() ?? "invalid")
+  readonly state = (item: Member): MemberState => {
+    if (this.active() === memberKey(item)) return "executing"
+    const target = this.targets().get(item.module)?.find((candidate) => matches(item, candidate))
+    try {
+      return target?.state() ?? "invalid"
+    } catch {
+      return "invalid"
+    }
+  }
 
   load(defaultOnly = false): Promise<boolean> {
     if (this.reading)
@@ -122,18 +129,24 @@ export class GroupModel {
     if (this.busy() || !this.current()) return Promise.resolve(false)
     this.loading.set(true)
     this.error.set("")
-    this.reading = this.storage
-      .read()
+    this.reading = Promise.resolve()
+      .then(() => this.storage.read())
       .then(async (snap) => {
         if (!this.current()) return false
         this.snapshot.set(snap)
         const groups = defaultOnly
           ? snap.groups.filter((g) => g.id === snap.defaultStartupGroupId)
           : snap.groups
+        // Scan failures concern individual members. The snapshot still identifies the group
+        // and its ordering, so the runner can apply the saved policy to independent members.
         await this.prepare(groups.flatMap((group) => group.items.map((item) => item.module)))
+          .catch((error) => this.failed(error))
         return this.current()
       })
-      .catch((error) => this.failed(error))
+      .catch((error) => {
+        if (this.current()) this.snapshot.set(undefined)
+        return this.failed(error)
+      })
       .finally(() => {
         this.reading = undefined
         if (this.current()) this.loading.set(!!this.browsing)

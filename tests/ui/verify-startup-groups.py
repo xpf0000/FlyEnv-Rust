@@ -140,10 +140,24 @@ with tempfile.TemporaryDirectory(prefix="flyenv-startup-group-") as temporary:
         verify_redis(redis_port,redis_pid)
         for module, selected in [("redis",preferred_redis),("mongodb",preferred_mongo)]:
             assert json.loads((data/module/"preferences.json").read_text())["selected"] == str(selected)
-        # Header power acts on the saved 7.x group even when each page prefers 8.x.
-        steps('await app.waitUntil(()=>app.accessibility("id:sidebar-group")?.label==="Start or stop Local data services")\n'+click("sidebar-group")+text("Stopped"))
+        # A damaged snapshot cannot route the header to the cached group or to visible services.
+        saved_bytes = save_file.read_bytes()
+        save_file.write_text("{invalid")
+        steps(ready("sidebar-group") + click("sidebar-group") +
+              'await app.waitUntil(()=>!app.shows(' + json.dumps("id:" + control) + '))\n' +
+              'expect(app.enabled("id:group-add")).toBe(false)\n' +
+              'expect(app.accessibility("id:sidebar-group").label).toBe("Startup Groups")')
+        verify_redis(redis_port, redis_pid)
+        verify_mongo_socket(mongo_port, mongo_pid)
+        assert save_file.read_text() == "{invalid"
+        save_file.write_bytes(saved_bytes)
+        # A title retry must resolve the saved group again and stop both owned children.
+        steps(ready("sidebar-group") + click("sidebar-group") + wait(control) +
+              'await app.waitUntil(()=>app.texts().filter(t=>t==="Stopped").length>=3,{timeout:25000})\n' +
+              ready("sidebar-group") +
+              'expect(app.accessibility("id:sidebar-group").label).toBe("Start or stop Local data services")')
         assert not (data/"redis/redis.pid").exists() and not (data/"mongodb/mongodb.pid").exists()
-        steps(ready("sidebar-group")+click("sidebar-group")+text("Running"))
+        steps(click("sidebar-group") + text("Running") + ready("sidebar-group"))
         verify_redis(redis_port,int((data/"redis/redis.pid").read_text()))
         verify_mongo_socket(mongo_port,int((data/"mongodb/mongodb.pid").read_text()))
         settings=click("nav-settings")+wait("tab-module")+click("tab-module")+wait("visible-startup-group")

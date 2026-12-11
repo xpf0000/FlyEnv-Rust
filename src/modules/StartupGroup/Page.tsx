@@ -152,7 +152,7 @@ export default function Page(p: { model: GroupModel }) {
   const frames = new OrderPositions()
   const refresh = () => m.load()
   const add = () => {
-    if (m.busy() || m.loading()) return
+    if (m.busy() || m.loading() || !m.hasSnapshot()) return
     if (m.groups().length) {
       warning.set(tr("licenseTips"))
       return
@@ -182,7 +182,7 @@ export default function Page(p: { model: GroupModel }) {
           disabled={m.loading() || m.busy()}
           onPress={() => void refresh()}
         />
-        <Action primary label={tr("add")} id="group-add" disabled={m.loading() || m.busy()} onPress={add} />
+        <Action primary label={tr("add")} id="group-add" disabled={m.loading() || m.busy() || !m.hasSnapshot()} onPress={add} />
       </View>
       <If when={!!warning() || !!m.error()}>
         <View class="px-4 pt-2">
@@ -192,7 +192,7 @@ export default function Page(p: { model: GroupModel }) {
         </View>
       </If>
       <Scroll class="min-h-0 flex-1">
-        <If when={!m.groups().length}>
+        <If when={!m.groups().length && (m.loading() || m.hasSnapshot())}>
           <Empty label={m.loading() ? t("loading") : tr("noGroups")} />
         </If>
         <View class="flex-row flex-wrap gap-3 p-3">

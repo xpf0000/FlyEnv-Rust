@@ -16,7 +16,9 @@ export function createGroupPower(
     registry()
       .navigation()
       .filter((m) => m.groupControl && m.service)
+  const snapshotMissing = () => registry().isVisible("startup-group") && !model.hasSnapshot()
   const running = () => {
+    if (snapshotMissing()) return false
     const group = named()
     return group
       ? group.items.some((item) => model.state(item) === "running")
@@ -24,6 +26,7 @@ export function createGroupPower(
   }
   const disabled = () => {
     if (acting() || (registry().isVisible("startup-group") && (model.busy() || model.loading()))) return true
+    if (snapshotMissing()) return false
     const group = named()
     return group
       ? group.items.some((item) => model.state(item) === "executing")
@@ -34,6 +37,7 @@ export function createGroupPower(
     disabled,
     warm: () => registry().isVisible("startup-group") ? model.load(true) : Promise.resolve(true),
     label: () => {
+      if (snapshotMissing()) return t("groupTitle")
       const group = named()
       return group ? t("groupDefaultControl", { name: group.name }) : t("groupVisibleControl")
     },
