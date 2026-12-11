@@ -2,6 +2,8 @@ import { cleanup, computed, effect, platform } from "nsh"
 import { Application, Menu, Tray, Window, type MenuItem } from "nsh/desktop"
 import stoppedIcon from "../../assets/tray.png"
 import runningIcon from "../../assets/tray-active.png"
+import stoppedRowIcon from "../../assets/tray-state-stopped.png"
+import runningRowIcon from "../../assets/tray-state-running.png"
 import type { AppModules, ModuleDefinition, StartupGroupMenu } from "../core/AppModules"
 import { fail } from "../core/Notification"
 import { locale, registerMessages, t } from "../lang"
@@ -19,6 +21,15 @@ export const supportsTray = ["macos", "windows", "linux"].includes(platform.os)
 
 function showMain() {
   Window.get("main")?.focus()
+}
+
+function classicControl(entry: TrayEntry): MenuItem {
+  return {
+    label: entry.label,
+    disabled: entry.disabled,
+    icon: entry.checked ? runningRowIcon : stoppedRowIcon,
+    onSelect: entry.onSelect,
+  }
 }
 
 export function installTray(modules: AppModules, power: StartupGroupMenu, requestExit: () => Promise<void>) {
@@ -79,13 +90,13 @@ export function installTray(modules: AppModules, power: StartupGroupMenu, reques
     const entries: MenuItem[] = []
     const separator: MenuItem = { type: "separator" }
     const power = defaultControl()
-    if (power) entries.push(power)
+    if (power) entries.push(classicControl(power))
     const named = groups()
     const serviceEntries = services()
     if (entries.length && (named.length || serviceEntries.length)) entries.push(separator)
-    entries.push(...named)
+    entries.push(...named.map(classicControl))
     if (named.length && serviceEntries.length) entries.push(separator)
-    entries.push(...serviceEntries)
+    entries.push(...serviceEntries.map(classicControl))
     let count = 0
     const overflow = entries.findIndex((entry) => entry !== separator && ++count > 15)
     if (overflow >= 0) {

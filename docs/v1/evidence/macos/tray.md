@@ -13,3 +13,9 @@ python3 scripts/check-wire.py --write --self-test
 ```
 
 测试时桌面会话处于锁屏。系统状态栏图标点击、从状态栏返回主窗口、从真实托盘点选具名组、Classic 菜单及多显示器交互尚待独立复测。窗口关闭与应用进程实际停止的证据来自正常窗口；图像来自复用正式面板组件的布局夹具。[Modern 面板](tray-modern-panel.png)
+
+## Classic 状态图标复测
+
+原版 `c39c72d` 的 Classic 菜单为默认组、具名组与服务共用 `static/run.png` 和 `static/stop.png`。新版采用同一对位图，并保留 Modern 面板自己的模块图标。后审先从 AppKit 宿主发现了旧版菜单把模块名当作图像来源的警告。更新后重跑的两次普通窗口没有该警告。隐藏首窗后，真实 Redis 8.6.0 的 PID 12016 仍在 57988 返回 PONG，退出回收端口，重开保留 Classic。正式 Modern 面板也在单独的 AppKit 窗口恢复了 270 × 435 点布局。真实系统状态栏点击仍待解锁验证。
+
+`python3 tests/ui/verify-tray-lifecycle.py --redis /opt/homebrew/bin/redis-server --panel-screenshot OUTPUT` 退出 0。两次早期构建遇到本地磁盘不足，回收可重建的旧编译产物后完整通过。

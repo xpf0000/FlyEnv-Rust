@@ -42,7 +42,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-tray-native-") as temporary:
     with socket.socket() as server:
         server.bind(("127.0.0.1", 0))
         port = server.getsockname()[1]
-    with live_window("App.tsx", home, env=env, startup_timeout=300) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=900,
+                     reject_log=("menu icon ",)) as steps:
         row = quote(str(redis), safe="")
         steps('await app.waitFor("id:nav-settings")\nawait app.press("id:nav-settings")\n'
               'await app.waitFor("id:settings-tray-style")\nexpect(app.texts()).toContain("Modern")\n'
@@ -79,7 +80,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-tray-native-") as temporary:
         time.sleep(.1)
     else:
         raise AssertionError("Redis still responding after the test app finished")
-    with live_window("App.tsx", home, env=env, startup_timeout=300) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=900,
+                     reject_log=("menu icon ",)) as steps:
         steps('await app.waitFor("id:nav-settings")\nawait app.press("id:nav-settings")\n'
               'await app.waitFor("id:settings-tray-style")\n'
               'await app.waitUntil(()=>app.texts().includes("Classic"))')

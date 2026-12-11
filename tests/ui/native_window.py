@@ -12,7 +12,7 @@ root = Path(__file__).resolve().parents[2]
 
 
 @contextmanager
-def live_window(entry, home, *, env=None, startup_timeout=150):
+def live_window(entry, home, *, env=None, startup_timeout=150, reject_log=()):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -42,6 +42,10 @@ def live_window(entry, home, *, env=None, startup_timeout=150):
                     return
                 result.check_returncode()
             yield steps
+            if reject_log:
+                output = os.pread(log.fileno(), os.fstat(log.fileno()).st_size, 0).decode(errors="replace")
+                for fragment in reject_log:
+                    assert fragment not in output, f"Unexpected host log: {fragment}"
         except Exception:
             print(os.pread(log.fileno(), os.fstat(log.fileno()).st_size, 0).decode(errors="replace")[-4000:], flush=True)
             raise
