@@ -30,6 +30,10 @@ app
       "/visual-fixture/common/logs/error.log": "error.log",
       "/visual-fixture/common/logs/access.log": "absent.log",
     }
+    let sqlProfiles
+    if (process.env.FLYENV_CAPTURE_VIEWS === "mysql-family") {
+      sqlProfiles = JSON.parse(fs.readFileSync(path.join(root, "mysql-family-profiles.json"), "utf8"))
+    }
     if (process.env.FLYENV_CAPTURE_VIEWS === "app-log") names["/journal-fixture/app.log"] = "app.log"
     if (process.env.FLYENV_CAPTURE_VIEWS === "postgresql") {
       const { base, rows } = JSON.parse(fs.readFileSync(path.join(root, "postgresql-profiles.json"), "utf8"))
@@ -48,9 +52,22 @@ app
           names["/redis-fixture/" + name] = name
         }
     }
-    ipcMain.handle("proof-file", (_evt, method, name, value) => {
-      if (!Object.hasOwn(names, name)) throw Error("File outside fixture")
-      const f = path.join(root, names[name])
+    ipcMain.handle("proof-file", (evt, method, name, value) => {
+      let target = Object.hasOwn(names, name) ? names[name] : undefined
+      if (sqlProfiles) {
+        const query = new URL(evt.senderFrame.url).searchParams
+        const family = query.get("family")
+        const series = query.get("selected")
+        if (["mysql", "mariadb"].includes(family) && /^[0-9]+\.[0-9]+$/.test(series) &&
+            sqlProfiles[family].rows.some(row => row.series === series)) {
+          const files = new Map([["my-" + series + ".cnf", "config"], ["error.log", "error-log"], ["slow.log", "slow-log"]])
+          for (const [relative, suffix] of files) {
+            if (name === path.join(sqlProfiles[family].base, relative)) target = family + "-" + series + "-" + suffix + ".txt"
+          }
+        }
+      }
+      if (!target) throw Error("File outside fixture")
+      const f = path.join(root, target)
       if (method === "exists") return fs.existsSync(f)
       if (method === "read") return fs.readFileSync(f, "utf8")
       if (process.env.FLYENV_CAPTURE_VIEWS === "app-log" && name === "/journal-fixture/app.log") {
@@ -92,7 +109,7 @@ app
       throw Error("UI timed out " + test + " " + (await js("document.body.innerText.slice(0,200)")))
     }
     const view = process.env.FLYENV_CAPTURE_VIEWS
-    if (["settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached"].includes(view)) {
+    if (["settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "mysql-family"].includes(view)) {
       const capture = require("./" + view + "-captures.cjs")
       await capture({ root, w, until, js, wait })
       watcher.close()

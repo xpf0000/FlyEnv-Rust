@@ -18,6 +18,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--mysql", type=Path, nargs=2, required=True)
 parser.add_argument("--mariadb", type=Path, nargs=2, required=True)
 parser.add_argument("--screenshots-dir", type=Path)
+parser.add_argument("--original-fixtures", type=Path, help="Export matching snapshots for the original SQL family renderer")
 args = parser.parse_args()
 if args.screenshots_dir:
     args.screenshots_dir.mkdir(parents=True, exist_ok=True)
@@ -52,8 +53,9 @@ def select(bin):
 def power(bin, start):
     action, next_action = ("start", "stop") if start else ("stop", "start")
     key = quote(str(bin), safe="")
-    return (f'await app.press("id:service-{action}-{key}")\n'
-            f'await app.waitFor("id:service-{next_action}-{key}",{{timeout:40000}})\n')
+    return (f'await app.waitUntil(()=>app.count("id:service-{action}-{key}") > 0 && app.enabled("id:service-{action}-{key}"),{{timeout:40000}})\n'
+            f'await app.press("id:service-{action}-{key}")\n'
+            f'await app.waitUntil(()=>app.count("id:service-{next_action}-{key}") > 0 && app.enabled("id:service-{next_action}-{key}"),{{timeout:40000}})\n')
 
 
 def edit(family, text):
@@ -100,6 +102,17 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
             listener.bind(("127.0.0.1", 0))
         ports = {key: listener.getsockname()[1] for key, listener in sockets.items()}
 
+    mirror = args.original_fixtures
+    if mirror:
+        mirror.mkdir(parents=True, exist_ok=True)
+        profiles = {}
+        for name, bins in families:
+            rows = [{"bin": str(bin), "path": str(bin.parent.parent) + "/",
+                     "version": versions[name][i], "series": series[name][i]} for i, bin in enumerate(bins)]
+            rows.sort(key=lambda row: tuple(map(int, row["version"].split("."))), reverse=True)
+            profiles[name] = {"base": str(home / name), "rows": rows, "order": series[name]}
+        (mirror / "profiles.json").write_text(json.dumps(profiles, indent=2))
+
     def receipt(name, i):
         data = home / name / f"data-{series[name][i]}"
         return data / ".flyenv-server.pid"
@@ -137,8 +150,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                       'await app.waitUntil(()=>app.texts().some(s=>s.includes("Configuration check passed")), {timeout:15000})\n'
                       'await app.press("id:notice-close")' + shot(f"{name}-{release}-config") + '\n'
                       'await app.press("id:tab-service")\n' + power(current, True) +
-                      f'await app.waitFor("id:{name}-socket")')
+                      f'await app.waitFor("id:{name}-socket")' + shot(f"{name}-{release}-service"))
                 assert config.read_text() == contents
+                if mirror:
+                    (mirror / f"{name}-{release}-config.txt").write_bytes(config.read_bytes())
                 marker = name + "-" + release
                 connected = sql(name, current, i, "SELECT VERSION(), @@port, @@datadir, @@socket;").stdout.strip().split("\t")
                 assert connected[0].startswith(versions[name][i]), connected
@@ -184,6 +199,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                       + 'await app.press("id:tab-slow-log")\n' + f'await app.waitFor("id:{name}-slow-log")\n' +
                       find_log(probe)
                       + shot(f"{name}-{release}-slow-log"))
+                if mirror:
+                    for view, log in (("error-log", error_log), ("slow-log", slow_log)):
+                        (mirror / f"{name}-{release}-{view}.txt").write_bytes(log.read_bytes())
                 if args.screenshots_dir:
                     for document in (config, error_log, slow_log):
                         (args.screenshots_dir / f"{name}-{document.name}").write_bytes(document.read_bytes())
@@ -192,7 +210,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                 assert running(processes[name])
             for name, bins in families:
                 steps(enter(name) + power(bins[i], False))
-                assert not receipt(name, i).exists() and not running(processes[name])
+                assert not receipt(name, i).exists(), f"{name} {series[name][i]} kept its live PID file"
+                assert not running(processes[name]), f"{name} {series[name][i]} kept its server process"
+                with socket.socket() as probe:
+                    assert probe.connect_ex(("127.0.0.1", ports[name, i])) != 0
                 print(f"{name} {versions[name][i]} SQL and both native logs, port {ports[name, i]}, stopped PID {processes[name]}", flush=True)
 
     with live_window("App.tsx", home, env=env) as steps:

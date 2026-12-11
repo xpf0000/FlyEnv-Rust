@@ -3,6 +3,7 @@ import vue from "@vitejs/plugin-vue"
 import jsx from "@vitejs/plugin-vue-jsx"
 import { resolve } from "node:path"
 const memcached = process.env.FLYENV_CAPTURE_VIEWS === "memcached"
+const mysqlFamily = process.env.FLYENV_CAPTURE_VIEWS === "mysql-family"
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
 const settings = process.env.FLYENV_CAPTURE_VIEWS === "settings"
@@ -45,7 +46,18 @@ await build({
       if(from.includes("/Memcached/Index.vue") && id==="../VersionManager/index.vue")return "\0closed-memcached-versions"
     },
     load(id){if(id==="\0closed-memcached-versions")return "export default {}"},
-  },postgresql && {
+  }, mysqlFamily && {
+    name: "mysql-family-fixture-boundaries", enforce: "pre",
+    resolveId(id, from = "") {
+      if ((from.includes("/ServiceManager/index.vue") && id === "./setup") ||
+          (from.includes("/ServiceManager/EXT/index.vue") && id === "./store") ||
+          (from.includes("/Mysql/Index.vue") && id === "./mysql")) return resolve("mysql-family-adapters.mjs")
+      if ((from.includes("/Mysql/Index.vue") || from.includes("/MariaDB/Index.vue")) &&
+          (id === "../VersionManager/index.vue" || id === "./Group/Index.vue" || id.endsWith("/Manage/index.vue")))
+        return "\0closed-sql-page"
+    },
+    load(id) { if (id === "\0closed-sql-page") return "export default {}" },
+  }, postgresql && {
     name: "postgresql-fixture-boundaries", enforce: "pre",
     resolveId(id, from = "") {
       if ((from.includes("/ServiceManager/index.vue") && id === "./setup") ||
@@ -72,6 +84,13 @@ await build({
       ...(memcached ? [{
         find:/^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/ServiceManager\/(?:EXT\/store|Pgsql\/extension.vue)))$/,
         replacement:resolve("memcached-adapters.mjs"),
+      }] : []),
+      ...(mysqlFamily ? [{
+        find: /^@\/components\/(?:ServiceManager\/Pgsql\/extension|Mysql\/Manage\/index)\.vue$/,
+        replacement: resolve("mysql-family-adapters.mjs"),
+      }, {
+        find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/(?:ServiceManager\/EXT\/store|Mysql\/Manage\/manage)|util\/AsyncComponent))$/,
+        replacement: resolve("mysql-family-adapters.mjs"),
       }] : []),
       ...(postgresql ? [{
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|util\/File|components\/(?:ServiceManager\/EXT\/store|PostgreSql\/setup)))$/,
