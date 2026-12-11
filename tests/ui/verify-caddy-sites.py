@@ -98,14 +98,14 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
                 f'await app.paste("id:{editor}",{{text:" "}})\nawait app.keyboard.press("mod+a")\n'
                 f'await app.paste("id:{editor}",{{text:{json.dumps(new_config)}}})\n'
                 'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(v=>v.startsWith("Saved")))\n' +
-                click("notice-close") + click("tab-service") + click(f"service-start-{row}") +
+                click("notice-close") + click("tab-service") + click(f"service-start-{row}") + wait(f"service-stop-{row}") +
                 f'await app.waitUntil(()=>app.enabled("id:service-stop-{row}"),{{timeout:30000}})\n'
             )
         assert response(caddy, "/") == (200, "site fixture")
         assert response(caddy, "/example.php")[0] == 404
         assert response(frankenphp, "/example.php") == (200, "frankenphp")
         steps(
-            click("nav-hosts") +
+            click("nav-hosts") + wait(f"site-caddy-http-{identity}") + wait(f"site-frankenphp-http-{identity}") +
             f'await app.waitUntil(()=>app.enabled("id:site-caddy-http-{identity}") && app.enabled("id:site-frankenphp-http-{identity}"))\n' +
             shot("caddy-frankenphp-site-running.png")
         )
