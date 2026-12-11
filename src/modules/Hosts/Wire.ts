@@ -33,7 +33,7 @@ export interface SystemHostsPreview {
   path: string
   content: string
   digest: string
-  entries: string
+  entries: string | null
   merged: string | null
   error: string | null
 }

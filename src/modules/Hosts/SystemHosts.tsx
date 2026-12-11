@@ -34,7 +34,13 @@ export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; close(): v
     const result = data()
     if (!result) return ""
     if (tab() === "currentFile") return result.content
-    return tab() === "plannedEntries" ? result.entries : (result.merged ?? "")
+    return (tab() === "plannedEntries" ? result.entries : result.merged) ?? ""
+  }
+  const available = () => {
+    const result = data()
+    if (!result) return false
+    if (tab() === "currentFile") return true
+    return (tab() === "plannedEntries" ? result.entries : result.merged) != null
   }
   void refresh()
   return <Sheet open side="right" accessibilityLabel={text("openHosts")} backdropClass="bg-overlay"
@@ -61,7 +67,7 @@ export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; close(): v
       <If when={!!data()?.error}>
         <Text accessibilityLiveRegion="polite" class="select-text p-3 text-sm text-destructive">{data()?.error}</Text>
       </If>
-      <If when={loading()} else={<If when={!!data() && (tab() === "currentFile" || data()?.merged != null)}>
+      <If when={loading()} else={<If when={available()}>
         <If when={tab() === "mergedFile"}>
           <Text class="px-3 py-1 text-sm text-muted-foreground">{text(data()?.merged === data()?.content ? "hostsSame" : "hostsChanged")}</Text>
         </If>

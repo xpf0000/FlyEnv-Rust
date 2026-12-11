@@ -23,6 +23,10 @@ function Probe() {
         completed.set(true)
       }, 150)
     }
+    if (attempts === 5) return {
+      ...value("current file with unmatched marker"), entries: "127.0.0.1     planned.invalid",
+      merged: null, error: "Ambiguous FlyEnv hosts markers",
+    }
     return value("current file read " + attempts)
   }
   return <View class="flex-1">

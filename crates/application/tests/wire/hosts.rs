@@ -36,7 +36,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         data
     };
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-    let preview = json!({"path":"","content":"","digest":"","entries":"","merged":null,"error":"unsupported_platform"});
+    let preview = json!({"path":"","content":"","digest":"","entries":null,"merged":null,"error":"unsupported_platform"});
     let applied = call("applySites", &json!({}));
     assert_eq!(applied["revision"], saved["revision"]);
     let remove = json!({"id":saved["items"][0]["id"],"revision":applied["revision"]});

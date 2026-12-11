@@ -15,7 +15,7 @@ pub(super) struct Preview {
     path: String,
     content: String,
     digest: String,
-    entries: String,
+    entries: Option<String>,
     merged: Option<String>,
     error: Option<String>,
 }
@@ -68,42 +68,47 @@ fn size_error() -> Error {
     Error::new("hostsSize", "The hosts file exceeds the 1 MiB limit")
 }
 
-// Match the Unix Helper's mergeManagedHosts, including its ownership of a removed
-// block's line ending. All slices outside the original markers stay byte-exact.
-fn reconcile(mut rest: &str, entries: &str) -> Result<String> {
-    let mut output = String::new();
+// Only complete marker lines claim ownership. Comments and end-of-line examples
+// must not let the preview remove unrelated records.
+fn reconcile(content: &str, entries: &str) -> Result<String> {
+    let text = content.strip_prefix('\u{feff}').unwrap_or(content);
+    let mut output = content[..content.len() - text.len()].to_owned();
     let mut block = (!entries.is_empty()).then(|| format!("{BEGIN}\n{entries}\n{END}"));
-    let mut encountered = false;
-    loop {
-        match (rest.find(BEGIN), rest.find(END)) {
-            (None, None) => break,
-            (Some(start), Some(end))
-                if end >= start + BEGIN.len()
-                    && !rest[start + BEGIN.len()..end].contains(BEGIN) =>
-            {
-                encountered = true;
-                output.push_str(&rest[..start]);
-                rest = &rest[end + END.len()..];
+    let markers = || {
+        Error::new(
+            "hostsMarkers",
+            "Ambiguous FlyEnv hosts markers. Check the system file before applying changes.",
+        )
+    };
+    let mut begin = None;
+    let mut offset = 0;
+    let mut copied = 0;
+    for line in text.split_inclusive('\n') {
+        let start = offset;
+        offset += line.len();
+        let body = line.strip_suffix('\n').unwrap_or(line);
+        match body.strip_suffix('\r').unwrap_or(body) {
+            BEGIN if begin.is_none() => begin = Some(start),
+            BEGIN => return Err(markers()),
+            END => {
+                let first = begin.take().ok_or_else(markers)?;
+                output.push_str(&text[copied..first]);
                 if let Some(replacement) = block.take() {
                     output.push_str(&replacement);
-                } else if output.is_empty() || output.ends_with('\n') {
-                    rest = rest
-                        .strip_prefix("\r\n")
-                        .or_else(|| rest.strip_prefix('\n'))
-                        .unwrap_or(rest);
+                    copied = start + END.len();
+                } else {
+                    copied = offset;
                 }
             }
-            _ => {
-                return Err(Error::new(
-                    "hostsMarkers",
-                    "Ambiguous FlyEnv hosts markers. Check the system file before applying changes.",
-                ));
-            }
+            _ => {}
         }
     }
-    output.push_str(rest);
-    if !encountered && let Some(block) = block {
-        if !output.is_empty() && !output.ends_with('\n') {
+    if begin.is_some() {
+        return Err(markers());
+    }
+    output.push_str(&text[copied..]);
+    if let Some(block) = block {
+        if !text.is_empty() && !output.ends_with('\n') {
             output.push('\n');
         }
         output.push_str(&block);
@@ -188,13 +193,14 @@ pub(super) fn preview(sites: &Sites) -> Result<Preview> {
         path: path.display().to_string(),
         digest: format!("{:x}", Sha256::digest(content.as_bytes())),
         content,
-        entries: String::new(),
+        entries: None,
         merged: None,
         error: None,
     };
     match sites.hosts_entries().and_then(|entries| {
-        result.entries = entries;
-        reconcile(&result.content, &result.entries)
+        let pending = reconcile(&result.content, &entries);
+        result.entries = Some(entries);
+        pending
     }) {
         Ok(merged) => result.merged = Some(merged),
         Err(error) => result.error = Some(error.message),

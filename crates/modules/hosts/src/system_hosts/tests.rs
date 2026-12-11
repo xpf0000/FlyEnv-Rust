@@ -65,8 +65,8 @@ fn missing_nested_or_reverse_markers_leave_private_file_intact() {
     for seed in [
         BEGIN.into(),
         END.into(),
-        format!("{END}{BEGIN}"),
-        format!("{BEGIN}{BEGIN}{END}"),
+        format!("{END}\r\n{BEGIN}"),
+        format!("{BEGIN}\n{BEGIN}\n{END}"),
     ] {
         fs::write(path(&root), &seed).unwrap();
         let digest = format!("{:x}", Sha256::digest(seed.as_bytes()));
@@ -82,6 +82,11 @@ fn missing_nested_or_reverse_markers_leave_private_file_intact() {
     assert_eq!(first, format!("last\n{BEGIN}\n127.0.0.1     test\n{END}\n"));
     assert_eq!(reconcile(&first, "").unwrap(), "last\n");
     assert_eq!(reconcile("last", "").unwrap(), "last");
+    let first = format!("\u{feff}{BEGIN}\r\nold\r\n{END}\r\n10.4.0.9 keep.invalid");
+    assert_eq!(
+        reconcile(&first, "").unwrap(),
+        "\u{feff}10.4.0.9 keep.invalid"
+    );
 }
 
 #[test]
