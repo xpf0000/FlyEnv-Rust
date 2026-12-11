@@ -1778,7 +1778,8 @@
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/caddy-franken-sites-pre.md"
+        "pre": "docs/v1/reviews/caddy-franken-sites-pre.md",
+        "post": "docs/v1/reviews/caddy-franken-sites-post.md"
       },
       "evidence": [
         "docs/v1/evidence/macos/caddy-sites-http.md"

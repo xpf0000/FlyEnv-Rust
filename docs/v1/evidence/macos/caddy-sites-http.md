@@ -13,6 +13,6 @@ cargo test --locked -p flyenv-application --test host_sites caddy_and_frankenphp
 
 在 AppContext 中运行两对 Caddy 2.8.4/2.11.2、FrankenPHP 1.10.1/1.12.2 与 PHP-FPM 8.3.32/8.4.23，同端口两个域名各自响应。PHP-FPM 和嵌入 PHP 返回正确 SAPI；回环代理保留真实查询串。Caddy 上的新端口被测试监听占用时旧 PID 和响应保留，另一个引擎的 PID 也保持。稳定 ID 的真实访问日志可读，移除时只处理已被当前代释放的所属文件。换成软链会报告待重试，同时另一个引擎的删除和兄弟站点已正常完成。去除软链后实际重试通过，保留别名目标原文件。Wire 39 DTO/枚举、65 个模块方法及反例通过。
 
-活动站点链接的逐站归属收据正在独立复查。新实现的 HTTPS、签发与信任、系统分配低端口、自定义旧模板以及其他平台继续验收。
+两个后续正式窗口复测了活动链接。Caddy 保存为被外部占用的端口后，列表显示 bind 错误与禁用链接，FrankenPHP 的有效链接和实际 SAPI 保持。刷新和同根重开均未把占用端口当作本站，独立监听没有收到连接。使用侧栏退出后，四个私有监听均能再次绑定。Wire 39 个类型和 67 个方法及反例通过。HTTPS、系统证书信任、低端口、旧模板和其他平台继续验收。[独立后审](../../reviews/caddy-franken-sites-post.md)
 
-[新增站点](caddy-frankenphp-site-edit.png) · [实际双引擎](caddy-frankenphp-site-running.png)
+[新增站点](caddy-frankenphp-site-edit.png) · [实际双引擎](caddy-frankenphp-site-running.png) · [部分应用失败](caddy-frankenphp-site-partial.png)
