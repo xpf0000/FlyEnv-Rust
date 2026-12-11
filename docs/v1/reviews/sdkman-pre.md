@@ -22,3 +22,21 @@ Java 使用同一终端，传的是带厂商后缀的候选标识。用真实 Co
 ```sh
 python3 tests/parity/verify-original-sdkman.py --sdkman EXISTING_SDKMAN_ROOT --bash SUPPORTED_BASH --java-uninstall
 ```
+
+## SDKMAN 自身安装
+
+固定原版 `VersionManager/sdkman/setup.ts::installSDKMAN` 在 macOS 先调用 Homebrew 安装 Bash，然后把官方 `get.sdkman.io` 脚本交给 Homebrew 的 Bash。Linux 分支使用现有 Bash。安装和重新检测分别通过 xterm 与环境检测进入。此轮用已存在的 Bash 5.3.9 复跑安装器部分，Homebrew 系统写入待单独验收。[SDKMAN 安装文档](https://sdkman.io/install/)
+
+macOS arm64 两次从空管理器目录启动。官方脚本通过 HTTPS 下载，记录输入 SHA256，安装时由 macOS 沙盒把文件写入限制在临时根。SDKMAN 自己检查两个 ZIP 的完整性、解包，最后从新目录加载 `sdkman-init.sh`，真实 `sdk version` 返回 core 5.24.0、native 0.8.0。默认脚本向隔离 `.bash_profile` 和 `.zshrc` 追加初始化，原内容保持，其他两个文件保持原字节。带 `rcupdate=false` 的脚本保留四个文件的原字节。两次均退出 0，临时安装均已回收。
+
+| 官方脚本 | 当次 SHA256 | 夹具参数 |
+| --- | --- | --- |
+| `https://get.sdkman.io` | `d2ad12c3702fa42967e48114f01ebd266f0c901a53fa8fd739c9b6a007cc91d0` | `--profile-mode initialize` |
+| `https://get.sdkman.io?rcupdate=false` | `434360efbde4d2ee31940ff28130fc6ec66121f1e1afc84aa37504752c4babb0` | `--profile-mode preserve` |
+
+```sh
+python3 tests/parity/verify-original-sdkman-bootstrap.py --installer DOWNLOADED_SCRIPT \
+  --sha256 RECORDED_DIGEST --bash SUPPORTED_BASH --profile-mode initialize
+```
+
+原版默认修改 shell 配置。正式迁移须明确初始化变更的授权和失败恢复，并在安装后刷新 Java 与 Maven 的共用管理器状态。正常窗口内的管理器安装、其他平台和独立前审继续验收。
