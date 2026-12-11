@@ -2083,6 +2083,27 @@
       }
     },
     {
+      "id": "consul.server-lifecycle",
+      "owner": "Consul private document, owned agent and listener identities",
+      "source": [
+        "src/fork/module/Consul/index.ts",
+        "src/render/components/Consul/Index.vue",
+        "src/render/components/Consul/Config.vue",
+        "src/render/components/Consul/Logs.vue",
+        "src/render/components/Consul/aside.vue",
+        "src/render/components/Consul/setup.ts",
+        "src/main/core/mcpToolMetadata.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/consul.md",
+      "depends": ["verified Consul release", "actual HTTP, DNS and gossip listeners", "approved private data directory"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/consul-pre.md"},
+      "evidence": []
+    },
+    {
       "id": "sdkman.java-maven-catalog",
       "owner": "SDKMAN catalog provider and Java/Maven consumers",
       "source": [
