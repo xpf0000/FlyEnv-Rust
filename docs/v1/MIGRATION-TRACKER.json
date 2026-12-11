@@ -1786,6 +1786,34 @@
       }
     },
     {
+      "id": "mysql-family.database-accounts",
+      "owner": "MySQL and MariaDB management providers",
+      "source": ["src/fork/module/Mysql/index.ts", "src/fork/module/Mariadb/index.ts", "src/fork/module/Mysql/AccountSession.ts", "src/render/components/Mysql/Manage/addDatabase.vue", "src/render/components/Mysql/Manage/manage.ts"],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/mysql-family-management.md",
+      "depends": ["mysql-family.service-profiles", "verified authenticated instance", "account and collation support"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/mysql-family-management-pre.md"},
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "mysql-family.logical-backup",
+      "owner": "MySQL and MariaDB management providers",
+      "source": ["src/fork/module/Mysql/index.ts", "src/fork/module/Mariadb/index.ts", "src/fork/module/Mysql/DatabaseDump.ts", "src/render/components/Mysql/Manage/index.vue", "src/render/components/Mysql/Manage/manage.ts", "src/render/components/Mysql/Manage/setBackupDir.vue"],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/mysql-family-management.md",
+      "depends": ["mysql-family.service-profiles", "verified matching dump program", "per-installation backup folder and task state"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/mysql-family-management-pre.md"},
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
       "id": "apache.foreground-service",
       "owner": "Apache module / private runtime configuration and HTTP process",
       "source": ["src/fork/module/Apache/index.ts", "src/render/components/Apache/Index.vue"],
