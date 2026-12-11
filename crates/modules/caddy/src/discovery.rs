@@ -8,20 +8,26 @@ use flyenv_shared::{Error, directory_batch::DirectoryBatch};
 use std::time::Duration;
 
 impl CaddyModule {
-    pub(super) fn verified_bin(&self, path: &Path) -> Result<()> {
+    pub(super) fn verified_bin(&self, path: &Path) -> Result<String> {
         let known = lock(&self.verified)?;
-        let identity = known
-            .get(path)
-            .ok_or_else(|| Error::new("selection", "Select a verified Caddy executable"))?;
+        let identity = known.get(path).ok_or_else(|| {
+            Error::new(
+                "selection",
+                format!("Select a verified {} executable", self.engine.label()),
+            )
+        })?;
         if path.canonicalize().ok().as_deref() != Some(path)
-            || Fingerprint::read(path).ok().as_ref() != Some(identity)
+            || Fingerprint::read(path).ok().as_ref() != Some(&identity.identity)
         {
             return Err(Error::new(
                 "selection",
-                "Caddy executable changed; refresh installations",
+                format!(
+                    "{} executable changed; refresh installations",
+                    self.engine.label()
+                ),
             ));
         }
-        Ok(())
+        Ok(identity.version.clone())
     }
 }
 
@@ -45,8 +51,8 @@ impl InstallationProvider for CaddyModule {
         let permit = self.scans.start()?;
         self.owner.create_subdirectory(Path::new("home"))?;
         let layout = DiscoveryLayout {
-            name: "caddy",
-            formula: "caddy",
+            name: self.engine.manifest().type_flag,
+            formula: self.engine.manifest().type_flag,
             alternatives: &[],
             system_roots: &[],
         };
@@ -55,18 +61,46 @@ impl InstallationProvider for CaddyModule {
         let mut result = InstallationScan::default();
         let mut known = BTreeMap::new();
         for candidate in candidates {
+            let mut components = BTreeMap::new();
             let version = self
                 .cache
                 .version(
                     &candidate.bin,
-                    "caddy/version/2",
+                    match self.engine {
+                        Engine::Caddy => "caddy/version/2",
+                        Engine::FrankenPhp => "frankenphp/components/1",
+                    },
                     || permit.check(),
-                    |value| version_components(value).is_some(),
+                    |value| match self.engine {
+                        Engine::Caddy => version_components(value).is_some(),
+                        Engine::FrankenPhp => frankenphp::versions(value).is_some(),
+                    },
                     |bin| {
                         let result = permit.command_output(
-                            self.command(bin).arg("version"),
+                            self.command(bin).arg(match self.engine {
+                                Engine::Caddy => "version",
+                                Engine::FrankenPhp => "--version",
+                            }),
                             Duration::from_secs(5),
                         )?;
+                        if self.engine == Engine::FrankenPhp {
+                            let banner = format!(
+                                "{} {}",
+                                String::from_utf8_lossy(&result.stdout),
+                                String::from_utf8_lossy(&result.stderr)
+                            );
+                            return result
+                                .status
+                                .success()
+                                .then(|| frankenphp::banner(&banner))
+                                .flatten()
+                                .ok_or_else(|| {
+                                    Error::new(
+                                        "version",
+                                        "Expected FrankenPHP, PHP and Caddy versions",
+                                    )
+                                });
+                        }
                         String::from_utf8_lossy(&result.stdout)
                             .split_whitespace()
                             .next()
@@ -79,11 +113,27 @@ impl InstallationProvider for CaddyModule {
                     },
                 )
                 .and_then(|version| {
-                    known.insert(candidate.bin.clone(), Fingerprint::read(&candidate.bin)?);
+                    let version = if self.engine == Engine::FrankenPhp {
+                        let (main, fields) = frankenphp::versions(&version).ok_or_else(|| {
+                            Error::new("version", "Invalid cached FrankenPHP version")
+                        })?;
+                        components = fields;
+                        main.to_owned()
+                    } else {
+                        version
+                    };
+                    known.insert(
+                        candidate.bin.clone(),
+                        Verified {
+                            identity: Fingerprint::read(&candidate.bin)?,
+                            version: version.clone(),
+                        },
+                    );
                     Ok(version)
                 });
             result.record(
                 Installation {
+                    components,
                     bin: candidate.bin,
                     version: String::new(),
                     install_dir: candidate.install_dir,

@@ -17,12 +17,13 @@ pub(super) struct Plan {
     pub addresses: BTreeSet<SocketAddr>,
     pub probe: String,
     pub logs: Vec<PathBuf>,
-    pub policy: super::archive::Policy,
+    pub policy: Option<super::archive::Policy>,
+    pub version: String,
 }
 
 impl Plan {
     pub fn new(module: &CaddyModule, bin: &Path, text: &str) -> Result<Self> {
-        module.verified_bin(bin)?;
+        let version = module.verified_bin(bin)?;
         module.owner.create_subdirectory(Path::new("home"))?;
         let runtime_root = module.owner.create_subdirectory(Path::new("runtime"))?;
         let directory = tempfile::Builder::new()
@@ -47,7 +48,24 @@ impl Plan {
                 .unwrap_or_default()
                 .to_string_lossy()
         );
-        let addresses = prepare_routes(&mut adapted, &module.owner.path, &probe)?;
+        let handlers = match module.engine {
+            Engine::Caddy => json!([{"handler":"static_response","body":probe,"status_code":200}]),
+            Engine::FrankenPhp => {
+                // Require the selected PHP SAPI to serve this generation before publishing its PID.
+                fs::write(
+                    directory.path().join("ready.php"),
+                    format!("<?php if (PHP_SAPI === 'frankenphp') echo '{probe}';"),
+                )?;
+                json!([{"handler":"vars","root":directory.path()}, {"handler":"rewrite","uri":"/ready.php"}, {"handler":"php","split_path":[".php"]}])
+            }
+        };
+        let addresses = prepare_routes(
+            &mut adapted,
+            &module.owner.path,
+            &probe,
+            module.engine,
+            &handlers,
+        )?;
         let logs = module.runtime_logs(&mut adapted)?;
         let validation = directory.path().join("validate.json");
         fs::write(
@@ -58,7 +76,13 @@ impl Plan {
             ))
             .map_err(|e| Error::new("config", e))?,
         )?;
-        let policy = super::journal::stream_primary(&mut adapted, &module.log_path("error")?)?;
+        let policy = match module.engine {
+            Engine::Caddy => Some(super::journal::stream_primary(
+                &mut adapted,
+                &module.log_path("error")?,
+            )?),
+            Engine::FrankenPhp => None,
+        };
         fs::write(
             directory.path().join("caddy.json"),
             serde_json::to_vec(&adapted).map_err(|error| Error::new("config", error))?,
@@ -70,6 +94,7 @@ impl Plan {
             probe,
             logs,
             policy,
+            version,
         };
         execute(
             module
@@ -85,6 +110,10 @@ impl Plan {
         let mut cmd = module.command(&self.bin);
         cmd.args([action, "--config"])
             .arg(self.directory.path().join("caddy.json"));
+        if module.engine == Engine::FrankenPhp {
+            cmd.arg("--pidfile")
+                .arg(self.directory.path().join("engine.pid"));
+        }
         cmd
     }
 }
@@ -100,6 +129,11 @@ impl CaddyModule {
             .env("XDG_DATA_HOME", &home)
             .env("PATH", "/usr/bin:/bin")
             .env("LC_ALL", "C");
+        if self.engine == Engine::FrankenPhp {
+            cmd.env("PHPRC", &home)
+                .env("PHP_INI_SCAN_DIR", &home)
+                .env("TMPDIR", &home);
+        }
         cmd
     }
 }
@@ -119,7 +153,13 @@ fn execute(command: &mut Command, message: &str) -> Result<Output> {
     Ok(output)
 }
 
-fn prepare_routes(config: &mut Value, root: &Path, probe: &str) -> Result<BTreeSet<SocketAddr>> {
+fn prepare_routes(
+    config: &mut Value,
+    root: &Path,
+    probe: &str,
+    engine: Engine,
+    handlers: &Value,
+) -> Result<BTreeSet<SocketAddr>> {
     if config.pointer("/admin/disabled") != Some(&Value::Bool(true)) {
         return Err(Error::new("config", "Caddyfile must set 'admin off'"));
     }
@@ -136,7 +176,21 @@ fn prepare_routes(config: &mut Value, root: &Path, probe: &str) -> Result<BTreeS
         .get_mut("apps")
         .and_then(Value::as_object_mut)
         .ok_or_else(|| Error::new("config", "Caddyfile does not define an HTTP server"))?;
-    if apps.keys().any(|name| name != "http" && name != "pki") {
+    if engine == Engine::FrankenPhp {
+        let php = apps
+            .get("frankenphp")
+            .and_then(Value::as_object)
+            .ok_or_else(|| Error::new("config", "Enable the embedded frankenphp app"))?;
+        if php.contains_key("workers") {
+            return Err(Error::new(
+                "config",
+                "FrankenPHP worker mode requires a separately registered project",
+            ));
+        }
+    }
+    if apps.keys().any(|name| {
+        name != "http" && name != "pki" && !(engine == Engine::FrankenPhp && name == "frankenphp")
+    }) {
         return Err(Error::new(
             "config",
             "The private Caddy service supports plain HTTP",
@@ -193,7 +247,7 @@ fn prepare_routes(config: &mut Value, root: &Path, probe: &str) -> Result<BTreeS
             0,
             json!({
                 "match": [{"path": [probe]}],
-                "handle": [{"handler": "static_response", "body": probe, "status_code": 200}],
+                "handle": handlers,
                 "terminal": true
             }),
         );

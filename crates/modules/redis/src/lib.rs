@@ -399,6 +399,7 @@ impl InstallationProvider for RedisModule {
             );
             report.record(
                 Installation {
+                    components: Default::default(),
                     bin: candidate.bin,
                     install_dir: candidate.install_dir,
                     source: candidate.source.into(),

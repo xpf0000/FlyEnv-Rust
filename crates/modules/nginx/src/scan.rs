@@ -52,6 +52,7 @@ impl NginxModule {
             );
             report.record(
                 Installation {
+                    components: Default::default(),
                     install_dir: candidate.install_dir,
                     in_path: candidate.in_path,
                     in_environment: candidate.in_environment,

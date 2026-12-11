@@ -31,6 +31,7 @@ impl InstallationProvider for Scanner {
         Ok(dirs
             .iter()
             .map(|dir| Installation {
+                components: Default::default(),
                 bin: dir.join("bin"),
                 install_dir: dir.clone(),
                 version: "1.2".into(),

@@ -168,6 +168,7 @@ impl InstallationProvider for NodeModule {
             };
             report.record(
                 Installation {
+                    components: Default::default(),
                     bin: item.bin,
                     source: source.to_owned(),
                     version: String::new(),

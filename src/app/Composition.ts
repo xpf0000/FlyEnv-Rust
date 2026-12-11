@@ -9,6 +9,7 @@ import { createStartupGroups } from "../modules/StartupGroup/Module"
 import { createMongoModule } from "../modules/MongoDB/Module"
 import { createMemcachedModule } from "../modules/Memcached/Module"
 import { createSqlModules } from "../modules/MySQLFamily/Module"
+import { createFrankenPhpModule } from "../modules/FrankenPHP/Module"
 import { createCaddyModule } from "../modules/Caddy/Module"
 import { createHostsModule } from "../modules/Hosts/Module"
 import { createPhpModules } from "../modules/PHP/Module"
@@ -50,7 +51,7 @@ export const modules: AppModules = new AppModules(
       modules.get("nginx")?.tick?.()
       modules.get("apache")?.tick?.()
     },
-  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), ...createSqlModules(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), ...createSqlModules(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

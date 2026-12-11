@@ -135,6 +135,7 @@ impl InstallationProvider for MongoModule {
             );
             report.record(
                 Installation {
+                    components: Default::default(),
                     bin: candidate.bin,
                     version: String::new(),
                     source: candidate.source.into(),

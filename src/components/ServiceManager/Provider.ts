@@ -46,5 +46,6 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
     get(): string[]
     save(paths: string[]): Promise<void>
   }
+  componentColumns?: { label: string; value(item: Item): string }[]
   extraDetails?: (item: Item) => [labelKey: string, value: string][]
 }

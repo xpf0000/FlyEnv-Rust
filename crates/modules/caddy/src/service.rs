@@ -17,7 +17,9 @@ impl CaddyModule {
         {
             let mut owner = lock(&self.service)?;
             owner.check_before_stop(action)?;
-            owner.request_stop(|_| Err(Error::new("platform", "Caddy needs Unix supervision")))?;
+            owner.request_stop(|_| {
+                Err(Error::new("platform", "This engine needs Unix supervision"))
+            })?;
         }
         let deadline = Instant::now() + Duration::from_secs(8);
         loop {
@@ -26,7 +28,10 @@ impl CaddyModule {
                 return Ok(state);
             }
             if Instant::now() >= deadline {
-                return Err(Error::new("stopping", "Waiting for Caddy to exit"));
+                return Err(Error::new(
+                    "stopping",
+                    format!("Waiting for {} to exit", self.engine.label()),
+                ));
             }
             thread::sleep(Duration::from_millis(40));
         }
@@ -41,23 +46,35 @@ impl CaddyModule {
         let addresses = plan.addresses.clone();
         let probe = plan.probe.clone();
         self.check_log_destinations(&plan.logs)?;
-        let (output, diagnostics) = super::output::Output::open(&self.owner.path, plan.policy)?;
+        let (output, stdout, stderr) = match plan.policy {
+            Some(policy) => {
+                let (output, diagnostics) = super::output::Output::open(&self.owner.path, policy)?;
+                (Some(output), diagnostics.try_clone()?, diagnostics)
+            }
+            None => {
+                let streams = |kind| {
+                    super::output::open_append(
+                        &self.owner.path,
+                        &frankenphp::startup_name(&plan.version, kind)?,
+                    )
+                };
+                (None, streams("out")?, streams("error")?)
+            }
+        };
+        let engine_pid =
+            (self.engine == Engine::FrankenPhp).then(|| plan.directory.path().join("engine.pid"));
         {
             let mut owner = lock(&self.service)?;
             owner.require_intent(*intent)?;
             check_active()?;
-            let child = OwnedProcess::start_group(
-                plan.command(self, "run"),
-                diagnostics.try_clone()?,
-                diagnostics,
-                &receipt,
-            )?;
+            let child =
+                OwnedProcess::start_group(plan.command(self, "run"), stdout, stderr, &receipt)?;
             owner.starting(&plan.bin);
             if let ServiceAction::RestartSaved { generation } = intent {
-                *generation = owner.observe("Caddy")?.generation;
+                *generation = owner.observe(self.engine.label())?.generation;
             }
             owner.attach(child);
-            *lock(&self.output)? = Some(output);
+            *lock(&self.output)? = output;
             *lock(&self.runtime)? = Some(plan);
         }
 
@@ -69,28 +86,37 @@ impl CaddyModule {
             if state.state != Phase::Starting {
                 return Err(Error::new(
                     "start",
-                    state
-                        .error
-                        .unwrap_or_else(|| "Caddy exited before serving HTTP".into()),
+                    state.error.unwrap_or_else(|| {
+                        format!("{} exited before serving HTTP", self.engine.label())
+                    }),
                 ));
             }
             if let Some(pid) = fs::read_to_string(&receipt)
                 .ok()
                 .and_then(|text| text.trim().parse::<u32>().ok())
                 .filter(|pid| *pid > 1)
+                && engine_pid.as_ref().is_none_or(|file| {
+                    fs::read_to_string(file)
+                        .ok()
+                        .and_then(|s| s.trim().parse::<u32>().ok())
+                        == Some(pid)
+                })
                 && addresses.iter().all(|address| responds(*address, &probe))
             {
                 let mut owner = lock(&self.service)?;
                 owner.require_intent(*intent)?;
-                if owner.observe("Caddy")?.state == Phase::Starting {
+                if owner.observe(self.engine.label())?.state == Phase::Starting {
                     owner.ready(pid);
-                    return Ok(owner.observe("Caddy")?);
+                    return Ok(owner.observe(self.engine.label())?);
                 }
             }
             if Instant::now() >= deadline {
                 return Err(Error::new(
                     "start",
-                    "Caddy did not answer the private HTTP readiness request. See caddy.log.",
+                    format!(
+                        "{} did not answer the private HTTP readiness request",
+                        self.engine.label()
+                    ),
                 ));
             }
             thread::sleep(Duration::from_millis(40));
@@ -114,7 +140,7 @@ impl CheckProvider for CaddyModule {
 impl ServiceProvider for CaddyModule {
     fn status(&self) -> Result<ServiceStatus> {
         let mut owner = lock(&self.service)?;
-        let mut status = owner.observe("Caddy")?;
+        let mut status = owner.observe(self.engine.label())?;
         let mut output = lock(&self.output)?;
         let problem = output
             .as_ref()
@@ -125,10 +151,10 @@ impl ServiceProvider for CaddyModule {
             if let Some(error) = problem {
                 if status.state != Phase::Stopping {
                     owner.request_stop(|_| {
-                        Err(Error::new("platform", "Caddy needs Unix supervision"))
+                        Err(Error::new("platform", "This engine needs Unix supervision"))
                     })?;
                 }
-                status = owner.observe("Caddy")?;
+                status = owner.observe(self.engine.label())?;
                 status.error = Some(format!("Caddy journal failed: {}", error.message));
             }
         } else {
@@ -138,7 +164,7 @@ impl ServiceProvider for CaddyModule {
                 drop(writer);
                 if let Some(error) = failed {
                     owner.failed(format!("Caddy journal failed: {}", error.message));
-                    status = owner.observe("Caddy")?;
+                    status = owner.observe(self.engine.label())?;
                 }
             }
         }
@@ -150,7 +176,12 @@ impl ServiceProvider for CaddyModule {
         if action == ServiceAction::Stop {
             return self.stop(action);
         }
-        let bin = bin.ok_or_else(|| Error::new("selection", "Select an installed Caddy"))?;
+        let bin = bin.ok_or_else(|| {
+            Error::new(
+                "selection",
+                format!("Select an installed {}", self.engine.label()),
+            )
+        })?;
         let old = self.status()?;
         let active = lock(&self.service)?.has_child();
         let _files = lock(&self.files)?;
@@ -158,13 +189,16 @@ impl ServiceProvider for CaddyModule {
         if switching && action != ServiceAction::Start {
             return Err(Error::new(
                 "inUse",
-                "A different Caddy installation is running",
+                format!(
+                    "A different {} installation is running",
+                    self.engine.label()
+                ),
             ));
         }
         if !switching && action != ServiceAction::StartVersion && self.selected()? != bin {
             return Err(Error::new(
                 "superseded",
-                "Caddy installation selection changed",
+                format!("{} installation selection changed", self.engine.label()),
             ));
         }
         if active
@@ -212,7 +246,8 @@ impl ServiceProvider for CaddyModule {
             Err(error) => Error::new(
                 error.code,
                 format!(
-                    "Caddy {} on {destinations}: {}",
+                    "{} {} on {destinations}: {}",
+                    self.engine.label(),
                     bin.display(),
                     error.message
                 ),

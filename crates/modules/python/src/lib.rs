@@ -134,6 +134,7 @@ impl InstallationProvider for PythonModule {
             );
             report.record(
                 Installation {
+                    components: Default::default(),
                     bin: row.bin,
                     install_dir: row.install_dir,
                     version: String::new(),

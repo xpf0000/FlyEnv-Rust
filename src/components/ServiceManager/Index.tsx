@@ -69,6 +69,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const detail = signal<Item | null>(null)
   const width = signal(900)
   const wide = () => width() >= 830
+  const showComponents = () => width() >= 990
   const compact = () => width() < 650
   const dirsOpen = signal(false),
     note = signal(""),
@@ -152,6 +153,11 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               <TableHead class="flex-1 px-3">
                 <Text class="text-sm text-muted-foreground">{t("path")}</Text>
               </TableHead>
+              <If when={showComponents()}>
+                <Each of={p.provider.componentColumns ?? []}>{column =>
+                  <TableHead class="w-[90px] items-center"><Text class="text-sm text-muted-foreground">{column().label}</Text></TableHead>
+                }</Each>
+              </If>
               <If when={wide()}>
                 <If when={!!p.provider.notes}>
                   <TableHead class="w-[140px] px-3">
@@ -241,6 +247,11 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         <Text class="text-xs text-destructive">{pathError()?.message}</Text>
                       </If>
                     </TableCell>
+                    <If when={showComponents()}>
+                      <Each of={p.provider.componentColumns ?? []}>{column =>
+                        <TableCell class="w-[90px] items-center"><Text class={versionClass()}>{column().value(item())}</Text></TableCell>
+                      }</Each>
+                    </If>
                     <If when={wide()}>
                       <If when={!!p.provider.notes}>
                         <TableCell class="w-[140px] px-3">
@@ -433,6 +444,11 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               </View>
             )}
           </Each>
+          <Each of={p.provider.componentColumns ?? []}>{column =>
+            <View class="gap-1"><Text class={faint}>{column().label}</Text>
+              <Text class={"select-text " + font}>{detail() ? column().value(detail()!) : ""}</Text>
+            </View>
+          }</Each>
           <If when={!!p.provider.notes}>
             <View class="flex-row items-center gap-2">
               <Field

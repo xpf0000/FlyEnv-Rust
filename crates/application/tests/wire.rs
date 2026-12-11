@@ -257,6 +257,7 @@ fn serialize_bridge_contracts() {
     common.insert(
         "Installation",
         json!([Installation {
+            components: std::collections::BTreeMap::from([("runtime".into(), "1.2.3".into())]),
             bin: path.clone(),
             version: "1".into(),
             source: "fixture".into(),

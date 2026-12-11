@@ -15,20 +15,33 @@ fn quote(path: &Path) -> Result<String> {
     ))
 }
 
-pub(super) fn initialize(root: &Path) -> Result<()> {
-    let default = format!(
-        "{{\n\tadmin off\n\tauto_https off\n\tskip_install_trust\n\tlog {{\n\t\toutput file {} {{\n\t\t\troll_size 1gb\n\t\t\troll_keep 5\n\t\t\troll_keep_for 720h\n\t\t}}\n\t}}\n\tstorage file_system {{\n\t\troot {}\n\t}}\n}}\n\nhttp://127.0.0.1:8180 {{\n\tbind 127.0.0.1\n\troot * {}\n\tfile_server\n\tlog\n}}\n",
-        quote(&root.join("caddy.log"))?,
-        quote(&root.join("storage"))?,
-        quote(&root.join("www"))?,
-    );
+pub(super) fn initialize(root: &Path, engine: Engine) -> Result<()> {
+    let (default, index, body) = match engine {
+        Engine::Caddy => (
+            format!(
+                "{{\n\tadmin off\n\tauto_https off\n\tskip_install_trust\n\tlog {{\n\t\toutput file {} {{\n\t\t\troll_size 1gb\n\t\t\troll_keep 5\n\t\t\troll_keep_for 720h\n\t\t}}\n\t}}\n\tstorage file_system {{\n\t\troot {}\n\t}}\n}}\n\nhttp://127.0.0.1:8180 {{\n\tbind 127.0.0.1\n\troot * {}\n\tfile_server\n\tlog\n}}\n",
+                quote(&root.join("caddy.log"))?,
+                quote(&root.join("storage"))?,
+                quote(&root.join("www"))?,
+            ),
+            "www/index.html",
+            "<!doctype html><title>FlyEnv Caddy</title><h1>FlyEnv Caddy</h1>\n",
+        ),
+        Engine::FrankenPhp => (
+            format!(
+                "{{\n admin off\n auto_https off\n skip_install_trust\n frankenphp {{\n  num_threads 2\n  # php_ini memory_limit 256M\n  # max_requests 500\n }}\n storage file_system {{\n  root {}\n }}\n log {{\n  output file {} {{\n   roll_size 100mb\n   roll_keep 5\n   roll_keep_for 720h\n  }}\n }}\n}}\nhttp://127.0.0.1:8181 {{\n bind 127.0.0.1\n root * {}\n php_server\n log\n}}\n",
+                quote(&root.join("storage"))?,
+                quote(&root.join(engine.journal()))?,
+                quote(&root.join("www"))?
+            ),
+            "www/index.php",
+            "<?php echo 'FlyEnv FrankenPHP · PHP ', PHP_VERSION, ' · ', PHP_SAPI, PHP_EOL;\n",
+        ),
+    };
     for (name, bytes) in [
         ("Caddyfile.default", default.as_bytes()),
         ("Caddyfile", default.as_bytes()),
-        (
-            "www/index.html",
-            b"<!doctype html><title>FlyEnv Caddy</title><h1>FlyEnv Caddy</h1>\n",
-        ),
+        (index, body.as_bytes()),
     ] {
         let path = root.join(name);
         if path.try_exists()? || path.is_symlink() {
@@ -57,16 +70,30 @@ impl CaddyModule {
     }
 
     pub(super) fn log_path(&self, kind: &str) -> Result<PathBuf> {
+        if self.engine == Engine::FrankenPhp {
+            let (stream, version) = kind
+                .split_once(':')
+                .ok_or_else(|| Error::new("argument", "Expected a versioned FrankenPHP log"))?;
+            let selected = self.verified_bin(&self.selected()?)?;
+            if selected != version {
+                return Err(Error::new("superseded", "FrankenPHP log selection changed"));
+            }
+            return self.private_log(&frankenphp::startup_name(version, stream)?);
+        }
         if kind != "error" {
             return Err(Error::new("argument", "Expected Caddy log kind"));
         }
+        self.private_log(self.engine.journal())
+    }
+
+    pub(super) fn private_log(&self, name: &str) -> Result<PathBuf> {
         if self.owner.path.canonicalize()? != self.owner.path {
             return Err(Error::new(
                 "ownership",
                 "The Caddy journal directory changed",
             ));
         }
-        let path = self.owner.path.join("caddy.log");
+        let path = self.owner.path.join(name);
         if path.try_exists()? || path.is_symlink() {
             files::checked_private_file(&path, &self.owner.path)?;
         }

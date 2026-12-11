@@ -22,7 +22,7 @@ registerMessages("caddy", { log: ["Log", "日志"] })
 export function createCaddyModule(sessions: TerminalSessions) {
   return lazyService({
     typeFlag: "caddy", moduleType: "webServer", label: { en: "Caddy", zh: "Caddy" },
-    icon: "caddy", asideIndex: 1, isService: true, isTray: true, platforms: ["macOS", "Linux"],
+    icon: "caddy", asideIndex: 3, isService: true, isTray: true, platforms: ["macOS", "Linux"],
     capabilities: ["installations", "packageCatalog", "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient("caddy")

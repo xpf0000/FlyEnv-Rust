@@ -4,6 +4,7 @@
 mod archive;
 mod discovery;
 mod document;
+pub mod frankenphp;
 mod journal;
 mod output;
 mod runtime;
@@ -42,12 +43,43 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     ],
 };
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Engine {
+    Caddy,
+    FrankenPhp,
+}
+impl Engine {
+    fn manifest(self) -> ModuleManifest {
+        match self {
+            Self::Caddy => MANIFEST,
+            Self::FrankenPhp => frankenphp::MANIFEST,
+        }
+    }
+    fn label(self) -> &'static str {
+        match self {
+            Self::Caddy => "Caddy",
+            Self::FrankenPhp => "FrankenPHP",
+        }
+    }
+    fn journal(self) -> &'static str {
+        match self {
+            Self::Caddy => "caddy.log",
+            Self::FrankenPhp => "frankenphp.log",
+        }
+    }
+}
+struct Verified {
+    identity: Fingerprint,
+    version: String,
+}
+
 pub struct CaddyModule {
+    engine: Engine,
     owner: ManagedDirectory,
     environment: Arc<DiscoveryEnvironment>,
     cache: Arc<VersionCache>,
     scans: ScanControl,
-    verified: Mutex<BTreeMap<PathBuf, Fingerprint>>,
+    verified: Mutex<BTreeMap<PathBuf, Verified>>,
     files: Mutex<()>,
     operation: Mutex<()>,
     service: Mutex<OwnedService>,
@@ -61,13 +93,22 @@ impl CaddyModule {
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
-        let owner = ManagedDirectory::open(root, "caddy")?;
+        Self::for_engine(Engine::Caddy, root, cache, environment)
+    }
+    fn for_engine(
+        engine: Engine,
+        root: &Path,
+        cache: Arc<VersionCache>,
+        environment: Arc<DiscoveryEnvironment>,
+    ) -> Result<Self> {
+        let owner = ManagedDirectory::open(root, engine.manifest().type_flag)?;
         for directory in ["www", "storage", "home", "runtime"] {
             owner.create_subdirectory(Path::new(directory))?;
         }
-        document::initialize(&owner.path)?;
+        document::initialize(&owner.path, engine)?;
         owner.mark_initialized()?;
         Ok(Self {
+            engine,
             owner,
             environment,
             cache,
@@ -97,7 +138,7 @@ impl VersionPreferencesProvider for CaddyModule {
 
 impl SoftwareModule for CaddyModule {
     fn manifest(&self) -> ModuleManifest {
-        MANIFEST
+        self.engine.manifest()
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
@@ -106,7 +147,7 @@ impl SoftwareModule for CaddyModule {
         Some(self)
     }
     fn package_catalog(&self) -> Option<CatalogSpec> {
-        Some(CatalogSpec {
+        (self.engine == Engine::Caddy).then_some(CatalogSpec {
             package: "caddy",
             brew_versioned: false,
             row_actions: true,

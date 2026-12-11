@@ -17,6 +17,7 @@ impl InstallationProvider for Runtime {
         Ok(dirs
             .iter()
             .map(|dir| Installation {
+                components: Default::default(),
                 bin: dir.join("rt"),
                 version: "1.2".into(),
                 source: "fixture".into(),

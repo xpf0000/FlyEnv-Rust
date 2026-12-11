@@ -17,6 +17,7 @@ def show_node_navigation(home, *, python=False):
     hidden["redis"] = False
     hidden["hosts"] = False
     hidden["caddy"] = False
+    hidden["frankenphp"] = False
     hidden["apache"] = False
     hidden["memcached"] = False
     hidden["php"] = False

@@ -66,6 +66,8 @@ def validate(schema, kind, value, location):
         for i, entry in enumerate(value):
             validate(schema, kind[:-2], entry, f"{location}[{i}]")
         return
+    if kind == "Record<string,string>" and isinstance(value, dict) and all(isinstance(v, str) for v in value.values()):
+        return
     if kind in schema:
         spec = schema[kind]
         if isinstance(spec, dict) and isinstance(value, dict):
@@ -167,7 +169,7 @@ def main():
     if args.self_test:
         for name, changes in [("Service", {"pid":"123"}), ("Download", {"state":"publishing"}),
                               ("TerminalOpened", {"id":2**53}), ("TerminalBatch", {"extra":True}),
-                              ("InstalledQuery", {"mode":"silent"}), ("InstalledList", {"state":"success"}),
+                              ("Installation", {"components":{"runtime": 12}}), ("InstalledQuery", {"mode":"silent"}), ("InstalledList", {"state":"success"}),
                               ("LogCursor", {"offset":-1}), ("ConfigFile", {"revision":None}),
                               ("AppPreferences", {"trayStyle":"unrecognized"})]:
             broken = deepcopy(data["common"])

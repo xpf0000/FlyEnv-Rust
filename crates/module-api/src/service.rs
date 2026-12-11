@@ -37,6 +37,8 @@ pub enum ServiceAction {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Installation {
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub components: BTreeMap<String, String>,
     pub bin: PathBuf,
     pub version: String,
     pub source: String,

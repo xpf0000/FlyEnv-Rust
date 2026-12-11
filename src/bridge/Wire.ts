@@ -58,6 +58,7 @@ export interface Installation {
   source: string
   inPath: boolean
   inEnvironment?: boolean
+  components?: Record<string,string>
   aliases: string[]
   installDir: string
 }

@@ -7,16 +7,16 @@ use flyenv_shared::Error;
 use serde_json::{Value, json};
 use std::time::Duration;
 
-fn default_writer(path: &Path) -> Value {
+fn default_writer(path: &Path, size: u64) -> Value {
     // Both supported adapters map the original decimal 1gb / 720h to these units.
-    json!({"output":"file","filename":path,"roll_size_mb":954,"roll_keep":5,"roll_keep_days":30})
+    json!({"output":"file","filename":path,"roll_size_mb":size,"roll_keep":5,"roll_keep_days":30})
 }
 
 impl CaddyModule {
     fn journal_destination(&self, filename: &str) -> Result<PathBuf> {
         let path = self.owner.path.join(filename);
-        if path == self.owner.path.join("caddy.log") {
-            return self.log_path("error");
+        if path == self.owner.path.join(self.engine.journal()) {
+            return self.private_log(self.engine.journal());
         }
         let logs = self.owner.path.join("logs");
         if path.parent() != Some(logs.as_path()) || path.extension().is_none_or(|ext| ext != "log")
@@ -34,7 +34,7 @@ impl CaddyModule {
     }
 
     pub(super) fn runtime_logs(&self, config: &mut Value) -> Result<Vec<PathBuf>> {
-        let journal = self.log_path("error")?;
+        let journal = self.private_log(self.engine.journal())?;
         let logs = &mut config["logging"]["logs"];
         if logs.is_null() {
             *logs = json!({});
@@ -51,10 +51,14 @@ impl CaddyModule {
             let writer = &mut logger["writer"];
             match writer["output"].as_str() {
                 None | Some("stderr" | "stdout") if name == "default" => {
-                    *writer = default_writer(&journal)
+                    let size = match self.engine {
+                        Engine::Caddy => 954,
+                        Engine::FrankenPhp => 96,
+                    };
+                    *writer = default_writer(&journal, size);
                 }
                 None | Some("stderr" | "stdout") => {
-                    *writer = json!({"output":"file","filename":journal})
+                    *writer = json!({"output":"file","filename":journal});
                 }
                 Some("discard") if name != "default" => continue,
                 Some("file") => (),
@@ -72,7 +76,7 @@ impl CaddyModule {
             if name == "default" && path != journal {
                 return Err(Error::new(
                     "logPath",
-                    "The default Caddy logger must use caddy.log",
+                    format!("The default logger must use {}", self.engine.journal()),
                 ));
             }
             writer["filename"] = json!(path);
@@ -234,7 +238,7 @@ mod tests {
         }
         let explicit = stream_primary(&mut adapted(path, json!({"roll_size_mb":1})), path).unwrap();
         assert_eq!((explicit.limit, explicit.keep), (1 << 20, 10));
-        let template = stream_primary(&mut adapted(path, default_writer(path)), path).unwrap();
+        let template = stream_primary(&mut adapted(path, default_writer(path, 954)), path).unwrap();
         assert_eq!(
             (template.limit, template.keep, template.age.as_secs()),
             (954 << 20, 5, 30 * 86400)

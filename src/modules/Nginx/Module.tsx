@@ -33,7 +33,7 @@ export function createNginxModule(sessions: TerminalSessions): ModuleDefinition 
     moduleType: "webServer",
     label: { en: "Nginx", zh: "Nginx" },
     icon: "nginx",
-    asideIndex: 4,
+    asideIndex: 2,
     isService: true,
     isTray: true,
     capabilities: ["installations", "packageCatalog", "check", "service", "versions", "config", "logs", "terminal"],

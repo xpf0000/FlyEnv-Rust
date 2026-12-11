@@ -220,6 +220,16 @@ pub(crate) fn register(
                 caddy_env.clone(),
             )?))
         })?;
+        let franken_root = root.to_owned();
+        let franken_cache = cache.clone();
+        let franken_env = environment.clone();
+        registry.register(flyenv_caddy::frankenphp::MANIFEST, move || {
+            Ok(Arc::new(flyenv_caddy::frankenphp::new(
+                &franken_root,
+                franken_cache.clone(),
+                franken_env.clone(),
+            )?))
+        })?;
         let pg_root = root.to_owned();
         let pg_cache = cache.clone();
         let pg_env = environment.clone();

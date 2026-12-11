@@ -109,15 +109,7 @@ export const modules: ModuleEntry[] = [
     service: false,
   },
   {
-    id: "frankenphp",
-    en: "FrankenPHP",
-    zh: "FrankenPHP",
-    group: "webServer",
-    icon: "frankenphp",
-    service: true,
-  },
-  {
-    id: "httpserver",
+    asideIndex: 16, id: "httpserver",
     en: "Http Serve",
     zh: "Http Serve",
     group: "webServer",

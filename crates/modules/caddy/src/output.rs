@@ -32,13 +32,16 @@ fn verify_handle(file: &File, path: &Path, root: &Path) -> Result<()> {
     Ok(())
 }
 fn open_journal(root: &Path) -> Result<File> {
+    open_append(root, "caddy.log")
+}
+pub(super) fn open_append(root: &Path, name: &str) -> Result<File> {
     if root.canonicalize()? != root {
         return Err(Error::new(
             "ownership",
             "The Caddy journal directory changed",
         ));
     }
-    let path = root.join("caddy.log");
+    let path = root.join(name);
     let file = File::options()
         .append(true)
         .create(true)

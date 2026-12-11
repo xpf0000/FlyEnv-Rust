@@ -97,6 +97,7 @@ impl InstallationProvider for ApacheModule {
                 });
             report.record(
                 Installation {
+                    components: Default::default(),
                     bin: c.bin,
                     version: String::new(),
                     install_dir: c.install_dir,

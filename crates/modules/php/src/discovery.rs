@@ -118,6 +118,7 @@ impl InstallationProvider for PhpModule {
             let in_environment = directories.contains(&cli_directory);
             report.record(
                 Installation {
+                    components: Default::default(),
                     bin: c.bin,
                     install_dir: c.install_dir,
                     source: c.source.into(),
