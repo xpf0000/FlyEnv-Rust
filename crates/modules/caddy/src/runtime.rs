@@ -34,7 +34,7 @@ impl Plan {
             .tempdir_in(runtime_root)?;
         let original = directory.path().join("Caddyfile");
         let sites = module.registered_sites()?;
-        let snapshots = tls::snapshot(&module.owner.path, &sites)?;
+        let snapshots = tls::snapshot(&module.owner.path, &sites, module.engine.label())?;
         let site_revision = snapshots.revision;
         let storage = module.owner.path.join("storage");
         if !sites.tls.is_empty() {
@@ -241,11 +241,7 @@ fn prepare_routes(
         .and_then(Value::as_object_mut)
         .filter(|servers| !servers.is_empty())
         .ok_or_else(|| Error::new("config", "Caddyfile does not define an HTTP listener"))?;
-    let expected_tls = tls
-        .probes
-        .iter()
-        .map(|probe| probe.address)
-        .collect::<BTreeSet<_>>();
+    let expected_tls = tls.names.keys().copied().collect::<BTreeSet<_>>();
     let mut addresses = BTreeSet::new();
     let mut active_tls = BTreeSet::new();
     for server in servers.values_mut() {
@@ -266,6 +262,7 @@ fn prepare_routes(
             .as_array()
             .filter(|items| !items.is_empty())
             .ok_or_else(|| Error::new("config", "An explicit Caddy listen address is required"))?;
+        let mut server_tls = BTreeSet::new();
         for listener in listeners {
             let address = listener.as_str().and_then(|v| v.parse::<SocketAddr>().ok())
                 .filter(|address| address.ip().is_loopback() && address.port() >= 1024)
@@ -278,10 +275,11 @@ fn prepare_routes(
             }
             if uses_tls {
                 active_tls.insert(address);
+                server_tls.insert(address);
             }
         }
         if uses_tls {
-            server["protocols"] = json!(["h1", "h2"]);
+            tls.configure_server(server, &server_tls)?;
         }
         let routes = server
             .as_object_mut()

@@ -46,7 +46,7 @@ impl ApacheModule {
         digest.update(plan.content.as_bytes());
         for (id, cert, key) in &plan.certificates {
             let files::SiteCredentials { chain, key } =
-                files::SiteCredentials::read(&self.owner.path, cert, key)?;
+                files::SiteCredentials::read(&self.owner.path, cert, key, "Apache")?;
             digest.update(Sha256::digest(&chain));
             credentials.push((id.clone(), chain, key));
         }

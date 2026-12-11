@@ -23,13 +23,13 @@ pub(super) struct Snapshots {
     pub revision: Revision,
 }
 
-pub(super) fn snapshot(root: &Path, sites: &SiteConfiguration) -> Result<Snapshots> {
+pub(super) fn snapshot(root: &Path, sites: &SiteConfiguration, engine: &str) -> Result<Snapshots> {
     let mut files = BTreeMap::new();
     let mut digest = Sha256::new();
     digest.update(sites.content.as_bytes());
     for site in &sites.tls {
         if let Some((chain, key)) = &site.credentials {
-            let pair = SiteCredentials::read(root, chain, key)?;
+            let pair = SiteCredentials::read(root, chain, key, engine)?;
             digest.update(Sha256::digest(&pair.chain));
             digest.update(Sha256::digest(&pair.key));
             files.insert(site.id.clone(), pair);
@@ -43,6 +43,7 @@ pub(super) fn snapshot(root: &Path, sites: &SiteConfiguration) -> Result<Snapsho
 
 pub(super) struct Tls {
     pub probes: Vec<Probe>,
+    pub names: BTreeMap<SocketAddr, BTreeSet<String>>,
     explicit: BTreeSet<(PathBuf, PathBuf)>,
     supplied: BTreeSet<String>,
     internal: BTreeSet<String>,
@@ -74,12 +75,18 @@ impl Tls {
     ) -> Result<(Self, String)> {
         let mut out = Self {
             probes: Vec::new(),
+            names: BTreeMap::new(),
             explicit: BTreeSet::new(),
             supplied: BTreeSet::new(),
             internal: BTreeSet::new(),
         };
         let mut content = sites.content.clone();
         for site in &sites.tls {
+            let address = (Ipv4Addr::LOCALHOST, site.port).into();
+            out.names
+                .entry(address)
+                .or_default()
+                .extend(site.names.iter().cloned());
             let certificate = if let Some(pair) = snapshots.files.get(&site.id) {
                 let cert = directory.join(format!("site-{}.crt", site.id));
                 let key = directory.join(format!("site-{}.key", site.id));
@@ -96,12 +103,68 @@ impl Tls {
                 storage.join("pki/authorities/local/root.crt")
             };
             out.probes.push(Probe {
-                address: (Ipv4Addr::LOCALHOST, site.port).into(),
+                address,
                 host: site.name.clone(),
                 certificate,
             });
         }
+        if !out.internal.is_disjoint(&out.supplied) {
+            return Err(Error::new(
+                "certificate",
+                "Use the same certificate mode for a hostname across listeners",
+            ));
+        }
         Ok((out, content))
+    }
+
+    pub fn configure_server(
+        &self,
+        server: &mut Value,
+        addresses: &BTreeSet<SocketAddr>,
+    ) -> Result<()> {
+        let allowed = addresses
+            .iter()
+            .flat_map(|address| &self.names[address])
+            .map(String::as_str)
+            .collect::<BTreeSet<_>>();
+        let routes = server["routes"].as_array().ok_or_else(invalid)?;
+        let mut active = BTreeSet::new();
+        for route in routes {
+            let sets = route["match"]
+                .as_array()
+                .filter(|sets| !sets.is_empty())
+                .ok_or_else(invalid)?;
+            for rule in sets {
+                let names = rule["host"]
+                    .as_array()
+                    .filter(|names| !names.is_empty())
+                    .ok_or_else(invalid)?;
+                for name in names {
+                    let name = name
+                        .as_str()
+                        .filter(|name| allowed.contains(name))
+                        .ok_or_else(invalid)?;
+                    active.insert(name);
+                }
+            }
+        }
+        if active != allowed {
+            return Err(invalid());
+        }
+        let skip = allowed
+            .iter()
+            .copied()
+            .filter(|name| self.supplied.contains(*name))
+            .collect::<Vec<_>>();
+        // Caddy's "auto_https off" also disables private issuance. Allow only the
+        // approved internal names here and keep redirects and QUIC disabled.
+        server["automatic_https"] = json!({
+            "disable": skip.len() == allowed.len(),
+            "disable_redirects": true,
+            "skip_certificates": skip,
+        });
+        server["protocols"] = json!(["h1", "h2"]);
+        Ok(())
     }
 
     pub fn approve(&self, config: &mut Value) -> Result<()> {

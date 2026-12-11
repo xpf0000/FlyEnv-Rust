@@ -46,7 +46,7 @@ impl CaddyModule {
         let bin = state
             .bin
             .ok_or_else(|| Error::new("service", "Missing Caddy owner identity"))?;
-        let revision = tls::snapshot(&self.owner.path, &sites)?.revision;
+        let revision = tls::snapshot(&self.owner.path, &sites, self.engine.label())?.revision;
         if !lock(&self.runtime)?
             .as_ref()
             .is_some_and(|active| active.site_revision == revision)
