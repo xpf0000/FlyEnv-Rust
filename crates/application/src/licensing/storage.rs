@@ -25,6 +25,15 @@ pub(super) struct Storage {
     directory: File,
 }
 
+impl Drop for Storage {
+    fn drop(&mut self) {
+        // A child can briefly retain a duplicate file description after its owner exits.
+        if let Some(lease) = std::sync::Arc::get_mut(&mut self.owner.lease) {
+            let _ = lease.unlock();
+        }
+    }
+}
+
 impl Storage {
     pub(super) fn open(root: &Path) -> Result<Self> {
         let owner = ManagedDirectory::open(root, DIRECTORY)?;
@@ -177,4 +186,33 @@ fn changed() -> Error {
 
 fn io(error: rustix::io::Errno) -> Error {
     std::io::Error::from(error).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn final_owner_releases_the_lease_while_a_duplicate_descriptor_is_open() {
+        let root = tempfile::tempdir().unwrap();
+        let storage = Storage::open(root.path()).unwrap();
+        let inherited = storage.owner.lease.try_clone().unwrap();
+        drop(storage);
+        let next = Storage::open(root.path()).unwrap();
+        drop(inherited);
+        assert!(next.read().unwrap().is_none());
+    }
+
+    #[test]
+    fn remaining_shared_owner_keeps_the_license_root_exclusive() {
+        let root = tempfile::tempdir().unwrap();
+        let storage = Storage::open(root.path()).unwrap();
+        let other = Arc::clone(&storage.owner.lease);
+        drop(storage);
+        assert_eq!(Storage::open(root.path()).err().unwrap().code, "inUse");
+        // The shared owner still controls the lease until it releases it.
+        other.unlock().unwrap();
+        Storage::open(root.path()).unwrap();
+    }
 }
