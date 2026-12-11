@@ -167,6 +167,26 @@ impl FlyEnv {
         reveal_path(path).await.map_err(|e| failure("reveal", e))
     }
 
+    /// Ask the user to select their old FlyEnv user.json and return the license status.
+    pub async fn import_legacy_license() -> Result<Option<String>, String> {
+        use nsh_core::file_dialog::{FileFilter, OpenDialog};
+        let dialog = OpenDialog::files().filter(FileFilter::new("FlyEnv user.json", ["json"]));
+        let Some(path) = pick_paths(dialog)
+            .await?
+            .and_then(|files| files.into_iter().next())
+        else {
+            return Ok(None);
+        };
+        blocking(move || {
+            context()?
+                .import_legacy_license(&path)
+                .map(Some)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))?
+    }
+
     /// Import from a file explicitly chosen in the system picker.
     pub async fn import_config() -> Result<Option<String>, String> {
         let picked = pick_paths(nsh_core::file_dialog::OpenDialog::files()).await?;

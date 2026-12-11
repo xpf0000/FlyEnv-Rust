@@ -331,6 +331,13 @@ impl AppContext {
         })
     }
 
+    /// Called only with a file returned by the native settings picker.
+    pub fn import_legacy_license(&self, path: &std::path::Path) -> Result<String> {
+        self.admission.request(false, || {
+            routes::encode(self.license.import_selected(path)?)
+        })
+    }
+
     pub fn import_config_snapshot(&self, path: &std::path::Path) -> Result<String> {
         self.admission
             .request(false, || flyenv_core::files::import_config(path))

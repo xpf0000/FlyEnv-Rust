@@ -71,6 +71,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-settings-local-") as temporary:
             'await app.waitFor("text:Install record verified")\n'
             'await app.press("id:tab-licenses")\n'
             'await app.waitFor("text:License not activated")\n'
+            'expect(app.enabled("id:license-import")).toBe(true)\n'
             'expect(app.enabled("id:license-activate")).toBe(false)\n'
             'await app.type("id:license-code","never-a-license-code")\n'
             'await app.press("id:license-activate")\nawait app.waitFor("id:license-error")\n'

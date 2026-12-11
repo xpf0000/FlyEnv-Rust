@@ -1,4 +1,6 @@
 //! Application-owned offline entitlement. Only status crosses the read bridge.
+#[cfg(unix)]
+mod legacy;
 mod machine;
 #[cfg(unix)]
 mod storage;
@@ -123,6 +125,21 @@ impl Authority {
             .map_err(|_| Error::new("licenseStore", "Could not encode the offline license"))?;
         self.storage(&mut owner)?.save(&bytes)?;
         Ok(Status::Active)
+    }
+
+    pub(crate) fn import_selected(&self, path: &Path) -> Result<Status> {
+        #[cfg(unix)]
+        {
+            self.activate(legacy::selected_code(path)?)
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = path;
+            Err(Error::new(
+                "unsupported_platform",
+                "Private offline license import is unavailable on this platform",
+            ))
+        }
     }
 
     fn validate(&self, code: &str) -> std::result::Result<String, Status> {
@@ -309,6 +326,106 @@ mod tests {
                 .unwrap()
                 .len(),
             2
+        );
+    }
+
+    #[test]
+    fn selected_legacy_settings_only_publish_a_verified_license() {
+        let private = tempfile::tempdir().unwrap();
+        let original = tempfile::tempdir().unwrap();
+        let selected = original.path().join("user.json");
+        let open_app = || {
+            AppContext::open_with_license(
+                private.path().to_owned(),
+                Arc::new(Authority::with_verifier(
+                    private.path(),
+                    || Some("test-machine-only".into()),
+                    verify::synthetic,
+                )),
+            )
+            .unwrap()
+        };
+        let app = open_app();
+        assert_eq!(
+            call(&app, "settings.licenseStatus", json!({})).unwrap(),
+            "inactive"
+        );
+        assert!(app.request("settings.importLegacyLicense", "{}").is_err());
+        assert!(!private.path().join(DIRECTORY).exists());
+        let saved = serde_json::to_vec(&json!({
+            "setup": {"license": PROOF.trim(), "theme":"dark"},
+            "account": {"name":"fixture metadata must stay private"}
+        }))
+        .unwrap();
+        std::fs::write(&selected, &saved).unwrap();
+        assert_eq!(app.import_legacy_license(&selected).unwrap(), r#""active""#);
+        assert_eq!(std::fs::read(&selected).unwrap(), saved);
+        let record = private.path().join(DIRECTORY).join(RECORD);
+        let active_bytes = std::fs::read(&record).unwrap();
+        let active_record: serde_json::Value = serde_json::from_slice(&active_bytes).unwrap();
+        assert_eq!(active_record, json!({"code": PROOF.trim()}));
+        for (fixture, expected) in [
+            (
+                json!({"setup":{"license":"wrong"},"active":true}),
+                r#""invalid""#,
+            ),
+            (
+                json!({"license":PROOF.trim(),"account":{"active":true}}),
+                r#""inactive""#,
+            ),
+            (json!({"setup":{"license":null}}), r#""inactive""#),
+        ] {
+            let content = serde_json::to_vec(&fixture).unwrap();
+            std::fs::write(&selected, &content).unwrap();
+            assert_eq!(app.import_legacy_license(&selected).unwrap(), expected);
+            assert_eq!(std::fs::read(&selected).unwrap(), content);
+            assert_eq!(std::fs::read(&record).unwrap(), active_bytes);
+        }
+        for malformed in [
+            "{private-field",
+            r#"{"setup":{"license":42}}"#,
+            r#"[{"license":"positional"}]"#,
+            r#"{"setup":["positional"]}"#,
+        ] {
+            std::fs::write(&selected, malformed).unwrap();
+            let failure = app.import_legacy_license(&selected).unwrap_err();
+            assert_eq!(failure.code, "licenseImport");
+            assert!(!failure.message.contains("private-field"));
+            assert_eq!(std::fs::read(&record).unwrap(), active_bytes);
+            assert_eq!(std::fs::read_to_string(&selected).unwrap(), malformed);
+        }
+        std::fs::write(&selected, &saved).unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let on_other_machine = Authority::with_verifier(
+            other.path(),
+            || Some("another-test-machine".into()),
+            verify::synthetic,
+        );
+        assert_eq!(
+            on_other_machine.import_selected(&selected).unwrap(),
+            Status::Invalid
+        );
+        assert!(!other.path().join(DIRECTORY).exists());
+        let unavailable = Authority::with_verifier(other.path(), || None, verify::synthetic);
+        assert_eq!(
+            unavailable.import_selected(&selected).unwrap(),
+            Status::IdentityUnavailable
+        );
+        assert!(!other.path().join(DIRECTORY).exists());
+
+        let parked = private.path().join("old-license-directory");
+        std::fs::rename(private.path().join(DIRECTORY), &parked).unwrap();
+        std::fs::create_dir(private.path().join(DIRECTORY)).unwrap();
+        assert!(app.import_legacy_license(&selected).is_err());
+        assert_eq!(std::fs::read(parked.join(RECORD)).unwrap(), active_bytes);
+        assert_eq!(std::fs::read(&selected).unwrap(), saved);
+        assert!(!record.exists());
+        std::fs::remove_dir(private.path().join(DIRECTORY)).unwrap();
+        std::fs::rename(parked, private.path().join(DIRECTORY)).unwrap();
+        drop(app);
+        assert_eq!(
+            call(&open_app(), "settings.licenseStatus", json!({})).unwrap(),
+            "active"
         );
     }
 

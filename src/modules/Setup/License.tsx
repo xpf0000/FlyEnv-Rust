@@ -1,9 +1,9 @@
-import { cleanup, Scroll, signal, Text, View } from "nsh"
+import { cleanup, platform, Scroll, signal, Text, View } from "nsh"
 import { Input } from "nsh/base"
 import type { LicenseStatus } from "../../bridge"
 import { Action, font, outline, panel, row } from "../../components/UI"
 import { t } from "../../lang"
-import { activateOfflineLicense, readLicense } from "../../store/License"
+import { activateOfflineLicense, importLegacyLicense, readLicense } from "../../store/License"
 
 const tr = (key: string) => t("setup." + key)
 
@@ -32,19 +32,25 @@ export function License() {
     }
   }
 
-  const activate = async () => {
-    if (!code().trim() || busy()) return
-    const candidate = code()
-    code.set("")
+  const submit = async (source: "code" | "file") => {
+    const manual = source === "code"
+    if (busy() || (manual && !code().trim())) return
+    const candidate = manual ? code() : ""
+    if (manual) code.set("")
     busy.set(true)
-    error.set("")
     try {
-      const value = await activateOfflineLicense(candidate)
-      if (!open) return
-      if (value === "active") status.set(value)
-      else error.set(tr(value === "inactive" ? "invalid" : value))
+      const value = manual ? await activateOfflineLicense(candidate) : await importLegacyLicense()
+      if (!open || !value) return
+      if (value === "active") {
+        status.set(value)
+        error.set("")
+      } else if (value === "inactive") {
+        error.set(tr(manual ? "invalid" : "licenseImportEmpty"))
+      } else {
+        error.set(tr(value))
+      }
     } catch {
-      if (open) error.set(tr("licenseSaveFailed"))
+      if (open) error.set(tr(manual ? "licenseSaveFailed" : "licenseImportFailed"))
     } finally {
       if (open) busy.set(false)
     }
@@ -75,10 +81,13 @@ export function License() {
             <Input testID="license-code" accessibilityLabel={tr("licenseCode")} masked
               autoCapitalize="none" autoCorrect={false} maxLength={4096}
               class="h-8 rounded border border-input bg-background px-2 text-sm text-foreground"
-              value={code()} onChange={({ value }) => code.set(value)} onSubmit={() => void activate()} />
+              value={code()} onChange={({ value }) => code.set(value)} onSubmit={() => void submit("code")} />
             <View class={row}>
               <Action id="license-activate" label={tr("licenseActivate")} primary disabled={busy() || !code().trim()}
-                onPress={() => void activate()} />
+                onPress={() => void submit("code")} />
+              <If when={platform.os === "macos" || platform.os === "linux"}>
+                <Action id="license-import" label={tr("licenseImport")} disabled={busy()} onPress={() => void submit("file")} />
+              </If>
             </View>
             <If when={!!error()}>
               <Text testID="license-error" class="text-sm text-destructive" accessibilityLiveRegion="assertive">{error()}</Text>
