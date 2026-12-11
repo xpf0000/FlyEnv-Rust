@@ -82,6 +82,23 @@ pub(crate) fn register(
     let apache_hosts = apache_instance.clone();
     #[cfg(unix)]
     let apache_store = site_store.clone();
+    #[cfg(unix)]
+    let caddy_family = [
+        (
+            flyenv_hosts::CaddyEngine::Caddy,
+            flyenv_caddy::MANIFEST,
+            Arc::new(Mutex::new(None::<Weak<flyenv_caddy::CaddyModule>>)),
+        ),
+        (
+            flyenv_hosts::CaddyEngine::FrankenPhp,
+            flyenv_caddy::frankenphp::MANIFEST,
+            Arc::new(Mutex::new(None)),
+        ),
+    ];
+    #[cfg(unix)]
+    let caddy_hosts = caddy_family.clone();
+    #[cfg(unix)]
+    let caddy_store = site_store.clone();
     let hosts_root = root.to_owned();
     let hosts_registry = shared.clone();
     registry.register(flyenv_hosts::MANIFEST, move || {
@@ -93,6 +110,8 @@ pub(crate) fn register(
         let registered = sites.clone();
         #[cfg(unix)]
         let apache_directory = hosts_root.join("apache");
+        #[cfg(unix)]
+        let caddy = caddy_hosts.clone();
         let modules = hosts_registry.clone();
         Ok(Arc::new(flyenv_hosts::HostModule::new(
             sites,
@@ -119,14 +138,11 @@ pub(crate) fn register(
                             || (row.draft.use_ssl && row.draft.apache_https_port.unwrap_or(0) > 0)
                     });
                     let pending = registered.pending_apache_log_removals();
-                    if !needed
-                        && old_apache.is_none()
-                        && pending.as_ref().is_ok_and(|ids| ids.is_empty())
-                    {
-                        return nginx_result;
-                    }
                     let apache_result = (|| {
                         let pending = pending?;
+                        if !needed && old_apache.is_none() && pending.is_empty() {
+                            return Ok((Vec::new(), false));
+                        }
                         if !needed
                             && old_apache.is_none()
                             && !apache_directory.is_symlink()
@@ -145,9 +161,39 @@ pub(crate) fn register(
                         registered.finish_apache_log_removals(&pending)?;
                         Ok(result)
                     })();
+                    let mut results = vec![("Nginx", nginx_result), ("Apache", apache_result)];
+                    let catalog = registered.list();
+                    for (engine, manifest, instance) in &caddy {
+                        let result =
+                            (|| {
+                                let active = lock(instance)?.as_ref().and_then(Weak::upgrade);
+                                let needed =
+                                    catalog.as_ref().map_err(Clone::clone)?.items.iter().any(
+                                        |row| {
+                                            engine.http_port(&row.draft) >= 1024
+                                                || engine.https_port(&row.draft) >= 1024
+                                        },
+                                    );
+                                if !needed && active.is_none() {
+                                    return Ok((Vec::new(), false));
+                                }
+                                let _owner = modules.get(manifest.type_flag)?;
+                                let server = lock(instance)?
+                                    .as_ref()
+                                    .and_then(Weak::upgrade)
+                                    .ok_or_else(|| {
+                                        Error::new(
+                                            "siteServer",
+                                            format!("{} is unavailable", engine.label()),
+                                        )
+                                    })?;
+                                server.apply_sites()
+                            })();
+                        results.push((engine.label(), result));
+                    }
                     let mut warnings = Vec::new();
                     let mut staged = false;
-                    for (engine, result) in [("Nginx", nginx_result), ("Apache", apache_result)] {
+                    for (engine, result) in results {
                         match result {
                             Ok((messages, pending)) => {
                                 staged |= pending;
@@ -219,26 +265,46 @@ pub(crate) fn register(
             *lock(&apache_instance)? = Some(Arc::downgrade(&module));
             Ok(module)
         })?;
-        let caddy_root = root.to_owned();
-        let caddy_cache = cache.clone();
-        let caddy_env = environment.clone();
-        registry.register(flyenv_caddy::MANIFEST, move || {
-            Ok(Arc::new(flyenv_caddy::CaddyModule::new(
-                &caddy_root,
-                caddy_cache.clone(),
-                caddy_env.clone(),
-            )?))
-        })?;
-        let franken_root = root.to_owned();
-        let franken_cache = cache.clone();
-        let franken_env = environment.clone();
-        registry.register(flyenv_caddy::frankenphp::MANIFEST, move || {
-            Ok(Arc::new(flyenv_caddy::frankenphp::new(
-                &franken_root,
-                franken_cache.clone(),
-                franken_env.clone(),
-            )?))
-        })?;
+        for (engine, manifest, instance) in caddy_family {
+            let root = root.to_owned();
+            let cache = cache.clone();
+            let environment = environment.clone();
+            let store = caddy_store.clone();
+            let modules = shared.clone();
+            registry.register(manifest, move || {
+                let native = match engine {
+                    flyenv_hosts::CaddyEngine::Caddy => {
+                        flyenv_caddy::CaddyModule::new(&root, cache.clone(), environment.clone())?
+                    }
+                    flyenv_hosts::CaddyEngine::FrankenPhp => {
+                        flyenv_caddy::frankenphp::new(&root, cache.clone(), environment.clone())?
+                    }
+                };
+                let root = root.clone();
+                let store = store.clone();
+                let modules = modules.clone();
+                let native = Arc::new(native.with_sites(Arc::new(move |logs| {
+                    let path = root.join("hosts/host.json");
+                    if !path.is_symlink() && !path.try_exists()? {
+                        return Ok(flyenv_caddy::SiteConfiguration::default());
+                    }
+                    let sites = open_sites(&store, &root)?.list()?;
+                    let rendered = flyenv_hosts::render_caddy(&sites, engine, logs, |bin| {
+                        let registry = modules
+                            .get()
+                            .and_then(Weak::upgrade)
+                            .ok_or_else(|| Error::new("closing", "Module registry is closing"))?;
+                        php_site_socket(&registry, bin)
+                    })?;
+                    Ok(flyenv_caddy::SiteConfiguration {
+                        content: rendered.content,
+                        warnings: rendered.warnings,
+                    })
+                })));
+                *lock(&instance)? = Some(Arc::downgrade(&native));
+                Ok(native)
+            })?;
+        }
         let pg_root = root.to_owned();
         let pg_cache = cache.clone();
         let pg_env = environment.clone();

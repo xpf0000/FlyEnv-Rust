@@ -1,8 +1,9 @@
 {
   "module": "hosts",
   "NoArgs": {},
-  "SiteDraft": {"name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","apachePort?":"u32","apacheHttpsPort?":"u32","useSsl":"boolean","cert":"string","key":"string","phpBin":"string?"},
-  "Site": {"id":"string","name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","apachePort?":"u32","apacheHttpsPort?":"u32","useSsl":"boolean","cert":"string","key":"string","phpBin":"string?"},
+  "SiteProxy": {"path":"string","url":"string"},
+  "SiteDraft": {"name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","apachePort?":"u32","apacheHttpsPort?":"u32","caddyPort?":"u32","caddyHttpsPort?":"u32","frankenphpPort?":"u32","frankenphpHttpsPort?":"u32","reverseProxy?":"SiteProxy[]","useSsl":"boolean","cert":"string","key":"string","phpBin":"string?"},
+  "Site": {"id":"string","name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","apachePort?":"u32","apacheHttpsPort?":"u32","caddyPort?":"u32","caddyHttpsPort?":"u32","frankenphpPort?":"u32","frankenphpHttpsPort?":"u32","reverseProxy?":"SiteProxy[]","useSsl":"boolean","cert":"string","key":"string","phpBin":"string?"},
   "SiteList": {"revision":"string","items":"Site[]","applyError":"string?","staged":"boolean"},
   "SystemHostsPreview": {"path":"string","content":"string","digest":"string","entries":"string?","merged":"string?","error":"string?"},
   "SaveSite": {"revision":"string","id?":"string","site":"SiteDraft"},

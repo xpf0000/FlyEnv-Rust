@@ -1,12 +1,14 @@
 //! Private site definitions and web-server configuration inputs.
 mod apache;
+mod caddy;
 mod nginx;
 pub use apache::render_apache;
+pub use caddy::{CaddyEngine, CaddyHosts, render_caddy};
 mod store;
 mod system_hosts;
 mod writer;
 pub use nginx::{VirtualHosts, render_nginx};
-pub use store::{Site, SiteDraft, SiteList, Sites};
+pub use store::{Site, SiteDraft, SiteList, SiteProxy, Sites};
 
 #[cfg(test)]
 mod tests {
@@ -22,6 +24,11 @@ mod tests {
             https_port: 0,
             apache_port: None,
             apache_https_port: None,
+            caddy_port: None,
+            caddy_https_port: None,
+            frankenphp_port: None,
+            frankenphp_https_port: None,
+            reverse_proxy: None,
             use_ssl: false,
             cert: Default::default(),
             key: Default::default(),

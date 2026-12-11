@@ -51,8 +51,7 @@ export const modules: AppModules = new AppModules(
   buildNavigation([startup.definition, createCronModule(), createToolsModule(), createHostsModule(siteVersions, {
     running: engine => !!modules.get(engine)?.service?.running(),
     refresh: () => {
-      modules.get("nginx")?.tick?.()
-      modules.get("apache")?.tick?.()
+      for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
     },
   }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), ...createSqlModules(), createMailpitModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,

@@ -780,3 +780,200 @@ fn apache_and_nginx_named_sites_share_roots_with_owned_tls_and_fastcgi() {
     assert!(cert.is_file() && key.is_file() && web.join("version.php").is_file());
     reopened.shutdown().unwrap();
 }
+
+#[test]
+#[ignore = "requires FLYENV_TEST_CADDY_BINS, FLYENV_TEST_FRANKENPHP_BINS and FLYENV_TEST_SITE_FPM_BINS"]
+fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner() {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+
+    let paths = |name| -> Vec<PathBuf> {
+        env::split_paths(&env::var_os(name).unwrap())
+            .map(|bin| bin.canonicalize().unwrap())
+            .collect()
+    };
+    let caddy_bins = paths("FLYENV_TEST_CADDY_BINS");
+    let franken_bins = paths("FLYENV_TEST_FRANKENPHP_BINS");
+    let fpm_bins = paths("FLYENV_TEST_SITE_FPM_BINS");
+    assert_eq!(
+        (caddy_bins.len(), franken_bins.len(), fpm_bins.len()),
+        (2, 2, 2)
+    );
+    for ((caddy, franken), fpm) in caddy_bins.into_iter().zip(franken_bins).zip(fpm_bins) {
+        let work = tempfile::tempdir().unwrap();
+        let root = work.path().canonicalize().unwrap();
+        let data = root.join("data");
+        let doc = root.join("same document root");
+        fs::create_dir(&doc).unwrap();
+        fs::write(doc.join("index.html"), "owned static response").unwrap();
+        fs::write(
+            doc.join("ready.php"),
+            "<?php echo PHP_SAPI . ':' . $_GET['q'];",
+        )
+        .unwrap();
+        let occupied = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let occupied_port = occupied.local_addr().unwrap().port();
+        let upstream = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        upstream.set_nonblocking(true).unwrap();
+        let upstream_url = format!("http://{}", upstream.local_addr().unwrap());
+        let proxy = std::thread::spawn(move || {
+            let deadline = std::time::Instant::now() + Duration::from_secs(20);
+            let mut found = 0;
+            while found < 2 && std::time::Instant::now() < deadline {
+                match upstream.accept() {
+                    Ok((mut stream, _)) => {
+                        stream
+                            .set_read_timeout(Some(Duration::from_secs(2)))
+                            .unwrap();
+                        let mut bytes = [0; 4096];
+                        let amount = stream.read(&mut bytes).unwrap();
+                        let request = std::str::from_utf8(&bytes[..amount]).unwrap();
+                        assert!(request.starts_with("GET /backend?keep=1 "));
+                        stream
+                            .write_all(b"HTTP/1.0 200 OK\r\nContent-Length: 11\r\n\r\nowned proxy")
+                            .unwrap();
+                        found += 1;
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(15));
+                    }
+                    Err(error) => panic!("{error}"),
+                }
+            }
+            assert_eq!(found, 2);
+        });
+
+        let held_ports: Vec<_> = (0..6)
+            .map(|_| TcpListener::bind(("127.0.0.1", 0)).unwrap())
+            .collect();
+        let ports: Vec<_> = held_ports
+            .iter()
+            .map(|socket| socket.local_addr().unwrap().port())
+            .collect();
+        drop(held_ports);
+        let app = AppContext::open(data.clone()).unwrap();
+        for (module, bin) in [("caddy", &caddy), ("frankenphp", &franken), ("php", &fpm)] {
+            let versions = call(
+                &app,
+                &format!("{module}.scan"),
+                json!({"dirs":[bin.parent().unwrap()]}),
+            );
+            assert!(
+                versions
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|version| version["bin"] == json!(bin))
+            );
+            let mut prefs = call(&app, &format!("{module}Preferences.get"), json!({}));
+            prefs["selected"] = json!(bin);
+            call(&app, &format!("{module}Preferences.save"), prefs);
+        }
+        let _php = call(&app, "php.startVersion", json!({"bin":fpm}));
+        for (module, old, new) in [
+            ("caddy", "8180", ports[4]),
+            ("frankenphp", "8181", ports[5]),
+        ] {
+            let config = call(&app, &format!("{module}.configRead"), json!({}));
+            call(
+                &app,
+                &format!("{module}.configSave"),
+                json!({
+                    "revision": config["revision"],
+                    "text": config["text"].as_str().unwrap().replace(old, &new.to_string()),
+                }),
+            );
+        }
+        let first = json!({
+            "name":"static.test", "alias":"alias.test", "root":doc,
+            "httpPort":ports[0], "httpsPort":443, "useSsl":false, "cert":"", "key":"",
+            "caddyPort":ports[2], "frankenphpPort":ports[3], "phpBin":null,
+            "reverseProxy":[{"path":"/backend*", "url":upstream_url}],
+        });
+        let list = call(&app, "hosts.ext.sites", json!({}));
+        let saved = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":list["revision"], "site":first}),
+        );
+        assert!(saved["applyError"].is_null(), "{saved}");
+        let id = saved["items"][0]["id"].clone();
+        let saved = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":saved["revision"], "site":{
+                "name":"fpm.test", "alias":"", "root":doc,
+                "httpPort":ports[1], "httpsPort":443, "useSsl":false, "cert":"", "key":"",
+                "caddyPort":ports[2], "frankenphpPort":0, "phpBin":fpm,
+            }}),
+        );
+        assert!(saved["applyError"].is_null(), "{saved}");
+
+        let web = call(&app, "caddy.start", json!({"bin":caddy}));
+        let embedded = call(&app, "frankenphp.start", json!({"bin":franken}));
+        let website = Origin {
+            name: "alias.test",
+            port: ports[2],
+            cert: None,
+        };
+        let php = Origin {
+            name: "fpm.test",
+            port: ports[2],
+            cert: None,
+        };
+        let embedded_site = Origin {
+            name: "alias.test",
+            port: ports[3],
+            cert: None,
+        };
+        assert_eq!(website.request("/"), "owned static response");
+        assert_eq!(website.http_status("/ready.php"), "404");
+        assert_eq!(php.request("/ready.php?q=fpm"), "fpm-fcgi:fpm");
+        assert_eq!(
+            embedded_site.request("/ready.php?q=embedded"),
+            "frankenphp:embedded"
+        );
+        for origin in [&website, &embedded_site] {
+            assert_eq!(origin.request("/backend?keep=1"), "owned proxy");
+        }
+        proxy.join().unwrap();
+        for module in ["caddy", "frankenphp"] {
+            let log = data
+                .join(module)
+                .join("logs")
+                .join(format!("{}.log", id.as_str().unwrap()));
+            assert!(fs::read_to_string(log).unwrap().contains("alias.test"));
+        }
+
+        let mut changed = first.clone();
+        changed["caddyPort"] = occupied_port.into();
+        let blocked = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":saved["revision"], "id":id, "site":changed}),
+        );
+        assert!(
+            blocked["applyError"]
+                .as_str()
+                .is_some_and(|message| message.contains("Caddy: Cannot bind")),
+            "{blocked}"
+        );
+        assert_eq!(call(&app, "caddy.status", json!({}))["pid"], web["pid"]);
+        assert_eq!(
+            call(&app, "frankenphp.status", json!({}))["pid"],
+            embedded["pid"]
+        );
+        assert_eq!(website.request("/"), "owned static response");
+        let reverted = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":blocked["revision"], "id":id, "site":first}),
+        );
+        assert!(reverted["applyError"].is_null(), "{reverted}");
+        assert_eq!(call(&app, "caddy.status", json!({}))["pid"], web["pid"]);
+        drop(app);
+        for listener in [ports[2], ports[3], ports[4], ports[5]] {
+            assert!(TcpListener::bind(("127.0.0.1", listener)).is_ok());
+        }
+    }
+}

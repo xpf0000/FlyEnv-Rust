@@ -73,6 +73,14 @@ struct Verified {
     version: String,
 }
 
+#[derive(Default)]
+pub struct SiteConfiguration {
+    pub content: String,
+    pub warnings: Vec<String>,
+}
+
+pub type SiteSource = Arc<dyn Fn(&Path) -> Result<SiteConfiguration> + Send + Sync>;
+
 pub struct CaddyModule {
     engine: Engine,
     owner: ManagedDirectory,
@@ -85,6 +93,7 @@ pub struct CaddyModule {
     service: Mutex<OwnedService>,
     output: Mutex<Option<output::Output>>,
     runtime: Mutex<Option<runtime::Plan>>,
+    sites: Option<SiteSource>,
 }
 
 impl CaddyModule {
@@ -95,6 +104,18 @@ impl CaddyModule {
     ) -> Result<Self> {
         Self::for_engine(Engine::Caddy, root, cache, environment)
     }
+    pub fn with_sites(mut self, source: SiteSource) -> Self {
+        self.sites = Some(source);
+        self
+    }
+
+    fn registered_sites(&self) -> Result<SiteConfiguration> {
+        let Some(source) = &self.sites else {
+            return Ok(SiteConfiguration::default());
+        };
+        source(&self.owner.path.join("logs"))
+    }
+
     fn for_engine(
         engine: Engine,
         root: &Path,
@@ -119,6 +140,7 @@ impl CaddyModule {
             service: Default::default(),
             output: Default::default(),
             runtime: Default::default(),
+            sites: None,
         })
     }
 }

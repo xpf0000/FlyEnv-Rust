@@ -7,9 +7,11 @@ import { Action, ChoiceField, Empty, Field, font, IconButton, panel, Toggle } fr
 import { t } from "../../lang"
 import { siteText as text } from "./lang"
 import { SystemHosts, type HostsWriter } from "./SystemHosts"
-import type { Site, SiteDraft, SiteList, SystemHostsPreview } from "./Wire"
+import type { Site, SiteDraft, SiteList, SiteProxy, SystemHostsPreview } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
+const supportsCaddy = ["macos", "linux"].includes(platform.os)
+const frankenphpPort = (site: SiteDraft) => site.frankenphpPort ?? site.caddyPort ?? 0
 
 export interface Draft {
   id?: string
@@ -18,6 +20,9 @@ export interface Draft {
   httpsPort: string
   apachePort: string
   apacheHttpsPort: string
+  caddyPort: string
+  frankenphpPort: string
+  frankenphpTouched: boolean
 }
 interface PageProps {
   snapshot?: SiteList
@@ -25,6 +30,8 @@ interface PageProps {
   busy: boolean
   nginxRunning: boolean
   apacheRunning: boolean
+  caddyRunning: boolean
+  frankenphpRunning: boolean
   error: string
   versions: Installation[]
   versionError: string
@@ -49,6 +56,9 @@ export function Page(p: PageProps) {
       value.toLowerCase().includes(filter))) ?? []
   }
   const apache = () => supportsApache && (p.snapshot?.items.some(site => site.apachePort || (site.useSsl && site.apacheHttpsPort)) || !!p.snapshot?.applyError?.includes("Apache:"))
+  const caddy = () => supportsCaddy && !!p.snapshot?.items.some(site => (site.caddyPort ?? 0) >= 1024)
+  const frankenphp = () => supportsCaddy && !!p.snapshot?.items.some(site => frankenphpPort(site) >= 1024)
+  const multiple = () => apache() || caddy() || frankenphp()
   const visit = (site: Site, tls = false, port?: number) => {
     const url = (tls ? "https://" : "http://") + site.name + ":" + (port ?? (tls ? site.httpsPort : site.httpPort))
     void openUrl(url).catch(fail)
@@ -62,18 +72,18 @@ export function Page(p: PageProps) {
       <Action id="site-open-hosts" label={text("openHosts")} onPress={() => hostsOpen.set(true)} />
       <IconButton id="site-refresh" name="icon_refresh" label={t("refresh")} disabled={p.busy} onPress={p.refresh} />
       <If when={!!p.snapshot?.items.length && !p.snapshot?.applyError}>
-        <Action id="site-apply" label={text(apache() ? "applyServers" : "apply")} disabled={p.busy} onPress={p.apply} />
+        <Action id="site-apply" label={text(multiple() ? "applyServers" : "apply")} disabled={p.busy} onPress={p.apply} />
       </If>
       <Action id="site-add" label={text("add")} disabled={p.busy || !p.snapshot} onPress={() => p.edit()} />
     </View>
     <If when={!!p.snapshot?.applyError}>
       <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
         <Text class="select-text flex-1 text-sm text-destructive" accessibilityLiveRegion="polite">{p.snapshot?.applyError}</Text>
-        <Action id="site-apply" label={text(apache() ? "applyServers" : "apply")} onPress={p.apply} disabled={p.busy}/>
+        <Action id="site-apply" label={text(multiple() ? "applyServers" : "apply")} onPress={p.apply} disabled={p.busy}/>
       </View>
     </If>
-    <If when={!!p.snapshot?.staged && (!p.nginxRunning || (apache() && !p.apacheRunning)) && !p.snapshot?.applyError}>
-      <Text class="px-3 py-2 text-sm text-muted-foreground">{text(apache() ? "stagedServers" : "staged")}</Text>
+    <If when={!!p.snapshot?.staged && (!p.nginxRunning || (apache() && !p.apacheRunning) || (caddy() && !p.caddyRunning) || (frankenphp() && !p.frankenphpRunning)) && !p.snapshot?.applyError}>
+      <Text class="px-3 py-2 text-sm text-muted-foreground">{text(multiple() ? "stagedServers" : "staged")}</Text>
     </If>
     <If when={!!p.error && !p.draft}>
       <Text class="select-text p-3 text-sm text-destructive" accessibilityLiveRegion="assertive">{p.error}</Text>
@@ -95,6 +105,14 @@ export function Page(p: PageProps) {
             label={"Apache HTTP " + site().apachePort} disabled={site().apachePort! < 1024} onPress={() => visit(site(), false, site().apachePort)} /></If>
           <If when={supportsApache && site().useSsl && !!site().apacheHttpsPort}><Action id={"site-apache-https-" + site().id}
             label={"Apache HTTPS " + site().apacheHttpsPort} disabled={site().apacheHttpsPort! < 1024} onPress={() => visit(site(), true, site().apacheHttpsPort)} /></If>
+          <If when={supportsCaddy && (site().caddyPort ?? 0) >= 1024}>
+            <Action id={"site-caddy-http-" + site().id} label={"Caddy HTTP " + site().caddyPort}
+              disabled={!p.caddyRunning} onPress={() => visit(site(), false, site().caddyPort)} />
+          </If>
+          <If when={supportsCaddy && frankenphpPort(site()) >= 1024}>
+            <Action id={"site-frankenphp-http-" + site().id} label={"FrankenPHP HTTP " + frankenphpPort(site())}
+              disabled={!p.frankenphpRunning} onPress={() => visit(site(), false, frankenphpPort(site()))} />
+          </If>
           <Action id={"site-edit-" + site().id} label={text("editAction")} disabled={p.busy} onPress={() => p.edit(site())} />
           <Action id={"site-remove-" + site().id} label={t("remove")} disabled={p.busy} onPress={() => p.remove(site())} />
         </View>}</Each>
@@ -121,6 +139,14 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
   const httpsPort = () => p.state.httpsPort
   const choosing = signal(false)
   const message = signal("")
+  const additional = signal(
+    (p.state.site.caddyPort ?? 0) >= 1024 || frankenphpPort(p.state.site) >= 1024
+    || !!p.state.site.reverseProxy?.length,
+  )
+  const proxies = () => site().reverseProxy ?? []
+  const updateProxy = (index: number, patch: Partial<SiteProxy>) =>
+    change({reverseProxy: proxies().map((proxy, i) => i === index ? {...proxy, ...patch} : proxy)})
+
   let mounted = true
   cleanup(() => { mounted = false })
   const change = (patch: Partial<SiteDraft>) => p.change({site: {...site(), ...patch}})
@@ -149,8 +175,21 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
         return
       }
     }
+    for (const [value, stored] of [
+      [p.state.caddyPort, site().caddyPort], [p.state.frankenphpPort, frankenphpPort(site())],
+    ] as const) {
+      if (value && (!parse(value) || (Number(value) < 1024 && Number(value) !== stored))) {
+        message.set(text("servicePorts"))
+        return
+      }
+    }
+    const enginePorts = supportsCaddy ? {
+      caddyPort: p.state.caddyPort ? Number(p.state.caddyPort) : 0,
+      frankenphpPort: p.state.frankenphpTouched || !p.state.id
+        ? Number(p.state.frankenphpPort) : site().frankenphpPort,
+    } : {}
     p.save({
-      ...site(),
+      ...site(), ...enginePorts,
       ...(supportsApache ? {apachePort: Number(p.state.apachePort), apacheHttpsPort: Number(p.state.apacheHttpsPort)} : {}),
       httpPort: Number(httpPort()), httpsPort: parse(httpsPort()) ? Number(httpsPort()) : 443,
     })
@@ -180,6 +219,31 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
           <SiteField id="site-http-port" title={text("httpPort")} value={httpPort()} disabled={p.busy} change={value => p.change({httpPort: value})} />
           <If when={supportsApache}><SiteField id="site-apache-http-port" title={text("apacheHttp")} value={p.state.apachePort}
             disabled={p.busy} change={value => p.change({apachePort: value})} /></If>
+          <If when={supportsCaddy}>
+            <View class="flex-row items-center gap-3">
+              <Toggle id="site-extra-web" label={text("extraWeb")} checked={additional()} disabled={p.busy}
+                onChange={() => additional.set(!additional())} />
+              <Text class={font}>{text("extraWeb")}</Text>
+            </View>
+            <If when={additional()}>
+              <SiteField id="site-caddy-http-port" title={text("caddyHttp")} value={p.state.caddyPort}
+                disabled={p.busy} change={value => p.change({caddyPort: value})} />
+              <SiteField id="site-frankenphp-http-port" title={text("frankenphpHttp")} value={p.state.frankenphpPort}
+                disabled={p.busy} change={value => p.change({frankenphpPort: value, frankenphpTouched: true})} />
+              <Each of={proxies().map((_, index) => index)} key={index => index}>
+                {index => <View class="gap-2 rounded border border-border p-3">
+                  <SiteField id={"site-proxy-path-" + index()} title={text("proxyPath")}
+                    value={proxies()[index()]?.path ?? ""} disabled={p.busy} change={path => updateProxy(index(), {path})} />
+                  <SiteField id={"site-proxy-url-" + index()} title={text("proxyUrl")}
+                    value={proxies()[index()]?.url ?? ""} disabled={p.busy} change={url => updateProxy(index(), {url})} />
+                  <Action id={"site-proxy-remove-" + index()} label={t("remove")} disabled={p.busy}
+                    onPress={() => change({reverseProxy: proxies().filter((_, i) => i !== index())})} />
+                </View>}
+              </Each>
+              <Action id="site-proxy-add" label={text("addProxy")} disabled={p.busy || proxies().length >= 64}
+                onPress={() => change({reverseProxy: [...proxies(), {path: "", url: ""}]})} />
+            </If>
+          </If>
           <View class="flex-row items-center gap-3">
             <Toggle id="site-tls" label={text("useSSL")} checked={site().useSsl} disabled={p.busy} onChange={() => change({useSsl: !site().useSsl})} />
             <Text class={font}>{text("useSSL")}</Text>

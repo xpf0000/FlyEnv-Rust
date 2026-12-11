@@ -19,6 +19,7 @@ pub(super) struct Plan {
     pub logs: Vec<PathBuf>,
     pub policy: Option<super::archive::Policy>,
     pub version: String,
+    pub sites: SiteConfiguration,
 }
 
 impl Plan {
@@ -30,7 +31,14 @@ impl Plan {
             .prefix("run-")
             .tempdir_in(runtime_root)?;
         let original = directory.path().join("Caddyfile");
-        fs::write(&original, text)?;
+        let sites = module.registered_sites()?;
+        let content = if sites.content.is_empty() {
+            text.to_owned()
+        } else {
+            module.owner.create_subdirectory(Path::new("logs"))?;
+            format!("{text}\n{}", sites.content)
+        };
+        fs::write(&original, content)?;
         let output = execute(
             module
                 .command(bin)
@@ -95,6 +103,7 @@ impl Plan {
             logs,
             policy,
             version,
+            sites,
         };
         execute(
             module

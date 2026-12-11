@@ -21,10 +21,26 @@ pub struct SiteDraft {
     pub apache_port: Option<u16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub apache_https_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caddy_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caddy_https_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frankenphp_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frankenphp_https_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reverse_proxy: Option<Vec<SiteProxy>>,
     pub use_ssl: bool,
     pub cert: PathBuf,
     pub key: PathBuf,
     pub php_bin: Option<PathBuf>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+pub struct SiteProxy {
+    pub path: String,
+    pub url: String,
 }
 
 #[derive(Serialize)]
@@ -66,7 +82,7 @@ impl Drop for Sites {
 #[cfg(unix)]
 mod retired_logs;
 
-fn valid_id(value: &str) -> bool {
+pub(super) fn valid_id(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 64
         && value
@@ -93,6 +109,12 @@ fn port(row: &Value, name: &str, default: u16) -> u16 {
         .and_then(|value| u16::try_from(value).ok())
         .unwrap_or(default)
 }
+fn optional_port(row: &Value, name: &str) -> Option<u16> {
+    row["port"][name]
+        .as_u64()
+        .and_then(|value| u16::try_from(value).ok())
+}
+
 fn path(row: &Value, name: &str) -> PathBuf {
     row[name].as_str().map(PathBuf::from).unwrap_or_default()
 }
@@ -105,6 +127,31 @@ impl SiteDraft {
                     .split(|c: char| c.is_whitespace() || c == ',' || c == ';'),
             )
             .filter(|alias| !alias.is_empty())
+    }
+
+    fn ports(&self) -> [(u16, u16); 4] {
+        let pair = |http: Option<u16>, tls: Option<u16>| {
+            (
+                http.unwrap_or(0),
+                if self.use_ssl { tls.unwrap_or(0) } else { 0 },
+            )
+        };
+        [
+            pair(Some(self.http_port), Some(self.https_port)),
+            pair(self.apache_port, self.apache_https_port),
+            pair(
+                self.caddy_port.filter(|p| *p >= 1024),
+                self.caddy_https_port.filter(|p| *p >= 1024),
+            ),
+            pair(
+                self.frankenphp_port
+                    .or(self.caddy_port)
+                    .filter(|p| *p >= 1024),
+                self.frankenphp_https_port
+                    .or(self.caddy_https_port)
+                    .filter(|p| *p >= 1024),
+            ),
+        ]
     }
 
     fn validate(&mut self) -> Result<()> {
@@ -192,6 +239,10 @@ impl SiteDraft {
         for (name, value) in [
             ("apache", self.apache_port),
             ("apache_ssl", self.apache_https_port),
+            ("caddy", self.caddy_port),
+            ("caddy_ssl", self.caddy_https_port),
+            ("frankenphp", self.frankenphp_port),
+            ("frankenphp_ssl", self.frankenphp_https_port),
         ] {
             if let Some(port) = value {
                 row["port"][name] = json!(port);
@@ -199,6 +250,9 @@ impl SiteDraft {
         }
         row["ssl"]["cert"] = json!(self.cert);
         row["ssl"]["key"] = json!(self.key);
+        if let Some(proxy) = self.reverse_proxy {
+            row["reverseProxy"] = json!(proxy);
+        }
         row["phpBin"] = json!(self.php_bin);
         row
     }
@@ -223,12 +277,15 @@ impl Document {
                             root: path(row, "root"),
                             http_port: port(row, "nginx", 80),
                             https_port: port(row, "nginx_ssl", 443),
-                            apache_port: row["port"]["apache"]
-                                .as_u64()
-                                .and_then(|n| u16::try_from(n).ok()),
-                            apache_https_port: row["port"]["apache_ssl"]
-                                .as_u64()
-                                .and_then(|n| u16::try_from(n).ok()),
+                            apache_port: optional_port(row, "apache"),
+                            apache_https_port: optional_port(row, "apache_ssl"),
+                            caddy_port: optional_port(row, "caddy"),
+                            caddy_https_port: optional_port(row, "caddy_ssl"),
+                            frankenphp_port: optional_port(row, "frankenphp"),
+                            frankenphp_https_port: optional_port(row, "frankenphp_ssl"),
+                            reverse_proxy: row
+                                .get("reverseProxy")
+                                .and_then(|value| serde_json::from_value(value.clone()).ok()),
                             use_ssl: row["useSSL"].as_bool().unwrap_or(false),
                             cert: path(&row["ssl"], "cert"),
                             key: path(&row["ssl"], "key"),
@@ -353,35 +410,33 @@ impl Sites {
         draft.validate()?;
         self.update(revision, |doc| {
             let position = key.map(|id| doc.position(id)).transpose()?;
-            // Missing optional fields from older clients preserve the saved Apache bindings.
+            // Requests from earlier clients omit engine-specific fields. Keep their
+            // saved values, including the missing field used for legacy fallback.
             let previous = position.map(|index| &doc.rows[index]);
             for (name, requested) in [
                 ("apache", &mut draft.apache_port),
                 ("apache_ssl", &mut draft.apache_https_port),
+                ("caddy", &mut draft.caddy_port),
+                ("caddy_ssl", &mut draft.caddy_https_port),
+                ("frankenphp", &mut draft.frankenphp_port),
+                ("frankenphp_ssl", &mut draft.frankenphp_https_port),
             ] {
-                let previous_port = previous
-                    .and_then(|row| row["port"][name].as_u64())
-                    .and_then(|n| u16::try_from(n).ok());
+                let previous_port = previous.and_then(|row| optional_port(row, name));
                 if requested.is_some_and(|port| (1..1024).contains(&port))
                     && *requested != previous_port
                 {
                     return Err(Error::new(
                         "port",
-                        "Choose an unprivileged Apache port (1024–65535)",
+                        format!("Choose an unprivileged {name} port (1024–65535)"),
                     ));
                 }
                 *requested = requested.or(previous_port);
             }
-            let apache_http = draft.apache_port.unwrap_or(0);
-            let apache_tls = if draft.use_ssl {
-                draft.apache_https_port.unwrap_or(0)
-            } else {
-                0
-            };
-            if apache_http > 0 && apache_http == apache_tls {
+            let requested = draft.ports();
+            if requested.iter().any(|(http, tls)| *http > 0 && http == tls) {
                 return Err(Error::new(
                     "port",
-                    "The Apache HTTP and HTTPS ports must differ",
+                    "A Web server's HTTP and HTTPS ports must differ",
                 ));
             }
             let names: BTreeSet<_> = draft.names().collect();
@@ -389,26 +444,16 @@ impl Sites {
                 if key == Some(&row.id) {
                     return false;
                 }
-                let http = row.draft.http_port == draft.http_port;
-                let https =
-                    row.draft.use_ssl && draft.use_ssl && row.draft.https_port == draft.https_port;
-                let mixed_protocols = (row.draft.use_ssl
-                    && row.draft.https_port == draft.http_port)
-                    || (draft.use_ssl && row.draft.http_port == draft.https_port);
-                let other_http = row.draft.apache_port.unwrap_or(0);
-                let other_tls = if row.draft.use_ssl {
-                    row.draft.apache_https_port.unwrap_or(0)
-                } else {
-                    0
-                };
-                let apache_mixed = (apache_http > 0 && apache_http == other_tls)
-                    || (apache_tls > 0 && apache_tls == other_http);
-                let apache_same = (apache_http > 0 && apache_http == other_http)
-                    || (apache_tls > 0 && apache_tls == other_tls);
-                mixed_protocols
-                    || apache_mixed
-                    || ((http || https || apache_same)
-                        && row.draft.names().any(|alias| names.contains(alias)))
+                let same_name = row.draft.names().any(|alias| names.contains(alias));
+                requested.iter().zip(row.draft.ports()).any(
+                    |(&(http, tls), (other_http, other_tls))| {
+                        let mixed =
+                            (http > 0 && http == other_tls) || (tls > 0 && tls == other_http);
+                        let shared =
+                            (http > 0 && http == other_http) || (tls > 0 && tls == other_tls);
+                        mixed || (shared && same_name)
+                    },
+                )
             });
             if occupied {
                 return Err(Error::new(

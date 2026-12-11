@@ -37,6 +37,30 @@ impl CaddyModule {
         }
     }
 
+    pub fn apply_sites(&self) -> Result<(Vec<String>, bool)> {
+        let sites = self.registered_sites()?;
+        let state = self.status()?;
+        if state.state != Phase::Running {
+            return Ok((sites.warnings, !sites.content.is_empty()));
+        }
+        let bin = state
+            .bin
+            .ok_or_else(|| Error::new("service", "Missing Caddy owner identity"))?;
+        if !lock(&self.runtime)?
+            .as_ref()
+            .is_some_and(|active| active.sites.content == sites.content)
+        {
+            self.control_bound(
+                ServiceAction::RestartSaved {
+                    generation: state.generation,
+                },
+                Some(&bin),
+                true,
+            )?;
+        }
+        Ok((sites.warnings, false))
+    }
+
     fn start(&self, plan: Plan, intent: &mut ServiceAction) -> Result<ServiceStatus> {
         self.verified_bin(&plan.bin)?;
         let receipt = plan.directory.path().join("launched.pid");
@@ -172,6 +196,17 @@ impl ServiceProvider for CaddyModule {
     }
 
     fn control(&self, action: ServiceAction, bin: Option<&Path>) -> Result<ServiceStatus> {
+        self.control_bound(action, bin, false)
+    }
+}
+
+impl CaddyModule {
+    fn control_bound(
+        &self,
+        action: ServiceAction,
+        bin: Option<&Path>,
+        use_current: bool,
+    ) -> Result<ServiceStatus> {
         let _operation = OwnedService::operation(&self.service, &self.operation, action, bin)?;
         if action == ServiceAction::Stop {
             return self.stop(action);
@@ -195,7 +230,11 @@ impl ServiceProvider for CaddyModule {
                 ),
             ));
         }
-        if !switching && action != ServiceAction::StartVersion && self.selected()? != bin {
+        if !use_current
+            && !switching
+            && action != ServiceAction::StartVersion
+            && self.selected()? != bin
+        {
             return Err(Error::new(
                 "superseded",
                 format!("{} installation selection changed", self.engine.label()),
