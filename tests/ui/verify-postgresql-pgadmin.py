@@ -9,7 +9,7 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
-from node_window import application_environment
+from node_window import application_environment, show_node_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--pg-ctl", type=Path, required=True)
@@ -17,13 +17,17 @@ parser.add_argument("--screenshots-dir", type=Path, required=True)
 args = parser.parse_args()
 binary = args.pg_ctl.resolve(strict=True)
 row = quote(str(binary), safe="")
-major = subprocess.check_output([binary, "--version"], text=True).split()[-1].split(".")[0]
+major = subprocess.check_output([binary, "--version"], text=True).split()[2].split(".")[0]
 args.screenshots_dir.mkdir(exist_ok=True, parents=True)
 with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
     root = Path(temp).resolve()
     data = root / "app"
     data.mkdir()
-    (data / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
+    show_node_navigation(data)
+    visibility = data / "module-visibility.json"
+    saved = json.loads(visibility.read_text())
+    saved["showItem"].update({"postgresql": True, "node": False})
+    visibility.write_text(json.dumps(saved))
     env = application_environment(root, root / "fnm", root / "nvm")
     env["PATH"] = os.pathsep.join([str(binary.parent), env["PATH"]])
     with socket.socket() as sock:
@@ -33,6 +37,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
         steps('await app.waitFor("id:nav-postgresql")\nawait app.press("id:nav-postgresql")\n'
               'await app.waitFor("id:postgresql-tabs")\nawait app.press("id:tab-service")\n'
               f'await app.waitFor("id:select-{row}")\nawait app.press("id:select-{row}")\n'
+              f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n'
               'expect(app.count("id:postgresql-pgadmin-open")).toBe(0)\n'
               'app.onDialog(()=>"Confirm")\nawait app.press("id:postgresql-initialize")\n'
               'await app.waitUntil(()=>app.texts().includes("Data directory is ready"), {timeout:90000})')
@@ -55,5 +60,14 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
                                           "-U", "root", "-d", "postgres", "-c", "SELECT 42"], text=True)
         assert result.strip() == "42"
         steps(f'await app.press("id:notice-close")\nawait app.press("id:service-stop-{row}")\n'
-              'await app.waitUntil(()=>app.count("id:postgresql-pgadmin-open")===0)')
-    print("Verified running-only pgAdmin action, preserved legacy registration, failure recovery and owned SQL.")
+              f'await app.waitUntil(()=>app.count("id:service-start-{row}")>0 && app.enabled("id:service-start-{row}"))\n'
+              'expect(app.count("id:postgresql-pgadmin-open")).toBe(0)')
+        with socket.socket() as sock:
+            assert sock.connect_ex(("127.0.0.1", port)) != 0
+        try:
+            os.kill(int(receipt[0]), 0)
+        except ProcessLookupError:
+            pass
+        else:
+            raise AssertionError(f"PostgreSQL process {receipt[0]} is still alive")
+    print(f"Verified the pgAdmin action, preserved legacy contents, SQL and reclaimed PostgreSQL PID {receipt[0]}, port {port}.")

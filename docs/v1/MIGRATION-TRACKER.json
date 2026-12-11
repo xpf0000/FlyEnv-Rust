@@ -2144,7 +2144,7 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "FIXTURE_VERIFIED",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
@@ -2154,7 +2154,7 @@
       "evidence": ["docs/v1/evidence/macos/postgresql-pgadmin.md"],
       "platformRuns": {
         "macos": {
-          "command": "cargo test --locked -p flyenv-application --test postgresql_pgadmin -- --ignored --test-threads=1",
+          "command": "python3 tests/ui/verify-postgresql-pgadmin.py --pg-ctl PG17_PG_CTL --screenshots-dir OUTPUT",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/postgresql-pgadmin.md"
         }
