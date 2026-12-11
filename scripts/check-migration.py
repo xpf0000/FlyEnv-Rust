@@ -49,7 +49,7 @@ def artifact(root, path, prefix=None, suffix=None):
     return actual
 
 
-def check_inventory(catalog, sources):
+def check_inventory(catalog, sources, root=ROOT):
     check_baseline(catalog["baseline"]["legacy"])
     entries = catalog["entries"]
     require(isinstance(entries, list) and entries, "empty inventory")
@@ -68,6 +68,12 @@ def check_inventory(catalog, sources):
         for target in targets:
             resolved = str(Path(src).parent / target)
             require(resolved in sources, f"{name}: missing original entry point {resolved}")
+        if "current" in entry:
+            artifact(root, entry["current"])
+        evidence = entry.get("v1Evidence", [])
+        require(strings(evidence), f"{name}: invalid native evidence references")
+        for path in evidence:
+            artifact(root, path, "docs/v1/evidence")
     require(dict(groups) == catalog["counts"], "inventory counts differ from entries")
     for kind, pattern in [("module", r"src/render/components/[^/]+/Module\.ts"),
                           ("tool", r"src/render/components/Tools/[^/]+/Module\.ts")]:

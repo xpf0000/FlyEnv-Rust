@@ -130,6 +130,14 @@ class BehaviorGateTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 gate.check_inventory(dict(catalog, entries=changed),set(pinned.values()))
 
+        native = dict(entries[0], current=self.native, v1Evidence=[self.log])
+        gate.check_inventory(dict(catalog, entries=[native, entries[1]]), set(pinned.values()), self.root)
+        for changes in [{"current": "src/missing.rs"}, {"v1Evidence": ["README.md"]},
+                        {"v1Evidence": ["docs/v1/evidence/missing.log"]}]:
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                changed = [dict(native, **changes), entries[1]]
+                gate.check_inventory(dict(catalog, entries=changed), set(pinned.values()), self.root)
+
 
 if __name__ == "__main__":
     unittest.main()
