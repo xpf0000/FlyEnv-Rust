@@ -26,3 +26,21 @@ assert.deepEqual(Object.fromEntries(url.searchParams.entries()), { tag: "two", s
 assert.throws(() => new URL("relative/file"), TypeError)
 
 console.log("Pinned Base64 utility and URL tool's WHATWG parsing assertions passed.")
+
+const component = readFileSync(resolve(source, "src/render/components/Tools/Index.vue"), "utf8")
+const originalFilter = component.match(/return (label\.includes\(search\) \|\| search\.includes\(label\))/)?.[1]
+assert.ok(originalFilter)
+const match = Function("label", "search", "return " + originalFilter)
+assert.equal(match("url parser", "show url parser tool"), true)
+assert.equal(match("url parser", "parser"), true)
+assert.deepEqual(Object.entries(Object.fromEntries(new URL("https://example.test/?z=x&10=a&2=b&z=y&01=c&4294967295=q").searchParams)),
+  [["2", "b"], ["10", "a"], ["z", "y"], ["01", "c"], ["4294967295", "q"]])
+assert.throws(() => base64ToText("Z\u0085g=="), /Incorrect base64/)
+assert.equal(base64ToText("Z\u00a0g=="), "f")
+assert.equal(base64ToText("Z\ufeffg=="), "f")
+const urlEncodeStore = readFileSync(resolve(source, "src/render/components/Tools/UrlEncode/store.ts"), "utf8")
+assert.match(urlEncodeStore, /encodeURIComponent/)
+assert.match(urlEncodeStore, /decodeURIComponent/)
+assert.equal(decodeURIComponent("a+b"), "a+b")
+assert.throws(() => decodeURIComponent("%ff"), URIError)
+console.log("Pinned reverse-label search, integer query keys, ECMAScript whitespace and URL component operations passed.")
