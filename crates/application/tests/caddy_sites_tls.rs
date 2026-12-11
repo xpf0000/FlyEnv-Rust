@@ -62,30 +62,34 @@ fn caddy_family_issues_private_tls_and_loads_named_certificates() {
         fs::write(document.join("proof.php"), "<?php echo PHP_SAPI;").unwrap();
         let cert = root.join("provided.crt");
         let key = root.join("provided.key");
-        let issue = |san: &str| {
+        let ssl_config = root.join("provided.conf");
+        let issue = |names: &str| {
+            fs::write(
+                &ssl_config,
+                format!(
+                    "[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=extensions\n\
+                 [dn]\nCN=provided.test\n[extensions]\nsubjectAltName=@names\n[names]\n{names}\n"
+                ),
+            )
+            .unwrap();
             let generated = Command::new(&ssl)
                 .args([
-                    "req",
-                    "-x509",
-                    "-nodes",
-                    "-days",
-                    "1",
-                    "-newkey",
-                    "rsa:2048",
-                    "-subj",
-                    "/CN=provided.test",
-                    "-addext",
+                    "req", "-x509", "-nodes", "-days", "1", "-newkey", "rsa:2048", "-config",
                 ])
-                .arg(format!("subjectAltName={san}"))
+                .arg(&ssl_config)
                 .arg("-out")
                 .arg(&cert)
                 .arg("-keyout")
                 .arg(&key)
                 .output()
                 .unwrap();
-            assert!(generated.status.success());
+            assert!(
+                generated.status.success(),
+                "{}",
+                String::from_utf8_lossy(&generated.stderr)
+            );
         };
-        issue("DNS:provided.test,DNS:alias.test");
+        issue("DNS.1=provided.test\nDNS.2=alias.test");
         let original_certificate = fs::read(&cert).unwrap();
         let original_key = fs::read(&key).unwrap();
         let held: Vec<_> = (0..10)
@@ -239,7 +243,7 @@ fn caddy_family_issues_private_tls_and_loads_named_certificates() {
                 .iter()
                 .any(|site| site["id"] == certificate_site)
         );
-        issue("DNS:provided.test");
+        issue("DNS.1=provided.test\nURI.1=https://provided.test/?note=other,DNS:alias.test");
         let uncovered = call(&app, "hosts.ext.applySites", json!({}));
         assert!(
             uncovered["applyError"]

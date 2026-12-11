@@ -16,6 +16,11 @@ use std::{
     time::Duration,
 };
 
+use x509_cert::{
+    Certificate,
+    ext::pkix::{SubjectAltName, name::GeneralName},
+};
+
 pub(super) type Revision = [u8; 32];
 
 pub(super) struct Snapshots {
@@ -103,39 +108,21 @@ pub(super) fn check_storage(root: &Path) -> Result<()> {
     Ok(())
 }
 
-fn certificate_names(cert: &Path, names: &[String]) -> Result<()> {
-    // The macOS system LibreSSL tool lacks x509 -checkhost. Extract the DNS
-    // Subject Alternative Names from the decoded leaf in the private snapshot.
-    let reply = command_output(
-        Command::new("/usr/bin/openssl")
-            .env_clear()
-            .env("LC_ALL", "C")
-            .args(["x509", "-text", "-noout", "-in"])
-            .arg(cert),
-        Duration::from_secs(4),
-    )?;
-    if !reply.status.success() {
-        return Err(Error::new(
-            "certificate",
-            "Cannot read the site's certificate names",
-        ));
-    }
-    let output = String::from_utf8_lossy(&reply.stdout);
-    let mut lines = output.lines();
-    let candidates = if let Some(header) = lines.find(|line| {
-        line.trim_start()
-            .starts_with("X509v3 Subject Alternative Name:")
-    }) {
-        let indent = header.len() - header.trim_start().len();
-        lines
-            .take_while(|line| line.len() - line.trim_start().len() > indent)
-            .flat_map(|line| line.split(','))
-            .filter_map(|name| name.trim().strip_prefix("DNS:"))
-            .map(str::to_ascii_lowercase)
-            .collect::<BTreeSet<_>>()
-    } else {
-        BTreeSet::new()
-    };
+fn certificate_names(chain: &[u8], names: &[String]) -> Result<()> {
+    let invalid = || Error::new("certificate", "Cannot read the site's certificate names");
+    let chain = Certificate::load_pem_chain(chain).map_err(|_| invalid())?;
+    let leaf = chain.first().ok_or_else(invalid)?;
+    let candidates = leaf
+        .tbs_certificate()
+        .get_extension::<SubjectAltName>()
+        .map_err(|_| invalid())?
+        .into_iter()
+        .flat_map(|(_, names)| names.0)
+        .filter_map(|name| match name {
+            GeneralName::DnsName(name) => Some(name.as_str().to_ascii_lowercase()),
+            _ => None,
+        })
+        .collect::<BTreeSet<_>>();
     for name in names {
         let name = name.trim_end_matches('.');
         let wildcard = name
@@ -178,8 +165,8 @@ impl Tls {
             let certificate = if let Some(pair) = snapshots.files.get(&site.id) {
                 let cert = directory.join(format!("site-{}.crt", site.id));
                 let key = directory.join(format!("site-{}.key", site.id));
+                certificate_names(&pair.chain, &site.names)?;
                 write_pem(&cert, &pair.chain)?;
-                certificate_names(&cert, &site.names)?;
                 write_pem(&key, &pair.key)?;
                 content = content
                     .replace(&format!(r#""__flyenv_cert_{}__""#, site.id), &quote(&cert)?)
