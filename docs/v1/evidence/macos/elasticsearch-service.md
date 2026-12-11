@@ -18,3 +18,25 @@ cargo clippy -p flyenv-elasticsearch --all-targets -- -D warnings
 ```
 
 真实双版 AppContext 用例通过，耗时 108.49 秒。独立文件身份回归替换启动脚本、附带的 Java、引擎主 JAR 和可选原生启动器，旧探测全部失效。静态版本库下载/卸载、TLS 与初次凭据登记、受保护集群管理、外部索引导入和跨平台实机验证仍待后续。原版未选版本时转到版本库，本段新根从可实际选择版本的服务表进入。
+
+## 独立运行与同数据窗口
+
+由实施者之外的主代理复跑 `118e4e7` 冻结的正式测试。8.19.19 与 9.4.4 的四次真实选择、索引、端口冲突以及旧计划恢复通过，1/1，136.01 秒。
+
+两次正常 NSH 窗口分别确认和启动两个发行、实际查 JVM 进程与两处监听、写入同名私有索引，在重开后切换并查回各自内容。修正目录过长时的布局后完整回放通过，首次窗口的 JVM 为 43574 和 43712，四个端口在两次窗口后均回收。断言私有目录所在文本完整落在窗口内。
+
+固定原版实际 Renderer 重放同份数据，核对两条版本行、选中样式、六标签与三个原文配置加日志内容。新窗口的服务表列、三个配置页与 Log 对应，保留对显式本地模式的状态提示。原版有 Version 页，当前首段缺少对应下载入口，其余功能见上方待验项。固定原版窗口用正式组件装入局部状态，截图只覆盖模块主区域。主题、窄窗口与独立视觉后审继续验收。
+
+```sh
+python3 tests/ui/verify-elasticsearch.py --elasticsearch ELASTICSEARCH_8 ELASTICSEARCH_9 \
+  --screenshots-dir OUTPUT --original-fixtures FIXTURES
+python3 tests/parity/verify-original-renderer.py --views elasticsearch --original-checkout ORIGINAL \
+  --elasticsearch-fixtures FIXTURES --screenshots-dir ORIGINAL_OUTPUT
+```
+
+| 状态 | 固定原版 | NSH |
+| --- | --- | --- |
+| 8.19.19 运行 | [原版服务表](original/elasticsearch/original-elasticsearch-running-1.png) | [原生服务表](elasticsearch-running-1.png) |
+| 9.4.4 运行 | [原版服务表](original/elasticsearch/original-elasticsearch-running-2.png) | [原生服务表](elasticsearch-running-2.png) |
+| 配置 | [原版配置](original/elasticsearch/original-elasticsearch-config.png) | [原生配置](elasticsearch-config.png) |
+| 日志 | [原版日志](original/elasticsearch/original-elasticsearch-log.png) | [原生日志](elasticsearch-log.png) |

@@ -26,3 +26,5 @@ python3 tests/ui/verify-host-sites.py --generate-certificate \
 [签发表单](site-auto-ssl-add.png) · [别名编辑](site-auto-ssl-edit.png) · [运行站点](site-auto-ssl-running.png)
 
 系统钥匙串授权、复制到系统剪贴板、旧 CA 的显式导入、其他平台与独立同态视觉后审待验。
+
+macOS 本机信任状态查询已以正式 AppContext 与真实 Nginx 1.27.5 回归。独立新数据根显示未生成，签发后系统证书验证器返回未受信。将根证书换成指向外部文件的符号链接时请求拒绝，外部字节保留。测试只用公开 DER 快照执行 `security verify-cert`，未写入信任设置。实际系统授权、受信结果和正常窗口继续验收。[实现边界](../../modules/site-certificates.md)

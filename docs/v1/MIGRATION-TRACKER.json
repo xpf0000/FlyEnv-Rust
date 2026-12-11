@@ -2083,6 +2083,64 @@
       }
     },
     {
+      "id": "elasticsearch.installed-development-node",
+      "owner": "Elasticsearch / installed distribution, private documents and exact JVM",
+      "source": [
+        "src/fork/module/Elasticsearch/index.ts",
+        "src/render/components/Elasticsearch/Index.vue",
+        "src/render/components/Elasticsearch/Config.vue",
+        "src/render/components/Elasticsearch/Logs.vue"
+      ],
+      "implementation": [
+        "crates/modules/elasticsearch/src/discovery.rs",
+        "crates/modules/elasticsearch/src/service.rs",
+        "src/modules/Elasticsearch/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/elasticsearch.md",
+      "depends": ["verified bundled JDK", "per-installation data receipt", "owned HTTP and transport"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/elasticsearch-service-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/elasticsearch-service.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-elasticsearch.py --elasticsearch OLD NEW --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/elasticsearch-service.md"
+        }
+      }
+    },
+    {
+      "id": "minio.installed-object-store",
+      "owner": "MinIO / installed release, S3 credentials and private volume",
+      "source": [
+        "src/fork/module/Minio/index.ts",
+        "src/render/components/Minio/Index.vue",
+        "src/render/components/Minio/Config.vue",
+        "src/render/components/Minio/Logs.vue"
+      ],
+      "implementation": [
+        "crates/modules/minio/src/service.rs",
+        "crates/modules/minio/src/storage.rs",
+        "src/modules/Minio/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/minio.md",
+      "depends": ["full release fingerprint", "signed local S3", "conditional Console"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/minio-service-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/minio-service.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-minio.py --server OLD NEW --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/minio-service.md"
+        }
+      }
+    },
+    {
       "id": "hosts.automatic-site-certificate",
       "owner": "Sites / private certificate authority, leaf issuance and registry publication",
       "source": [
@@ -2115,6 +2173,30 @@
       "platformRuns": {
         "macos": {
           "command": "python3 tests/ui/verify-host-sites.py --generate-certificate --nginx NGINX --httpd APACHE --openssl OPENSSL --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/site-auto-ssl.md"
+        }
+      }
+    },
+    {
+      "id": "hosts.macos-ca-trust-query",
+      "owner": "Sites / macOS local TLS policy evaluation",
+      "source": [
+        "src/fork/module/Host/SSL.ts",
+        "src/helper-go/darwin_ca.go",
+        "src/helper-go/unix_ca.go"
+      ],
+      "implementation": ["crates/modules/hosts/src/certificates.rs", "src/modules/Hosts/Page.tsx"],
+      "acceptance": "docs/v1/modules/site-certificates.md",
+      "depends": ["validated public root snapshot", "offline macOS verifier"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "FIXTURE_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/site-auto-ssl-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/site-auto-ssl.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_NGINX=NGINX cargo test --locked -p flyenv-application --test host_sites generated_site_certificate -- --ignored",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/site-auto-ssl.md"
         }

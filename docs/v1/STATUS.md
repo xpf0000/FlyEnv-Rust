@@ -28,6 +28,9 @@
 | Mailpit | 两个正式窗口和两个真实版本已跑通 Web、SMTP、版本切换、重开和日志。默认临时收件箱停止后清空，显式 SQLite 保留原邮件；迟发启动失败恢复旧版本和临时邮件。独立复跑确认意外退出后回收两个监听，修复日志路径切换时清错文件。原版全配置、TLS、外部操作、软件源和默认系统浏览器仍待验证。[双版本实测](evidence/macos/mailpit-service.md) · [独立后审](reviews/mailpit-service-post.md) |
 | Meilisearch | 两个正常窗口运行真实 1.51.0 与 1.24.0，切换独立索引、按版本读日志并跨进程搜索。真实 AppContext 验证认证、占用新端口保留旧服务与错误版本目录拒绝。后审复现的同值目录遮罩和无效日志级别已修正，独立两版本复验确认索引、原文配置与在线 PID 保持。软件源、外部目录、完整常用配置及跨平台另验。[窗口与后端](evidence/macos/meilisearch-service.md) |
 | Typesense | 两个正常窗口及两次独立后端回放通过 29.1、30.2 的 API 与 peering、认证索引、日志、端口抢占和启动失败恢复。新目录首次失败遗留的版本标记已修正并独立复验。已存在的发行记录与已写入数据继续保留。软件源、外部集群与跨平台继续。[实际窗口](evidence/macos/typesense-service.md) · [独立后审](reviews/typesense-service-post.md) |
+| Elasticsearch | 真实 8.19.19、9.4.4 和附带 JDK 在普通窗口验证索引持久、安装切换、文档和回收。独立正式后端复跑同时验证候选失败恢复和两个真实 JVM 监听。固定原版同数据截图已入库，版本库、认证与 TLS、外部集群及跨平台继续。[实测与对照](evidence/macos/elasticsearch-service.md) |
+| MinIO | 两个真实发行的正常窗口已验证私有目录、S3 签名对象、分版本日志、可选 Console 和重开。独立后端复跑验证失败恢复及当前代次凭据。原生复制按钮已接入，实际剪贴板、浏览器、软件源和跨平台继续。[运行证据](evidence/macos/minio-service.md) |
+| Tomcat | 固定原版 5 项历史断言及一个历史 Linux 启动夹具已通过。两套校验过的 Apache 发行配合 Java 21 和 25 实际前台运行、重开并执行 JSP，监听和日志随私有 CATALINA_BASE。生产服务与站点迁移继续。[源码与复现](reviews/tomcat-service-pre.md) |
 | Memcached | 1.6.42 的正常窗口、配置检查、真实 TCP SET/GET、诊断日志与退出重开通过。外部占用候选端口时原缓存还可读取。已完成固定原版服务表的同状态对照，软件源和跨平台实机继续迁移。[实测](evidence/macos/memcached-service.md) |
 | Cron | 正常窗口创建、执行、重开及删除私有任务。真实退出码 7 的输出和错误均可查回，实际工作目录有回执。原版日历规则和表达式兼容已复验。Unix 调度从正常页面确认启用、停用和恢复刷新，使用私有 crontab 进程验证旧包装脚本、工作目录、失败回滚及回执丢失。真实系统 crontab、定时触发及 Windows 待验。[实测](evidence/macos/cron.md) · [调度夹具](evidence/macos/cron-unix-scheduler.md) |
 | 现有插件目录 | 本地只读路由已按固定原版 13 个清单核对安装资格、重复记录、已知模块和 API/平台约束。正式设置页已通过本地列表、损坏存储时保留上次结果和修复后重试。市场、签名安装和第三方运行待实现。[夹具](evidence/macos/plugin-catalog.md) · [正常窗口](evidence/macos/setup-local.md) |
