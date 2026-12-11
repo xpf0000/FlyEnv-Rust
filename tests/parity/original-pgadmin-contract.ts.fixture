@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict'
+import { win32 } from 'node:path'
+import * as pg from './pgAdmin'
+import { resolvePgAdminPython, selectPgAdminPython } from './PgAdminPython'
+
+async function main() {
+  const rows = ['3.14.0', '3.11.9', '3.13.3', '3.13.12'].map((version) => ({ version }))
+  let refresh = false
+  let pathLoaded = false
+  const preferred = await resolvePgAdminPython({
+    installed: rows,
+    fetchInstalled: async (force) => { refresh = force === true; return true }
+  }, row => row.version === '3.11.9', async () => { pathLoaded = true })
+  assert(refresh && pathLoaded)
+  assert.equal(preferred?.version, '3.11.9')
+  assert.equal(selectPgAdminPython(rows, () => false)?.version, '3.13.12')
+  assert.equal(selectPgAdminPython([rows[0]], () => true), undefined)
+  assert(pg.validPgAdminPythonVersion('3.9.0'))
+  assert(!pg.validPgAdminPythonVersion('3.14.0'))
+  assert.equal(pg.postgresqlPortFromConfig("# port=1888\nport='25555' # active\nport=26666"), 25555)
+  assert(!pg.validPgAdminRegistrationPort(65535))
+  assert(pg.validPgAdminRegistrationPort(65534))
+  const base = 'C:\\Fly Env\\pgadmin4\\venv\\Scripts'
+  const python = win32.join(base, 'python.exe')
+  assert.equal(pg.pgAdminRuntimePythonPath(python, true, () => true), win32.join(base, 'pythonw.exe'))
+  assert.equal(pg.pgAdminRuntimePythonPath(python, true, () => false), python)
+  assert.equal(pg.pgAdminWindowsKillCommand(['42', '42', '0', '13']), 'taskkill /f /pid 42 /pid 13')
+  assert(pg.pgAdminPortOwnedByProcessTree(['26'], '20', [{ PID:'26', PPID:'20' }]))
+  assert(!pg.pgAdminPortOwnedByProcessTree(['42'], '20', [{ PID:'26', PPID:'20' }]))
+  const stopped: string[] = []
+  let cleared = false
+  await assert.rejects(pg.verifyPgAdminPidPersistence({
+    spawnedPid: '20', readPersistedPid: async () => '42',
+    stopPid: async (pid) => { stopped.push(pid) }, clearPid: async () => { cleared = true }
+  }), /not persisted/)
+  assert.deepEqual(stopped, ['20'])
+  assert(cleared)
+  const [data, log, port, dbport] = process.argv.slice(2)
+  console.log(JSON.stringify({
+    config: pg.pgAdminConfigContent(data, log, Number(port)),
+    servers: pg.pgAdminServersContent(Number(dbport)),
+    bootstrap: pg.pgAdminDesktopBootstrapContent(),
+    verify: pg.pgAdminDesktopInitializationVerificationContent(),
+    identity: pg.pgAdminDesktopServerIdentityContent(),
+    reconcile: pg.pgAdminDesktopServerReconciliationContent()
+  }))
+}
+
+main().catch((err) => { console.error(err); process.exitCode = 1 })
