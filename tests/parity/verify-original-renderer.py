@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 RESOURCES = Path(__file__).with_name("original-renderer")
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "mysql-family", "apache", "apache-hosts"), default="nginx")
+parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "mysql-family", "apache", "apache-hosts", "frankenphp"), default="nginx")
 parser.add_argument("--redis-fixtures", type=Path, help="Fixture output of verify-redis-major.py --original-fixtures")
 parser.add_argument("--startup-fixture", type=Path, help="Saved native group snapshot to open in the original editor")
 parser.add_argument("--node-fixtures", type=Path, help="Directory with wide.json and narrow.json project rows")
@@ -19,6 +19,7 @@ parser.add_argument("--mysql-family-fixtures", type=Path, help="Actual MySQL/Mar
 parser.add_argument("--postgresql-fixtures", type=Path, help="profiles.json and private config/default/log files for 17 and 18")
 parser.add_argument("--memcached-fixture",type=Path,help="Actual selected/running Memcached installation row from its AppKit workflow")
 parser.add_argument("--apache-host-fixture", type=Path, help="Two site registrations exported by verify-host-sites.py")
+parser.add_argument("--frankenphp-fixtures", type=Path, help="Two live profiles, Caddyfiles and startup logs from verify-original-frankenphp.py")
 parser.add_argument("--apache-fixtures", type=Path, help="Private Apache window snapshot from verify-apache.py")
 parser.add_argument("--app-log-fixtures", type=Path, help="Actual wide and narrow journal snapshots from verify-app-log.py")
 parser.add_argument("--original-checkout", type=Path, default=ROOT.parent / "FlyEnv")
@@ -52,7 +53,7 @@ def install_rows(tmp):
 
 
 def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=None,
-        app_log_fixtures=None, postgresql_fixtures=None, memcached_fixture=None, mysql_family_fixtures=None, apache_fixtures=None, apache_host_fixture=None):
+        app_log_fixtures=None, postgresql_fixtures=None, memcached_fixture=None, mysql_family_fixtures=None, apache_fixtures=None, apache_host_fixture=None, frankenphp_fixtures=None):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-original-renderer-") as workspace:
         tmp = Path(workspace)
@@ -111,6 +112,15 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
             (tmp / "mysql-family-profiles.json").write_text(json.dumps(profiles))
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", "/mysql-family-renderer.mjs"))
+        elif views == "frankenphp":
+            if frankenphp_fixtures is None:
+                parser.error("--views frankenphp requires --frankenphp-fixtures")
+            shutil.copyfile(frankenphp_fixtures / "profiles.json", tmp / "frankenphp-profiles.json")
+            for version in ("1.10.1", "1.12.2"):
+                for name in (version + ".Caddyfile", *(f"frankenphp-{version}-start-{stream}.log" for stream in ("out", "error"))):
+                    shutil.copyfile(frankenphp_fixtures / name, tmp / name)
+            index = tmp / "index.html"
+            index.write_text(index.read_text().replace("/renderer.mjs", "/service-renderer.mjs"))
         elif views == "apache":
             if apache_fixtures is None:
                 parser.error("--views apache requires --apache-fixtures")
@@ -118,7 +128,7 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
             for name in ("apache-0.conf", "apache-1.conf", "apache-error.log", "apache-access.log"):
                 shutil.copyfile(apache_fixtures / name, tmp / name)
             index = tmp / "index.html"
-            index.write_text(index.read_text().replace("/renderer.mjs", "/apache-renderer.mjs"))
+            index.write_text(index.read_text().replace("/renderer.mjs", "/service-renderer.mjs"))
         elif views == "postgresql":
             if postgresql_fixtures is None:
                 parser.error("--views postgresql requires --postgresql-fixtures")
@@ -175,4 +185,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     run(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.views,
         args.redis_fixtures, args.node_fixtures, args.startup_fixture, args.app_log_fixtures,
-        args.postgresql_fixtures, args.memcached_fixture, args.mysql_family_fixtures, args.apache_fixtures, args.apache_host_fixture)
+        args.postgresql_fixtures, args.memcached_fixture, args.mysql_family_fixtures, args.apache_fixtures, args.apache_host_fixture, args.frankenphp_fixtures)

@@ -5,7 +5,9 @@ import { resolve } from "node:path"
 const memcached = process.env.FLYENV_CAPTURE_VIEWS === "memcached"
 const mysqlFamily = process.env.FLYENV_CAPTURE_VIEWS === "mysql-family"
 const apacheHosts = process.env.FLYENV_CAPTURE_VIEWS === "apache-hosts"
+const franken = process.env.FLYENV_CAPTURE_VIEWS === "frankenphp"
 const apache = process.env.FLYENV_CAPTURE_VIEWS === "apache"
+const serviceFixture = franken || apache
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
 const settings = process.env.FLYENV_CAPTURE_VIEWS === "settings"
@@ -71,17 +73,17 @@ await build({
     },
     load(id) { if (id === "\0closed-host-site-component") return "export default {}" },
   },
-  apache && {
+  serviceFixture && {
     name: "apache-installed-fixture", enforce: "pre",
     resolveId(id, from = "") {
       if ((from.includes("/ServiceManager/index.vue") && id === "./setup") ||
           (from.includes("/ServiceManager/EXT/index.vue") && id === "./store"))
-        return resolve("apache-adapters.mjs")
-      if (from.includes("/Apache/Index.vue") && id === "../VersionManager/index.vue")
-        return "\0apache-closed-versions"
+        return resolve("service-adapters.mjs")
+      if ((from.includes("/Apache/Index.vue") || from.includes("/FrankenPHP/Index.vue")) && id === "../VersionManager/index.vue")
+        return "\0service-closed-versions"
     },
     load(id) {
-      if (id === "\0apache-closed-versions") return "export default {}"
+      if (id === "\0service-closed-versions") return "export default {}"
     },
   }, postgresql && {
     name: "postgresql-fixture-boundaries", enforce: "pre",
@@ -122,9 +124,14 @@ await build({
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Base|DataDirectoryStartup|VueExtend)|util\/(?:Host|Index|Element)|router(?:\/index)?|components\/(?:Setup|Host)\/store))$/,
         replacement: resolve("apache-hosts-adapters.mjs"),
       }] : []),
-      ...(apache ? [{
+      ...(franken ? [{
+        find: /^(?:@\/util\/AsyncComponent|@\/components\/PHP\/Config\.vue)$/,
+        replacement: resolve("service-adapters.mjs"),
+      }] : []),
+      ...(serviceFixture ? [{find: "@proof/service-page", replacement: resolve("src/render/components/" + (franken ? "FrankenPHP" : "Apache") + "/Index.vue")},
+      {find: "@proof/service-profiles", replacement: resolve((franken ? "frankenphp" : "apache") + "-profiles.json")}, {
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/ServiceManager\/(?:EXT\/store|Pgsql\/extension.vue)))$/,
-        replacement: resolve("apache-adapters.mjs"),
+        replacement: resolve("service-adapters.mjs"),
       }] : []),
       ...(postgresql ? [{
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|util\/File|components\/(?:ServiceManager\/EXT\/store|PostgreSql\/setup)))$/,

@@ -14,7 +14,7 @@ import time
 REV = 'c39c72dfa6bbfcd61c65fae29231b99460e8bc7c'
 
 
-def verify(binary, original):
+def verify(binary, original, snapshots):
     binary = binary.resolve(strict=True)
     template = subprocess.check_output([
         'git', '-C', original, 'show', f'{REV}:static/tmpl/frankenphp.Caddyfile'
@@ -71,6 +71,20 @@ def verify(binary, original):
                 else:
                     raise AssertionError('HTTP never became ready')
                 assert int(pidfile.read_text()) == proc.pid
+                if snapshots:
+                    # Match the native window's PHP stdout/stderr markers and capture before stop.
+                    (root/'www/streams.php').write_text("<?php file_put_contents('php://stdout', 'native-out-'.PHP_VERSION.PHP_EOL); file_put_contents('php://stderr', 'native-error-'.PHP_VERSION.PHP_EOL); echo PHP_SAPI;")
+                    connection = http.client.HTTPConnection('127.0.0.1', port, timeout=3)
+                    try:
+                        connection.request('GET', '/streams.php')
+                        assert connection.getresponse().read() == b'frankenphp'
+                    finally:
+                        connection.close()
+                    for stream in ('out', 'error'):
+                        data = (root/f'start-{stream}.log').read_bytes()
+                        assert f'native-{stream}-{match[2]}'.encode() in data
+                        (snapshots/f'frankenphp-{match[1]}-start-{stream}.log').write_bytes(data)
+                    (snapshots/f'{match[1]}.Caddyfile').write_bytes((root/'Caddyfile').read_bytes())
             finally:
                 proc.terminate()
                 try:
@@ -87,10 +101,17 @@ def verify(binary, original):
                               startup_bytes=[(root/f'start-{name}.log').stat().st_size for name in ('out','error')])))
 
 
+        return dict(version=match[1], php=match[2], caddy=match[3], path=str(binary.parent), bin=str(binary))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--original', type=Path, required=True)
     parser.add_argument('binaries', type=Path, nargs='+')
+    parser.add_argument('--renderer-fixtures', type=Path)
     args = parser.parse_args()
-    for exe in args.binaries:
-        verify(exe, args.original)
+    if args.renderer_fixtures:
+        args.renderer_fixtures.mkdir(parents=True, exist_ok=True)
+    rows = [verify(exe, args.original, args.renderer_fixtures) for exe in args.binaries]
+    if args.renderer_fixtures:
+        (args.renderer_fixtures/'profiles.json').write_text(json.dumps(dict(rows=list(reversed(rows)), path=[str(v.parent) for v in args.binaries], module='frankenphp')))

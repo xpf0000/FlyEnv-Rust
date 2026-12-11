@@ -1,5 +1,5 @@
 import { computed, ref } from "vue"
-import profiles from "./apache-profiles.json"
+import profiles from "@proof/service-profiles"
 import { AppStore as baseStore, I18nT as commonTranslation } from "./fixture-adapters.mjs"
 
 const query = new URLSearchParams(location.search)
@@ -24,7 +24,7 @@ const tab = ref(0)
 export const AppModuleSetup = () => ({ tab, checkVersion() {} })
 export const AppStore = () => {
   const store = baseStore()
-  return { ...store, config: { ...store.config, server: { apache: { current } } } }
+  return { ...store, config: { ...store.config, server: { [profiles.module ?? "apache"]: { current } } } }
 }
 export const BrewStore = () => ({
   module: () => ({ installed: rows, isService: false }),
@@ -44,4 +44,5 @@ export const Setup = () => ({
   isInAppEnv: () => false,
   currentVersion: ref(current),
 })
+export function AsyncComponentShow() { throw Error("Windows-only editor is outside this Unix capture") }
 export default {}

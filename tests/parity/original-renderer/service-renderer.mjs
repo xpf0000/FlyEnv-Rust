@@ -7,13 +7,13 @@ import "./src/render/style/index.scss"
 import "./src/render/style/dark.scss"
 import "./src/render/style/light.scss"
 import { editor } from "monaco-editor/esm/vs/editor/editor.api.js"
-import Apache from "./src/render/components/Apache/Index.vue"
+import ServicePage from "@proof/service-page"
 import Icon from "./src/render/components/VueSvgIcon/use.vue"
 import Symbols from "./src/render/components/VueSvgIcon/svg.vue"
 
 document.documentElement.className = "light"
 document.documentElement.lang = "en"
-window.Server = { isWindows: false, isMacOS: true, ApacheDir: "/apache-proof" }
+window.Server = { isWindows: false, isMacOS: true, ApacheDir: "/apache-proof", BaseDir: "/service-proof" }
 window.readModel = () => editor.getModels().map((model) => model.getValue())
 const compact = innerWidth < 960
 const inset = compact ? 45 : 280
@@ -33,7 +33,7 @@ const app = createApp({
             flexDirection: "column",
           },
         },
-        [h(Apache)],
+        [h(ServicePage)],
       ),
     ]),
 })

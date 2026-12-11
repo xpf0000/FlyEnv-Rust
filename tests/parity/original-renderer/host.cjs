@@ -30,6 +30,14 @@ app
       "/visual-fixture/common/logs/error.log": "error.log",
       "/visual-fixture/common/logs/access.log": "absent.log",
     }
+    if (process.env.FLYENV_CAPTURE_VIEWS === "frankenphp") {
+      for (const version of ["1.10.1", "1.12.2"]) {
+        for (const stream of ["out", "error"]) {
+          const file = `frankenphp-${version}-start-${stream}.log`
+          names["/service-proof/frankenphp/" + file] = file
+        }
+      }
+    }
     let sqlProfiles
     if (process.env.FLYENV_CAPTURE_VIEWS === "mysql-family") {
       sqlProfiles = JSON.parse(fs.readFileSync(path.join(root, "mysql-family-profiles.json"), "utf8"))
@@ -54,6 +62,15 @@ app
     }
     ipcMain.handle("proof-file", (evt, method, name, value) => {
       let target = Object.hasOwn(names, name) ? names[name] : undefined
+      if (process.env.FLYENV_CAPTURE_VIEWS === "frankenphp" &&
+          ["/service-proof/frankenphp/Caddyfile", "/service-proof/frankenphp/Caddyfile.default"].includes(name)) {
+        const selected = new URL(evt.senderFrame.url).searchParams.get("selected")
+        if (selected === "0" || selected === "1") {
+          const profiles = JSON.parse(fs.readFileSync(path.join(root, "frankenphp-profiles.json"), "utf8"))
+          const version = profiles.rows[Number(selected)].version
+          if (["1.10.1", "1.12.2"].includes(version)) target = version + ".Caddyfile"
+        }
+      }
       if (sqlProfiles) {
         const query = new URL(evt.senderFrame.url).searchParams
         const family = query.get("family")
@@ -109,7 +126,7 @@ app
       throw Error("UI timed out " + test + " " + (await js("document.body.innerText.slice(0,200)")))
     }
     const view = process.env.FLYENV_CAPTURE_VIEWS
-    if (["settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "mysql-family", "apache", "apache-hosts"].includes(view)) {
+    if (["settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "mysql-family", "apache", "apache-hosts", "frankenphp"].includes(view)) {
       const capture = require("./" + view + "-captures.cjs")
       await capture({ root, w, until, js, wait })
       watcher.close()

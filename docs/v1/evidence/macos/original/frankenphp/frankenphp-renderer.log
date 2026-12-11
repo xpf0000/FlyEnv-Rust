@@ -1,0 +1,8 @@
+1.12.2 {"headers":[["Version",140],["Path",80],["Remark",140],["",180],["Env",100],["Alias",120],["Service",110],["Action",100],["PHP",90],["Caddy",90]],"tabs":["Service","Version","Configuration","Log"]}
+Caddyfile 1.12.2 1590 34d028e258dbc038fcbb22e53ff97ad89df74bb1b3d5b3764f674aa812abddca
+frankenphp-1.12.2-start-out.log 17 16a4560a0e6b20a564d070321c46830ef676b9346a141cb1b84bef4511e36e31
+frankenphp-1.12.2-start-error.log 19 b0e78efa9236f7713e5a6a04c9f174af3feb87b0953d4e8ab54efd648e7d1a89
+1.10.1 {"headers":[["Version",140],["Path",80],["Remark",140],["",180],["Env",100],["Alias",120],["Service",110],["Action",100],["PHP",90],["Caddy",90]],"tabs":["Service","Version","Configuration","Log"]}
+Caddyfile 1.10.1 1590 b54aff2daa88a26ef47696cdd2dfcc2b987d5f0e1de238ad544fa5404346b504
+frankenphp-1.10.1-start-out.log 18 067ac1ef60048ba8c6960e79540b55ec801e2a68e0fba921427f4c5fa6ef80c6
+frankenphp-1.10.1-start-error.log 949 3ed76a4653492049011ed72bc6180288b7144b1b2ca27611655380d5a53a107b
