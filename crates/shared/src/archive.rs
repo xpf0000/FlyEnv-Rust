@@ -11,6 +11,7 @@ const ENTRY_LIMIT: usize = 10_000;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Format {
     TarXz,
+    TarGz,
     Zip,
 }
 
@@ -32,6 +33,7 @@ struct Extraction<'a> {
     dest: &'a Path,
     seen: BTreeSet<PathBuf>,
     remaining: u64,
+    entry_limit: usize,
 }
 impl Extraction<'_> {
     fn entry(
@@ -40,9 +42,10 @@ impl Extraction<'_> {
         kind: tar::EntryType,
         size: u64,
         reader: impl Read,
+        executable: bool,
     ) -> Result<()> {
         let name = relative(path)?;
-        if self.seen.len() >= ENTRY_LIMIT
+        if self.seen.len() >= self.entry_limit
             || !self.seen.insert(name.clone())
             || size > self.remaining
         {
@@ -60,7 +63,16 @@ impl Extraction<'_> {
             .parent()
             .ok_or_else(|| Error::new("archivePath", path.display()))?;
         fs::create_dir_all(parent)?;
-        let mut out = File::create_new(&path)?;
+        let mut options = File::options();
+        options.create_new(true).write(true);
+        #[cfg(unix)]
+        if executable {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o755);
+        }
+        #[cfg(not(unix))]
+        let _ = executable;
+        let mut out = options.open(&path)?;
         let actual = io::copy(&mut reader.take(size.saturating_add(1)), &mut out)?;
         if actual != size {
             return Err(Error::new("archive", "Unexpected uncompressed file length"));
@@ -86,51 +98,70 @@ fn decode(input: &Path, dest: &Path, format: Format) -> Result<()> {
         dest,
         seen: BTreeSet::new(),
         remaining: UNPACK_LIMIT,
+        entry_limit: if format == Format::TarGz {
+            32_768
+        } else {
+            ENTRY_LIMIT
+        },
     };
     let file = File::open(input)?;
-    if format == Format::Zip {
-        let mut archive = zip::ZipArchive::new(file).map_err(|e| Error::new("archive", e))?;
-        for i in 0..archive.len() {
-            let e = archive.by_index(i).map_err(|e| Error::new("archive", e))?;
-            let path = PathBuf::from(
-                e.name()
-                    .map_err(|err| Error::new("archivePath", err))?
-                    .as_ref(),
-            );
-            if e.is_symlink() || (!e.is_dir() && !e.is_file()) {
-                return Err(Error::new("archive", "Unsupported zip entry"));
+    match format {
+        Format::Zip => {
+            let mut archive = zip::ZipArchive::new(file).map_err(|e| Error::new("archive", e))?;
+            for i in 0..archive.len() {
+                let e = archive.by_index(i).map_err(|e| Error::new("archive", e))?;
+                let path = PathBuf::from(
+                    e.name()
+                        .map_err(|err| Error::new("archivePath", err))?
+                        .as_ref(),
+                );
+                if e.is_symlink() || (!e.is_dir() && !e.is_file()) {
+                    return Err(Error::new("archive", "Unsupported zip entry"));
+                }
+                let kind = if e.is_dir() {
+                    tar::EntryType::Directory
+                } else {
+                    tar::EntryType::Regular
+                };
+                extract.entry(&path, kind, e.size(), e, false)?;
             }
-            let kind = if e.is_dir() {
-                tar::EntryType::Directory
-            } else {
-                tar::EntryType::Regular
-            };
-            extract.entry(&path, kind, e.size(), e)?;
+            Ok(())
         }
-    } else {
-        let decoder = xz2::stream::Stream::new_stream_decoder(128 * 1024 * 1024, 0)
-            .map_err(|e| Error::new("archive", e))?;
-        let decoded = xz2::read::XzDecoder::new_stream(BufReader::new(file), decoder);
-        // Cap metadata and padding as well as regular-file payloads.
-        let mut archive = tar::Archive::new(decoded.take(UNPACK_LIMIT + 32 * 1024 * 1024));
-        for entry in archive.entries()? {
-            let entry = entry?;
-            let ty = entry.header().entry_type();
-            if !ty.is_dir() && !ty.is_file() {
-                return Err(Error::new(
-                    "archive",
-                    "Only regular files and directories are supported",
-                ));
-            }
-            let path = entry.path()?.into_owned();
-            extract.entry(&path, ty, entry.size(), entry)?;
+        Format::TarXz => {
+            let decoder = xz2::stream::Stream::new_stream_decoder(128 * 1024 * 1024, 0)
+                .map_err(|e| Error::new("archive", e))?;
+            let decoded = xz2::read::XzDecoder::new_stream(BufReader::new(file), decoder);
+            decode_tar(&mut extract, decoded, false)
         }
-        // Consume the xz trailer so decompressor integrity failures are observed.
-        let mut reader = archive.into_inner();
-        io::copy(&mut reader, &mut io::sink())?;
-        if reader.limit() == 0 {
-            return Err(Error::new("archive", "Uncompressed stream exceeds limit"));
+        Format::TarGz => decode_tar(&mut extract, flate2::read::GzDecoder::new(file), true),
+    }
+}
+
+fn decode_tar(
+    extract: &mut Extraction<'_>,
+    decoded: impl Read,
+    executable_bits: bool,
+) -> Result<()> {
+    // Cap metadata and padding as well as regular-file payloads.
+    let mut archive = tar::Archive::new(decoded.take(UNPACK_LIMIT + 32 * 1024 * 1024));
+    for entry in archive.entries()? {
+        let entry = entry?;
+        let ty = entry.header().entry_type();
+        if !ty.is_dir() && !ty.is_file() {
+            return Err(Error::new(
+                "archive",
+                "Only regular files and directories are supported",
+            ));
         }
+        let path = entry.path()?.into_owned();
+        let executable = executable_bits && ty.is_file() && entry.header().mode()? & 0o111 != 0;
+        extract.entry(&path, ty, entry.size(), entry, executable)?;
+    }
+    // Consume the trailer so decompressor integrity failures are observed.
+    let mut reader = archive.into_inner();
+    io::copy(&mut reader, &mut io::sink())?;
+    if reader.limit() == 0 {
+        return Err(Error::new("archive", "Uncompressed stream exceeds limit"));
     }
     Ok(())
 }
@@ -187,6 +218,7 @@ mod tests {
             dest: temp.path(),
             seen: BTreeSet::new(),
             remaining: 100,
+            entry_limit: ENTRY_LIMIT,
         };
         extraction
             .entry(
@@ -194,6 +226,7 @@ mod tests {
                 tar::EntryType::Regular,
                 5,
                 &b"hello"[..],
+                false,
             )
             .unwrap();
         assert!(
@@ -202,10 +235,50 @@ mod tests {
                     Path::new("duplicate"),
                     tar::EntryType::Regular,
                     5,
-                    &b"again"[..]
+                    &b"again"[..],
+                    false,
                 )
                 .is_err()
         );
         assert_eq!(fs::read(temp.path().join("duplicate")).unwrap(), b"hello");
+    }
+}
+
+#[cfg(all(test, unix))]
+mod real_go {
+    use super::*;
+    use std::process::Command;
+
+    #[test]
+    #[ignore = "requires an authenticated official platform Go archive"]
+    fn extracts_go_and_preserves_compiler_tools() {
+        let input = std::env::var_os("FLYENV_TEST_GO_ARCHIVE").unwrap();
+        let stage = tempfile::tempdir().unwrap();
+        let tree = unpack(Path::new(&input), &stage, Format::TarGz).unwrap();
+        let root = tree.path().join("go");
+        let output = Command::new(root.join("bin/go"))
+            .arg("version")
+            .env("GOROOT", &root)
+            .env("GOTOOLCHAIN", "local")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(String::from_utf8_lossy(&output.stdout).starts_with("go version go1.26.5 "));
+        let output = Command::new(root.join("bin/go"))
+            .args(["tool", "compile", "-V"])
+            .env("GOROOT", root)
+            .env("GOTOOLCHAIN", "local")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(String::from_utf8_lossy(&output.stdout).contains("compile version go1.26.5"));
     }
 }

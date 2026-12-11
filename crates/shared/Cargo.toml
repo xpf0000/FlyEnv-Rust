@@ -8,6 +8,7 @@ publish = false
 serde = { version = "1", features = ["derive"] }
 tar = "0.4"
 xz2 = "0.1"
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 tempfile = "3"
 fs2 = "0.4"
