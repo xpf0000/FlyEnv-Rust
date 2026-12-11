@@ -1078,12 +1078,10 @@
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
-      "reviews": {
-        "pre": "docs/v1/reviews/tools-converters-pre.md",
-        "post": "docs/v1/reviews/tools-converters-post.md"
-      },
+      "reviews": {"pre": "docs/v1/reviews/tools-converters-pre.md", "post": "docs/v1/reviews/tools-converters-post.md"},
       "evidence": [
-        "docs/v1/evidence/macos/tools.md"
+        "docs/v1/evidence/macos/tools.md",
+        "docs/v1/evidence/macos/original/tools/tools-renderer.log"
       ],
       "platformRuns": {
         "macos": {
@@ -1151,6 +1149,47 @@
           "command": "cargo test --locked -p flyenv-cron --lib",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/cron-unix-scheduler.md"
+        }
+      }
+    },
+    {
+      "id": "plugins.local-catalog",
+      "owner": "Application / locally discovered manifests and installation identities",
+      "source": [
+        "src/main/plugins/PluginManager.ts",
+        "src/fork/PluginLoader.ts",
+        "src/main/core/PluginWorkerRegistry.ts",
+        "src/shared/plugin/PluginManifest.ts"
+      ],
+      "implementation": [
+        "crates/application/src/plugins/disk.rs",
+        "crates/application/src/plugins/inspect.rs",
+        "crates/application/src/plugins/manifest.rs"
+      ],
+      "acceptance": "docs/v1/modules/plugin-catalog.md",
+      "depends": [
+        "private application root",
+        "runtime/API platform and architecture eligibility",
+        "verified installation record"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/plugin-metadata-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/plugin-catalog.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/parity/verify-original-plugin-catalog.py ORIGINAL",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/plugin-catalog.md"
         }
       }
     },
@@ -1711,9 +1750,7 @@
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
-      "reviews": {
-        "pre": "docs/v1/reviews/frankenphp-service-pre.md"
-      },
+      "reviews": {"pre": "docs/v1/reviews/frankenphp-service-pre.md", "post": "docs/v1/reviews/frankenphp-service-post.md"},
       "evidence": [
         "docs/v1/evidence/macos/frankenphp-service.md"
       ],
@@ -1722,6 +1759,46 @@
           "command": "python3 tests/ui/verify-frankenphp.py --frankenphp FRANKENPHP_1101 FRANKENPHP_1122 --screenshots-dir OUTPUT",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/frankenphp-service.md"
+        }
+      }
+    },
+    {
+      "id": "mailpit.dual-listener-inbox",
+      "owner": "Mailpit owner / selected engine, Web and SMTP endpoints",
+      "source": [
+        "src/fork/module/MailPit/index.ts",
+        "src/render/components/MailPit/Index.vue",
+        "src/render/components/MailPit/Config.vue"
+      ],
+      "implementation": [
+        "crates/modules/mailpit/src/service.rs",
+        "crates/modules/mailpit/src/settings.rs",
+        "src/modules/Mailpit/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/mailpit-service.md",
+      "depends": [
+        "private SMTP and Web endpoints",
+        "exact PID and capabilities",
+        "temporary or explicit SQLite"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/mailpit-service-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/mailpit-service.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-mailpit.py --mailpit MAILPIT_1301 MAILPIT_1312 --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/mailpit-service.md"
         }
       }
     },
