@@ -16,6 +16,7 @@ pub(super) struct Runtime {
     pub port: u16,
     pub listeners: std::collections::BTreeSet<u16>,
     pub site_signature: String,
+    pub site_ids: Vec<String>,
 }
 
 impl Runtime {
@@ -185,6 +186,7 @@ impl ApacheModule {
             port: settings.port,
             listeners,
             site_signature: plan.signature,
+            site_ids: sites.ids,
         })
     }
 }

@@ -78,6 +78,8 @@ pub(crate) fn register(
         let apache = apache_hosts.clone();
         #[cfg(unix)]
         let registered = sites.clone();
+        #[cfg(unix)]
+        let apache_directory = hosts_root.join("apache");
         let modules = hosts_registry.clone();
         Ok(Arc::new(flyenv_hosts::HostModule::new(
             sites,
@@ -103,16 +105,32 @@ pub(crate) fn register(
                         row.draft.apache_port.unwrap_or(0) > 0
                             || (row.draft.use_ssl && row.draft.apache_https_port.unwrap_or(0) > 0)
                     });
-                    if !needed && old_apache.is_none() {
+                    let pending = registered.pending_apache_log_removals();
+                    if !needed
+                        && old_apache.is_none()
+                        && pending.as_ref().is_ok_and(|ids| ids.is_empty())
+                    {
                         return nginx_result;
                     }
                     let apache_result = (|| {
+                        let pending = pending?;
+                        if !needed
+                            && old_apache.is_none()
+                            && !apache_directory.is_symlink()
+                            && !apache_directory.try_exists()?
+                        {
+                            registered.finish_apache_log_removals(&pending)?;
+                            return Ok((Vec::new(), false));
+                        }
                         let _owner = modules.get("apache")?;
                         let server = lock(&apache)?
                             .as_ref()
                             .and_then(Weak::upgrade)
                             .ok_or_else(|| Error::new("siteServer", "Apache is unavailable"))?;
-                        server.apply_sites()
+                        let result = server.apply_sites()?;
+                        server.remove_retired_site_logs(&pending)?;
+                        registered.finish_apache_log_removals(&pending)?;
+                        Ok(result)
                     })();
                     let mut warnings = Vec::new();
                     let mut staged = false;

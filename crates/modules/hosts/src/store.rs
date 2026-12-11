@@ -53,19 +53,23 @@ pub struct Sites {
     directory: ManagedDirectory,
     edit: Mutex<()>,
 }
+#[cfg(unix)]
+mod retired_logs;
+
+fn valid_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
 
 fn id(row: &Value) -> Option<String> {
     let key = &row["id"];
     key.as_str()
         .map(str::to_owned)
         .or_else(|| key.as_u64().map(|value| value.to_string()))
-        .filter(|value| {
-            !value.is_empty()
-                && value.len() <= 64
-                && value
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-        })
+        .filter(|value| valid_id(value))
 }
 fn is_web_site(row: &Value) -> bool {
     matches!(
@@ -308,6 +312,21 @@ impl Sites {
         Ok(doc.list())
     }
 
+    pub fn list_with_cleanup_status(&self) -> Result<SiteList> {
+        #[cfg(not(unix))]
+        return self.list();
+        #[cfg(unix)]
+        {
+            let mut list = self.list()?;
+            list.apply_error = match self.pending_apache_log_removals() {
+                Ok(ids) if ids.is_empty() => None,
+                Ok(_) => Some("Apache site log removal is pending. Apply to retry.".into()),
+                Err(error) => Some(format!("Apache site log removal: {}", error.message)),
+            };
+            Ok(list)
+        }
+    }
+
     pub fn save(
         &self,
         revision: &str,
@@ -412,6 +431,8 @@ impl Sites {
     pub fn remove(&self, revision: &str, key: &str) -> Result<SiteList> {
         self.update(revision, |doc| {
             let index = doc.position(key)?;
+            #[cfg(unix)]
+            self.mark_apache_log_removal(key)?;
             doc.rows.remove(index);
             Ok(())
         })

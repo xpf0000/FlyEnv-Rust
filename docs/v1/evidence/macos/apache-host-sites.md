@@ -25,3 +25,13 @@ python3 scripts/check-architecture.py --runtime
 ```
 
 原生首段只运行普通用户高端口和系统允许的 Apache 模块。低端口授权、系统 DNS、全局证书信任、Windows 及 Linux 各种打包布局仍单列。Nginx 沿用此前的应用策略，在有运行实例时按自己的当前代次复查并重启；Apache 的配置签名包含实际证书链，未改变时保留运行实例。Apache 的目录规则关闭 .htaccess 和站点提供的任意指令。
+
+## 移除时回收 Apache 站点日志
+
+在真实 Apache 2.4.66 和 Nginx 1.27.5 的正常窗口，删除 first.test 改名后的登记，按稳定 ID 命名的 access_log 与 error_log 均已删除，共用同一文档根的 second.test 两份日志都仍在。此轮 Apache HTTP/TLS 为 49775/49776，Nginx HTTP 为 49771/49772、TLS 为 49773。
+
+Host 在验证 revision 和 ID 后把待回收 ID 写到私有登记根，再提交站点移除。Apache 成功应用后，清理与它的实例操作共用同一把锁；如当前运行配置仍包含该 ID，保留日志供重试。文件删除相对于已打开的受管目录，仅接受该 ID 的两份普通、单链接日志。完整回收后才确认该 ID。新旧客户端继续使用同一组 sites/removeSite/applySites 路由。
+
+正式 AppContext 的双 FPM/双 TLS 回归验证旧 revision 不触及文件；在邻站密钥不匹配时移除本站，旧 Apache PID 和 TLS 继续服务，两份目标日志保留。修好凭据再 Apply，目标日志消失，邻站不受影响。删除最后一个站时将其日志位置替换为目录，登记独立成功、两份文件均未误删。重开应用的空站点列表仍有待处理提示，恢复普通文件再 Apply 会完成回收。证书、私钥、文档根和日志目录内的另一个文件内容都保留。
+
+另一个回归模拟在待办已写入、登记尚未替换时中断。重开后保留该数字 ID 的原登记并撤销无效待办。此次仅按新版登记中的稳定 ID 处理两个受管文件；原版兼容的旧域名同名文件和无登记可追溯的早期孤立日志未做批量清扫。[独立红灯与原版对照](../../reviews/apache-host-sites-post.md)

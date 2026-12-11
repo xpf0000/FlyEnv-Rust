@@ -12,4 +12,5 @@ flyenv-shared = { path = "../../shared" }
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.10"
 tempfile = "3"
+rustix = { version = "1", features = ["fs"] }
 libc = "0.2"

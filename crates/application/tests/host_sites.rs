@@ -629,7 +629,7 @@ fn apache_and_nginx_named_sites_share_roots_with_owned_tls_and_fastcgi() {
         .join("apache/common/logs")
         .join(format!("{alpha_id}-access_log"));
     assert!(
-        fs::read_to_string(per_site_log)
+        fs::read_to_string(&per_site_log)
             .unwrap()
             .contains("version.php?site=a")
     );
@@ -659,11 +659,43 @@ fn apache_and_nginx_named_sites_share_roots_with_owned_tls_and_fastcgi() {
         request("renamed.test", ports[5], true, "/"),
         "two web owners"
     );
-    let removed = call(
+    let owner = call(&app, "apache.status", json!({}))["pid"].clone();
+    let rejected = app.request(
+        "hosts.ext.removeSite",
+        &json!({"revision":"stale","id":alpha_id}).to_string(),
+    );
+    assert!(rejected.is_err() && per_site_log.is_file());
+    let originals = fs::read(&beta_key).unwrap();
+    fs::copy(&key, &beta_key).unwrap();
+    let removed_with_error = call(
         &app,
         "hosts.ext.removeSite",
         json!({"revision":restored["revision"],"id":alpha_id}),
     );
+    assert!(
+        removed_with_error["applyError"]
+            .as_str()
+            .unwrap()
+            .contains("Apache:")
+    );
+    assert_eq!(removed_with_error["items"].as_array().unwrap().len(), 1);
+    assert_eq!(call(&app, "apache.status", json!({}))["pid"], owner);
+    assert_eq!(
+        request("renamed.test", ports[5], true, "/"),
+        "two web owners"
+    );
+    let log_dir = data.join("apache/common/logs");
+    for suffix in ["access_log", "error_log"] {
+        assert!(log_dir.join(format!("{alpha_id}-{suffix}")).is_file());
+    }
+    assert!(
+        call(&app, "hosts.ext.sites", json!({}))["applyError"]
+            .as_str()
+            .unwrap()
+            .contains("pending")
+    );
+    fs::write(&beta_key, originals).unwrap();
+    let removed = call(&app, "hosts.ext.applySites", json!({}));
     assert!(removed["applyError"].is_null(), "{}", removed["applyError"]);
     assert_eq!(removed["items"].as_array().unwrap().len(), 1);
     for tls in [ports[3], ports[5]] {
@@ -672,7 +704,6 @@ fn apache_and_nginx_named_sites_share_roots_with_owned_tls_and_fastcgi() {
         );
     }
     let beta_id = removed["items"][0]["id"].as_str().unwrap();
-    let log_dir = data.join("apache/common/logs");
     let removed_logs = ["access_log", "error_log"]
         .map(|suffix| log_dir.join(format!("{alpha_id}-{suffix}")).exists());
     assert_eq!(
@@ -714,4 +745,38 @@ fn apache_and_nginx_named_sites_share_roots_with_owned_tls_and_fastcgi() {
             .iter()
             .all(|p| std::net::TcpStream::connect(("127.0.0.1", *p)).is_err())
     );
+    drop(app);
+    let access = log_dir.join(format!("{beta_id}-access_log"));
+    let errors = log_dir.join(format!("{beta_id}-error_log"));
+    let backup = log_dir.join("saved-error-log");
+    let note = log_dir.join("unrelated.txt");
+    fs::write(&note, "keep").unwrap();
+    fs::rename(&errors, &backup).unwrap();
+    fs::create_dir(&errors).unwrap();
+    {
+        let reopened = AppContext::open(data.clone()).unwrap();
+        let failed = call(
+            &reopened,
+            "hosts.ext.removeSite",
+            json!({
+                "revision":static_site["revision"], "id":beta_id,
+            }),
+        );
+        assert!(failed["items"].as_array().unwrap().is_empty());
+        assert!(failed["applyError"].as_str().unwrap().contains("Apache:"));
+        assert!(access.is_file() && errors.is_dir());
+        reopened.shutdown().unwrap();
+    }
+    let reopened = AppContext::open(data).unwrap();
+    let list = call(&reopened, "hosts.ext.sites", json!({}));
+    assert!(list["items"].as_array().unwrap().is_empty());
+    assert!(list["applyError"].as_str().unwrap().contains("pending"));
+    fs::remove_dir(&errors).unwrap();
+    fs::rename(&backup, &errors).unwrap();
+    let retried = call(&reopened, "hosts.ext.applySites", json!({}));
+    assert!(retried["applyError"].is_null(), "{}", retried["applyError"]);
+    assert!(!access.exists() && !errors.exists());
+    assert_eq!(fs::read_to_string(note).unwrap(), "keep");
+    assert!(cert.is_file() && key.is_file() && web.join("version.php").is_file());
+    reopened.shutdown().unwrap();
 }

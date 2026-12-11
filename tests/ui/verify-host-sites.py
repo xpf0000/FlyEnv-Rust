@@ -153,6 +153,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         assert request("second.test", second) == "proof from private site directory"
         if httpd:
             assert request("second.test", apache_http) == "proof from private site directory"
+            logs = state / "apache/common/logs"
+            for suffix in ("access_log", "error_log"):
+                assert not (logs / f"{first_id}-{suffix}").exists()
+                assert (logs / f"{second_id}-{suffix}").is_file()
             with socket.socket() as peer:
                 assert peer.connect_ex(("127.0.0.1", apache_tls)) != 0
         steps('app.onDialog(()=>"Confirm")\n' + click("sidebar-exit"), expect_exit=True)

@@ -66,7 +66,7 @@ impl SoftwareModule for HostModule {
             ModuleOperation::new("systemHostsPreview", |_: Empty| {
                 crate::system_hosts::preview(&self.sites)
             }),
-            ModuleOperation::new("sites", |_: Empty| self.sites.list()),
+            ModuleOperation::new("sites", |_: Empty| self.sites.list_with_cleanup_status()),
             ModuleOperation::new("saveSite", |args: Save| {
                 let _edit = lock(&self.mutation)?;
                 let saved = self
