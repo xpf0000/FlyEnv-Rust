@@ -103,8 +103,9 @@ export class PackageSources {
     os: string,
     hasStatic: boolean,
     private readonly provider: Provider,
+    managers?: readonly Manager[],
   ) {
-    this.options = platformSources(os, hasStatic)
+    this.options = platformSources(os, hasStatic).filter(source => source === "static" || !managers || managers.includes(source))
     if (hasStatic || this.options.length === 1) this.selected.set(this.options[0])
     this.brew = new ManagerCatalog(() => provider.packageCatalog("brew"))
     this.port = new ManagerCatalog(() => provider.packageCatalog("port"))

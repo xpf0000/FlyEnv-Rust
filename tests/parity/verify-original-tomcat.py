@@ -19,13 +19,17 @@ SANDBOX = ('/usr/bin/sandbox-exec', '-p',
            '(version 1)(allow default)(deny network-outbound)(allow network-outbound (remote ip "localhost:*"))')
 
 
-def stage(archive, checksum, java, root):
+def extract_distribution(archive, checksum, root):
     with archive.open('rb') as file:
         assert sha512(file.read()).hexdigest() == checksum.lower(), archive.name
     expected = re.fullmatch(r'apache-tomcat-(\d+\.\d+\.\d+)\.tar\.gz', archive.name)[1]
     with tarfile.open(archive, 'r:gz') as package:
         package.extractall(root, filter='data')
-    dist = root / f'apache-tomcat-{expected}'
+    return root / f'apache-tomcat-{expected}', expected
+
+
+def stage(archive, checksum, java, root):
+    dist, expected = extract_distribution(archive, checksum, root)
     base = root / 'private catalina base'
     base.mkdir()
     shutil.copytree(dist / 'conf', base / 'conf')

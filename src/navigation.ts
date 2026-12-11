@@ -116,7 +116,6 @@ export const modules: ModuleEntry[] = [
     icon: "http",
     service: false,
   },
-  { asideIndex: 5, id: "tomcat", en: "Tomcat", zh: "Tomcat", group: "webServer", icon: "tomcat", service: true },
   { id: "bun", en: "Bun", zh: "Bun", group: "language", icon: "bun", service: true },
   { id: "deno", en: "Deno", zh: "Deno", group: "language", icon: "deno", service: true },
   { id: "dotnet", en: ".NET", zh: ".NET", group: "language", icon: "dotnet", service: true },

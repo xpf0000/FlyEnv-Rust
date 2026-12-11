@@ -1269,6 +1269,7 @@ dependencies = [
  "flyenv-shared",
  "flyenv-startup-group",
  "flyenv-terminal",
+ "flyenv-tomcat",
  "flyenv-tools",
  "flyenv-typesense",
  "getrandom 0.4.4",
@@ -1630,6 +1631,19 @@ dependencies = [
  "nix 0.28.0",
  "portable-pty",
  "serde",
+]
+
+[[package]]
+name = "flyenv-tomcat"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "roxmltree",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]

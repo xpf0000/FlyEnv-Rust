@@ -14,6 +14,7 @@ pub struct CatalogSpec {
     pub brew_versioned: bool,
     pub row_actions: bool,
     pub official_brew: Option<OfficialBrew>,
+    /// An empty description disables MacPorts for modules with a Homebrew-only catalog.
     pub port_description: &'static str,
     pub port_companions: Option<fn(&str) -> Vec<String>>,
 }
@@ -23,6 +24,12 @@ pub struct CatalogSpec {
 pub enum PackageSource {
     Brew,
     Port,
+}
+
+impl CatalogSpec {
+    pub fn supports(self, source: PackageSource) -> bool {
+        source != PackageSource::Port || !self.port_description.is_empty()
+    }
 }
 
 #[derive(Serialize)]

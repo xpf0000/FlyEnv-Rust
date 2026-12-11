@@ -49,6 +49,7 @@ tempfile = "3"
 nix = { version = "0.32", default-features = false, features = ["resource"] }
 
 [target.'cfg(unix)'.dependencies]
+flyenv-tomcat = { path = "../modules/tomcat" }
 getrandom = "0.4"
 rustix = { version = "1", features = ["fs"] }
 sha2 = "0.10"

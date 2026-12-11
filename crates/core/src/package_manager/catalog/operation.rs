@@ -29,6 +29,12 @@ fn command(target: &Target, spec: &CatalogSpec) -> Result<CommandSpec> {
 }
 
 fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<CommandSpec> {
+    if !spec.supports(target.source) {
+        return Err(Error::new(
+            "unsupported_capability",
+            "This module does not support the package source",
+        ));
+    }
     let program = program(target.source, bin)?;
     if target
         .manager_path

@@ -140,6 +140,12 @@ impl Reader<'_> {
 }
 
 pub fn query(spec: &CatalogSpec, source: PackageSource) -> Result<PackageCatalog> {
+    if !spec.supports(source) {
+        return Err(Error::new(
+            "unsupported_capability",
+            "This module does not support the package source",
+        ));
+    }
     let bin = locate(source, true)?
         .ok_or_else(|| Error::new("managerMissing", "Package manager is not installed"))?;
     let reader = Reader {

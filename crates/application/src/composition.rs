@@ -393,6 +393,19 @@ pub(crate) fn register(
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        registry.register(flyenv_tomcat::MANIFEST, move || {
+            Ok(Arc::new(flyenv_tomcat::TomcatModule::new(
+                &directory,
+                Arc::clone(&cache),
+                Arc::clone(&environment),
+            )?))
+        })?;
+    }
+    #[cfg(unix)]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
         registry.register(flyenv_elasticsearch::MANIFEST, move || {
             Ok(Arc::new(flyenv_elasticsearch::ElasticsearchModule::new(
                 &directory,

@@ -1,0 +1,8 @@
+{
+  "module": "tomcat",
+  "Selected": {"bin":"string"},
+  "Documents": {"directory":"string","server":"string","web":"string","accessLog":"string","consoleLog":"string"},
+  "operations": {
+    "documentTarget": {"args":"Selected","result":"Documents"}
+  }
+}
