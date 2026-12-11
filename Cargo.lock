@@ -990,6 +990,7 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "rustix",
  "serde_json",
  "tempfile",
 ]

@@ -263,6 +263,8 @@ exit 41
             "typesense.scan",
             json!({"dirs":[bin.parent().unwrap(),failure_dir]}),
         );
+        let fresh = cfg.replace(data.to_str().unwrap(), "uninitialized");
+        save(&app, &fresh);
         let denied = app
             .request(
                 "typesense.startVersion",
@@ -279,6 +281,13 @@ exit 41
             late.message.replace(key, "[redacted]")
         );
         assert!(!late.message.contains(key));
+        assert!(
+            fs::read_dir(root.join("typesense/uninitialized"))
+                .unwrap()
+                .next()
+                .is_none()
+        );
+        save(&app, &cfg);
         let recovered = call(&app, "typesense.status", json!({}));
         assert_eq!(recovered["state"], "running");
         assert_ne!(recovered["pid"], pid);
@@ -313,4 +322,36 @@ exit 41
         );
         reopened.shutdown().unwrap();
     }
+}
+
+#[test]
+fn failed_launch_keeps_preexisting_release_marker() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path().canonicalize().unwrap();
+    let root = base.join("app");
+    let dir = base.join("test binary");
+    fs::create_dir(&dir).unwrap();
+    let bin = dir.join("typesense-server");
+    fs::write(
+        &bin,
+        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'Typesense 29.1'; exit 1; fi\nexit 41\n",
+    )
+    .unwrap();
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o700)).unwrap();
+    let app = AppContext::open(root.clone()).unwrap();
+    select(&app, &bin);
+    let (api, peer) = ports();
+    save(
+        &app,
+        &format!(
+            "[server]\napi-key=<stored-api-key>\ndata-dir=data\napi-port={api}\npeering-port={peer}\n"
+        ),
+    );
+    let marker = root.join("typesense/data/.flyenv-release");
+    fs::write(&marker, "29.1\n").unwrap();
+    let err = app
+        .request("typesense.start", &json!({"bin":bin}).to_string())
+        .unwrap_err();
+    assert!(err.message.contains("41"));
+    assert_eq!(fs::read_to_string(marker).unwrap(), "29.1\n");
 }

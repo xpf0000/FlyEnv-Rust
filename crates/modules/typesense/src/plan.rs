@@ -28,7 +28,11 @@ impl Plan {
             .map_err(|e| e.error)?;
         Ok(plan)
     }
-    pub fn paths(&self, root: &ManagedDirectory, claim: bool) -> Result<()> {
+    pub fn paths(
+        &self,
+        root: &ManagedDirectory,
+        claim: bool,
+    ) -> Result<Option<super::claim::IndexClaim>> {
         let relative = self
             .settings
             .data
@@ -49,7 +53,11 @@ impl Plan {
             }
         }
         let directory = root.create_subdirectory(relative)?;
-        let marker = directory.join(".flyenv-release");
+        let log = root.create_subdirectory(Path::new("log"))?;
+        for entry in fs::read_dir(log)? {
+            files::checked_private_file(&entry?.path(), &root.path)?;
+        }
+        let marker = directory.join(super::claim::MARKER);
         if marker.try_exists()? {
             files::checked_private_file(&marker, &root.path)?;
             if fs::read_to_string(marker)?.trim() != self.version {
@@ -59,25 +67,18 @@ impl Plan {
                 ));
             }
             private_index_tree(&directory)?;
-        } else {
-            if fs::read_dir(&directory)?.next().is_some() {
-                return Err(Error::new(
-                    "ownership",
-                    "Existing index has no verified release ownership",
-                ));
-            }
-            if claim {
-                let mut file = tempfile::NamedTempFile::new_in(&directory)?;
-                writeln!(file, "{}", self.version)?;
-                file.persist_noclobber(marker).map_err(|e| e.error)?;
-            }
+            return Ok(None);
         }
-        let log = root.create_subdirectory(Path::new("log"))?;
-        for e in fs::read_dir(log)? {
-            let path = e?.path();
-            files::checked_private_file(&path, &root.path)?;
+        if fs::read_dir(&directory)?.next().is_some() {
+            return Err(Error::new(
+                "ownership",
+                "Existing index has no verified release ownership",
+            ));
         }
-        Ok(())
+        if claim {
+            return super::claim::IndexClaim::create(&directory, &self.version).map(Some);
+        }
+        Ok(None)
     }
     fn get(&self, pid: u32, path: &str, key: bool) -> Result<serde_json::Value> {
         let mut http = owned_connection(pid, self.settings.api)?;

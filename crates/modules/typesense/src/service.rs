@@ -47,7 +47,19 @@ impl TypesenseModule {
     }
     fn start(&self, plan: Arc<Plan>, action: &mut ServiceAction) -> Result<ServiceStatus> {
         self.verified_version(&plan.bin)?;
-        plan.paths(&self.owner, true)?;
+        let claim = plan.paths(&self.owner, true)?;
+        let result = self.launch(plan, action);
+        if result.is_err() {
+            if lock(&self.service)?.has_child() {
+                self.stop(ServiceAction::Stop)?;
+            }
+            if let Some(claim) = claim {
+                claim.relinquish()?;
+            }
+        }
+        result
+    }
+    fn launch(&self, plan: Arc<Plan>, action: &mut ServiceAction) -> Result<ServiceStatus> {
         let home = self.owner.create_subdirectory(Path::new("home"))?;
         let work = plan.work.path();
         let receipt = work.join("launched.pid");
@@ -195,9 +207,6 @@ impl ServiceProvider for TypesenseModule {
             Ok(status) => return Ok(status),
             Err(e) => e,
         };
-        if lock(&self.service)?.has_child() {
-            self.stop(ServiceAction::Stop)?;
-        }
         let _ = self.record_start(&release, failure.code);
         if matches!(failure.code, "superseded" | "closing") {
             return Err(failure);
@@ -215,9 +224,6 @@ impl ServiceProvider for TypesenseModule {
                     ));
                 }
                 Err(error) => {
-                    if lock(&self.service)?.has_child() {
-                        self.stop(ServiceAction::Stop)?;
-                    }
                     if matches!(error.code, "superseded" | "closing") {
                         return Err(error);
                     }
