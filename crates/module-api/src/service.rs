@@ -118,6 +118,7 @@ mod discovery_tests {
         let verified = Installation {
             bin: bin.clone(),
             version: "1.2".into(),
+            components: BTreeMap::new(),
             source: "Custom".into(),
             in_path: false,
             in_environment: false,
