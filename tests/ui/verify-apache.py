@@ -39,6 +39,10 @@ def wait(widget):
     return f'await app.waitFor("id:{widget}",{{timeout:25000}})\n'
 
 
+def selected(key):
+    return f'await app.waitUntil(() => app.accessibility("id:select-{key}")?.selected === true)\n'
+
+
 def port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -119,7 +123,32 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-native-") as temporary:
             pid = int(owned[0].read_text().strip())
             os.kill(pid, 0)
             if index == 0:
-                steps(button("service-stop-" + key) + wait("service-start-" + key))
+                other = quote(str(bins[1]), safe="")
+                with socket.socket() as occupied:
+                    occupied.bind(("127.0.0.1", 0))
+                    occupied.listen()
+                    candidate_port = occupied.getsockname()[1]
+                    candidate_config = json.dumps(f"Listen 127.0.0.1:{candidate_port}\nLogLevel info\n")
+                    steps(button("select-" + other) + selected(other) + button("tab-config")
+                          + wait("apache-config-editor")
+                          + 'await app.paste("id:apache-config-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
+                          + f'await app.paste("id:apache-config-editor",{{text:{candidate_config}}})\n'
+                          + 'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")))\n'
+                          + button("notice-close") + button("tab-service") + button("select-" + key) + selected(key)
+                          + f'await app.waitUntil(()=>app.enabled("id:service-start-{other}"))\n'
+                          + button("service-start-" + other)
+                          + 'await app.waitUntil(()=>app.texts().some(line=>line.includes("Cannot bind")))\n'
+                          + button("notice-close") + selected(key))
+                    assert int(owned[0].read_text().strip()) == pid
+                    assert "FlyEnv Apache" in subprocess.check_output(
+                        ["/usr/bin/curl", "--noproxy", "*", "-fsS", "--max-time", "3", f"http://127.0.0.1:{number}/"], text=True)
+                steps(button("service-start-" + other)
+                      + f'await app.waitUntil(()=>app.enabled("id:service-stop-{other}"))\n'
+                      + selected(other))
+                assert "FlyEnv Apache" in subprocess.check_output(
+                    ["/usr/bin/curl", "--noproxy", "*", "-fsS", "--max-time", "3", f"http://127.0.0.1:{candidate_port}/"], text=True)
+                steps(button("service-stop-" + other)
+                      + f'await app.waitUntil(()=>app.enabled("id:service-start-{other}"))\n')
             else:
                 steps('app.onDialog(() => "Confirm")\n' + button("sidebar-exit"), expect_exit=True)
             until = time.monotonic() + 10

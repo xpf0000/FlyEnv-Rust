@@ -150,7 +150,9 @@ impl ServiceProvider for ApacheModule {
         let _op = OwnedService::operation(&self.service, &self.operation, action, bin)?;
         let old = self.status()?;
         let active = lock(&self.service)?.has_child();
-        if active && bin.is_some_and(|b| Some(b) != old.bin.as_deref()) {
+        let different = active && bin.is_some_and(|b| Some(b) != old.bin.as_deref());
+        let switching = different && action == ServiceAction::Start;
+        if different && !switching {
             return Err(Error::new(
                 "inUse",
                 "A different Apache installation is running",
@@ -161,10 +163,13 @@ impl ServiceProvider for ApacheModule {
         }
         let bin = bin.ok_or_else(|| Error::new("selection", "Choose an installed Apache"))?;
         let _files = lock(&self.files)?;
-        if action != ServiceAction::StartVersion && self.selected()? != bin {
+        if !switching && action != ServiceAction::StartVersion && self.selected()? != bin {
             return Err(Error::new("superseded", "Apache selection changed"));
         }
-        if active && matches!(action, ServiceAction::Start | ServiceAction::StartVersion) {
+        if active
+            && !switching
+            && matches!(action, ServiceAction::Start | ServiceAction::StartVersion)
+        {
             return Ok(old);
         }
         let runtime = self.runtime_for(bin)?;
@@ -187,8 +192,16 @@ impl ServiceProvider for ApacheModule {
                 })?,
             )
         };
-        if active {
-            self.stop(action)?;
+        let previous = if switching {
+            lock(&self.runtime)?.take()
+        } else {
+            None
+        };
+        if active && let Err(error) = self.stop(action) {
+            if previous.is_some() && lock(&self.service)?.has_child() {
+                *lock(&self.runtime)? = previous;
+            }
+            return Err(error);
         }
         drop(reservation);
         match self.start(runtime, action) {
@@ -196,6 +209,20 @@ impl ServiceProvider for ApacheModule {
             Err(e) => {
                 if lock(&self.service)?.has_child() {
                     self.stop(ServiceAction::Stop)?;
+                }
+                if let Some(previous) = previous {
+                    if let Err(restore) = self.start(previous, ServiceAction::StartVersion) {
+                        if lock(&self.service)?.has_child() {
+                            self.stop(ServiceAction::Stop)?;
+                        }
+                        let message = format!(
+                            "Apache switch failed: {}. Restoring the previous installation failed: {}",
+                            e.message, restore.message
+                        );
+                        lock(&self.service)?.failed(message.clone());
+                        return Err(Error::new("recovery", message));
+                    }
+                    return Err(e);
                 }
                 if e.code != "superseded" {
                     lock(&self.service)?.failed(e.message.clone());

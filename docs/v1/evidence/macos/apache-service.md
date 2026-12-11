@@ -14,3 +14,17 @@
 独立前核发现 Apache 语法检查在端口已被占用时也返回 Syntax OK。启动新监听前现在会预占候选回环端口，已有实例继续使用自己原来的端口，新的端口保留到实际交给 httpd 之前。最终绑定由 httpd 完成。就绪还需自有启动回执及 Apache PID 一致，且本次随机的私有文档能够返回准确正文；该请求会出现在访问日志。退出夹具首次没有确认系统对话框，最终确认后直接验证 PID 与监听都消失。历史受管配置、外部 vhost/PHP、正式低端口、Windows 与其它安装布局请见[模块范围](../../modules/apache.md)和[前审](../../reviews/apache-service-pre.md)。
 
 独立前核用两个真实 httpd 复现 Syntax OK 与实际端口被占用的差异，并复跑了修订后的生产 Rust 路由。[独立核验](../../reviews/apache-service-independent-pre.md)
+
+### 普通行切换与启动组
+
+原版普通行 start(B) 允许用户把独占实例从 A 切到 B，手动勾选一行只改偏好。这里的普通 start(B) 先验证扫描身份、私有配置和候选端口。启动组的 startVersion(B) / stopVersion(B) 及错误目标的 restart 仍保留 A。只有 UI 在确认 B 的运行回执后才保存偏好。
+
+macOS arm64 的两个真实安装分别为 Homebrew 2.4.66、系统 2.4.59。应用在临时目录内先以 PID 70489 运行 A。外部占用 B 端口 53733 的情况下，切换返回 listen，A 的原 PID、HTTP 与偏好保留。一个临时启动失败夹具通过真实 Apache 语法校验、在前台启动时退出，应用随后重新启动原 A，确认其新 PID 实际响应端口 53734。解除失败后实际 B 以 PID 70524 运行，A 的端口已释放，显式保存偏好后再读取为 B。
+
+```sh
+FLYENV_TEST_APACHE_BINS=/opt/homebrew/bin/httpd:/usr/sbin/httpd cargo test --locked -p flyenv-application --test apache_service -- --ignored --nocapture --test-threads=1
+cargo test --locked -p flyenv-application --test apache_service
+cargo clippy --locked -p flyenv-apache --all-targets -- -D warnings
+```
+
+三条命令均退出 0。真实测试 2/2、缓存常规回归 1/1。此处记录 Rust 正式路由复验，行内控件与偏好写入时机由 ServiceManager 实机回归单独验证。

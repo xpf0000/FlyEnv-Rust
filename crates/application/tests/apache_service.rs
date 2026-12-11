@@ -245,3 +245,139 @@ fn unchanged_version_probe_is_cached_and_replaced_binary_needs_a_fresh_scan() {
     assert_eq!(fs::read(counter).unwrap(), b"xx");
     reopened.shutdown().unwrap();
 }
+
+#[test]
+#[ignore = "FLYENV_TEST_APACHE_BINS must list two independently installed Apache servers"]
+fn ordinary_row_can_switch_the_running_binary_after_preflight_without_changing_preferences() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app = AppContext::open(tmp.path().canonicalize().unwrap().join("state")).unwrap();
+    let bins: Vec<_> = env::split_paths(&env::var_os("FLYENV_TEST_APACHE_BINS").unwrap())
+        .map(|b| b.canonicalize().unwrap())
+        .collect();
+    assert_eq!(bins.len(), 2);
+    // This temporary probe passes syntax through to Apache, then deliberately
+    // exits at foreground launch to exercise recovery after the old PID stops.
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let real = &bins[0];
+    let prefix = real.parent().unwrap().parent().unwrap();
+    let modules = [
+        "lib/httpd/modules",
+        "modules",
+        "lib/apache2/modules",
+        "libexec/apache2",
+    ]
+    .into_iter()
+    .map(|entry| prefix.join(entry))
+    .find(|path| path.is_dir())
+    .unwrap();
+    let fixture = tmp.path().canonicalize().unwrap().join("launch-failure");
+    fs::create_dir_all(fixture.join("bin")).unwrap();
+    symlink(modules, fixture.join("modules")).unwrap();
+    symlink(real, fixture.join("real-apache")).unwrap();
+    let failing = fixture.join("bin/httpd");
+    fs::write(
+        &failing,
+        r#"#!/bin/sh
+for arg in "$@"; do
+    [ "$arg" != FOREGROUND ] || exit 72
+done
+exec "${0%/bin/httpd}/real-apache" "$@"
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&failing, fs::Permissions::from_mode(0o700)).unwrap();
+    let mut dirs: Vec<_> = bins.iter().map(|b| b.parent().unwrap()).collect();
+    dirs.push(failing.parent().unwrap());
+    call(
+        &app,
+        "application.installed",
+        json!({"mode":"refresh","targets":[{"module":"apache","dirs":dirs}]}),
+    );
+    let select = |i: usize| {
+        call(
+            &app,
+            "apachePreferences.save",
+            json!({"selected":bins[i],"dirs":dirs,"notes":{}}),
+        )
+    };
+    let busy = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port_b = busy.local_addr().unwrap().port();
+    let port_a = TcpListener::bind(("127.0.0.1", 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    for (bin, port) in [(&failing, port_b), (&bins[1], port_b), (&bins[0], port_a)] {
+        call(
+            &app,
+            "apachePreferences.save",
+            json!({"selected":bin,"dirs":dirs,"notes":{}}),
+        );
+        let cfg = call(&app, "apache.configRead", json!({}));
+        call(
+            &app,
+            "apache.configSave",
+            json!({"revision":cfg["revision"],"text":format!("Listen 127.0.0.1:{port}\nLogLevel info\n")}),
+        );
+    }
+    let a = call(&app, "apache.start", json!({"bin":bins[0]}));
+    assert_eq!(a["bin"], json!(bins[0]));
+    for route in [
+        "apache.startVersion",
+        "apache.stopVersion",
+        "apache.restart",
+    ] {
+        assert!(
+            app.request(route, &json!({"bin":bins[1]}).to_string())
+                .is_err()
+        );
+        assert_eq!(call(&app, "apache.status", json!({}))["pid"], a["pid"]);
+    }
+    assert_eq!(
+        app.request("apache.start", &json!({"bin":bins[1]}).to_string())
+            .unwrap_err()
+            .code,
+        "listen"
+    );
+    assert_eq!(
+        call(&app, "apachePreferences.get", json!({}))["selected"],
+        json!(bins[0])
+    );
+    assert_eq!(call(&app, "apache.status", json!({}))["pid"], a["pid"]);
+    assert!(get(port_a, "").contains("FlyEnv Apache"));
+    drop(busy);
+    assert_eq!(
+        app.request("apache.start", &json!({"bin":failing}).to_string())
+            .unwrap_err()
+            .code,
+        "start"
+    );
+    let restored = call(&app, "apache.status", json!({}));
+    assert_eq!(restored["state"], "running");
+    assert_eq!(restored["bin"], json!(bins[0]));
+    assert_ne!(restored["pid"], a["pid"]);
+    assert!(get(port_a, "").contains("FlyEnv Apache"));
+    assert_eq!(
+        call(&app, "apachePreferences.get", json!({}))["selected"],
+        json!(bins[0])
+    );
+    let b = call(&app, "apache.start", json!({"bin":bins[1]}));
+    assert_eq!(b["bin"], json!(bins[1]));
+    assert_ne!(b["pid"], a["pid"]);
+    assert!(TcpStream::connect(("127.0.0.1", port_a)).is_err());
+    assert!(get(port_b, "").contains("FlyEnv Apache"));
+    assert_eq!(
+        call(&app, "apachePreferences.get", json!({}))["selected"],
+        json!(bins[0])
+    );
+    select(1);
+    assert_eq!(
+        call(&app, "apachePreferences.get", json!({}))["selected"],
+        json!(bins[1])
+    );
+    eprintln!(
+        "Verified Apache row A {port_a}/{} to B {port_b}/{}; rejected candidates preserved the previous process",
+        a["pid"], b["pid"]
+    );
+    app.shutdown().unwrap();
+}

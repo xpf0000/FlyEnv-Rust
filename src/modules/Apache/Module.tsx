@@ -18,7 +18,9 @@ export function createApacheModule() {
     capabilities: ["installations", "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient("apache")
-    const {list, provider} = serviceInstallationTable("apache", "Apache", client, current)
+    const {list, provider} = serviceInstallationTable("apache", "Apache", client, current, {
+      switchVersion: bin => client.control("start", bin),
+    })
     const tab = signal("service")
     const docs = new VersionDocuments({
       current: list.current,
