@@ -111,7 +111,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-elasticsearch-window-") as fixtu
             steps(save(text) + (shot("config") if i == 0 else "")
                   + press("tab-config-1") + wait("elasticsearch-config-1")
                   + press("tab-config-2") + wait("elasticsearch-config-2") + press("tab-service"))
-            steps(act(i) + shot("running-" + str(i + 1)))
+            steps(act(i) + 'const profileBox = app.layout("id:elasticsearch-profile")\n'
+                  'expect(!!profileBox && !profileBox.clipped && profileBox.x + profileBox.width <= 1188).toBe(true)\n'
+                  + shot("running-" + str(i + 1)))
             http, transport = ports[2*i:2*i+2]
             status, info = request(http, "/")
             assert status == 200

@@ -114,7 +114,15 @@ def private_volume(base):
     try:
         yield mount
     finally:
-        subprocess.run(['/usr/bin/hdiutil', 'detach', '-quiet', mount], check=True, timeout=25)
+        # A stopped native test host can return while the owned server is still
+        # releasing the volume. Give that shutdown a short window to finish.
+        until = time.monotonic() + 8
+        while True:
+            result = subprocess.run(['/usr/bin/hdiutil', 'detach', '-quiet', mount], timeout=25)
+            if result.returncode != 16 or time.monotonic() >= until:
+                result.check_returncode()
+                break
+            time.sleep(0.2)
 
 
 def exercise(binary, base, original, volume):

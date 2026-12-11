@@ -193,7 +193,7 @@ function ProfileControls(p: {
   }
   void load()
   return (
-    <View class="flex-row items-center gap-2 px-4 py-2">
+    <View class="min-w-0 flex-row items-center gap-2 px-4 py-2">
       <If when={!!profile() && !profile()!.enabled}>
         <Action
           id="elasticsearch-enable"
@@ -205,7 +205,7 @@ function ProfileControls(p: {
       <If when={profile()?.enabled}>
         <Text
           testID="elasticsearch-profile"
-          class="select-text text-xs text-muted-foreground"
+          class="min-w-0 shrink select-text text-xs text-muted-foreground"
           style={{ numberOfLines: 1, textOverflow: "ellipsis-middle" }}
         >
           {t("elasticsearch.local") + " · " + profile()!.directory}

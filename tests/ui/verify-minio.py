@@ -75,7 +75,10 @@ def main():
                       +(shot('minio-config.png') if index==0 else '')+'await app.press("id:tab-service")\n'+act('start','stop')
                       +('await app.waitFor("id:minio-console")\n'
                         'expect(app.enabled("id:minio-copy-username")).toBe(true)\n'
-                        'expect(app.enabled("id:minio-copy-password")).toBe(true)\n'+shot('minio-service.png') if index==0 else
+                        'expect(app.enabled("id:minio-copy-password")).toBe(true)\n'
+                        'const editBox = app.layout("id:minio-change-directory")\n'
+                        'expect(!!editBox && !editBox.clipped && editBox.x + editBox.width <= 1188).toBe(true)\n'
+                        +shot('minio-service.png') if index==0 else
                         'expect(app.count("id:minio-copy-username")).toBe(0)\n'
                         'expect(app.count("id:minio-copy-password")).toBe(0)\n'))
                 initial=owner(api)

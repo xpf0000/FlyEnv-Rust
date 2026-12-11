@@ -1,4 +1,5 @@
 import { cleanup, effect, openUrl, signal, Text, View } from "nsh"
+import { Button } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { Configuration } from "../../components/Conf"
@@ -6,7 +7,7 @@ import { LogView } from "../../components/Log"
 import ModulePage from "../../components/ModulePage/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
 import ServiceManager from "../../components/ServiceManager/Index"
-import { Action, confirm, Empty, Field, IconButton, Segments } from "../../components/UI"
+import { Action, button, confirm, Empty, Field, IconButton, Segments, Tip } from "../../components/UI"
 import { lazyService } from "../../core/Module/LazyService"
 import { DocumentController } from "../../core/Module/DocumentController"
 import { serviceTargets } from "../../core/Module/StartupTargets"
@@ -20,6 +21,7 @@ registerMessages("minio", {
   copyUsername: ["Copy username", "复制用户名"],
   copyPassword: ["Copy password", "复制密码"],
   folder: ["Object data directory", "对象存储目录"],
+  openFolder: ["Open object data directory", "打开对象存储目录"],
   change: ["Change directory", "更改目录"],
   choose: ["Choose folder", "选择文件夹"],
   apply: ["Apply directory", "应用目录"],
@@ -132,12 +134,18 @@ function Selected(p: { client: Client; bin: string; logs?: boolean }) {
       >
         <View class="px-3 py-2 gap-1">
           <View class="flex-row items-center gap-2">
-            <Text class="text-xs text-muted-foreground">{t("minio.folder")}</Text>
-            <Action
-              id="minio-directory"
-              label={target()?.path ?? ""}
+            <Text class="shrink-0 text-xs text-muted-foreground">{t("minio.folder")}</Text>
+            <Button
+              testID="minio-directory"
+              accessibilityLabel={`${t("minio.openFolder")} · ${target()?.path ?? ""}`}
+              tooltip={<Tip text={target()?.path ?? ""} />}
+              class={button + " min-w-0 shrink h-8 px-3 border border-border bg-card"}
               onPress={() => void FlyEnv.openServiceDataDirectory("minio", p.bin).catch(fail)}
-            />
+            >
+              <Text class="text-xs text-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis-middle" }}>
+                {target()?.path ?? ""}
+              </Text>
+            </Button>
             <IconButton
               id="minio-change-directory"
               name="edit"
