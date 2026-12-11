@@ -50,15 +50,15 @@ with tempfile.TemporaryDirectory(prefix="flyenv-tools-appkit-") as temporary:
               'await app.press("id:tools-favorite")\nawait app.waitFor("text:Remove from Favorites")\n'
               'await app.press("id:tools-home")\nawait app.waitFor("id:tools-featured-base64-string-converter")\n'
               'await app.press("id:tools-open-url-parse")\nawait app.waitFor("id:url-parse-input")\n'
-              'await app.press("id:url-parse-input")\nawait app.keyboard.press("mod+a")\n'
+              'await app.clear("id:url-parse-input")\n'
               'await app.paste("id:url-parse-input",{text:"https://user:pass@[::1]:3000/a?tag=one&tag=two&space=a+b"})\n'
               'await app.waitUntil(()=>app.value("id:url-param-tag")==="two")\n'
               'expect(app.value("id:url-param-space")).toBe("a b")\n'
               'expect(app.value("id:url-hostname")).toBe("[::1]")\n' + shot("tools-url.png") +
               'await app.press("id:tools-home")\nawait app.press("id:tools-open-url-encode")\n'
               'await app.waitUntil(()=>app.value("id:uri-encode-result")==="Hello%20world%20%3A)")\n'
-              'await app.waitFor("id:uri-decode-input")\nawait app.press("id:uri-decode-input")\n'
-              'await app.keyboard.press("mod+a")\nawait app.paste("id:uri-decode-input",{text:"a%2Bb"})\n'
+              'await app.waitFor("id:uri-decode-input")\nawait app.clear("id:uri-decode-input")\n'
+              'await app.paste("id:uri-decode-input",{text:"a%2Bb"})\n'
               'await app.waitUntil(()=>app.value("id:uri-decode-result")==="a+b")\n' + shot("tools-uri.png"))
         assert json.loads(preferences.read_text())["like"] == ["base64-string-converter"]
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
