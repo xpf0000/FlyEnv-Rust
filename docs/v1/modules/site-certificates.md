@@ -11,4 +11,4 @@
 
 `96a8f0bf` 与 `02efa6f5` 的历史修补强化 macOS Helper 的固定资源与 Unix 公共证书快照边界。已用 Go 1.26.11 实跑固定原版的 `TestUnixCARejectsArbitraryPathsAndNames` 和 `TestUnixCARejectsInvalidPublicFileBeforeImport`，2/2 通过。两项均使用测试目录检查参数和公开证书格式。没有变更系统信任库或读取旧 CA 私钥。
 
-Caddy 与 FrankenPHP 的私有高端口 HTTPS 已在原生窗口实测。共享站点证书签发、旧证书迁移、系统信任查询/授权和其他平台分别继续验收。[当前 Caddy HTTPS 证据](../evidence/macos/caddy-sites-tls.md)
+Caddy 与 FrankenPHP 的私有高端口 HTTPS 及 Nginx、Apache 共用的自动证书均已在原生窗口实测。旧 CA 的显式迁移、系统信任查询与授权、其他平台及自动证书的独立视觉后审继续验收。[Caddy HTTPS](../evidence/macos/caddy-sites-tls.md) · [Nginx 与 Apache 证书](../evidence/macos/site-auto-ssl.md)
