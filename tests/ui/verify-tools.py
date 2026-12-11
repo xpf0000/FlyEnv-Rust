@@ -59,14 +59,30 @@ with tempfile.TemporaryDirectory(prefix="flyenv-tools-appkit-") as temporary:
               'await app.waitUntil(()=>app.value("id:uri-encode-result")==="Hello%20world%20%3A)")\n'
               'await app.waitFor("id:uri-decode-input")\nawait app.clear("id:uri-decode-input")\n'
               'await app.paste("id:uri-decode-input",{text:"a%2Bb"})\n'
-              'await app.waitUntil(()=>app.value("id:uri-decode-result")==="a+b")\n' + shot("tools-uri.png"))
-        assert json.loads(preferences.read_text())["like"] == ["base64-string-converter"]
+              'await app.waitUntil(()=>app.value("id:uri-decode-result")==="a+b")\n' + shot("tools-uri.png") +
+              'await app.press("id:tools-aside-favorite-base64-string-converter")\n'
+              'await app.waitUntil(()=>app.accessibility("id:tools-aside-favorite-base64-string-converter")?.selected===true)\n'
+              'expect(app.accessibility("id:tools-aside-base64-string-converter")?.selected).toBe(true)\n'
+              'await app.press("id:tools-aside-url-parse")\nawait app.press("id:tools-favorite")\n'
+              'await app.waitFor("id:tools-aside-favorite-url-parse")')
+        assert json.loads(preferences.read_text())["like"] == ["base64-string-converter", "url-parse"]
+    previous = json.loads(preferences.read_text())
+    previous["like"].insert(1, "previous-tool")
+    preferences.write_text(json.dumps(previous))
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(enter + 'await app.waitFor("id:tools-featured-base64-string-converter")\n'
-              'await app.press("id:tools-featured-base64-string-converter")\n'
+              'await app.waitFor("id:tools-aside-favorite-url-parse")\n'
+              'const labels=app.texts(); const saved=labels.slice(labels.indexOf("Favorites")+1,labels.indexOf("Converter"));\n'
+              'expect(saved.indexOf("Base64 String Converter")>=0 && saved.indexOf("URL Parser")>saved.indexOf("Base64 String Converter")).toBe(true)\n'
+              'expect(app.shows("id:tools-aside-favorite-previous-tool")).toBe(false)\n'
+              'await app.press("id:tools-aside-favorite-base64-string-converter")\n'
               'await app.waitFor("text:Remove from Favorites")\n'
               'await app.press("id:tools-favorite")\nawait app.waitFor("text:Add to Favorites")\n'
+              'expect(app.shows("id:tools-aside-favorite-base64-string-converter")).toBe(false)\n'
+              'expect(app.accessibility("id:tools-aside-base64-string-converter")?.selected).toBe(true)\n'
+              'await app.press("id:tools-aside-favorite-url-parse")\nawait app.press("id:tools-favorite")\n'
+              'await app.waitUntil(()=>!app.shows("id:tools-aside-favorite-url-parse"))\n'
               'await app.press("id:tools-home")\n'
               'await app.waitUntil(()=>!app.shows("id:tools-featured-base64-string-converter"))')
-        assert json.loads(preferences.read_text())["like"] == []
+        assert json.loads(preferences.read_text())["like"] == ["previous-tool"]
     print("Normal Tools window converted Unicode, parsed URL fields, and persisted favorites across windows.")

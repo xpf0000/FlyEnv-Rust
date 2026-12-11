@@ -12,7 +12,7 @@ import type { Favorites, Operations } from "./Wire"
 
 export function createToolsModule(): ModuleDefinition {
   const client = new ModuleClient<Installation, Operations>("tools")
-  const definitions = [createUriTool(client), createBase64Tool(client), createUrlTool(client)]
+  const definitions = [createUrlTool(client), createBase64Tool(client), createUriTool(client)]
   type Tool = (typeof definitions)[number]
   const active = signal<string | undefined>(undefined)
   const search = signal("")
@@ -47,14 +47,14 @@ export function createToolsModule(): ModuleDefinition {
     if (revision && !busy()) void mutate(() => client.specific("setFavorite", { id, revision, liked: !liked(id) }))
   }
   const selected = () => definitions.find(tool => tool.id === active())
-  const filtered = () => {
+  const matchesSearch = (tool: Tool) => {
     const key = search().trim().toLowerCase()
-    return definitions.filter(tool => {
-      const label = tool.label().toLowerCase()
-      return !key || key.includes(label) || `${label} ${tool.id} ${tr(tool.category)}`.toLowerCase().includes(key)
-    })
+    const label = tool.label().toLowerCase()
+    return !key || key.includes(label) || `${label} ${tool.id} ${tr(tool.category)}`.toLowerCase().includes(key)
   }
-  const featured = () => (favorites()?.items ?? []).flatMap(id => filtered().filter(tool => tool.id === id))
+  const filtered = () => definitions.filter(matchesSearch)
+  const favoriteTools = () => (favorites()?.items ?? []).flatMap(id => definitions.filter(tool => tool.id === id))
+  const featured = () => favoriteTools().filter(matchesSearch)
   const open = (id: string) => { active.set(id); search.set("") }
 
   function Card(p: { tool: Tool; prefix: string }) {
@@ -67,6 +67,20 @@ export function createToolsModule(): ModuleDefinition {
     </View>
   }
 
+  function AsideGroup(p: { label: string; tools: Tool[]; prefix: string }) {
+    return <View class="gap-1">
+      <Text class={faint}>{p.label}</Text>
+      <Each of={p.tools} key={tool => tool.id}>
+        {item => <Button testID={p.prefix + "-" + item().id} selected={active() === item().id}
+          class="min-h-8 flex-row items-center gap-2 rounded px-2 hover:bg-accent selected:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          onPress={() => open(item().id)}>
+          <Image src={item().icon} class="size-4 tint-foreground" />
+          <Text class="min-w-0 flex-1 text-sm text-foreground" style={{ numberOfLines: 1 }}>{item().label()}</Text>
+        </Button>}
+      </Each>
+    </View>
+  }
+
   function Page() {
     const hasAside = () => expanded() && windowSize().width >= 1000
     return <View testID="tools-page" class="min-w-0 flex-1 flex-row gap-3">
@@ -74,18 +88,12 @@ export function createToolsModule(): ModuleDefinition {
         <Scroll class={outline + " w-52 shrink-0"}>
           <View class="gap-2 p-3">
             <Text class="py-2 text-xl font-semibold text-foreground">{tr("directory")}</Text>
+            <If when={(favorites()?.items.length ?? 0) > 0}>
+              <AsideGroup label={tr("favorites")} tools={favoriteTools()} prefix="tools-aside-favorite" />
+            </If>
             <Each of={["converter", "web"]} key={category => category}>
-              {category => <View class="gap-1">
-                <Text class={faint}>{tr(category())}</Text>
-                <Each of={filtered().filter(tool => tool.category === category())} key={tool => tool.id}>
-                  {item => <Button testID={"tools-aside-" + item().id} selected={active() === item().id}
-                    class="min-h-8 flex-row items-center gap-2 rounded px-2 hover:bg-accent selected:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                    onPress={() => open(item().id)}>
-                    <Image src={item().icon} class="size-4 tint-foreground" />
-                    <Text class="min-w-0 flex-1 text-sm text-foreground" style={{ numberOfLines: 1 }}>{item().label()}</Text>
-                  </Button>}
-                </Each>
-              </View>}
+              {category => <AsideGroup label={tr(category())} prefix="tools-aside"
+                tools={definitions.filter(tool => tool.category === category())} />}
             </Each>
           </View>
         </Scroll>
