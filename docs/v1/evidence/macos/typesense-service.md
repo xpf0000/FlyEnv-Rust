@@ -25,3 +25,22 @@ cargo test --locked --offline -p flyenv-application --test typesense_service -- 
 | 30.2 | 64958 / 64959 | 74214 | 75084 |
 
 两版 --version 于私有空目录返回 1，并提供对应真实 banner。每个服务在私有索引实际创建集合、写入文档并执行搜索。无密钥或错误密钥返回 401。任一端口被占用时，候选重启返回 listen，原 PID 继续提供有凭证的搜索。使用选中发行版的真实版本探测、启动时将配置回显到 stderr 后故意退出 41 的夹具复现迟发失败，错误中保留退出状态，先前发行版重新启动并从原索引返回文档。正式启动日志不含密钥。正常进程退出、再打开同一根后索引内容与凭证保持，两个监听在停机后均已释放。另验证配置冲突、不同 INI 区的旧有密钥和 CRLF 保持、外部地址/路径拒绝、访问日志轮换后清空旧身份失败并保留新文件。
+
+## 普通应用窗口
+
+```sh
+python3 tests/ui/verify-typesense.py \
+  --server "$HOME/Library/PhpWebStudy/app/typesense/29.1/typesense-server" "$HOME/Library/PhpWebStudy/app/typesense/30.2/typesense-server" \
+  --screenshots-dir /tmp/flyenv-typesense-native-accepted
+```
+
+两次从 App.tsx 的正常侧栏进入，共八段 AppKit 操作通过，进程退出码 0。运行表显示两个已安装真实发行版，配置编辑器只显示密钥掩码。每版独立选择，在 UI 输入相对索引目录和回环端口，保存配置、启动服务，实际对私有 API 发起无凭证与经授权请求。窗口显示真实服务与访问日志。先停再启后，已索引文档仍可搜索。测试按归属检查两监听并确认最终释放。
+
+| 窗口选择 | API / peering | 启动 / 重启后 PID | 重新搜索 |
+| --- | --- | --- | --- |
+| 29.1 | 50825 / 50826 | 81823 → 82592 | narwhal 29.1 |
+| 30.2 | 50825 / 50826 | 83508 → 84048 | narwhal 30.2 |
+
+[服务列表](typesense-service.png) · [配置编辑器](typesense-config.png) · [引擎日志](typesense-server-log.png)
+
+冻结 720370a 的公开路由从默认临时目录再次编译运行，两项通过，退出 0。API/peering 为 49970/49971，29.1 PID 78145 → 78677，30.2 PID 78946 → 79467。TS 类型检查、模块 Clippy（-D warnings）、架构声明及 runtime、自测、wire 自测（39 DTO/枚举、65 专属方法）、迁移清单及其 7 项自测均通过。ohmyrust doctor/deps 均退出 0。全仓 audit 返回 2，共 80 个 error、15 个 warning；其中本模块有两个布尔参数样式 warning。严格 gate 尝试重编全工作区，在共享卷低于 850 MiB 时中止（143），未计为通过。
