@@ -4,6 +4,7 @@ import jsx from "@vitejs/plugin-vue-jsx"
 import { resolve } from "node:path"
 const memcached = process.env.FLYENV_CAPTURE_VIEWS === "memcached"
 const mysqlFamily = process.env.FLYENV_CAPTURE_VIEWS === "mysql-family"
+const apache = process.env.FLYENV_CAPTURE_VIEWS === "apache"
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
 const settings = process.env.FLYENV_CAPTURE_VIEWS === "settings"
@@ -57,6 +58,19 @@ await build({
         return "\0closed-sql-page"
     },
     load(id) { if (id === "\0closed-sql-page") return "export default {}" },
+  },
+  apache && {
+    name: "apache-installed-fixture", enforce: "pre",
+    resolveId(id, from = "") {
+      if ((from.includes("/ServiceManager/index.vue") && id === "./setup") ||
+          (from.includes("/ServiceManager/EXT/index.vue") && id === "./store"))
+        return resolve("apache-adapters.mjs")
+      if (from.includes("/Apache/Index.vue") && id === "../VersionManager/index.vue")
+        return "\0apache-closed-versions"
+    },
+    load(id) {
+      if (id === "\0apache-closed-versions") return "export default {}"
+    },
   }, postgresql && {
     name: "postgresql-fixture-boundaries", enforce: "pre",
     resolveId(id, from = "") {
@@ -91,6 +105,10 @@ await build({
       }, {
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/(?:ServiceManager\/EXT\/store|Mysql\/Manage\/manage)|util\/AsyncComponent))$/,
         replacement: resolve("mysql-family-adapters.mjs"),
+      }] : []),
+      ...(apache ? [{
+        find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/ServiceManager\/(?:EXT\/store|Pgsql\/extension.vue)))$/,
+        replacement: resolve("apache-adapters.mjs"),
       }] : []),
       ...(postgresql ? [{
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|util\/File|components\/(?:ServiceManager\/EXT\/store|PostgreSql\/setup)))$/,

@@ -1,8 +1,10 @@
 """Verify the normal Apache page with two already-installed servers and private high ports."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -15,6 +17,7 @@ from node_window import application_environment, show_node_navigation
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--httpd", type=Path, action="append", required=True)
 parser.add_argument("--screenshots-dir", type=Path)
+parser.add_argument("--original-fixtures", type=Path, help="Capture the same rows and document bytes for the pinned renderer")
 args = parser.parse_args()
 bins = [path.resolve(strict=True) for path in args.httpd]
 assert len(set(bins)) == 2
@@ -53,6 +56,17 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-native-") as temporary:
     flags.write_text(json.dumps(settings))
     env = application_environment(base, base / "fnm", base / "nvm")
     env["PATH"] = os.pathsep.join([*(str(b.parent) for b in bins), env["PATH"]])
+    mirror = args.original_fixtures
+    if mirror:
+        mirror.mkdir(parents=True, exist_ok=True)
+        rows = []
+        for binary in bins:
+            banner = subprocess.check_output([binary, "-v"], text=True)
+            version = banner.split("Apache/", 1)[1].split()[0]
+            rows.append({"bin": str(binary), "path": str(binary.parent.parent),
+                         "version": version, "typeFlag": "apache", "enable": True,
+                         "inPath": Path(shutil.which("httpd", path=env["PATH"])).resolve() == binary})
+        (mirror / "profiles.json").write_text(json.dumps({"rows": rows, "path": env["PATH"].split(os.pathsep)}))
     with live_window("App.tsx", home, env=env, startup_timeout=600) as steps:
         steps(button("nav-apache") + wait("apache-tabs") + button("tab-service"))
         for index, binary in enumerate(bins):
@@ -68,15 +82,38 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-native-") as temporary:
                   + button("notice-close") + button("tab-service") + button("service-start-" + key)
                   + wait("service-stop-" + key) + (shot("apache-service.png") if index == 0 else ""))
             assert "FlyEnv Apache" in subprocess.check_output(["/usr/bin/curl","--noproxy","*","-fsS","--max-time","3",f"http://127.0.0.1:{number}/"], text=True)
+            if index == 0:
+                other = quote(str(bins[1]), safe="")
+                steps(button("select-" + other)
+                      + f'await app.waitUntil(() => app.accessibility("id:select-{other}")?.selected === true)\n'
+                      + wait("service-stop-" + key) + shot("apache-cross-selection.png")
+                      + button("tab-config") + wait("apache-config-editor")
+                      + 'await app.waitUntil(() => app.texts().includes("Listen 127.0.0.1:18089"))\n')
+                config = home / "apache/common/conf"
+                if mirror:
+                    for i, executable in enumerate(bins):
+                        digest = hashlib.sha256(os.fsencode(executable)).hexdigest()
+                        (mirror / f"apache-{i}.conf").write_bytes((config / f"{digest}.conf").read_bytes())
+                assert "FlyEnv Apache" in subprocess.check_output(
+                    ["/usr/bin/curl", "--noproxy", "*", "-fsS", "--max-time", "3", f"http://127.0.0.1:{number}/"], text=True)
+                steps(button("tab-service") + button("select-" + key)
+                      + f'await app.waitUntil(() => app.accessibility("id:select-{key}")?.selected === true)\n'
+                      + button("tab-config") + wait("apache-config-editor")
+                      + f'await app.waitUntil(() => app.texts().includes("Listen 127.0.0.1:{number}"))\n'
+                      + shot("apache-config.png"))
             resource=f"apache-workflow-{index}"
             code = subprocess.check_output(["/usr/bin/curl","--noproxy","*","-s","-o","/dev/null","-w","%{http_code}","--max-time","3",f"http://127.0.0.1:{number}/{resource}"], text=True)
             assert code == "404"
             steps(button("tab-error") + wait("apache-error-log")
                   + 'await app.waitUntil(() => app.texts().some(s => s.includes("configured -- resuming normal operations")))\n'
+                  + (shot("apache-error-log.png") if index == 0 else "")
                   + button("tab-access") + wait("apache-access-log")
                   + f'await app.waitUntil(() => app.texts().some(s => s.includes("{resource}")))\n'
                   + (shot("apache-access-log.png") if index == 0 else "")
                   + button("tab-service"))
+            if index == 0 and mirror:
+                for kind in ("error", "access"):
+                    (mirror / f"apache-{kind}.log").write_bytes((home / f"apache/common/logs/{kind}_log").read_bytes())
             owned = list((home / "apache/runtime").glob("run-*/httpd.pid"))
             assert len(owned) == 1
             pid = int(owned[0].read_text().strip())
