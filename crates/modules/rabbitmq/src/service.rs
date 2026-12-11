@@ -7,16 +7,20 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+fn stop_broker(service: &mut OwnedService) -> Result<()> {
+    if !service.begin_graceful_stop()? {
+        service
+            .request_stop(|_| Err(Error::new("platform", "RabbitMQ requires Unix supervision")))?;
+    }
+    Ok(())
+}
+
 impl RabbitMQModule {
     pub(super) fn stop(&self, action: ServiceAction) -> Result<ServiceStatus> {
         {
             let mut service = lock(&self.service)?;
             service.check_before_stop(action)?;
-            if !service.begin_graceful_stop()? {
-                service.request_stop(|_| {
-                    Err(Error::new("platform", "RabbitMQ requires Unix supervision"))
-                })?;
-            }
+            stop_broker(&mut service)?;
         }
         let until = Instant::now() + Duration::from_secs(30);
         loop {
@@ -122,15 +126,23 @@ impl ServiceProvider for RabbitMQModule {
         let mut owner = lock(&self.service)?;
         let mut state = owner.observe("RabbitMQ")?;
         let mut registry = lock(&self.epmd)?;
-        if owner.has_child()
-            && registry
-                .as_mut()
-                .is_some_and(|p| matches!(p.alive(), Ok(false)))
-            && state.state != Phase::Stopping
-        {
-            owner.request_stop(|_| Err(Error::new("platform", "Unix supervision required")))?;
-            owner.failed("Private RabbitMQ EPMD exited".into());
-            state = owner.observe("RabbitMQ")?;
+        if let Some(companion) = registry.as_mut() {
+            if owner.has_child() && state.state != Phase::Stopping && !companion.alive()? {
+                // This registration belongs to the current broker. Keep the cause while
+                // BEAM flushes its store, including across independent status requests.
+                companion.exited_before_broker = true;
+                stop_broker(&mut owner)?;
+                state = owner.observe("RabbitMQ")?;
+            }
+            if companion.exited_before_broker {
+                let reason = "Private RabbitMQ EPMD exited";
+                if owner.has_child() {
+                    state.error = Some(reason.into());
+                } else {
+                    owner.failed(reason.into());
+                    state = owner.observe("RabbitMQ")?;
+                }
+            }
         }
         if !owner.has_child() {
             if let Some(mut companion) = registry.take() {
@@ -147,6 +159,12 @@ impl ServiceProvider for RabbitMQModule {
         }
         let bin = bin.ok_or_else(|| Error::new("selection", "Select an installed RabbitMQ"))?;
         let old = self.status()?;
+        if old.state == Phase::Stopping {
+            return Err(Error::new(
+                "stopping",
+                "Waiting for the RabbitMQ broker to finish stopping",
+            ));
+        }
         let active = lock(&self.service)?.has_child();
         let _file = lock(&self.files)?;
         let switching = active && old.bin.as_deref() != Some(bin);

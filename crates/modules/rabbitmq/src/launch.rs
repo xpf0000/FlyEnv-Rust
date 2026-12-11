@@ -9,9 +9,74 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// RabbitMQ opens HOME/.erlang.cookie itself. Check the same file attributes
+/// that Erlang requires before disturbing a live broker, and again at launch.
+fn check_cookie(root: &Path, home: &Path) -> Result<()> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    // SAFETY: geteuid only returns the effective identity of this process.
+    let user = unsafe { libc::geteuid() };
+    for dir in [root, home] {
+        let fd = File::options()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+            .open(dir)?;
+        let meta = fd.metadata()?;
+        if dir.canonicalize()? != dir
+            || meta.uid() != user
+            || meta.mode() & 0o022 != 0
+            || meta.mode() & 0o100 == 0
+        {
+            return Err(Error::new(
+                "cookie",
+                "The RabbitMQ cookie directory must be owned by this user and protected from other writers",
+            ));
+        }
+    }
+    let path = home.join(".erlang.cookie");
+    let file = match File::options()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(&path)
+    {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            if home.metadata()?.mode() & 0o200 == 0 {
+                return Err(Error::new(
+                    "cookie",
+                    "The private RabbitMQ home must allow initial cookie creation",
+                ));
+            }
+            return Ok(());
+        }
+        Err(_) => {
+            return Err(Error::new(
+                "cookie",
+                "The private RabbitMQ cookie cannot be opened",
+            ));
+        }
+    };
+    let meta = file.metadata()?;
+    let entry = path.symlink_metadata()?;
+    if !meta.is_file()
+        || meta.nlink() != 1
+        || meta.uid() != user
+        || meta.mode() & 0o077 != 0
+        || meta.mode() & 0o400 == 0
+        || entry.dev() != meta.dev()
+        || entry.ino() != meta.ino()
+    {
+        return Err(Error::new(
+            "cookie",
+            "The RabbitMQ cookie must be a readable owner-only file belonging to this user",
+        ));
+    }
+    Ok(())
+}
+
 pub(super) struct Registry {
     child: OwnedProcess,
     pub pid: u32,
+    pub exited_before_broker: bool,
 }
 impl Registry {
     pub fn launch(
@@ -24,7 +89,11 @@ impl Registry {
         command.args(["-address", "127.0.0.1", "-port", &port.to_string()]);
         let receipt = work.join("epmd.pid");
         let child = OwnedProcess::start_group(command, out, err, &receipt)?;
-        let mut registry = Registry { child, pid: 0 };
+        let mut registry = Registry {
+            child,
+            pid: 0,
+            exited_before_broker: false,
+        };
         let until = Instant::now() + Duration::from_secs(5);
         loop {
             check_active()?;
@@ -86,10 +155,7 @@ impl Plan {
             &install,
         )?;
         let home = module.owner.create_subdirectory(Path::new("home"))?;
-        let cookie = home.join(".erlang.cookie");
-        if cookie.try_exists()? || cookie.is_symlink() {
-            files::checked_private_file(&cookie, root)?;
-        }
+        check_cookie(root, &home)?;
         if files::read_config(&docs.plugins, root)?.text.trim() != "[rabbitmq_management]." {
             return Err(Error::new(
                 "config",
@@ -215,10 +281,7 @@ impl Plan {
                 return Err(Error::new("ownership", "RabbitMQ directory changed"));
             }
         }
-        let cookie = self.home.join(".erlang.cookie");
-        if cookie.try_exists()? || cookie.is_symlink() {
-            files::checked_private_file(&cookie, root)?;
-        }
+        check_cookie(root, &self.home)?;
         let write_log = |p: &Path| -> Result<File> {
             document::initialize_file(p, root, "")?;
             use std::os::unix::fs::{MetadataExt, OpenOptionsExt};

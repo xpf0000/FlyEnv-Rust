@@ -155,6 +155,10 @@ impl LogProvider for RabbitMQModule {
         let _guard = lock(&self.files)?;
         files::read_log(&self.log_path(kind)?, &self.owner.path, kind, cursor)
     }
+    fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
+        let _guard = lock(&self.files)?;
+        files::clear_module_log(&self.log_path(kind)?, &self.owner.path, kind, Some(id))
+    }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
         files::clear_log(&self.log_path(kind)?, &self.owner.path, kind)

@@ -17,6 +17,7 @@ import type { Operations } from "./Wire"
 
 registerMessages("rabbitmq", {
   management: ["Open RabbitMQ management", "打开 RabbitMQ 管理页面"],
+  logChanged: ["The log changed. Reload it before clearing.", "日志已更改，请重新加载后再清空。"],
   stopped: ["Start RabbitMQ to open management.", "请先启动 RabbitMQ 再打开管理页面。"],
   log: ["Log", "日志"],
 })
@@ -51,6 +52,10 @@ export function createRabbitMQModule() {
       tools: key => client.configToolsFor(key),
       log: client.readLog,
       clear: client.clearLog,
+      clearConfirmed: (kind, cursor) => {
+        if (!cursor || cursor.kind !== kind) throw new Error(t("rabbitmq.logChanged"))
+        return client.clearLog(kind, cursor.id)
+      },
       reveal: client.revealLog,
       discard: () => confirm(t("reload"), t("discard")),
       check: { disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check") },

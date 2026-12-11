@@ -39,3 +39,17 @@ python3 tests/ui/verify-rabbitmq.py --rabbitmq /opt/homebrew/opt/rabbitmq/sbin/r
 One background production App.tsx window ran four attached AppKit test steps, all passed. The window selected the actual 4.3.5 row, saved and displayed an edited launcher environment, started the node, exposed its management button and displayed native broker logs. The Version tab exposed Homebrew. The broker served a durable queue on AMQP 55186 and management HTTP 55188, with EPMD on 55185 and distribution on 55187. A UI stop and subsequent start changed the broker PID from 43965 to 44376 and preserved the real message. All four ports closed at the end, while system EPMD PID 50936 remained. The verifier queried the management API directly over loopback and did not open a personal browser.
 
 [Service](rabbitmq-service.png) · [Configuration](rabbitmq-config.png) · [Broker log](rabbitmq-log.png)
+
+## Independent failure cases
+
+The follow-up actual AppContext regression on the integrated code ran the following command on macOS arm64.
+
+```sh
+FLYENV_RABBITMQ_SERVER=/opt/homebrew/opt/rabbitmq/sbin/rabbitmq-server cargo test --locked -p flyenv-application --test rabbitmq_service -- --ignored --test-threads=1 --nocapture
+```
+
+Both tests passed in 17.56 seconds. The fixture located the private EPMD receipt by the current BEAM PID, checked the process owning a connected socket on the assigned private port, and terminated that EPMD. EPMD PID 52458 and BEAM 52465 exited. Repeated status requests retained generation 4 and the original EPMD failure after the PID cleared. All four private ports (57787–57790) were free. A new start returned a fresh generation, PID 52629, a responding management endpoint and a cleared error. The pre-existing EPMD on port 4369 kept PID 50936. The original persistence and rollback test also passed with broker PIDs 52846 → 53008 → 53169.
+
+The test displayed the broker log, renamed it and created a replacement at the same path. Submitting the first cursor to the real clear route returned conflict and preserved both files. Confirming the replacement's current cursor cleared only the replacement. RabbitMQ passes the cursor captured when confirmation opened. VersionDocuments owners that use the older operation retain their prior behavior.
+
+The fixture separately changed its existing cookie to mode 0644 and then restored its mode and made the private home writable by others. Both configuration check and restart rejected each case with the cookie error before stopping the live broker. The original PID continued serving its real management API, and both the cookie bytes and the file modes chosen by the fixture were preserved. Modes 0400 and 0600 passed the same check. The implementation verifies the effective owner and the metadata of the opened private file and directory. No credential was recorded.

@@ -18,6 +18,7 @@ export interface FileOwner {
   tools(target: string): ModuleClient["configTools"]
   log(kind: string, cursor?: LogCursor): Promise<LogChunk>
   clear(kind: string): Promise<LogChunk>
+  clearConfirmed?(kind: string, cursor?: LogCursor): Promise<LogChunk>
   reveal(kind: string): Promise<void>
   discard(): Promise<boolean>
   check?: { disabled(): boolean; run(): void }
@@ -115,7 +116,7 @@ function BoundFile(p: PageProps & {target: Target}) {
     return <LogView editorId={p.log.id} label={p.log.label()}
       read={cursor => p.owner.log(kind, cursor)}
       reveal={() => p.owner.reveal(kind)}
-      clear={() => p.owner.clear(kind)} fail={fail} />
+      clear={cursor => p.owner.clearConfirmed ? p.owner.clearConfirmed(kind, cursor) : p.owner.clear(kind)} fail={fail} />
   }
   const document = p.files.document(target)
   const common = p.files.display.common

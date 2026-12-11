@@ -235,3 +235,153 @@ fn private_node_survives_conflicts_restart_and_app_reopen() {
         String::from_utf8_lossy(&before)
     );
 }
+
+#[test]
+#[ignore = "requires a local installed RabbitMQ/Erlang distribution and macOS lsof"]
+fn epmd_loss_preserves_first_failure_and_log_clear_checks_the_displayed_file() {
+    let bin = PathBuf::from(env::var_os("FLYENV_RABBITMQ_SERVER").unwrap())
+        .canonicalize()
+        .unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let app = AppContext::open(root.path().to_owned()).unwrap();
+    let dirs = json!([bin.parent()]);
+    call(&app, "rabbitmq.scan", json!({"dirs":dirs}));
+    call(
+        &app,
+        "rabbitmqPreferences.save",
+        json!({"selected":bin,"notes":{},"dirs":dirs}),
+    );
+    let reserved: Vec<_> = (0..4)
+        .map(|_| TcpListener::bind(("127.0.0.1", 0)).unwrap())
+        .collect();
+    let ports: Vec<_> = reserved
+        .iter()
+        .map(|s| s.local_addr().unwrap().port())
+        .collect();
+    let original = call(&app, "rabbitmq.configRead", json!({}));
+    let text = [14369, 5672, 25672, 15672].into_iter().zip(&ports).fold(
+        original["text"].as_str().unwrap().to_owned(),
+        |s, (old, new)| s.replace(&format!("={old}\n"), &format!("={new}\n")),
+    );
+    configure(&app, &text);
+    drop(reserved);
+    let foreign = external_epmd();
+    let started = call(&app, "rabbitmq.start", json!({"bin":bin}));
+    let broker = started["pid"].as_u64().unwrap() as u32;
+    let home = root.path().join("rabbitmq/home");
+    let cookie = home.join(".erlang.cookie");
+    let original_cookie = fs::read(&cookie).unwrap();
+    let mode = fs::metadata(&cookie).unwrap().permissions().mode() & 0o777;
+    let home_mode = fs::metadata(&home).unwrap().permissions().mode() & 0o777;
+    for (file, previous, invalid) in [(&cookie, mode, 0o644), (&home, home_mode, 0o777)] {
+        fs::set_permissions(file, fs::Permissions::from_mode(invalid)).unwrap();
+        for route in ["rabbitmq.check", "rabbitmq.restart"] {
+            let bad = app
+                .request(route, &json!({"bin":bin}).to_string())
+                .unwrap_err();
+            assert_eq!(bad.code, "cookie", "{route} {bad}");
+        }
+        assert_eq!(
+            call(&app, "rabbitmq.status", json!({}))["pid"],
+            started["pid"]
+        );
+        assert_eq!(
+            api(ports[3], "GET", "overview", None)["node"],
+            "rabbit@localhost"
+        );
+        assert!(
+            fs::read(&cookie).unwrap() == original_cookie,
+            "Existing cookie bytes changed"
+        );
+        assert_eq!(
+            fs::metadata(file).unwrap().permissions().mode() & 0o777,
+            invalid
+        );
+        fs::set_permissions(file, fs::Permissions::from_mode(previous)).unwrap();
+    }
+    for valid in [0o400, 0o600] {
+        fs::set_permissions(&cookie, fs::Permissions::from_mode(valid)).unwrap();
+        call(&app, "rabbitmq.check", json!({"bin":bin}));
+    }
+    fs::set_permissions(&cookie, fs::Permissions::from_mode(mode)).unwrap();
+    let generation = call(&app, "rabbitmq.status", json!({}))["generation"].clone();
+    let run = root.path().join("rabbitmq/runtime");
+    let receipts: Vec<_> = fs::read_dir(run)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|p| {
+            fs::read_to_string(p.join("broker.pid"))
+                .ok()
+                .is_some_and(|s| s.trim() == broker.to_string())
+        })
+        .collect();
+    assert_eq!(receipts.len(), 1);
+    let epmd = fs::read_to_string(receipts[0].join("epmd.pid"))
+        .unwrap()
+        .trim()
+        .parse::<u32>()
+        .unwrap();
+    assert!(epmd > 1 && epmd != broker && ports[0] != 4369);
+    // Tie the temporary EPMD receipt to its own connected socket before terminating it.
+    let proof = flyenv_core::web_panel::owned_connection(epmd, ports[0]).unwrap();
+    assert!(
+        Command::new("/bin/kill")
+            .args(["-KILL", &epmd.to_string()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    drop(proof);
+    let until = std::time::Instant::now() + Duration::from_secs(25);
+    loop {
+        let state = call(&app, "rabbitmq.status", json!({}));
+        assert_eq!(state["generation"], generation);
+        if state["state"] == "error" {
+            assert_eq!(state["error"], "Private RabbitMQ EPMD exited");
+            assert!(state["pid"].is_null(), "{state}");
+            assert_eq!(call(&app, "rabbitmq.status", json!({})), state);
+            break;
+        }
+        assert!(std::time::Instant::now() < until, "{state}");
+        thread::sleep(Duration::from_millis(35));
+    }
+    for port in &ports {
+        assert!(TcpListener::bind(("127.0.0.1", *port)).is_ok(), "{port}");
+    }
+    assert_eq!(external_epmd(), foreign);
+    let new = call(&app, "rabbitmq.start", json!({"bin":bin}));
+    assert_ne!(new["generation"], generation);
+    assert_ne!(new["pid"], started["pid"]);
+    assert!(new["error"].is_null());
+    api(ports[3], "GET", "overview", None);
+    stop(&app);
+    let target = call(&app, "rabbitmq.ext.documentTarget", json!({"bin":bin}));
+    let kind = &target["logKind"];
+    let old = call(&app, "rabbitmq.logs", json!({"kind":kind}));
+    let log = Path::new(old["path"].as_str().unwrap());
+    assert!(log.starts_with(root.path().canonicalize().unwrap()) && log.is_file());
+    let saved = log.with_extension("previous");
+    fs::rename(log, &saved).unwrap();
+    let previous = fs::read(&saved).unwrap();
+    assert!(!previous.is_empty());
+    fs::write(log, "replacement").unwrap();
+    let clear = |cursor: &Value| {
+        app.request(
+            "rabbitmq.logClear",
+            &json!({"kind":kind,"expectedId":cursor["id"]}).to_string(),
+        )
+    };
+    assert_eq!(clear(&old["cursor"]).unwrap_err().code, "conflict");
+    assert_eq!(fs::read(log).unwrap(), b"replacement");
+    let current = call(&app, "rabbitmq.logs", json!({"kind":kind}));
+    assert_ne!(old["cursor"]["id"], current["cursor"]["id"]);
+    clear(&current["cursor"]).unwrap();
+    assert_eq!(fs::metadata(log).unwrap().len(), 0);
+    assert_eq!(fs::read(saved).unwrap(), previous);
+    assert_eq!(external_epmd(), foreign);
+    app.shutdown().unwrap();
+    eprintln!(
+        "Private EPMD {epmd} loss: BEAM {broker} exited, generation {generation} kept its first failure; new PID {}, ports {ports:?}, foreign {foreign:?}. Stale clear rejected.",
+        new["pid"]
+    );
+}
