@@ -2,40 +2,79 @@ import { signal } from "nsh"
 import type { AppModules, GroupPower } from "../../core/AppModules"
 import { t } from "../../lang/index"
 import type { GroupModel } from "./Model"
+import type { Group } from "./Wire"
+
+export interface StartupGroupMenu extends GroupPower {
+  groups(): { id: string; name: string; running: boolean; disabled: boolean }[]
+  toggleNamed(id: string): Promise<boolean>
+}
 
 export function createGroupPower(
   model: GroupModel,
   registry: () => AppModules,
   report: (error: string) => void,
-): GroupPower {
+): StartupGroupMenu {
   const acting = signal(false)
+  const visible = () => registry().isVisible("startup-group")
   const named = () =>
-    registry().isVisible("startup-group") &&
+    visible() &&
     model.groups().find((g) => g.id === model.defaultId() && g.items.length > 0)
   const legacy = () =>
     registry()
       .navigation()
       .filter((m) => m.groupControl && m.service)
-  const snapshotMissing = () => registry().isVisible("startup-group") && !model.hasSnapshot()
+  const snapshotMissing = () => visible() && !model.hasSnapshot()
+  const groupRunning = (group: Group) => group.items.some((item) => model.state(item) === "running")
+  const groupExecuting = (group: Group) => group.items.some((item) => model.state(item) === "executing")
   const running = () => {
     if (snapshotMissing()) return false
     const group = named()
     return group
-      ? group.items.some((item) => model.state(item) === "running")
+      ? groupRunning(group)
       : legacy().some((m) => m.service!.running())
   }
   const disabled = () => {
-    if (acting() || (registry().isVisible("startup-group") && (model.busy() || model.loading()))) return true
+    if (acting() || (visible() && (model.busy() || model.loading()))) return true
     if (snapshotMissing()) return false
     const group = named()
     return group
-      ? group.items.some((item) => model.state(item) === "executing")
+      ? groupExecuting(group)
       : legacy().every((m) => m.service!.disabled())
+  }
+  const runGroup = async (group: Group, interactive: boolean) => {
+    const ok = await model.run(group.id, groupRunning(group) ? "stop" : "start", undefined, interactive)
+    const problems = model.results().filter(
+      (row) => row.groupId === group.id && (row.outcome === "invalid" || row.outcome === "failed"),
+    )
+    if (problems.length)
+      report(problems.map((row) => row.id + " · " + (row.error || t("groupInvalid"))).join("\n"))
+    return ok && !problems.length
   }
   return {
     running,
     disabled,
-    warm: () => registry().isVisible("startup-group") ? model.load(true) : Promise.resolve(true),
+    warm: () => visible() ? model.load(true) : Promise.resolve(true),
+    groups: () => visible() ? model.groups().map((group) => ({
+      id: group.id,
+      name: group.name,
+      running: groupRunning(group),
+      disabled: acting() || model.busy() || model.loading() || !group.items.length || groupExecuting(group),
+    })) : [],
+    async toggleNamed(id) {
+      if (!visible() || acting() || model.busy() || model.loading()) return false
+      acting.set(true)
+      try {
+        if (!(await model.load())) throw new Error(model.error() || t("operationFailed"))
+        const group = visible() && model.groups().find((item) => item.id === id)
+        if (!group || !group.items.length || groupExecuting(group)) return false
+        return await runGroup(group, true)
+      } catch (error) {
+        report(String(error))
+        return false
+      } finally {
+        acting.set(false)
+      }
+    },
     label: () => {
       if (snapshotMissing()) return t("groupTitle")
       const group = named()
@@ -46,19 +85,9 @@ export function createGroupPower(
       acting.set(true)
       try {
         // Reopen the routing decision after the asynchronous store read.
-        if (registry().isVisible("startup-group") && !(await model.load(true))) throw new Error(model.error() || t("operationFailed"))
+        if (visible() && !(await model.load(true))) throw new Error(model.error() || t("operationFailed"))
         const group = named()
-        if (group) {
-          const ok = await model.run(group.id, running() ? "stop" : "start", undefined, interactive)
-          const problems = model
-            .results()
-            .filter((r) => r.outcome === "invalid" || r.outcome === "failed")
-          if (problems.length)
-            report(
-              problems.map((row) => row.id + " · " + (row.error || t("groupInvalid"))).join("\n"),
-            )
-          return ok && !problems.length
-        }
+        if (group) return await runGroup(group, interactive)
         const modules = legacy()
         const initialized = await Promise.allSettled(modules.map((m) => m.initialize?.()))
         const action = running() ? "stop" : "start"
