@@ -564,7 +564,7 @@
       "platforms": {
         "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
-        "linux": "NOT_RUN"
+        "linux": "FIXTURE_VERIFIED"
       },
       "reviews": {
         "pre": "docs/v1/reviews/redis-major-pre.md",
@@ -572,13 +572,19 @@
       },
       "evidence": [
         "docs/v1/evidence/macos/redis-product.md",
-        "docs/v1/evidence/macos/redis-major.md"
+        "docs/v1/evidence/macos/redis-major.md",
+        "docs/v1/evidence/linux/arm64-workspace.md"
       ],
       "platformRuns": {
         "macos": {
           "command": "python3 tests/ui/verify-redis-major.py --redis7 /tmp/flyenv-v1-redis-major-bins/v7/bin/redis-server --redis8 /opt/homebrew/bin/redis-server --screenshots-dir /tmp/flyenv-product-redis-images",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/redis-product.md"
+        },
+        "linux": {
+          "command": "Linux arm64 锁定工作区构建的 instance 与 major 测试程序，各以 --include-ignored --test-threads=1 执行；指向真实 Redis 7.2.12 和 8.6.0，后端夹具范围",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/linux/arm64-workspace.md"
         }
       },
       "reviewDecisions": {

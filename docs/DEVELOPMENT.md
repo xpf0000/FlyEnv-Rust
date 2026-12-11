@@ -34,6 +34,8 @@
 
 在仓库根运行以下命令。macOS 原生测试需要图形登录会话；运行桌面用例前可执行 `export FLYENV_POC_HOME="$(mktemp -d)"`。每个并行应用实例使用独立目录，重启持久化测试则复用同一目录。完整 E2E 脚本自行创建目录和临时回环端口。
 
+Linux arm64 的 Rust 工作区使用普通用户运行 `cargo check --workspace --locked` 与 `cargo test --workspace --locked --no-fail-fast -j 1`。在容器中用具备子进程回收能力的 init，才能验证服务退出后后代确实消失。运行 Redis 的 `instance` 实装用例时将测试版 `redis-server` 加入测试进程 PATH；双 major 用例另读取两个明确的二进制路径。[Linux 环境、命令及证据](v1/evidence/linux/arm64-workspace.md)
+
 | 变更范围 | 可复现命令 | 前提与观察点 |
 |---|---|---|
 | 模块注册与依赖边界 | `python3 scripts/check-architecture.py`、`python3 scripts/check-architecture.py --self-test`、`nsh test tests/architecture/Registry.test.tsx --target macos` | 确认 Rust 依赖方向、TS 导入、模块 ID 与 capability 一致。 |
