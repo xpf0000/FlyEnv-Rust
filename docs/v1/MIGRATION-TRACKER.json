@@ -1920,7 +1920,8 @@
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/meilisearch-service-pre.md"
+        "pre": "docs/v1/reviews/meilisearch-service-pre.md",
+        "post": "docs/v1/reviews/meilisearch-service-post.md"
       },
       "evidence": [
         "docs/v1/evidence/macos/meilisearch-service.md"
@@ -1998,6 +1999,76 @@
           "artifact": "docs/v1/evidence/macos/memcached-service.md"
         }
       }
+    },
+    {
+      "id": "typesense.installed-service",
+      "owner": "Typesense / shared INI and private indexes",
+      "source": [
+        "src/fork/module/Typesense/index.ts",
+        "src/render/components/Typesense/Config.vue",
+        "src/render/components/Typesense/Logs.vue"
+      ],
+      "implementation": [
+        "crates/modules/typesense/src/service.rs",
+        "crates/modules/typesense/src/document.rs",
+        "src/modules/Typesense/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/typesense.md",
+      "depends": [
+        "verified release",
+        "owned API and peering listeners",
+        "private directory ownership"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/typesense-service-pre.md",
+        "post": "docs/v1/reviews/typesense-service-post.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/typesense-service.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-typesense.py --typesense OLD NEW --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/typesense-service.md"
+        }
+      }
+    },
+    {
+      "id": "postgresql.pgadmin-companion",
+      "owner": "PostgreSQL / pgAdmin desktop and Python",
+      "source": [
+        "src/fork/module/Postgresql/pgAdmin.ts",
+        "src/fork/module/Postgresql/index.ts",
+        "src/render/components/PostgreSql/PgAdminPanel.ts",
+        "src/render/components/PostgreSql/PgAdminPython.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/pgadmin.md",
+      "depends": [
+        "owned PostgreSQL process",
+        "compatible Python",
+        "private package and SQLite",
+        "confirmed listener"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/pgadmin-companion-pre.md"
+      },
+      "evidence": []
     },
     {
       "id": "postgresql.service-profiles",
