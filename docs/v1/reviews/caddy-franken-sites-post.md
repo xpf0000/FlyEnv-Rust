@@ -17,3 +17,12 @@
 - 两组引擎进入普通应用路由并重复外部占用操作。从原快照查旧地址、从新快照查占用的新地址都返回空，未受影响的 FrankenPHP 仍取得同一站点的实际 URL。改成另一主域返回空，未支持的协议被拒绝。同一目录重开只有保存的新端口，两引擎均无活跃绑定；独立监听没有收到连接。释放引擎后四个私有 Web 端口均可再次绑定。
 - Wire 实际匹配 39 个数据类型和 67 个模块操作，协议负例通过。生产架构、架构负例及 TypeScript 检查通过。产品的 TLS/证书、浏览器实际外部交接、非 macOS 平台及低端口仍需单独验收。
 - 正常 AppKit 首次重新链接因临时磁盘不足中断，释放可重建缓存后两个正常窗口均通过。第一次测试使用宿主脚本的 SIGINT 并立即检查端口，碰到异步退出时序；最终验证改为侧栏退出并确认。旧 Caddy 61900 与 FrankenPHP 61901 同时服务时，编辑 Caddy 为外部占用的 61904，窗口准确显示 bind 错误并禁用 61904，FrankenPHP 61901 按钮仍可用，实际 PHP 返回 `frankenphp`。刷新保持；正式退出后四端口收回，同一目录重开显示占用地址且保持禁用。独立监听的接收队列为空。Rust Clippy 对这三个修改的库开启 `-D warnings` 通过。[部分成功的正常窗口](../evidence/macos/caddy-frankenphp-site-partial.png) · [正常窗口复跑脚本](../../../tests/ui/verify-caddy-sites.py)
+
+## 旧站点的 PHP 与回退端口
+
+`5b6a236` 补上上述两项旧数据差异。原版 `Host/Edit.vue` 按 minor 去重，`src/shared/siteRuntime.ts` 用数值 `phpVersion` 查首个相等条目；同一 minor 无法区别两条安装路径。正式实现让旧站点保留原值，只有已登记 PHP provider 在当前目录范围内拥有唯一可信 minor 时才使用其明确的 Unix socket。没有扫描、匹配缺失或同 minor 多路径分别返回诊断，改变绑定或改为静态需要在普通编辑器明确选择。
+
+- 两个独立临时根分别用 PHP-FPM 8.3.32 / 8.4.23 和 Caddy 2.11.2 / 2.8.4 验证。旧整数 83、84 从已受管目录里的原版格式 host.json 读回，纯列表读取后安装清单仍为 unscanned，FPM 没有启动，并逐字核对源文件未变。显式扫描和启动后，请求返回相应补丁版本及 `fpm-fcgi`；999 明确返回无匹配。增加另一个同 minor 的真实二进制后重新 Apply 显示多匹配错误，活 PID、原响应与原始数据保持。旧客户端不传新字段的普通修改保留 `phpVersionFull`、标记和缺失的 FrankenPHP 端口。人为指定 bin 后恢复服务，明确选静态后 PHP URL 返回 404。[业务回归](../../../crates/application/tests/host_legacy_php.rs)
+- 正常 macOS 窗口打开上述旧记录，显示 PHP 8.3.32 和已验证的实际路径。修改 Caddy 端口时，未触摸的 FrankenPHP 确实从 63726 变成 63727；手改 FrankenPHP 后保持独立，取消保留原 bytes。再次仅改 Caddy 后保存，文件中的 FrankenPHP 字段依然缺失，旧 PHP 值保持；重新编辑并选择静态后才清掉旧值。首次截图的测试保留 socket 导致背景呈现无关的 Nginx 冲突，最终重拍前先释放全部临时选端口 socket，完整流程通过。[同状态编辑器](../evidence/macos/legacy-site-runtime.png) · [普通窗口用例](../../../tests/ui/verify-legacy-site.py)
+
+本次从已受管的隔离目录读取原版格式，继续保留对系统目录、真实旧数据目录的所有权检查。没有执行旧用户目录的批量导入，Linux/Windows 的正常窗口未测。

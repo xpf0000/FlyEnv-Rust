@@ -54,6 +54,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-legacy-site-") as temporary, Exi
     for sock in ports:
         sock.bind(("127.0.0.1", 0))
     nginx, old, new, own = [sock.getsockname()[1] for sock in ports]
+    for sock in ports:
+        sock.close()
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(wait("nav-hosts") + press("nav-hosts") + wait("site-add") +
               'app.onDialog(()=>"Confirm")\n' + press("sidebar-exit"), expect_exit=True)
