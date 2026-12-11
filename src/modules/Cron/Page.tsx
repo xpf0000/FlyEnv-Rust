@@ -1,28 +1,33 @@
-import { Scroll, Text, View, windowSize } from "nsh"
+import { platform, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Dialog, Editor as TextEditor, Input } from "nsh/base"
-import { Action, Empty, confirm, faint, font, outline, row } from "../../components/UI"
+import { Action, Empty, confirm, faint, font, outline, row, Toggle } from "../../components/UI"
 import { t } from "../../lang"
 import { cronText as tr } from "./lang"
-import type { Draft, Job, Record as JobRun, Snapshot, Target } from "./Wire"
+import type { Draft, Job, Record as JobRun, Removal, Snapshot, SystemTasks, Target } from "./Wire"
 
 type Read<T> = () => T
 type State<T> = Read<T> & { set(value: T): void }
 type Editor = { value: Draft; original?: Job; revision: string; dirty: boolean }
 type History = { name: string; records: JobRun[] }
-interface CronPageModel {
+export interface CronPageModel {
   snapshot: Read<Snapshot | undefined>
   busy: Read<boolean>
   error: Read<string>
   draft: State<Editor | null>
   history: State<History | null>
+  systemTasks: Read<SystemTasks | null>
+  loadSystem(): Promise<boolean>
   load(): Promise<boolean>
   open(job?: Job): void
   update(patch: Partial<Draft>): void
-  save(): Promise<boolean>
-  remove(target: Target): Promise<boolean>
+  save(applySystem?: boolean): Promise<boolean>
+  toggle(job: Job, revision: string): Promise<boolean>
+  remove(target: Removal): Promise<boolean>
   run(target: Target, name: string): Promise<boolean>
   openHistory(job: Job): Promise<boolean>
 }
+
+const supportsSystem = platform.os === "macos" || platform.os === "linux"
 
 const fieldClass = "w-full min-h-8 rounded border border-input bg-background px-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
 
@@ -34,6 +39,13 @@ function EditTask(p: { model: CronPageModel }) {
     if (!p.model.busy()) p.model.draft.set(null)
   }
   const title = () => tr(editing()?.original ? "edit" : "add")
+  const save = async () => {
+    const current = editing()
+    if (!current || p.model.busy()) return
+    const affectsSystem = !!(current.original?.systemRegistered || current.original?.draft.enabled || current.value.enabled)
+    if (affectsSystem && !await confirm(tr(current.value.enabled ? "confirmApply" : "confirmDisable"), current.value.name + " · " + current.value.schedule)) return
+    if (editing() === current && !p.model.busy()) await p.model.save(affectsSystem)
+  }
   return (
     <Dialog open accessibilityLabel={title()} backdropClass="bg-overlay" closeOnBackdropPress={false}
       closeOnEscape={false} onCancel={() => void close()}
@@ -57,11 +69,18 @@ function EditTask(p: { model: CronPageModel }) {
               softWrap class="flex-1" />
           </View>
         </View>
+        <If when={supportsSystem}>
+          <View class={row + " justify-between"}>
+            <Text class={font}>{tr("scheduleEnabled")}</Text>
+            <Toggle id="cron-enabled" label={tr("scheduleEnabled")} checked={!!editing()?.value.enabled}
+              disabled={p.model.busy()} onChange={() => p.model.update({enabled: !editing()?.value.enabled})} />
+          </View>
+        </If>
         <If when={!!p.model.error()}><Text class="text-sm text-destructive">{p.model.error()}</Text></If>
         <View class={row + " justify-end"}>
           <Action id="cron-edit-cancel" label={t("cancel")} disabled={p.model.busy()} onPress={() => void close()} />
-          <Action id="cron-save" label={t("save")} disabled={p.model.busy() || !!editing()?.value.enabled}
-            primary onPress={() => void p.model.save()} />
+          <Action id="cron-save" label={t("save")} disabled={p.model.busy() || (!supportsSystem && !!editing()?.value.enabled)}
+            primary onPress={() => void save()} />
         </View>
       </View>
     </Dialog>
@@ -98,7 +117,15 @@ function Task(p: { job: Job; model: CronPageModel }) {
   const target = () => ({ id: p.job.id, revision: p.model.snapshot()?.revision ?? "" })
   const remove = async () => {
     const selected = target()
-    if (await confirm(t("remove"), tr("confirmRemove", { name: p.job.draft.name }))) await p.model.remove(selected)
+    const scheduled = p.job.systemRegistered || p.job.draft.enabled
+    if (await confirm(t("remove"), tr(scheduled ? "confirmRemoveScheduled" : "confirmRemove", {name:p.job.draft.name})))
+      await p.model.remove({...selected, applySystem: scheduled})
+  }
+  const toggle = async () => {
+    const original = p.job
+    const revision = target().revision
+    if (await confirm(tr(original.draft.enabled ? "confirmDisable" : "confirmApply"), original.draft.name + " · " + original.draft.schedule))
+      await p.model.toggle(original, revision)
   }
   const when = (millis: number) => new Date(millis).toLocaleString()
   return <View class={outline + " gap-2 p-3"}>
@@ -108,13 +135,18 @@ function Task(p: { job: Job; model: CronPageModel }) {
         <Text class={faint}>{p.job.hostId ? tr("selectSite", { id: p.job.hostId }) : tr("global")}</Text>
       </View>
       <View class={row + " flex-wrap"}>
+        <If when={supportsSystem}>
+          <Action id={"cron-toggle-" + p.job.id} label={tr(p.job.draft.enabled ? "disable" : "enable")}
+            disabled={p.model.busy()} onPress={() => void toggle()} />
+        </If>
         <Action id={"cron-run-" + p.job.id} label={tr("run")} disabled={p.model.busy()} onPress={() => void p.model.run(target(), p.job.draft.name)} />
         <Action id={"cron-history-" + p.job.id} label={tr("history")} disabled={p.model.busy()} onPress={() => void p.model.openHistory(p.job)} />
-        <Action id={"cron-edit-" + p.job.id} label={tr("editAction")} disabled={p.model.busy() || p.job.draft.enabled} onPress={() => p.model.open(p.job)} />
-        <Action id={"cron-remove-" + p.job.id} label={t("remove")} disabled={p.model.busy() || p.job.draft.enabled} onPress={() => void remove()} />
+        <Action id={"cron-edit-" + p.job.id} label={tr("editAction")} disabled={p.model.busy() || (!supportsSystem && p.job.draft.enabled)} onPress={() => p.model.open(p.job)} />
+        <Action id={"cron-remove-" + p.job.id} label={t("remove")} disabled={p.model.busy() || (!supportsSystem && p.job.draft.enabled)} onPress={() => void remove()} />
       </View>
     </View>
     <Text class="font-mono text-sm text-foreground">{p.job.draft.schedule}</Text>
+    <If when={p.job.systemRegistered}><Text class={faint}>{tr("registered")}</Text></If>
     <If when={!!p.job.lastRunTime}><Text class={faint}>{tr("last") + " · " + when(p.job.lastRunTime ?? 0)}</Text></If>
     <If when={!!p.job.nextRunTime}><Text class={faint}>{tr("next") + " · " + when(p.job.nextRunTime)}</Text></If>
     <If when={!!p.job.systemError}><Text class="text-sm text-destructive">{p.job.systemError}</Text></If>
@@ -124,17 +156,40 @@ function Task(p: { job: Job; model: CronPageModel }) {
 export function Page(p: { model: CronPageModel }) {
   const model = p.model
   const jobs = () => model.snapshot()?.jobs ?? []
+  const system = signal(false)
+  const select = (next: boolean) => {
+    if (model.busy() || next === system()) return
+    system.set(next)
+    if (next) void model.loadSystem()
+  }
   return <View testID="cron-jobs" class="min-w-0 flex-1 gap-3">
     <View class={row + " flex-wrap"}>
-      <Action id="cron-add" label={tr("add")} primary disabled={model.busy() || !model.snapshot()} onPress={() => model.open()} />
-      <Action id="cron-refresh" label={t("refresh")} disabled={model.busy()} onPress={() => void model.load()} />
-      <Text class={faint}>{tr("scheduler")}</Text>
+      <If when={supportsSystem}>
+        <Action id="cron-local" label={tr("localJobs")} disabled={model.busy() || !system()} onPress={() => select(false)} />
+        <Action id="cron-system" label={tr("systemTasks")} disabled={model.busy() || system()} onPress={() => select(true)} />
+      </If>
+      <If when={!system()}><Action id="cron-add" label={tr(jobs().length ? "addLicensed" : "add")} primary={!jobs().length} disabled={model.busy() || !model.snapshot()} onPress={() => model.open()} /></If>
+      <Action id="cron-refresh" label={t("refresh")} disabled={model.busy()} onPress={() => void (system() ? model.loadSystem() : model.load())} />
+      <If when={!supportsSystem}><Text class={faint}>{tr("scheduler")}</Text></If>
     </View>
+    <If when={!system() && !!model.snapshot()?.warning}><Text class={faint}>{model.snapshot()?.warning}</Text></If>
     <If when={!!model.error() && !model.draft()}><Text class="text-sm text-destructive">{model.error()}</Text></If>
     <Scroll class="min-h-0 flex-1">
       <View class="gap-2">
+        <If when={system()} else={<View class="gap-2">
         <If when={!jobs().length && !model.busy() && !model.error()}><Empty label={tr("noJobs")} /></If>
         <Each of={jobs()} key={job => job.id}>{job => <Task job={job()} model={model} />}</Each>
+        </View>}>
+          <If when={!!model.systemTasks() && !model.systemTasks()!.tasks.length}><Empty label={tr("noSystem")} /></If>
+          <Each of={model.systemTasks()?.tasks ?? []} key={item => item.id}>
+            {item => <View testID={"cron-system-" + item().id} class={outline + " gap-1 p-3"}>
+              <Text class={font}>{item().name}</Text>
+              <Text class={faint}>{item().isFlyEnv ? tr("managed") : tr("external")}</Text>
+              <Text class="select-text font-mono text-sm text-foreground">{item().schedule + "  " + item().command}</Text>
+              <If when={!!item().nextRunTime}><Text class={faint}>{tr("next") + " · " + new Date(item().nextRunTime).toLocaleString()}</Text></If>
+            </View>}
+          </Each>
+        </If>
       </View>
     </Scroll>
     <If when={!!model.draft()}><EditTask model={model} /></If>

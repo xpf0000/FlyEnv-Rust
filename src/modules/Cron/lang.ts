@@ -2,6 +2,8 @@ import { registerMessages, t } from "../../lang"
 
 registerMessages("cron", {
   add: ["Add Task", "添加任务"],
+  addLicensed: ["Add Task · License required", "添加任务 · 需要许可"],
+  licenseRequired: ["An active license is required to add another Cron task in this scope.", "在当前范围继续新增定时任务需要有效许可。"],
   edit: ["Edit Task", "编辑任务"],
   name: ["Task name", "任务名称"],
   command: ["Command", "命令"],
@@ -21,6 +23,18 @@ registerMessages("cron", {
   next: ["Next run", "下次执行"],
   exit: ["Exit code {code}", "退出码 {code}"],
   duration: ["{ms} ms", "{ms} 毫秒"],
+  systemTasks: ["System tasks", "系统任务"],
+  localJobs: ["FlyEnv tasks", "FlyEnv 任务"],
+  managed: ["FlyEnv task", "FlyEnv 托管任务"],
+  external: ["External task", "外部任务"],
+  noSystem: ["No tasks in this user’s crontab", "当前用户的 crontab 没有任务"],
+  scheduleEnabled: ["Schedule in the user crontab", "在当前用户的 crontab 中调度"],
+  enable: ["Enable", "启用"],
+  disable: ["Disable", "停用"],
+  registered: ["Registered in the user crontab", "已登记到当前用户的 crontab"],
+  confirmApply: ["Apply this task to your user crontab?", "将此任务应用到当前用户的 crontab？"],
+  confirmDisable: ["Remove this schedule from your crontab and keep the task?", "从当前用户的 crontab 移除计划并保留任务？"],
+  confirmRemoveScheduled: ["Remove {name} and its user crontab entry?", "删除 {name} 及其在当前用户 crontab 中的条目？"],
   scheduler: ["System scheduler setup is unavailable", "系统调度器暂不可设置"],
 })
 

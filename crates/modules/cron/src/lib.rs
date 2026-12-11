@@ -2,6 +2,8 @@
 
 pub mod expression;
 mod records;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod scheduler;
 mod store;
 
 use flyenv_module_api::module::{ModuleManifest, ModuleOperation, SoftwareModule};
@@ -33,6 +35,8 @@ struct Save {
     id: Option<String>,
     host_id: Option<u64>,
     draft: Draft,
+    #[serde(default)]
+    apply_system: bool,
 }
 
 #[derive(Deserialize)]
@@ -41,6 +45,19 @@ struct Target {
     revision: String,
     id: String,
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Remove {
+    id: String,
+    revision: String,
+    #[serde(default)]
+    apply_system: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Empty {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -67,11 +84,15 @@ struct JobView {
 struct Snapshot {
     revision: String,
     jobs: Vec<JobView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    warning: Option<String>,
 }
 
 pub struct Cron {
     owner: ManagedDirectory,
     files: Mutex<()>,
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    scheduler: scheduler::UnixScheduler,
     active: Mutex<BTreeSet<String>>,
 }
 
@@ -82,6 +103,8 @@ impl Cron {
         Ok(Self {
             owner,
             files: Mutex::new(()),
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            scheduler: scheduler::UnixScheduler::system(),
             active: Mutex::new(BTreeSet::new()),
         })
     }
@@ -128,6 +151,7 @@ impl Cron {
         Snapshot {
             revision: catalog.revision,
             jobs,
+            warning: None,
         }
     }
 
@@ -146,45 +170,114 @@ impl Cron {
         if args.host_id.is_some_and(|id| id > MAX_INTEGER) {
             return Err(Error::new("argument", "Invalid Host identity"));
         }
-        if let Some(id) = args.id {
+        let (mut job, was_registered) = if let Some(id) = args.id {
             self.require_idle(&id)?;
-            let job = catalog
-                .jobs
-                .iter_mut()
-                .find(|job| job.id == id)
-                .ok_or_else(|| Error::new("missing", "Cron job not found"))?;
-            check_unregistered(job.draft.enabled || draft.enabled)?;
-            job.updated_at = now();
-            job.draft = draft;
-            job.set_scope(args.host_id);
+            let previous = catalog.select(&id)?;
+            (previous.clone(), scheduled(previous))
         } else {
-            check_unregistered(draft.enabled)?;
-            let time = now();
-            let mut job = Job {
-                id: create_id()?,
-                created_at: time,
-                updated_at: time,
-                host_id: None,
-                scope: None,
-                draft,
-                properties: BTreeMap::new(),
-            };
-            job.set_scope(args.host_id);
-            catalog.jobs.insert(0, job);
+            // Original statistics count the whole selected scope, before text/state filters.
+            // No trusted active-license provider is registered yet.
+            if catalog.jobs.iter().any(|job| {
+                args.host_id
+                    .is_none_or(|scope| job.host_id.unwrap_or(0) == scope)
+            }) {
+                return Err(Error::new(
+                    "license",
+                    "An active license is required to add another Cron task in this scope",
+                ));
+            }
+            (
+                Job {
+                    id: create_id()?,
+                    created_at: now(),
+                    updated_at: 0,
+                    host_id: None,
+                    scope: None,
+                    draft: draft.clone(),
+                    properties: BTreeMap::new(),
+                },
+                false,
+            )
+        };
+        job.updated_at = now();
+        job.draft = draft;
+        job.set_scope(args.host_id.or(job.host_id));
+        let touches_system = was_registered || job.draft.enabled;
+        if touches_system {
+            job.properties
+                .insert("systemRegistered".into(), job.draft.enabled.into());
+            job.properties.remove("systemError");
+            if job.draft.enabled {
+                job.properties.insert(
+                    "systemTaskName".into(),
+                    format!("FlyEnv-Cron-{}", job.id).into(),
+                );
+            } else {
+                job.properties.remove("systemTaskName");
+            }
         }
-        catalog.persist(&self.owner)?;
-        Ok(self.snapshot(catalog, None))
+        catalog.jobs.retain(|old| old.id != job.id);
+        catalog.jobs.insert(0, job.clone());
+        let warning = if touches_system {
+            self.change(&job.id, Some(&job), args.apply_system, || {
+                catalog.persist(&self.owner)
+            })?
+        } else {
+            catalog.persist(&self.owner)?;
+            None
+        };
+        Ok(Snapshot {
+            warning,
+            ..self.snapshot(catalog, None)
+        })
     }
 
-    fn remove(&self, args: Target) -> Result<Snapshot> {
+    fn change(
+        &self,
+        id: &str,
+        job: Option<&Job>,
+        confirmed: bool,
+        persist: impl FnOnce() -> Result<()>,
+    ) -> Result<Option<String>> {
+        if !confirmed {
+            return Err(Error::new(
+                "scheduler",
+                "Confirm the change to your user crontab.",
+            ));
+        }
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        {
+            self.scheduler.change(&self.owner, id, job, persist)
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        {
+            let _ = (id, job, persist);
+            Err(Error::new(
+                "unsupported_platform",
+                "System scheduling is unavailable on this platform",
+            ))
+        }
+    }
+
+    fn remove(&self, args: Remove) -> Result<Snapshot> {
         let _files = lock(&self.files)?;
         let mut catalog = Catalog::read(&self.owner)?;
         catalog.require_revision(&args.revision)?;
         self.require_idle(&args.id)?;
-        check_unregistered(catalog.select(&args.id)?.draft.enabled)?;
+        let touches_system = scheduled(catalog.select(&args.id)?);
         catalog.jobs.retain(|job| job.id != args.id);
-        catalog.persist(&self.owner)?;
-        Ok(self.snapshot(catalog, None))
+        let warning = if touches_system {
+            self.change(&args.id, None, args.apply_system, || {
+                catalog.persist(&self.owner)
+            })?
+        } else {
+            catalog.persist(&self.owner)?;
+            None
+        };
+        Ok(Snapshot {
+            warning,
+            ..self.snapshot(catalog, None)
+        })
     }
 
     fn run(&self, args: Target) -> Result<RunRecord> {
@@ -212,14 +305,13 @@ impl Cron {
     }
 }
 
-fn check_unregistered(enabled: bool) -> Result<()> {
-    if enabled {
-        return Err(Error::new(
-            "scheduler",
-            "Editing an enabled job requires the system scheduler",
-        ));
-    }
-    Ok(())
+fn scheduled(job: &Job) -> bool {
+    job.draft.enabled
+        || job
+            .properties
+            .get("systemRegistered")
+            .and_then(serde_json::Value::as_bool)
+            == Some(true)
 }
 
 struct RunningJob<'a> {
@@ -244,6 +336,15 @@ impl SoftwareModule for Cron {
             ModuleOperation::new("jobs", |args: List| {
                 let _guard = lock(&self.files)?;
                 Ok(self.snapshot(Catalog::read(&self.owner)?, args.host_id))
+            }),
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            ModuleOperation::new("systemTasks", |_: Empty| self.scheduler.list(&self.owner)),
+            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+            ModuleOperation::new("systemTasks", |_: Empty| {
+                Err::<(), _>(Error::new(
+                    "unsupported_platform",
+                    "System scheduling is unavailable on this platform",
+                ))
             }),
             ModuleOperation::new("saveJob", |args| self.save(args)),
             ModuleOperation::new("removeJob", |args| self.remove(args)),
@@ -290,6 +391,7 @@ mod tests {
                 id: None,
                 host_id: Some(19),
                 draft: draft(cwd.clone()),
+                apply_system: false,
             })
             .unwrap();
         let row = &saved.jobs[0];
@@ -326,7 +428,11 @@ mod tests {
         assert_eq!(records::read(&reopened.owner, &id, 50).unwrap().len(), 1);
         assert!(
             reopened
-                .remove(Target { revision, id })
+                .remove(Remove {
+                    revision,
+                    id,
+                    apply_system: false
+                })
                 .unwrap()
                 .jobs
                 .is_empty()
@@ -347,7 +453,8 @@ mod tests {
         assert_eq!(entry.properties["futureField"], "undisturbed");
         catalog.persist(&cron.owner).unwrap();
         let error = cron
-            .remove(Target {
+            .remove(Remove {
+                apply_system: false,
                 revision: catalog.revision,
                 id: "legacy-unit".into(),
             })

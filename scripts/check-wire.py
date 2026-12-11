@@ -49,7 +49,8 @@ def render(schema, inherited=(), base=None):
         elif isinstance(spec, list):
             lines.append(f"export type {name} = " + " | ".join(map(json.dumps, spec)))
         elif not spec:
-            lines.append(f"export type {name} = Record<string, never>")
+            empty = "{ [key: string]: never }" if "Record" in schema else "Record<string, never>"
+            lines.append(f"export type {name} = {empty}")
         else:
             lines.append(f"export interface {name} {{")
             lines.extend(f"  {field}: {ts_type(kind)}" for field, kind in spec.items())
@@ -147,15 +148,20 @@ def main():
                        check=True, cwd=ROOT, env={**os.environ, "FLYENV_WIRE_SAMPLES": str(path)})
         data = json.loads(path.read_text())
         if os.name == "posix":
-            hosts_path = Path(temp) / "hosts-private.json"
-            subprocess.run(["cargo", "test", "--locked", "-p", "flyenv-hosts", "--lib",
-                            "private_peer_wire_samples"], check=True, cwd=ROOT,
-                           env={**os.environ, "FLYENV_HOSTS_WIRE_SAMPLES": str(hosts_path)})
-            data["modules"]["hosts"].update(json.loads(hosts_path.read_text()))
+            private = (
+                ("hosts", "private_peer_wire_samples", "FLYENV_HOSTS_WIRE_SAMPLES"),
+                ("cron", "private_cron_route_wire_samples", "FLYENV_CRON_WIRE_SAMPLES"),
+            )
+            for owner, test, variable in private:
+                sample_path = Path(temp) / (owner + "-private.json")
+                subprocess.run(["cargo", "test", "--locked", "-p", "flyenv-" + owner, "--lib", test],
+                               check=True, cwd=ROOT, env={**os.environ, variable: str(sample_path)})
+                data["modules"][owner].update(json.loads(sample_path.read_text()))
         else:
-            # These Unix writes explicitly return unsupported/unavailable on Windows.
+            # Unix system operations return an explicit unsupported/unavailable error on Windows.
             for name in ("prepareSystemHosts", "commitSystemHosts"):
                 features["hosts"]["operations"].pop(name)
+            features["cron"]["operations"].pop("systemTasks")
     samples(common, data["common"])
     if data["modules"].keys() != features.keys():
         raise ValueError("module contract coverage differs")

@@ -4,11 +4,13 @@ import { ModuleClient } from "../../bridge/ModuleClient"
 import type { ModuleDefinition } from "../../core/AppModules"
 import { fail } from "../../core/Notification"
 import { Page } from "./Page"
-import type { Draft, Job, Operations, Record as JobRun, Snapshot, Target } from "./Wire"
+import { cronText } from "./lang"
+import type { Draft, Job, Operations, Record as JobRun, Removal, Snapshot, SystemTasks, Target } from "./Wire"
 
-export function createCronModule(): ModuleDefinition {
-  const client = new ModuleClient<Installation, Operations>("cron")
+type CronClient = Pick<ModuleClient<Installation, Operations>, "specific">
+export function createCronModule(client: CronClient = new ModuleClient<Installation, Operations>("cron")): ModuleDefinition {
   const snapshot = signal<Snapshot | undefined>(undefined)
+  const systemTasks = signal<SystemTasks | null>(null)
   const busy = signal(false)
   const error = signal("")
   const draft = signal<{ value: Draft; original?: Job; revision: string; dirty: boolean } | null>(null)
@@ -37,10 +39,19 @@ export function createCronModule(): ModuleDefinition {
   }
   const load = () => task(refresh)
   const model = {
-    snapshot, busy, error, draft, history, load,
+    snapshot, busy, error, draft, history, load, systemTasks,
+    loadSystem: () => task(async () => {
+      systemTasks.set(null)
+      const result = await client.specific("systemTasks", {})
+      if (active) systemTasks.set(result)
+    }),
     open(job?: Job) {
       const revision = snapshot()?.revision
       if (!revision || busy()) return
+      if (!job && snapshot()?.jobs.length) {
+        error.set(cronText("licenseRequired"))
+        return
+      }
       draft.set({ original: job, revision, dirty: false, value: job?.draft ?? {
         name: "", command: "", schedule: "*/15 * * * *", enabled: false,
       } })
@@ -49,18 +60,25 @@ export function createCronModule(): ModuleDefinition {
       const editing = draft()
       if (editing && !busy()) draft.set({ ...editing, value: { ...editing.value, ...patch }, dirty: true })
     },
-    async save() {
+    async save(applySystem?: boolean) {
       const editing = draft()
       if (!editing) return false
       return task(async () => {
         const result = await client.specific("saveJob", {
           id: editing.original?.id, hostId: editing.original?.hostId ?? undefined,
-          revision: editing.revision, draft: editing.value,
+          revision: editing.revision, draft: editing.value, applySystem,
         })
         if (active) { snapshot.set(result); draft.set(null) }
       })
     },
-    remove: (target: Target) => task(async () => {
+    toggle: (job: Job, revision: string) => task(async () => {
+      const result = await client.specific("saveJob", {
+        id:job.id, hostId:job.hostId ?? undefined, revision, applySystem:true,
+        draft:{...job.draft, enabled:!job.draft.enabled},
+      })
+      if (active) snapshot.set(result)
+    }),
+    remove: (target: Removal) => task(async () => {
       const result = await client.specific("removeJob", target)
       if (active) snapshot.set(result)
     }),

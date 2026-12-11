@@ -4,15 +4,20 @@
   "Draft": {"name":"string","command":"string","schedule":"string","enabled":"boolean","description?":"string","workDir?":"string"},
   "Job": {"id":"string","hostId":"uint53?","scope":"Scope","draft":"Draft","systemRegistered":"boolean","systemError":"string?","nextRunTime":"uint53","lastRunTime":"uint53?","lastExitCode":"number?"},
   "Record": {"id":"string","jobId":"string","hostId":"uint53?","scope":"Scope?","startedAt":"uint53","finishedAt":"uint53","duration":"uint53","exitCode":"number","output":"string?","error":"string?","recordError":"string?"},
-  "Snapshot": {"revision":"string","jobs":"Job[]"},
+  "Snapshot": {"revision":"string","jobs":"Job[]","warning?":"string"},
   "List": {"hostId?":"uint53"},
   "Target": {"id":"string","revision":"string"},
-  "Save": {"id?":"string","revision":"string","hostId?":"uint53","draft":"Draft"},
+  "Save": {"id?":"string","revision":"string","hostId?":"uint53","applySystem?":"boolean","draft":"Draft"},
   "History": {"id":"string","limit?":"u32"},
+  "Empty": {},
+  "Removal": {"id":"string","revision":"string","applySystem?":"boolean"},
+  "SystemTask": {"id":"string","platform":"string","name":"string","fullName":"string","schedule":"string","command":"string","nextRunTime":"uint53","state":"string","enabled":"boolean","isFlyEnv":"boolean","jobId":"string?","raw":"string"},
+  "SystemTasks": {"revision":"string","tasks":"SystemTask[]"},
   "operations": {
+    "systemTasks": {"args":"Empty","result":"SystemTasks"},
     "jobs": {"args":"List","result":"Snapshot"},
     "saveJob": {"args":"Save","result":"Snapshot"},
-    "removeJob": {"args":"Target","result":"Snapshot"},
+    "removeJob": {"args":"Removal","result":"Snapshot"},
     "runJob": {"args":"Target","result":"Record"},
     "history": {"args":"History","result":"Record[]"}
   }

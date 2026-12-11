@@ -35,6 +35,7 @@ export interface Record {
 export interface Snapshot {
   revision: string
   jobs: Job[]
+  warning?: string
 }
 export interface List {
   hostId?: number
@@ -47,16 +48,42 @@ export interface Save {
   id?: string
   revision: string
   hostId?: number
+  applySystem?: boolean
   draft: Draft
 }
 export interface History {
   id: string
   limit?: number
 }
+export type Empty = { [key: string]: never }
+export interface Removal {
+  id: string
+  revision: string
+  applySystem?: boolean
+}
+export interface SystemTask {
+  id: string
+  platform: string
+  name: string
+  fullName: string
+  schedule: string
+  command: string
+  nextRunTime: number
+  state: string
+  enabled: boolean
+  isFlyEnv: boolean
+  jobId: string | null
+  raw: string
+}
+export interface SystemTasks {
+  revision: string
+  tasks: SystemTask[]
+}
 export interface Operations {
+  systemTasks: { args: Empty; result: SystemTasks }
   jobs: { args: List; result: Snapshot }
   saveJob: { args: Save; result: Snapshot }
-  removeJob: { args: Target; result: Snapshot }
+  removeJob: { args: Removal; result: Snapshot }
   runJob: { args: Target; result: Record }
   history: { args: History; result: Record[] }
 }
