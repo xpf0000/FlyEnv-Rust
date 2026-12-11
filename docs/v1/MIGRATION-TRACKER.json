@@ -1610,6 +1610,20 @@
       }
     },
     {
+      "id": "python.new-project-templates",
+      "owner": "Python project template and terminal execution providers",
+      "source": ["src/render/components/Python/CreateProject.vue", "src/render/components/Host/CreateProject/python/version.ts", "src/render/components/Host/CreateProject/python/create.vue", "src/render/components/Host/CreateProject/python/create.win.vue", "src/render/util/XTerm.ts"],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/python.md",
+      "depends": ["verified Python interpreter", "explicit working directory", "trusted terminal completion and cancellation"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/python-templates-pre.md"},
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
       "id": "php.fpm-owner",
       "owner": "PhpModule / PHP-FPM process owners",
       "source": [
