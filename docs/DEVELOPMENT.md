@@ -63,6 +63,10 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 
 在 macOS 运行 `python3 tests/ui/verify-system-hosts.py`。流程使用新数据根登记测试域名、重新打开站点抽屉、恢复无效清单，并检查系统文件的 inode、修改时间和摘要。文件合并、临时发布和冲突运行 `cargo test -p flyenv-hosts`；读取失败和迟到结果运行 `nsh test tests/ui/SystemHosts.test.tsx --target macos`。
 
+### 验证同根 Apache 与 Nginx 站点
+
+提供已安装的两个 PHP-FPM、Apache、Nginx、OpenSSL 路径，分别设置 FLYENV_TEST_FPM、FLYENV_TEST_FPM_2、FLYENV_TEST_HTTPD、FLYENV_TEST_NGINX、FLYENV_TEST_OPENSSL。执行 `cargo test --locked -p flyenv-application --test host_sites -- --ignored --nocapture --test-threads=1`。正常窗口执行 `python3 tests/ui/verify-host-sites.py --nginx "$FLYENV_TEST_NGINX" --httpd "$FLYENV_TEST_HTTPD" --openssl "$FLYENV_TEST_OPENSSL"`。系统 hosts、数据库和全局服务不参与此流。[实测范围](v1/evidence/macos/apache-host-sites.md)
+
 ### 验证 Apache 普通用户服务
 
 macOS 有两套实际 httpd 时，可运行 `python3 tests/ui/verify-apache.py --httpd /opt/homebrew/bin/httpd --httpd /usr/sbin/httpd`。两套引擎的配置、运行回执、网站和日志都放在临时应用根。对实际二进制、端口冲突和退出来一次后端验证可运行 `FLYENV_TEST_APACHE_BINS=/opt/homebrew/bin/httpd:/usr/sbin/httpd cargo test -p flyenv-application --test apache_service -- --ignored --nocapture`。

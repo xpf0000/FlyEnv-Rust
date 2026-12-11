@@ -14,10 +14,12 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     assert_eq!(initial["items"], json!([]));
     let args = json!({"revision":initial["revision"],"site":{
         "name":"wire.test","alias":"local.wire.test","root":root,"httpPort":18081,
-        "httpsPort":18443,"useSsl":false,"cert":"","key":"","phpBin":null
+        "httpsPort":18443,"apachePort":19081,"apacheHttpsPort":19443,"useSsl":false,"cert":"","key":"","phpBin":null
     }});
     let saved = call("saveSite", &args);
     assert_eq!(saved["items"][0]["name"], "wire.test");
+    assert_eq!(saved["items"][0]["apachePort"], 19081);
+    assert_eq!(saved["items"][0]["apacheHttpsPort"], 19443);
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     let preview = {
         let mut data = call("systemHostsPreview", &json!({}));

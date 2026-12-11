@@ -6,6 +6,8 @@ export interface SiteDraft {
   root: string
   httpPort: number
   httpsPort: number
+  apachePort?: number
+  apacheHttpsPort?: number
   useSsl: boolean
   cert: string
   key: string
@@ -18,6 +20,8 @@ export interface Site {
   root: string
   httpPort: number
   httpsPort: number
+  apachePort?: number
+  apacheHttpsPort?: number
   useSsl: boolean
   cert: string
   key: string

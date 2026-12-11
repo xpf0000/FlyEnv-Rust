@@ -13,11 +13,14 @@ from node_window import application_environment, show_node_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--nginx", type=Path, required=True)
+parser.add_argument("--httpd", type=Path, help="Also serve and verify the same registrations with this Apache installation")
 parser.add_argument("--openssl", type=Path, required=True)
 parser.add_argument("--screenshots-dir", type=Path)
 args = parser.parse_args()
 binary = args.nginx.resolve(strict=True)
 target = quote(str(binary), safe="")
+httpd = args.httpd.resolve(strict=True) if args.httpd else None
+apache_target = quote(str(httpd), safe="") if httpd else None
 
 
 def port():
@@ -57,10 +60,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
     show_node_navigation(state)
     flags = state / "module-visibility.json"
     config = json.loads(flags.read_text())
-    config["showItem"].update({"hosts": True, "node": False, "mongodb": False})
+    config["showItem"].update({"hosts": True, "nginx": True, "apache": bool(httpd), "node": False, "mongodb": False})
     flags.write_text(json.dumps(config))
     env = application_environment(base, base / "fnm", base / "nvm")
-    env["PATH"] = str(binary.parent) + os.pathsep + env["PATH"]
+    env["PATH"] = os.pathsep.join([str(binary.parent), *([str(httpd.parent)] if httpd else []), env["PATH"]])
     project = base / "shared site directory"
     project.mkdir()
     (project / "index.html").write_text("proof from private site directory")
@@ -69,8 +72,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
     subprocess.run([args.openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                     "-subj", "/CN=first.test", "-addext", "subjectAltName=DNS:first.test,DNS:renamed.test,DNS:alias.test",
                     "-keyout", key, "-out", crt], env=env, check=True, capture_output=True)
-    first, second, secure, base_port = (port() for _ in range(4))
-    assert len({first, second, secure, base_port}) == 4
+    first, second, secure, base_port, apache_http, apache_tls, apache_base = (port() for _ in range(7))
+    assert len({first, second, secure, base_port, apache_http, apache_tls, apache_base}) == 7
 
     def request(name, number, certificate=None):
         scheme = "https" if certificate else "http"
@@ -83,8 +86,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
     def new_site(steps, name, port, tls=False):
         fill = click("site-add") + wait("site-name") + field("site-name", name)
         fill += field("site-root", project) + field("site-http-port", port)
+        if httpd:
+            fill += field("site-apache-http-port", apache_http)
         if tls:
             fill += click("site-tls") + wait("site-https-port") + field("site-https-port", secure)
+            if httpd:
+                fill += field("site-apache-https-port", apache_tls)
             fill += field("site-certificate", crt) + field("site-key", key)
         steps(fill + click("site-save") + text(name)
               + 'await app.waitUntil(()=>app.count("id:site-save")===0,{timeout:10000})\n')
@@ -104,15 +111,32 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
               + wait("service-start-" + target) + click("service-start-" + target) + wait("service-stop-" + target))
         assert request("first.test", first) == "proof from private site directory"
         assert request("first.test", secure, crt) == "proof from private site directory"
+        if httpd:
+            settings = f"Listen 127.0.0.1:{apache_base}\nLogLevel info\n"
+            steps(click("nav-apache") + wait("apache-tabs") + click("tab-service")
+                  + wait("select-" + apache_target) + click("select-" + apache_target)
+                  + click("tab-config") + wait("apache-config-editor")
+                  + 'await app.paste("id:apache-config-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
+                  + f'await app.paste("id:apache-config-editor",{{text:{json.dumps(settings)}}})\n'
+                  + 'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")))\n'
+                  + click("notice-close") + click("tab-service") + wait("service-start-" + apache_target)
+                  + click("service-start-" + apache_target) + wait("service-stop-" + apache_target))
+            assert request("first.test", apache_http) == "proof from private site directory"
+            assert request("first.test", apache_tls, crt) == "proof from private site directory"
         steps(click("nav-hosts") + wait("site-row-" + first_id))
         new_site(steps, "second.test", second)
         second_id = next(row["id"] for row in records() if row["name"] == "second.test")
         assert request("second.test", second) == "proof from private site directory"
         steps(click("site-edit-" + first_id) + wait("site-name") + field("site-name", "renamed.test")
-              + field("site-alias", "alias.test") + screenshot("host-edit.png") + click("site-save") + text("renamed.test"))
+              + field("site-alias", "alias.test") + (f'expect(app.value("id:site-apache-http-port")).toBe("{apache_http}")\n'
+                 + f'expect(app.value("id:site-apache-https-port")).toBe("{apache_tls}")\n' if httpd else "")
+              + screenshot("apache-host-edit.png" if httpd else "host-edit.png") + click("site-save") + text("renamed.test"))
         assert request("alias.test", secure, crt) == "proof from private site directory"
+        if httpd:
+            assert request("alias.test", apache_tls, crt) == "proof from private site directory"
+            assert request("second.test", apache_http) == "proof from private site directory"
         assert next(row["id"] for row in records() if row["name"] == "renamed.test") == first_id
-        steps(screenshot("host-sites.png") + 'app.onDialog(()=>"Cancel")\n' + click("site-remove-" + first_id))
+        steps(screenshot("apache-host-sites.png" if httpd else "host-sites.png") + 'app.onDialog(()=>"Cancel")\n' + click("site-remove-" + first_id))
         assert request("alias.test", secure, crt) == "proof from private site directory"
         steps('app.onDialog(()=>"Confirm")\n' + click("site-remove-" + first_id)
               + 'await app.waitUntil(()=>app.count("id:site-row-' + first_id + '")===0,{timeout:30000})\n'
@@ -122,7 +146,14 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         with socket.socket() as peer:
             assert peer.connect_ex(("127.0.0.1", first)) != 0
         assert request("second.test", second) == "proof from private site directory"
-        steps(click("sidebar-exit"), expect_exit=True)
-    with socket.socket() as peer:
-        assert peer.connect_ex(("127.0.0.1", second)) != 0
+        if httpd:
+            assert request("second.test", apache_http) == "proof from private site directory"
+            with socket.socket() as peer:
+                assert peer.connect_ex(("127.0.0.1", apache_tls)) != 0
+        steps('app.onDialog(()=>"Confirm")\n' + click("sidebar-exit"), expect_exit=True)
+    for number in ([second, apache_http, apache_base] if httpd else [second]):
+        with socket.socket() as peer:
+            assert peer.connect_ex(("127.0.0.1", number)) != 0
+    if httpd:
+        print(f"Verified the same directory on Apache HTTP {apache_http}, named TLS {apache_tls}, edit, removal and owned shutdown.")
     print(f"Verified real host HTTP {first}/{second}, certificate-verified TLS {secure}, stable IDs and isolated shutdown.")

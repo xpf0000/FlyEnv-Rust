@@ -1,8 +1,8 @@
 {
   "module": "hosts",
   "NoArgs": {},
-  "SiteDraft": {"name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","useSsl":"boolean","cert":"string","key":"string","phpBin":"string?"},
-  "Site": {"id":"string","name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","useSsl":"boolean","cert":"string","key":"string","phpBin":"string?"},
+  "SiteDraft": {"name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","apachePort?":"u32","apacheHttpsPort?":"u32","useSsl":"boolean","cert":"string","key":"string","phpBin":"string?"},
+  "Site": {"id":"string","name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","apachePort?":"u32","apacheHttpsPort?":"u32","useSsl":"boolean","cert":"string","key":"string","phpBin":"string?"},
   "SiteList": {"revision":"string","items":"Site[]","applyError":"string?","staged":"boolean"},
   "SystemHostsPreview": {"path":"string","content":"string","digest":"string","entries":"string?","merged":"string?","error":"string?"},
   "SaveSite": {"revision":"string","id?":"string","site":"SiteDraft"},

@@ -17,6 +17,10 @@ pub struct SiteDraft {
     pub root: PathBuf,
     pub http_port: u16,
     pub https_port: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apache_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apache_https_port: Option<u16>,
     pub use_ssl: bool,
     pub cert: PathBuf,
     pub key: PathBuf,
@@ -157,18 +161,28 @@ impl SiteDraft {
     }
 
     fn into_row(self, before: Option<&Value>, id: &str) -> Value {
-        let mut row = before.cloned().unwrap_or_else(|| json!({
-            "id":id,"type":"php","url":"","envFile":"","autoSSL":false,
-            "nginx":{"rewrite":""},
-            "port":{"apache":80,"apache_ssl":443,"caddy":80,"caddy_ssl":443,"tomcat":8080,"tomcat_ssl":8443},
-            "ssl":{}
-        }));
+        let mut row = before.cloned().unwrap_or_else(|| {
+            json!({
+                "id":id,"type":"php","url":"","envFile":"","autoSSL":false,
+                "nginx":{"rewrite":""},
+                "port":{"caddy":80,"caddy_ssl":443,"tomcat":8080,"tomcat_ssl":8443},
+                "ssl":{}
+            })
+        });
         row["name"] = json!(self.name);
         row["alias"] = json!(self.alias);
         row["root"] = json!(self.root);
         row["useSSL"] = json!(self.use_ssl);
         row["port"]["nginx"] = json!(self.http_port);
         row["port"]["nginx_ssl"] = json!(self.https_port);
+        for (name, value) in [
+            ("apache", self.apache_port),
+            ("apache_ssl", self.apache_https_port),
+        ] {
+            if let Some(port) = value {
+                row["port"][name] = json!(port);
+            }
+        }
         row["ssl"]["cert"] = json!(self.cert);
         row["ssl"]["key"] = json!(self.key);
         row["phpBin"] = json!(self.php_bin);
@@ -195,6 +209,12 @@ impl Document {
                             root: path(row, "root"),
                             http_port: port(row, "nginx", 80),
                             https_port: port(row, "nginx_ssl", 443),
+                            apache_port: row["port"]["apache"]
+                                .as_u64()
+                                .and_then(|n| u16::try_from(n).ok()),
+                            apache_https_port: row["port"]["apache_ssl"]
+                                .as_u64()
+                                .and_then(|n| u16::try_from(n).ok()),
                             use_ssl: row["useSSL"].as_bool().unwrap_or(false),
                             cert: path(&row["ssl"], "cert"),
                             key: path(&row["ssl"], "key"),
@@ -297,6 +317,37 @@ impl Sites {
         draft.validate()?;
         self.update(revision, |doc| {
             let position = key.map(|id| doc.position(id)).transpose()?;
+            // Missing optional fields from older clients preserve the saved Apache bindings.
+            let previous = position.map(|index| &doc.rows[index]);
+            for (name, requested) in [
+                ("apache", &mut draft.apache_port),
+                ("apache_ssl", &mut draft.apache_https_port),
+            ] {
+                let previous_port = previous
+                    .and_then(|row| row["port"][name].as_u64())
+                    .and_then(|n| u16::try_from(n).ok());
+                if requested.is_some_and(|port| (1..1024).contains(&port))
+                    && *requested != previous_port
+                {
+                    return Err(Error::new(
+                        "port",
+                        "Choose an unprivileged Apache port (1024–65535)",
+                    ));
+                }
+                *requested = requested.or(previous_port);
+            }
+            let apache_http = draft.apache_port.unwrap_or(0);
+            let apache_tls = if draft.use_ssl {
+                draft.apache_https_port.unwrap_or(0)
+            } else {
+                0
+            };
+            if apache_http > 0 && apache_http == apache_tls {
+                return Err(Error::new(
+                    "port",
+                    "The Apache HTTP and HTTPS ports must differ",
+                ));
+            }
             let names: BTreeSet<_> = draft.names().collect();
             let occupied = doc.list().items.into_iter().any(|row| {
                 if key == Some(&row.id) {
@@ -308,8 +359,20 @@ impl Sites {
                 let mixed_protocols = (row.draft.use_ssl
                     && row.draft.https_port == draft.http_port)
                     || (draft.use_ssl && row.draft.http_port == draft.https_port);
+                let other_http = row.draft.apache_port.unwrap_or(0);
+                let other_tls = if row.draft.use_ssl {
+                    row.draft.apache_https_port.unwrap_or(0)
+                } else {
+                    0
+                };
+                let apache_mixed = (apache_http > 0 && apache_http == other_tls)
+                    || (apache_tls > 0 && apache_tls == other_http);
+                let apache_same = (apache_http > 0 && apache_http == other_http)
+                    || (apache_tls > 0 && apache_tls == other_tls);
                 mixed_protocols
-                    || ((http || https) && row.draft.names().any(|alias| names.contains(alias)))
+                    || apache_mixed
+                    || ((http || https || apache_same)
+                        && row.draft.names().any(|alias| names.contains(alias)))
             });
             if occupied {
                 return Err(Error::new(

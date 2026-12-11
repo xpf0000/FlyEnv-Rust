@@ -147,6 +147,16 @@ impl ServiceProvider for ApacheModule {
         Ok(state)
     }
     fn control(&self, action: ServiceAction, bin: Option<&Path>) -> Result<ServiceStatus> {
+        self.control_bound(action, bin, false)
+    }
+}
+impl ApacheModule {
+    pub(super) fn control_bound(
+        &self,
+        action: ServiceAction,
+        bin: Option<&Path>,
+        running_site_owner: bool,
+    ) -> Result<ServiceStatus> {
         let _op = OwnedService::operation(&self.service, &self.operation, action, bin)?;
         let old = self.status()?;
         let active = lock(&self.service)?.has_child();
@@ -163,7 +173,11 @@ impl ServiceProvider for ApacheModule {
         }
         let bin = bin.ok_or_else(|| Error::new("selection", "Choose an installed Apache"))?;
         let _files = lock(&self.files)?;
-        if !switching && action != ServiceAction::StartVersion && self.selected()? != bin {
+        if !switching
+            && !running_site_owner
+            && action != ServiceAction::StartVersion
+            && self.selected()? != bin
+        {
             return Err(Error::new("superseded", "Apache selection changed"));
         }
         if active
@@ -176,23 +190,19 @@ impl ServiceProvider for ApacheModule {
         runtime.validate()?;
         // httpd -t checks syntax without binding. Reserve a new port while the old
         // instance still serves, then release it immediately before Apache binds.
-        let unchanged_port = active
-            && lock(&self.runtime)?
-                .as_ref()
-                .is_some_and(|r| r.port == runtime.port);
-        let reservation = if unchanged_port {
-            None
-        } else {
-            Some(
-                TcpListener::bind((Ipv4Addr::LOCALHOST, runtime.port)).map_err(|error| {
-                    Error::new(
-                        "listen",
-                        format!("Cannot bind 127.0.0.1:{}: {error}", runtime.port),
-                    )
+        let owned = lock(&self.runtime)?
+            .as_ref()
+            .map(|r| r.listeners.clone())
+            .unwrap_or_default();
+        let mut reservation = Vec::new();
+        for port in runtime.listeners.difference(&owned) {
+            reservation.push(
+                TcpListener::bind((Ipv4Addr::LOCALHOST, *port)).map_err(|error| {
+                    Error::new("listen", format!("Cannot bind 127.0.0.1:{port}: {error}"))
                 })?,
-            )
-        };
-        let previous = if switching {
+            );
+        }
+        let previous = if switching || running_site_owner {
             lock(&self.runtime)?.take()
         } else {
             None
@@ -210,13 +220,15 @@ impl ServiceProvider for ApacheModule {
                 if lock(&self.service)?.has_child() {
                     self.stop(ServiceAction::Stop)?;
                 }
-                if let Some(previous) = previous {
+                if let Some(previous) = previous
+                    && e.code != "superseded"
+                {
                     if let Err(restore) = self.start(previous, ServiceAction::StartVersion) {
                         if lock(&self.service)?.has_child() {
                             self.stop(ServiceAction::Stop)?;
                         }
                         let message = format!(
-                            "Apache switch failed: {}. Restoring the previous installation failed: {}",
+                            "Apache failed to apply the change: {}. Restoring the previous service failed: {}",
                             e.message, restore.message
                         );
                         lock(&self.service)?.failed(message.clone());

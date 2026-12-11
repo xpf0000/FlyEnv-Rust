@@ -8,4 +8,4 @@ Web Server → Apache 提供已安装版本、私有主配置、错误日志和�
 
 原版 Unix 的 #resetConf 用选中 bin 的 -V 读取 SERVER_CONFIG_FILE，按其内容调整 ServerRoot、Timeout 120、Mutex posixsem、proxy/SSL/headers 与 IncludeOptional，并维护按命令路径 MD5 命名的实际配置和备份。原生首段在本应用根按规范二进制路径的 SHA-256 保留监听配置，生成本次启动专用 httpd.conf，按安装位置及 -l 解析必须的原生模块。配置页的默认模板来自版本化应用模板。既有第三方 httpd.conf、原版 MD5 主配置导入和任意 Apache 指令尚未迁移。
 
-原版 #handleListenPort 在没有站点时保留原有 Listen/User/Group；本段从私有回环监听开始。Host 的 Apache 端口、别名、证书、PHP-FPM socket、两站点同端口、删除与 Nginx 并存需由独立站点接入验收。复杂 Linux wrapper、envvars、其他 MPM/安装布局、Linux 低端口授权、Windows service、来源管理及静态安装仍需各平台证据。
+原版 #handleListenPort 在没有站点时保留原有 Listen/User/Group；本段从私有回环监听开始。Host 的普通网站可配置独立 Apache HTTP/HTTPS 高端口、名称与别名、证书及所属 PHP-FPM。不同虚拟主机可共用一个监听，Nginx 拥有自己的端口。配置变更先检查语法、证书公钥配对及新的高端口。站点运行配置按代次保存于应用数据根，站点日志按稳定 ID 区分。详见[站点验收](../evidence/macos/apache-host-sites.md)。复杂 Linux wrapper、envvars、其他 MPM/安装布局、Linux 低端口授权、Windows service、来源管理及静态安装仍需各平台证据。

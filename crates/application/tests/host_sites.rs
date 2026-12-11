@@ -28,19 +28,32 @@ struct Origin<'a> {
     cert: Option<&'a Path>,
 }
 impl Origin<'_> {
-    fn request(&self, path: &str) -> String {
+    fn command(&self, path: &str) -> Command {
         let mut command = Command::new("/usr/bin/curl");
         command
-            .args(["--noproxy", "*", "-fsS", "--max-time", "5", "--resolve"])
+            .args(["--noproxy", "*", "--max-time", "5", "--resolve"])
             .arg(format!("{}:{}:127.0.0.1", self.name, self.port));
         if let Some(cert) = self.cert {
             command.arg("--cacert").arg(cert);
         }
         let scheme = if self.cert.is_some() { "https" } else { "http" };
-        let output = command
-            .arg(format!("{scheme}://{}:{}{path}", self.name, self.port))
+        command.arg(format!("{scheme}://{}:{}{path}", self.name, self.port));
+        command
+    }
+    fn fetch(&self, path: &str) -> std::process::Output {
+        self.command(path).arg("-fsS").output().unwrap()
+    }
+    fn http_status(&self, path: &str) -> String {
+        let out = self
+            .command(path)
+            .args(["-sS", "-o", "/dev/null", "-w", "%{http_code}"])
             .output()
             .unwrap();
+        assert!(out.status.success());
+        String::from_utf8(out.stdout).unwrap()
+    }
+    fn request(&self, path: &str) -> String {
+        let output = self.fetch(path);
         assert!(
             output.status.success(),
             "{}",
@@ -145,7 +158,11 @@ fn native_sites_stage_static_tls_and_active_php_by_id_and_keep_other_sites_on_co
     assert!(!include.exists());
     fs::write(&nginx_path, &factory).unwrap();
     let prepared = call(&app, "hosts.ext.applySites", json!({}));
-    assert!(prepared["applyError"].is_null());
+    assert!(
+        prepared["applyError"].is_null(),
+        "{}",
+        prepared["applyError"]
+    );
     assert_eq!(prepared["staged"], true);
     let alpha_id = alpha["items"][0]["id"].as_str().unwrap();
     let config = call(&app, "nginx.configRead", json!({}));
@@ -367,5 +384,323 @@ fn native_sites_stage_static_tls_and_active_php_by_id_and_keep_other_sites_on_co
             .unwrap()
             .len(),
         1
+    );
+}
+
+#[test]
+#[ignore = "requires real Apache, Nginx, two PHP-FPM installations and OpenSSL"]
+fn apache_and_nginx_named_sites_share_roots_with_owned_tls_and_fastcgi() {
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().canonicalize().unwrap();
+    let data = root.join("data");
+    let web = root.join("shared site root");
+    fs::create_dir(&web).unwrap();
+    fs::write(web.join("index.html"), "two web owners").unwrap();
+    fs::write(
+        web.join("version.php"),
+        r#"<?php echo PHP_VERSION . ':' . PHP_SAPI . ':' . $_GET['site'];"#,
+    )
+    .unwrap();
+    let exe = |name| {
+        PathBuf::from(env::var_os(name).unwrap())
+            .canonicalize()
+            .unwrap()
+    };
+    let apache = exe("FLYENV_TEST_HTTPD");
+    let nginx = exe("FLYENV_TEST_NGINX");
+    let a = exe("FLYENV_TEST_FPM");
+    let b = exe("FLYENV_TEST_FPM_2");
+    let cert = root.join("identity.pem");
+    let key = root.join("identity.key");
+    let openssl = exe("FLYENV_TEST_OPENSSL");
+    let issue = |cert: &Path, key: &Path| {
+        assert!(
+            Command::new(&openssl)
+                .args([
+                    "req",
+                    "-x509",
+                    "-newkey",
+                    "rsa:2048",
+                    "-nodes",
+                    "-days",
+                    "1",
+                    "-subj",
+                    "/CN=alpha.test",
+                    "-addext",
+                    "subjectAltName=DNS:alpha.test,DNS:beta.test,DNS:alias.test,DNS:renamed.test",
+                    "-keyout"
+                ])
+                .arg(key)
+                .arg("-out")
+                .arg(cert)
+                .output()
+                .unwrap()
+                .status
+                .success()
+        )
+    };
+    issue(&cert, &key);
+    let beta_cert = root.join("beta.pem");
+    let beta_key = root.join("beta.key");
+    issue(&beta_cert, &beta_key);
+    let app = AppContext::open(data.clone()).unwrap();
+    for (owner, bin) in [
+        ("php", &a),
+        ("php", &b),
+        ("nginx", &nginx),
+        ("apache", &apache),
+    ] {
+        let dirs = if owner == "php" {
+            vec![a.parent().unwrap(), b.parent().unwrap()]
+        } else {
+            vec![bin.parent().unwrap()]
+        };
+        let rows = call(&app, &format!("{owner}.scan"), json!({"dirs":dirs}));
+        assert!(
+            rows.as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["bin"] == json!(bin))
+        );
+    }
+    for bin in [&a, &b] {
+        assert_eq!(
+            call(&app, "php.startVersion", json!({"bin":bin}))["state"],
+            "running"
+        );
+    }
+    call(
+        &app,
+        "apachePreferences.save",
+        json!({"selected":apache,"dirs":[],"notes":{}}),
+    );
+    let ports: Vec<_> = (0..6).map(|_| port()).collect();
+    assert_eq!(
+        ports
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+        6
+    );
+    let cfg = call(&app, "apache.configRead", json!({}));
+    call(
+        &app,
+        "apache.configSave",
+        json!({"revision":cfg["revision"],"text":format!("Listen 127.0.0.1:{}\nLogLevel info\n",ports[0])}),
+    );
+    let payload = |name: &str, fpm: &Path| json!({"name":name,"alias":if name=="alpha.test"{"alias.test"}else{""},"root":web,"httpPort":ports[2],"httpsPort":ports[3],"apachePort":ports[4],"apacheHttpsPort":ports[5],"useSsl":true,"cert":if name == "beta.test" { &beta_cert } else { &cert },"key":if name == "beta.test" { &beta_key } else { &key },"phpBin":fpm});
+    let save = |revision: &Value, id: Option<&str>, site: Value| {
+        call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":revision,"id":id,"site":site}),
+        )
+    };
+    let initial = call(&app, "hosts.ext.sites", json!({}));
+    let alpha = save(&initial["revision"], None, payload("alpha.test", &a));
+    assert!(alpha["applyError"].is_null(), "{}", alpha["applyError"]);
+    let cfg = call(&app, "nginx.configRead", json!({}));
+    call(
+        &app,
+        "nginx.configSave",
+        json!({"revision":cfg["revision"],"text":cfg["text"].as_str().unwrap().replace("127.0.0.1:18088",&format!("127.0.0.1:{}",ports[1]))}),
+    );
+    let alpha_id = alpha["items"][0]["id"].as_str().unwrap().to_owned();
+    let beta = save(&alpha["revision"], None, payload("beta.test", &b));
+    assert!(beta["applyError"].is_null(), "{}", beta["applyError"]);
+    for (engine, bin) in [("nginx", &nginx), ("apache", &apache)] {
+        assert_eq!(
+            call(&app, &format!("{engine}.startVersion"), json!({"bin":bin}))["state"],
+            "running"
+        );
+    }
+    let request = |name, http, tls: bool, path| {
+        Origin {
+            name,
+            port: http,
+            cert: tls.then_some(if name == "beta.test" {
+                beta_cert.as_path()
+            } else {
+                cert.as_path()
+            }),
+        }
+        .request(path)
+    };
+    for (http, tls) in [(ports[2], ports[3]), (ports[4], ports[5])] {
+        assert_eq!(request("alpha.test", http, false, "/"), "two web owners");
+        assert_eq!(request("alias.test", tls, true, "/"), "two web owners");
+        let alpha = request("alpha.test", tls, true, "/version.php?site=a");
+        let beta = request("beta.test", http, false, "/version.php?site=b");
+        assert!(alpha.ends_with(":fpm-fcgi:a"), "{alpha}");
+        assert!(beta.ends_with(":fpm-fcgi:b"), "{beta}");
+        assert_ne!(alpha.split(':').next(), beta.split(':').next());
+    }
+    for number in [ports[3], ports[5]] {
+        assert_eq!(request("beta.test", number, true, "/"), "two web owners");
+        assert_eq!(
+            Origin {
+                name: "beta.test",
+                port: number,
+                cert: Some(&cert)
+            }
+            .fetch("/")
+            .status
+            .code(),
+            Some(60)
+        );
+    }
+    call(&app, "php.stopVersion", json!({"bin":a}));
+    for (number, status) in [(ports[2], "502"), (ports[4], "503")] {
+        let alpha = Origin {
+            name: "alpha.test",
+            port: number,
+            cert: None,
+        };
+        assert_eq!(alpha.http_status("/version.php?site=stopped"), status);
+        assert_eq!(alpha.request("/"), "two web owners");
+        assert!(
+            request("beta.test", number, false, "/version.php?site=independent")
+                .ends_with(":fpm-fcgi:independent")
+        );
+    }
+    call(&app, "php.startVersion", json!({"bin":a}));
+    assert!(
+        request("alias.test", ports[5], true, "/version.php?site=restarted")
+            .ends_with(":fpm-fcgi:restarted")
+    );
+    use std::os::unix::fs::PermissionsExt;
+    let active_runtime = fs::read_dir(data.join("apache/runtime"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let private_key = active_runtime.join(format!("tls-{alpha_id}.key"));
+    assert_eq!(
+        private_key.metadata().unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    let unrelated_key = root.join("unrelated.key");
+    issue(&root.join("unrelated.pem"), &unrelated_key);
+    let before_apache = call(&app, "apache.status", json!({}));
+    let mut mismatch = payload("alpha.test", &a);
+    mismatch["key"] = json!(unrelated_key);
+    let rejected = save(&beta["revision"], Some(&alpha_id), mismatch);
+    assert!(
+        rejected["applyError"]
+            .as_str()
+            .unwrap()
+            .contains("Apache: The Apache site certificate and key do not match")
+    );
+    assert_eq!(
+        before_apache["pid"],
+        call(&app, "apache.status", json!({}))["pid"]
+    );
+    assert_eq!(request("alpha.test", ports[5], true, "/"), "two web owners");
+    let fixed = save(
+        &rejected["revision"],
+        Some(&alpha_id),
+        payload("alpha.test", &a),
+    );
+    assert!(fixed["applyError"].is_null(), "{}", fixed["applyError"]);
+    let old_cert = root.join("old-trust.pem");
+    fs::copy(&cert, &old_cert).unwrap();
+    fs::rename(root.join("unrelated.pem"), &cert).unwrap();
+    fs::rename(&unrelated_key, &key).unwrap();
+    let prior = call(&app, "apache.status", json!({}));
+    let rotated = call(&app, "hosts.ext.applySites", json!({}));
+    assert!(rotated["applyError"].is_null(), "{}", rotated["applyError"]);
+    assert_ne!(prior["pid"], call(&app, "apache.status", json!({}))["pid"]);
+    for number in [ports[3], ports[5]] {
+        assert_eq!(request("alpha.test", number, true, "/"), "two web owners");
+        assert_eq!(
+            Origin {
+                name: "alpha.test",
+                port: number,
+                cert: Some(&old_cert)
+            }
+            .fetch("/")
+            .status
+            .code(),
+            Some(60)
+        );
+    }
+    let per_site_log = data
+        .join("apache/common/logs")
+        .join(format!("{alpha_id}-access_log"));
+    assert!(
+        fs::read_to_string(per_site_log)
+            .unwrap()
+            .contains("version.php?site=a")
+    );
+    let old_apache = call(&app, "apache.status", json!({}));
+    let occupied = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let mut collision = payload("alpha.test", &a);
+    collision["apachePort"] = json!(occupied.local_addr().unwrap().port());
+    let blocked = save(&fixed["revision"], Some(&alpha_id), collision);
+    assert!(blocked["applyError"].as_str().unwrap().contains("Apache:"));
+    assert_eq!(
+        old_apache["pid"],
+        call(&app, "apache.status", json!({}))["pid"]
+    );
+    assert_eq!(request("beta.test", ports[4], false, "/"), "two web owners");
+    assert_eq!(request("beta.test", ports[2], false, "/"), "two web owners");
+    let restored = save(
+        &blocked["revision"],
+        Some(&alpha_id),
+        payload("renamed.test", &a),
+    );
+    assert!(
+        restored["applyError"].is_null(),
+        "{}",
+        restored["applyError"]
+    );
+    assert_eq!(
+        request("renamed.test", ports[5], true, "/"),
+        "two web owners"
+    );
+    let removed = call(
+        &app,
+        "hosts.ext.removeSite",
+        json!({"revision":restored["revision"],"id":alpha_id}),
+    );
+    assert!(removed["applyError"].is_null(), "{}", removed["applyError"]);
+    assert_eq!(removed["items"].as_array().unwrap().len(), 1);
+    for tls in [ports[3], ports[5]] {
+        assert!(
+            request("beta.test", tls, true, "/version.php?site=kept").ends_with(":fpm-fcgi:kept")
+        );
+    }
+    let beta_id = removed["items"][0]["id"].as_str().unwrap();
+    let mut legacy = payload("beta.test", &b);
+    let obj = legacy.as_object_mut().unwrap();
+    obj.remove("apachePort");
+    obj.remove("apacheHttpsPort");
+    obj.insert("phpBin".to_string(), Value::Null);
+    let static_site = save(&removed["revision"], Some(beta_id), legacy);
+    assert!(
+        static_site["applyError"].is_null(),
+        "{}",
+        static_site["applyError"]
+    );
+    assert_eq!(static_site["items"][0]["apachePort"], ports[4]);
+    assert_eq!(
+        Origin {
+            name: "beta.test",
+            port: ports[4],
+            cert: None
+        }
+        .http_status("/version.php"),
+        "403"
+    );
+    assert!(key.is_file() && cert.is_file() && web.join("version.php").is_file());
+    eprintln!(
+        "Apache and Nginx both served independent verified TLS and two PHP-FPM versions; listeners {ports:?}"
+    );
+    app.shutdown().unwrap();
+    assert!(
+        ports
+            .iter()
+            .all(|p| std::net::TcpStream::connect(("127.0.0.1", *p)).is_err())
     );
 }

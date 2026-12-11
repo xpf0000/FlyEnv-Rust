@@ -5,6 +5,7 @@ mod document;
 
 mod runtime;
 mod service;
+mod sites;
 use flyenv_core::version_preferences;
 use flyenv_module_api::{
     module::{
@@ -17,6 +18,7 @@ use flyenv_platform::{
     discovery_env::DiscoveryEnvironment, scan::ScanControl, version_cache::VersionCache,
 };
 use flyenv_shared::{Result, lock, managed::ManagedDirectory};
+pub use sites::{SiteConfiguration, SiteSource};
 
 use std::{
     collections::BTreeMap,
@@ -38,6 +40,7 @@ pub struct ApacheModule {
     files: Mutex<()>,
     service: Mutex<flyenv_core::service::OwnedService>,
     operation: Mutex<()>,
+    sites: Option<SiteSource>,
     runtime: Mutex<Option<runtime::Runtime>>,
 }
 impl ApacheModule {
@@ -65,6 +68,7 @@ impl ApacheModule {
             service: Default::default(),
             operation: Default::default(),
             runtime: Default::default(),
+            sites: None,
         })
     }
 }

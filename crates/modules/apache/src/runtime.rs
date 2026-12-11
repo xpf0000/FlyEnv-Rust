@@ -14,6 +14,8 @@ pub(super) struct Runtime {
     pub directory: TempDir,
     pub bin: PathBuf,
     pub port: u16,
+    pub listeners: std::collections::BTreeSet<u16>,
+    pub site_signature: String,
 }
 
 impl Runtime {
@@ -56,7 +58,7 @@ fn quoted(path: &Path) -> Result<String> {
     Ok(format!("\"{value}\""))
 }
 
-fn modules(bin: &Path) -> Result<String> {
+fn modules(bin: &Path, tls: bool, fastcgi: bool) -> Result<String> {
     let prefix = bin
         .parent()
         .and_then(Path::parent)
@@ -88,7 +90,14 @@ fn modules(bin: &Path) -> Result<String> {
     let text = String::from_utf8_lossy(&built.stdout);
     let names: Vec<_> = text.lines().map(str::trim).collect();
     let mut out = String::new();
-    for name in ["mpm_event", "authz_core", "unixd", "log_config", "dir"] {
+    let mut needed = vec!["mpm_event", "authz_core", "unixd", "log_config", "dir"];
+    if tls {
+        needed.push("ssl");
+    }
+    if fastcgi {
+        needed.extend(["proxy", "proxy_fcgi"]);
+    }
+    for name in needed {
         if names.contains(&format!("mod_{name}.c").as_str())
             || (name == "mpm_event"
                 && names.iter().any(|n| {
@@ -132,19 +141,50 @@ impl ApacheModule {
         let run = directory.path();
         let web = self.owner.create_subdirectory(Path::new("www"))?;
         flyenv_core::files::checked_private_file(&web.join("index.html"), &self.owner.path)?;
-        let mut text = modules(bin)?;
+        let plan = self.registered_sites()?;
+        let sites = plan.sites;
+        for (id, cert, key) in plan.credentials {
+            use std::os::unix::fs::OpenOptionsExt;
+            for (ext, bytes) in [("crt", cert), ("key", key)] {
+                fs::File::options()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .open(run.join(format!("tls-{id}.{ext}")))?
+                    .write_all(&bytes)?;
+            }
+        }
+        if sites.listeners.contains_key(&settings.port) {
+            return Err(Error::new(
+                "port",
+                "An Apache site uses the private service homepage port",
+            ));
+        }
+        let mut text = modules(bin, !sites.certificates.is_empty(), sites.fastcgi)?;
         let run_path = quoted(run)?;
         let document_root = quoted(&web)?;
         let pid = quoted(&run.join("httpd.pid"))?;
         let errors = quoted(&self.log_path("error")?)?;
         let access = quoted(&self.log_path("access")?)?;
         text.push_str(&format!("ServerRoot {run_path}\nDefaultRuntimeDir {run_path}\nServerName 127.0.0.1\nListen 127.0.0.1:{}\nPidFile {pid}\nLogLevel {}\nErrorLog {errors}\nCustomLog {access} \"%h %l %u %t \\\"%r\\\" %>s %b\"\nDocumentRoot {document_root}\nDirectoryIndex index.html\n<Directory />\n Require all denied\n</Directory>\n<Directory {document_root}>\n AllowOverride None\n Options None\n Require all granted\n</Directory>\n",settings.port,settings.level));
+        for (port, tls) in &sites.listeners {
+            text.push_str(&format!(
+                "Listen 127.0.0.1:{port} {}\n",
+                if *tls { "https" } else { "http" }
+            ));
+        }
+        text.push_str(&sites.content);
+        let mut listeners: std::collections::BTreeSet<_> =
+            sites.listeners.keys().copied().collect();
+        listeners.insert(settings.port);
         let mut file = fs::File::create_new(run.join("httpd.conf"))?;
         file.write_all(text.as_bytes())?;
         Ok(Runtime {
             directory,
             bin: bin.to_owned(),
             port: settings.port,
+            listeners,
+            site_signature: plan.signature,
         })
     }
 }

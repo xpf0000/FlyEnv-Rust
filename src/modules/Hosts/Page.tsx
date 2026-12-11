@@ -1,4 +1,4 @@
-import { cleanup, openUrl, Scroll, signal, Text, View, windowSize } from "nsh"
+import { cleanup, openUrl, platform, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Sheet } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
@@ -9,17 +9,22 @@ import { siteText as text } from "./lang"
 import { SystemHosts } from "./SystemHosts"
 import type { Site, SiteDraft, SiteList, SystemHostsPreview } from "./Wire"
 
+const supportsApache = platform.os !== "windows"
+
 export interface Draft {
   id?: string
   site: SiteDraft
   httpPort: string
   httpsPort: string
+  apachePort: string
+  apacheHttpsPort: string
 }
 interface PageProps {
   snapshot?: SiteList
   draft?: Draft
   busy: boolean
-  running: boolean
+  nginxRunning: boolean
+  apacheRunning: boolean
   error: string
   versions: Installation[]
   versionError: string
@@ -42,8 +47,9 @@ export function Page(p: PageProps) {
     return p.snapshot?.items.filter(site => [site.name, site.alias, site.root].some(value =>
       value.toLowerCase().includes(filter))) ?? []
   }
-  const visit = (site: Site, tls = false) => {
-    const url = (tls ? "https://" : "http://") + site.name + ":" + (tls ? site.httpsPort : site.httpPort)
+  const apache = () => supportsApache && (p.snapshot?.items.some(site => site.apachePort || (site.useSsl && site.apacheHttpsPort)) || !!p.snapshot?.applyError?.includes("Apache:"))
+  const visit = (site: Site, tls = false, port?: number) => {
+    const url = (tls ? "https://" : "http://") + site.name + ":" + (port ?? (tls ? site.httpsPort : site.httpPort))
     void openUrl(url).catch(fail)
   }
   return <View class={panel}>
@@ -55,18 +61,18 @@ export function Page(p: PageProps) {
       <Action id="site-open-hosts" label={text("openHosts")} onPress={() => hostsOpen.set(true)} />
       <IconButton id="site-refresh" name="icon_refresh" label={t("refresh")} disabled={p.busy} onPress={p.refresh} />
       <If when={!!p.snapshot?.items.length && !p.snapshot?.applyError}>
-        <Action id="site-apply" label={text("apply")} disabled={p.busy} onPress={p.apply} />
+        <Action id="site-apply" label={text(apache() ? "applyServers" : "apply")} disabled={p.busy} onPress={p.apply} />
       </If>
       <Action id="site-add" label={text("add")} disabled={p.busy || !p.snapshot} onPress={() => p.edit()} />
     </View>
     <If when={!!p.snapshot?.applyError}>
       <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
         <Text class="select-text flex-1 text-sm text-destructive" accessibilityLiveRegion="polite">{p.snapshot?.applyError}</Text>
-        <Action id="site-apply" label={text("apply")} onPress={p.apply} disabled={p.busy}/>
+        <Action id="site-apply" label={text(apache() ? "applyServers" : "apply")} onPress={p.apply} disabled={p.busy}/>
       </View>
     </If>
-    <If when={!!p.snapshot?.staged && !p.running && !p.snapshot?.applyError}>
-      <Text class="px-3 py-2 text-sm text-muted-foreground">{text("staged")}</Text>
+    <If when={!!p.snapshot?.staged && (!p.nginxRunning || (apache() && !p.apacheRunning)) && !p.snapshot?.applyError}>
+      <Text class="px-3 py-2 text-sm text-muted-foreground">{text(apache() ? "stagedServers" : "staged")}</Text>
     </If>
     <If when={!!p.error && !p.draft}>
       <Text class="select-text p-3 text-sm text-destructive" accessibilityLiveRegion="assertive">{p.error}</Text>
@@ -84,6 +90,10 @@ export function Page(p: PageProps) {
           <Action id={"site-http-" + site().id} label={"HTTP " + site().httpPort} onPress={() => visit(site())} />
           <If when={site().useSsl}><Action id={"site-https-" + site().id}
             label={"HTTPS " + site().httpsPort} onPress={() => visit(site(), true)} /></If>
+          <If when={supportsApache && !!site().apachePort}><Action id={"site-apache-http-" + site().id}
+            label={"Apache HTTP " + site().apachePort} disabled={site().apachePort! < 1024} onPress={() => visit(site(), false, site().apachePort)} /></If>
+          <If when={supportsApache && site().useSsl && !!site().apacheHttpsPort}><Action id={"site-apache-https-" + site().id}
+            label={"Apache HTTPS " + site().apacheHttpsPort} disabled={site().apacheHttpsPort! < 1024} onPress={() => visit(site(), true, site().apacheHttpsPort)} /></If>
           <Action id={"site-edit-" + site().id} label={text("editAction")} disabled={p.busy} onPress={() => p.edit(site())} />
           <Action id={"site-remove-" + site().id} label={t("remove")} disabled={p.busy} onPress={() => p.remove(site())} />
         </View>}</Each>
@@ -132,7 +142,17 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
       message.set(text("ports"))
       return
     }
-    p.save({...site(), httpPort: Number(httpPort()), httpsPort: parse(httpsPort()) ? Number(httpsPort()) : 443})
+    for (const [value,old] of [[p.state.apachePort,site().apachePort],[p.state.apacheHttpsPort,site().apacheHttpsPort]] as const) {
+      if (value && (!parse(value) || (Number(value) < 1024 && Number(value) !== old))) {
+        message.set(text("apachePorts"))
+        return
+      }
+    }
+    p.save({
+      ...site(),
+      ...(supportsApache ? {apachePort: Number(p.state.apachePort), apacheHttpsPort: Number(p.state.apacheHttpsPort)} : {}),
+      httpPort: Number(httpPort()), httpsPort: parse(httpsPort()) ? Number(httpsPort()) : 443,
+    })
   }
   const title = () => text(p.state.id ? "edit" : "add")
   const choices = () => [
@@ -157,11 +177,15 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
           <SiteField id="site-root" title={text("root")} value={site().root} disabled={p.busy} change={root => change({root})} />
           <Action id="site-choose-root" label={text("choose")} disabled={p.busy || choosing()} onPress={() => void choose()} />
           <SiteField id="site-http-port" title={text("httpPort")} value={httpPort()} disabled={p.busy} change={value => p.change({httpPort: value})} />
+          <If when={supportsApache}><SiteField id="site-apache-http-port" title={text("apacheHttp")} value={p.state.apachePort}
+            disabled={p.busy} change={value => p.change({apachePort: value})} /></If>
           <View class="flex-row items-center gap-3">
             <Toggle id="site-tls" label={text("useSSL")} checked={site().useSsl} disabled={p.busy} onChange={() => change({useSsl: !site().useSsl})} />
             <Text class={font}>{text("useSSL")}</Text>
           </View>
           <If when={site().useSsl}>
+            <If when={supportsApache}><SiteField id="site-apache-https-port" title={text("apacheHttps")} value={p.state.apacheHttpsPort}
+              disabled={p.busy} change={value => p.change({apacheHttpsPort: value})} /></If>
             <SiteField id="site-https-port" title={text("httpsPort")} value={httpsPort()} disabled={p.busy} change={value => p.change({httpsPort: value})} />
             <SiteField id="site-certificate" title={text("cert")} value={site().cert} disabled={p.busy} change={cert => change({cert})} />
             <SiteField id="site-key" title={text("key")} value={site().key} disabled={p.busy} change={key => change({key})} />

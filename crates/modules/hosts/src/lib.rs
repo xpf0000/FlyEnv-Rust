@@ -1,5 +1,7 @@
 //! Private site definitions and web-server configuration inputs.
+mod apache;
 mod nginx;
+pub use apache::render_apache;
 mod store;
 mod system_hosts;
 pub use nginx::{VirtualHosts, render_nginx};
@@ -17,6 +19,8 @@ mod tests {
             root: root.into(),
             http_port: port,
             https_port: 0,
+            apache_port: None,
+            apache_https_port: None,
             use_ssl: false,
             cert: Default::default(),
             key: Default::default(),
@@ -35,6 +39,17 @@ mod tests {
         let first = sites
             .save(&empty.revision, None, site(&project, 10080))
             .unwrap();
+        assert_eq!(first.items[0].draft.apache_port, None);
+        let mut protected = site(&project, 10082);
+        protected.apache_port = Some(80);
+        assert_eq!(
+            sites
+                .save(&first.revision, None, protected)
+                .err()
+                .unwrap()
+                .code,
+            "port"
+        );
         let id = first.items[0].id.clone();
         assert_eq!(first.items[0].draft.name, "localhost");
         assert_eq!(
@@ -73,6 +88,56 @@ mod tests {
         assert_eq!(
             fs::read(project.join("index.html")).unwrap(),
             b"real contents"
+        );
+    }
+
+    #[test]
+    fn apache_names_and_protocols_have_separate_conflict_checks_on_shared_listeners() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let certificate = root.join("test.pem");
+        fs::write(&certificate, b"metadata only").unwrap();
+        let sites = Sites::open(&root).unwrap();
+        let mut first = site(&root, 10100);
+        first.apache_port = Some(12000);
+        let registered = sites
+            .save(&sites.list().unwrap().revision, None, first.clone())
+            .unwrap();
+        let mut second = first;
+        second.http_port = 10101;
+        second.name = "other.localhost".into();
+        assert_eq!(
+            sites
+                .save(&registered.revision, None, second.clone())
+                .err()
+                .unwrap()
+                .code,
+            "conflict"
+        );
+        second.alias.clear();
+        second.use_ssl = true;
+        second.https_port = 10102;
+        second.cert = certificate.clone();
+        second.key = certificate;
+        second.apache_port = Some(12001);
+        second.apache_https_port = Some(12000);
+        assert_eq!(
+            sites
+                .save(&registered.revision, None, second.clone())
+                .err()
+                .unwrap()
+                .code,
+            "conflict"
+        );
+        second.apache_port = Some(12000);
+        second.apache_https_port = Some(12001);
+        assert_eq!(
+            sites
+                .save(&registered.revision, None, second)
+                .unwrap()
+                .items
+                .len(),
+            2
         );
     }
 

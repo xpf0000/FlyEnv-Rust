@@ -43,8 +43,11 @@ const siteVersions = async () => {
 export const modules: AppModules = new AppModules(
   osName,
   buildNavigation([startup.definition, createHostsModule(siteVersions, {
-    running: () => !!modules.get("nginx")?.service?.running(),
-    refresh: () => modules.get("nginx")?.tick?.(),
+    running: engine => !!modules.get(engine)?.service?.running(),
+    refresh: () => {
+      modules.get("nginx")?.tick?.()
+      modules.get("apache")?.tick?.()
+    },
   }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), ...createSqlModules(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )

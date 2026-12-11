@@ -13,7 +13,7 @@ const emptySite = (): SiteDraft =>
   ({ name: "", alias: "", root: "", httpPort: 80, httpsPort: 443, useSsl: false, cert: "", key: "", phpBin: null })
 
 export function createHostsModule(loadPhp: () => Promise<Installation[]>, server: {
-  running(): boolean
+  running(engine: "apache" | "nginx"): boolean
   refresh(): void
 }) {
   return lazyModule({
@@ -61,7 +61,8 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       const { id, ...site } = row ?? { id: undefined, ...emptySite() }
       error.set("")
       dirty.set(false)
-      draft.set({ id, site, httpPort: String(site.httpPort), httpsPort: String(site.httpsPort), revision: base.revision })
+      draft.set({ id, site, httpPort: String(site.httpPort), httpsPort: String(site.httpsPort),
+        apachePort: site.apachePort ? String(site.apachePort) : "", apacheHttpsPort: site.apacheHttpsPort ? String(site.apacheHttpsPort) : "", revision: base.revision })
       void lookup()
     }
     const close = async () => {
@@ -102,7 +103,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     }
     const apply = () => { void workflow(() => client.specific("applySites", {})).catch(fail) }
     return {
-      page: () => <Page snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} running={server.running()}
+      page: () => <Page snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")}
         readHosts={() => client.specific("systemHostsPreview", {})}
         versions={versions()} versionError={versionError()} lookup={lookup}
         edit={edit} close={close} save={save} remove={remove} apply={apply}

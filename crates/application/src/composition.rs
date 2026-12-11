@@ -63,11 +63,21 @@ pub(crate) fn register(
         *lock(&slot)? = Some(Arc::downgrade(&module));
         Ok(module)
     })?;
+    #[cfg(unix)]
+    let apache_instance = Arc::new(Mutex::new(None::<Weak<flyenv_apache::ApacheModule>>));
+    #[cfg(unix)]
+    let apache_hosts = apache_instance.clone();
+    #[cfg(unix)]
+    let apache_store = site_store.clone();
     let hosts_root = root.to_owned();
     let hosts_registry = shared.clone();
     registry.register(flyenv_hosts::MANIFEST, move || {
         let sites = open_sites(&site_store, &hosts_root)?;
         let nginx = nginx_instance.clone();
+        #[cfg(unix)]
+        let apache = apache_hosts.clone();
+        #[cfg(unix)]
+        let registered = sites.clone();
         let modules = hosts_registry.clone();
         Ok(Arc::new(flyenv_hosts::HostModule::new(
             sites,
@@ -76,12 +86,48 @@ pub(crate) fn register(
                     .get()
                     .and_then(Weak::upgrade)
                     .ok_or_else(|| Error::new("closing", "Module registry is closing"))?;
-                let _server = modules.get("nginx")?;
-                let server = lock(&nginx)?
-                    .as_ref()
-                    .and_then(Weak::upgrade)
-                    .ok_or_else(|| Error::new("siteServer", "Nginx is unavailable"))?;
-                server.apply_sites()
+                let nginx_result = (|| {
+                    let _server = modules.get("nginx")?;
+                    let server = lock(&nginx)?
+                        .as_ref()
+                        .and_then(Weak::upgrade)
+                        .ok_or_else(|| Error::new("siteServer", "Nginx is unavailable"))?;
+                    server.apply_sites()
+                })();
+                #[cfg(not(unix))]
+                return nginx_result;
+                #[cfg(unix)]
+                {
+                    let old_apache = lock(&apache)?.as_ref().and_then(Weak::upgrade);
+                    let needed = registered.list()?.items.iter().any(|row| {
+                        row.draft.apache_port.unwrap_or(0) > 0
+                            || (row.draft.use_ssl && row.draft.apache_https_port.unwrap_or(0) > 0)
+                    });
+                    if !needed && old_apache.is_none() {
+                        return nginx_result;
+                    }
+                    let apache_result = (|| {
+                        let _owner = modules.get("apache")?;
+                        let server = lock(&apache)?
+                            .as_ref()
+                            .and_then(Weak::upgrade)
+                            .ok_or_else(|| Error::new("siteServer", "Apache is unavailable"))?;
+                        server.apply_sites()
+                    })();
+                    let mut warnings = Vec::new();
+                    let mut staged = false;
+                    for (engine, result) in [("Nginx", nginx_result), ("Apache", apache_result)] {
+                        match result {
+                            Ok((messages, pending)) => {
+                                staged |= pending;
+                                warnings
+                                    .extend(messages.into_iter().map(|s| format!("{engine}: {s}")));
+                            }
+                            Err(error) => warnings.push(format!("{engine}: {}", error.message)),
+                        }
+                    }
+                    Ok((warnings, staged))
+                }
             }),
         )))
     })?;
@@ -105,12 +151,42 @@ pub(crate) fn register(
         let apache_root = root.to_owned();
         let apache_cache = Arc::clone(&cache);
         let apache_env = Arc::clone(&environment);
+        let site_registry = shared.clone();
         registry.register(flyenv_apache::MANIFEST, move || {
-            Ok(Arc::new(flyenv_apache::ApacheModule::new(
-                &apache_root,
-                Arc::clone(&apache_cache),
-                Arc::clone(&apache_env),
-            )?))
+            let root = apache_root.clone();
+            let sites = apache_store.clone();
+            let source_registry = site_registry.clone();
+            let module = Arc::new(
+                flyenv_apache::ApacheModule::new(
+                    &apache_root,
+                    Arc::clone(&apache_cache),
+                    Arc::clone(&apache_env),
+                )?
+                .with_sites(Arc::new(move |logs| {
+                    let path = root.join("hosts/host.json");
+                    if !path.is_symlink() && !path.try_exists()? {
+                        return Ok(Default::default());
+                    }
+                    let list = open_sites(&sites, &root)?.list()?;
+                    let rendered = flyenv_hosts::render_apache(&list, logs, |bin| {
+                        let registry = source_registry
+                            .get()
+                            .and_then(Weak::upgrade)
+                            .ok_or_else(|| Error::new("closing", "Module registry is closing"))?;
+                        php_site_socket(&registry, bin)
+                    })?;
+                    Ok(flyenv_apache::SiteConfiguration {
+                        content: rendered.content,
+                        listeners: rendered.listeners,
+                        ids: rendered.ids,
+                        certificates: rendered.certificates,
+                        fastcgi: rendered.fastcgi,
+                        warnings: rendered.warnings,
+                    })
+                })),
+            );
+            *lock(&apache_instance)? = Some(Arc::downgrade(&module));
+            Ok(module)
         })?;
         let pg_root = root.to_owned();
         let pg_cache = cache.clone();
