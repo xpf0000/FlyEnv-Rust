@@ -4,4 +4,6 @@
 
 服务页显示正在运行的实例实际使用的数据目录与 Unix 套接字。停机时跟随已选行，可在私有根选择同数据格式目录或显式初始化，再设置配置端口。配置和日志跟随当前所选目录，两者的读写均校验目标身份。运行中选择另一行时，配置和日志仍按所选行打开，运行信息仍指向实际进程。初始化、端口校验和独立停止通过两个真实版本验收。[后端](../evidence/macos/postgresql-service.md) · [原生窗口](../evidence/macos/postgresql-window.md)
 
-剩余原版范围包括包来源、pgAdmin、扩展、外部数据目录及 Windows 服务。Linux 的入口与 Unix 共享，尚待实机验收。当前没有执行跨 major 自动转换；原版真实 `pg_upgrade --copy` 的结果及前提列于前审。
+版本页接入 Homebrew 和 MacPorts。macOS 系统目录只读，受控终端核对安装和卸载，已创建的数据库文件保留。[软件源实测](../evidence/macos/postgresql-package-sources.md)
+
+剩余原版范围包括 pgAdmin、扩展、外部数据目录、Windows 静态包和服务。Linux 的入口与 Unix 共享，尚待实机验收。当前没有执行跨 major 自动转换；原版真实 `pg_upgrade --copy` 的结果及前提列于前审。

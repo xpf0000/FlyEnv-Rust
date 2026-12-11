@@ -10,6 +10,7 @@ use flyenv_module_api::{
         CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
         ModuleOperation, ServiceProvider, SoftwareModule,
     },
+    package_catalog::CatalogSpec,
     preferences::{VersionPreferences, VersionPreferencesProvider},
 };
 use flyenv_platform::{
@@ -25,7 +26,14 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "postgresql",
-    capabilities: &["installations", "service", "check", "config", "logs"],
+    capabilities: &[
+        "installations",
+        "packageCatalog",
+        "service",
+        "check",
+        "config",
+        "logs",
+    ],
 };
 
 pub struct PostgresModule {
@@ -86,6 +94,16 @@ impl SoftwareModule for PostgresModule {
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
+    }
+    fn package_catalog(&self) -> Option<CatalogSpec> {
+        Some(CatalogSpec {
+            package: "postgresql",
+            brew_versioned: true,
+            row_actions: true,
+            official_brew: None,
+            port_description: "The most advanced open-source database available anywhere",
+            port_companions: None,
+        })
     }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)

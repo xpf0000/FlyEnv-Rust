@@ -42,7 +42,7 @@ export const modules: AppModules = new AppModules(
   buildNavigation([startup.definition, createHostsModule(siteVersions, {
     running: () => !!modules.get("nginx")?.service?.running(),
     refresh: () => modules.get("nginx")?.tick?.(),
-  }), ...createPhpModules(), createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createMongoModule(sessions), createPostgresModule(), createSetupModule(() => modules)]),
+  }), ...createPhpModules(), createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

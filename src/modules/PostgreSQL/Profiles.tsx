@@ -8,6 +8,7 @@ import type { DataProfile, DocumentTarget, Operations } from "./Wire"
 
 registerMessages("postgresqlData", {
   data: ["Data directory", "数据目录"],
+  activeData: ["Data directory ({major})", "数据目录（{major}）"],
   choose: ["Choose data directory", "选择数据目录"],
   reset: ["Use default directory", "使用默认目录"],
   initialize: ["Initialize", "初始化"],
@@ -79,8 +80,8 @@ export function Profiles(p: {
   return <If when={!!p.bin}>
     <View class="flex-1 min-w-[190px] gap-2 px-2">
       <If when={!!profile()}>
-        <Text testID="postgresql-data-directory" class="select-text text-xs text-muted-foreground" style={{numberOfLines: 1}}>
-          {text("data") + " · " + profile()?.data.directory}
+        <Text testID="postgresql-data-directory" class="select-text text-xs text-muted-foreground" style={{numberOfLines: 1, textOverflow: "ellipsis-middle"}}>
+          {(p.running ? text("activeData", {major: profile()!.target.major}) : text("data")) + " · " + profile()?.data.directory}
         </Text>
         <If when={p.running}>
           <Text testID="postgresql-socket-directory" class="select-text text-xs text-muted-foreground" style={{numberOfLines: 1}}>

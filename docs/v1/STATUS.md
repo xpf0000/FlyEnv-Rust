@@ -14,7 +14,7 @@
 | PHP-FPM | PHP 和 PHP-FPM 可见入口共用安装表与进程所有者。两套真实 8.3.32/8.4.23 同时响应 FastCGI，行详情保存 8.4 的 ini 后只重启该行，退出回收。独立 Nginx 的 HTTP、HTTPS 也已有真实后端测试。下一段为正式站点绑定及独立后审。[窗口](evidence/macos/php-fpm-window.md) · [后端](evidence/macos/php-fpm-services.md) |
 | Site | 按固定原版 ID、端口和证书行为接入真实 Nginx。AppKit 增改删、同根两站、真实 HTTP 和经过证书校验的 TLS 均通过。AppContext 另有真 PHP-FPM 响应、冲突拒绝、精确旧配置升级和同一 master 端口复用。系统 hosts、证书信任及其他 Web 服务待验。[站点实测](evidence/macos/host-sites.md) · [独立后审](reviews/host-sites-post.md) |
 | 应用日志 | 标准服务动作已写入私有应用日志。真实 Redis 的 PID、停止回执和正常窗口重开通过；独立验证滚动跟随、外部轮换、并发记录及跨进程清空。Finder 选中文件、其他平台与非标准事件继续验证。[实测](evidence/macos/app-log.md) · [独立后审](reviews/app-log-post.md) |
-| PostgreSQL | 正常窗口运行 17.10 和 18.4，真实 SQL 写入和重开后读取同名表，保存配置后按版本重启。运行目录对应实际 postmaster，选择其他行时 PID 不变。自定义目录后端、快停回滚与拒绝跨 major 已验证。包来源、pgAdmin、扩展及跨平台继续迁移。[窗口](evidence/macos/postgresql-window.md) · [服务与数据](evidence/macos/postgresql-service.md) |
+| PostgreSQL | 正常窗口运行 17.10 和 18.4，真实 SQL 写入和重开后读取同名表，保存配置后按版本重启。运行目录对应实际 postmaster，选择其他行时 PID 不变。自定义目录后端、快停回滚与拒绝跨 major 已验证。Homebrew、MacPorts 实际只读版本表及受控安装和卸载通过，数据文件保留。pgAdmin、扩展及跨平台继续迁移。[窗口](evidence/macos/postgresql-window.md) · [服务与数据](evidence/macos/postgresql-service.md) · [软件源](evidence/macos/postgresql-package-sources.md) |
 | Node 项目工具 | 配置/日志抽屉、项目间同名文件、保存冲突和清空已[独立复查](reviews/node-project-files-post.md)。npm、Yarn、pnpm 经过两套真实 Node 的正常 AppKit 脚本执行、恢复相同 PID、非零退出与回收，[脚本后审](reviews/node-package-scripts-post.md)。 |
 
 上一集成点实测 fmt、locked workspace check/test、Clippy、NSH、架构运行时和负例、wire、调度及完整性检查通过。ohmyrust strict 退出 2，42 条警告均来自生成的 .nsh runner；其 fmt、Clippy、test、deny 和 machete 分项通过。新增的目录探测计数回归已通过。首启引导的落盘、竞争提交与旧数据兼容已通过公开路由测试；首启显式释放文件锁后连续 100 轮 onboarding 路由测试通过，独立复跑 30 轮通过。正式 Redis 集成后 workspace test、Clippy、架构与 wire 门禁通过。

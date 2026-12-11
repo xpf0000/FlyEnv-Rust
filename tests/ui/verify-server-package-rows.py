@@ -1,4 +1,4 @@
-"""Drive Nginx and Redis package rows in normal macOS windows with real read-only or private managers."""
+"""Drive server package rows in normal macOS windows with read-only or private managers."""
 import argparse
 import json
 import os
@@ -16,6 +16,8 @@ from node_window import application_environment, show_node_navigation
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--screenshots-dir", required=True, type=Path)
 parser.add_argument("--mode", choices=["system", "controlled", "both"], default="both")
+parser.add_argument("--modules", nargs="+", choices=["nginx", "redis", "postgresql"], default=["nginx", "redis"])
+parser.add_argument("--pg-ctl", type=Path, default=Path("/opt/homebrew/opt/postgresql@17/bin/pg_ctl"))
 opts = parser.parse_args()
 images = opts.screenshots_dir.resolve()
 images.mkdir(parents=True, exist_ok=True)
@@ -34,10 +36,11 @@ def system_row(module, source, env):
     def read(*args):
         return subprocess.check_output([bin, *args], env=env, text=True, timeout=50)
     if source == "brew":
-        formula = json.loads(read("info", "--json", "--formula", module))[0]
+        formula = json.loads(read("info", "--json", "--formula", "postgresql@17" if module == "postgresql" else module))[0]
         return formula["full_name"], formula["versions"]["stable"], bool(formula["installed"])
     output = read("search", "--name", "--line", "--regex", "^" + module + "[0-9]*$")
-    name, version, _, _ = next(line.split("\t", 3) for line in output.splitlines() if line.startswith(module + "\t"))
+    port = "postgresql17" if module == "postgresql" else module
+    name, version, _, _ = next(line.split("\t", 3) for line in output.splitlines() if line.startswith(port + "\t"))
     installed = any(line.strip().startswith(name + " @") for line in read("installed", name).splitlines())
     return name, version, installed
 
@@ -50,12 +53,15 @@ def run(mode):
         show_node_navigation(home)
         visible = home / "module-visibility.json"
         settings = json.loads(visible.read_text())
-        settings["showItem"].update({"nginx": True, "redis": True, "node": False})
+        settings["showItem"].update({module: module in opts.modules for module in ("nginx", "redis", "postgresql")})
+        settings["showItem"]["node"] = False
         visible.write_text(json.dumps(settings))
         env = application_environment(base, base/"fnm", base/"nvm")
         (base/"user").mkdir()
         env.update(HOME=str(base/"user"), HOMEBREW_CACHE=str(base/"cache"),
                    HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1", HOMEBREW_NO_ENV_HINTS="1", LC_ALL="C")
+        if "postgresql" in opts.modules and mode == "controlled":
+            env["PATH"] = str(opts.pg_ctl.resolve(strict=True).parent) + os.pathsep + env["PATH"]
         managers = base / "manager tools"
         if mode == "controlled":
             managers.mkdir()
@@ -67,18 +73,20 @@ def run(mode):
                 path.chmod(0o700)
             env["PATH"] = str(managers) + os.pathsep + env["PATH"]
         preserved = {}
+        documents = {}
         with live_window("App.tsx", home, env=env, startup_timeout=600) as steps:
-            for module in ["nginx", "redis"]:
+            for module in opts.modules:
                 steps(wait("nav-" + module) + press("nav-" + module) + wait(module + "-tabs"))
                 if mode == "controlled":
-                    exe = shutil.which("redis-server" if module == "redis" else "nginx", path=env["PATH"])
+                    tools = {"nginx": "nginx", "redis": "redis-server", "postgresql": "pg_ctl"}
+                    exe = shutil.which(tools[module], path=env["PATH"])
                     assert exe, "A real installed service is required to check selection preservation"
                     ids = ["id:select-" + quote(str(path), safe="") for path in [exe, Path(exe).resolve()]]
                     steps(press("tab-service") + 'const ids=' + json.dumps(ids) + '\n'
                           + 'await app.waitUntil(()=>ids.some(id=>app.shows(id)),{timeout:25000})\n'
                           + 'const selected=ids.find(id=>app.shows(id))\nawait app.press(selected)\n'
                           + 'await app.waitUntil(()=>app.accessibility(selected)?.selected===true)\n')
-                    profile = home/("nginx-preferences.json" if module == "nginx" else "redis/preferences.json")
+                    profile = home/("nginx-preferences.json" if module == "nginx" else module + "/preferences.json")
                     deadline = time.monotonic() + 8
                     while time.monotonic() < deadline:
                         if profile.exists():
@@ -88,12 +96,23 @@ def run(mode):
                                 break
                         time.sleep(0.05)
                     assert profile in preserved, "The explicit service selection did not reach disk"
+                    if module == "postgresql":
+                        steps(wait("postgresql-data-directory") + 'app.onDialog(()=>"Confirm")\n'
+                              + press("postgresql-initialize")
+                              + 'await app.waitUntil(()=>app.texts().includes("Data directory is ready"),{timeout:90000})\n')
+                        version = subprocess.check_output([exe, "--version"], text=True).split()[2]
+                        directory = home / module / (module + version.split(".")[0])
+                        for path in [directory / "PG_VERSION", directory / "postgresql.conf", directory / "global" / "pg_control"]:
+                            documents[path] = path.read_bytes()
                 steps(press("tab-versions"))
                 for source in ["brew", "port"]:
                     if mode == "system":
                         name, version, installed = system_row(module, source, env)
                     elif module == "nginx":
                         name, version, installed = module, "1.28.0", False
+                    elif module == "postgresql":
+                        name = "postgresql@17" if source == "brew" else "postgresql17"
+                        version, installed = "17.10", False
                     else:
                         name = "fixture/cache/redis@7" if source == "brew" else "redis7"
                         version, installed = "7.4.7", False
@@ -131,16 +150,25 @@ def run(mode):
         if mode == "controlled":
             calls = (managers/"calls").read_text().splitlines()
             assert all(not line.startswith("brew tap") for line in calls)
-            for command in ["brew install nginx", "brew uninstall fixture/cache/redis@7",
-                            "port uninstall --follow-dependents -v nginx", "port install -v redis7"]:
-                assert calls.count(command) == 1, command
-        for profile in [home/"nginx-preferences.json", home/"redis/preferences.json"]:
+            expected = {"nginx": ["brew install nginx", "port uninstall --follow-dependents -v nginx"],
+                        "redis": ["brew uninstall fixture/cache/redis@7", "port install -v redis7"],
+                        "postgresql": ["brew install postgresql@17", "brew uninstall postgresql@17",
+                                       "port clean -v postgresql17", "port install -v postgresql17",
+                                       "port uninstall --follow-dependents -v postgresql17"]}
+            for module in opts.modules:
+                for command in expected[module]:
+                    times = 2 if command.startswith("port clean") else 1
+                    assert calls.count(command) == times, command
+            for path, contents in documents.items():
+                assert path.read_bytes() == contents, path
+        for module in opts.modules:
+            profile = home/("nginx-preferences.json" if module == "nginx" else module + "/preferences.json")
             if profile.exists():
                 if mode == "controlled":
                     assert json.loads(profile.read_text()) == preserved[profile], profile
                 else:
                     assert not json.loads(profile.read_text()).get("selected"), profile
-        print("Passed normal Nginx and Redis package rows", mode, flush=True)
+        print("Passed normal package rows", ", ".join(opts.modules), mode, flush=True)
 
 
 for mode in (["system", "controlled"] if opts.mode == "both" else [opts.mode]):

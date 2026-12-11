@@ -1439,7 +1439,8 @@
       },
       "evidence": [
         "docs/v1/evidence/macos/postgresql-service.md",
-        "docs/v1/evidence/macos/postgresql-window.md"
+        "docs/v1/evidence/macos/postgresql-window.md",
+        "docs/v1/evidence/macos/postgresql-package-sources.md"
       ],
       "platformRuns": {
         "macos": {
