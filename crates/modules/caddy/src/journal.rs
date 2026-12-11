@@ -50,7 +50,12 @@ impl CaddyModule {
         for (name, logger) in loggers {
             let writer = &mut logger["writer"];
             match writer["output"].as_str() {
-                None | Some("stderr" | "stdout") => *writer = default_writer(&journal),
+                None | Some("stderr" | "stdout") if name == "default" => {
+                    *writer = default_writer(&journal)
+                }
+                None | Some("stderr" | "stdout") => {
+                    *writer = json!({"output":"file","filename":journal})
+                }
                 Some("discard") if name != "default" => continue,
                 Some("file") => (),
                 _ => {
@@ -86,33 +91,105 @@ impl CaddyModule {
         Ok(())
     }
 }
+fn writer_policy(writer: &Value) -> Result<Policy> {
+    let options = writer
+        .as_object()
+        .ok_or_else(|| Error::new("config", "Missing primary Caddy file writer"))?;
+    for key in options.keys() {
+        if !matches!(
+            key.as_str(),
+            "output"
+                | "filename"
+                | "roll"
+                | "roll_size_mb"
+                | "roll_keep"
+                | "roll_keep_days"
+                | "roll_gzip"
+                | "roll_compression"
+        ) {
+            return Err(Error::new(
+                "config",
+                format!("Unsupported primary Caddy log option: {key}"),
+            ));
+        }
+    }
+    // OpenWriter in both supported engines applies these values when an
+    // explicit file writer omits a field or the Caddyfile adapter emits zero.
+    let number = |key: &str, default| -> Result<u64> {
+        match writer.get(key) {
+            None => Ok(default),
+            Some(value) => value
+                .as_u64()
+                .map(|v| if v == 0 { default } else { v })
+                .ok_or_else(|| {
+                    Error::new("config", format!("Invalid primary Caddy log option: {key}"))
+                }),
+        }
+    };
+    let gzip = match writer.get("roll_compression") {
+        None => writer["roll_gzip"] != false,
+        Some(value) if value == "gzip" => true,
+        Some(value) if value == "none" => false,
+        Some(_) => {
+            return Err(Error::new(
+                "config",
+                "Unsupported primary Caddy roll_compression. Use gzip or none.",
+            ));
+        }
+    };
+    Ok(Policy {
+        limit: if writer["roll"] == false {
+            0
+        } else {
+            number("roll_size_mb", 100)?
+                .checked_mul(1024 * 1024)
+                .ok_or_else(|| Error::new("config", "Invalid roll size"))?
+        },
+        keep: usize::try_from(number("roll_keep", 10)?)
+            .map_err(|_| Error::new("config", "Invalid archive count"))?,
+        age: Duration::from_secs(
+            number("roll_keep_days", 90)?
+                .checked_mul(86400)
+                .ok_or_else(|| Error::new("config", "Invalid archive age"))?,
+        ),
+        gzip,
+    })
+}
+
 pub(super) fn stream_primary(config: &mut Value, primary: &Path) -> Result<Policy> {
     let loggers = config["logging"]["logs"]
         .as_object_mut()
         .ok_or_else(|| Error::new("config", "Missing Caddy logging configuration"))?;
-    let writer = &loggers["default"]["writer"];
-    let size = writer["roll_size_mb"].as_u64().unwrap_or(954);
-    let policy = Policy {
-        limit: if writer["roll"] == false {
-            0
-        } else {
-            size.checked_mul(1024 * 1024)
-                .ok_or_else(|| Error::new("config", "Invalid roll size"))?
-        },
-        keep: usize::try_from(writer["roll_keep"].as_u64().unwrap_or(5))
-            .map_err(|_| Error::new("config", "Invalid archive count"))?,
-        age: Duration::from_secs(
-            writer["roll_keep_days"]
-                .as_u64()
-                .unwrap_or(30)
-                .saturating_mul(86400),
-        ),
-        gzip: writer["roll_gzip"] != false,
-    };
-    for logger in loggers.values_mut() {
-        if logger["writer"]["filename"].as_str().map(Path::new) == Some(primary) {
-            logger["writer"] = json!({"output":"stderr"});
+    let primary_writer = &loggers["default"]["writer"];
+    let policy = writer_policy(primary_writer)?;
+    let is_primary =
+        |logger: &Value| logger["writer"]["filename"].as_str().map(Path::new) == Some(primary);
+    for (name, logger) in loggers
+        .iter()
+        .filter(|(name, log)| *name != "default" && is_primary(log))
+    {
+        // A shared file has one rollover policy. Inherit omitted options;
+        // explicitly conflicting settings must not disappear on conversion.
+        let overrides = logger["writer"].as_object().expect("matched file writer");
+        let mut merged = primary_writer.clone();
+        if overrides.contains_key("roll_gzip") {
+            merged
+                .as_object_mut()
+                .expect("validated primary file writer")
+                .remove("roll_compression");
         }
+        for (option, value) in overrides {
+            merged[option] = value.clone();
+        }
+        if writer_policy(&merged)? != policy {
+            return Err(Error::new(
+                "config",
+                format!("Logger {name} specifies a different rotation policy for caddy.log"),
+            ));
+        }
+    }
+    for logger in loggers.values_mut().filter(|log| is_primary(log)) {
+        logger["writer"] = json!({"output":"stderr"});
     }
     Ok(policy)
 }
@@ -127,4 +204,70 @@ pub(super) fn validation_config(config: &Value, directory: &Path) -> Value {
         }
     }
     validation
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn adapted(path: &Path, options: Value) -> Value {
+        let mut writer = json!({"output":"file","filename":path});
+        writer
+            .as_object_mut()
+            .unwrap()
+            .extend(options.as_object().unwrap().clone());
+        json!({"logging":{"logs":{"default":{"writer":writer}}}})
+    }
+
+    #[test]
+    fn distinguish_explicit_file_defaults_from_the_flyenv_template() {
+        let path = Path::new("/private-test/caddy.log");
+        for opts in [
+            json!({}),
+            json!({"roll_size_mb":0,"roll_keep":0,"roll_keep_days":0}),
+        ] {
+            let policy = stream_primary(&mut adapted(path, opts), path).unwrap();
+            assert_eq!(
+                (policy.limit, policy.keep, policy.age.as_secs()),
+                (100 << 20, 10, 90 * 86400)
+            );
+        }
+        let explicit = stream_primary(&mut adapted(path, json!({"roll_size_mb":1})), path).unwrap();
+        assert_eq!((explicit.limit, explicit.keep), (1 << 20, 10));
+        let template = stream_primary(&mut adapted(path, default_writer(path)), path).unwrap();
+        assert_eq!(
+            (template.limit, template.keep, template.age.as_secs()),
+            (954 << 20, 5, 30 * 86400)
+        );
+    }
+
+    #[test]
+    fn validate_only_options_for_the_shared_primary_log() {
+        let path = Path::new("/private-test/caddy.log");
+        for opts in [
+            json!({"roll_compression":"zstd"}),
+            json!({"roll_interval":3600000000000u64}),
+        ] {
+            let key = opts.as_object().unwrap().keys().next().unwrap().clone();
+            let err = stream_primary(&mut adapted(path, opts), path)
+                .err()
+                .unwrap();
+            assert!(err.message.contains(&key));
+        }
+        let plain =
+            stream_primary(&mut adapted(path, json!({"roll_compression":"none"})), path).unwrap();
+        assert!(!plain.gzip);
+        let mut document = adapted(path, json!({"roll_size_mb":1}));
+        document["logging"]["logs"]["requests"] =
+            json!({"writer":{"output":"file","filename":path,"roll_keep":2}});
+        assert!(stream_primary(&mut document, path).is_err());
+        let mut compression = adapted(path, json!({"roll_compression":"none"}));
+        compression["logging"]["logs"]["requests"] =
+            json!({"writer":{"output":"file","filename":path,"roll_gzip":true}});
+        assert!(stream_primary(&mut compression, path).is_err());
+        let side = json!({"output":"file","filename":"/private-test/logs/extra.log","roll_compression":"zstd"});
+        document["logging"]["logs"]["requests"]["writer"] = side.clone();
+        stream_primary(&mut document, path).unwrap();
+        assert_eq!(document["logging"]["logs"]["requests"]["writer"], side);
+    }
 }

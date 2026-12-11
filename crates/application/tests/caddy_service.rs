@@ -565,10 +565,52 @@ fn both_engines_rotate_the_owned_journal_and_continue_after_clear() {
                 .unwrap()
                 .contains("/after-clear")
         );
+        let explicit = changed
+            .replace("roll_keep 5", "")
+            .replace("roll_keep_for 720h", "");
+        let current = call(&app, "caddy.configRead", json!({}));
+        let saved = call(
+            &app,
+            "caddy.configSave",
+            json!({"text":explicit, "revision":current["revision"]}),
+        );
+        let started = call(&app, "caddy.start", json!({"bin":bin}));
+        for i in 0..650 {
+            assert!(http(port, &format!("/explicit-{i}?q={padding}")).contains(" 404 "));
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline && archives().len() != 10 {
+            thread::sleep(Duration::from_millis(25));
+        }
+        assert_eq!(
+            archives().len(),
+            10,
+            "explicit writer must retain Caddy's default count"
+        );
+        let unsupported =
+            explicit.replace("roll_size 1mib", "roll_size 1mib\n\t\t\troll_local_time");
+        let error = app
+            .request(
+                "caddy.configSave",
+                &json!({"text":unsupported, "revision":saved["revision"]}).to_string(),
+            )
+            .unwrap_err();
+        assert!(
+            error.message.contains("roll_local_time"),
+            "{}",
+            error.message
+        );
+        assert_eq!(
+            call(&app, "caddy.configRead", json!({}))["revision"],
+            saved["revision"]
+        );
+        assert_eq!(call(&app, "caddy.status", json!({}))["pid"], started["pid"]);
+        assert!(http(port, "/after-rejected-writer").contains(" 404 "));
         app.shutdown().unwrap();
         eprintln!(
-            "{} private port {port}, five archives, current journal and public clear verified",
-            bin.display()
+            "{} private port {port}, template keeps five archives, explicit file keeps ten, rejected writer preserved PID {}",
+            bin.display(),
+            started["pid"]
         );
     }
 }
