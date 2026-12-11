@@ -17,4 +17,4 @@ Caddy 与 FrankenPHP 的私有高端口 HTTPS 及 Nginx、Apache 共用的自动
 
 站点编辑器提供「检查 macOS 信任」。Rust 在站点登记锁内读取应用固定位置的公开根证书，验证单一 X.509 CA 和固定名称，再用这份 DER 快照调用 `/usr/bin/security verify-cert -L -l -p ssl`。查询使用本地证书链，最多等待八秒。未生成、实际受信、未受信及验证失败分别反馈。Linux 和 Windows 返回不支持此查询。签发、复制路径、查询和 Helper 信任写入各自独立。生产 Helper 的授权和真实信任写入仍待交付与实机验收。
 
-macOS arm64 的正式路由回归先因缺少操作失败。实现后以真实 Nginx 1.27.5 完成签发和 HTTPS，对测试根确认缺少 CA、真实 macOS 判定临时 CA 未受信、替换为链接时拒绝且保留外部字节，1/1 通过。TypeScript、Hosts Clippy 与 wire 39 类型、74 操作通过。未向系统添加证书。本段的正常窗口与正向系统信任结果继续验证。
+macOS arm64 的正式路由回归先因缺少操作失败。实现后以真实 Nginx 1.27.5 完成签发和 HTTPS，对测试根确认缺少 CA、真实 macOS 判定临时 CA 未受信、替换为链接时拒绝且保留外部字节，1/1 通过。TypeScript、Hosts Clippy 与 wire 39 类型、74 操作通过。正常窗口已验证未签发与未受信状态。实际受信结果和授权写入待验。[普通窗口](../evidence/macos/site-auto-ssl.md)

@@ -2191,12 +2191,12 @@
       "depends": ["validated public root snapshot", "offline macOS verifier"],
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
-      "platforms": {"macos": "FIXTURE_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
       "reviews": {"pre": "docs/v1/reviews/site-auto-ssl-pre.md"},
       "evidence": ["docs/v1/evidence/macos/site-auto-ssl.md"],
       "platformRuns": {
         "macos": {
-          "command": "FLYENV_TEST_NGINX=NGINX cargo test --locked -p flyenv-application --test host_sites generated_site_certificate -- --ignored",
+          "command": "python3 tests/ui/verify-host-sites.py --generate-certificate --nginx NGINX --httpd APACHE --openssl OPENSSL --screenshots-dir OUTPUT",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/site-auto-ssl.md"
         }

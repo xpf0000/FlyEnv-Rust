@@ -27,4 +27,6 @@ python3 tests/ui/verify-host-sites.py --generate-certificate \
 
 系统钥匙串授权、复制到系统剪贴板、旧 CA 的显式导入、其他平台与独立同态视觉后审待验。
 
-macOS 本机信任状态查询已以正式 AppContext 与真实 Nginx 1.27.5 回归。独立新数据根显示未生成，签发后系统证书验证器返回未受信。将根证书换成指向外部文件的符号链接时请求拒绝，外部字节保留。测试只用公开 DER 快照执行 `security verify-cert`，未写入信任设置。实际系统授权、受信结果和正常窗口继续验收。[实现边界](../../modules/site-certificates.md)
+macOS 本机信任状态查询已以正式 AppContext 与真实 Nginx 1.27.5 回归。独立新数据根显示未生成，签发后系统证书验证器返回未受信。将根证书换成指向外部文件的符号链接时请求拒绝，外部字节保留。测试只用公开 DER 快照执行 `security verify-cert`，未写入信任设置。[实现边界](../../modules/site-certificates.md)
+
+合并后的正常窗口复跑同一命令。签发前点击「检查 macOS 信任」显示先保存站点，签发后显示 macOS 尚未信任此根证书。实际 Nginx HTTPS 63640 与 Apache HTTPS 63643 仍能用显式 CA 校验、执行别名切换并回收。窗口 9 段操作均通过。实际系统授权、已受信结果、正向默认浏览器校验仍待验。[信任检查窗口](site-auto-ssl-trust.png)
