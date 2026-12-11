@@ -124,3 +124,23 @@ fn complete_site_registration_keeps_sorted_aliases_and_first_occurrence() {
         "hostsName"
     );
 }
+
+#[test]
+fn inline_marker_examples_never_claim_third_party_records() {
+    let entries = "127.0.0.1     new.invalid";
+    let owners = format!("{BEGIN}\n{entries}\n{END}\n");
+    for original in [
+        format!(
+            "# For example, {BEGIN} starts the section.\n10.4.0.9 project.invalid\n# Close with {END}.\n"
+        ),
+        format!(
+            "10.4.0.8 one.invalid # mentions {BEGIN}\r\n10.4.0.9 two.invalid # mentions {END}\r\n"
+        ),
+    ] {
+        assert_eq!(
+            reconcile(&original, entries).unwrap(),
+            format!("{original}{owners}")
+        );
+        assert_eq!(reconcile(&original, "").unwrap(), original);
+    }
+}
