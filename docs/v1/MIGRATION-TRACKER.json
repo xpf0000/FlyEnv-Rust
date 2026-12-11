@@ -1793,6 +1793,47 @@
       }
     },
     {
+      "id": "hosts.caddy-family-https",
+      "owner": "Site registry / named HTTPS, private CA and registered listeners",
+      "source": [
+        "src/fork/module/Caddy/Host.ts",
+        "src/fork/module/FrankenPHP/Host.ts",
+        "src/render/components/Host/Edit.vue"
+      ],
+      "implementation": [
+        "crates/modules/hosts/src/caddy.rs",
+        "crates/modules/caddy/src/tls.rs",
+        "src/modules/Hosts/Page.tsx"
+      ],
+      "acceptance": "docs/v1/modules/caddy-sites.md",
+      "depends": [
+        "verified engine receipts",
+        "private certificate staging",
+        "stable named site"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/caddy-franken-sites-pre.md",
+        "post": "docs/v1/reviews/caddy-sites-tls-post.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/caddy-sites-tls.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-caddy-sites.py --https --caddy CADDY --frankenphp FRANKENPHP --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/caddy-sites-tls.md"
+        }
+      }
+    },
+    {
       "id": "caddy.foreground-service",
       "owner": "Caddy module / private Caddyfile and owned HTTP process",
       "source": ["src/fork/module/Caddy/index.ts", "src/render/components/Caddy/Index.vue", "src/render/components/Caddy/Config.vue"],
