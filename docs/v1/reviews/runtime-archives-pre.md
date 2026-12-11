@@ -13,6 +13,8 @@ done
 
 本轮目录返回 Maven 两行，3.10.3 与 3.9.16 都指向 Apache CDN。Elasticsearch 十行指向 Elastic 的 Darwin aarch64 发行归档。MinIO 七行指向 `pgsty/silo` 的历史 MinIO 归档，含实际已测的 20260417000000.0.0 和 20260618000000.0.0。实时列表会随发布变化，固定测试版本使用当次归档校验值。
 
+同一 curl 请求另查原版的 `win/x86` 与 `linux/arm`，六个请求均返回 HTTP 201 和 JSON `code=200`。Windows 的 Maven 和 Elasticsearch 返回 ZIP，MinIO 返回 `windows_amd64.tar.gz`。原版 Windows 的 `zipUnpack` 使用 7-Zip，并在解开压缩 tar 后继续提取内层归档，后续接入需按真实格式验收。Linux arm 的 Elasticsearch、MinIO 分别返回 `linux-aarch64.tar.gz` 与 `linux_arm64.tar.gz`，Maven 仍为同一跨架构 tar.gz。这里核对的是目录与下载地址，Windows 和 Linux 的解包、运行与卸载仍待实机。
+
 | 模块 | 原版入口和验收 |
 | --- | --- |
 | Maven | Java 内的 Maven 版本库包含静态包。原版区分 Windows `mvn.cmd` 与 Unix `mvn`，提平归档的发行根目录。真实 Apache 3.9.11 的 SHA512 和 `mvn --version` 已复跑。需保留用户选定 JDK，发布前确认二进制、归档摘要与目标目录。[Apache 发行归档](https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/) |
