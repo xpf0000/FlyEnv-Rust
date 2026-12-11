@@ -6,6 +6,7 @@ export interface SiteAuthority {
   certificate: string
   fingerprint: string
 }
+export type SiteCertificateTrust = "missing" | "trusted" | "untrusted" | "unsupported"
 export interface SiteBinding {
   engine: SiteEngine
   protocol: SiteProtocol
@@ -112,6 +113,7 @@ export interface Operations {
   cancelSystemHosts: { args: HostsTicket; result: boolean }
   systemHostsPreview: { args: NoArgs; result: SystemHostsPreview }
   siteCertificateAuthority: { args: NoArgs; result: SiteAuthority | null }
+  siteCertificateTrust: { args: NoArgs; result: SiteCertificateTrust }
   siteBindings: { args: NoArgs; result: SiteBinding[] }
   siteUrl: { args: SiteBinding; result: string | null }
   sites: { args: NoArgs; result: SiteList }

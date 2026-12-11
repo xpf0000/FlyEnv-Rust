@@ -60,6 +60,10 @@ fn key_file(path: &Path, root: &Path) -> Result<()> {
 }
 
 pub(super) fn authority(owner: &ManagedDirectory) -> Result<Option<SiteAuthority>> {
+    Ok(public_authority(owner)?.map(|(authority, _)| authority))
+}
+
+fn public_authority(owner: &ManagedDirectory) -> Result<Option<(SiteAuthority, Vec<u8>)>> {
     let directory = owner.path.join(CA_DIR);
     if !directory.is_symlink() && !directory.try_exists()? {
         return Ok(None);
@@ -86,14 +90,51 @@ pub(super) fn authority(owner: &ManagedDirectory) -> Result<Option<SiteAuthority
     {
         return Err(invalid());
     }
-    let fingerprint = format!(
-        "{:x}",
-        Sha256::digest(root.to_der().map_err(|_| invalid())?)
-    );
-    Ok(Some(SiteAuthority {
-        certificate,
-        fingerprint,
-    }))
+    let der = root.to_der().map_err(|_| invalid())?;
+    let fingerprint = format!("{:x}", Sha256::digest(&der));
+    Ok(Some((
+        SiteAuthority {
+            certificate,
+            fingerprint,
+        },
+        der,
+    )))
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn system_trust(owner: &ManagedDirectory) -> Result<crate::store::SiteCertificateTrust> {
+    use crate::store::SiteCertificateTrust;
+    use std::io::Write;
+
+    let Some((_, der)) = public_authority(owner)? else {
+        return Ok(SiteCertificateTrust::Missing);
+    };
+    let mut snapshot = tempfile::NamedTempFile::new()?;
+    snapshot.write_all(&der)?;
+    let mut command = Command::new("/usr/bin/security");
+    command
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("LC_ALL", "C")
+        .args(["verify-cert", "-L", "-l", "-p", "ssl", "-c"])
+        .arg(snapshot.path());
+    let result = isolated_output(&mut command, Duration::from_secs(8), check_active)?;
+    if result.status.success() {
+        return Ok(SiteCertificateTrust::Trusted);
+    }
+    if result.status.code() == Some(1)
+        && [&result.stdout, &result.stderr].into_iter().any(|output| {
+            output
+                .split(|byte| *byte == b'\n')
+                .any(|line| line == b"Cert Verify Result: CSSMERR_TP_NOT_TRUSTED")
+        })
+    {
+        return Ok(SiteCertificateTrust::Untrusted);
+    }
+    Err(Error::new(
+        "certificateTrust",
+        "macOS could not evaluate the FlyEnv certificate trust",
+    ))
 }
 
 fn initialize(owner: &ManagedDirectory) -> Result<SiteAuthority> {

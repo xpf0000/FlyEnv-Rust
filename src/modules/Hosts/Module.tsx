@@ -124,6 +124,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       page: () => <Page snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
         siteBindings={() => client.specific("siteBindings", {})}
         copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
+        siteCertificateTrust={() => client.specific("siteCertificateTrust", {})}
         siteUrl={binding => client.specific("siteUrl", binding)}
         readHosts={() => client.specific("systemHostsPreview", {})}
         hostsWriter={{

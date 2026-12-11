@@ -65,9 +65,11 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let url = call("siteUrl", &binding);
     assert!(url.is_null());
     let authority = call("siteCertificateAuthority", &json!({}));
+    let trust = call("siteCertificateTrust", &json!({}));
     assert!(authority.is_null());
     json!({
         "siteCertificateAuthority":{"args":{},"result":authority},
+        "siteCertificateTrust":{"args":{},"result":trust},
         "siteBindings":{"args":{},"result":bindings},
         "siteUrl":{"args":binding,"result":url},
         "systemHostsWriterStatus":{"args":{},"result":status},

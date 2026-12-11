@@ -102,6 +102,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
                 fill += 'await app.scroll("id:site-auto-tls", 120)\n'
                 fill += wait("site-copy-local-authority")
                 fill += 'expect(app.count("id:site-key")).toBe(0)\n'
+                fill += click("site-check-trust") + text("Save a site with a generated certificate first.")
                 fill += screenshot("host-certificate.png")
             else:
                 fill += 'await app.scroll("id:site-tls", 120)\n'
@@ -150,10 +151,14 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         second_id = next(row["id"] for row in records() if row["name"] == "second.test")
         assert request("second.test", second) == "proof from private site directory"
         before_edit = records()
+        check_trust = (('await app.scroll("id:site-auto-tls", 170)\n' + click("site-check-trust")
+                        + text("macOS does not trust this root certificate.") + screenshot("host-trust.png"))
+                       if args.generate_certificate else "")
         steps(click("site-edit-" + first_id) + wait("site-name") + field("site-name", "renamed.test")
               + field("site-alias", "alias.test") + (f'expect(app.value("id:site-apache-http-port")).toBe("{apache_http}")\n'
                  + f'expect(app.value("id:site-apache-https-port")).toBe("{apache_tls}")\n' if httpd else "")
-              + screenshot("apache-host-edit.png" if httpd else "host-edit.png") + click("site-save") + text("renamed.test"))
+              + screenshot("apache-host-edit.png" if httpd else "host-edit.png") + check_trust
+              + click("site-save") + text("renamed.test"))
         assert request("alias.test", secure, crt) == "proof from private site directory"
         if httpd:
             assert request("alias.test", apache_tls, crt) == "proof from private site directory"

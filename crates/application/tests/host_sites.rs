@@ -1107,6 +1107,11 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
         json!({"dirs":[nginx.parent().unwrap()]}),
     );
     assert!(call(&app, "hosts.ext.siteCertificateAuthority", json!({})).is_null());
+    #[cfg(target_os = "macos")]
+    assert_eq!(
+        call(&app, "hosts.ext.siteCertificateTrust", json!({})),
+        "missing"
+    );
     let initial = call(&app, "hosts.ext.sites", json!({}));
     let save = |rev: &Value, id: Option<&Value>, alias: &str| {
         json!({
@@ -1132,6 +1137,22 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
     let authority = call(&app, "hosts.ext.siteCertificateAuthority", json!({}));
     let ca = PathBuf::from(authority["certificate"].as_str().unwrap());
     let ca_key = ca.with_file_name("FlyEnv-Root-CA.key");
+    #[cfg(target_os = "macos")]
+    {
+        assert_eq!(
+            call(&app, "hosts.ext.siteCertificateTrust", json!({})),
+            "untrusted"
+        );
+        let fake = root.join("other-public-file");
+        fs::write(&fake, b"unrelated fixture").unwrap();
+        let assigned = ca.with_extension("saved");
+        fs::rename(&ca, &assigned).unwrap();
+        std::os::unix::fs::symlink(&fake, &ca).unwrap();
+        assert!(app.request("hosts.ext.siteCertificateTrust", "{}").is_err());
+        assert_eq!(fs::read(&fake).unwrap(), b"unrelated fixture");
+        fs::remove_file(&ca).unwrap();
+        fs::rename(&assigned, &ca).unwrap();
+    }
     for path in [&ca_key, Path::new(site["key"].as_str().unwrap())] {
         use std::os::unix::fs::PermissionsExt;
         assert!(path.starts_with(&data));

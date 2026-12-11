@@ -7,7 +7,7 @@ import { Action, ChoiceField, Empty, Field, font, IconButton, panel, Toggle } fr
 import { t } from "../../lang"
 import { siteText as text } from "./lang"
 import { SystemHosts, type HostsWriter } from "./SystemHosts"
-import type { Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteEngine, SiteProtocol, SystemHostsPreview } from "./Wire"
+import type { Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateTrust, SiteEngine, SiteProtocol, SystemHostsPreview } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
 const supportsCaddy = ["macos", "linux"].includes(platform.os)
@@ -54,6 +54,7 @@ interface PageProps {
   siteBindings(): Promise<SiteBinding[]>
   siteUrl(binding: SiteBinding): Promise<string | null>
   copyCertificateAuthority(): void
+  siteCertificateTrust(): Promise<SiteCertificateTrust>
   readHosts(): Promise<SystemHostsPreview>
   refresh(): void
 }
@@ -182,7 +183,8 @@ export function Page(p: PageProps) {
     <If when={hostsOpen()}><SystemHosts read={p.readHosts} writer={p.hostsWriter} close={() => hostsOpen.set(false)} /></If>
     <If when={!!p.draft}>
       <Editor state={p.draft!} busy={p.busy} error={p.error} versions={p.versions} versionError={p.versionError}
-        lookup={p.lookup} close={p.close} save={p.save} change={p.change} copyCertificateAuthority={p.copyCertificateAuthority} />
+        lookup={p.lookup} close={p.close} save={p.save} change={p.change}
+        copyCertificateAuthority={p.copyCertificateAuthority} siteCertificateTrust={p.siteCertificateTrust} />
     </If>
   </View>
 }
@@ -194,13 +196,15 @@ function SiteField(p: {id: string; title: string; value: string; disabled: boole
   </View>
 }
 
-function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "copyCertificateAuthority"> & { state: Draft }) {
+function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "copyCertificateAuthority" | "siteCertificateTrust"> & { state: Draft }) {
   const site = () => p.state.site
   const httpPort = () => p.state.httpPort
   const httpsPort = () => p.state.httpsPort
   const frankenphpHttpsInput = () => p.state.frankenphpHttpsTouched || site().frankenphpHttpsPort !== undefined
     ? p.state.frankenphpHttpsPort : p.state.caddyHttpsPort
   const choosing = signal(false)
+  const checkingTrust = signal(false)
+  const trust = signal<SiteCertificateTrust | undefined>(undefined)
   const message = signal("")
   const additional = signal(
     (p.state.site.caddyPort ?? 0) >= 1024 || frankenphpPort(p.state.site) >= 1024
@@ -214,6 +218,19 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
 
   let mounted = true
   cleanup(() => { mounted = false })
+  const checkTrust = async () => {
+    if (checkingTrust() || p.busy) return
+    checkingTrust.set(true)
+    trust.set(undefined)
+    try {
+      const result = await p.siteCertificateTrust()
+      if (mounted) trust.set(result)
+    } catch (error) {
+      if (mounted) fail(error)
+    } finally {
+      if (mounted) checkingTrust.set(false)
+    }
+  }
   const change = (patch: Partial<SiteDraft>) => p.change({site: {...site(), ...patch}})
   const choose = async () => {
     if (choosing() || p.busy) return
@@ -358,8 +375,19 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
               <SiteField id="site-certificate" title={text("cert")} value={site().cert} disabled={p.busy} change={cert => change({cert})} />
               <SiteField id="site-key" title={text("key")} value={site().key} disabled={p.busy} change={key => change({key})} />
             </View>}>
-              <Action id="site-copy-local-authority" label={text("copyAuthority")} disabled={p.busy}
-                onPress={p.copyCertificateAuthority} />
+              <View class="flex-row flex-wrap gap-2">
+                <Action id="site-copy-local-authority" label={text("copyAuthority")} disabled={p.busy}
+                  onPress={p.copyCertificateAuthority} />
+                <If when={platform.os === "macos"}>
+                  <Action id="site-check-trust" label={checkingTrust() ? t("loading") : text("checkTrust")}
+                    disabled={p.busy || checkingTrust()} onPress={() => void checkTrust()} />
+                </If>
+              </View>
+              <If when={!!trust()}>
+                <Text testID="site-trust-result" class="text-sm text-muted-foreground" accessibilityLiveRegion="polite">
+                  {text("trust." + trust())}
+                </Text>
+              </If>
             </If>
           </If>
           <ChoiceField id="site-runtime" label={text("runtime")} value={site().phpBin ?? (legacy() ? inheritedRuntime() : "static")}

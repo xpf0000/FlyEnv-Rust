@@ -141,6 +141,9 @@ impl SoftwareModule for HostModule {
             ModuleOperation::new("siteCertificateAuthority", |_: Empty| {
                 self.sites.site_authority()
             }),
+            ModuleOperation::new("siteCertificateTrust", |_: Empty| {
+                self.sites.site_certificate_trust()
+            }),
             ModuleOperation::new("siteBindings", |_: Empty| self.active_bindings()),
             ModuleOperation::new("siteUrl", |expected: SiteBinding| {
                 Ok(self

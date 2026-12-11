@@ -70,6 +70,19 @@ pub(super) struct SiteAuthority {
     pub fingerprint: String,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum SiteCertificateTrust {
+    #[cfg(target_os = "macos")]
+    Missing,
+    #[cfg(target_os = "macos")]
+    Trusted,
+    #[cfg(target_os = "macos")]
+    Untrusted,
+    #[cfg(not(target_os = "macos"))]
+    Unsupported,
+}
+
 struct Document {
     path: PathBuf,
     revision: String,
@@ -480,6 +493,16 @@ impl Sites {
         return crate::certificates::authority(&self.directory);
         #[cfg(not(unix))]
         Ok(None)
+    }
+
+    pub(super) fn site_certificate_trust(&self) -> Result<SiteCertificateTrust> {
+        #[cfg(target_os = "macos")]
+        {
+            let _guard = lock(&self.edit)?;
+            crate::certificates::system_trust(&self.directory)
+        }
+        #[cfg(not(target_os = "macos"))]
+        Ok(SiteCertificateTrust::Unsupported)
     }
 
     pub fn save(

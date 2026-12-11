@@ -11,4 +11,10 @@
 
 `96a8f0bf` 与 `02efa6f5` 的历史修补强化 macOS Helper 的固定资源与 Unix 公共证书快照边界。已用 Go 1.26.11 实跑固定原版的 `TestUnixCARejectsArbitraryPathsAndNames` 和 `TestUnixCARejectsInvalidPublicFileBeforeImport`，2/2 通过。两项均使用测试目录检查参数和公开证书格式。没有变更系统信任库或读取旧 CA 私钥。
 
-Caddy 与 FrankenPHP 的私有高端口 HTTPS 及 Nginx、Apache 共用的自动证书均已在原生窗口实测。旧 CA 的显式迁移、系统信任查询与授权、其他平台及自动证书的独立视觉后审继续验收。[Caddy HTTPS](../evidence/macos/caddy-sites-tls.md) · [Nginx 与 Apache 证书](../evidence/macos/site-auto-ssl.md)
+Caddy 与 FrankenPHP 的私有高端口 HTTPS 及 Nginx、Apache 共用的自动证书均已在原生窗口实测。旧 CA 的显式迁移、系统信任授权、其他平台及自动证书的独立视觉后审继续验收。[Caddy HTTPS](../evidence/macos/caddy-sites-tls.md) · [Nginx 与 Apache 证书](../evidence/macos/site-auto-ssl.md)
+
+## macOS 信任查询
+
+站点编辑器提供「检查 macOS 信任」。Rust 在站点登记锁内读取应用固定位置的公开根证书，验证单一 X.509 CA 和固定名称，再用这份 DER 快照调用 `/usr/bin/security verify-cert -L -l -p ssl`。查询使用本地证书链，最多等待八秒。未生成、实际受信、未受信及验证失败分别反馈。Linux 和 Windows 返回不支持此查询。签发、复制路径、查询和 Helper 信任写入各自独立。生产 Helper 的授权和真实信任写入仍待交付与实机验收。
+
+macOS arm64 的正式路由回归先因缺少操作失败。实现后以真实 Nginx 1.27.5 完成签发和 HTTPS，对测试根确认缺少 CA、真实 macOS 判定临时 CA 未受信、替换为链接时拒绝且保留外部字节，1/1 通过。TypeScript、Hosts Clippy 与 wire 39 类型、74 操作通过。未向系统添加证书。本段的正常窗口与正向系统信任结果继续验证。
