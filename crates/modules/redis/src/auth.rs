@@ -91,6 +91,12 @@ impl Password {
 
     pub fn private_config(&self, directory: &Path) -> io::Result<File> {
         let mut file = tempfile::tempfile_in(directory)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            // Linux's anonymous temporary file can inherit a broader default mode.
+            file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        }
         self.write_config(&mut file)?;
         file.rewind()?;
         Ok(file)

@@ -216,8 +216,16 @@ wait"#,
         env.wait_ready().unwrap_err().kind(),
         io::ErrorKind::Interrupted
     );
-    // SAFETY: signal zero checks that the recorded PID is no longer present.
-    assert_eq!(unsafe { libc::kill(pid, 0) }, -1);
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        // SAFETY: signal zero only queries the subprocess PID recorded by our fixture.
+        if unsafe { libc::kill(pid, 0) } == -1 {
+            assert_eq!(io::Error::last_os_error().raw_os_error(), Some(libc::ESRCH));
+            break;
+        }
+        assert!(Instant::now() < deadline, "probe descendant survived close");
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 #[test]

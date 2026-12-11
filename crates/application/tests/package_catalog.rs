@@ -1,5 +1,6 @@
 //! Invoke registered module routes without any install, update or mutation operation.
 use flyenv_application::AppContext;
+#[cfg(target_os = "macos")]
 use serde_json::{Value, json};
 
 #[test]

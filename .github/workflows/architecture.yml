@@ -16,6 +16,26 @@ jobs:
           path: .original
           persist-credentials: false
       - run: python3 scripts/check-migration.py --original .original --self-test
+  linux-arm64-workspace:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check and test the native Rust workspace on Linux arm64
+        run: |
+          test "$(uname -m)" = aarch64
+          test "$(id -u)" -ne 0
+          rustup show active-toolchain
+          export FLYENV_POC_HOME="$(mktemp -d "$RUNNER_TEMP/flyenv-linux.XXXXXX")"
+          export FLYENV_DATA_ROOT="$(mktemp -d "$RUNNER_TEMP/flyenv-linux-legacy.XXXXXX")"
+          cargo check --workspace --locked
+          cargo test --workspace --locked --no-fail-fast -j 1
   native-contracts:
     runs-on: macos-15
     timeout-minutes: 75
