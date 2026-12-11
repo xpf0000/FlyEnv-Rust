@@ -7,7 +7,8 @@
 | 系统 | Ubuntu 24.04.5 LTS aarch64，Linux 6.15.10-200.fc42.aarch64，glibc 2.39 |
 | 平台依赖 | GTK 4.14.5，WebKitGTK 6.0 2.52.6，Xvfb 1440×900×24，Openbox 和隔离 D-Bus 会话，应用窗口 1200×800 |
 | 构建工具 | Rust 1.100.1，NSH 0.8.1 (`98b97b1`)，普通用户 UID 1000。NSH 官方 Linux arm64 归档 SHA-256 `abce29ca4316c14785978327860d378a9e44701bb3c91d1468073841166ba63e`。 |
-| 实际产物 | `dist/v1-preflight-linux-e89b50c/FlyEnv-Native-PoC-Linux-arm64.tar.gz`，21,224,923 字节，SHA-256 `ec0828d7cfcc693731fc8cb42a221416c94e0aefbf1b30efb77ab86c5d905c2b` |
+| 窗口验收用的 NSH 归档 | 21,224,923 字节，SHA-256 `ec0828d7cfcc693731fc8cb42a221416c94e0aefbf1b30efb77ab86c5d905c2b` |
+| 加入发行声明后保留的归档 | `dist/v1-preflight-linux-e89b50c/FlyEnv-Native-PoC-Linux-arm64.tar.gz`，21,401,302 字节，SHA-256 `ce404f03a012917010d8714f6e63cacc158471dff1e5205721c57061610ffda3` |
 
 ## 构建与解包
 
@@ -26,6 +27,16 @@ tar -xzf '/path/to/private/release/FlyEnv Native PoC.tar.gz' -C /path/to/private
 `nsh check` 退出 0，冷运行 2 分 1 秒。三份锁文件的建前与建后 SHA-256 相同，分别为 `Cargo.lock`、`.nsh/rust/Cargo.lock` 和 `nsh.lock`。最终归档用同一配置和已下载的锁定依赖离线打包。构建器记录三个 `@font-face` 跳过警告。
 
 首轮打包在 3 GiB 来宾内存触发 `nsh-base` OOM。保留源码和构建缓存，将测试来宾调整到 4.5 GiB，并为最终链接提供仅来宾可用的临时交换文件，完整使用 NSH 默认 `runner` 配置和 fat LTO。初次链接成功后宿主命令结束，来宾随之停止，重开后发现归档截断。保持来宾运行并重打包、同步后，来宾和宿主的 `gzip -t` 均通过，哈希相同。最终从该归档解包，`readelf` 确认 `FlyEnvNativePoC` 是 ELF64 AArch64。归档含 NSH 资源、字节码、应用配置、桌面入口和图标。
+
+NSH 生成的归档未包含许可证目录。用同一份可执行文件和锁定 Linux 依赖图补入发行声明。
+
+```sh
+python3 scripts/archive-linux.py '/path/to/private/release/FlyEnv Native PoC.tar.gz' \
+  --target aarch64-unknown-linux-gnu
+gzip -t /path/to/private/release/FlyEnv-Native-PoC-Linux-arm64.tar.gz
+```
+
+补入后的归档通过 `gzip -t`。逐项对照原归档，129 个原条目的名称、类型、权限、UID/GID、修改时间和文件字节均相同，仅增加 `Licenses/`。其中包含与原版固定提交一致的 FlyEnv 文本、404 项 Rust 依赖索引和共 705 个文件。应用进程操作发生在补入前的解包副本上。
 
 ## 原生窗口与真实 Nginx
 

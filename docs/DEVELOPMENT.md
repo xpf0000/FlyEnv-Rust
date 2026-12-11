@@ -38,6 +38,8 @@ Linux arm64 的 Rust 工作区使用普通用户运行 `cargo check --workspace 
 
 Ubuntu arm64 的原生发行预检使用 GTK 4.14+、NSH v0.8.1、`nsh check` 及 `nsh package --target linux`。从已校验的归档解包启动 `FlyEnvNativePoC`，可在隔离 Xvfb 会话验证实际窗口与服务。测试中的内存、回环服务、资源清理及截图见[Ubuntu 原生预检](v1/evidence/linux/release-preflight-e89b50c.md)。
 
+Linux arm64 在同一源码及锁文件下执行 `python3 scripts/archive-linux.py 'dist/FlyEnv Native PoC.tar.gz' --target aarch64-unknown-linux-gnu`。发行归档保留 NSH 应用目录并加入 FlyEnv 和对应 Rust 依赖的声明。最终检查 `gzip -t`、依赖索引及解包后的应用。
+
 | 变更范围 | 可复现命令 | 前提与观察点 |
 |---|---|---|
 | 模块注册与依赖边界 | `python3 scripts/check-architecture.py`、`python3 scripts/check-architecture.py --self-test`、`nsh test tests/architecture/Registry.test.tsx --target macos` | 确认 Rust 依赖方向、TS 导入、模块 ID 与 capability 一致。 |
