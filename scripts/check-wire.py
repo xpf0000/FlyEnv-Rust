@@ -158,7 +158,8 @@ def main():
         for name, changes in [("Service", {"pid":"123"}), ("Download", {"state":"publishing"}),
                               ("TerminalOpened", {"id":2**53}), ("TerminalBatch", {"extra":True}),
                               ("InstalledQuery", {"mode":"silent"}), ("InstalledList", {"state":"success"}),
-                              ("LogCursor", {"offset":-1}), ("ConfigFile", {"revision":None})]:
+                              ("LogCursor", {"offset":-1}), ("ConfigFile", {"revision":None}),
+                              ("AppPreferences", {"trayStyle":"unrecognized"})]:
             broken = deepcopy(data["common"])
             broken[name][0].update(changes)
             try:

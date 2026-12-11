@@ -8,6 +8,15 @@ pub struct Settings {
     locale: String,
     theme: String,
     accent: String,
+    #[serde(default, rename = "trayStyle", skip_serializing_if = "Option::is_none")]
+    tray_style: Option<TrayStyle>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum TrayStyle {
+    Classic,
+    Modern,
 }
 
 impl Default for Settings {
@@ -16,6 +25,7 @@ impl Default for Settings {
             locale: "en".into(),
             theme: "system".into(),
             accent: "#409eff".into(),
+            tray_style: None,
         }
     }
 }
@@ -45,9 +55,12 @@ pub fn get(root: &Path) -> Result<Settings, String> {
     Ok(value)
 }
 
-pub fn save(root: &Path, settings: Settings) -> Result<Settings, String> {
+pub fn save(root: &Path, mut settings: Settings) -> Result<Settings, String> {
     settings.validate()?;
     super::visibility::before_appearance_save(root).map_err(|e| e.message)?;
+    if settings.tray_style.is_none() {
+        settings.tray_style = get(root).ok().and_then(|current| current.tray_style);
+    }
     write(root, "settings.json", settings)
 }
 
@@ -61,6 +74,7 @@ mod tests {
             theme: "dark".into(),
             locale: "zh-CN".into(),
             accent: "#3467ac".into(),
+            tray_style: Some(TrayStyle::Classic),
         };
         let saved = save(root.path(), settings).unwrap();
         assert_eq!(get(root.path()).unwrap(), saved);
@@ -70,5 +84,12 @@ mod tests {
         };
         assert!(save(root.path(), invalid).is_err());
         assert_eq!(get(root.path()).unwrap(), saved);
+        let legacy: Settings =
+            serde_json::from_str(r##"{"theme":"light","locale":"en","accent":"#409eff"}"##)
+                .unwrap();
+        assert_eq!(
+            save(root.path(), legacy).unwrap().tray_style,
+            saved.tray_style
+        );
     }
 }

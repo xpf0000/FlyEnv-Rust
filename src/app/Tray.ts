@@ -1,11 +1,13 @@
-import { cleanup, effect, platform } from "nsh"
-import { Application, Tray, Window, type MenuItem } from "nsh/desktop"
+import { cleanup, computed, effect, platform } from "nsh"
+import { Application, Menu, Tray, Window, type MenuItem } from "nsh/desktop"
 import stoppedIcon from "../../assets/tray.png"
 import runningIcon from "../../assets/tray-active.png"
 import type { AppModules, ModuleDefinition } from "../core/AppModules"
 import { fail } from "../core/Notification"
 import { locale, registerMessages, t } from "../lang"
 import type { StartupGroupMenu } from "../modules/StartupGroup/Power"
+import { trayStyle } from "../store/Preferences"
+import { openTrayPanel, type TrayEntry } from "./TrayPanel"
 
 registerMessages("tray", {
   show: ["Show Main Window", "显示主界面"],
@@ -35,45 +37,72 @@ export function installTray(modules: AppModules, power: StartupGroupMenu, reques
       fail(error)
     }
   }
-  effect(() => {
-    const groups = ready() ? power.groups() : []
-    const visibleServices = ready() ? modules.navigation().filter((module) => module.isTray && module.service) : []
-    const active = modules.all().some((module) => module.service?.running()) || groups.some((group) => group.running)
+  const dismiss = () => Window.get("tray")?.close()
+  const defaultControl = computed<TrayEntry | undefined>(() => {
+    if (!ready()) return
+    const running = power.running()
+    return {
+      id: "power",
+      label: t(running ? "running" : "tray.notRunning"),
+      checked: running,
+      disabled: power.disabled(),
+      onSelect: () => { if (ready()) void power.toggle() },
+    }
+  })
+  const groups = computed<TrayEntry[]>(() => ready() ? power.groups().map((group) => ({
+    id: "group-" + group.id,
+    label: group.name,
+    color: group.color,
+    checked: group.running,
+    disabled: group.disabled,
+    onSelect: () => { if (ready()) void power.toggleNamed(group.id) },
+  })) : [])
+  const services = computed<TrayEntry[]>(() => {
+    if (!ready()) return []
+    return modules.navigation().flatMap((module) => {
+      const service = module.service
+      if (!module.isTray || !service) return []
+      return [{
+        id: "service-" + module.typeFlag,
+        label: locale() === "zh-CN" ? module.label.zh : module.label.en,
+        icon: module.icon,
+        checked: service.running(),
+        disabled: service.disabled(),
+        onSelect: () => { void toggle(module) },
+      }]
+    })
+  })
+  const commands = computed<TrayEntry[]>(() => [
+    { id: "show", label: t("tray.show"), onSelect: () => { dismiss(); showMain() } },
+    { id: "exit", label: t("tray.exit"), onSelect: () => { dismiss(); showMain(); void requestExit() } },
+  ])
+  const menu = computed(() => {
     const entries: MenuItem[] = []
     const separator: MenuItem = { type: "separator" }
-    if (ready()) {
-      const running = power.running()
-      entries.push({
-        label: t(running ? "running" : "tray.notRunning"),
-        checked: running,
-        disabled: power.disabled(),
-        onSelect: () => { if (ready()) void power.toggle() },
-      })
-    }
-    const controls: MenuItem[] = [
-      ...groups.map((group) => ({
-        label: group.name,
-        checked: group.running,
-        disabled: group.disabled,
-        onSelect: () => { if (ready()) void power.toggleNamed(group.id) },
-      })),
-      ...visibleServices.map((module) => ({
-        label: locale() === "zh-CN" ? module.label.zh : module.label.en,
-        checked: module.service!.running(),
-        disabled: module.service!.disabled(),
-        onSelect: () => { void toggle(module) },
-      })),
-    ]
+    const power = defaultControl()
+    if (power) entries.push(power)
+    const controls = [...groups(), ...services()]
     const visible = controls.slice(0, 14)
     if (visible.length) entries.push(separator, ...visible)
+    if (groups().length && groups().length < visible.length)
+      entries.splice(2 + groups().length, 0, separator)
     if (controls.length > visible.length)
       entries.push({ label: t("tray.more"), submenu: controls.slice(visible.length) })
     if (entries.length) entries.push(separator)
-    entries.push(
-      { label: t("tray.show"), onSelect: showMain },
-      { label: t("tray.exit"), onSelect: () => { showMain(); void requestExit() } },
-    )
-    Tray.set({ tooltip: "FlyEnv", icon: active ? runningIcon : stoppedIcon, menu: entries })
+    return [...entries, ...commands()]
+  })
+  effect(() => {
+    if (trayStyle() === "classic") dismiss()
+  })
+  effect(() => {
+    const active = modules.all().some((module) => module.service?.running()) || groups().some((group) => group.checked)
+    Tray.set({
+      tooltip: "FlyEnv", icon: active ? runningIcon : stoppedIcon, menu: menu(),
+      onClick: trayStyle() === "modern" ? ({ bounds }) => {
+        if (bounds) openTrayPanel(bounds, { power: defaultControl, groups, services, commands })
+        else void Menu.popup(menu()).catch(fail)
+      } : undefined,
+    })
   })
   cleanup(() => {
     stopReopen()

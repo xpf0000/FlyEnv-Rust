@@ -74,6 +74,37 @@ fn serialize_bridge_contracts() {
         TransferState::Error,
     ];
     let mut common = BTreeMap::new();
+    let app_preferences = [
+        call("settings.get", json!({})),
+        call(
+            "settings.save",
+            json!({"locale":"zh-CN","theme":"light","accent":"#409eff","trayStyle":"classic"}),
+        ),
+        call(
+            "settings.save",
+            json!({"locale":"en","theme":"dark","accent":"#409eff","trayStyle":"modern"}),
+        ),
+    ];
+    common.insert(
+        "AppLocale",
+        json!([app_preferences[0]["locale"], app_preferences[1]["locale"]]),
+    );
+    common.insert(
+        "AppTheme",
+        json!([
+            app_preferences[0]["theme"],
+            app_preferences[1]["theme"],
+            app_preferences[2]["theme"]
+        ]),
+    );
+    common.insert(
+        "TrayStyle",
+        json!([
+            app_preferences[1]["trayStyle"],
+            app_preferences[2]["trayStyle"]
+        ]),
+    );
+    common.insert("AppPreferences", json!(app_preferences));
     use flyenv_application::installed::{InstalledQuery, ListStatus, ListTarget, QueryMode};
     common.insert(
         "QueryMode",

@@ -25,6 +25,15 @@ export interface OnboardingCompletion {
   committed: boolean
   state: ModuleStartup
 }
+export type AppLocale = "en" | "zh-CN"
+export type AppTheme = "system" | "light" | "dark"
+export type TrayStyle = "classic" | "modern"
+export interface AppPreferences {
+  locale: AppLocale
+  theme: AppTheme
+  accent: string
+  trayStyle?: TrayStyle
+}
 export interface VisibilityItem {
   module: string
   visible: boolean

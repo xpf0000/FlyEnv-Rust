@@ -5,7 +5,7 @@ import type { GroupModel } from "./Model"
 import type { Group } from "./Wire"
 
 export interface StartupGroupMenu extends GroupPower {
-  groups(): { id: string; name: string; running: boolean; disabled: boolean }[]
+  groups(): { id: string; name: string; color?: string; running: boolean; disabled: boolean }[]
   toggleNamed(id: string): Promise<boolean>
 }
 
@@ -57,6 +57,7 @@ export function createGroupPower(
     groups: () => visible() ? model.groups().map((group) => ({
       id: group.id,
       name: group.name,
+      color: group.color,
       running: groupRunning(group),
       disabled: acting() || model.busy() || model.loading() || !group.items.length || groupExecuting(group),
     })) : [],

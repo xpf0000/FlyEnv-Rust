@@ -1,15 +1,12 @@
-import { signal } from "nsh"
+import { platform, signal } from "nsh"
 import { setLocale } from "nsh/i18n"
-import { locale, type Locale } from "../lang/index"
-import { request } from "../bridge"
-import { accents, applyAppearance, type ColorScheme } from "../theme/index"
+import { locale } from "../lang/index"
+import { request, type AppPreferences } from "../bridge"
+import { accents, applyAppearance } from "../theme/index"
 
-export interface Preferences {
-  locale: Locale
-  theme: ColorScheme
-  accent: string
-}
+export type Preferences = AppPreferences
 export const settings = signal<Preferences>({ locale: "en", theme: "system", accent: accents.blue })
+export const trayStyle = () => settings().trayStyle ?? (platform.os === "linux" ? "classic" : "modern")
 export function applySettings(p: Preferences) {
   locale.set(p.locale)
   setLocale(p.locale)

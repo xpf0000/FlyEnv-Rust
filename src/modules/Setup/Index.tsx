@@ -1,9 +1,9 @@
-import { Image, Scroll, Text, View } from "nsh"
+import { Image, platform, Scroll, Text, View } from "nsh"
 import { Button } from "nsh/base"
 import { t, locale, localeOptions } from "../../lang/index"
 import { images } from "../../components/UI/icons"
 import { fail } from "../../core/Notification"
-import { saveSettings, settings, type Preferences } from "../../store/Preferences"
+import { saveSettings, settings, trayStyle, type Preferences } from "../../store/Preferences"
 import { accents } from "../../theme/index"
 import { ChoiceField, font, panel, Segments, Tip } from "../../components/UI/index"
 
@@ -52,6 +52,15 @@ function Appearance() {
               onChange={(v) => update({ theme: v as Preferences["theme"] })}
             />
           </View>
+          <If when={["macos", "windows", "linux"].includes(platform.os)}>
+            <View class="gap-2">
+              <Text class={font}>{t("setup.trayStyle")}</Text>
+              <ChoiceField id="settings-tray-style" label={t("setup.trayStyle")}
+                items={["classic", "modern"].map((value) => ({ value, title: t("setup." + value) }))}
+                value={trayStyle()}
+                onChange={value => update({ trayStyle: value as Preferences["trayStyle"] })} />
+            </View>
+          </If>
           <View class="gap-2">
             <Text class={font}>{t("accent")}</Text>
             <View class="flex-row gap-2">
