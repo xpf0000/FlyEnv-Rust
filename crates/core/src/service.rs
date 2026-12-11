@@ -138,14 +138,27 @@ impl OwnedService {
     /// Stateful services can finish flushing before the ordinary group cleanup.
     #[cfg(unix)]
     pub fn begin_graceful_stop(&mut self) -> io::Result<bool> {
+        self.begin_signal_stop(OwnedProcess::terminate_member)
+    }
+
+    #[cfg(unix)]
+    pub fn begin_interrupt_stop(&mut self) -> io::Result<bool> {
+        self.begin_signal_stop(OwnedProcess::interrupt_member)
+    }
+
+    #[cfg(unix)]
+    fn begin_signal_stop(
+        &mut self,
+        signal: fn(&OwnedProcess, u32) -> io::Result<()>,
+    ) -> io::Result<bool> {
         let Some(pid) = self.status.pid.filter(|&pid| self.owns_group_member(pid)) else {
             return Ok(false);
         };
         if self.status.state != Phase::Stopping {
-            self.child
-                .as_ref()
-                .expect("membership requires a child")
-                .terminate_member(pid)?;
+            signal(
+                self.child.as_ref().expect("membership requires a child"),
+                pid,
+            )?;
             self.status.state = Phase::Stopping;
             self.status.error = None;
         }

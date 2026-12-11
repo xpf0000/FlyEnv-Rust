@@ -249,13 +249,23 @@ exit $?
 
     #[cfg(unix)]
     pub fn terminate_member(&self, pid: u32) -> io::Result<()> {
+        self.signal_member(pid, libc::SIGTERM)
+    }
+
+    #[cfg(unix)]
+    pub fn interrupt_member(&self, pid: u32) -> io::Result<()> {
+        self.signal_member(pid, libc::SIGINT)
+    }
+
+    #[cfg(unix)]
+    fn signal_member(&self, pid: u32, signal: libc::c_int) -> io::Result<()> {
         if !self.owns_group_member(pid) {
             return Err(io::Error::other(
                 "Service process is no longer in the owned group",
             ));
         }
         // SAFETY: pid is positive, representable and in our unreaped supervisor's private group.
-        if unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) } < 0 {
+        if unsafe { libc::kill(pid as libc::pid_t, signal) } < 0 {
             let error = io::Error::last_os_error();
             if error.raw_os_error() != Some(libc::ESRCH) {
                 return Err(error);

@@ -619,6 +619,7 @@ dependencies = [
  "flyenv-startup-group",
  "flyenv-terminal",
  "flyenv-tools",
+ "flyenv-typesense",
  "getrandom",
  "nix 0.32.0",
  "regex",
@@ -958,6 +959,18 @@ dependencies = [
  "serde_json",
  "tempfile",
  "url",
+]
+
+[[package]]
+name = "flyenv-typesense"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
