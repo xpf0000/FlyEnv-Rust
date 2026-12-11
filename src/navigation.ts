@@ -237,5 +237,22 @@ export const modules: ModuleEntry[] = [
     icon: "elasticsearch",
     service: true,
   },
+  {
+    id: "zincsearch",
+    en: "ZincSearch",
+    zh: "ZincSearch",
+    group: "searchEngine",
+    icon: "zincsearch",
+    service: true,
+  },
+  { id: "minio", en: "MinIO", zh: "MinIO", group: "objectStorage", icon: "minio", service: true },
+  {
+    id: "rustfs",
+    en: "RustFS",
+    zh: "RustFS",
+    group: "objectStorage",
+    icon: "rustfs",
+    service: true,
+  },
   { id: "git", en: "Git", zh: "Git", group: "other", icon: "github", service: false },
 ]

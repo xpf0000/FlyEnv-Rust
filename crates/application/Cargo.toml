@@ -20,3 +20,34 @@ flyenv-module-api = { path = "../module-api" }
 flyenv-rabbitmq = { path = "../modules/rabbitmq" }
 flyenv-meilisearch = { path = "../modules/meilisearch" }
 flyenv-typesense = { path = "../modules/typesense" }
+flyenv-mailpit = { path = "../modules/mailpit" }
+flyenv-memcached = { path = "../modules/memcached" }
+flyenv-mongodb = { path = "../modules/mongodb" }
+flyenv-mysql-family = { path = "../modules/mysql-family" }
+flyenv-postgresql = { path = "../modules/postgresql" }
+flyenv-caddy = { path = "../modules/caddy" }
+flyenv-php = { path = "../modules/php" }
+flyenv-python = { path = "../modules/python" }
+flyenv-node = { path = "../modules/node" }
+flyenv-redis = { path = "../modules/redis" }
+flyenv-nginx = { path = "../modules/nginx" }
+flyenv-platform = { path = "../platform" }
+flyenv-shared = { path = "../shared" }
+flyenv-terminal = { path = "../terminal" }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(unix)'.dev-dependencies]
+nix = { version = "0.32", default-features = false, features = ["resource"] }
+
+[target.'cfg(unix)'.dependencies]
+getrandom = "0.4"
+rustix = { version = "1", features = ["fs"] }
+sha2 = "0.10"
+regex = "1"
