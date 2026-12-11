@@ -198,3 +198,51 @@ with sqlite3.connect(sys.argv[1]) as db:
         );
     }
 }
+
+#[test]
+#[ignore = "requires an installed PostgreSQL and IPv6 loopback"]
+fn desktop_rejects_an_ipv4_listener_not_owned_by_the_running_postmaster() {
+    let bin = env::split_paths(&env::var_os("FLYENV_TEST_PGADMIN_BINS").unwrap())
+        .next()
+        .unwrap()
+        .canonicalize()
+        .unwrap();
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path().canonicalize().unwrap().join("owned");
+    let app = AppContext::open(root.clone()).unwrap();
+    select(&app, &bin);
+    api(&app, "postgresql.ext.initialize", json!({"bin":bin}));
+    let foreign = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = foreign.local_addr().unwrap().port();
+    foreign.set_nonblocking(true).unwrap();
+    let configuration = api(&app, "postgresql.configRead", json!({}));
+    let text = format!(
+        "{}\nlisten_addresses='127.0.0.1,::1'\nport={port}\n",
+        configuration["text"].as_str().unwrap()
+    );
+    api(
+        &app,
+        "postgresql.configSave",
+        json!({"revision":configuration["revision"],"text":text}),
+    );
+    let database = api(&app, "postgresql.start", json!({"bin":bin}));
+    assert_eq!(database["state"], "running");
+    let profile = api(&app, "postgresql.ext.documentTarget", json!({"bin":bin}));
+    let socket = profile["socketDirectory"].as_str().unwrap();
+    assert_eq!(sql(&bin, socket, port), "42");
+
+    let legacy = root.join("postgresql/pgadmin4");
+    fs::create_dir(&legacy).unwrap();
+    fs::write(legacy.join("desktop-mode"), "fixture").unwrap();
+    let rejected = app.request("postgresql.ext.pgAdminOpen", "{}").unwrap_err();
+    assert_eq!(rejected.code, "databaseListener", "{rejected}");
+    assert_eq!(
+        fs::read_to_string(legacy.join("desktop-mode")).unwrap(),
+        "fixture"
+    );
+    assert_eq!(sql(&bin, socket, port), "42");
+    assert_eq!(
+        foreign.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}

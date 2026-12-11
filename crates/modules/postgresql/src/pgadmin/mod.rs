@@ -134,6 +134,16 @@ impl Panel {
     }
     pub fn open(&self, target: &dyn Fn() -> Result<Target>) -> Result<Opened> {
         let requested = target()?;
+        let confirm_listener = || {
+            flyenv_core::web_panel::require_ipv4_listener(requested.pid, requested.port).map_err(
+                |_| {
+                    Error::new(
+                        "databaseListener",
+                        "The running PostgreSQL instance does not own its IPv4 loopback address",
+                    )
+                },
+            )
+        };
         let mut intent = lock(&self.intent)?;
         if intent.stopping != 0 || !self.available.load(Ordering::Acquire) {
             return Err(Error::new("stopping", "PostgreSQL or pgAdmin is stopping"));
@@ -153,7 +163,11 @@ impl Panel {
             if target()? != requested {
                 return Err(Error::new("superseded", "Running PostgreSQL changed"));
             }
-            return flight.get().unwrap().clone();
+            let result = flight.get().unwrap().clone();
+            if result.is_ok() {
+                confirm_listener()?;
+            }
+            return result;
         }
         let flight = Flight::new(OnceLock::new());
         intent.flight = Some(flight.clone());
@@ -174,6 +188,7 @@ impl Panel {
                 Ok(())
             };
             check()?;
+            confirm_listener()?;
             self.phase("resolving", None)?;
             let binding = self
                 .resolver
@@ -207,6 +222,7 @@ impl Panel {
                     && session.healthy().is_ok()
                 {
                     check_runtime()?;
+                    confirm_listener()?;
                     (binding.confirm)()?;
                     return self.opened(session);
                 }
@@ -215,7 +231,10 @@ impl Panel {
             }
             drop(live);
             let mut s = runtime::launch(owner, &pkg, requested, &bin, &check_runtime)?;
-            if let Err(e) = check_runtime().and_then(|_| (binding.confirm)()) {
+            if let Err(e) = check_runtime()
+                .and_then(|_| confirm_listener())
+                .and_then(|_| (binding.confirm)())
+            {
                 s.stop()?;
                 return Err(e);
             }

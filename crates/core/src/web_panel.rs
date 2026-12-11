@@ -4,7 +4,7 @@ use std::{
     fs,
     net::{Ipv4Addr, SocketAddr, TcpStream},
     path::Path,
-    process::Command,
+    process::{Command, Output},
     time::Duration,
 };
 pub fn owned_connection(pid: u32, port: u16) -> Result<TcpStream> {
@@ -17,13 +17,7 @@ pub fn owned_connection(pid: u32, port: u16) -> Result<TcpStream> {
         "n127.0.0.1:{port}->127.0.0.1:{}",
         socket.local_addr()?.port()
     );
-    let tool = ["/usr/sbin/lsof", "/usr/bin/lsof", "/sbin/lsof"]
-        .into_iter()
-        .find(|p| Path::new(p).is_file())
-        .ok_or_else(|| Error::new("platform", "Listener ownership inspection unavailable"))?;
-    let mut cmd = Command::new(tool);
-    cmd.args(["-nP", "-a", "-p", &pid.to_string(), "-iTCP", "-Fn"]);
-    let output = flyenv_platform::command::command_output(&mut cmd, Duration::from_secs(2))?;
+    let output = sockets(pid, &["-iTCP", "-Fn"])?;
     if !output.status.success()
         || !String::from_utf8_lossy(&output.stdout)
             .lines()
@@ -35,6 +29,33 @@ pub fn owned_connection(pid: u32, port: u16) -> Result<TcpStream> {
         ));
     }
     Ok(socket)
+}
+
+pub fn require_ipv4_listener(pid: u32, port: u16) -> Result<()> {
+    let output = sockets(pid, &["-i4TCP", "-sTCP:LISTEN", "-Fn"])?;
+    let expected = format!("n127.0.0.1:{port}");
+    if !output.status.success()
+        || !String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .any(|name| name == expected)
+    {
+        return Err(Error::new(
+            "ownership",
+            "IPv4 loopback listener ownership not confirmed",
+        ));
+    }
+    Ok(())
+}
+
+fn sockets(pid: u32, filters: &[&str]) -> Result<Output> {
+    let tool = ["/usr/sbin/lsof", "/usr/bin/lsof", "/sbin/lsof"]
+        .into_iter()
+        .find(|p| Path::new(p).is_file())
+        .ok_or_else(|| Error::new("platform", "Listener ownership inspection unavailable"))?;
+    let mut cmd = Command::new(tool);
+    cmd.args(["-nP", "-a", "-p", &pid.to_string()])
+        .args(filters);
+    flyenv_platform::command::command_output(&mut cmd, Duration::from_secs(2)).map_err(Into::into)
 }
 
 pub fn retire_markers(
