@@ -59,7 +59,7 @@ def control(index, start):
     action, next_action = ("start", "stop") if start else ("stop", "start")
     key = quote(str(bins[index]), safe="")
     return (f'await app.press("id:service-{action}-{key}")\n'
-            f'await app.waitFor("id:service-{next_action}-{key}",{{timeout:25000}})\n')
+            f'await app.waitUntil(()=>app.enabled("id:service-{next_action}-{key}"),{{timeout:25000}})\n')
 
 
 def save(contents):
@@ -191,4 +191,22 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
             steps(control(i, True))
             assert sql(i, "SELECT series FROM proof") == major
             steps(control(i, False))
+        steps(control(1, True))
+        previous = int(pidfile(1)[0])
+        first_key = quote(str(bins[0]), safe="")
+        with socket.socket() as blocked_port:
+            blocked_port.bind(("127.0.0.1", ports[0]))
+            blocked_port.listen()
+            steps(f'await app.waitUntil(()=>app.enabled("id:service-start-{first_key}"))\n'
+                  f'await app.press("id:service-start-{first_key}")\n'
+                  'await app.waitUntil(()=>app.texts().some(line=>line.includes("Cannot bind")))\n'
+                  'await app.press("id:notice-close")\n'
+                  f'expect(app.accessibility("id:select-{last_key}")?.selected).toBe(true)')
+            assert int(pidfile(1)[0]) == previous and sql(1, "SELECT series FROM proof") == majors[1]
+            assert not (profiles[0] / "postmaster.pid").exists()
+        steps(control(0, True))
+        steps(f'await app.waitUntil(()=>app.accessibility("id:select-{first_key}")?.selected===true)')
+        assert process_gone(previous) and not (profiles[1] / "postmaster.pid").exists()
+        assert sql(0, "SELECT series FROM proof") == majors[0]
+        steps(control(0, False))
     print(f"Both versions {versions} retained separate SQL data after reopening the application", flush=True)

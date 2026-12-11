@@ -1,4 +1,4 @@
-import { request, type Installation } from "../../bridge"
+import { request, type Installation, type Service } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { InstalledController, InstallationsController } from "../../core/Module/ModuleInstalledItem"
 import { VersionPreferencesStore, type VersionPreferences } from "../../core/Module/VersionPreferences"
@@ -32,8 +32,8 @@ function discovery(module: string, client: TableClient, current: () => boolean) 
 function bindings(name: string, client: TableClient, current: () => boolean,
   preferences: VersionPreferencesStore, list: InstallationsController<Installation>) {
   const verified = (bin: string) => list.installations().some((item) => item.bin === bin)
-  const select = async (bin: string) => {
-    await preferences.choose(bin, verified)
+  const select = async (bin: string, allowed = () => true) => {
+    await preferences.choose(bin, path => allowed() && verified(path))
     if (current()) list.selected.set(verified(preferences.confirmed()) ? preferences.confirmed() : "")
   }
   const provider: ServiceManagerProvider<Installation> = {
@@ -69,13 +69,26 @@ export function installationTable(module: string, name: string, client: TableCli
 }
 
 type ServiceClient = TableClient & Pick<ModuleClient, "control" | "status" | "startVersion" | "stopVersion" | "restartSaved" | "check">
-export function serviceInstallationTable(module: string, name: string, client: ServiceClient, current: () => boolean) {
+export function serviceInstallationTable(module: string, name: string, client: ServiceClient, current: () => boolean,
+  options?: { switchVersion?: (bin: string) => Promise<Service> }) {
   const source = discovery(module, client, current)
   const list = new InstalledController<Installation>({
     ...source,
     status: client.status,
     control: async (action, bin) => {
-      if (action === "start" && bin !== source.confirmedSelection()) {
+      const previous = source.confirmedSelection()
+      if (action === "start" && bin !== previous) {
+        if (options?.switchVersion && list.running()) {
+          const state = await options.switchVersion(bin)
+          if (state.state === "running" && state.bin === bin) {
+            try {
+              await select(bin, () => source.confirmedSelection() === previous)
+            } catch (error) {
+              if (current()) fail(error)
+            }
+          }
+          return state
+        }
         await select(bin)
         if (!current() || source.confirmedSelection() !== bin) throw new Error(t("notSelected"))
       }
@@ -86,6 +99,7 @@ export function serviceInstallationTable(module: string, name: string, client: S
     check: { run: client.check, checked: output => notify("checkOk", output) }
   }, current)
   const { select, provider } = bindings(name, client, current, source.preferences, list)
-  provider.service = { status: list.service, busy: list.serviceBusy, run: list.serviceAction }
+  provider.service = { status: list.service, busy: list.serviceBusy, run: list.serviceAction,
+    canSwitchVersion: !!options?.switchVersion }
   return { list, provider }
 }

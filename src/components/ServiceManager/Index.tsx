@@ -262,7 +262,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                               !rowStatus() ||
                               rowStatus()?.state === "starting" ||
                               rowStatus()?.state === "stopping" ||
-                              (!live() && rowRunning())
+                              (!live() && rowRunning() && !p.provider.service?.canSwitchVersion)
                             }
                             label={live() ? t("stop") : t("start")}
                             onPress={() => act(live() ? "stop" : "start")}

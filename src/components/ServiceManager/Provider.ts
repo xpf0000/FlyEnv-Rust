@@ -32,6 +32,7 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   service?: {
     status(): ProcessStatus | null
     rowStatus?(bin: string): ProcessStatus | null
+    canSwitchVersion?: boolean
     busy(bin?: string): boolean
     run(action: "start" | "stop" | "restart", bin: string): Promise<unknown>
   }

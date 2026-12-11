@@ -45,7 +45,7 @@ pub struct PostgresModule {
     files: Mutex<()>,
     service: Mutex<flyenv_core::service::OwnedService>,
     operation: Mutex<()>,
-    active_data: Mutex<Option<PathBuf>>,
+    active_profile: Mutex<Option<service::ActiveProfile>>,
     // Keep AF_UNIX paths short even when the application data directory is deeply nested.
     sockets: tempfile::TempDir,
 }
@@ -73,7 +73,7 @@ impl PostgresModule {
             files: Default::default(),
             service: Default::default(),
             operation: Default::default(),
-            active_data: Default::default(),
+            active_profile: Default::default(),
         })
     }
 }

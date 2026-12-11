@@ -9,7 +9,8 @@ use flyenv_shared::Error;
 use std::{
     ffi::OsString,
     fs::{self, File},
-    io::{Read, Seek, SeekFrom},
+    io::{ErrorKind, Read, Seek, SeekFrom},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener},
     process::Command,
     thread,
     time::{Duration, Instant},
@@ -17,8 +18,26 @@ use std::{
 
 // PostgreSQL supports include files, external tablespaces and executable hooks. This owner exposes
 // ordinary tuning settings until those additional paths have their own authorization.
-pub(super) fn settings(text: &str) -> Result<u16> {
-    let mut port = 5432;
+pub(super) struct Network {
+    pub port: u16,
+    addresses: Vec<IpAddr>,
+}
+
+pub(super) struct ActiveProfile {
+    directory: PathBuf,
+    network: Network,
+}
+
+const LOOPBACK: [IpAddr; 2] = [
+    IpAddr::V4(Ipv4Addr::LOCALHOST),
+    IpAddr::V6(Ipv6Addr::LOCALHOST),
+];
+
+pub(super) fn settings(text: &str) -> Result<Network> {
+    let mut network = Network {
+        port: 5432,
+        addresses: LOOPBACK.to_vec(),
+    };
     for (i, line) in text.lines().enumerate() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -44,20 +63,24 @@ pub(super) fn settings(text: &str) -> Result<u16> {
         }
         match name.trim() {
             "port" => {
-                port = v
+                network.port = v
                     .parse::<u16>()
                     .ok()
                     .filter(|p| *p > 0)
                     .ok_or_else(invalid)?;
             }
             "listen_addresses" => {
-                if !v.is_empty()
-                    && !v
-                        .split(',')
-                        .all(|a| matches!(a.trim(), "127.0.0.1" | "::1" | "localhost"))
-                {
-                    return Err(invalid());
+                network.addresses.clear();
+                for address in v.split(',').filter(|_| !v.is_empty()) {
+                    match address.trim() {
+                        "127.0.0.1" => network.addresses.push(LOOPBACK[0]),
+                        "::1" => network.addresses.push(LOOPBACK[1]),
+                        "localhost" => network.addresses.extend(LOOPBACK),
+                        _ => return Err(invalid()),
+                    }
                 }
+                network.addresses.sort_unstable();
+                network.addresses.dedup();
             }
             "max_connections"
             | "shared_buffers"
@@ -92,7 +115,34 @@ pub(super) fn settings(text: &str) -> Result<u16> {
             _ => return Err(invalid()),
         }
     }
-    Ok(port)
+    Ok(network)
+}
+
+impl Network {
+    fn reserve_new_listeners(&self, active: Option<&Self>) -> Result<Vec<TcpListener>> {
+        let mut reservations = Vec::new();
+        for address in &self.addresses {
+            if active.is_some_and(|old| old.port == self.port && old.addresses.contains(address)) {
+                continue;
+            }
+            match TcpListener::bind((*address, self.port)) {
+                Ok(listener) => reservations.push(listener),
+                // PostgreSQL can use its Unix socket where an IP family is unavailable.
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        ErrorKind::AddrNotAvailable | ErrorKind::Unsupported
+                    ) => {}
+                Err(error) => {
+                    return Err(Error::new(
+                        "listen",
+                        format!("Cannot bind {address}:{}: {error}", self.port),
+                    ));
+                }
+            }
+        }
+        Ok(reservations)
+    }
 }
 impl PostgresModule {
     pub(super) fn stop(&self, action: ServiceAction) -> Result<ServiceStatus> {
@@ -125,9 +175,9 @@ impl PostgresModule {
             thread::sleep(Duration::from_millis(40));
         }
     }
-    fn validate(&self, doc: &Documents) -> Result<u16> {
+    fn validate(&self, doc: &Documents) -> Result<Network> {
         let cfg = self.config_file(doc, "postgresql.conf")?;
-        let port = settings(&cfg.text)?;
+        let network = settings(&cfg.text)?;
         let auto = self.config_file(doc, "postgresql.auto.conf")?;
         if auto
             .text
@@ -147,8 +197,8 @@ impl PostgresModule {
                 ));
             }
         }
-        self.validate_native(doc, &doc.path("postgresql.conf"), port)?;
-        Ok(port)
+        self.validate_native(doc, &doc.path("postgresql.conf"), network.port)?;
+        Ok(network)
     }
     pub(super) fn validate_native(
         &self,
@@ -231,7 +281,8 @@ impl PostgresModule {
         self.prepare(&doc)?;
         self.validate_tree(&doc)?;
         self.allow_cold_start(&doc)?;
-        let port = self.validate(&doc)?;
+        let network = self.validate(&doc)?;
+        let port = network.port;
         let private = self.sockets.path();
         let receipt = private.join("child.pid");
         if receipt.try_exists()? {
@@ -279,7 +330,10 @@ impl PostgresModule {
                 None,
                 Some(&receipt),
             )?);
-            *lock(&self.active_data)? = Some(doc.profile.directory.clone());
+            *lock(&self.active_profile)? = Some(ActiveProfile {
+                directory: doc.profile.directory.clone(),
+                network,
+            });
         }
         drop(guard);
         let until = Instant::now() + Duration::from_secs(15);
@@ -348,7 +402,7 @@ impl ServiceProvider for PostgresModule {
         let mut owner = lock(&self.service)?;
         let state = owner.observe("PostgreSQL")?;
         if !owner.has_child() {
-            lock(&self.active_data)?.take();
+            lock(&self.active_profile)?.take();
         }
         Ok(state)
     }
@@ -367,13 +421,14 @@ impl ServiceProvider for PostgresModule {
             return self.stop(action);
         }
         let bin = bin.ok_or_else(|| Error::new("selection", "Choose an installed pg_ctl"))?;
-        let target = {
+        let (target, reservations) = {
             let _files = lock(&self.files)?;
             let doc = if action == ServiceAction::StartVersion {
                 self.documents(bin)?
             } else {
                 self.selected(Some(bin))?
             };
+            let mut reservations = Vec::new();
             if active {
                 if state.bin.as_deref() == Some(bin)
                     && matches!(action, ServiceAction::Start | ServiceAction::StartVersion)
@@ -392,19 +447,26 @@ impl ServiceProvider for PostgresModule {
                     ));
                 }
                 self.prepare(&doc)?;
-                if lock(&self.active_data)?.as_deref() != Some(doc.profile.directory.as_path()) {
+                if !lock(&self.active_profile)?
+                    .as_ref()
+                    .is_some_and(|old| old.directory == doc.profile.directory)
+                {
                     self.validate_tree(&doc)?;
                     self.allow_cold_start(&doc)?;
                 }
-                self.validate(&doc)?;
+                let network = self.validate(&doc)?;
+                reservations = network.reserve_new_listeners(
+                    lock(&self.active_profile)?.as_ref().map(|old| &old.network),
+                )?;
                 // Keep the selected profile stable through the actual stop request.
                 self.request_stop(action)?;
             }
-            doc.target.kind
+            (doc.target.kind, reservations)
         };
         if active {
             self.wait_stopped()?;
         }
+        drop(reservations);
         if let Err(e) = self.runtime(action, bin, &target) {
             if lock(owner)?.has_child() {
                 self.stop(ServiceAction::Stop)?;
@@ -421,7 +483,7 @@ impl CheckProvider for PostgresModule {
     fn check(&self, bin: &Path) -> Result<String> {
         let _files = lock(&self.files)?;
         let doc = self.selected(Some(bin))?;
-        let port = self.validate(&doc)?;
+        let port = self.validate(&doc)?.port;
         Ok(format!(
             "PostgreSQL {} · port {port} · {}",
             doc.target.major,
@@ -435,7 +497,15 @@ mod tests {
     use super::settings;
     #[test]
     fn private_tuning_allows_loopback_and_rejects_unowned_configuration() {
-        assert_eq!(settings("listen_addresses = 'localhost, ::1'\nport = 12345 # selected port\nshared_buffers = 128MB").unwrap(),12345);
+        let network = settings("listen_addresses = 'localhost, ::1'\nport = 12345 # selected port\nshared_buffers = 128MB").unwrap();
+        assert_eq!(network.port, 12345);
+        assert_eq!(network.addresses, super::LOOPBACK);
+        assert!(
+            settings("listen_addresses = ''")
+                .unwrap()
+                .addresses
+                .is_empty()
+        );
         for text in [
             "port = 0",
             "listen_addresses = '*'",

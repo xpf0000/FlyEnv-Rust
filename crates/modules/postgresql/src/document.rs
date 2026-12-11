@@ -323,7 +323,7 @@ impl ConfigProvider for PostgresModule {
                 "PostgreSQL configuration exceeds 8 MiB",
             ));
         }
-        let port = super::service::settings(text)?;
+        let port = super::service::settings(text)?.port;
         let mut draft = tempfile::NamedTempFile::new_in(&self.owner.path)?;
         std::io::Write::write_all(&mut draft, text.as_bytes())?;
         self.validate_native(&doc, draft.path(), port)?;

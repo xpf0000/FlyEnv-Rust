@@ -24,7 +24,7 @@ export function createPostgresModule(sessions: TerminalSessions) {
     capabilities: ["installations", "packageCatalog", "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("postgresql")
-    const { list, provider } = serviceInstallationTable("postgresql", "PostgreSQL", client, current)
+    const { list, provider } = serviceInstallationTable("postgresql", "PostgreSQL", client, current, {switchVersion: client.startVersion})
     const catalogs = new PackageSources(platform.os, false, client)
     const navigation = versionTabs(catalogs.options.length > 0)
     const packages = new CatalogOperations(sessions, catalogs, {

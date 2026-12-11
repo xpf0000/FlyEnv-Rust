@@ -33,7 +33,7 @@ function createSqlModule(server: (typeof servers)[number]) {
     ...server, moduleType: "dataBaseServer", isService: true, isTray: true, platforms: ["macOS", "Linux"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>(id)
-    const { list, provider } = serviceInstallationTable(id, label, client, current)
+    const { list, provider } = serviceInstallationTable(id, label, client, current, {switchVersion: client.startVersion})
     const tab = signal("service")
     const target = (bin: string) => client.specific("documentTarget", { bin })
     const documents = new VersionDocuments({

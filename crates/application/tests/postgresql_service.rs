@@ -263,6 +263,32 @@ fn private_postgres_profiles_switch_and_reopen_without_data_conversion() {
         )
         .is_err()
     );
+    let existing = api(&app, "postgresql.status", json!({}));
+    let blocked_port = TcpListener::bind(("127.0.0.1", ports[0])).unwrap();
+    assert_eq!(
+        app.request(
+            "postgresql.startVersion",
+            &json!({"bin":bins[0]}).to_string()
+        )
+        .unwrap_err()
+        .code,
+        "listen"
+    );
+    assert_eq!(
+        api(&app, "postgresql.status", json!({}))["pid"],
+        existing["pid"]
+    );
+    assert!(!clusters[0].join("postmaster.pid").exists());
+    assert_eq!(
+        sql(
+            &bins[1],
+            &targets[1]["socketDirectory"],
+            ports[1],
+            "SELECT value FROM marker"
+        ),
+        "1"
+    );
+    drop(blocked_port);
     // A separately occupied destination may not interrupt the currently healthy database.
     let occupied = clusters[0].join("postmaster.pid");
     fs::write(
