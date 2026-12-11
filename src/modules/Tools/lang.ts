@@ -37,6 +37,10 @@ registerMessages("tools", {
   port: ["Port", "端口"],
   pathname: ["Path", "路径"],
   searchValue: ["Params", "查询字符串"],
+  queryName: ["Query parameter name", "查询参数名称"],
+  queryValue: ["Query parameter value", "查询参数值"],
+  copyQueryName: ["Copy parameter name", "复制参数名称"],
+  copyQueryValue: ["Copy parameter value", "复制参数值"],
   invalidUrl: ["Enter a valid absolute URL", "请输入有效的绝对 URL"],
 })
 

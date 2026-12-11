@@ -11,3 +11,5 @@
 | 标准 Base64，Z 与 g== 中间插入 U+0085 | 抛 Incorrect base64 string。换 NBSP 或 BOM 时解出 f | Rust 的 Unicode whitespace 接受 U+0085 并解出 f |
 
 普通窗口与截图另由主线实测，本审查未占用 AppKit。
+
+在 b914908 独立复跑 Rust 四项与原版夹具，逆向标签搜索、整数键排序和标准 Base64 的 U+0085 差异均已关闭。逐张检查主线三张正常窗口图发现 URL 查询行仅能复制值；固定原版对查询名与值各有一个只读输入与复制按钮。后续修订给两个字段独立的双语可访问名称及稳定操作 ID，保留既有值输入 ID。将实际 QueryParameter 和 Client.copyValue 编译到独立事件夹具，在 650 与 1200 点宽度下触发四次正式回调，完整 Unicode 键和含两个空格的值分别写入内存剪贴板。正式 NSH 场景另存 tests/ui/ToolsQueryCopy.test.tsx，本次未重新启动系统窗口或访问用户剪贴板。[其余三项正常窗口记录](../evidence/macos/tools.md)

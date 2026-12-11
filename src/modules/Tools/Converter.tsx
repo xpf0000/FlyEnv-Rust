@@ -1,12 +1,12 @@
 import { Scroll, signal, Text, View, windowSize } from "nsh"
-import { Editor, Input } from "nsh/base"
+import { Button, Editor, Input } from "nsh/base"
 import base64Icon from "../../../assets/icons/tools/base64.svg"
 import urlIcon from "../../../assets/icons/tools/url.svg"
-import { Action, Empty, font, outline, row, Toggle } from "../../components/UI"
+import { Action, button, Empty, font, outline, row, Toggle } from "../../components/UI"
 import { t } from "../../lang"
 import { copyValue, queryTool, type ToolClient } from "./Client"
 import { toolText as tr } from "./lang"
-import type { Direction, UrlParts } from "./Wire"
+import type { Direction, Parameter, UrlParts } from "./Wire"
 
 export function createBase64Tool(client: ToolClient) {
   return createTextConverter(client, false)
@@ -71,13 +71,33 @@ function createTextConverter(client: ToolClient, uri: boolean) {
   }
 }
 
+export function QueryParameter(p: { parameter: Parameter }) {
+  const key = () => encodeURIComponent(p.parameter.name)
+  return <View class={windowSize().width < 960 ? "gap-1" : row}>
+    <Each of={["name", "value"] as const} key={field => field}>
+      {field => <View class={row + " min-w-0 flex-1"}>
+        <Input testID={field() === "name" ? "url-query-name-" + key() : "url-param-" + p.parameter.name}
+          readonly class={queryFieldStyle} accessibilityLabel={tr(field() === "name" ? "queryName" : "queryValue")}
+          value={p.parameter[field()]} />
+        <Button testID={"url-copy-query-" + field() + "-" + key()}
+          accessibilityLabel={tr(field() === "name" ? "copyQueryName" : "copyQueryValue") + " · " + p.parameter.name}
+          class={button + " shrink-0 h-8 px-3 border border-border bg-card"}
+          onPress={() => copyValue(p.parameter[field()])}>
+          <Text class="text-xs text-foreground">{t("copy")}</Text>
+        </Button>
+      </View>}
+    </Each>
+  </View>
+}
+
+const queryFieldStyle = "min-w-0 flex-1 h-8 rounded border border-input bg-background px-2 text-sm text-foreground"
+
 const fields = ["protocol", "username", "password", "hostname", "port", "pathname", "search"] as const
 
 export function createUrlTool(client: ToolClient) {
   const url = signal("https://me:pwd@www.macphpstudy.com:3000/sponsor.html?key1=value&key2=value2#thanks")
   const result = signal<UrlParts | undefined>(undefined)
   const error = signal(false)
-  const fieldStyle = "min-w-0 flex-1 h-8 rounded border border-input bg-background px-2 text-sm text-foreground"
   function Page() {
     queryTool(() => {
       const value = url()
@@ -87,23 +107,19 @@ export function createUrlTool(client: ToolClient) {
     return <Scroll class="flex-1">
       <View class={outline + " gap-3 p-4"}>
         <Text class={font}>{tr("urlField")}</Text>
-        <Input testID="url-parse-input" accessibilityLabel={tr("urlField")} class={fieldStyle}
+        <Input testID="url-parse-input" accessibilityLabel={tr("urlField")} class={queryFieldStyle}
           value={url()} onChange={({ value }) => url.set(value)} />
         <If when={error()}><Empty label={tr("invalidUrl")} /></If>
         <If when={!!result()}>
           <Each of={fields} key={key => key}>
             {field => <View class={row}>
               <Text class={font + " w-24 shrink-0"}>{tr(field() === "search" ? "searchValue" : field())}</Text>
-              <Input testID={"url-" + field()} class={fieldStyle} value={result()?.[field()] ?? ""} readonly />
+              <Input testID={"url-" + field()} class={queryFieldStyle} value={result()?.[field()] ?? ""} readonly />
               <Action label={t("copy")} onPress={() => copyValue(result()?.[field()] ?? "")} />
             </View>}
           </Each>
           <Each of={result()?.params ?? []} key={field => field.name}>
-            {item => <View class={row}>
-              <Text class={font + " w-24 shrink-0"}>{item().name}</Text>
-              <Input testID={"url-param-" + item().name} class={fieldStyle} value={item().value} readonly />
-              <Action label={t("copy")} onPress={() => copyValue(item().value)} />
-            </View>}
+            {item => <QueryParameter parameter={item()} />}
           </Each>
         </If>
       </View>
