@@ -17,7 +17,8 @@
 | 应用日志 | 标准服务动作已写入私有应用日志。真实 Redis 的 PID、停止回执和正常窗口重开通过；独立验证滚动跟随、外部轮换、并发记录及跨进程清空。Finder 选中文件、其他平台与非标准事件继续验证。[实测](evidence/macos/app-log.md) · [独立后审](reviews/app-log-post.md) |
 | PostgreSQL | 正常窗口运行 17.10 和 18.4，真实 SQL 写入和重开后读取同名表，保存配置后按版本重启。运行目录对应实际 postmaster，选择其他行时 PID 不变。自定义目录后端、快停回滚与拒绝跨 major 已验证。Homebrew、MacPorts 实际只读版本表及受控安装和卸载通过，数据文件保留。pgAdmin、扩展及跨平台继续迁移。[窗口](evidence/macos/postgresql-window.md) · [服务与数据](evidence/macos/postgresql-service.md) · [软件源](evidence/macos/postgresql-package-sources.md) |
 | MySQL 和 MariaDB | 四个真实版本正常启动、并行服务、认证 SQL、读取错误及慢查询日志，重开后读回各份数据。配置保存按实际 owner 换代，两个 MariaDB 头部兼容。具名组、账户管理、备份、版本源及跨平台继续迁移。[窗口](evidence/macos/mysql-family-window.md) · [后端](evidence/macos/mysql-family.md) |
-| Apache | Homebrew 2.4.66 与系统 2.4.59 均由正常窗口切换、配置、启动，并实际返回 200 和 404、记录请求和关闭回收。候选端口争用保留前一服务。Host、TLS、实机 Helper 与跨平台继续迁移。[前台服务实测](evidence/macos/apache-service.md) · [Host 前审](reviews/apache-host-sites-pre.md) |
+| Apache | Homebrew 2.4.66 与系统 2.4.59 均由正常窗口切换、配置、启动，并实际返回 200 和 404、记录请求和关闭回收。候选端口争用保留前一服务。Host 已可同时登记 Apache 与 Nginx，实测同根站点分别校验证书和连接各自的 PHP-FPM，独立后审、实机 Helper 和跨平台继续进行。[前台服务实测](evidence/macos/apache-service.md) · [站点实测](evidence/macos/apache-host-sites.md) |
+| Caddy | 正常窗口使用真实 2.8.4 和 2.11.2 完成配置检查、真实 HTTP、访问日志、保存后换代、重开和另行启动。进程与数据在私有根下。站点、TLS、静态包与跨平台继续。[运行证据](evidence/macos/caddy-service.md) |
 | Memcached | 1.6.42 的正常窗口、配置检查、真实 TCP SET/GET、诊断日志与退出重开通过。外部占用候选端口时原缓存还可读取。已完成固定原版服务表的同状态对照，软件源和跨平台实机继续迁移。[实测](evidence/macos/memcached-service.md) |
 | Node 项目工具 | 配置/日志抽屉、项目间同名文件、保存冲突和清空已[独立复查](reviews/node-project-files-post.md)。npm、Yarn、pnpm 经过两套真实 Node 的正常 AppKit 脚本执行、恢复相同 PID、非零退出与回收，[脚本后审](reviews/node-package-scripts-post.md)。 |
 
