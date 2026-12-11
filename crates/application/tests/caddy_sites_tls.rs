@@ -1,0 +1,227 @@
+#![cfg(unix)]
+use flyenv_application::AppContext;
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    net::TcpListener,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+fn call(app: &AppContext, route: &str, body: Value) -> Value {
+    serde_json::from_str(
+        &app.request(route, &body.to_string())
+            .unwrap_or_else(|error| panic!("{route}: {error}")),
+    )
+    .unwrap()
+}
+
+fn request(host: &str, port: u16, ca: &Path) -> String {
+    let reply = Command::new("/usr/bin/curl")
+        .args([
+            "-q",
+            "--noproxy",
+            "*",
+            "-fsS",
+            "--max-time",
+            "5",
+            "--cacert",
+        ])
+        .arg(ca)
+        .arg("--resolve")
+        .arg(format!("{host}:{port}:127.0.0.1"))
+        .arg(format!("https://{host}:{port}/proof.php"))
+        .output()
+        .unwrap();
+    assert!(
+        reply.status.success(),
+        "{host}:{port} : {}",
+        String::from_utf8_lossy(&reply.stderr)
+    );
+    String::from_utf8(reply.stdout).unwrap()
+}
+
+#[test]
+#[ignore = "requires two known Caddy executables, two FrankenPHP executables, and OpenSSL"]
+fn caddy_family_issues_private_tls_and_loads_named_certificates() {
+    let releases = |key| -> Vec<PathBuf> {
+        env::split_paths(&env::var_os(key).unwrap())
+            .map(|bin| bin.canonicalize().unwrap())
+            .collect()
+    };
+    let caddys = releases("FLYENV_TEST_CADDY_BINS");
+    let frankens = releases("FLYENV_TEST_FRANKENPHP_BINS");
+    assert_eq!((caddys.len(), frankens.len()), (2, 2));
+    let ssl = env::var_os("FLYENV_TEST_OPENSSL").unwrap();
+    for (caddy, frankenphp) in caddys.into_iter().zip(frankens) {
+        let sandbox = tempfile::tempdir().unwrap();
+        let root = sandbox.path().canonicalize().unwrap();
+        let data = root.join("data");
+        let document = root.join("local files");
+        fs::create_dir(&document).unwrap();
+        fs::write(document.join("proof.php"), "<?php echo PHP_SAPI;").unwrap();
+        let cert = root.join("provided.crt");
+        let key = root.join("provided.key");
+        let generated = Command::new(&ssl)
+            .args([
+                "req",
+                "-x509",
+                "-nodes",
+                "-days",
+                "1",
+                "-newkey",
+                "rsa:2048",
+                "-subj",
+                "/CN=provided.test",
+                "-addext",
+                "subjectAltName=DNS:provided.test,DNS:alias.test",
+                "-out",
+            ])
+            .arg(&cert)
+            .arg("-keyout")
+            .arg(&key)
+            .output()
+            .unwrap();
+        assert!(generated.status.success());
+        let held: Vec<_> = (0..10)
+            .map(|_| TcpListener::bind(("127.0.0.1", 0)).unwrap())
+            .collect();
+        let ports: Vec<_> = held
+            .iter()
+            .map(|listener| listener.local_addr().unwrap().port())
+            .collect();
+        drop(held);
+        let app = AppContext::open(data.clone()).unwrap();
+        for (engine, bin, default, port) in [
+            ("caddy", &caddy, "8180", ports[0]),
+            ("frankenphp", &frankenphp, "8181", ports[1]),
+        ] {
+            call(
+                &app,
+                &format!("{engine}.scan"),
+                json!({"dirs":[bin.parent().unwrap()]}),
+            );
+            let mut selected = call(&app, &format!("{engine}Preferences.get"), json!({}));
+            selected["selected"] = json!(bin);
+            call(&app, &format!("{engine}Preferences.save"), selected);
+            let file = call(&app, &format!("{engine}.configRead"), json!({}));
+            call(
+                &app,
+                &format!("{engine}.configSave"),
+                json!({
+                    "revision":file["revision"], "text": file["text"].as_str().unwrap().replace(default,&port.to_string())
+                }),
+            );
+        }
+        let base = call(&app, "hosts.ext.sites", json!({}));
+        let explicit = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":base["revision"],"site":{
+                "name":"provided.test", "alias":"alias.test", "root":document,
+                "httpPort":ports[2], "httpsPort":ports[3], "apachePort":0, "apacheHttpsPort":0,
+                "useSsl":true, "cert":cert, "key":key, "phpBin":null,
+                "caddyPort":ports[4], "caddyHttpsPort":ports[5],
+                "frankenphpPort":ports[6], "frankenphpHttpsPort":ports[7]
+            }}),
+        );
+        assert!(explicit["applyError"].is_null(), "{explicit}");
+        let certificate_site = explicit["items"][0]["id"].clone();
+        let local = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":explicit["revision"],"site":{
+                "name":"internal.test", "alias":"", "root":document,
+                "httpPort":ports[8], "httpsPort":0, "apachePort":0, "apacheHttpsPort":0,
+                "useSsl":true, "cert":"", "key":"", "phpBin":null,
+                "caddyPort":0, "caddyHttpsPort":ports[5], "frankenphpPort":0, "frankenphpHttpsPort":ports[7]
+            }}),
+        );
+        assert!(local["applyError"].is_null(), "{local}");
+        let web = call(&app, "caddy.start", json!({"bin":caddy}));
+        let php = call(&app, "frankenphp.start", json!({"bin":frankenphp}));
+        for (engine, port, expected) in [
+            ("caddy", ports[5], "Caddy test document"),
+            ("frankenphp", ports[7], "frankenphp"),
+        ] {
+            if engine == "caddy" {
+                fs::write(document.join("proof.php"), "<?php echo PHP_SAPI;").unwrap();
+                let result = Command::new("/usr/bin/curl")
+                    .args([
+                        "-q",
+                        "--noproxy",
+                        "*",
+                        "-sS",
+                        "-o",
+                        "/dev/null",
+                        "-w",
+                        "%{http_code}",
+                        "--max-time",
+                        "5",
+                        "--cacert",
+                    ])
+                    .arg(&cert)
+                    .arg("--resolve")
+                    .arg(format!("alias.test:{port}:127.0.0.1"))
+                    .arg(format!("https://alias.test:{port}/proof.php"))
+                    .output()
+                    .unwrap();
+                assert_eq!(result.stdout, b"404");
+            } else {
+                assert_eq!(request("alias.test", port, &cert), expected);
+            }
+            let private_ca = data
+                .join(engine)
+                .join("storage/pki/authorities/local/root.crt");
+            assert!(private_ca.is_file());
+            fs::write(document.join("index.html"), expected).unwrap();
+            let result = Command::new("/usr/bin/curl")
+                .args([
+                    "-q",
+                    "--noproxy",
+                    "*",
+                    "-fsS",
+                    "--max-time",
+                    "5",
+                    "--cacert",
+                ])
+                .arg(private_ca)
+                .arg("--resolve")
+                .arg(format!("internal.test:{port}:127.0.0.1"))
+                .arg(format!("https://internal.test:{port}/"))
+                .output()
+                .unwrap();
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+            assert_eq!(result.stdout, expected.as_bytes());
+        }
+        fs::write(&key, "altered private test file").unwrap();
+        let retry = call(&app, "hosts.ext.applySites", json!({}));
+        assert!(
+            retry["applyError"]
+                .as_str()
+                .is_some_and(|message| message.contains("certificate")),
+            "{retry}"
+        );
+        assert_eq!(call(&app, "caddy.status", json!({}))["pid"], web["pid"]);
+        assert_eq!(
+            call(&app, "frankenphp.status", json!({}))["pid"],
+            php["pid"]
+        );
+        assert_eq!(request("alias.test", ports[7], &cert), "frankenphp");
+        assert!(
+            retry["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|site| site["id"] == certificate_site)
+        );
+        drop(app);
+        for port in [ports[0], ports[1], ports[4], ports[5], ports[6], ports[7]] {
+            assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
+        }
+    }
+}
