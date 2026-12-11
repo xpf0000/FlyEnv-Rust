@@ -137,7 +137,8 @@ pub(crate) fn register(
                         row.draft.apache_port.unwrap_or(0) > 0
                             || (row.draft.use_ssl && row.draft.apache_https_port.unwrap_or(0) > 0)
                     });
-                    let pending = registered.pending_apache_log_removals();
+                    let pending =
+                        registered.pending_log_removals(flyenv_hosts::SiteLogOwner::Apache);
                     let apache_result = (|| {
                         let pending = pending?;
                         if !needed && old_apache.is_none() && pending.is_empty() {
@@ -148,7 +149,10 @@ pub(crate) fn register(
                             && !apache_directory.is_symlink()
                             && !apache_directory.try_exists()?
                         {
-                            registered.finish_apache_log_removals(&pending)?;
+                            registered.finish_log_removals(
+                                flyenv_hosts::SiteLogOwner::Apache,
+                                &pending,
+                            )?;
                             return Ok((Vec::new(), false));
                         }
                         let _owner = modules.get("apache")?;
@@ -158,7 +162,8 @@ pub(crate) fn register(
                             .ok_or_else(|| Error::new("siteServer", "Apache is unavailable"))?;
                         let result = server.apply_sites()?;
                         server.remove_retired_site_logs(&pending)?;
-                        registered.finish_apache_log_removals(&pending)?;
+                        registered
+                            .finish_log_removals(flyenv_hosts::SiteLogOwner::Apache, &pending)?;
                         Ok(result)
                     })();
                     let mut results = vec![("Nginx", nginx_result), ("Apache", apache_result)];
@@ -174,7 +179,9 @@ pub(crate) fn register(
                                                 || engine.https_port(&row.draft) >= 1024
                                         },
                                     );
-                                if !needed && active.is_none() {
+                                let pending =
+                                    registered.pending_log_removals(engine.log_owner())?;
+                                if !needed && active.is_none() && pending.is_empty() {
                                     return Ok((Vec::new(), false));
                                 }
                                 let _owner = modules.get(manifest.type_flag)?;
@@ -187,7 +194,10 @@ pub(crate) fn register(
                                             format!("{} is unavailable", engine.label()),
                                         )
                                     })?;
-                                server.apply_sites()
+                                let result = server.apply_sites()?;
+                                server.remove_retired_site_logs(&pending)?;
+                                registered.finish_log_removals(engine.log_owner(), &pending)?;
+                                Ok(result)
                             })();
                         results.push((engine.label(), result));
                     }
@@ -298,6 +308,7 @@ pub(crate) fn register(
                     })?;
                     Ok(flyenv_caddy::SiteConfiguration {
                         content: rendered.content,
+                        ids: rendered.ids,
                         warnings: rendered.warnings,
                     })
                 })));

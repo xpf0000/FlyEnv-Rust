@@ -81,6 +81,8 @@ impl Drop for Sites {
 
 #[cfg(unix)]
 mod retired_logs;
+#[cfg(unix)]
+pub use retired_logs::SiteLogOwner;
 
 pub(super) fn valid_id(value: &str) -> bool {
     !value.is_empty()
@@ -392,11 +394,20 @@ impl Sites {
         #[cfg(unix)]
         {
             let mut list = self.list()?;
-            list.apply_error = match self.pending_apache_log_removals() {
-                Ok(ids) if ids.is_empty() => None,
-                Ok(_) => Some("Apache site log removal is pending. Apply to retry.".into()),
-                Err(error) => Some(format!("Apache site log removal: {}", error.message)),
-            };
+            let mut pending = Vec::new();
+            for owner in SiteLogOwner::ALL {
+                let label = owner.label();
+                match self.pending_log_removals(owner) {
+                    Ok(ids) if ids.is_empty() => (),
+                    Ok(_) => pending.push(format!(
+                        "{label} site log removal is pending. Apply to retry."
+                    )),
+                    Err(error) => {
+                        pending.push(format!("{label} site log removal: {}", error.message))
+                    }
+                }
+            }
+            list.apply_error = (!pending.is_empty()).then(|| pending.join("\n"));
             Ok(list)
         }
     }
@@ -494,7 +505,15 @@ impl Sites {
         self.update(revision, |doc| {
             let index = doc.position(key)?;
             #[cfg(unix)]
-            self.mark_apache_log_removal(key)?;
+            for owner in SiteLogOwner::ALL {
+                let root = self.application_root().join(owner.directory());
+                if matches!(owner, SiteLogOwner::Apache)
+                    || root.is_symlink()
+                    || root.try_exists()?
+                {
+                    self.mark_log_removal(owner, key)?;
+                }
+            }
             doc.rows.remove(index);
             Ok(())
         })

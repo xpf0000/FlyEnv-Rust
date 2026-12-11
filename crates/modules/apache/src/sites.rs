@@ -141,16 +141,7 @@ impl ApacheModule {
                 "Apache still owns a removed site's logs; retry after applying its configuration",
             ));
         }
-        if self.owner.path.canonicalize()? != self.owner.path {
-            return Err(Error::new("ownership", "The Apache data directory changed"));
-        }
-        use rustix::fs::{AtFlags, FileType, Mode, OFlags, open, openat, statat, unlinkat};
-        use std::io::Error as IoError;
-        let dir_flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-        let root = open(&self.owner.path, dir_flags, Mode::empty()).map_err(IoError::from)?;
-        let common = openat(&root, "common", dir_flags, Mode::empty()).map_err(IoError::from)?;
-        let logs = openat(&common, "logs", dir_flags, Mode::empty()).map_err(IoError::from)?;
-        let mut entries = Vec::new();
+        let mut names = Vec::new();
         for id in ids {
             if id.is_empty()
                 || id.len() > 64
@@ -159,36 +150,10 @@ impl ApacheModule {
                 return Err(Error::new("sites", "Invalid Apache log owner ID"));
             }
             for suffix in ["access_log", "error_log"] {
-                let name = format!("{id}-{suffix}");
-                let stat = match statat(&logs, name.as_str(), AtFlags::SYMLINK_NOFOLLOW) {
-                    Ok(stat) => stat,
-                    Err(rustix::io::Errno::NOENT) => continue,
-                    Err(error) => return Err(IoError::from(error).into()),
-                };
-                if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile
-                    || stat.st_nlink != 1
-                {
-                    return Err(Error::new(
-                        "ownership",
-                        format!("Cannot remove changed Apache log {name}"),
-                    ));
-                }
-                entries.push((name, stat.st_dev, stat.st_ino));
+                names.push(format!("{id}-{suffix}"));
             }
         }
-        // Use the opened directory even if its path changes while cleaning the pair.
-        for (name, device, inode) in entries {
-            let stat =
-                statat(&logs, name.as_str(), AtFlags::SYMLINK_NOFOLLOW).map_err(IoError::from)?;
-            if stat.st_dev != device || stat.st_ino != inode || stat.st_nlink != 1 {
-                return Err(Error::new(
-                    "ownership",
-                    format!("Apache log {name} changed during cleanup"),
-                ));
-            }
-            unlinkat(&logs, name.as_str(), AtFlags::empty()).map_err(IoError::from)?;
-        }
-        Ok(())
+        files::remove_private_files(&self.owner.path, Path::new("common/logs"), &names)
     }
 
     pub fn apply_sites(&self) -> Result<(Vec<String>, bool)> {

@@ -14,6 +14,14 @@ pub enum CaddyEngine {
 }
 
 impl CaddyEngine {
+    #[cfg(unix)]
+    pub fn log_owner(self) -> crate::SiteLogOwner {
+        match self {
+            Self::Caddy => crate::SiteLogOwner::Caddy,
+            Self::FrankenPhp => crate::SiteLogOwner::FrankenPhp,
+        }
+    }
+
     pub fn http_port(self, draft: &crate::SiteDraft) -> u16 {
         match self {
             Self::Caddy => draft.caddy_port,
@@ -44,6 +52,7 @@ impl CaddyEngine {
 #[derive(Default)]
 pub struct CaddyHosts {
     pub content: String,
+    pub ids: Vec<String>,
     pub warnings: Vec<String>,
 }
 
@@ -128,6 +137,7 @@ pub fn render_caddy(
             .map(|name| format!("http://{name}:{http}"))
             .collect::<Vec<_>>()
             .join(", ");
+        out.ids.push(site.id.clone());
         let root = path(&draft.root)?;
         let file = path(&logs.join(format!("{}.log", site.id)))?;
         let body = &mut out.content;

@@ -61,6 +61,38 @@ impl CaddyModule {
         Ok((sites.warnings, false))
     }
 
+    pub fn remove_retired_site_logs(&self, ids: &std::collections::BTreeSet<String>) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let _operation = lock(&self.operation)?;
+        self.status()?;
+        if lock(&self.runtime)?
+            .as_ref()
+            .is_some_and(|runtime| runtime.sites.ids.iter().any(|id| ids.contains(id)))
+        {
+            return Err(Error::new(
+                "inUse",
+                "The service still owns a removed site's log",
+            ));
+        }
+        let folder = self.owner.path.join("logs");
+        if !folder.is_symlink() && !folder.try_exists()? {
+            return Ok(());
+        }
+        let mut names = Vec::new();
+        for id in ids {
+            if id.is_empty()
+                || id.len() > 64
+                || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            {
+                return Err(Error::new("sites", "Invalid Caddy log owner ID"));
+            }
+            names.push(format!("{id}.log"));
+        }
+        flyenv_core::files::remove_private_files(&self.owner.path, Path::new("logs"), &names)
+    }
+
     fn start(&self, plan: Plan, intent: &mut ServiceAction) -> Result<ServiceStatus> {
         self.verified_bin(&plan.bin)?;
         let receipt = plan.directory.path().join("launched.pid");

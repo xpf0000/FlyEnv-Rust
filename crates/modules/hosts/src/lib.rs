@@ -8,6 +8,8 @@ mod store;
 mod system_hosts;
 mod writer;
 pub use nginx::{VirtualHosts, render_nginx};
+#[cfg(unix)]
+pub use store::SiteLogOwner;
 pub use store::{Site, SiteDraft, SiteList, SiteProxy, Sites};
 
 #[cfg(test)]

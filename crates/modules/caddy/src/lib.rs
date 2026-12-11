@@ -76,6 +76,7 @@ struct Verified {
 #[derive(Default)]
 pub struct SiteConfiguration {
     pub content: String,
+    pub ids: Vec<String>,
     pub warnings: Vec<String>,
 }
 

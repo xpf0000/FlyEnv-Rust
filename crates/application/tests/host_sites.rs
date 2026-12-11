@@ -971,6 +971,36 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
         );
         assert!(reverted["applyError"].is_null(), "{reverted}");
         assert_eq!(call(&app, "caddy.status", json!({}))["pid"], web["pid"]);
+        let log_name = format!("{}.log", id.as_str().unwrap());
+        let caddy_log = data.join("caddy/logs").join(&log_name);
+        let embedded_log = data.join("frankenphp/logs").join(&log_name);
+        let parked = root.join("private alias target");
+        fs::rename(&caddy_log, &parked).unwrap();
+        std::os::unix::fs::symlink(&parked, &caddy_log).unwrap();
+        let removed = call(
+            &app,
+            "hosts.ext.removeSite",
+            json!({
+                "revision":reverted["revision"], "id":id
+            }),
+        );
+        assert!(
+            removed["applyError"]
+                .as_str()
+                .is_some_and(|message| message.contains("Caddy: Cannot remove changed log")),
+            "{removed}"
+        );
+        assert!(parked.is_file());
+        assert!(!embedded_log.exists());
+        assert_eq!(php.request("/ready.php?q=sibling"), "fpm-fcgi:sibling");
+        assert!(
+            call(&app, "hosts.ext.sites", json!({}))["applyError"]
+                .as_str()
+                .is_some_and(|message| message.contains("Caddy site log removal is pending"))
+        );
+        fs::remove_file(&caddy_log).unwrap();
+        assert!(call(&app, "hosts.ext.applySites", json!({}))["applyError"].is_null());
+        assert!(parked.is_file());
         drop(app);
         for listener in [ports[2], ports[3], ports[4], ports[5]] {
             assert!(TcpListener::bind(("127.0.0.1", listener)).is_ok());

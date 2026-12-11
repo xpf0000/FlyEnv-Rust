@@ -37,6 +37,60 @@ pub fn checked_private_file(path: &Path, root: &Path) -> Result<PathBuf> {
     Ok(target)
 }
 
+/// Remove a known set of private filenames through the opened directory.
+#[cfg(unix)]
+pub fn remove_private_files(root: &Path, directory: &Path, names: &[String]) -> Result<()> {
+    use rustix::fs::{AtFlags, FileType, Mode, OFlags, open, openat, statat, unlinkat};
+    use std::{io::Error as IoError, path::Component};
+
+    if root.canonicalize()? != root {
+        return Err(Error::new("ownership", "Log data directory changed"));
+    }
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let mut parent = open(root, flags, Mode::empty()).map_err(IoError::from)?;
+    for segment in directory.components() {
+        let Component::Normal(name) = segment else {
+            return Err(Error::new("ownership", "Invalid private log directory"));
+        };
+        parent = openat(&parent, name, flags, Mode::empty()).map_err(IoError::from)?;
+    }
+    let inspect = |name: &str| -> Result<Option<_>> {
+        match statat(&parent, name, AtFlags::SYMLINK_NOFOLLOW) {
+            Ok(stat)
+                if FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile
+                    && stat.st_nlink == 1 =>
+            {
+                Ok(Some((stat.st_dev, stat.st_ino)))
+            }
+            Err(rustix::io::Errno::NOENT) => Ok(None),
+            Err(error) => Err(IoError::from(error).into()),
+            Ok(_) => Err(Error::new(
+                "ownership",
+                format!("Cannot remove changed log {name}"),
+            )),
+        }
+    };
+    let mut entries = Vec::new();
+    for name in names {
+        if Path::new(name).file_name().and_then(|name| name.to_str()) != Some(name.as_str()) {
+            return Err(Error::new("ownership", "Invalid private log filename"));
+        }
+        if let Some(original) = inspect(name)? {
+            entries.push((name, original));
+        }
+    }
+    for (name, original) in entries {
+        if inspect(name)? != Some(original) {
+            return Err(Error::new(
+                "ownership",
+                format!("Log {name} changed during cleanup"),
+            ));
+        }
+        unlinkat(&parent, name.as_str(), AtFlags::empty()).map_err(IoError::from)?;
+    }
+    Ok(())
+}
+
 const LOG_CHUNK: u64 = 64 * 1024;
 const MAX_CONFIG: u64 = 8 * 1024 * 1024;
 fn digest(bytes: &[u8]) -> String {
