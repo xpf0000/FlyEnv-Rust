@@ -1050,6 +1050,50 @@
       ]
     },
     {
+      "id": "tools.converter-directory",
+      "owner": "Tools catalog and Rust converter owner",
+      "source": [
+        "src/render/components/Tools/Index.vue",
+        "src/render/components/Tools/store.ts",
+        "src/render/components/Tools/Base64StringConverter/store.ts",
+        "src/render/components/Tools/URLParse/store.ts",
+        "src/render/components/Tools/UrlEncode/store.ts"
+      ],
+      "implementation": [
+        "crates/modules/tools/src/lib.rs",
+        "crates/modules/tools/src/converters.rs",
+        "src/modules/Tools/Module.tsx",
+        "src/modules/Tools/Converter.tsx"
+      ],
+      "acceptance": "docs/v1/modules/tools.md",
+      "depends": [
+        "registered catalog",
+        "revisioned favorites",
+        "WHATWG URL semantics"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/tools-converters-pre.md",
+        "post": "docs/v1/reviews/tools-converters-post.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/tools.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-tools.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/tools.md"
+        }
+      }
+    },
+    {
       "id": "cron.private-jobs",
       "owner": "Cron definitions, expressions, and supervised command runs",
       "source": ["src/fork/module/Cron/index.ts", "src/fork/module/Cron/RunRecords.ts", "src/shared/CronExpression.ts", "src/render/components/Cron/Index.vue"],
@@ -1066,6 +1110,47 @@
           "command": "python3 tests/ui/verify-cron.py --screenshots-dir OUTPUT",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/cron.md"
+        }
+      }
+    },
+    {
+      "id": "cron.unix-scheduler",
+      "owner": "Cron / explicit Unix user scheduler",
+      "source": [
+        "src/fork/module/Cron/UnixSystemScheduler.ts",
+        "src/fork/module/Cron/SystemScheduler.ts",
+        "src/render/components/Cron/SystemTaskTable.vue"
+      ],
+      "implementation": [
+        "crates/modules/cron/src/scheduler.rs",
+        "crates/modules/cron/src/scheduler/table.rs",
+        "src/modules/Cron/Page.tsx"
+      ],
+      "acceptance": "docs/v1/modules/cron-unix-scheduler.md",
+      "depends": [
+        "registered task revision",
+        "trusted crontab identity",
+        "explicit confirmation",
+        "managed wrapper"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cron-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/cron-unix-scheduler.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked -p flyenv-cron --lib",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cron-unix-scheduler.md"
         }
       }
     },
@@ -1475,7 +1560,7 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {"macos": "FIXTURE_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
-      "reviews": {"pre": "docs/v1/reviews/unix-helper-hosts-writer-pre.md"},
+      "reviews": {"pre": "docs/v1/reviews/unix-helper-hosts-writer-pre.md", "post": "docs/v1/reviews/unix-helper-hosts-writer-post.md"},
       "evidence": ["docs/v1/evidence/macos/unix-hosts-writer.md"],
       "platformRuns": {
         "macos": {
@@ -1597,6 +1682,46 @@
           "command": "python3 tests/ui/verify-caddy.py --caddy CADDY_284 CADDY_2112 --screenshots-dir OUTPUT",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/caddy-service.md"
+        }
+      }
+    },
+    {
+      "id": "frankenphp.foreground-service",
+      "owner": "FrankenPHP / separate Caddy engine and embedded PHP process",
+      "source": [
+        "src/fork/module/FrankenPHP/index.ts",
+        "src/render/components/FrankenPHP/Index.vue",
+        "src/render/components/FrankenPHP/Logs.vue"
+      ],
+      "implementation": [
+        "crates/modules/caddy/src/service.rs",
+        "crates/modules/caddy/src/runtime.rs",
+        "src/modules/FrankenPHP/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/frankenphp-service.md",
+      "depends": [
+        "three verified engine versions",
+        "exact owned PHP and HTTP readiness",
+        "separate Caddy lifecycle"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/frankenphp-service-pre.md"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frankenphp-service.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-frankenphp.py --frankenphp FRANKENPHP_1101 FRANKENPHP_1122 --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frankenphp-service.md"
         }
       }
     },

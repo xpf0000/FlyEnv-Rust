@@ -1,0 +1,8 @@
+# 工具箱与文本转换
+
+正式 Tools 模块的首页、分类、搜索和收藏使用同一份注册目录。首段接入 Base64 String Converter、URL Parser、URL Encode and Decode。原版注册、工具字段及回归样本见[前审](../reviews/tools-converters-pre.md)和[独立后审](../reviews/tools-converters-post.md)。
+
+- 首页和收藏支持工具标签与查询的双向包含，按固定原版规则处理大小写。收藏以工具 ID 保存在私有 `tools/app.tools.json`，原文件中的未知 ID、自定义数组和其他属性会保留。修改使用修订检查，冲突会提示重新读取。
+- Base64 标准与 URL 安全模式独立选择，UTF-8 文本按原版转换。无效输入清除旧结果，再编辑或切换模式可恢复。URL Parser 保留 URL 字段的原样与解码后查询值，重复键取最后项，规范数字键排在其他属性之前。解析过程没有网络请求。
+- URL Encode and Decode 使用 URI component 语义处理百分号编码、加号、多字节字符和无效 UTF-8。结果复制在原生页面上由用户显式触发。
+- 原版应用根配置的显式导入、自定义工具、悬浮入口和其他工具待交付。当前三件工具的正常窗口、持久化和平台范围见[macOS 实测](../evidence/macos/tools.md)。
