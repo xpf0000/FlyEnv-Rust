@@ -1,0 +1,17 @@
+const assert = require("node:assert/strict")
+const fs = require("node:fs")
+const path = require("node:path")
+module.exports = async ({root,w,until,js,wait}) => {
+  const row = JSON.parse(fs.readFileSync(path.join(root,"memcached-row.json")))
+  assert.equal(row.run,true)
+  w.setContentSize(1200,800)
+  await w.loadFile(path.join(root,"capture-build","index.html"))
+  await until("document.querySelectorAll('.el-table__row').length === 1")
+  const text = await js("document.querySelector('.el-table__row').innerText")
+  assert.ok(text.includes(row.version));assert.ok(text.includes(row.bin)||text.includes(row.path))
+  const tabs = await js("[...document.querySelectorAll('.el-radio-button__inner')].map(el=>el.innerText.trim())")
+  assert.equal(tabs.length,2)
+  await wait(250)
+  fs.writeFileSync(path.join(root,"original-memcached-service.png"),(await w.webContents.capturePage()).toPNG())
+  console.log("Pinned Memcached: selected and running native binary, original Service/Versions, 1200x800.")
+}

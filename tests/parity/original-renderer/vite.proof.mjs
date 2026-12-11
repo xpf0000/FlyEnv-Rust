@@ -2,6 +2,7 @@ import { build } from "vite"
 import vue from "@vitejs/plugin-vue"
 import jsx from "@vitejs/plugin-vue-jsx"
 import { resolve } from "node:path"
+const memcached = process.env.FLYENV_CAPTURE_VIEWS === "memcached"
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
 const settings = process.env.FLYENV_CAPTURE_VIEWS === "settings"
@@ -35,7 +36,16 @@ const unusedSetupViews = {
 await build({
   configFile: false,
   base: "./",
-  plugins: [postgresql && {
+  plugins: [memcached && {
+    name:"memcached-readonly-state",enforce:"pre",
+    resolveId(id,importer){
+      const from=importer ?? ""
+      if ((from.includes("/ServiceManager/index.vue") && id==="./setup") || (from.includes("/ServiceManager/EXT/index.vue") && id==="./store"))
+        return resolve("memcached-adapters.mjs")
+      if(from.includes("/Memcached/Index.vue") && id==="../VersionManager/index.vue")return "\0closed-memcached-versions"
+    },
+    load(id){if(id==="\0closed-memcached-versions")return "export default {}"},
+  },postgresql && {
     name: "postgresql-fixture-boundaries", enforce: "pre",
     resolveId(id, from = "") {
       if ((from.includes("/ServiceManager/index.vue") && id === "./setup") ||
@@ -59,6 +69,10 @@ await build({
   }, projects && projectViews, settings && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
+      ...(memcached ? [{
+        find:/^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/ServiceManager\/(?:EXT\/store|Pgsql\/extension.vue)))$/,
+        replacement:resolve("memcached-adapters.mjs"),
+      }] : []),
       ...(postgresql ? [{
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|util\/File|components\/(?:ServiceManager\/EXT\/store|PostgreSql\/setup)))$/,
         replacement: resolve("postgresql-adapters.mjs"),
