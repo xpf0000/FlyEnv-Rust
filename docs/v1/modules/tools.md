@@ -7,3 +7,4 @@
 - URL Encode and Decode 使用 URI component 语义处理百分号编码、加号、多字节字符和无效 UTF-8。结果复制在原生页面上由用户显式触发。
 - 原版应用根配置的显式导入、自定义工具、悬浮入口和其他工具待交付。当前三件工具的正常窗口、持久化和平台范围见[macOS 实测](../evidence/macos/tools.md)。
 - 自定义工具验收覆盖旧文件显式导入、稳定 ID、有序收藏、编辑后保存、删除后移除收藏、取消和重开。原版实际 store 已用私有副本复跑，正式接入待独立前审。[原版自定义工具调查](../reviews/tools-custom-links-pre.md)
+- 时间戳工具验收覆盖两向单位转换、本地时区、零点与负值、复制和关闭后停止计时。原版组件已用 Vue 在 UTC 与 America/New_York 复跑，正式接入待独立前审。[原版时间戳调查](../reviews/tools-timestamp-pre.md)
