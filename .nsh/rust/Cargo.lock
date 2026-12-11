@@ -1250,6 +1250,7 @@ dependencies = [
  "flyenv-startup-group",
  "flyenv-terminal",
  "flyenv-tools",
+ "getrandom 0.4.4",
  "regex",
  "rsa",
  "rustix",

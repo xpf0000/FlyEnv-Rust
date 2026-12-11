@@ -1,18 +1,40 @@
 //! Application-owned offline entitlement. Only status crosses the read bridge.
 mod machine;
+#[cfg(unix)]
+mod storage;
 mod verify;
 
-use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory, preferences};
+use flyenv_shared::{Error, Result, lock};
 use serde::{Deserialize, Serialize};
 use std::{
-    fs::File,
-    io::Read,
     path::{Path, PathBuf},
     sync::{Mutex, OnceLock},
 };
 
 const DIRECTORY: &str = "license";
+#[cfg(unix)]
 const RECORD: &str = "offline.json";
+
+#[cfg(unix)]
+use storage::Storage;
+
+#[cfg(not(unix))]
+struct Storage;
+#[cfg(not(unix))]
+impl Storage {
+    fn open(_root: &Path) -> Result<Self> {
+        Err(Error::new(
+            "unsupported_platform",
+            "Private offline license storage is unavailable on this platform",
+        ))
+    }
+    fn read(&self) -> Result<Option<Vec<u8>>> {
+        Self::open(Path::new("")).map(|_| None)
+    }
+    fn save(&self, _bytes: &[u8]) -> Result<()> {
+        Self::open(Path::new("")).map(|_| ())
+    }
+}
 pub(crate) const MAX_ACTIVATION_BODY: usize = 25_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -42,28 +64,28 @@ pub(crate) struct Activation {
 
 pub(crate) struct Authority {
     root: PathBuf,
-    owner: Mutex<Option<ManagedDirectory>>,
+    owner: Mutex<Option<Storage>>,
     identity: OnceLock<String>,
     machine: fn() -> Option<String>,
-    verify: fn(&str, &str) -> bool,
+    recover: fn(&str) -> Option<String>,
 }
 
 impl Authority {
     pub(crate) fn new(root: &Path) -> Self {
-        Self::with_verifier(root, machine::fingerprint, verify::matches_offline_code)
+        Self::with_verifier(root, machine::fingerprint, verify::recover_offline_identity)
     }
 
     fn with_verifier(
         root: &Path,
         machine: fn() -> Option<String>,
-        verify: fn(&str, &str) -> bool,
+        recover: fn(&str) -> Option<String>,
     ) -> Self {
         Self {
             root: root.to_owned(),
             owner: Mutex::new(None),
             identity: OnceLock::new(),
             machine,
-            verify,
+            recover,
         }
     }
 
@@ -73,12 +95,9 @@ impl Authority {
         if owner.is_none() && !path.is_symlink() && !path.try_exists()? {
             return Ok(Status::Inactive);
         }
-        let path = self.record_path(&mut owner)?;
-        let Some(path) = path else {
+        let Some(bytes) = self.storage(&mut owner)?.read()? else {
             return Ok(Status::Inactive);
         };
-        let mut bytes = Vec::new();
-        File::open(path)?.take(8193).read_to_end(&mut bytes)?;
         if bytes.len() > 8192 {
             return Ok(Status::Invalid);
         }
@@ -98,16 +117,11 @@ impl Authority {
             return Ok(status);
         }
         let mut owner = lock(&self.owner)?;
-        self.record_path(&mut owner)?;
-        let directory = owner.as_ref().expect("record_path obtains the directory");
-        preferences::write(
-            &directory.path,
-            RECORD,
-            Record {
-                code: activation.code,
-            },
-        )
-        .map_err(|_| Error::new("licenseStore", "Could not save the offline license"))?;
+        let bytes = serde_json::to_vec(&Record {
+            code: activation.code,
+        })
+        .map_err(|_| Error::new("licenseStore", "Could not encode the offline license"))?;
+        self.storage(&mut owner)?.save(&bytes)?;
         Ok(status)
     }
 
@@ -118,37 +132,30 @@ impl Authority {
         if code.len() > 4096 {
             return Status::Invalid;
         }
+        let Some(signed) = (self.recover)(code) else {
+            return Status::Invalid;
+        };
         if self.identity.get().is_none()
             && let Some(id) = (self.machine)()
         {
             let _ = self.identity.set(id);
         }
         match self.identity.get() {
-            Some(id) if (self.verify)(code, id) => Status::Active,
+            Some(id) if id == &signed => Status::Active,
             Some(_) => Status::Invalid,
             None => Status::IdentityUnavailable,
         }
     }
 
-    fn record_path(&self, owner: &mut Option<ManagedDirectory>) -> Result<Option<PathBuf>> {
-        if owner.is_none() {
-            let directory = ManagedDirectory::open(&self.root, DIRECTORY)?;
-            directory.mark_initialized()?;
-            *owner = Some(directory);
+    fn storage<'a>(&self, owner: &'a mut Option<Storage>) -> Result<&'a Storage> {
+        if let Some(storage) = owner {
+            return Ok(storage);
         }
-        let directory = owner.as_ref().expect("initialized directory");
-        if directory.path.canonicalize()? != directory.path {
-            return Err(Error::new("licenseStore", "Offline license folder moved"));
-        }
-        let path = directory.path.join(RECORD);
-        if !path.is_symlink() && !path.try_exists()? {
-            return Ok(None);
-        }
-        flyenv_core::files::checked_private_file(&path, &directory.path).map(Some)
+        Ok(owner.insert(Storage::open(&self.root)?))
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::AppContext;
@@ -237,6 +244,7 @@ mod tests {
             "invalid"
         );
         assert!(!root.path().join(DIRECTORY).exists());
+        assert_eq!(IDENTITY_READS.load(Ordering::Relaxed), 0);
         let malformed = call(
             &app,
             "settings.activateOfflineLicense",
@@ -307,10 +315,46 @@ mod tests {
     }
 
     #[test]
+    fn retained_lease_rejects_replaced_directories_and_lock_entries() {
+        let root = tempfile::tempdir().unwrap();
+        let owner = Authority::with_verifier(
+            root.path(),
+            || Some("test-machine-only".into()),
+            verify::synthetic,
+        );
+        let license = root.path().join(DIRECTORY);
+        let parked = root.path().join("original");
+        let activation = || Activation {
+            code: PROOF.trim().into(),
+        };
+        assert_eq!(owner.activate(activation()).unwrap(), Status::Active);
+        std::fs::rename(&license, &parked).unwrap();
+        std::fs::create_dir(&license).unwrap();
+        assert!(owner.status().is_err());
+        assert!(owner.activate(activation()).is_err());
+        assert!(!license.join(RECORD).exists());
+        std::fs::remove_dir(&license).unwrap();
+        std::fs::rename(&parked, &license).unwrap();
+        assert_eq!(owner.status().unwrap(), Status::Active);
+        std::fs::rename(license.join("instance.lock"), license.join("renamed.lock")).unwrap();
+        std::fs::File::create(license.join("instance.lock")).unwrap();
+        assert!(owner.status().is_err());
+        assert!(owner.activate(activation()).is_err());
+    }
+
+    #[test]
     fn late_identity_and_bad_records_cannot_grant_an_entitlement() {
         let root = tempfile::tempdir().unwrap();
         let without_identity = Authority::with_verifier(root.path(), || None, verify::synthetic);
         let code = PROOF.trim().to_owned();
+        assert_eq!(
+            without_identity
+                .activate(Activation {
+                    code: "unreadable".into()
+                })
+                .unwrap(),
+            Status::Invalid
+        );
         assert_eq!(
             without_identity
                 .activate(Activation { code: code.clone() })

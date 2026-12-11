@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 base64 = "0.22"
 sha2 = "0.10"
-rsa = "=0.10.0-rc.19"
+rsa = { version = "=0.10.0-rc.19", features = ["hazmat"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 flyenv-cron = { path = "../modules/cron" }
 flyenv-tools = { path = "../modules/tools" }
@@ -44,6 +44,7 @@ tempfile = "3"
 nix = { version = "0.32", default-features = false, features = ["resource"] }
 
 [target.'cfg(unix)'.dependencies]
+getrandom = "0.4"
 rustix = { version = "1", features = ["fs"] }
 sha2 = "0.10"
 regex = "1"
