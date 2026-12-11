@@ -316,7 +316,7 @@ fn private_cron_route_wire_samples() {
         scheduler: env.scheduler,
         files: Default::default(),
         active: Default::default(),
-        active_license: Box::new(|| false),
+        active_license: Box::new(|| Ok(false)),
     };
     let methods = cron.operations();
     let call = |name: &str, args: &Value| -> Result<Value> {
@@ -381,7 +381,7 @@ fn new_job_license_limit_uses_original_all_global_and_site_counts_and_preserves_
         scheduler: env.scheduler,
         files: Default::default(),
         active: Default::default(),
-        active_license: Box::new(|| false),
+        active_license: Box::new(|| Ok(false)),
     };
     let methods = cron.operations();
     let call = |name: &str, args: &Value| -> Result<Value> {

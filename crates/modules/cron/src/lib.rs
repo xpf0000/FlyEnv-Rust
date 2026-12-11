@@ -94,7 +94,7 @@ pub struct Cron {
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     scheduler: scheduler::UnixScheduler,
     active: Mutex<BTreeSet<String>>,
-    active_license: Box<dyn Fn() -> bool + Send + Sync>,
+    active_license: Box<dyn Fn() -> Result<bool> + Send + Sync>,
 }
 
 impl Cron {
@@ -107,11 +107,14 @@ impl Cron {
             #[cfg(any(target_os = "linux", target_os = "macos"))]
             scheduler: scheduler::UnixScheduler::system(),
             active: Mutex::new(BTreeSet::new()),
-            active_license: Box::new(|| false),
+            active_license: Box::new(|| Ok(false)),
         })
     }
 
-    pub fn with_entitlement(mut self, active: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+    pub fn with_entitlement(
+        mut self,
+        active: impl Fn() -> Result<bool> + Send + Sync + 'static,
+    ) -> Self {
         self.active_license = Box::new(active);
         self
     }
@@ -186,7 +189,7 @@ impl Cron {
             if catalog.jobs.iter().any(|job| {
                 args.host_id
                     .is_none_or(|scope| job.host_id.unwrap_or(0) == scope)
-            }) && !(self.active_license)()
+            }) && !(self.active_license)()?
             {
                 return Err(Error::new(
                     "license",

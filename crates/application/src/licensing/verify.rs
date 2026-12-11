@@ -7,14 +7,19 @@ use std::sync::OnceLock;
 const PUBLIC_KEY: &str = include_str!("legacy-public.pub");
 static KEY: OnceLock<Option<RsaPublicKey>> = OnceLock::new();
 
-pub(super) fn recover_offline_identity(code: &str) -> Option<String> {
+pub(super) struct Proof {
+    pub(super) identity: String,
+    pub(super) code: String,
+}
+
+pub(super) fn recover_offline_identity(code: &str) -> Option<Proof> {
     let key = KEY
         .get_or_init(|| RsaPublicKey::from_public_key_pem(PUBLIC_KEY).ok())
         .as_ref()?;
     recover(key, code)
 }
 
-fn recover(key: &RsaPublicKey, code: &str) -> Option<String> {
+fn recover(key: &RsaPublicKey, code: &str) -> Option<Proof> {
     if code.len() > 4096 {
         return None;
     }
@@ -35,14 +40,14 @@ fn recover(key: &RsaPublicKey, code: &str) -> Option<String> {
         return None;
     }
     let modulus = key.n().as_ref();
-    let proof = BoxedUint::from_be_slice(&proof, modulus.bits_precision()).ok()?;
-    if proof >= modulus {
+    let signature = BoxedUint::from_be_slice(&proof, modulus.bits_precision()).ok()?;
+    if signature >= modulus {
         return None;
     }
 
     // The original issuer signs a raw identifier using PKCS#1 v1.5 type 1.
     // Recover it with the public key and require 00 01, >=8 FF bytes, 00 and nonempty UTF-8.
-    let decoded = rsa_encrypt(key, &proof).ok()?.to_be_bytes();
+    let decoded = rsa_encrypt(key, &signature).ok()?.to_be_bytes();
     let padded = decoded.get(decoded.len().checked_sub(key.size())?..)?;
     let body = padded.strip_prefix(&[0, 1])?;
     let padding = body.iter().take_while(|byte| **byte == 0xff).count();
@@ -53,11 +58,14 @@ fn recover(key: &RsaPublicKey, code: &str) -> Option<String> {
     if identity.is_empty() {
         return None;
     }
-    String::from_utf8(identity.to_vec()).ok()
+    Some(Proof {
+        identity: String::from_utf8(identity.to_vec()).ok()?,
+        code: base64::engine::general_purpose::STANDARD.encode(proof),
+    })
 }
 
 #[cfg(test)]
-pub(super) fn synthetic(code: &str) -> Option<String> {
+pub(super) fn synthetic(code: &str) -> Option<Proof> {
     let key = RsaPublicKey::from_public_key_pem(include_str!(
         "../../tests/fixtures/license/synthetic-public.pub"
     ))
@@ -73,16 +81,22 @@ mod tests {
     #[test]
     fn recovers_only_a_legacy_type_one_proof_from_the_correct_issuer() {
         let proof = include_str!("../../tests/fixtures/license/synthetic-code.txt").trim();
-        assert_eq!(synthetic(proof).as_deref(), Some("test-machine-only"));
-        assert_eq!(synthetic("not signed"), None);
-        assert_eq!(synthetic(&ENCODER.encode([0; 256])), None);
-        assert_eq!(synthetic(&ENCODER.encode([0xff; 256])), None);
+        assert_eq!(
+            synthetic(proof).map(|value| value.identity).as_deref(),
+            Some("test-machine-only")
+        );
+        assert!(synthetic("not signed").is_none());
+        assert!(synthetic(&ENCODER.encode([0; 256])).is_none());
+        assert!(synthetic(&ENCODER.encode([0xff; 256])).is_none());
         let unpadded = proof
             .trim_end_matches('=')
             .replace('+', "-")
             .replace('/', "_");
-        assert_eq!(synthetic(&unpadded).as_deref(), Some("test-machine-only"));
-        assert_eq!(recover_offline_identity(proof), None);
+        assert_eq!(
+            synthetic(&unpadded).map(|value| value.identity).as_deref(),
+            Some("test-machine-only")
+        );
+        assert!(recover_offline_identity(proof).is_none());
         assert_eq!(KEY.get().unwrap().as_ref().unwrap().n().bit_width(), 2048);
     }
 }

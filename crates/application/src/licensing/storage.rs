@@ -31,7 +31,7 @@ impl Storage {
         let directory = File::from(open(&owner.path, DIR, Mode::empty()).map_err(io)?);
         let storage = Self { owner, directory };
         storage.verify()?;
-        storage.owner.mark_initialized()?;
+        storage.initialize()?;
         storage.verify()?;
         Ok(storage)
     }
@@ -62,7 +62,7 @@ impl Storage {
 
     pub(super) fn save(&self, bytes: &[u8]) -> Result<()> {
         self.verify()?;
-        self.record()?;
+        let previous = self.record()?;
         let nonce = getrandom::u64()
             .map_err(|_| Error::new("random", "Could not stage the offline license"))?;
         let temporary = format!(".offline-{nonce:016x}.tmp");
@@ -88,7 +88,11 @@ impl Storage {
             if !unchanged(&staged, &fstat(&file).map_err(io)?) {
                 return Err(changed());
             }
-            self.record()?;
+            match (previous, self.record()?) {
+                (None, None) => (),
+                (Some(before), Some(now)) if unchanged(&before, &now) => (),
+                _ => return Err(changed()),
+            }
             renameat(&self.directory, temporary.as_str(), &self.directory, RECORD).map_err(io)?;
             self.verify()
         })();
@@ -107,6 +111,22 @@ impl Storage {
             }
         }
         result
+    }
+
+    fn initialize(&self) -> Result<()> {
+        let directory = &self.directory;
+        match statat(directory, "initialized", AtFlags::SYMLINK_NOFOLLOW) {
+            Ok(st) if private_file(&st) => Ok(()),
+            Err(rustix::io::Errno::NOENT) => {
+                let pending =
+                    statat(directory, "initializing", AtFlags::SYMLINK_NOFOLLOW).map_err(io)?;
+                if !private_file(&pending) {
+                    return Err(changed());
+                }
+                renameat(directory, "initializing", directory, "initialized").map_err(io)
+            }
+            _ => Err(changed()),
+        }
     }
 
     fn record(&self) -> Result<Option<Stat>> {

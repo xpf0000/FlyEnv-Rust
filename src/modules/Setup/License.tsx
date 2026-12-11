@@ -23,7 +23,10 @@ export function License() {
       const value = await readLicense()
       if (open) status.set(value)
     } catch {
-      if (open) error.set(tr("licenseReadFailed"))
+      if (open) {
+        status.set(undefined)
+        error.set(tr("licenseReadFailed"))
+      }
     } finally {
       if (open) busy.set(false)
     }
@@ -47,6 +50,11 @@ export function License() {
     }
   }
 
+  const statusLabel = () => {
+    const current = status()
+    return current ? tr(current) : busy() ? t("loading") : tr("licenseUnknown")
+  }
+
   void load()
   return (
     <View class={panel}>
@@ -58,7 +66,7 @@ export function License() {
               <Action id="license-refresh" label={t("refresh")} disabled={busy()} onPress={() => void load()} />
             </View>
             <Text testID="license-status" accessibilityLiveRegion="polite" class={font}>
-              {status() ? tr(status()!) : busy() ? t("loading") : tr("licenseUnknown")}
+              {statusLabel()}
             </Text>
           </View>
           <View class={outline + " gap-3 p-4"}>

@@ -67,7 +67,7 @@ pub(crate) struct Authority {
     owner: Mutex<Option<Storage>>,
     identity: OnceLock<String>,
     machine: fn() -> Option<String>,
-    recover: fn(&str) -> Option<String>,
+    recover: fn(&str) -> Option<verify::Proof>,
 }
 
 impl Authority {
@@ -78,7 +78,7 @@ impl Authority {
     fn with_verifier(
         root: &Path,
         machine: fn() -> Option<String>,
-        recover: fn(&str) -> Option<String>,
+        recover: fn(&str) -> Option<verify::Proof>,
     ) -> Self {
         Self {
             root: root.to_owned(),
@@ -104,46 +104,41 @@ impl Authority {
         let Ok(record) = serde_json::from_slice::<Record>(&bytes) else {
             return Ok(Status::Invalid);
         };
-        Ok(self.evaluate(&record.code))
+        Ok(self
+            .validate(&record.code)
+            .map_or_else(|status| status, |_| Status::Active))
     }
 
-    pub(crate) fn active(&self) -> bool {
-        matches!(self.status(), Ok(Status::Active))
+    pub(crate) fn active(&self) -> Result<bool> {
+        Ok(self.status()? == Status::Active)
     }
 
     pub(crate) fn activate(&self, activation: Activation) -> Result<Status> {
-        let status = self.evaluate(&activation.code);
-        if status != Status::Active {
-            return Ok(status);
-        }
+        let code = match self.validate(&activation.code) {
+            Ok(code) => code,
+            Err(status) => return Ok(status),
+        };
         let mut owner = lock(&self.owner)?;
-        let bytes = serde_json::to_vec(&Record {
-            code: activation.code,
-        })
-        .map_err(|_| Error::new("licenseStore", "Could not encode the offline license"))?;
+        let bytes = serde_json::to_vec(&Record { code })
+            .map_err(|_| Error::new("licenseStore", "Could not encode the offline license"))?;
         self.storage(&mut owner)?.save(&bytes)?;
-        Ok(status)
+        Ok(Status::Active)
     }
 
-    fn evaluate(&self, code: &str) -> Status {
+    fn validate(&self, code: &str) -> std::result::Result<String, Status> {
         if code.trim().is_empty() {
-            return Status::Inactive;
+            return Err(Status::Inactive);
         }
-        if code.len() > 4096 {
-            return Status::Invalid;
-        }
-        let Some(signed) = (self.recover)(code) else {
-            return Status::Invalid;
-        };
+        let proof = (self.recover)(code).ok_or(Status::Invalid)?;
         if self.identity.get().is_none()
             && let Some(id) = (self.machine)()
         {
             let _ = self.identity.set(id);
         }
         match self.identity.get() {
-            Some(id) if id == &signed => Status::Active,
-            Some(_) => Status::Invalid,
-            None => Status::IdentityUnavailable,
+            Some(id) if id == &proof.identity => Ok(proof.code),
+            Some(_) => Err(Status::Invalid),
+            None => Err(Status::IdentityUnavailable),
         }
     }
 
@@ -252,11 +247,12 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(malformed.message, "Invalid offline license submission");
+        let decorated = format!("{}{}", "\0".repeat(1500), PROOF.trim());
         assert_eq!(
             call(
                 &app,
                 "settings.activateOfflineLicense",
-                json!({"code":PROOF.trim()})
+                json!({"code":decorated})
             )
             .unwrap(),
             "active"
@@ -290,6 +286,8 @@ mod tests {
         {
             use std::os::unix::fs::PermissionsExt;
             let record = root.path().join(DIRECTORY).join(RECORD);
+            let stored: Record = serde_json::from_slice(&std::fs::read(&record).unwrap()).unwrap();
+            assert_eq!(stored.code, PROOF.trim());
             assert_eq!(
                 record.metadata().unwrap().permissions().mode() & 0o777,
                 0o600
@@ -377,7 +375,7 @@ mod tests {
         std::fs::write(&record, " ".repeat(8193)).unwrap();
         let reopened = Authority::new(root.path());
         assert_eq!(reopened.status().unwrap(), Status::Invalid);
-        assert!(!reopened.active());
+        assert!(!reopened.active().unwrap());
         #[cfg(unix)]
         {
             let foreign = root.path().join("foreign.json");
