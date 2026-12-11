@@ -672,6 +672,17 @@ fn apache_and_nginx_named_sites_share_roots_with_owned_tls_and_fastcgi() {
         );
     }
     let beta_id = removed["items"][0]["id"].as_str().unwrap();
+    let log_dir = data.join("apache/common/logs");
+    let removed_logs = ["access_log", "error_log"]
+        .map(|suffix| log_dir.join(format!("{alpha_id}-{suffix}")).exists());
+    assert_eq!(
+        removed_logs,
+        [false, false],
+        "removed site still has managed Apache access/error logs"
+    );
+    for suffix in ["access_log", "error_log"] {
+        assert!(log_dir.join(format!("{beta_id}-{suffix}")).is_file());
+    }
     let mut legacy = payload("beta.test", &b);
     let obj = legacy.as_object_mut().unwrap();
     obj.remove("apachePort");
