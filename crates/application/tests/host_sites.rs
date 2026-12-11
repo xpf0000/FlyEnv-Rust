@@ -822,6 +822,7 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
             while found < 2 && std::time::Instant::now() < deadline {
                 match upstream.accept() {
                     Ok((mut stream, _)) => {
+                        stream.set_nonblocking(false).unwrap();
                         stream
                             .set_read_timeout(Some(Duration::from_secs(2)))
                             .unwrap();
@@ -991,7 +992,10 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
             "{removed}"
         );
         assert!(parked.is_file());
-        assert!(!embedded_log.exists());
+        assert!(
+            !embedded_log.exists(),
+            "FrankenPHP log still present after removal: {removed}"
+        );
         assert_eq!(php.request("/ready.php?q=sibling"), "fpm-fcgi:sibling");
         assert!(
             call(&app, "hosts.ext.sites", json!({}))["applyError"]
