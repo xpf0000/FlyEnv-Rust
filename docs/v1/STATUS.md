@@ -18,6 +18,7 @@
 | PostgreSQL | 正常窗口运行 17.10 和 18.4，真实 SQL 写入和重开后读取同名表，保存配置后按版本重启。运行目录对应实际 postmaster，选择其他行时 PID 不变。自定义目录后端、快停回滚与拒绝跨 major 已验证。Homebrew、MacPorts 实际只读版本表及受控安装和卸载通过，数据文件保留。pgAdmin、扩展及跨平台继续迁移。[窗口](evidence/macos/postgresql-window.md) · [服务与数据](evidence/macos/postgresql-service.md) · [软件源](evidence/macos/postgresql-package-sources.md) |
 | MySQL 和 MariaDB | 四个真实版本正常启动、并行服务、认证 SQL、读取错误及慢查询日志，重开后读回各份数据。配置保存按实际 owner 换代，两个 MariaDB 头部兼容。具名组、账户管理、备份、版本源及跨平台继续迁移。[窗口](evidence/macos/mysql-family-window.md) · [后端](evidence/macos/mysql-family.md) |
 | Apache | Homebrew 2.4.66 与系统 2.4.59 均由正常窗口切换、配置、启动，并实际返回 200 和 404、记录请求和关闭回收。候选端口争用保留前一服务。Host、TLS、实机 Helper 与跨平台继续迁移。[前台服务实测](evidence/macos/apache-service.md) · [Host 前审](reviews/apache-host-sites-pre.md) |
+| Memcached | 1.6.42 的正常窗口、配置检查、真实 TCP SET/GET、诊断日志与退出重开通过。外部占用候选端口时原缓存还可读取。已完成固定原版服务表的同状态对照，软件源和跨平台实机继续迁移。[实测](evidence/macos/memcached-service.md) |
 | Node 项目工具 | 配置/日志抽屉、项目间同名文件、保存冲突和清空已[独立复查](reviews/node-project-files-post.md)。npm、Yarn、pnpm 经过两套真实 Node 的正常 AppKit 脚本执行、恢复相同 PID、非零退出与回收，[脚本后审](reviews/node-package-scripts-post.md)。 |
 
 上一集成点实测 fmt、locked workspace check/test、Clippy、NSH、架构运行时和负例、wire、调度及完整性检查通过。ohmyrust strict 退出 2，42 条警告均来自生成的 .nsh runner；其 fmt、Clippy、test、deny 和 machete 分项通过。新增的目录探测计数回归已通过。首启引导的落盘、竞争提交与旧数据兼容已通过公开路由测试；首启显式释放文件锁后连续 100 轮 onboarding 路由测试通过，独立复跑 30 轮通过。正式 Redis 集成后 workspace test、Clippy、架构与 wire 门禁通过。
