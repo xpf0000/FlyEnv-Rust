@@ -20,6 +20,8 @@ pub(super) struct Plan {
     pub policy: Option<super::archive::Policy>,
     pub version: String,
     pub sites: SiteConfiguration,
+    pub site_revision: tls::Revision,
+    pub tls_probes: Vec<tls::Probe>,
 }
 
 impl Plan {
@@ -32,11 +34,18 @@ impl Plan {
             .tempdir_in(runtime_root)?;
         let original = directory.path().join("Caddyfile");
         let sites = module.registered_sites()?;
-        let content = if sites.content.is_empty() {
+        let snapshots = tls::snapshot(&module.owner.path, &sites)?;
+        let site_revision = snapshots.revision;
+        let storage = module.owner.path.join("storage");
+        if !sites.tls.is_empty() {
+            module.owner.create_subdirectory(Path::new("storage"))?;
+        }
+        let (tls, site_content) = tls::Tls::prepare(&storage, directory.path(), &sites, snapshots)?;
+        let content = if site_content.is_empty() {
             text.to_owned()
         } else {
             module.owner.create_subdirectory(Path::new("logs"))?;
-            format!("{text}\n{}", sites.content)
+            format!("{text}\n{site_content}")
         };
         fs::write(&original, content)?;
         let output = execute(
@@ -73,6 +82,7 @@ impl Plan {
             &probe,
             module.engine,
             &handlers,
+            &tls,
         )?;
         let logs = module.runtime_logs(&mut adapted)?;
         let validation = directory.path().join("validate.json");
@@ -104,6 +114,8 @@ impl Plan {
             policy,
             version,
             sites,
+            site_revision,
+            tls_probes: tls.probes,
         };
         execute(
             module
@@ -168,6 +180,7 @@ fn prepare_routes(
     probe: &str,
     engine: Engine,
     handlers: &Value,
+    tls: &tls::Tls,
 ) -> Result<BTreeSet<SocketAddr>> {
     if config.pointer("/admin/disabled") != Some(&Value::Bool(true)) {
         return Err(Error::new("config", "Caddyfile must set 'admin off'"));
@@ -181,6 +194,10 @@ fn prepare_routes(
             "Caddy storage must be inside the private Caddy directory",
         ));
     }
+    if !tls.probes.is_empty() && config.get("storage").is_none() {
+        config["storage"] = json!({"module": "file_system", "root": root.join("storage")});
+    }
+    tls.approve(config)?;
     let apps = config
         .get_mut("apps")
         .and_then(Value::as_object_mut)
@@ -198,11 +215,12 @@ fn prepare_routes(
         }
     }
     if apps.keys().any(|name| {
-        name != "http" && name != "pki" && !(engine == Engine::FrankenPhp && name == "frankenphp")
+        !matches!(name.as_str(), "http" | "pki" | "tls")
+            && !(engine == Engine::FrankenPhp && name == "frankenphp")
     }) {
         return Err(Error::new(
             "config",
-            "The private Caddy service supports plain HTTP",
+            "Caddyfile contains an unsupported app for the private service",
         ));
     }
     if let Some(authorities) = apps
@@ -223,18 +241,27 @@ fn prepare_routes(
         .and_then(Value::as_object_mut)
         .filter(|servers| !servers.is_empty())
         .ok_or_else(|| Error::new("config", "Caddyfile does not define an HTTP listener"))?;
+    let expected_tls = tls
+        .probes
+        .iter()
+        .map(|probe| probe.address)
+        .collect::<BTreeSet<_>>();
     let mut addresses = BTreeSet::new();
+    let mut active_tls = BTreeSet::new();
     for server in servers.values_mut() {
-        if server.pointer("/automatic_https/disable") != Some(&Value::Bool(true))
-            || server
-                .get("tls_connection_policies")
-                .is_some_and(|policies| policies.as_array().is_none_or(|rows| !rows.is_empty()))
-        {
+        if server.pointer("/automatic_https/disable") != Some(&Value::Bool(true)) {
             return Err(Error::new(
                 "config",
                 "Disable automatic HTTPS for the private HTTP service",
             ));
         }
+        let uses_tls = match server.get("tls_connection_policies") {
+            Some(rows) => !rows
+                .as_array()
+                .ok_or_else(|| Error::new("config", "Invalid TLS connection policies"))?
+                .is_empty(),
+            None => false,
+        };
         let listeners = server["listen"]
             .as_array()
             .filter(|items| !items.is_empty())
@@ -243,7 +270,18 @@ fn prepare_routes(
             let address = listener.as_str().and_then(|v| v.parse::<SocketAddr>().ok())
                 .filter(|address| address.ip().is_loopback() && address.port() >= 1024)
                 .ok_or_else(|| Error::new("config", "Caddy listeners must use an explicit loopback address and an unprivileged port"))?;
-            addresses.insert(address);
+            if uses_tls != expected_tls.contains(&address) || !addresses.insert(address) {
+                return Err(Error::new(
+                    "certificate",
+                    "TLS listener does not match the registered local site",
+                ));
+            }
+            if uses_tls {
+                active_tls.insert(address);
+            }
+        }
+        if uses_tls {
+            server["protocols"] = json!(["h1", "h2"]);
         }
         let routes = server
             .as_object_mut()
@@ -260,6 +298,12 @@ fn prepare_routes(
                 "terminal": true
             }),
         );
+    }
+    if active_tls != expected_tls {
+        return Err(Error::new(
+            "certificate",
+            "A registered TLS listener is missing",
+        ));
     }
     if addresses.len() > 16 {
         return Err(Error::new("config", "Too many Caddy listeners"));

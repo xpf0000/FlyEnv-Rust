@@ -15,6 +15,7 @@ type Apply = Arc<dyn Fn() -> Result<(Vec<String>, bool)> + Send + Sync>;
 #[serde(rename_all = "lowercase")]
 pub enum SiteProtocol {
     Http,
+    Https,
 }
 
 #[derive(serde::Serialize, Deserialize, PartialEq, Eq)]
@@ -86,7 +87,12 @@ impl HostModule {
             list.items.iter().any(|site| {
                 site.id == binding.id
                     && site.draft.name == binding.name
-                    && binding.engine.http_port(&site.draft) == binding.port
+                    && match binding.protocol {
+                        SiteProtocol::Http => binding.engine.http_port(&site.draft) == binding.port,
+                        SiteProtocol::Https => {
+                            binding.engine.https_port(&site.draft) == binding.port
+                        }
+                    }
             })
         });
         Ok(bindings)
@@ -140,6 +146,7 @@ impl SoftwareModule for HostModule {
                     .find(|active| active == &expected)
                     .map(|active| match active.protocol {
                         SiteProtocol::Http => format!("http://{}:{}", active.name, active.port),
+                        SiteProtocol::Https => format!("https://{}:{}", active.name, active.port),
                     }))
             }),
             ModuleOperation::new("sites", |_: Empty| self.sites.list_with_cleanup_status()),

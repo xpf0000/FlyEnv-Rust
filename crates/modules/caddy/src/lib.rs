@@ -9,6 +9,7 @@ mod journal;
 mod output;
 mod runtime;
 mod service;
+mod tls;
 
 use flyenv_core::{service::OwnedService, version_preferences};
 use flyenv_module_api::{
@@ -73,10 +74,18 @@ struct Verified {
     version: String,
 }
 
+pub struct SiteBinding {
+    pub id: String,
+    pub name: String,
+    pub port: u16,
+    pub https: bool,
+}
+
 #[derive(Default)]
 pub struct SiteConfiguration {
     pub content: String,
     pub http_bindings: BTreeMap<String, (String, u16)>,
+    pub tls: Vec<flyenv_module_api::sites::SiteTls>,
     pub warnings: Vec<String>,
 }
 

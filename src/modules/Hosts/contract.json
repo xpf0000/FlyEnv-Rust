@@ -2,7 +2,7 @@
   "module": "hosts",
   "NoArgs": {},
   "SiteEngine": ["caddy","frankenphp"],
-  "SiteProtocol": ["http"],
+  "SiteProtocol": ["http", "https"],
   "SiteBinding": {"engine":"SiteEngine","protocol":"SiteProtocol","id":"string","name":"string","port":"u32"},
   "SiteProxy": {"path":"string","url":"string"},
   "SiteDraft": {"name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","apachePort?":"u32","apacheHttpsPort?":"u32","caddyPort?":"u32","caddyHttpsPort?":"u32","frankenphpPort?":"u32","frankenphpHttpsPort?":"u32","reverseProxy?":"SiteProxy[]","useSsl":"boolean","cert":"string","key":"string","phpBin":"string?","phpVersion?":"u32"},

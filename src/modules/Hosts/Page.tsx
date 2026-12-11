@@ -7,11 +7,16 @@ import { Action, ChoiceField, Empty, Field, font, IconButton, panel, Toggle } fr
 import { t } from "../../lang"
 import { siteText as text } from "./lang"
 import { SystemHosts, type HostsWriter } from "./SystemHosts"
-import type { Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteEngine, SystemHostsPreview } from "./Wire"
+import type { Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteEngine, SiteProtocol, SystemHostsPreview } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
 const supportsCaddy = ["macos", "linux"].includes(platform.os)
 const frankenphpPort = (site: SiteDraft) => site.frankenphpPort ?? site.caddyPort ?? 0
+const frankenphpHttpsPort = (site: SiteDraft) => site.frankenphpHttpsPort ?? site.caddyHttpsPort ?? 0
+const webPort = (site: SiteDraft, engine: SiteEngine, protocol: SiteProtocol) => {
+  if (protocol === "http") return engine === "caddy" ? site.caddyPort : frankenphpPort(site)
+  return engine === "caddy" ? site.caddyHttpsPort : frankenphpHttpsPort(site)
+}
 
 export interface Draft {
   id?: string
@@ -23,6 +28,9 @@ export interface Draft {
   caddyPort: string
   frankenphpPort: string
   frankenphpTouched: boolean
+  caddyHttpsPort: string
+  frankenphpHttpsPort: string
+  frankenphpHttpsTouched: boolean
 }
 interface PageProps {
   snapshot?: SiteList
@@ -58,8 +66,10 @@ export function Page(p: PageProps) {
       value.toLowerCase().includes(filter))) ?? []
   }
   const apache = () => supportsApache && (p.snapshot?.items.some(site => site.apachePort || (site.useSsl && site.apacheHttpsPort)) || !!p.snapshot?.applyError?.includes("Apache:"))
-  const caddy = () => supportsCaddy && !!p.snapshot?.items.some(site => (site.caddyPort ?? 0) >= 1024)
-  const frankenphp = () => supportsCaddy && !!p.snapshot?.items.some(site => frankenphpPort(site) >= 1024)
+  const caddy = () => supportsCaddy && !!p.snapshot?.items.some(site =>
+    (site.caddyPort ?? 0) >= 1024 || (site.useSsl && (site.caddyHttpsPort ?? 0) >= 1024))
+  const frankenphp = () => supportsCaddy && !!p.snapshot?.items.some(site =>
+    frankenphpPort(site) >= 1024 || (site.useSsl && frankenphpHttpsPort(site) >= 1024))
   const multiple = () => apache() || caddy() || frankenphp()
   const bindings = signal<SiteBinding[]>([])
   let request = 0
@@ -81,11 +91,11 @@ export function Page(p: PageProps) {
     const frankenphp = p.frankenphpRunning
     void refreshBindings(p.snapshot, caddy || frankenphp)
   })
-  const binding = (site: Site, engine: SiteEngine) => bindings().find(active =>
+  const binding = (site: Site, engine: SiteEngine, protocol: SiteProtocol) => bindings().find(active =>
     active.id === site.id && active.name === site.name && active.engine === engine &&
-    active.protocol === "http" && active.port === (engine === "caddy" ? site.caddyPort : frankenphpPort(site)))
-  const visitBound = async (site: Site, engine: SiteEngine) => {
-    const expected = binding(site, engine)
+    active.protocol === protocol && active.port === webPort(site, engine, protocol))
+  const visitBound = async (site: Site, engine: SiteEngine, protocol: SiteProtocol) => {
+    const expected = binding(site, engine, protocol)
     if (!expected) return
     const ticket = request
     try {
@@ -141,7 +151,7 @@ export function Page(p: PageProps) {
             <Text class="select-text text-xs text-muted-foreground" style={{numberOfLines: 2}}>{site().root}</Text>
           </View>
           <Action id={"site-http-" + site().id} label={"HTTP " + site().httpPort} onPress={() => visit(site())} />
-          <If when={site().useSsl}><Action id={"site-https-" + site().id}
+          <If when={site().useSsl && site().httpsPort > 0}><Action id={"site-https-" + site().id}
             label={"HTTPS " + site().httpsPort} onPress={() => visit(site(), true)} /></If>
           <If when={supportsApache && !!site().apachePort}><Action id={"site-apache-http-" + site().id}
             label={"Apache HTTP " + site().apachePort} disabled={site().apachePort! < 1024} onPress={() => visit(site(), false, site().apachePort)} /></If>
@@ -149,11 +159,19 @@ export function Page(p: PageProps) {
             label={"Apache HTTPS " + site().apacheHttpsPort} disabled={site().apacheHttpsPort! < 1024} onPress={() => visit(site(), true, site().apacheHttpsPort)} /></If>
           <If when={supportsCaddy && (site().caddyPort ?? 0) >= 1024}>
             <Action id={"site-caddy-http-" + site().id} label={"Caddy HTTP " + site().caddyPort}
-              disabled={!p.caddyRunning || !binding(site(), "caddy")} onPress={() => void visitBound(site(), "caddy")} />
+              disabled={!p.caddyRunning || !binding(site(), "caddy", "http")} onPress={() => void visitBound(site(), "caddy", "http")} />
           </If>
           <If when={supportsCaddy && frankenphpPort(site()) >= 1024}>
             <Action id={"site-frankenphp-http-" + site().id} label={"FrankenPHP HTTP " + frankenphpPort(site())}
-              disabled={!p.frankenphpRunning || !binding(site(), "frankenphp")} onPress={() => void visitBound(site(), "frankenphp")} />
+              disabled={!p.frankenphpRunning || !binding(site(), "frankenphp", "http")} onPress={() => void visitBound(site(), "frankenphp", "http")} />
+          </If>
+          <If when={supportsCaddy && site().useSsl && (site().caddyHttpsPort ?? 0) >= 1024}>
+            <Action id={"site-caddy-https-" + site().id} label={"Caddy HTTPS " + site().caddyHttpsPort}
+              disabled={!p.caddyRunning || !binding(site(), "caddy", "https")} onPress={() => void visitBound(site(), "caddy", "https")} />
+          </If>
+          <If when={supportsCaddy && site().useSsl && frankenphpHttpsPort(site()) >= 1024}>
+            <Action id={"site-frankenphp-https-" + site().id} label={"FrankenPHP HTTPS " + frankenphpHttpsPort(site())}
+              disabled={!p.frankenphpRunning || !binding(site(), "frankenphp", "https")} onPress={() => void visitBound(site(), "frankenphp", "https")} />
           </If>
           <Action id={"site-edit-" + site().id} label={text("editAction")} disabled={p.busy} onPress={() => p.edit(site())} />
           <Action id={"site-remove-" + site().id} label={t("remove")} disabled={p.busy} onPress={() => p.remove(site())} />
@@ -179,6 +197,8 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
   const site = () => p.state.site
   const httpPort = () => p.state.httpPort
   const httpsPort = () => p.state.httpsPort
+  const frankenphpHttpsInput = () => p.state.frankenphpHttpsTouched || site().frankenphpHttpsPort !== undefined
+    ? p.state.frankenphpHttpsPort : p.state.caddyHttpsPort
   const choosing = signal(false)
   const message = signal("")
   const additional = signal(
@@ -209,7 +229,10 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
   const save = () => {
     message.set("")
     const parse = (value: string) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535
-    if (!parse(httpPort()) || (site().useSsl && !parse(httpsPort()))) {
+    const otherTls = (supportsApache && Number(p.state.apacheHttpsPort) > 0)
+      || (supportsCaddy && (Number(p.state.caddyHttpsPort) > 0 || Number(frankenphpHttpsInput()) > 0))
+    const emptyNginxTls = !httpsPort() || httpsPort() === "0"
+    if (!parse(httpPort()) || (site().useSsl && !parse(httpsPort()) && !(emptyNginxTls && otherTls))) {
       message.set(text("ports"))
       return
     }
@@ -221,6 +244,7 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
     }
     for (const [value, stored] of [
       [p.state.caddyPort, site().caddyPort], [inheritedFrankenPort(), frankenphpPort(site())],
+      [p.state.caddyHttpsPort, site().caddyHttpsPort], [frankenphpHttpsInput(), frankenphpHttpsPort(site())],
     ] as const) {
       if (value && (!parse(value) || (Number(value) < 1024 && Number(value) !== stored))) {
         message.set(text("servicePorts"))
@@ -228,14 +252,16 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
       }
     }
     const enginePorts = supportsCaddy ? {
-      caddyPort: p.state.caddyPort ? Number(p.state.caddyPort) : 0,
+      caddyPort: Number(p.state.caddyPort),
+      caddyHttpsPort: Number(p.state.caddyHttpsPort),
+      frankenphpHttpsPort: p.state.frankenphpHttpsTouched ? Number(frankenphpHttpsInput()) : site().frankenphpHttpsPort,
       frankenphpPort: p.state.frankenphpTouched || !p.state.id
         ? Number(p.state.frankenphpPort) : site().frankenphpPort,
     } : {}
     p.save({
       ...site(), ...enginePorts,
       ...(supportsApache ? {apachePort: Number(p.state.apachePort), apacheHttpsPort: Number(p.state.apacheHttpsPort)} : {}),
-      httpPort: Number(httpPort()), httpsPort: parse(httpsPort()) ? Number(httpsPort()) : 443,
+      httpPort: Number(httpPort()), httpsPort: parse(httpsPort()) ? Number(httpsPort()) : 0,
     })
   }
   const title = () => text(p.state.id ? "edit" : "add")
@@ -310,6 +336,16 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
             <If when={supportsApache}><SiteField id="site-apache-https-port" title={text("apacheHttps")} value={p.state.apacheHttpsPort}
               disabled={p.busy} change={value => p.change({apacheHttpsPort: value})} /></If>
             <SiteField id="site-https-port" title={text("httpsPort")} value={httpsPort()} disabled={p.busy} change={value => p.change({httpsPort: value})} />
+            <If when={supportsCaddy}>
+              <SiteField id="site-caddy-https-port" title={text("caddyHttps")} value={p.state.caddyHttpsPort}
+                disabled={p.busy} change={value => p.change({caddyHttpsPort: value})} />
+              <SiteField id="site-frankenphp-https-port" title={text("frankenphpHttps")} value={frankenphpHttpsInput()}
+                disabled={p.busy} change={value => p.change({frankenphpHttpsPort: value, frankenphpHttpsTouched: true})} />
+              <If when={Number(httpsPort()) === 0 && Number(p.state.apacheHttpsPort) === 0
+                && (Number(p.state.caddyHttpsPort) > 0 || Number(frankenphpHttpsInput()) > 0)}>
+                <Text class="text-sm text-muted-foreground">{text("localTls")}</Text>
+              </If>
+            </If>
             <SiteField id="site-certificate" title={text("cert")} value={site().cert} disabled={p.busy} change={cert => change({cert})} />
             <SiteField id="site-key" title={text("key")} value={site().key} disabled={p.busy} change={key => change({key})} />
           </If>

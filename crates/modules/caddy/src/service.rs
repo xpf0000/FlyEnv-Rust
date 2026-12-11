@@ -46,9 +46,10 @@ impl CaddyModule {
         let bin = state
             .bin
             .ok_or_else(|| Error::new("service", "Missing Caddy owner identity"))?;
+        let revision = tls::snapshot(&self.owner.path, &sites)?.revision;
         if !lock(&self.runtime)?
             .as_ref()
-            .is_some_and(|active| active.sites.content == sites.content)
+            .is_some_and(|active| active.site_revision == revision)
         {
             self.control_bound(
                 ServiceAction::RestartSaved {
@@ -62,14 +63,31 @@ impl CaddyModule {
     }
 
     /// Only fully running plans can authorize a site link. Reads serialize with plan swaps.
-    pub fn active_site_bindings(&self) -> Result<BTreeMap<String, (String, u16)>> {
+    pub fn active_site_bindings(&self) -> Result<Vec<SiteBinding>> {
         let _operation = lock(&self.operation)?;
         if self.status()?.state != Phase::Running {
-            return Ok(BTreeMap::new());
+            return Ok(Vec::new());
         }
         Ok(lock(&self.runtime)?
             .as_ref()
-            .map(|plan| plan.sites.http_bindings.clone())
+            .map(|plan| {
+                plan.sites
+                    .http_bindings
+                    .iter()
+                    .map(|(id, (name, port))| SiteBinding {
+                        id: id.clone(),
+                        name: name.clone(),
+                        port: *port,
+                        https: false,
+                    })
+                    .chain(plan.sites.tls.iter().map(|site| SiteBinding {
+                        id: site.id.clone(),
+                        name: site.name.clone(),
+                        port: site.port,
+                        https: true,
+                    }))
+                    .collect()
+            })
             .unwrap_or_default())
     }
 
@@ -85,6 +103,7 @@ impl CaddyModule {
                 .http_bindings
                 .keys()
                 .any(|id| ids.contains(id))
+                || runtime.sites.tls.iter().any(|site| ids.contains(&site.id))
         }) {
             return Err(Error::new(
                 "inUse",
@@ -114,7 +133,13 @@ impl CaddyModule {
         if receipt.try_exists()? {
             fs::remove_file(&receipt)?;
         }
-        let addresses = plan.addresses.clone();
+        let tls_probes = plan.tls_probes.clone();
+        let addresses = plan
+            .addresses
+            .iter()
+            .copied()
+            .filter(|address| !tls_probes.iter().any(|probe| probe.address == *address))
+            .collect::<Vec<_>>();
         let probe = plan.probe.clone();
         self.check_log_destinations(&plan.logs)?;
         let (output, stdout, stderr) = match plan.policy {
@@ -173,6 +198,7 @@ impl CaddyModule {
                         == Some(pid)
                 })
                 && addresses.iter().all(|address| responds(*address, &probe))
+                && tls_probes.iter().all(|tls_probe| tls_probe.ready(&probe))
             {
                 let mut owner = lock(&self.service)?;
                 owner.require_intent(*intent)?;
@@ -185,7 +211,7 @@ impl CaddyModule {
                 return Err(Error::new(
                     "start",
                     format!(
-                        "{} did not answer the private HTTP readiness request",
+                        "{} did not answer the private site readiness request",
                         self.engine.label()
                     ),
                 ));

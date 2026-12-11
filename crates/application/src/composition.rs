@@ -225,13 +225,17 @@ pub(crate) fn register(
             for (engine, _, slot) in &binding_owners {
                 let owner = lock(slot)?.as_ref().and_then(Weak::upgrade);
                 if let Some(owner) = owner {
-                    for (id, (name, port)) in owner.active_site_bindings()? {
+                    for binding in owner.active_site_bindings()? {
                         bindings.push(flyenv_hosts::SiteBinding {
                             engine: *engine,
-                            protocol: flyenv_hosts::SiteProtocol::Http,
-                            id,
-                            name,
-                            port,
+                            protocol: if binding.https {
+                                flyenv_hosts::SiteProtocol::Https
+                            } else {
+                                flyenv_hosts::SiteProtocol::Http
+                            },
+                            id: binding.id,
+                            name: binding.name,
+                            port: binding.port,
                         });
                     }
                 }
@@ -331,6 +335,7 @@ pub(crate) fn register(
                     Ok(flyenv_caddy::SiteConfiguration {
                         content: rendered.content,
                         http_bindings: rendered.http_bindings,
+                        tls: rendered.tls,
                         warnings: rendered.warnings,
                     })
                 })));

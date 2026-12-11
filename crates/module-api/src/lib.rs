@@ -1,5 +1,6 @@
 pub mod download;
 pub mod service;
+pub mod sites;
 
 pub mod files;
 

@@ -1,5 +1,6 @@
 //! Site registration adapts to Caddy and FrankenPHP's separate private owners.
 use crate::SiteList;
+use flyenv_module_api::sites::SiteTls;
 use flyenv_shared::{Error, Result};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -55,6 +56,7 @@ pub struct CaddyHosts {
     pub content: String,
     /// Stable site ID to the HTTP hostname and port rendered for this engine.
     pub http_bindings: BTreeMap<String, (String, u16)>,
+    pub tls: Vec<SiteTls>,
     pub warnings: Vec<String>,
 }
 
@@ -112,14 +114,7 @@ pub fn render_caddy(
         let draft = &site.draft;
         let http = engine.http_port(draft);
         let https = engine.https_port(draft);
-        if http < 1024 {
-            if https >= 1024 {
-                out.warnings.push(format!(
-                    "{}: {} HTTPS site binding is unavailable",
-                    draft.name,
-                    engine.label()
-                ));
-            }
+        if http < 1024 && https < 1024 {
             continue;
         }
         draft.check_render_paths()?;
@@ -132,19 +127,16 @@ pub fn render_caddy(
         if !crate::store::valid_id(&site.id) {
             return Err(Error::new("siteConfig", "Invalid site identity"));
         }
-        let hosts = draft
+        let names: Vec<_> = draft
             .names()
             .collect::<BTreeSet<_>>()
             .into_iter()
-            .map(|name| format!("http://{name}:{http}"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        out.http_bindings
-            .insert(site.id.clone(), (draft.name.clone(), http));
+            .map(str::to_owned)
+            .collect();
         let root = path(&draft.root)?;
         let file = path(&logs.join(format!("{}.log", site.id)))?;
-        let body = &mut out.content;
-        writeln!(body, "\n{hosts} {{\n bind 127.0.0.1\n root * {root}").unwrap();
+        let mut body = String::new();
+        writeln!(body, " bind 127.0.0.1\n root * {root}").unwrap();
         let compression = if engine == CaddyEngine::FrankenPhp {
             "zstd br gzip"
         } else {
@@ -178,13 +170,52 @@ pub fn render_caddy(
             // If FastCGI is disabled, keep PHP sources out of static responses.
             body.push_str("  @php path *.php *.phtml *.phar\n  respond @php 404\n  file_server\n");
         }
-        body.push_str(" }\n}\n");
-        if https > 0 {
-            out.warnings.push(format!(
-                "{}: {} HTTPS site binding is unavailable",
-                draft.name,
-                engine.label()
-            ));
+        body.push_str(" }\n");
+        for (port, secure) in [(http, false), (https, true)] {
+            if port < 1024 {
+                if port > 0 {
+                    out.warnings.push(format!(
+                        "{}: binding {} port {port} needs separate authorization",
+                        draft.name,
+                        engine.label()
+                    ));
+                }
+                continue;
+            }
+            let scheme = if secure { "https" } else { "http" };
+            let authorities = names
+                .iter()
+                .map(|host| format!("{scheme}://{host}:{port}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(out.content, "\n{authorities} {{").unwrap();
+            if secure {
+                let credentials =
+                    if draft.cert.as_os_str().is_empty() && draft.key.as_os_str().is_empty() {
+                        out.content.push_str(" tls internal\n");
+                        None
+                    } else {
+                        writeln!(
+                            out.content,
+                            " tls \"__flyenv_cert_{}__\" \"__flyenv_key_{}__\"",
+                            site.id, site.id
+                        )
+                        .unwrap();
+                        Some((draft.cert.clone(), draft.key.clone()))
+                    };
+                out.tls.push(SiteTls {
+                    id: site.id.clone(),
+                    name: draft.name.clone(),
+                    names: names.clone(),
+                    port,
+                    credentials,
+                });
+            } else {
+                out.http_bindings
+                    .insert(site.id.clone(), (draft.name.clone(), port));
+            }
+            out.content.push_str(&body);
+            out.content.push_str("}\n");
         }
     }
     Ok(out)

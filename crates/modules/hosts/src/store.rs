@@ -177,7 +177,7 @@ impl SiteDraft {
         self.alias = self.alias.trim().to_ascii_lowercase();
         self.check_render_paths()?;
         self.root = self.root.canonicalize()?;
-        if self.use_ssl {
+        if self.use_ssl && !self.cert.as_os_str().is_empty() {
             self.cert = self.cert.canonicalize()?;
             self.key = self.key.canonicalize()?;
         }
@@ -210,7 +210,12 @@ impl SiteDraft {
             return Err(Error::new("host", "Enter a hostname and valid aliases"));
         }
         if self.http_port == 0
-            || (self.use_ssl && (self.https_port == 0 || self.http_port == self.https_port))
+            || (self.use_ssl && self.http_port == self.https_port)
+            || (self.use_ssl
+                && self.https_port == 0
+                && self.apache_https_port.unwrap_or(0) == 0
+                && crate::CaddyEngine::Caddy.https_port(self) == 0
+                && crate::CaddyEngine::FrankenPhp.https_port(self) == 0)
         {
             return Err(Error::new(
                 "port",
@@ -220,7 +225,12 @@ impl SiteDraft {
         if !self.root.is_absolute() || !self.root.is_dir() {
             return Err(Error::new("root", "Choose an existing site directory"));
         }
-        if self.use_ssl {
+        if self.use_ssl
+            && (self.https_port != 0
+                || self.apache_https_port.unwrap_or(0) != 0
+                || !self.cert.as_os_str().is_empty()
+                || !self.key.as_os_str().is_empty())
+        {
             for file in [&self.cert, &self.key] {
                 if !file.is_absolute() || !file.is_file() {
                     return Err(Error::new(
@@ -446,7 +456,6 @@ impl Sites {
         key: Option<&str>,
         mut draft: SiteDraft,
     ) -> Result<SiteList> {
-        draft.validate()?;
         self.update(revision, |doc| {
             let position = key.map(|id| doc.position(id)).transpose()?;
             // Requests from earlier clients omit engine-specific fields. Keep their
@@ -471,6 +480,7 @@ impl Sites {
                 }
                 *requested = requested.or(previous_port);
             }
+            draft.validate()?;
             let requested = draft.ports();
             if requested.iter().any(|(http, tls)| *http > 0 && http == tls) {
                 return Err(Error::new(

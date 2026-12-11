@@ -67,7 +67,10 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         apachePort: site.apachePort ? String(site.apachePort) : "", apacheHttpsPort: site.apacheHttpsPort ? String(site.apacheHttpsPort) : "",
         caddyPort: site.caddyPort ? String(site.caddyPort) : "",
         frankenphpPort: (site.frankenphpPort ?? site.caddyPort) ? String(site.frankenphpPort ?? site.caddyPort) : "",
-        frankenphpTouched: false, revision: base.revision })
+        frankenphpTouched: false,
+        caddyHttpsPort: site.caddyHttpsPort ? String(site.caddyHttpsPort) : "",
+        frankenphpHttpsPort: site.frankenphpHttpsPort ? String(site.frankenphpHttpsPort) : "",
+        frankenphpHttpsTouched: false, revision: base.revision })
       void lookup()
     }
     const close = async () => {

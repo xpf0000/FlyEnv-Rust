@@ -962,7 +962,7 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
         wrong_name["name"] = "other.test".into();
         assert!(url(&app, &wrong_name).is_null());
         let mut wrong_scheme = caddy_binding.clone();
-        wrong_scheme["protocol"] = "https".into();
+        wrong_scheme["protocol"] = "unsupported".into();
         assert!(
             app.request("hosts.ext.siteUrl", &wrong_scheme.to_string())
                 .is_err()

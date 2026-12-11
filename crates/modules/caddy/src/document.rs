@@ -4,7 +4,7 @@ use flyenv_module_api::files::{ConfigFile, LogChunk, LogCursor};
 use flyenv_shared::Error;
 use std::io::Write;
 
-fn quote(path: &Path) -> Result<String> {
+pub(super) fn quote(path: &Path) -> Result<String> {
     let name = path
         .to_str()
         .filter(|value| !value.contains(['\r', '\n', '\0']))

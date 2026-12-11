@@ -198,12 +198,27 @@ fn caddy_family_issues_private_tls_and_loads_named_certificates() {
             );
             assert_eq!(result.stdout, expected.as_bytes());
         }
+        let bindings = call(&app, "hosts.ext.siteBindings", json!({}));
+        assert_eq!(bindings.as_array().unwrap().len(), 6);
+        for (engine, port) in [("caddy", ports[5]), ("frankenphp", ports[7])] {
+            let binding = json!({
+                "engine":engine, "protocol":"https", "id":certificate_site,
+                "name":"provided.test", "port":port
+            });
+            assert_eq!(
+                call(&app, "hosts.ext.siteUrl", binding.clone()),
+                format!("https://provided.test:{port}")
+            );
+            let mut wrong_scheme = binding;
+            wrong_scheme["protocol"] = json!("http");
+            assert!(call(&app, "hosts.ext.siteUrl", wrong_scheme).is_null());
+        }
         fs::write(&key, "altered private test file").unwrap();
         let retry = call(&app, "hosts.ext.applySites", json!({}));
         assert!(
             retry["applyError"]
                 .as_str()
-                .is_some_and(|message| message.contains("certificate")),
+                .is_some_and(|message| message.contains("private key")),
             "{retry}"
         );
         assert_eq!(call(&app, "caddy.status", json!({}))["pid"], web["pid"]);
