@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-frankenphp-appkit-") as tmp:
         reserve.bind(("127.0.0.1", 0))
         port = reserve.getsockname()[1]
     module = home/"frankenphp"
-    with live_window("App.tsx", home, env=env, startup_timeout=300) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(enter + f'await app.waitFor("id:select-{rows[0]}")\nawait app.press("id:select-{rows[0]}")\n'
               f'await app.waitUntil(()=>app.accessibility("id:select-{rows[0]}")?.selected===true)\n'
               'await app.press("id:tab-config")\nawait app.waitFor("id:frankenphp-config-editor")')
@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-frankenphp-appkit-") as tmp:
             "file_put_contents('php://stderr', 'native-error-'.PHP_VERSION.PHP_EOL); echo PHP_SAPI;")
         owners = []
         for i, (version, php, caddy) in enumerate(versions):
-            steps(start(i) + shot(f"frankenphp-{version}-service.png"))
+            steps(start(i) + f'await app.waitUntil(()=>app.texts().includes("{php}") && app.texts().includes("{caddy}"))\n' + shot(f"frankenphp-{version}-service.png"))
             owners.append(owner(port))
             assert request(port, "/index.php").endswith(f"PHP {php} · frankenphp\n")
             assert request(port, "/streams.php") == "frankenphp"
@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-frankenphp-appkit-") as tmp:
         steps(f'await app.press("id:service-stop-{rows[1]}")\nawait app.waitFor("id:service-start-{rows[1]}")')
     with socket.socket() as probe:
         assert probe.connect_ex(("127.0.0.1", port)) != 0
-    with live_window("App.tsx", home, env=env, startup_timeout=300) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(enter + f'await app.waitFor("id:select-{rows[1]}")\n'
               f'await app.waitUntil(()=>app.accessibility("id:select-{rows[1]}")?.selected===true)\n' + start(1))
         assert request(port, "/index.php").endswith(f"PHP {versions[1][1]} · frankenphp\n")

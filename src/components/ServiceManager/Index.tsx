@@ -68,8 +68,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const busy = () => p.provider.service?.busy() ?? false
   const detail = signal<Item | null>(null)
   const width = signal(900)
-  const wide = () => width() >= 830
-  const showComponents = () => width() >= 990
+  const componentWidth = 90 * (p.provider.componentColumns?.length ?? 0)
+  const wide = () => width() >= 830 + componentWidth
+  const showComponents = () => componentWidth > 0 && width() >= 550 + componentWidth
   const compact = () => width() < 650
   const dirsOpen = signal(false),
     note = signal(""),
