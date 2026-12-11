@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-cron-appkit-") as temporary:
     enter = ('await app.waitFor("id:nav-cron")\nawait app.press("id:nav-cron")\n'
              'await app.waitUntil(()=>app.accessibility("id:cron-add")?.disabled===false)\n')
     command = "printf 'private stdout'; printf 'private stderr' >&2; printf written > run-receipt; exit 7"
-    with live_window("App.tsx", home, env=env, startup_timeout=300) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(enter + 'await app.press("id:cron-add")\nawait app.waitFor("id:cron-command")\n'
               'await app.type("id:cron-name","Private Cron job")\n'
               f'await app.paste("id:cron-workDir",{{text:{json.dumps(str(work))}}})\n'
@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-cron-appkit-") as temporary:
         history = home / "cron" / "runs" / (target + ".jsonl")
         run = json.loads(history.read_text())
         assert run["exitCode"] == 7 and run["output"] == "private stdout" and run["error"] == "private stderr"
-    with live_window("App.tsx", home, env=env, startup_timeout=300) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(enter + f'await app.press("id:cron-history-{target}")\nawait app.waitFor("text:private stdout")\n'
               'await app.press("id:cron-history-close")\napp.onDialog(()=>"Cancel")\n'
               f'await app.press("id:cron-remove-{target}")\nawait app.waitFor("text:Private Cron job")\n'

@@ -1,4 +1,4 @@
-import { Scroll, Text, View } from "nsh"
+import { Scroll, Text, View, windowSize } from "nsh"
 import { Dialog, Editor as TextEditor, Input } from "nsh/base"
 import { Action, Empty, confirm, faint, font, outline, row } from "../../components/UI"
 import { t } from "../../lang"
@@ -35,15 +35,17 @@ function EditTask(p: { model: CronPageModel }) {
   }
   const title = () => tr(editing()?.original ? "edit" : "add")
   return (
-    <Dialog open accessibilityLabel={title()} onOpenChange={({ open }) => { if (!open) void close() }}
-      class="w-[580px] max-w-[94vw] rounded-lg border border-border bg-popover p-4 shadow-lg">
+    <Dialog open accessibilityLabel={title()} backdropClass="bg-overlay" closeOnBackdropPress={false}
+      closeOnEscape={false} onCancel={() => void close()}
+      style={{ width: Math.min(580, windowSize().width - 36) }}
+      class="m-auto rounded-lg border border-border bg-card p-4">
       <View class="gap-3">
         <Text class="text-base font-semibold text-foreground">{title()}</Text>
         <Each of={["name", "schedule", "workDir", "description"] as const} key={name => name}>
           {name => <View class="gap-1">
-            <Text class={font}>{name() === "description" ? t("description") : tr(name())}</Text>
+            <Text class={font}>{tr(name())}</Text>
             <Input testID={"cron-" + name()} disabled={p.model.busy()} class={fieldClass}
-              accessibilityLabel={name() === "description" ? t("description") : tr(name())}
+              accessibilityLabel={tr(name())}
               value={editing()?.value[name()] ?? ""} onChange={({ value }) => p.model.update({ [name()]: value })} />
           </View>}
         </Each>
@@ -68,8 +70,9 @@ function EditTask(p: { model: CronPageModel }) {
 
 function RunOutput(p: { history: History; close: () => void }) {
   return (
-    <Dialog open accessibilityLabel={tr("history")} onOpenChange={({ open }) => { if (!open) p.close() }}
-      class="w-[660px] max-w-[94vw] rounded-lg border border-border bg-popover p-4 shadow-lg">
+    <Dialog open accessibilityLabel={tr("history")} backdropClass="bg-overlay" onOpenChange={({ open }) => { if (!open) p.close() }}
+      style={{ width: Math.min(660, windowSize().width - 36) }}
+      class="m-auto rounded-lg border border-border bg-card p-4">
       <View class="gap-3">
         <Text class="text-base font-semibold text-foreground">{p.history.name + " · " + tr("history")}</Text>
         <Scroll class="h-[300px]">
@@ -107,7 +110,7 @@ function Task(p: { job: Job; model: CronPageModel }) {
       <View class={row + " flex-wrap"}>
         <Action id={"cron-run-" + p.job.id} label={tr("run")} disabled={p.model.busy()} onPress={() => void p.model.run(target(), p.job.draft.name)} />
         <Action id={"cron-history-" + p.job.id} label={tr("history")} disabled={p.model.busy()} onPress={() => void p.model.openHistory(p.job)} />
-        <Action id={"cron-edit-" + p.job.id} label={t("edit")} disabled={p.model.busy() || p.job.draft.enabled} onPress={() => p.model.open(p.job)} />
+        <Action id={"cron-edit-" + p.job.id} label={tr("editAction")} disabled={p.model.busy() || p.job.draft.enabled} onPress={() => p.model.open(p.job)} />
         <Action id={"cron-remove-" + p.job.id} label={t("remove")} disabled={p.model.busy() || p.job.draft.enabled} onPress={() => void remove()} />
       </View>
     </View>

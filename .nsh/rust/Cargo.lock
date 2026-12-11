@@ -1231,6 +1231,7 @@ dependencies = [
  "flyenv-apache",
  "flyenv-caddy",
  "flyenv-core",
+ "flyenv-cron",
  "flyenv-hosts",
  "flyenv-memcached",
  "flyenv-module-api",
@@ -1281,6 +1282,23 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "flyenv-cron"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "getrandom 0.4.4",
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -5,6 +5,8 @@ registerMessages("cron", {
   edit: ["Edit Task", "编辑任务"],
   name: ["Task name", "任务名称"],
   command: ["Command", "命令"],
+  description: ["Description", "描述"],
+  editAction: ["Edit", "编辑"],
   workDir: ["Working directory", "工作目录"],
   schedule: ["Schedule", "执行计划"],
   run: ["Run Now", "立即执行"],
