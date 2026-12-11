@@ -2083,6 +2083,43 @@
       }
     },
     {
+      "id": "hosts.automatic-site-certificate",
+      "owner": "Sites / private certificate authority, leaf issuance and registry publication",
+      "source": [
+        "src/fork/module/Host/Host.ts",
+        "src/fork/module/Host/SSL.ts",
+        "src/render/components/Host/Edit.vue"
+      ],
+      "implementation": [
+        "crates/modules/hosts/src/certificates.rs",
+        "src/modules/Hosts/Page.tsx"
+      ],
+      "acceptance": "docs/v1/modules/site-certificates.md",
+      "depends": [
+        "fixed Site identity and registry revision",
+        "validated certificate authority",
+        "matching key and subject alternative names"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/site-auto-ssl-pre.md"
+      },
+      "evidence": ["docs/v1/evidence/macos/site-auto-ssl.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_NGINX=NGINX cargo test --locked -p flyenv-application --test host_sites generated_site_certificate -- --ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/site-auto-ssl.md"
+        }
+      }
+    },
+    {
       "id": "postgresql.pgadmin-companion",
       "owner": "PostgreSQL / pgAdmin desktop and Python",
       "source": [
