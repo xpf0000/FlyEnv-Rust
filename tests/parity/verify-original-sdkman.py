@@ -32,11 +32,23 @@ def prepare(source, workspace):
     return target, selections
 
 
+def clone_java_candidate(manager, identifier):
+    candidate = manager / 'candidates/java' / identifier
+    source = candidate.resolve(strict=True)
+    candidate.unlink()
+    shutil.copytree(source, candidate, symlinks=True)
+    result = subprocess.check_output([candidate / 'bin/java', '-version'],
+                                     stderr=subprocess.STDOUT, text=True, timeout=15)
+    assert '1.8.0_472' in result, result
+    return candidate
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdkman', type=Path, required=True)
     parser.add_argument('--bash', type=Path, required=True)
     parser.add_argument('--maven-actions-java-home', type=Path)
+    parser.add_argument('--java-uninstall', action='store_true')
     args = parser.parse_args()
     source = args.sdkman.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix='flyenv-original-sdkman-') as tmp:
@@ -76,6 +88,19 @@ def main():
             assert 'Uninstalling maven 3.9.11' in removed and not (maven/'3.9.11').exists()
             assert (maven/'4.0.0-rc-5/bin/mvn').is_file() and not (maven/'current').is_symlink()
             print('SDKMAN installed, selected, and removed only the authentic Maven 3.9.11.')
+        if args.java_uninstall:
+            candidate = clone_java_candidate(manager, selections['java'])
+            assert candidate.is_dir() and not candidate.is_symlink()
+            assert (candidate.parent / 'current').readlink() == Path(selections['java'])
+            result = sdk('uninstall', 'java', selections['java'])
+            assert f'Uninstalling java {selections["java"]}' in result, result
+            assert not candidate.exists() and not (candidate.parent / 'current').is_symlink()
+            original = source / 'candidates/java' / selections['java']
+            assert (original / 'bin/java').is_file()
+            assert (manager / 'candidates/maven' / selections['maven'] / 'bin/mvn').is_file()
+            repeated = sdk('uninstall', 'java', selections['java'])
+            assert 'is not installed' in repeated, repeated
+            print('SDKMAN deselected and uninstalled only the isolated Amazon Corretto 8.0.472-amzn candidate.')
         assert not (home/'.sdkman').exists()
 
 

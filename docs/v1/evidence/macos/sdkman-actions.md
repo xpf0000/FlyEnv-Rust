@@ -17,6 +17,16 @@ python3 scripts/check-architecture.py --runtime
 python3 scripts/check-architecture.py --self-test
 ```
 
-Java 安装卸载、SDKMAN 自身安装、默认确认的手工 PTY 输入、原版同状态视觉对照、独立审查和 Linux 实机继续验收。
-
 [实际终端回执](sdkman-action-terminal.png) · [刷新后当前版本](sdkman-action-installed.png)
+
+## Java 真实卸载
+
+普通 Java 页从服务表确认能发现独立复制的 Amazon Corretto `8.0.472-amzn` 和系统 Oracle JDK 21.0.2。在 SDKMAN 页搜索精确候选，取消时物理发行目录和当前链接保持。确认后从共用终端隐藏任务，正常窗口收到退出码 0，当前标记与仅本地的候选行均移除。Java 服务表立即移除其精确路径，保留原有 Oracle JDK。Maven 默认链接继续指向原候选。两次正常窗口的四步 AppKit 断言均通过，重开后仍保持卸载结果。固定原版使用的 stock CLI 也通过同一隔离发行的卸载和再次卸载检查。[卸载完成窗口](sdkman-java-uninstalled.png) · [原版行为](../../reviews/sdkman-pre.md)
+
+```sh
+python3 tests/parity/verify-original-sdkman.py --sdkman SDKMAN --bash BASH5 --java-uninstall
+python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 \
+  --java-uninstall --screenshots-dir OUTPUT
+```
+
+Java 的真实下载安装、SDKMAN 自身安装、默认确认的手工 PTY 输入、原版同状态视觉对照、独立审查和 Linux 实机继续验收。

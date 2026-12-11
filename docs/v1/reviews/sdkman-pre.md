@@ -16,3 +16,9 @@ python3 tests/parity/verify-original-sdkman.py --sdkman EXISTING_SDKMAN_ROOT --b
 python3 tests/parity/verify-original-sdkman.py --sdkman EXISTING_SDKMAN_ROOT --bash SUPPORTED_BASH \
   --maven-actions-java-home JDK21
 ```
+
+Java 使用同一终端，传的是带厂商后缀的候选标识。用真实 Corretto `8.0.472-amzn` 的独立磁盘副本复跑，`java -version` 返回 `1.8.0_472`。卸载当前候选同时清除默认链接，隔离目录内原有 Maven 4.0.0-rc-5 及源 JDK 均保留。再次卸载同一已删除候选时，stock CLI 退出 0 并报告 `is not installed`。应用应依据版本表与目录复查确认结束状态。
+
+```sh
+python3 tests/parity/verify-original-sdkman.py --sdkman EXISTING_SDKMAN_ROOT --bash SUPPORTED_BASH --java-uninstall
+```

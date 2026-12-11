@@ -2180,6 +2180,51 @@
       }
     },
     {
+      "id": "sdkman.java-package-actions",
+      "owner": "SDKMAN provider, shared terminal and Java installation table",
+      "source": [
+        "src/fork/module/Sdkman/index.ts",
+        "src/render/components/VersionManager/sdkman/index.vue",
+        "src/render/components/VersionManager/sdkman/setup.ts"
+      ],
+      "implementation": [
+        "crates/modules/sdkman/src/actions.rs",
+        "src/modules/Sdkman/Module.tsx",
+        "src/modules/Java/Module.tsx",
+        "src/app/Composition.ts"
+      ],
+      "acceptance": "docs/v1/modules/sdkman.md",
+      "depends": ["existing SDKMAN installation", "exact vendor and version identity", "real JDK package and runtime"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "N/A", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/sdkman-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/sdkman-actions.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 --java-uninstall --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/sdkman-actions.md"
+        }
+      }
+    },
+    {
+      "id": "sdkman.manager-bootstrap",
+      "owner": "SDKMAN discovery, installer and shared terminal",
+      "source": [
+        "src/render/components/VersionManager/sdkman/index.vue",
+        "src/render/components/VersionManager/sdkman/setup.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/sdkman.md",
+      "depends": ["supported Bash", "SDKMAN publisher installer", "explicit shell profile ownership"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/sdkman-pre.md"},
+      "evidence": []
+    },
+    {
       "id": "maven.static-release-archives",
       "owner": "Maven publisher archive and installed executable identity",
       "source": ["src/fork/module/Maven/index.ts", "src/fork/module/Base/index.ts", "src/render/components/Java/Index.vue"],

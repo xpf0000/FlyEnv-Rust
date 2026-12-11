@@ -1,4 +1,4 @@
-"""Install and remove a real Maven release through SDKMAN in the normal macOS application."""
+"""Exercise actual SDKMAN candidate changes in the normal macOS application."""
 
 import argparse
 import json
@@ -26,16 +26,47 @@ def press(id):
     return f'await app.press("id:{id}")\n'
 
 
-def label(name):
-    selector = 'id:' + BUTTON
+def label(name, button=BUTTON):
+    selector = 'id:' + button
     return (f'await app.waitUntil(()=>app.count("{selector}") > 0 && app.enabled("{selector}")'
             f' && app.accessibility("{selector}")?.label === "{name}",{{timeout:25000}})\n')
+
+
+def verify_java_uninstall(manager, selections, home, env, shot):
+    identifier = selections['java']
+    candidate = baseline['clone_java_candidate'](manager, identifier)
+    current = candidate.parent / 'current'
+    maven = manager / 'candidates/maven'
+    button = 'sdkman-java-change-' + identifier
+    current_id = 'sdkman-java-current-' + identifier
+    installed_row = 'select-' + quote(str(candidate / 'bin/java'), safe='')
+    retained = (Path(env['JAVA_HOME']) / 'bin/java').resolve(strict=True)
+    retained_row = 'select-' + quote(str(retained), safe='')
+    enter = wait('nav-java') + press('nav-java') + wait('java-tabs')
+    catalog = press('tab-sdkman') + wait('sdkman-java-search')
+    search = f'await app.type("id:sdkman-java-search","{identifier}")\n'
+
+    with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
+        steps(enter + press('tab-service') + wait(installed_row) + wait(retained_row) + catalog + search + wait(current_id) +
+              label('Uninstall', button) + 'app.onDialog(()=>"Cancel")\n' + press(button))
+        assert candidate.is_dir() and current.readlink() == Path(identifier)
+        steps('app.onDialog(()=>"Confirm")\n' + press(button) + wait('terminal-hide') +
+              press('terminal-hide') + 'await app.waitFor("text:Package command exited with code 0.")\n' +
+              f'expect(app.count("id:{current_id}")).toBe(0)\n' + shot('sdkman-java-uninstalled'))
+        assert not candidate.exists() and not current.is_symlink()
+        assert (maven / 'current').readlink() == Path(selections['maven'])
+        steps(press('tab-service') + wait(retained_row) + f'expect(app.count("id:{installed_row}")).toBe(0)\n')
+
+    with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
+        steps(enter + press('tab-service') + wait(retained_row) + f'expect(app.count("id:{installed_row}")).toBe(0)\n')
+    print(f'SDKMAN removed only {identifier} from a private installation, and Java stayed absent on reopen.')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdkman', required=True, type=Path)
     parser.add_argument('--java-home', required=True, type=Path)
+    parser.add_argument('--java-uninstall', action='store_true')
     parser.add_argument('--apache-maven', type=Path, help='extracted Apache 3.9.11 archive verified separately')
     parser.add_argument('--screenshots-dir', type=Path)
     args = parser.parse_args()
@@ -65,6 +96,9 @@ def main():
         env = application_environment(base, base/'fnm', base/'nvm')
         env.update(HOME=str(user), SDKMAN_DIR=str(manager), JAVA_HOME=str(args.java_home.resolve(strict=True)),
                    LC_ALL='en_US.UTF-8')
+        if args.java_uninstall:
+            verify_java_uninstall(manager, selections, home, env, shot)
+            return
         maven = manager/'candidates/maven'
         dest = maven/VERSION
         before = maven/selections['maven']
