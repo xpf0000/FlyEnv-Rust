@@ -189,5 +189,5 @@ mod tests {
     }
 }
 
-pub use module::{HostModule, MANIFEST};
+pub use module::{HostModule, MANIFEST, SiteBinding, SiteProtocol};
 mod module;

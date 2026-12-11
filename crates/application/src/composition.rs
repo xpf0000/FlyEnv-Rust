@@ -112,8 +112,10 @@ pub(crate) fn register(
         let apache_directory = hosts_root.join("apache");
         #[cfg(unix)]
         let caddy = caddy_hosts.clone();
+        #[cfg(unix)]
+        let binding_owners = caddy_hosts.clone();
         let modules = hosts_registry.clone();
-        Ok(Arc::new(flyenv_hosts::HostModule::new(
+        let host_module = flyenv_hosts::HostModule::new(
             sites,
             Arc::new(move || {
                 let modules = modules
@@ -216,7 +218,27 @@ pub(crate) fn register(
                     Ok((warnings, staged))
                 }
             }),
-        )))
+        );
+        #[cfg(unix)]
+        let host_module = host_module.with_bindings(Arc::new(move || {
+            let mut bindings = Vec::new();
+            for (engine, _, slot) in &binding_owners {
+                let owner = lock(slot)?.as_ref().and_then(Weak::upgrade);
+                if let Some(owner) = owner {
+                    for (id, (name, port)) in owner.active_site_bindings()? {
+                        bindings.push(flyenv_hosts::SiteBinding {
+                            engine: *engine,
+                            protocol: flyenv_hosts::SiteProtocol::Http,
+                            id,
+                            name,
+                            port,
+                        });
+                    }
+                }
+            }
+            Ok(bindings)
+        }));
+        Ok(Arc::new(host_module))
     })?;
     let directory = root.to_owned();
     let node_cache = Arc::clone(&cache);
@@ -308,7 +330,7 @@ pub(crate) fn register(
                     })?;
                     Ok(flyenv_caddy::SiteConfiguration {
                         content: rendered.content,
-                        ids: rendered.ids,
+                        http_bindings: rendered.http_bindings,
                         warnings: rendered.warnings,
                     })
                 })));

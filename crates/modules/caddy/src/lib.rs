@@ -76,7 +76,7 @@ struct Verified {
 #[derive(Default)]
 pub struct SiteConfiguration {
     pub content: String,
-    pub ids: Vec<String>,
+    pub http_bindings: BTreeMap<String, (String, u16)>,
     pub warnings: Vec<String>,
 }
 

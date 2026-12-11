@@ -2,12 +2,13 @@
 use crate::SiteList;
 use flyenv_shared::{Error, Result};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fmt::Write,
     path::{Path, PathBuf},
 };
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
 pub enum CaddyEngine {
     Caddy,
     FrankenPhp,
@@ -52,7 +53,8 @@ impl CaddyEngine {
 #[derive(Default)]
 pub struct CaddyHosts {
     pub content: String,
-    pub ids: Vec<String>,
+    /// Stable site ID to the HTTP hostname and port rendered for this engine.
+    pub http_bindings: BTreeMap<String, (String, u16)>,
     pub warnings: Vec<String>,
 }
 
@@ -137,7 +139,8 @@ pub fn render_caddy(
             .map(|name| format!("http://{name}:{http}"))
             .collect::<Vec<_>>()
             .join(", ");
-        out.ids.push(site.id.clone());
+        out.http_bindings
+            .insert(site.id.clone(), (draft.name.clone(), http));
         let root = path(&draft.root)?;
         let file = path(&logs.join(format!("{}.log", site.id)))?;
         let body = &mut out.content;

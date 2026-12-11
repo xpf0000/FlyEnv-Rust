@@ -1,4 +1,4 @@
-import { cleanup, openUrl, platform, Scroll, signal, Text, View, windowSize } from "nsh"
+import { cleanup, effect, openUrl, platform, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Sheet } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
@@ -7,7 +7,7 @@ import { Action, ChoiceField, Empty, Field, font, IconButton, panel, Toggle } fr
 import { t } from "../../lang"
 import { siteText as text } from "./lang"
 import { SystemHosts, type HostsWriter } from "./SystemHosts"
-import type { Site, SiteDraft, SiteList, SiteProxy, SystemHostsPreview } from "./Wire"
+import type { Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteEngine, SystemHostsPreview } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
 const supportsCaddy = ["macos", "linux"].includes(platform.os)
@@ -43,6 +43,8 @@ interface PageProps {
   apply(): void
   change(patch: Partial<Draft>): void
   hostsWriter?: HostsWriter
+  siteBindings(): Promise<SiteBinding[]>
+  siteUrl(binding: SiteBinding): Promise<string | null>
   readHosts(): Promise<SystemHostsPreview>
   refresh(): void
 }
@@ -59,6 +61,46 @@ export function Page(p: PageProps) {
   const caddy = () => supportsCaddy && !!p.snapshot?.items.some(site => (site.caddyPort ?? 0) >= 1024)
   const frankenphp = () => supportsCaddy && !!p.snapshot?.items.some(site => frankenphpPort(site) >= 1024)
   const multiple = () => apache() || caddy() || frankenphp()
+  const bindings = signal<SiteBinding[]>([])
+  let request = 0
+  let mounted = true
+  cleanup(() => { mounted = false; request++ })
+  const refreshBindings = async (snapshot: SiteList | undefined, running: boolean) => {
+    const ticket = ++request
+    bindings.set([])
+    if (!snapshot || !running) return
+    try {
+      const result = await p.siteBindings()
+      if (mounted && request === ticket) bindings.set(result)
+    } catch (cause) {
+      if (mounted && request === ticket) fail(cause)
+    }
+  }
+  effect(() => {
+    const caddy = p.caddyRunning
+    const frankenphp = p.frankenphpRunning
+    void refreshBindings(p.snapshot, caddy || frankenphp)
+  })
+  const binding = (site: Site, engine: SiteEngine) => bindings().find(active =>
+    active.id === site.id && active.name === site.name && active.engine === engine &&
+    active.protocol === "http" && active.port === (engine === "caddy" ? site.caddyPort : frankenphpPort(site)))
+  const visitBound = async (site: Site, engine: SiteEngine) => {
+    const expected = binding(site, engine)
+    if (!expected) return
+    const ticket = request
+    try {
+      const url = await p.siteUrl(expected)
+      if (!mounted || ticket !== request) return
+      if (!url) {
+        bindings.set(bindings().filter(active => active !== expected))
+        fail(text("staleBinding"))
+        return
+      }
+      await openUrl(url)
+    } catch (cause) {
+      if (mounted && ticket === request) fail(cause)
+    }
+  }
   const visit = (site: Site, tls = false, port?: number) => {
     const url = (tls ? "https://" : "http://") + site.name + ":" + (port ?? (tls ? site.httpsPort : site.httpPort))
     void openUrl(url).catch(fail)
@@ -107,11 +149,11 @@ export function Page(p: PageProps) {
             label={"Apache HTTPS " + site().apacheHttpsPort} disabled={site().apacheHttpsPort! < 1024} onPress={() => visit(site(), true, site().apacheHttpsPort)} /></If>
           <If when={supportsCaddy && (site().caddyPort ?? 0) >= 1024}>
             <Action id={"site-caddy-http-" + site().id} label={"Caddy HTTP " + site().caddyPort}
-              disabled={!p.caddyRunning} onPress={() => visit(site(), false, site().caddyPort)} />
+              disabled={!p.caddyRunning || !binding(site(), "caddy")} onPress={() => void visitBound(site(), "caddy")} />
           </If>
           <If when={supportsCaddy && frankenphpPort(site()) >= 1024}>
             <Action id={"site-frankenphp-http-" + site().id} label={"FrankenPHP HTTP " + frankenphpPort(site())}
-              disabled={!p.frankenphpRunning} onPress={() => visit(site(), false, frankenphpPort(site()))} />
+              disabled={!p.frankenphpRunning || !binding(site(), "frankenphp")} onPress={() => void visitBound(site(), "frankenphp")} />
           </If>
           <Action id={"site-edit-" + site().id} label={text("editAction")} disabled={p.busy} onPress={() => p.edit(site())} />
           <Action id={"site-remove-" + site().id} label={t("remove")} disabled={p.busy} onPress={() => p.remove(site())} />

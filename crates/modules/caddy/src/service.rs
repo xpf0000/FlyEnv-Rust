@@ -61,16 +61,31 @@ impl CaddyModule {
         Ok((sites.warnings, false))
     }
 
+    /// Only fully running plans can authorize a site link. Reads serialize with plan swaps.
+    pub fn active_site_bindings(&self) -> Result<BTreeMap<String, (String, u16)>> {
+        let _operation = lock(&self.operation)?;
+        if self.status()?.state != Phase::Running {
+            return Ok(BTreeMap::new());
+        }
+        Ok(lock(&self.runtime)?
+            .as_ref()
+            .map(|plan| plan.sites.http_bindings.clone())
+            .unwrap_or_default())
+    }
+
     pub fn remove_retired_site_logs(&self, ids: &std::collections::BTreeSet<String>) -> Result<()> {
         if ids.is_empty() {
             return Ok(());
         }
         let _operation = lock(&self.operation)?;
         self.status()?;
-        if lock(&self.runtime)?
-            .as_ref()
-            .is_some_and(|runtime| runtime.sites.ids.iter().any(|id| ids.contains(id)))
-        {
+        if lock(&self.runtime)?.as_ref().is_some_and(|runtime| {
+            runtime
+                .sites
+                .http_bindings
+                .keys()
+                .any(|id| ids.contains(id))
+        }) {
             return Err(Error::new(
                 "inUse",
                 "The service still owns a removed site's log",

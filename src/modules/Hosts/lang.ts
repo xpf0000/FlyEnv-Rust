@@ -34,6 +34,7 @@ registerMessages("sites", {
   apacheHttp: ["Apache HTTP port (optional)", "Apache HTTP 端口（选填）"],
   apacheHttps: ["Apache HTTPS port (optional)", "Apache HTTPS 端口（选填）"],
   apachePorts: ["Enter an Apache port from 1024 to 65535, or leave it empty.", "请输入 1024 到 65535 的 Apache 端口，或留空。"],
+  staleBinding: ["This site address is no longer served by the running web server.", "运行中的 Web 服务器已不再提供此站点地址。"],
   extraWeb: ["Caddy and FrankenPHP", "Caddy 与 FrankenPHP"],
   caddyHttp: ["Caddy HTTP port (optional)", "Caddy HTTP 端口（选填）"],
   frankenphpHttp: ["FrankenPHP HTTP port (optional)", "FrankenPHP HTTP 端口（选填）"],

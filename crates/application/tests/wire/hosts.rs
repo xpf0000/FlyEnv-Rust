@@ -58,7 +58,15 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let remove = json!({"id":saved["items"][0]["id"],"revision":applied["revision"]});
     let removed = call("removeSite", &remove);
     assert_eq!(removed["items"], json!([]));
+    let binding =
+        json!({"engine":"caddy","protocol":"http","id":"stale","name":"example.test","port":18080});
+    let bindings = call("siteBindings", &json!({}));
+    assert_eq!(bindings, json!([]));
+    let url = call("siteUrl", &binding);
+    assert!(url.is_null());
     json!({
+        "siteBindings":{"args":{},"result":bindings},
+        "siteUrl":{"args":binding,"result":url},
         "systemHostsWriterStatus":{"args":{},"result":status},
         "cancelSystemHosts":{"args":invalid_ticket,"result":cancelled},
         "systemHostsPreview":{"args":{},"result":preview},

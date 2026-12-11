@@ -109,6 +109,8 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     const apply = () => { void workflow(() => client.specific("applySites", {})).catch(fail) }
     return {
       page: () => <Page snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
+        siteBindings={() => client.specific("siteBindings", {})}
+        siteUrl={binding => client.specific("siteUrl", binding)}
         readHosts={() => client.specific("systemHostsPreview", {})}
         hostsWriter={{
           stateChanged: (changed, working) => { hostsDirty.set(changed); hostsBusy.set(working) },

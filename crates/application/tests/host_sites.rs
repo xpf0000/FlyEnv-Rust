@@ -946,6 +946,27 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
             assert!(fs::read_to_string(log).unwrap().contains("alias.test"));
         }
 
+        let caddy_binding = json!({"protocol":"http","engine":"caddy","id":id,"name":"static.test","port":ports[2]});
+        let franken_binding = json!({"protocol":"http","engine":"frankenphp","id":id,"name":"static.test","port":ports[3]});
+        let url =
+            |app: &AppContext, binding: &Value| call(app, "hosts.ext.siteUrl", binding.clone());
+        assert_eq!(
+            url(&app, &caddy_binding),
+            format!("http://static.test:{}", ports[2])
+        );
+        assert_eq!(
+            url(&app, &franken_binding),
+            format!("http://static.test:{}", ports[3])
+        );
+        let mut wrong_name = caddy_binding.clone();
+        wrong_name["name"] = "other.test".into();
+        assert!(url(&app, &wrong_name).is_null());
+        let mut wrong_scheme = caddy_binding.clone();
+        wrong_scheme["protocol"] = "https".into();
+        assert!(
+            app.request("hosts.ext.siteUrl", &wrong_scheme.to_string())
+                .is_err()
+        );
         let mut changed = first.clone();
         changed["caddyPort"] = occupied_port.into();
         let blocked = call(
@@ -965,6 +986,23 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
             embedded["pid"]
         );
         assert_eq!(website.request("/"), "owned static response");
+        let mut foreign_binding = caddy_binding.clone();
+        foreign_binding["port"] = occupied_port.into();
+        let current = call(&app, "hosts.ext.sites", json!({}));
+        let edited = current["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == id)
+            .unwrap();
+        assert_eq!(edited["caddyPort"], occupied_port);
+        let active = call(&app, "hosts.ext.siteBindings", json!({}));
+        let rows = active.as_array().unwrap();
+        assert!(!rows.contains(&caddy_binding) && !rows.contains(&foreign_binding));
+        assert!(rows.contains(&franken_binding));
+        assert!(url(&app, &foreign_binding).is_null());
+        assert!(url(&app, &caddy_binding).is_null());
+        assert!(url(&app, &franken_binding).is_string());
         let reverted = call(
             &app,
             "hosts.ext.saveSite",
@@ -1005,7 +1043,39 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
         fs::remove_file(&caddy_log).unwrap();
         assert!(call(&app, "hosts.ext.applySites", json!({}))["applyError"].is_null());
         assert!(parked.is_file());
+        let current = call(&app, "hosts.ext.sites", json!({}));
+        let mut remaining = current["items"][0].clone();
+        let remaining_id = remaining.as_object_mut().unwrap().remove("id").unwrap();
+        remaining["caddyPort"] = occupied_port.into();
+        let blocked = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({
+                "revision":current["revision"],"id":remaining_id,"site":remaining
+            }),
+        );
+        assert!(
+            blocked["applyError"]
+                .as_str()
+                .unwrap()
+                .contains("Caddy: Cannot bind")
+        );
+        let reopened_binding = json!({"protocol":"http","engine":"caddy","id":remaining_id,"name":"fpm.test","port":occupied_port});
+        assert!(url(&app, &reopened_binding).is_null());
         drop(app);
+        let reopened = AppContext::open(data.clone()).unwrap();
+        let current = call(&reopened, "hosts.ext.sites", json!({}));
+        assert_eq!(current["items"][0]["caddyPort"], occupied_port);
+        assert_eq!(
+            call(&reopened, "hosts.ext.siteBindings", json!({})),
+            json!([])
+        );
+        assert!(url(&reopened, &reopened_binding).is_null());
+        occupied.set_nonblocking(true).unwrap();
+        assert_eq!(
+            occupied.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
         for listener in [ports[2], ports[3], ports[4], ports[5]] {
             assert!(TcpListener::bind(("127.0.0.1", listener)).is_ok());
         }

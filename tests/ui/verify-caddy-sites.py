@@ -71,6 +71,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
     for reservation in held:
         reservation.close()
 
+    foreign = stack.enter_context(socket.socket())
+    foreign.bind(("127.0.0.1", 0))
+    foreign.listen()
+    foreign.setblocking(False)
+    foreign_port = foreign.getsockname()[1]
+
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(
             wait("nav-hosts") + click("nav-hosts") + wait("site-add") + click("site-add") +
@@ -109,7 +115,36 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
             f'await app.waitUntil(()=>app.enabled("id:site-caddy-http-{identity}") && app.enabled("id:site-frankenphp-http-{identity}"))\n' +
             shot("caddy-frankenphp-site-running.png")
         )
+        caddy_link = f"site-caddy-http-{identity}"
+        franken_link = f"site-frankenphp-http-{identity}"
+        steps(
+            click(f"site-edit-{identity}") + wait("site-caddy-http-port") +
+            fill("site-caddy-http-port", foreign_port) + click("site-save") +
+            'await app.waitUntil(()=>app.texts().some(s=>s.includes("Caddy: Cannot bind")))\n' +
+            f'await app.waitUntil(()=>!app.enabled("id:{caddy_link}") && app.enabled("id:{franken_link}"))\n' +
+            shot("caddy-frankenphp-site-partial.png")
+        )
+        assert response(caddy, "/") == (200, "site fixture")
+        assert response(frankenphp, "/example.php") == (200, "frankenphp")
+        steps(click("site-refresh") +
+              f'await app.waitUntil(()=>!app.enabled("id:{caddy_link}") && app.enabled("id:{franken_link}"))\n')
+        assert json.loads((home / "hosts" / "host.json").read_text())[0]["port"]["caddy"] == foreign_port
+
+        steps('app.onDialog(()=>"Confirm")\n' + click("sidebar-exit"), expect_exit=True)
     for port in [caddy, frankenphp, caddy_home, franken_home]:
         with socket.socket() as probe:
             assert probe.connect_ex(("127.0.0.1", port)) != 0
     print(f"Normal Site registered Caddy {caddy} and FrankenPHP {frankenphp}, and quit reclaimed both owners.")
+
+    with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
+        steps(wait("nav-hosts") + click("nav-hosts") + wait(caddy_link) +
+              f'expect(app.enabled("id:{caddy_link}")).toBe(false)\n' +
+              f'expect(app.enabled("id:{franken_link}")).toBe(false)\n')
+    try:
+        connected, _ = foreign.accept()
+    except BlockingIOError:
+        pass
+    else:
+        connected.close()
+        raise AssertionError("The site workflow contacted the independently owned listener")
+    print("The conflicting Caddy link stayed disabled through refresh and reopen. FrankenPHP stayed reachable.")

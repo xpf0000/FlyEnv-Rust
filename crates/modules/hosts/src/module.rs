@@ -1,4 +1,4 @@
-use crate::{SiteDraft, SiteList, Sites};
+use crate::{CaddyEngine, SiteDraft, SiteList, Sites};
 use flyenv_module_api::module::{ModuleManifest, ModuleOperation, SoftwareModule};
 use flyenv_shared::{Result, lock};
 use serde::Deserialize;
@@ -11,7 +11,26 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 
 type Apply = Arc<dyn Fn() -> Result<(Vec<String>, bool)> + Send + Sync>;
 
+#[derive(serde::Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SiteProtocol {
+    Http,
+}
+
+#[derive(serde::Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct SiteBinding {
+    pub protocol: SiteProtocol,
+    pub engine: CaddyEngine,
+    pub id: String,
+    pub name: String,
+    pub port: u16,
+}
+
+type Bindings = Arc<dyn Fn() -> Result<Vec<SiteBinding>> + Send + Sync>;
+
 pub struct HostModule {
+    bindings: Bindings,
     sites: Arc<Sites>,
     apply: Apply,
     mutation: Mutex<()>,
@@ -46,11 +65,31 @@ impl HostModule {
         writer: crate::writer::Writer,
     ) -> Self {
         Self {
+            bindings: Arc::new(|| Ok(Vec::new())),
             sites,
             apply,
             mutation: Mutex::default(),
             writer,
         }
+    }
+
+    pub fn with_bindings(mut self, bindings: Bindings) -> Self {
+        self.bindings = bindings;
+        self
+    }
+
+    fn active_bindings(&self) -> Result<Vec<SiteBinding>> {
+        let _edit = lock(&self.mutation)?;
+        let list = self.sites.list()?;
+        let mut bindings = (self.bindings)()?;
+        bindings.retain(|binding| {
+            list.items.iter().any(|site| {
+                site.id == binding.id
+                    && site.draft.name == binding.name
+                    && binding.engine.http_port(&site.draft) == binding.port
+            })
+        });
+        Ok(bindings)
     }
 
     fn apply(&self, mut result: SiteList) -> SiteList {
@@ -92,6 +131,16 @@ impl SoftwareModule for HostModule {
             }),
             ModuleOperation::new("cancelSystemHosts", |args: crate::writer::Ticket| {
                 self.writer.cancel(&args.id)
+            }),
+            ModuleOperation::new("siteBindings", |_: Empty| self.active_bindings()),
+            ModuleOperation::new("siteUrl", |expected: SiteBinding| {
+                Ok(self
+                    .active_bindings()?
+                    .into_iter()
+                    .find(|active| active == &expected)
+                    .map(|active| match active.protocol {
+                        SiteProtocol::Http => format!("http://{}:{}", active.name, active.port),
+                    }))
             }),
             ModuleOperation::new("sites", |_: Empty| self.sites.list_with_cleanup_status()),
             ModuleOperation::new("saveSite", |args: Save| {
