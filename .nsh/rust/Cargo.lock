@@ -1252,6 +1252,7 @@ dependencies = [
  "flyenv-elasticsearch",
  "flyenv-golang",
  "flyenv-hosts",
+ "flyenv-java",
  "flyenv-mailpit",
  "flyenv-meilisearch",
  "flyenv-memcached",
@@ -1385,6 +1386,16 @@ dependencies = [
  "socket2",
  "tempfile",
  "x509-cert",
+]
+
+[[package]]
+name = "flyenv-java"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
 ]
 
 [[package]]

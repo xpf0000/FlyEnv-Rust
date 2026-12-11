@@ -136,7 +136,6 @@ export const modules: ModuleEntry[] = [
     service: true,
   },
   { id: "gradle", en: "Gradle", zh: "Gradle", group: "language", icon: "gradle", service: false },
-  { id: "java", en: "Java", zh: "Java", group: "language", icon: "java", service: true },
   { id: "perl", en: "Perl", zh: "Perl", group: "language", icon: "perl", service: true },
   {
     id: "roadrunner",

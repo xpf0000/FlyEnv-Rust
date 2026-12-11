@@ -31,6 +31,7 @@ flyenv-caddy = { path = "../modules/caddy" }
 flyenv-php = { path = "../modules/php" }
 flyenv-python = { path = "../modules/python" }
 flyenv-golang = { path = "../modules/golang" }
+flyenv-java = { path = "../modules/java" }
 flyenv-node = { path = "../modules/node" }
 flyenv-redis = { path = "../modules/redis" }
 flyenv-nginx = { path = "../modules/nginx" }

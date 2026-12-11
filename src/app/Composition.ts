@@ -24,6 +24,7 @@ import { createPhpModules } from "../modules/PHP/Module"
 import { createPostgresModule } from "../modules/PostgreSQL/Module"
 import { createPythonModule } from "../modules/Python/Module"
 import { createGoModule } from "../modules/Go/Module"
+import { createJavaModule } from "../modules/Java/Module"
 import { createNodeModule } from "../modules/Nodejs/Module"
 import { createRedisModule } from "../modules/Redis/Module"
 import { visibilityStorage } from "../store/ModuleVisibility"
@@ -59,7 +60,7 @@ export const modules: AppModules = new AppModules(
     refresh: () => {
       for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
     },
-  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createGoModule(sessions), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createGoModule(sessions), createJavaModule(), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

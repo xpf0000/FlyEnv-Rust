@@ -516,6 +516,18 @@ pub(crate) fn register(
             )?))
         })?;
     }
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
+        registry.register(flyenv_java::MANIFEST, move || {
+            Ok(Arc::new(flyenv_java::JavaModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
     let mongo_root = root.to_owned();
     let mongo_cache = Arc::clone(&cache);
     let mongo_env = Arc::clone(&environment);

@@ -54,24 +54,6 @@ impl Java {
     }
 }
 
-fn java_version(output: &str) -> Option<&str> {
-    output.lines().find_map(|line| {
-        let (_, quoted) = line.split_once(" version \"")?;
-        let (version, _) = quoted.split_once('"')?;
-        java_major(version).map(|_| version)
-    })
-}
-
-fn java_major(version: &str) -> Option<u32> {
-    version
-        .strip_prefix("1.")
-        .unwrap_or(version)
-        .split(['.', '-', '_', '+'])
-        .next()?
-        .parse()
-        .ok()
-}
-
 fn java(home: &Path, cache: &VersionCache, permit: &ScanPermit<'_>) -> Result<Java> {
     let home = home.canonicalize()?;
     let bin = home.join("bin/java");
@@ -86,20 +68,13 @@ fn java(home: &Path, cache: &VersionCache, permit: &ScanPermit<'_>) -> Result<Ja
         &bin,
         "java/-version/1",
         || permit.check(),
-        |version| java_major(version).is_some_and(|value| value >= 8),
+        |version| flyenv_platform::java::major(version).is_some_and(|value| value >= 8),
         |bin| {
-            let mut command = Command::new(bin);
-            command
-                .env_clear()
-                .env("PATH", "/usr/bin:/bin")
-                .arg("-version");
-            let output = permit.command_output(&mut command, Duration::from_secs(4))?;
-            java_version(&String::from_utf8_lossy(&output.stderr))
-                .filter(|_| output.status.success())
-                .map(str::to_owned)
-                .ok_or_else(|| {
-                    Error::new("java", "Expected the version of a usable Java installation")
-                })
+            let mut command = flyenv_platform::java::probe(bin, &home);
+            command.env("PATH", "/usr/bin:/bin");
+            flyenv_platform::java::version(
+                permit.command_output(&mut command, Duration::from_secs(4))?,
+            )
         },
     )?;
     let java = Java {
@@ -161,7 +136,8 @@ impl TomcatModule {
                     return Ok(candidate);
                 }
                 if selected.as_ref().is_none_or(|last: &Java| {
-                    java_major(&candidate.version) > java_major(&last.version)
+                    flyenv_platform::java::major(&candidate.version)
+                        > flyenv_platform::java::major(&last.version)
                 }) {
                     selected = Some(candidate);
                 }

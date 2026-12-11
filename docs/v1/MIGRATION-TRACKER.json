@@ -2083,6 +2083,34 @@
       }
     },
     {
+      "id": "java.bound-foreground-projects",
+      "owner": "Java toolchains and shared LanguageProjects",
+      "source": [
+        "src/fork/module/Java/index.ts",
+        "src/fork/module/LanguageProject/index.ts",
+        "src/render/components/Java/Index.vue"
+      ],
+      "implementation": [
+        "crates/modules/java/src/lib.rs",
+        "crates/platform/src/java.rs",
+        "src/modules/Java/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/java.md",
+      "depends": ["verified JVM and full path", "owned foreground project group", "scoped JAVA_HOME"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/java-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/java-projects.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-java-projects.py --java-home JDK21 JDK25 --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/java-projects.md"
+        }
+      }
+    },
+    {
       "id": "golang.official-static-archives",
       "owner": "Go official release metadata and owned transfer",
       "source": [
