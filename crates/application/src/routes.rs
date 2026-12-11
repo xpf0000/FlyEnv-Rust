@@ -1,4 +1,4 @@
-use flyenv_module_api::{files::LogCursor, service::ServiceAction};
+use flyenv_module_api::{files::LogCursor, module::ServiceProvider, service::ServiceAction};
 use flyenv_shared::{Error, Result};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
@@ -82,8 +82,7 @@ pub(crate) fn invoke(
     let args = parse::<Option<Args>>(body)?.unwrap_or_default();
     let unsupported = || Error::new("unsupported_capability", operation);
     let service = || module.service().ok_or_else(unsupported);
-    let control = |action, bin: Option<&Path>| {
-        let owner = service()?;
+    let control = |owner: &dyn ServiceProvider, action, bin: Option<&Path>| {
         app_log.service(module.manifest().type_flag, action, || {
             owner.control(action, bin)
         })
@@ -99,15 +98,17 @@ pub(crate) fn invoke(
                 "startVersion" => ServiceAction::StartVersion,
                 _ => ServiceAction::Restart,
             };
-            encode(control(action, Some(args.executable()?))?)
+            encode(control(service()?, action, Some(args.executable()?))?)
         }
         "restartSaved" => {
+            let owner = service()?;
             #[derive(Deserialize)]
             struct SavedRestart {
                 generation: u64,
             }
             let command: SavedRestart = parse(body)?;
             let result = control(
+                owner,
                 ServiceAction::RestartSaved {
                     generation: command.generation,
                 },
@@ -117,8 +118,12 @@ pub(crate) fn invoke(
             flyenv_platform::command::check_active().map_err(|e| Error::new("closing", e))?;
             encode(result?)
         }
-        "stopVersion" => encode(control(ServiceAction::Stop, Some(args.executable()?))?),
-        "stop" => encode(control(ServiceAction::Stop, None)?),
+        "stopVersion" => encode(control(
+            service()?,
+            ServiceAction::Stop,
+            Some(args.executable()?),
+        )?),
+        "stop" => encode(control(service()?, ServiceAction::Stop, None)?),
         "check" => encode(
             serde_json::json!({ "output": module.check_provider().ok_or_else(unsupported)?.check(args.executable()?)? }),
         ),

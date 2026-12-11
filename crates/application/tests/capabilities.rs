@@ -69,10 +69,21 @@ fn discovery_requires_no_service_or_config_check() {
         let state = app.request("runtime-a.ext.projectStatus", &body).unwrap();
         assert_eq!(serde_json::from_str::<String>(&state).unwrap(), expected);
     }
-    for route in ["runtime-a.status", "runtime-a.start", "runtime-a.check"] {
+    for operation in [
+        "status",
+        "start",
+        "startVersion",
+        "restart",
+        "restartSaved",
+        "stop",
+        "stopVersion",
+        "check",
+    ] {
+        let route = format!("runtime-a.{operation}");
         assert_eq!(
-            app.request(route, "{}").unwrap_err().code,
-            "unsupported_capability"
+            app.request(&route, "{}").unwrap_err().code,
+            "unsupported_capability",
+            "{route}"
         );
     }
 }
