@@ -17,7 +17,8 @@ document.documentElement.lang = "en"
 window.Server = { isWindows: false, isMacOS: true, PostgreSqlDir: profiles.base }
 window.profileSaves = 0
 window.readModel = () => editor.getModels().map((model) => model.getValue())
-const inset = innerWidth >= 960 ? 280 : 45
+const compact = innerWidth < 960 || new URLSearchParams(location.search).get("compact") === "true"
+const inset = compact ? 45 : 280
 const app = createApp({
   render: () =>
     h("div", { id: "container", style: { display: "flex", height: "100vh" } }, [

@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -16,6 +17,7 @@ from node_window import application_environment, show_node_navigation
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--pg-ctl", type=Path, nargs=2, required=True)
 parser.add_argument("--screenshots-dir", type=Path)
+parser.add_argument("--original-fixtures", type=Path, help="Export the exact data displayed by the original-renderer replay")
 args = parser.parse_args()
 bins = [path.resolve(strict=True) for path in args.pg_ctl]
 versions = [subprocess.check_output([bin, "--version"], text=True).split()[2] for bin in bins]
@@ -85,6 +87,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
     env["PATH"] = os.pathsep.join([*(str(bin.parent) for bin in bins), env["PATH"]])
     profiles = [home / "postgresql" / f"postgresql{major}" for major in majors]
     ports = free_ports()
+    mirror = args.original_fixtures
+    if mirror:
+        mirror.mkdir(parents=True, exist_ok=True)
+        rows = [{"version": versions[i], "bin": str(bins[i]), "path": str(bins[i].parent.parent) + "/",
+                 "directory": str(profiles[i])} for i in sorted(range(len(bins)), key=lambda i: int(majors[i]), reverse=True)]
+        (mirror / "profiles.json").write_text(json.dumps({"base": str(home / "postgresql"), "rows": rows}, indent=2))
 
     def pidfile(index):
         return (profiles[index] / "postmaster.pid").read_text().splitlines()
@@ -111,13 +119,18 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
                   'await app.waitUntil(()=>app.texts().includes("Data directory is ready"),{timeout:90000})\n'
                   'await app.press("id:tab-config")\nawait app.waitFor("id:postgresql-config-editor")')
             cfg = profiles[i] / "postgresql.conf"
-            contents = cfg.read_text() + f"\nlisten_addresses = '127.0.0.1'\nport = {ports[i]}\n"
+            contents = f"# PostgreSQL {major} workflow fixture\n" + cfg.read_text() + f"\nlisten_addresses = '127.0.0.1'\nport = {ports[i]}\n"
             steps(save(contents) + 'await app.press("id:config-check")\n'
                   'await app.waitUntil(()=>app.texts().some(s=>s.includes("Configuration check passed")))\n'
-                  'await app.press("id:notice-close")' + screenshot(f"postgresql-{major}-config") + '\n'
+                  'await app.press("id:notice-close")\n'
+                  'await app.press("id:tab-service")\nawait app.press("id:tab-config")\n'
+                  f'await app.waitUntil(()=>app.texts().includes("# PostgreSQL {major} workflow fixture"))' + screenshot(f"postgresql-{major}-config") + '\n'
                   'await app.press("id:tab-service")\n' + control(i, True) +
                   'await app.waitFor("id:postgresql-socket-directory")' + screenshot(f"postgresql-{major}-service"))
             assert cfg.read_text() == contents
+            if mirror:
+                shutil.copyfile(cfg, mirror / f"postgresql-{major}.conf")
+                shutil.copyfile(cfg.with_name("postgresql.conf.default"), mirror / f"postgresql-{major}.default.conf")
             pid = int(pidfile(i)[0])
             assert sql(i, f"CREATE TABLE proof (series text); INSERT INTO proof VALUES ('{major}'); SELECT series FROM proof;") == major
             server_version = sql(i, "SHOW server_version")
@@ -139,12 +152,30 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
                 assert sql(i, "SHOW max_connections") == "42"
                 pid = int(pidfile(i)[0])
             if i == 1:
-                steps(select(i - 1) + f'await app.waitUntil(()=>app.texts().some(s=>s.includes({profile})))' +
-                      screenshot(f"postgresql-{major}-owner-with-other-selection") + '\n' + select(i))
+                other = i - 1
+                other_cfg = profiles[other] / "postgresql.conf"
+                original_owner_cfg = cfg.read_bytes()
+                other_contents = other_cfg.read_text() + "\n# saved while another profile was running\n"
+                steps('await app.setViewport(860,640)\n' + select(other) +
+                      f'await app.waitUntil(()=>app.texts().some(s=>s.includes({profile})))\n'
+                      'expect(app.enabled("id:postgresql-change-dir")).toBe(false)' +
+                      screenshot(f"postgresql-{major}-owner-with-other-selection") +
+                      '\nawait app.setViewport(1200,800)\nawait app.press("id:tab-config")\n'
+                      f'await app.waitUntil(()=>app.texts().includes("# PostgreSQL {majors[other]} workflow fixture"))\n' +
+                      save(other_contents))
+                assert other_cfg.read_text() == other_contents
+                steps('await app.press("id:tab-logs")\nawait app.waitFor("id:postgresql-log")\n'
+                      f'await app.waitUntil(()=>app.texts().some(s=>s.includes("port {ports[other]}")))\n'
+                      'await app.press("id:tab-service")\n' + select(i))
+                assert cfg.read_bytes() == original_owner_cfg and int(pidfile(i)[0]) == pid
+                assert not (profiles[other] / "postmaster.pid").exists()
+                assert sql(i, "SELECT series FROM proof") == major
             steps('await app.press("id:tab-logs")\nawait app.waitFor("id:postgresql-log")\n'
                   'await app.waitUntil(()=>app.texts().some(s=>s.includes("ready to accept connections")))' +
-                  screenshot(f"postgresql-{major}-log") + '\n'
-                  'await app.press("id:tab-service")\n' + control(i, False))
+                  screenshot(f"postgresql-{major}-log"))
+            if mirror:
+                shutil.copyfile(profiles[i] / "pg.log", mirror / f"postgresql-{major}.log")
+            steps('await app.press("id:tab-service")\n' + control(i, False))
             assert process_gone(pid) and not (profiles[i] / "postmaster.pid").exists()
             with socket.socket() as probe:
                 assert probe.connect_ex(("127.0.0.1", ports[i])) != 0

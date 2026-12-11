@@ -6,9 +6,9 @@ const { createHash } = require("node:crypto")
 module.exports = async ({ root, w, js, until, wait }) => {
   const { rows } = JSON.parse(fs.readFileSync(path.join(root, "postgresql-profiles.json"), "utf8"))
   assert.deepEqual(rows.map((row) => row.version.split(".")[0]).sort(), ["17", "18"])
-  async function open(selected, running, width, height) {
+  async function open(selected, running, width, height, compact = false) {
     w.setContentSize(width, height)
-    await w.loadFile(path.join(root, "capture-build", "index.html"), { query: { selected, running } })
+    await w.loadFile(path.join(root, "capture-build", "index.html"), { query: { selected, running, compact: String(compact) } })
     await until("document.querySelectorAll('.el-table__row').length === 2")
   }
   async function capture(name) {
@@ -49,6 +49,8 @@ module.exports = async ({ root, w, js, until, wait }) => {
       [2, "config", "conf"],
       [3, "log", "log"],
     ]) {
+      // The native shell keeps the collapsed sidebar after the 17-selected/18-running narrow state.
+      await open(major, view === "config" ? "" : major, 1200, 800, view === "log" && major === "18")
       await js("document.querySelectorAll('.el-radio-button')[" + tab + "].click()")
       const actual = fs.readFileSync(path.join(root, "postgresql-" + major + "." + suffix), "utf8")
       await until("window.readModel().some(text => text === " + JSON.stringify(actual) + ")")
