@@ -12,6 +12,7 @@ import { registerMessages, t } from "../../lang"
 import type { Operations, Profile } from "./Wire"
 
 registerMessages("elasticsearch", {
+  log: ["Log", "日志"],
   enable: ["Enable local development", "启用本地开发模式"],
   confirm: [
     "Create a private single-node database for this installation? Local applications can read and write it without a password.",
@@ -118,7 +119,7 @@ export function createElasticsearchModule() {
                 title: () => name,
                 page: documents[i]!.config,
               })),
-              { id: "logs", title: () => t("errorLog"), page: documents[0]!.log },
+              { id: "logs", title: () => t("elasticsearch.log"), page: documents[0]!.log },
             ]}
           />
         ),
