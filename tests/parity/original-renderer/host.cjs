@@ -30,6 +30,7 @@ app
       "/visual-fixture/common/logs/error.log": "error.log",
       "/visual-fixture/common/logs/access.log": "absent.log",
     }
+    if (process.env.FLYENV_CAPTURE_VIEWS === "app-log") names["/journal-fixture/app.log"] = "app.log"
     if (process.env.FLYENV_CAPTURE_VIEWS === "redis") {
       for (const major of [7, 8])
         for (const suffix of [".conf", "-default.conf", ".log"]) {
@@ -37,11 +38,15 @@ app
           names["/redis-fixture/" + name] = name
         }
     }
-    ipcMain.handle("proof-file", (_evt, method, name) => {
+    ipcMain.handle("proof-file", (_evt, method, name, value) => {
       if (!Object.hasOwn(names, name)) throw Error("File outside fixture")
       const f = path.join(root, names[name])
       if (method === "exists") return fs.existsSync(f)
       if (method === "read") return fs.readFileSync(f, "utf8")
+      if (process.env.FLYENV_CAPTURE_VIEWS === "app-log" && name === "/journal-fixture/app.log") {
+        if (method === "write") return fs.writeFileSync(f, value)
+        if (method === "reveal") return name
+      }
       throw Error("Read only")
     })
     const w = new BrowserWindow({
@@ -77,7 +82,7 @@ app
       throw Error("UI timed out " + test + " " + (await js("document.body.innerText.slice(0,200)")))
     }
     const view = process.env.FLYENV_CAPTURE_VIEWS
-    if (["settings", "redis", "node-projects", "startup-group"].includes(view)) {
+    if (["settings", "redis", "node-projects", "startup-group", "app-log"].includes(view)) {
       const capture = require("./" + view + "-captures.cjs")
       await capture({ root, w, until, js, wait })
       watcher.close()

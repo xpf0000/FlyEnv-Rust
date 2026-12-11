@@ -131,6 +131,18 @@ impl FlyEnv {
         .map_err(|e| failure("worker", e))?
     }
 
+    /// Select the application-owned journal in the system file manager.
+    pub async fn reveal_application_log() -> Result<(), String> {
+        let path = blocking(move || {
+            context()?
+                .application_log_for_reveal()
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        reveal_path(path).await.map_err(|e| failure("reveal", e))
+    }
+
     /// Select a registered module's existing log in the platform file manager.
     pub async fn reveal_log(module_id: String, kind: String) -> Result<(), String> {
         let path = blocking(move || {

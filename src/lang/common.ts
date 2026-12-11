@@ -59,7 +59,7 @@ export const commonMessages = {
   refresh: ["Refresh", "刷新"],
   terminal: ["Terminal", "终端"],
   exit: ["Quit FlyEnv", "退出 FlyEnv"],
-  appLogUnavailable: ["Application log is unavailable", "应用日志尚不可用"],
+  appLog: ["App Log", "App日志"],
   groupTitle: ["Startup Groups", "启动组"],
   groupDefaultControl: ["Start or stop {name}", "启动或停止 {name}"],
   groupVisibleControl: ["Start or stop visible services", "启动或停止可见服务"],

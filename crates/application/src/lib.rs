@@ -1,5 +1,6 @@
 //! Resource ownership and composition for a single application data root.
 mod admission;
+mod app_log;
 mod composition;
 pub mod installed;
 pub mod registry;
@@ -16,6 +17,7 @@ use std::{path::PathBuf, sync::Arc};
 use terminal::TerminalRuntime;
 
 pub struct AppContext {
+    app_log: app_log::AppLog,
     probe_cache: Option<Arc<flyenv_platform::version_cache::VersionCache>>,
     root: PathBuf,
     modules: Arc<ModuleRegistry>,
@@ -48,6 +50,7 @@ impl AppContext {
         terminal: Arc<TerminalRuntime>,
     ) -> Self {
         Self {
+            app_log: app_log::AppLog::new(&root),
             probe_cache: None,
             root,
             modules,
@@ -102,6 +105,24 @@ impl AppContext {
             }
             ("settings", "setVisibility") => {
                 routes::encode(visibility::update(&self.root, routes::parse(body)?)?)
+            }
+            ("application", "log") => {
+                #[derive(serde::Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Read {
+                    cursor: Option<flyenv_module_api::files::LogCursor>,
+                }
+                let query: Read = routes::parse(body)?;
+                routes::encode(self.app_log.read(query.cursor.as_ref())?)
+            }
+            ("application", "clearLog") => {
+                #[derive(serde::Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Clear {
+                    id: String,
+                }
+                let query: Clear = routes::parse(body)?;
+                routes::encode(self.app_log.clear(&query.id)?)
             }
             ("application", "modules") => routes::encode(self.modules.manifests()),
             ("application", "installed") => routes::encode(
@@ -197,8 +218,12 @@ impl AppContext {
                 }
             }
             ("settings" | "application", _) => Err(Error::new("unknown_operation", route)),
-            _ => routes::invoke(&self.modules, name, operation, body),
+            _ => routes::invoke(&self.modules, &self.app_log, name, operation, body),
         }
+    }
+
+    pub fn application_log_for_reveal(&self) -> Result<PathBuf> {
+        self.admission.request(false, || self.app_log.reveal())
     }
 
     pub fn installation_directory(

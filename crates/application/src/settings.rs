@@ -21,6 +21,10 @@ impl Default for Settings {
 }
 
 impl Settings {
+    pub(crate) fn is_chinese(&self) -> bool {
+        self.locale == "zh-CN"
+    }
+
     fn validate(&self) -> Result<(), String> {
         if !matches!(self.locale.as_str(), "en" | "zh-CN")
             || !matches!(self.theme.as_str(), "system" | "light" | "dark")

@@ -22,7 +22,8 @@ export function LogView(p: {
   label: string
   read(cursor?: LogCursor): Promise<LogChunk>
   reveal(): Promise<void>
-  clear(): Promise<unknown>
+  clear(cursor?: LogCursor): Promise<unknown>
+  presentation?: "application"
   fail(error: unknown): void
 }) {
   let editor!: EditorRef
@@ -36,12 +37,14 @@ export function LogView(p: {
   const exists = signal(false)
   const query = signal("")
   const tools = signal(false)
-  const follow = signal(false)
+  const application = p.presentation === "application"
+  const follow = signal(application)
+  let contentHeight = -1
   const loaded = signal(false)
   const clearing = signal(false)
   const readError = signal("")
   const available = () => loaded() && exists() && !readError() && !clearing()
-  const display = () => exists() ? text() : t("missingLog")
+  const display = () => exists() || application ? text() : t("missingLog")
   const lines = computed(() => display().split("\n"))
   const visible = signal<EditorRange>({ start: { line: 0, column: 0 }, end: { line: 0, column: 0 } })
   const colors = computed(() => logDecorations(lines(), visible()))
@@ -90,7 +93,11 @@ export function LogView(p: {
         return
       }
       if (!full && !result.reset && !result.text) return
-      const next = (result.reset || full ? result.text : text() + result.text).slice(-192 * 1024)
+      const combined = result.reset || full ? result.text : text() + result.text
+      const next = application ? combined : combined.slice(-192 * 1024)
+      // Catch up paged journal history without waiting one polling interval per chunk.
+      if (application && result.text)
+        setTimeout(() => { if (alive) void refresh() }, 0)
       if (next !== text()) {
         text.set(next)
         setTimeout(() => { if (alive && exists()) void onScroll() }, 0)
@@ -115,10 +122,10 @@ export function LogView(p: {
     const target = path()
     clearing.set(true)
     try {
-      if (!(await confirm(t("clear"), t("clearLog", { path: target })))) return
+      if (!application && !(await confirm(t("clear"), t("clearLog", { path: target })))) return
       if (!alive || path() !== target) return
       generation++
-      await p.clear()
+      await p.clear(cursor)
       if (alive) {
         text.set("")
         notify("logCleared")
@@ -169,7 +176,14 @@ export function LogView(p: {
                   lineNumbers
                   softWrap
                   decorations={colors()}
-                  onScroll={() => void onScroll()}
+                  onScroll={({ offset, contentSize, size }) => {
+                    if (application) {
+                      const atEnd = offset.y + size.height >= contentSize.height - 1
+                      if (atEnd || contentHeight === contentSize.height) follow.set(atEnd)
+                      contentHeight = contentSize.height
+                    }
+                    void onScroll()
+                  }}
                   scrollBeyondLastLine={false}
                   search={{ query: tools() ? query() : "" }}
                   onFindWithSelection={({ query: selection }) => {
@@ -208,17 +222,19 @@ export function LogView(p: {
           />
           <Action label={t("next")} disabled={!query()} onPress={() => editor?.run("findNext")} />
           <Action label={t("copy")} disabled={!text()} onPress={() => void copy()} />
-          <Check
-            label={t("follow")}
-            checked={follow()}
-            onChange={(value) => {
-              follow.set(value)
-              if (value) end()
-            }}
-          />
+          <If when={!application}>
+            <Check
+              label={t("follow")}
+              checked={follow()}
+              onChange={(value) => {
+                follow.set(value)
+                if (value) end()
+              }}
+            />
+          </If>
         </View>
       </If>
-      <View class="flex-row items-center gap-3 border-t border-border px-5 py-5">
+      <View class={"flex-row items-center gap-3 border-t border-border px-5 py-5" + (application ? " bg-background" : "")}>
         <IconButton
           id="log-reveal"
           name="FolderOpened"
@@ -227,14 +243,16 @@ export function LogView(p: {
           disabled={!available()}
           onPress={() => void p.reveal().catch(p.fail)}
         />
-        <IconButton
-          id="log-refresh"
-          name="Refresh"
-          fileTool
-          label={t("refresh")}
-          disabled={!available()}
-          onPress={() => void refresh(true)}
-        />
+        <If when={!application}>
+          <IconButton
+            id="log-refresh"
+            name="Refresh"
+            fileTool
+            label={t("refresh")}
+            disabled={!available()}
+            onPress={() => void refresh(true)}
+          />
+        </If>
         <IconButton
           id="log-clear"
           name="Notebook"
@@ -244,13 +262,15 @@ export function LogView(p: {
           onPress={() => void clear()}
         />
         <View class="flex-1" />
-        <IconButton
-          id="log-tools"
-          name="more1"
-          label={t("logTools")}
-          disabled={!available()}
-          onPress={() => tools.set(!tools())}
-        />
+        <If when={!application}>
+          <IconButton
+            id="log-tools"
+            name="more1"
+            label={t("logTools")}
+            disabled={!available()}
+            onPress={() => tools.set(!tools())}
+          />
+        </If>
       </View>
     </View>
   )

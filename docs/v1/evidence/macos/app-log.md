@@ -1,0 +1,18 @@
+# 应用日志实机验收
+
+2026-12-11，macOS arm64，正常 App.tsx 后台窗口，独立数据根。最终同数据原版/原生对照使用真实 Redis PID 16979 和临时回环端口 58463。AppKit 在服务页启动 Redis 后，用 redis-cli INFO server 独立核对 PID，再在标题栏打开 App Log。宽图中的启动请求和运行回执写于抽屉关闭期间。停止后重开应用，窄图保留原来的启动与停止记录。[原生宽图](app-log-wide.png) · [原版宽图](original/original-app-log-wide.png) · [原生窄图](app-log-narrow.png) · [原版窄图](original/original-app-log-narrow.png)
+
+- 两端均为右侧 75% 抽屉。原版用 c39c72df 的 log.vue、真实 AppLogStore 与 Monaco，读取原生实机记录的原始字节。复现原版的文件定位调用指向该夹具的 app.log，追加在一秒延迟后落盘，点击清空取消待写并清为零字节。原版图的背景来自独立组件挂载，原生图的背景为完整侧栏及应用。原生编辑器沿用共享日志的原生控件，关闭图标和底部按钮的尺寸存在差异。[原版执行记录](original/app-log-renderer.log)
+- 新数据根没有 app.log，抽屉可打开，定位和清空禁用。服务动作写入后可用；编辑器显示真实成功 PID。退出再开后仍能读到它。测试在根内轮换日志文件，确认旧文本消失，清空后旧文件完整，当前文件零字节，下一条外部追加再次出现。正常流程退出 0。Finder 打开的实际选中窗口不在此次断言内；Rust 已复核其目标路径。
+- Rust 测试通过真实 Redis provider 拒绝未验证路径的错误消息，验证日志仅含固定错误码，不包含传入路径的标记。并发写入保留每行，私有文件 0600，符号链接和硬链接拒绝读取、定位和清空。文件被占用时，日志写入让出，服务操作仍返回自己的结果。有效文件身份变化时拒绝使用旧游标清空。超过 64KiB 的历史逐块读回，中文跨块完整，既有记录不自动删除或备份。
+- 保持原有服务日志的清空确认、刷新、搜索和工具栏；独立 AppKit LogReader 两项均通过。实现使用 Rust 立即追加，与原版延迟一秒重写整文件存在差异。用户清空 App Log 直接作用于当前已确认身份的文件，后台写入与清空在同一文件上串行。
+
+可复跑以下命令。原版复现依赖相邻的固定 FlyEnv 和已安装的 Electron/Vue 依赖，NSH 测试仅操作私有根。窗口截图与数据的存放位置由参数控制。
+
+```sh
+cargo test --locked -p flyenv-application --test app_log
+cargo test --locked -p flyenv-core files::tests
+nsh test tests/ui/LogReader.test.tsx --target macos
+python3 tests/ui/verify-app-log.py --redis /opt/homebrew/bin/redis-server --screenshots-dir /tmp/flyenv-applog-proof
+python3 tests/parity/verify-original-renderer.py --views app-log --original-checkout ../FlyEnv --app-log-fixtures /tmp/flyenv-applog-proof --screenshots-dir /tmp/flyenv-applog-proof/original
+```

@@ -10,6 +10,7 @@ import Aside from "./layout/Aside"
 import Main from "./layout/Main"
 import { Activity } from "./layout/Notifications"
 import TitleBar from "./layout/TitleBar"
+import { AppLogDrawer } from "./layout/AppLog"
 
 export default function AppShell(p: {
   modules: AppModules
@@ -28,6 +29,7 @@ export default function AppShell(p: {
   effect(() => {
     if (!canExpand()) setFolded(true)
   })
+  const appLog = signal(false)
   const activity = signal(false)
   const navigate = (id: string) => {
     if (p.modules.select(id)) p.sessions.hide()
@@ -44,11 +46,14 @@ export default function AppShell(p: {
       <If when={p.modules.visibility?.state() !== "onboarding"} else={<Onboarding modules={p.modules} />}>
         <View class="flex-1 min-w-0 flex-row bg-background">
           <Aside modules={p.modules} folded={folded()} navigate={navigate} activity={() => activity.set(true)}>
-            <TitleBar groupPower={p.groupPower} folded={folded()} canExpand={canExpand()} fold={() => setFolded(!folded())}
+            <TitleBar openAppLog={() => appLog.set(true)} groupPower={p.groupPower} folded={folded()} canExpand={canExpand()} fold={() => setFolded(!folded())}
               exit={() => void p.requestExit()} />
           </Aside>
           <Main modules={p.modules} sessions={p.sessions} folded={folded()} />
           <SessionChooser sessions={p.sessions} />
+          <If when={appLog()}>
+            <AppLogDrawer close={() => appLog.set(false)} />
+          </If>
           <Activity open={activity()} close={() => activity.set(false)} />
           <View testID="window-drag-region" desktop={{ windowDrag: true }}
             class="absolute top-0 left-0 right-0 h-6" />

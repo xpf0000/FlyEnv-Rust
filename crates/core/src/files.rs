@@ -280,12 +280,111 @@ pub fn file_id(meta: &std::fs::Metadata) -> Result<String> {
     }
 }
 
+fn open_private_log(path: &Path, root: &Path, options: &mut std::fs::OpenOptions) -> Result<File> {
+    let checked = checked_private_file(path, root)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .mode(0o600);
+    }
+    let file = options.open(&checked)?;
+    let meta = file.metadata()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if meta.nlink() != 1 {
+            return Err(Error::new("ownership", "Log file has multiple links"));
+        }
+    }
+    let checked = checked_private_file(path, root)?;
+    if !meta.is_file() || file_id(&meta)? != file_id(&checked.metadata()?)? {
+        return Err(Error::new("ownership", "Log file changed while opening"));
+    }
+    Ok(file)
+}
+
+fn lock_journal(file: &File) -> Result<()> {
+    use std::fs::TryLockError;
+    use std::time::{Duration, Instant};
+    let deadline = Instant::now() + Duration::from_millis(250);
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(()),
+            Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(TryLockError::WouldBlock) => {
+                return Err(Error::new("inUse", "Application log is busy"));
+            }
+            Err(TryLockError::Error(error)) => return Err(error.into()),
+        }
+    }
+}
+
+/// Keep historical text without a final newline and append one complete record under a file lock.
+pub fn append_log_line(path: &Path, root: &Path, line: &str) -> Result<()> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| Error::new("ownership", "Missing log directory"))?;
+    if !parent.starts_with(root) || parent.canonicalize()? != parent {
+        return Err(Error::new(
+            "ownership",
+            "Log is outside its assigned directory",
+        ));
+    }
+    if !path.try_exists()? {
+        let mut create = File::options();
+        create.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            create.mode(0o600);
+        }
+        if let Err(error) = create.open(path)
+            && error.kind() != std::io::ErrorKind::AlreadyExists
+        {
+            return Err(error.into());
+        }
+    }
+    let mut file = open_private_log(path, root, File::options().read(true).append(true))?;
+    lock_journal(&file)?;
+    let len = file.metadata()?.len();
+    let mut entry = String::with_capacity(line.len() + 2);
+    if len > 0 {
+        let mut last = [0u8; 1];
+        file.seek(SeekFrom::End(-1))?;
+        file.read_exact(&mut last)?;
+        if last[0] != b'\n' {
+            entry.push('\n');
+        }
+    }
+    entry.push_str(line);
+    entry.push('\n');
+    file.write_all(entry.as_bytes())?;
+    Ok(())
+}
+
 pub fn clear_log(path: &Path, root: &Path, kind: &str) -> Result<LogChunk> {
-    let file = File::options()
-        .write(true)
-        .open(checked_private_file(path, root)?)?;
+    clear_log_if_current(path, root, kind, None)
+}
+
+pub fn clear_log_if_current(
+    path: &Path,
+    root: &Path,
+    kind: &str,
+    expected_id: Option<&str>,
+) -> Result<LogChunk> {
+    let file = open_private_log(path, root, File::options().write(true))?;
+    if expected_id.is_some() {
+        lock_journal(&file)?;
+    }
     let meta = file.metadata()?;
     let id = file_id(&meta)?;
+    if expected_id.is_some_and(|expected| expected != id) {
+        return Err(Error::new("conflict", "Log file was replaced"));
+    }
     let current = path.symlink_metadata()?;
     if !current.is_file() || id != file_id(&current)? {
         return Err(Error::new("ownership", "Log file changed before clearing"));
@@ -319,7 +418,27 @@ pub fn read_log(
     kind: &str,
     cursor: Option<&LogCursor>,
 ) -> Result<LogChunk> {
-    if !path.try_exists()? {
+    read_log_chunk(path, root, kind, cursor, false)
+}
+
+/// Read the application journal from its first line on open or replacement.
+pub fn read_log_history(
+    path: &Path,
+    root: &Path,
+    kind: &str,
+    cursor: Option<&LogCursor>,
+) -> Result<LogChunk> {
+    read_log_chunk(path, root, kind, cursor, true)
+}
+
+fn read_log_chunk(
+    path: &Path,
+    root: &Path,
+    kind: &str,
+    cursor: Option<&LogCursor>,
+    from_start: bool,
+) -> Result<LogChunk> {
+    if !path.try_exists()? && !path.is_symlink() {
         return Ok(LogChunk {
             path: path.to_owned(),
             text: String::new(),
@@ -328,7 +447,7 @@ pub fn read_log(
             cursor: None,
         });
     }
-    let mut file = File::open(checked_private_file(path, root)?)?;
+    let mut file = open_private_log(path, root, File::options().read(true))?;
     let meta = file.metadata()?;
     let id = file_id(&meta)?;
     let len = meta.len();
@@ -341,6 +460,8 @@ pub fn read_log(
     };
     let start = if valid {
         offset
+    } else if from_start {
+        0
     } else {
         len.saturating_sub(LOG_CHUNK)
     };

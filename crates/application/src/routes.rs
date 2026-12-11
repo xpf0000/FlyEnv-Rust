@@ -65,6 +65,7 @@ pub(crate) fn scan_dirs(body: &str) -> Result<Vec<PathBuf>> {
 
 pub(crate) fn invoke(
     registry: &crate::registry::ModuleRegistry,
+    app_log: &crate::app_log::AppLog,
     name: &str,
     operation: &str,
     body: &str,
@@ -81,6 +82,12 @@ pub(crate) fn invoke(
     let args = parse::<Option<Args>>(body)?.unwrap_or_default();
     let unsupported = || Error::new("unsupported_capability", operation);
     let service = || module.service().ok_or_else(unsupported);
+    let control = |action, bin: Option<&Path>| {
+        let owner = service()?;
+        app_log.service(module.manifest().type_flag, action, || {
+            owner.control(action, bin)
+        })
+    };
     let versions = || module.versions().ok_or_else(unsupported);
     let config = || module.config().ok_or_else(unsupported);
     let logs = || module.logs().ok_or_else(unsupported);
@@ -92,7 +99,7 @@ pub(crate) fn invoke(
                 "startVersion" => ServiceAction::StartVersion,
                 _ => ServiceAction::Restart,
             };
-            encode(service()?.control(action, Some(args.executable()?))?)
+            encode(control(action, Some(args.executable()?))?)
         }
         "restartSaved" => {
             #[derive(Deserialize)]
@@ -100,7 +107,7 @@ pub(crate) fn invoke(
                 generation: u64,
             }
             let command: SavedRestart = parse(body)?;
-            let result = service()?.control(
+            let result = control(
                 ServiceAction::RestartSaved {
                     generation: command.generation,
                 },
@@ -110,8 +117,8 @@ pub(crate) fn invoke(
             flyenv_platform::command::check_active().map_err(|e| Error::new("closing", e))?;
             encode(result?)
         }
-        "stopVersion" => encode(service()?.control(ServiceAction::Stop, Some(args.executable()?))?),
-        "stop" => encode(service()?.control(ServiceAction::Stop, None)?),
+        "stopVersion" => encode(control(ServiceAction::Stop, Some(args.executable()?))?),
+        "stop" => encode(control(ServiceAction::Stop, None)?),
         "check" => encode(
             serde_json::json!({ "output": module.check_provider().ok_or_else(unsupported)?.check(args.executable()?)? }),
         ),

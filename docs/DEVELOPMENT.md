@@ -10,6 +10,7 @@
 | 服务列表、所选版本、侧栏开关 | [模块状态](../src/modules/Nginx/Store.ts)、[服务项](../src/core/Module/ModuleInstalledItem.ts) | [Nginx 扫描](../crates/modules/nginx/src/scan.rs)、[软件参数](../crates/modules/nginx/src/service.rs)、[公共进程状态](../crates/core/src/service.rs) |
 | 目录、下载、取消、卸载 | [版本 provider](../src/modules/Nginx/VersionProvider.ts)、[静态包任务](../src/core/Module/ModuleStaticItem.ts) | [Nginx 包策略](../crates/modules/nginx/src/download.rs)、[下载任务](../crates/core/src/download/task.rs)、[安全解包](../crates/shared/src/archive.rs) |
 | 配置与日志 | [模块文件入口](../src/modules/Nginx/Files.tsx)、[文档 controller](../src/core/Module/DocumentController.ts) | [模块路径](../crates/modules/nginx/src/files.rs)、[文件修订与游标](../crates/core/src/files.rs)、[初始配置](../crates/modules/nginx/src/nginx.conf) |
+| 侧栏应用日志 | [只读抽屉](../src/app/layout/AppLog.tsx)、[共享日志编辑器](../src/components/Log/index.tsx) | [应用日志 owner](../crates/application/src/app_log.rs)、[私有日志文件与读取游标](../crates/core/src/files.rs)、[原版及实机验收](v1/evidence/macos/app-log.md) |
 | 包管理与终端恢复 | [Homebrew controller](../src/components/VersionManager/brew/Controller.ts)、[终端会话](../src/components/Terminal/Sessions.ts) | [受控命令](../crates/core/src/package_manager/homebrew.rs)、[终端资源](../crates/application/src/terminal.rs)、[通用 PTY](../crates/terminal/src/session.rs) |
 | 偏好、通知、外观、语言 | [应用设置](../src/store/Preferences.ts)、[通知中心](../src/core/Notification.ts)、[主题](../src/theme/index.ts)、[词典注册](../src/lang/index.ts) | [应用偏好](../crates/application/src/settings.rs)、[模块偏好](../crates/modules/nginx/src/preferences.rs)、[持久化](../crates/shared/src/preferences.rs) |
 

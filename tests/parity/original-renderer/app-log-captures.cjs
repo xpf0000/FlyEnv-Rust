@@ -1,0 +1,28 @@
+const fs = require("node:fs")
+const path = require("node:path")
+module.exports = async ({ root, w, until, js, wait }) => {
+  const file = path.join(root, "app.log")
+  for (const [name, width, height, theme] of [["wide",1200,800,"light"], ["narrow",860,640,"dark"]]) {
+    const contents = fs.readFileSync(path.join(root, "app-log-" + name + ".log"), "utf8")
+    fs.writeFileSync(file, contents)
+    w.setContentSize(width, height)
+    await w.loadFile(path.join(root, "capture-build/index.html"), { query: { theme } })
+    await until("window.readJournal?.() === " + JSON.stringify(contents))
+    await until("document.querySelectorAll('.tool button:not(:disabled)').length === 2")
+    await wait(480)
+    const widthFraction = await js("document.querySelector('.el-drawer').getBoundingClientRect().width / innerWidth")
+    if (Math.abs(widthFraction - 0.75) > .01) throw Error("Unexpected drawer width: " + widthFraction)
+    fs.writeFileSync(path.join(root, "original-app-log-" + name + ".png"), (await w.webContents.capturePage()).toPNG())
+    await js("document.querySelectorAll('.tool button')[0].click()")
+    await until("window.revealed === '/journal-fixture/app.log'")
+    await js("window.deliver('capture received')")
+    await until("window.readJournal().endsWith('capture received')")
+    await wait(1200)
+    if (!fs.readFileSync(file, "utf8").endsWith("capture received")) throw Error("Journal did not persist")
+    await js("window.deliver('pending entry'); document.querySelectorAll('.tool button')[1].click()")
+    await until("window.readJournal() === ''")
+    await wait(1200)
+    if (fs.statSync(file).size !== 0) throw Error("Pending save restored a cleared journal")
+    console.log(name, "75% AppLog drawer; read matching native journal; correct reveal path, save and clear")
+  }
+}

@@ -7,6 +7,7 @@ import { Glyph } from "../../components/UI/index"
 export default function TitleBar(p: {
   groupPower?: GroupPower
   folded: boolean
+  openAppLog(): void
   canExpand: boolean
   fold(): void
   exit(): void
@@ -57,7 +58,7 @@ export default function TitleBar(p: {
       }}
     >
       <Tool id="exit" icon="exit" size={16} label={t("exit")} press={p.exit} />
-      <Tool id="app-log" icon="log" size={16} label={t("appLogUnavailable")} />
+      <Tool id="app-log" icon="log" size={16} label={t("appLog")} press={p.openAppLog} />
       <Tool id="group" icon="switch" size={24} label={p.groupPower?.label() ?? t("startupGroupUnavailable")}
         disabled={p.groupPower?.disabled()} active={p.groupPower?.running()}
         press={p.groupPower ? () => { void p.groupPower!.toggle() } : undefined} />

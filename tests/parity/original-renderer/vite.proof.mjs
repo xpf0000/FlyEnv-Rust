@@ -42,6 +42,10 @@ await build({
   }, projects && projectViews, settings && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
+      ...(process.env.FLYENV_CAPTURE_VIEWS === "app-log" ? [{
+        find: /^(?:@\/util\/(?:NodeFn|IPC)|@lang\/index|@\/core\/VueExtend)$/,
+        replacement: resolve("app-log-adapters.mjs"),
+      }] : []),
       ...(startup ? [{
         find: /^(?:@lang\/index|@\/util\/Element|@\/core\/type)$/,
         replacement: resolve("startup-adapters.mjs"),
