@@ -1081,3 +1081,121 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
         }
     }
 }
+
+#[test]
+#[ignore = "requires a real Nginx executable"]
+fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().canonicalize().unwrap();
+    let data = root.join("data");
+    let project = root.join("project");
+    fs::create_dir(&project).unwrap();
+    fs::write(project.join("index.html"), b"certificate fixture").unwrap();
+    let first_port = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let http = first_port.local_addr().unwrap().port();
+    let https = port();
+    drop(first_port);
+    let nginx = PathBuf::from(env::var_os("FLYENV_TEST_NGINX").unwrap())
+        .canonicalize()
+        .unwrap();
+    let app = AppContext::open(data.clone()).unwrap();
+    call(
+        &app,
+        "nginx.scan",
+        json!({"dirs":[nginx.parent().unwrap()]}),
+    );
+    assert!(call(&app, "hosts.ext.siteCertificateAuthority", json!({})).is_null());
+    let initial = call(&app, "hosts.ext.sites", json!({}));
+    let save = |rev: &Value, id: Option<&Value>, alias: &str| {
+        json!({
+            "revision":rev, "id":id, "site":{
+                "name":"private.test", "alias":alias, "root":project,
+                "httpPort":http, "httpsPort":https, "useSsl":true,
+                "autoSsl":true, "cert":"", "key":"", "phpBin":null
+            }
+        })
+    };
+    let first = call(
+        &app,
+        "hosts.ext.saveSite",
+        save(&initial["revision"], None, "one.private.test"),
+    );
+    assert!(first["applyError"].is_null(), "{first}");
+    let site = &first["items"][0];
+    let id = &site["id"];
+    assert_eq!(site["autoSsl"], true);
+    let leaf = PathBuf::from(site["cert"].as_str().unwrap());
+    assert!(leaf.starts_with(&data));
+    let first_bytes = fs::read(&leaf).unwrap();
+    let authority = call(&app, "hosts.ext.siteCertificateAuthority", json!({}));
+    let ca = PathBuf::from(authority["certificate"].as_str().unwrap());
+    let ca_key = ca.with_file_name("FlyEnv-Root-CA.key");
+    for path in [&ca_key, Path::new(site["key"].as_str().unwrap())] {
+        use std::os::unix::fs::PermissionsExt;
+        assert!(path.starts_with(&data));
+        assert_eq!(fs::metadata(path).unwrap().permissions().mode() & 0o077, 0);
+    }
+    let ca_bytes = fs::read(&ca).unwrap();
+    let stored = call(
+        &app,
+        "hosts.ext.saveSite",
+        save(&first["revision"], Some(id), "one.private.test"),
+    );
+    assert_eq!(stored["items"][0]["cert"], site["cert"]);
+    assert_eq!(fs::read(&leaf).unwrap(), first_bytes);
+    assert_eq!(
+        call(&app, "nginx.startVersion", json!({"bin":nginx}))["state"],
+        "running"
+    );
+    let fetch = |name| {
+        Origin {
+            name,
+            port: https,
+            cert: Some(&ca),
+        }
+        .request("/")
+    };
+    assert_eq!(fetch("one.private.test"), "certificate fixture");
+    let updated = call(
+        &app,
+        "hosts.ext.saveSite",
+        save(&stored["revision"], Some(id), "new.private.test"),
+    );
+    assert!(updated["applyError"].is_null(), "{updated}");
+    assert_eq!(updated["items"][0]["id"], *id);
+    let active_leaf = updated["items"][0]["cert"].as_str().unwrap();
+    assert_ne!(fs::read(active_leaf).unwrap(), first_bytes);
+    assert_eq!(fs::read(&ca).unwrap(), ca_bytes);
+    assert_eq!(fetch("new.private.test"), "certificate fixture");
+
+    let backup_key = ca_key.with_extension("reserved-key");
+    let foreign = root.join("unrelated-file");
+    fs::write(&foreign, b"unchanged").unwrap();
+    fs::rename(&ca_key, &backup_key).unwrap();
+    std::os::unix::fs::symlink(&foreign, &ca_key).unwrap();
+    let rejected = save(&updated["revision"], Some(id), "pending.private.test");
+    assert!(
+        app.request("hosts.ext.saveSite", &rejected.to_string())
+            .is_err()
+    );
+    assert_eq!(fs::read(&foreign).unwrap(), b"unchanged");
+    assert_eq!(
+        call(&app, "hosts.ext.sites", json!({}))["revision"],
+        updated["revision"]
+    );
+    assert_eq!(fetch("new.private.test"), "certificate fixture");
+    fs::remove_file(&ca_key).unwrap();
+    fs::rename(&backup_key, &ca_key).unwrap();
+
+    drop(app);
+    assert!(TcpListener::bind(("127.0.0.1", https)).is_ok());
+    let app = AppContext::open(data).unwrap();
+    assert_eq!(
+        call(&app, "hosts.ext.sites", json!({}))["items"][0]["cert"],
+        active_leaf
+    );
+    assert_eq!(
+        call(&app, "hosts.ext.siteCertificateAuthority", json!({})),
+        authority
+    );
+}
