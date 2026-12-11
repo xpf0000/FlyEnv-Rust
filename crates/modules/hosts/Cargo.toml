@@ -15,5 +15,6 @@ tempfile = "3"
 sha2 = "0.10"
 
 [target.'cfg(unix)'.dependencies]
+flyenv-platform = { path = "../../platform" }
 libc = "0.2"
 socket2 = "0.6"

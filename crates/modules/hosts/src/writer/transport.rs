@@ -65,18 +65,20 @@ impl Endpoint {
         }
         let socket = Socket::new(Domain::UNIX, Type::STREAM, None)?;
         socket.connect_timeout(&SockAddr::unix(&self.socket)?, TIMEOUT)?;
-        let stream = UnixStream::from(OwnedFd::from(socket));
+        let mut stream = UnixStream::from(OwnedFd::from(socket));
         if peer_uid(&stream)? != self.uid {
             return Err(unavailable());
         }
-        let mut session = Session(stream);
-        let hello: Hello = session.exchange(&HelloRequest {
-            operation: "enrollHosts",
-            protocol: 1,
-            helper_version: 50,
-            data_root: root,
-            target: &self.target,
-        })?;
+        let hello: Hello = Session::exchange(
+            &mut stream,
+            &HelloRequest {
+                operation: "enrollHosts",
+                protocol: 1,
+                helper_version: 50,
+                data_root: root,
+                target: &self.target,
+            },
+        )?;
         if hello.protocol != 1
             || hello.helper_version != 50
             || hello.data_root != root
@@ -85,7 +87,11 @@ impl Endpoint {
         {
             return Err(unavailable());
         }
-        Ok(session)
+        let pid = flyenv_platform::process::local_peer_pid(&stream)?;
+        Ok(Session {
+            stream,
+            peer: (pid, metadata.dev(), metadata.ino()),
+        })
     }
 }
 
@@ -123,8 +129,11 @@ fn peer_uid(stream: &UnixStream) -> Result<u32> {
     Ok(credentials.uid)
 }
 
-const TIMEOUT: Duration = Duration::from_secs(3);
-pub(super) struct Session(UnixStream);
+pub(super) const TIMEOUT: Duration = Duration::from_secs(3);
+pub(super) struct Session {
+    stream: UnixStream,
+    peer: (u32, u64, u64), // Kernel peer PID and the enrolled socket directory entry.
+}
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct HelloRequest<'a> {
@@ -173,7 +182,14 @@ enum Outcome {
 }
 
 impl Session {
-    fn exchange<T: serde::de::DeserializeOwned>(&mut self, request: &impl Serialize) -> Result<T> {
+    pub(super) fn same_peer(&self, other: &Self) -> bool {
+        self.peer == other.peer
+    }
+
+    fn exchange<T: serde::de::DeserializeOwned>(
+        stream: &mut UnixStream,
+        request: &impl Serialize,
+    ) -> Result<T> {
         // The caller supplies at most 1 MiB of UTF-8. All replies are small acknowledgments.
         let payload = serde_json::to_vec(request).map_err(|_| unavailable())?;
         let deadline = Instant::now() + TIMEOUT;
@@ -186,8 +202,8 @@ impl Session {
         let mut header = (payload.len() as u32).to_be_bytes();
         for mut bytes in [&header[..], payload.as_slice()] {
             while !bytes.is_empty() {
-                self.0.set_write_timeout(Some(remaining()?))?;
-                let n = self.0.write(bytes)?;
+                stream.set_write_timeout(Some(remaining()?))?;
+                let n = stream.write(bytes)?;
                 if n == 0 {
                     return Err(unavailable());
                 }
@@ -196,8 +212,8 @@ impl Session {
         }
         let mut read = |mut buffer: &mut [u8]| -> Result<()> {
             while !buffer.is_empty() {
-                self.0.set_read_timeout(Some(remaining()?))?;
-                let n = self.0.read(buffer)?;
+                stream.set_read_timeout(Some(remaining()?))?;
+                let n = stream.read(buffer)?;
                 if n == 0 {
                     return Err(unavailable());
                 }
@@ -222,7 +238,7 @@ impl Session {
                 "Helper did not confirm the write. Refresh the file before preparing another change.",
             )
         };
-        let reply: Reply = self.exchange(request).map_err(|_| unknown())?;
+        let reply: Reply = Self::exchange(&mut self.stream, request).map_err(|_| unknown())?;
         match reply.outcome {
             Outcome::Changed => Ok(true),
             Outcome::Unchanged => Ok(false),
@@ -235,7 +251,10 @@ impl Session {
 
     #[cfg(target_os = "macos")]
     pub(super) fn refresh_dns(&mut self) -> Result<()> {
-        let reply: Reply = self.exchange(&serde_json::json!({"operation":"dnsRefresh"}))?;
+        let reply: Reply = Self::exchange(
+            &mut self.stream,
+            &serde_json::json!({"operation":"dnsRefresh"}),
+        )?;
         if matches!(reply.outcome, Outcome::Refreshed) {
             Ok(())
         } else {

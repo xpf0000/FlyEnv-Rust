@@ -1,6 +1,6 @@
 use super::{
     Action, Applied, Confirmation, Prepare, Sites, Status, conflict,
-    transport::{Apply, Endpoint, Session},
+    transport::{Apply, Endpoint, Session, TIMEOUT},
     unavailable,
 };
 use crate::system_hosts::{LIMIT, reconcile, snapshot};
@@ -28,7 +28,18 @@ struct Plan {
     changed: bool,
     session: Session,
 }
+enum CleanupPhase {
+    Clear,
+    Unconfirmed {
+        retry_after: Instant,
+        device: u64,
+        inode: u64,
+        error: Error,
+    },
+    RefreshDns,
+}
 struct Cleanup {
+    phase: CleanupPhase,
     entries: String,
     root: std::path::PathBuf,
     session: Session,
@@ -56,7 +67,7 @@ fn deadline(expiry: Instant) -> Result<u64> {
     let left = expiry
         .checked_duration_since(Instant::now())
         .ok_or_else(expired)?
-        .min(Duration::from_secs(3));
+        .min(TIMEOUT);
     let time = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|_| expired())?;
@@ -207,6 +218,7 @@ impl Writer {
                     .entries
                     .filter(|e| !e.is_empty())
                     .map(|entries| Cleanup {
+                        phase: CleanupPhase::Clear,
                         entries,
                         session: plan.session,
                         root: sites.application_root().into(),
@@ -229,30 +241,90 @@ impl Writer {
         let mut state = lock(&self.state)?;
 
         state.pending = None;
-        let Some(mut cleanup) = state.cleanup.take() else {
-            return Ok(());
-        };
-        let source = snapshot(&self.endpoint.target)?;
+        if let Some(cleanup) = &mut state.cleanup {
+            cleanup.finish(&self.endpoint)?;
+            state.cleanup = None;
+        }
+        Ok(())
+    }
+}
+
+impl Cleanup {
+    fn finish(&mut self, endpoint: &Endpoint) -> Result<()> {
+        if matches!(self.phase, CleanupPhase::RefreshDns) {
+            return self.refresh_dns(endpoint);
+        }
+        let source = snapshot(&endpoint.target)?;
         let current = source.content;
         let cleared = reconcile(&current, "")?;
         if cleared == current {
+            if matches!(self.phase, CleanupPhase::Unconfirmed { .. }) {
+                // A lost reply can hide an already published clear.
+                self.phase = CleanupPhase::RefreshDns;
+                return self.refresh_dns(endpoint);
+            }
             return Ok(());
         }
-        if reconcile(&current, &cleanup.entries)? != current {
+        if reconcile(&current, &self.entries)? != current {
             return Err(conflict());
         }
-        let changed = cleanup.session.apply(&Apply {
+        if let CleanupPhase::Unconfirmed {
+            retry_after,
+            device,
+            inode,
+            error,
+        } = &self.phase
+        {
+            if (source.dev, source.ino) != (*device, *inode) {
+                return Err(conflict());
+            }
+            if Instant::now() < *retry_after {
+                return Err(error.clone());
+            }
+            // Never reuse a possibly misaligned stream or send the old ticket again.
+            let session = endpoint.open(&self.root).map_err(|_| error.clone())?;
+            if !session.same_peer(&self.session) {
+                return Err(error.clone());
+            }
+            self.session = session;
+        }
+        let limit = Instant::now() + TIMEOUT;
+        let outcome = self.session.apply(&Apply {
             operation: Action::Clear,
             request_id: &random_id()?,
-            expires_at: deadline(Instant::now() + VALIDITY)?,
+            expires_at: deadline(limit)?,
             device: source.dev,
             inode: source.ino,
             digest: &digest(&current),
             result_digest: &digest(&cleared),
             entries: None,
             content: None,
-        })?;
-        if let Some(warning) = receipt(changed, &self.endpoint, &cleanup.root).warning {
+        });
+        let (error, retry_after) = match outcome {
+            Ok(true) => {
+                self.phase = CleanupPhase::RefreshDns;
+                return self.refresh_dns(endpoint);
+            }
+            Ok(false) => (
+                Error::new(
+                    "hostsUnknown",
+                    "The helper reported an unexpected cleanup result. Check the hosts file.",
+                ),
+                Instant::now(),
+            ),
+            Err(error) if error.code == "hostsUnknown" => (error, limit),
+            Err(error) => return Err(error),
+        };
+        self.phase = CleanupPhase::Unconfirmed {
+            retry_after,
+            device: source.dev,
+            inode: source.ino,
+            error: error.clone(),
+        };
+        Err(error)
+    }
+    fn refresh_dns(&self, endpoint: &Endpoint) -> Result<()> {
+        if let Some(warning) = receipt(true, endpoint, &self.root).warning {
             return Err(Error::new("dnsRefresh", warning));
         }
         Ok(())

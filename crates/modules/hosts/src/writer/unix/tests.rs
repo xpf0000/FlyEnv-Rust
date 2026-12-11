@@ -55,12 +55,29 @@ impl Peer {
             _directory: directory,
         };
         let deadline = Instant::now() + Duration::from_secs(5);
-        while !peer.root.join("helper.sock").exists() {
+        while !peer.writer.status(&peer.sites).unwrap().available {
             assert!(Instant::now() < deadline);
             thread::sleep(Duration::from_millis(10));
         }
-        assert!(peer.writer.status(&peer.sites).unwrap().available);
         peer
+    }
+    fn restart(&mut self) {
+        self.child.kill().unwrap();
+        self.child.wait().unwrap();
+        fs::remove_file(self.root.join("helper.sock")).unwrap();
+        let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../tests/fixtures/hosts-helper/peer.py");
+        self.child = Command::new("python3")
+            .arg("-I")
+            .arg(script)
+            .arg(&self.root)
+            .spawn()
+            .unwrap();
+        let until = Instant::now() + Duration::from_secs(3);
+        while self.writer.endpoint.open(&self.root).is_err() {
+            assert!(Instant::now() < until);
+            thread::sleep(Duration::from_millis(10));
+        }
     }
     fn add(&self, name: &str, port: u16) {
         let draft = SiteDraft {
@@ -362,23 +379,7 @@ fn private_peer_cannot_commit_after_waiting_past_deadline_or_after_replacement()
     });
     assert_eq!(peer.content(), initial);
     let plan = peer.prepare(Action::Replace, Some("second"));
-    peer.child.kill().unwrap();
-    peer.child.wait().unwrap();
-    fs::remove_file(peer.root.join("helper.sock")).unwrap();
-    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../tests/fixtures/hosts-helper/peer.py");
-    peer.child = Command::new("python3")
-        .arg("-I")
-        .arg(script)
-        .arg(&peer.root)
-        .spawn()
-        .unwrap();
-    let until = Instant::now() + Duration::from_secs(3);
-    while !peer.root.join("helper.sock").exists() {
-        assert!(Instant::now() < until);
-        thread::sleep(Duration::from_millis(10));
-    }
-    assert!(peer.writer.status(&peer.sites).unwrap().available);
+    peer.restart();
     assert_eq!(
         peer.writer
             .commit(&peer.sites, &plan.id)
@@ -454,5 +455,66 @@ fn shutdown_recovers_a_lost_receipt_and_retries_only_dns() {
         fs::remove_file(unavailable).unwrap();
     }
     peer.writer.shutdown().unwrap();
+    assert_eq!(peer.events().iter().filter(|op| *op == "clear").count(), 1);
+}
+
+#[test]
+fn shutdown_waits_out_unconfirmed_dispatch_and_keeps_the_enrolled_peer_identity() {
+    for replace_peer in [false, true] {
+        let mut peer = Peer::new();
+        peer.add("scope.test", 18136);
+        let plan = peer.prepare(Action::Sync, None);
+        peer.writer.commit(&peer.sites, &plan.id).unwrap();
+        let lost = peer.root.join("drop-before-clear");
+        fs::write(&lost, "").unwrap();
+        let error = peer.writer.shutdown().unwrap_err();
+        assert_eq!(error.code, "hostsUnknown");
+        fs::remove_file(lost).unwrap();
+        assert_eq!(
+            peer.writer.shutdown().unwrap_err().to_string(),
+            error.to_string()
+        );
+        assert_eq!(peer.events().iter().filter(|op| *op == "clear").count(), 1);
+        if replace_peer {
+            peer.restart();
+        }
+        // The fixture closed without writing. Advance the local retry gate without sleeping.
+        let mut state = peer.writer.state.lock().unwrap();
+        let CleanupPhase::Unconfirmed { retry_after, .. } =
+            &mut state.cleanup.as_mut().unwrap().phase
+        else {
+            panic!("expected deadline after lost reply")
+        };
+        *retry_after = Instant::now();
+        drop(state);
+        if replace_peer {
+            assert_eq!(
+                peer.writer.shutdown().unwrap_err().to_string(),
+                error.to_string()
+            );
+            assert!(peer.content().contains("scope.test"));
+            assert_eq!(peer.events().iter().filter(|op| *op == "clear").count(), 1);
+        } else {
+            peer.writer.shutdown().unwrap();
+            assert_eq!(peer.content(), "127.0.0.1 localhost\n");
+            assert_eq!(peer.events().iter().filter(|op| *op == "clear").count(), 2);
+        }
+    }
+}
+
+#[test]
+fn shutdown_does_not_clear_a_replacement_inode_after_an_unknown_receipt() {
+    let peer = Peer::new();
+    peer.add("identity.test", 18137);
+    let plan = peer.prepare(Action::Sync, None);
+    peer.writer.commit(&peer.sites, &plan.id).unwrap();
+    fs::write(peer.root.join("drop-before-clear"), "").unwrap();
+    assert_eq!(peer.writer.shutdown().unwrap_err().code, "hostsUnknown");
+    let current = peer.content();
+    let replacement = peer.root.join("replacement");
+    fs::write(&replacement, &current).unwrap();
+    fs::rename(replacement, &peer.writer.endpoint.target).unwrap();
+    assert_eq!(peer.writer.shutdown().unwrap_err().code, "hostsChanged");
+    assert_eq!(peer.content(), current);
     assert_eq!(peer.events().iter().filter(|op| *op == "clear").count(), 1);
 }

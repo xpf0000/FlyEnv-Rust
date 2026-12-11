@@ -51,6 +51,8 @@ def handle(peer):
                 if op == "dnsRefresh":
                     frame(stream, dict(outcome="denied" if (root / "dns-fails").exists() else "refreshed"))
                     continue
+                if op == "clear" and (root / "drop-before-clear").exists():
+                    return
                 if op == "clear" and (root / "clear-unchanged").exists():
                     frame(stream, dict(outcome="unchanged"))
                     continue
