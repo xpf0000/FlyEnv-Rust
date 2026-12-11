@@ -14,6 +14,8 @@
 node tests/parity/verify-original-data-roots.cjs ../FlyEnv
 ```
 
+固定原版 Helper 源码另通过 3 项测试。macOS 用临时目录核对 0755、0775、0777 及附加 ACL 的目录可访问，普通文件和不存在的目录被拒绝。Go 的 Windows 夹具验证目录和 SID 以编码参数传入，恢复脚本置入可继承的权限。Linux 的原版 `scripts/linux-helper-directory-test.ts` 在 macOS 用模拟 Linux `stat` 跑过 10 个分支，保留已存在目录的模式和所有者，并验证新目录模式与链接拒绝。三组测试均在普通用户的临时目录执行，系统 Helper 的安装与真实授权继续验收。
+
 新版在 `crates/platform/src/paths.rs` 使用独立的 `FlyEnv-Native-PoC` 数据目录和绝对 `FLYENV_POC_HOME`。`crates/platform/src/discovery.rs` 将 `FLYENV_DATA_ROOT` 与各系统的旧位置用于发现已安装程序。普通 Site 页已复跑固定旧格式的 PHP 站点，解析真实 PHP-FPM 8.3.32，核对 FrankenPHP 对 Caddy 端口的继承、取消后的字节、单次保存及显式清除旧 PHP 字段。独立许可证入口只处理用户选定的旧配置文件。[站点兼容证据](caddy-franken-sites-post.md) · [许可证迁移证据](../evidence/macos/license-legacy-import.md)
 
 完整副本迁移继续验收设置与服务根分别选择、导入预览、字段合并、目录并存、重复执行、部分失败和显式回滚。数据库与站点的用户文件、证书私钥、运行锁、缓存和失效安装需要各自确认所有权及用途。迁移前置独立审查待进行。
