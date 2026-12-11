@@ -7,6 +7,8 @@ test("system scheduling is explicit, cancellation retains edits, and system list
   await app.waitFor("text:An active license is required to add another Cron task in this scope.")
   expect(app.shows("id:cron-command")).toBe(false)
   await app.press("id:cron-edit-fixture")
+  await app.waitFor("id:cron-enabled")
+  expect(app.texts().includes("An active license is required to add another Cron task in this scope.")).toBe(false)
   await app.press("id:cron-enabled")
   app.onDialog(()=>"Cancel")
   await app.press("id:cron-save")

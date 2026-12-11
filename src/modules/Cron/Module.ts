@@ -52,6 +52,7 @@ export function createCronModule(client: CronClient = new ModuleClient<Installat
         error.set(cronText("licenseRequired"))
         return
       }
+      error.set("")
       draft.set({ original: job, revision, dirty: false, value: job?.draft ?? {
         name: "", command: "", schedule: "*/15 * * * *", enabled: false,
       } })

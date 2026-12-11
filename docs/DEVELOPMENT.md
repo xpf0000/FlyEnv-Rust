@@ -59,6 +59,10 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 | 第三方插件 | [签名实验及宿主缺口](PLUGIN-FEASIBILITY.md) | 已有签名包正反验签；接续验证受限能力调用、装卸、撤销和后台任务回收。现有 flyenv-native 桥仅供受信任的内置页面调用。 |
 | 桌面交互和系统安装 | [终端实机范围](TERMINAL-FEASIBILITY.md)、[配置与日志](GATE-4.md) | 已有中文输入与拖选记录。系统剪贴板往返、候选窗位置、带密码交互各自需要独立证据。实际 Homebrew 安装与卸载应在允许变更的账户中验收。 |
 
+### 验证 Unix 定时任务
+
+Cron 的系统调度回归使用 `cargo test --locked -p flyenv-cron --lib`。它注入私有 crontab 命令并实际执行任务 wrapper；正式按钮和取消恢复使用 `nsh test tests/ui/CronSystem.test.tsx --target macos`。[系统任务边界与许可范围](v1/modules/cron-unix-scheduler.md)
+
 ### 验证系统 hosts 只读预览
 
 在 macOS 运行 `python3 tests/ui/verify-system-hosts.py`。流程使用新数据根登记测试域名、重新打开站点抽屉、恢复无效清单，并检查系统文件的 inode、修改时间和摘要。授权状态、确认写入及私有 Unix Helper 的覆盖见[系统 hosts 写入](v1/modules/unix-hosts-writer.md)。文件合并、临时发布和冲突运行 `cargo test -p flyenv-hosts`；读取失败和迟到结果运行 `nsh test tests/ui/SystemHosts.test.tsx --target macos`。

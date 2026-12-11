@@ -38,7 +38,7 @@ pub(super) fn stage(owner: &ManagedDirectory, job: &Job) -> Result<Wrapper> {
                 "/bin/bash"
             })
         });
-    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let home = std::env::home_dir().filter(|directory| directory.is_absolute());
     let work = job
         .draft
         .work_dir
