@@ -61,7 +61,7 @@ fn decode(text: &str, url_safe: bool) -> Result<String> {
     } else {
         let normalized: String = content
             .chars()
-            .filter(|ch| !ch.is_whitespace() && *ch != '\u{feff}')
+            .filter(|&ch| ch != '\u{feff}' && (!ch.is_whitespace() || ch == '\u{0085}'))
             .collect();
         STANDARD.decode(normalized)
     }
@@ -166,6 +166,14 @@ pub(crate) fn url(input: UrlInput) -> Result<UrlParts> {
             });
         }
     }
+    // Object.entries lists canonical array-index keys before other properties.
+    params.sort_by_cached_key(|row| {
+        row.name
+            .parse::<u32>()
+            .ok()
+            .filter(|number| *number != u32::MAX && row.name == number.to_string())
+            .map_or(u64::MAX, u64::from)
+    });
     Ok(UrlParts {
         protocol: format!("{}:", value.scheme()),
         username: value.username().into(),
@@ -218,6 +226,9 @@ mod tests {
         );
         assert_eq!(decode("8J-YgA=\n!", true).unwrap(), "😀");
         assert_eq!(decode("/w==", false).unwrap(), "�");
+        assert_eq!(decode("Z\u{00a0}g==", false).unwrap(), "f");
+        assert_eq!(decode("Z\u{feff}g==", false).unwrap(), "f");
+        assert!(decode("Z\u{0085}g==", false).is_err());
         for value in ["Zh==", "Zg", "Z#g=="] {
             assert!(decode(value, false).is_err());
         }
@@ -263,6 +274,18 @@ mod tests {
                 url: "relative/file".into()
             })
             .is_err()
+        );
+        let numeric = url(UrlInput {
+            url: "https://example.test/?z=x&10=a&2=b&z=y&02=leading".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            numeric
+                .params
+                .iter()
+                .map(|row| row.name.as_str())
+                .collect::<Vec<_>>(),
+            ["2", "10", "z", "02"]
         );
     }
 }

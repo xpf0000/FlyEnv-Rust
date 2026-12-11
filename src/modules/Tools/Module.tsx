@@ -49,7 +49,10 @@ export function createToolsModule(): ModuleDefinition {
   const selected = () => definitions.find(tool => tool.id === active())
   const filtered = () => {
     const key = search().trim().toLowerCase()
-    return definitions.filter(tool => !key || `${tool.label()} ${tool.id} ${tr(tool.category)}`.toLowerCase().includes(key))
+    return definitions.filter(tool => {
+      const label = tool.label().toLowerCase()
+      return !key || key.includes(label) || `${label} ${tool.id} ${tr(tool.category)}`.toLowerCase().includes(key)
+    })
   }
   const featured = () => (favorites()?.items ?? []).flatMap(id => filtered().filter(tool => tool.id === id))
   const open = (id: string) => { active.set(id); search.set("") }

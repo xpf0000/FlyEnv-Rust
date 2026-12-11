@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-tools-appkit-") as temporary:
              'await app.waitFor("id:tools-page")\n')
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(enter + 'await app.waitFor("id:tools-open-base64-string-converter")\n'
-              'await app.type("id:tools-search","Base64")\n'
+              'await app.type("id:tools-search","open Base64 String Converter please")\n'
               'await app.waitUntil(()=>!app.shows("id:tools-open-url-parse"))\n'
               'await app.press("id:tools-open-base64-string-converter")\n'
               'await app.waitFor("id:base64-encode-input")\n'
