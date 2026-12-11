@@ -16,6 +16,7 @@ parser.add_argument("--nginx", type=Path, required=True)
 parser.add_argument("--httpd", type=Path, help="Also serve and verify the same registrations with this Apache installation")
 parser.add_argument("--openssl", type=Path, required=True)
 parser.add_argument("--screenshots-dir", type=Path)
+parser.add_argument("--original-fixture", type=Path, help="Export the two test site rows for the pinned original renderer")
 args = parser.parse_args()
 binary = args.nginx.resolve(strict=True)
 target = quote(str(binary), safe="")
@@ -127,6 +128,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         new_site(steps, "second.test", second)
         second_id = next(row["id"] for row in records() if row["name"] == "second.test")
         assert request("second.test", second) == "proof from private site directory"
+        before_edit = records()
         steps(click("site-edit-" + first_id) + wait("site-name") + field("site-name", "renamed.test")
               + field("site-alias", "alias.test") + (f'expect(app.value("id:site-apache-http-port")).toBe("{apache_http}")\n'
                  + f'expect(app.value("id:site-apache-https-port")).toBe("{apache_tls}")\n' if httpd else "")
@@ -136,6 +138,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
             assert request("alias.test", apache_tls, crt) == "proof from private site directory"
             assert request("second.test", apache_http) == "proof from private site directory"
         assert next(row["id"] for row in records() if row["name"] == "renamed.test") == first_id
+        if args.original_fixture:
+            args.original_fixture.parent.mkdir(exist_ok=True, parents=True)
+            args.original_fixture.write_text(json.dumps({"before": before_edit, "saved": records()}, indent=2))
         steps(screenshot("apache-host-sites.png" if httpd else "host-sites.png") + 'app.onDialog(()=>"Cancel")\n' + click("site-remove-" + first_id))
         assert request("alias.test", secure, crt) == "proof from private site directory"
         steps('app.onDialog(()=>"Confirm")\n' + click("site-remove-" + first_id)

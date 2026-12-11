@@ -4,6 +4,7 @@ import jsx from "@vitejs/plugin-vue-jsx"
 import { resolve } from "node:path"
 const memcached = process.env.FLYENV_CAPTURE_VIEWS === "memcached"
 const mysqlFamily = process.env.FLYENV_CAPTURE_VIEWS === "mysql-family"
+const apacheHosts = process.env.FLYENV_CAPTURE_VIEWS === "apache-hosts"
 const apache = process.env.FLYENV_CAPTURE_VIEWS === "apache"
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
@@ -59,6 +60,17 @@ await build({
     },
     load(id) { if (id === "\0closed-sql-page") return "export default {}" },
   },
+  apacheHosts && {
+    name: "host-site-readonly-boundaries", enforce: "pre",
+    resolveId(id, importer = "") {
+      if (!importer.includes("/components/Host/")) return
+      if (["./store", "./HostsSettingsController"].includes(id)) return resolve("apache-hosts-adapters.mjs")
+      if (["./Logs.vue", "./Vhost.vue", "./Link.vue", "./Hosts.vue", "./Tomcat/Edit.vue", "./Tomcat/ListTable.vue", "./VhostTmpl/index.vue",
+           "./CreateProject/new.vue", "./Sort/index.vue", "./SSLTips/index.vue",
+           "./Edit/nginxRewrite.vue"].includes(id)) return "\0closed-host-site-component"
+    },
+    load(id) { if (id === "\0closed-host-site-component") return "export default {}" },
+  },
   apache && {
     name: "apache-installed-fixture", enforce: "pre",
     resolveId(id, from = "") {
@@ -105,6 +117,10 @@ await build({
       }, {
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/(?:ServiceManager\/EXT\/store|Mysql\/Manage\/manage)|util\/AsyncComponent))$/,
         replacement: resolve("mysql-family-adapters.mjs"),
+      }] : []),
+      ...(apacheHosts ? [{
+        find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Base|DataDirectoryStartup|VueExtend)|util\/(?:Host|Index|Element)|router(?:\/index)?|components\/(?:Setup|Host)\/store))$/,
+        replacement: resolve("apache-hosts-adapters.mjs"),
       }] : []),
       ...(apache ? [{
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/ServiceManager\/(?:EXT\/store|Pgsql\/extension.vue)))$/,

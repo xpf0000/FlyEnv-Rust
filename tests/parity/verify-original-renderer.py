@@ -11,13 +11,14 @@ ROOT = Path(__file__).resolve().parents[2]
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 RESOURCES = Path(__file__).with_name("original-renderer")
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "mysql-family", "apache"), default="nginx")
+parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "mysql-family", "apache", "apache-hosts"), default="nginx")
 parser.add_argument("--redis-fixtures", type=Path, help="Fixture output of verify-redis-major.py --original-fixtures")
 parser.add_argument("--startup-fixture", type=Path, help="Saved native group snapshot to open in the original editor")
 parser.add_argument("--node-fixtures", type=Path, help="Directory with wide.json and narrow.json project rows")
 parser.add_argument("--mysql-family-fixtures", type=Path, help="Actual MySQL/MariaDB selected rows and config/error/slow snapshots")
 parser.add_argument("--postgresql-fixtures", type=Path, help="profiles.json and private config/default/log files for 17 and 18")
 parser.add_argument("--memcached-fixture",type=Path,help="Actual selected/running Memcached installation row from its AppKit workflow")
+parser.add_argument("--apache-host-fixture", type=Path, help="Two site registrations exported by verify-host-sites.py")
 parser.add_argument("--apache-fixtures", type=Path, help="Private Apache window snapshot from verify-apache.py")
 parser.add_argument("--app-log-fixtures", type=Path, help="Actual wide and narrow journal snapshots from verify-app-log.py")
 parser.add_argument("--original-checkout", type=Path, default=ROOT.parent / "FlyEnv")
@@ -51,7 +52,7 @@ def install_rows(tmp):
 
 
 def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=None,
-        app_log_fixtures=None, postgresql_fixtures=None, memcached_fixture=None, mysql_family_fixtures=None, apache_fixtures=None):
+        app_log_fixtures=None, postgresql_fixtures=None, memcached_fixture=None, mysql_family_fixtures=None, apache_fixtures=None, apache_host_fixture=None):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-original-renderer-") as workspace:
         tmp = Path(workspace)
@@ -81,6 +82,13 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
                     name = f"redis-{major}{suffix}"
                     shutil.copyfile(redis_fixtures / name, tmp / name)
             (tmp / "static-rows.json").write_text("[]")
+        elif views == "apache-hosts":
+            if apache_host_fixture is None:
+                parser.error("--views apache-hosts requires --apache-host-fixture")
+            shutil.copyfile(apache_host_fixture, tmp / "host-rows.json")
+            (tmp / "static-rows.json").write_text("[]")
+            index = tmp / "index.html"
+            index.write_text(index.read_text().replace("/renderer.mjs", "/apache-hosts-renderer.mjs"))
         elif views == "memcached":
             if memcached_fixture is None:
                 parser.error("--views memcached requires --memcached-fixture")
@@ -167,4 +175,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     run(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.views,
         args.redis_fixtures, args.node_fixtures, args.startup_fixture, args.app_log_fixtures,
-        args.postgresql_fixtures, args.memcached_fixture, args.mysql_family_fixtures, args.apache_fixtures)
+        args.postgresql_fixtures, args.memcached_fixture, args.mysql_family_fixtures, args.apache_fixtures, args.apache_host_fixture)

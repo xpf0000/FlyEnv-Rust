@@ -103,6 +103,7 @@ try {
   }
   global.Server = { BaseDir: root, Static: dirname(tmpl) }
   const { makeNginxConf, updateNginxConf, delVhost } = await load('src/fork/module/Nginx/Host.ts')
+  const apache = await load('src/fork/module/Apache/Host.ts')
   const { saveHostList, fetchHostList } = await load('src/fork/module/Host/HostFile.ts')
   const [first, second, tls] = await portSet(3)
   const cert = join(root, 'cert.pem')
@@ -135,7 +136,7 @@ try {
     name: 'localhost',
     alias: '',
     root: join(root, value + ' project'),
-    port: { nginx: port, nginx_ssl: tls },
+    port: { nginx: port, nginx_ssl: tls, apache: port, apache_ssl: tls },
     useSSL,
     autoSSL: false,
     ssl: { cert, key },
@@ -151,6 +152,31 @@ try {
     await writeFile(join(site.root, 'index.html'), value)
     await makeNginxConf(site)
   }
+  const apacheFile = site => join(root, 'vhost/apache', site.id + '.conf')
+  const phpSite = { ...a, phpVersion: 84 }
+  await apache.makeApacheConf(phpSite)
+  await apache.makeApacheConf(b)
+  const apacheText = await readFile(apacheFile(phpSite), 'utf8')
+  for (const value of [a.id + '-error_log', 'VirtualHost *:' + first,
+    'VirtualHost *:' + tls, cert, key, 'phpwebstudy-php-cgi-84.sock']) assert.ok(apacheText.includes(value))
+  assert.ok((await readFile(apacheFile(b), 'utf8')).includes('##Static Site Apache##'))
+  await appendFile(apacheFile(a), '\n# private Apache custom marker\n')
+  const renamedApache = { ...phpSite, name: 'renamed.localhost', alias: 'alias.localhost', root: b.root }
+  await apache.updateApacheConf(renamedApache, phpSite)
+  const updatedApache = await readFile(apacheFile(renamedApache), 'utf8')
+  for (const value of ['private Apache custom marker', 'ServerName renamed.localhost', 'alias.localhost',
+    'DocumentRoot "' + b.root + '"', 'phpwebstudy-php-cgi-84.sock']) assert.ok(updatedApache.includes(value), value)
+  const apacheLog = (site, kind) => join(root, 'vhost/logs', site.id + '-' + kind + '_log')
+  for (const site of [a, b])
+    for (const kind of ['access', 'error']) await writeFile(apacheLog(site, kind), site.id)
+  await apache.delVhost(renamedApache)
+  for (const kind of ['access', 'error']) {
+    await assert.rejects(access(apacheLog(a, kind)), { code: 'ENOENT' })
+    assert.equal(await readFile(apacheLog(b, kind), 'utf8'), b.id)
+  }
+  await assert.rejects(access(apacheFile(a)), {code:'ENOENT'})
+  await access(apacheFile(b))
+  console.log('Original Apache generated both named ports, PHP socket and static site, preserved a custom directive, and removed only the renamed ID')
   const generated = (site) => join(root, 'vhost/nginx', site.id + '.conf')
   const rewrite = (site) => join(root, 'vhost/rewrite', site.id + '.conf')
   const config = join(root, 'nginx.conf')

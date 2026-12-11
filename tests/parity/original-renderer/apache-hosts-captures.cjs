@@ -1,0 +1,37 @@
+const assert = require("node:assert/strict")
+const fs = require("node:fs")
+const path = require("node:path")
+module.exports = async ({ root, w, js, until, wait }) => {
+  const {before, saved: rows} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  const edited = rows.find(row => row.name === "renamed.test")
+  assert.equal(before.find(row => row.name === "first.test").id, edited.id)
+  assert.equal(rows.length, 2)
+  assert.equal(rows[0].root, rows[1].root)
+  assert.ok(edited.useSSL && edited.port.apache && edited.port.apache_ssl)
+  w.setContentSize(1200, 800)
+  const capture = async name => {
+    await wait(350)
+    fs.writeFileSync(path.join(root, "original-apache-host-" + name + ".png"), (await w.webContents.capturePage()).toPNG())
+  }
+  await w.loadFile(path.join(root, "capture-build", "index.html"))
+  await until("document.querySelectorAll('.el-table__row').length === 2")
+  for (const row of rows) assert.ok((await js("document.body.innerText")).includes(row.name))
+  await capture("sites")
+  await w.loadFile(path.join(root, "capture-build", "index.html"), { query: { edit: "1" } })
+  await until("document.querySelector('.host-edit input')?.value === 'first.test'")
+  assert.ok((await js("document.querySelector('.el-table__body-wrapper').innerText")).includes("first.test"))
+  const fill = async (selector, value) => js(`(() => {
+    const input = document.querySelector(${JSON.stringify(selector)})
+    input.value = ${JSON.stringify(value)}
+    input.dispatchEvent(new Event("input", {bubbles:true}))
+    input.dispatchEvent(new Event("change", {bubbles:true}))
+  })()`)
+  await fill(".host-edit input", edited.name)
+  await fill(".host-edit textarea", edited.alias)
+  const values = await js("Array.from(document.querySelectorAll('.host-edit input,.host-edit textarea'), e=>e.value)")
+  for (const value of [edited.root, edited.alias, edited.port.apache, edited.port.apache_ssl]) assert.ok(values.includes(String(value)), String(value))
+  await capture("edit")
+  await js(`Array.from(document.querySelectorAll(".host-edit input")).find(e=>e.value===${JSON.stringify(String(edited.port.apache))}).scrollIntoView({block:"start"})`)
+  await capture("ports")
+  console.log("Two real registrations, common root, alias and distinct Apache HTTP/TLS values matched")
+}
