@@ -63,6 +63,10 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 
 在 macOS 运行 `python3 tests/ui/verify-system-hosts.py`。流程使用新数据根登记测试域名、重新打开站点抽屉、恢复无效清单，并检查系统文件的 inode、修改时间和摘要。文件合并、临时发布和冲突运行 `cargo test -p flyenv-hosts`；读取失败和迟到结果运行 `nsh test tests/ui/SystemHosts.test.tsx --target macos`。
 
+### 验证 Apache 普通用户服务
+
+macOS 有两套实际 httpd 时，可运行 `python3 tests/ui/verify-apache.py --httpd /opt/homebrew/bin/httpd --httpd /usr/sbin/httpd`。两套引擎的配置、运行回执、网站和日志都放在临时应用根。对实际二进制、端口冲突和退出来一次后端验证可运行 `FLYENV_TEST_APACHE_BINS=/opt/homebrew/bin/httpd:/usr/sbin/httpd cargo test -p flyenv-application --test apache_service -- --ignored --nocapture`。
+
 ### 重现 A6 的 macOS Release 对照
 
 从仓库根运行以下命令。比较脚本使用同一台 Mac、两个 Release bundle 及每次启动独立的数据根。测量首窗和页面切换需要当前会话具备 macOS 辅助功能权限。

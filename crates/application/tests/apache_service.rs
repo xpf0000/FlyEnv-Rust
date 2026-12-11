@@ -1,0 +1,247 @@
+//! Reader/operator proof for independently installed Apache engines. Every write uses the temporary app root.
+#![cfg(unix)]
+use flyenv_application::AppContext;
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    io::{Read, Write},
+    net::{TcpListener, TcpStream},
+    path::PathBuf,
+    time::Duration,
+};
+
+fn call(app: &AppContext, route: &str, args: Value) -> Value {
+    serde_json::from_str(
+        &app.request(route, &args.to_string())
+            .unwrap_or_else(|e| panic!("{route}: {e}")),
+    )
+    .unwrap()
+}
+fn get(port: u16, resource: &str) -> String {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    write!(
+        stream,
+        "GET /{resource} HTTP/1.0\r\nHost: localhost\r\n\r\n"
+    )
+    .unwrap();
+    let mut result = String::new();
+    stream.read_to_string(&mut result).unwrap();
+    result
+}
+#[test]
+#[ignore = "FLYENV_TEST_APACHE_BINS must list two already installed real Apache server executables"]
+fn two_servers_have_private_configs_real_http_logs_and_owned_shutdown() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().canonicalize().unwrap().join("app");
+    let bins: Vec<PathBuf> = env::split_paths(&env::var_os("FLYENV_TEST_APACHE_BINS").unwrap())
+        .map(|p| p.canonicalize().unwrap())
+        .collect();
+    assert_eq!(bins.len(), 2);
+    assert_ne!(bins[0], bins[1]);
+    let dirs: Vec<_> = bins
+        .iter()
+        .map(|p| p.parent().unwrap().to_owned())
+        .collect();
+    let app = AppContext::open(home.clone()).unwrap();
+    let scan = call(
+        &app,
+        "application.installed",
+        json!({"mode":"refresh","targets":[{"module":"apache","dirs":dirs}]}),
+    );
+    let rows = scan[0]["items"].as_array().unwrap();
+    let mut last = None;
+    let mut ports = vec![];
+    for (index, bin) in bins.iter().enumerate() {
+        let row = rows.iter().find(|r| r["bin"] == json!(bin)).unwrap();
+        call(
+            &app,
+            "apachePreferences.save",
+            json!({"selected":bin,"dirs":dirs,"notes":{}}),
+        );
+        let cfg = call(&app, "apache.configRead", json!({}));
+        assert!(cfg["text"].as_str().unwrap().contains("18089"));
+        if let Some((target, revision)) = last.take() {
+            assert!(
+                app.request("apache.configRead", &json!({"target":target}).to_string())
+                    .is_err()
+            );
+            assert!(
+                app.request(
+                    "apache.configSave",
+                    &json!({"revision":revision,"text":cfg["text"]}).to_string()
+                )
+                .is_err()
+            );
+        }
+        let reserved = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = reserved.local_addr().unwrap().port();
+        let updated = call(
+            &app,
+            "apache.configSave",
+            json!({"revision":cfg["revision"],"text":format!("Listen 127.0.0.1:{port}\nLogLevel info\n")}),
+        );
+        let bad = app
+            .request(
+                "apache.configSave",
+                &json!({"revision":updated["revision"],"text":"Listen 0.0.0.0:80"}).to_string(),
+            )
+            .unwrap_err();
+        assert_eq!(bad.code, "config");
+        assert!(
+            call(&app, "apache.check", json!({"bin":bin}))["output"]
+                .as_str()
+                .unwrap()
+                .contains("Syntax OK")
+        );
+        assert!(
+            app.request("apache.start", &json!({"bin":bin}).to_string())
+                .is_err()
+        );
+        assert!(call(&app, "apache.status", json!({}))["pid"].is_null());
+        drop(reserved);
+        let running = call(&app, "apache.start", json!({"bin":bin}));
+        assert_eq!(running["bin"], json!(bin));
+        assert_eq!(running["state"], "running");
+        assert!(get(port, "").contains("<h1>FlyEnv Apache</h1>"));
+        assert!(get(port, "missing-apache-proof").contains("404"));
+        assert!(
+            call(&app, "apache.logs", json!({"kind":"access"}))["text"]
+                .as_str()
+                .unwrap()
+                .contains("missing-apache-proof")
+        );
+        assert!(
+            call(&app, "apache.logs", json!({"kind":"error"}))["text"]
+                .as_str()
+                .unwrap()
+                .contains(row["version"].as_str().unwrap())
+        );
+        assert!(
+            app.request(
+                "apache.stopVersion",
+                &json!({"bin":bins[1-index]}).to_string()
+            )
+            .is_err()
+        );
+        assert_eq!(
+            call(&app, "apache.status", json!({}))["pid"],
+            running["pid"]
+        );
+        // Syntax succeeds on a busy candidate, while the saved-config restart must
+        // keep the prior listener, PID and generation usable.
+        let intruder = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let occupied = intruder.local_addr().unwrap().port();
+        let edited = call(
+            &app,
+            "apache.configSave",
+            json!({"text":format!("Listen 127.0.0.1:{occupied}\n"),"revision":updated["revision"]}),
+        );
+        let blocked = app
+            .request(
+                "apache.restartSaved",
+                &json!({"bin":bin,"generation":running["generation"]}).to_string(),
+            )
+            .unwrap_err();
+        assert_eq!(blocked.code, "listen");
+        let retained = call(&app, "apache.status", json!({}));
+        assert_eq!(retained["pid"], running["pid"]);
+        assert_eq!(retained["generation"], running["generation"]);
+        assert!(get(port, "").contains("FlyEnv Apache"));
+        call(
+            &app,
+            "apache.configSave",
+            json!({"text":updated["text"],"revision":edited["revision"]}),
+        );
+        drop(intruder);
+        let restarted = call(&app, "apache.restart", json!({"bin":bin}));
+        assert_ne!(restarted["pid"], running["pid"]);
+        assert!(get(port, "").contains("FlyEnv Apache"));
+        eprintln!(
+            "Apache {} HTTP {port}, parent {} restarted as {}",
+            row["version"], running["pid"], restarted["pid"]
+        );
+        if index == 0 {
+            call(&app, "apache.stop", json!({}));
+            assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+        }
+        assert!(PathBuf::from(updated["path"].as_str().unwrap()).starts_with(&home));
+        last = Some((
+            format!("apache:{}", bin.display()),
+            updated["revision"].clone(),
+        ));
+        ports.push(port);
+    }
+    app.shutdown().unwrap();
+    assert!(
+        ports
+            .iter()
+            .all(|p| TcpStream::connect(("127.0.0.1", *p)).is_err())
+    );
+    assert_eq!(
+        fs::read_dir(home.join("apache/runtime")).unwrap().count(),
+        0
+    );
+}
+
+#[test]
+fn unchanged_version_probe_is_cached_and_replaced_binary_needs_a_fresh_scan() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let dir = root.join("version-in-folder-is-99");
+    fs::create_dir(&dir).unwrap();
+    let bin = dir.join("httpd");
+    let counter = dir.join("count");
+    let write_probe = |version: &str| {
+        let fresh = dir.join("new");
+        let script = format!(
+            "#!/bin/sh\ntest \"$1\" = -v || exit 1\nprintf x >> \"${{0%/*}}/count\"\nprintf '%s\\n' 'Server version: Apache/{version} (Unix)'\n"
+        );
+        fs::write(&fresh, script).unwrap();
+        fs::set_permissions(&fresh, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::rename(&fresh, &bin).unwrap();
+    };
+    write_probe("2.4.55");
+    let state = root.join("state");
+    let scan = |app: &AppContext| {
+        call(
+            app,
+            "application.installed",
+            json!({"mode":"refresh","targets":[{"module":"apache","dirs":[dir]}]}),
+        )
+    };
+    let row = |result: Value| {
+        result[0]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["bin"] == json!(bin))
+            .unwrap()["version"]
+            .clone()
+    };
+    let app = AppContext::open(state.clone()).unwrap();
+    assert_eq!(row(scan(&app)), "2.4.55");
+    assert_eq!(row(scan(&app)), "2.4.55");
+    call(
+        &app,
+        "apachePreferences.save",
+        json!({"selected":bin,"dirs":[dir],"notes":{}}),
+    );
+    assert_eq!(fs::read(&counter).unwrap(), b"x");
+    app.shutdown().unwrap();
+    drop(app);
+    let reopened = AppContext::open(state).unwrap();
+    assert_eq!(row(scan(&reopened)), "2.4.55");
+    assert_eq!(fs::read(&counter).unwrap(), b"x");
+    write_probe("2.4.66");
+    let e = reopened
+        .request("apache.check", &json!({"bin":bin}).to_string())
+        .unwrap_err();
+    assert_eq!(e.code, "installation");
+    assert_eq!(row(scan(&reopened)), "2.4.66");
+    assert_eq!(fs::read(counter).unwrap(), b"xx");
+    reopened.shutdown().unwrap();
+}

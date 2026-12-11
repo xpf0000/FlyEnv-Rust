@@ -2,6 +2,7 @@ import { platform } from "nsh"
 import { Application } from "nsh/desktop"
 import { AppModules, buildNavigation } from "../core/AppModules"
 import { fail } from "../core/Notification"
+import { createApacheModule } from "../modules/Apache/Module"
 import { createNginxModule } from "../modules/Nginx/Module"
 import { createStartupGroups } from "../modules/StartupGroup/Module"
 import { createMongoModule } from "../modules/MongoDB/Module"
@@ -43,7 +44,7 @@ export const modules: AppModules = new AppModules(
   buildNavigation([startup.definition, createHostsModule(siteVersions, {
     running: () => !!modules.get("nginx")?.service?.running(),
     refresh: () => modules.get("nginx")?.tick?.(),
-  }), ...createPhpModules(), createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), ...createSqlModules(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), ...createSqlModules(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

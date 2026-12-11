@@ -102,6 +102,14 @@ pub(crate) fn register(
     )?;
     #[cfg(unix)]
     {
+        let apache_root = root.to_owned();
+        let apache_cache = Arc::clone(&cache);
+        let apache_env = Arc::clone(&environment);
+        registry.register(flyenv_apache::MANIFEST, move || {
+            Ok(Arc::new(flyenv_apache::ApacheModule::new(
+                &apache_root, Arc::clone(&apache_cache), Arc::clone(&apache_env),
+            )?))
+        })?;
         let pg_root = root.to_owned();
         let pg_cache = cache.clone();
         let pg_env = environment.clone();

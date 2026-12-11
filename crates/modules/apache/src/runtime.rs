@@ -1,0 +1,150 @@
+use super::{ApacheModule, document::Settings};
+use flyenv_platform::command::isolated_output;
+use flyenv_shared::{Error, Result};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::Command,
+    time::Duration,
+};
+use tempfile::TempDir;
+
+pub(super) struct Runtime {
+    pub directory: TempDir,
+    pub bin: PathBuf,
+    pub port: u16,
+}
+
+impl Runtime {
+    pub fn command(&self) -> Command {
+        let mut cmd = Command::new(&self.bin);
+        cmd.arg("-d")
+            .arg(self.directory.path())
+            .arg("-f")
+            .arg(self.directory.path().join("httpd.conf"))
+            .current_dir(self.directory.path())
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("LC_ALL", "C");
+        cmd
+    }
+    pub fn validate(&self) -> Result<String> {
+        let output = isolated_output(self.command().arg("-t"), Duration::from_secs(5), || Ok(()))?;
+        if !output.status.success() {
+            return Err(Error::new(
+                "config",
+                String::from_utf8_lossy(&output.stderr).trim(),
+            ));
+        }
+        Ok(String::from_utf8_lossy(&output.stderr).trim().to_string())
+    }
+}
+fn quoted(path: &Path) -> Result<String> {
+    let value = path
+        .to_str()
+        .filter(|s| {
+            !s.chars()
+                .any(|c| c.is_control() || matches!(c, '"' | '\\' | '$'))
+        })
+        .ok_or_else(|| {
+            Error::new(
+                "path",
+                "Apache needs a path representable in its configuration",
+            )
+        })?;
+    Ok(format!("\"{value}\""))
+}
+
+fn modules(bin: &Path) -> Result<String> {
+    let prefix = bin
+        .parent()
+        .and_then(Path::parent)
+        .ok_or_else(|| Error::new("installation", "Invalid Apache installation"))?;
+    let mut roots = vec![
+        prefix.join("lib/httpd/modules"),
+        prefix.join("modules"),
+        prefix.join("lib/apache2/modules"),
+        prefix.join("libexec/apache2"),
+    ];
+    if bin == Path::new("/usr/sbin/httpd") && cfg!(target_os = "macos") {
+        roots.insert(0, PathBuf::from("/usr/libexec/apache2"));
+    }
+    let built = isolated_output(
+        Command::new(bin)
+            .arg("-l")
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("LC_ALL", "C"),
+        Duration::from_secs(5),
+        || Ok(()),
+    )?;
+    if !built.status.success() {
+        return Err(Error::new(
+            "installation",
+            "Apache could not list its built-in modules",
+        ));
+    }
+    let text = String::from_utf8_lossy(&built.stdout);
+    let names: Vec<_> = text.lines().map(str::trim).collect();
+    let mut out = String::new();
+    for name in ["mpm_event", "authz_core", "unixd", "log_config", "dir"] {
+        if names.contains(&format!("mod_{name}.c").as_str())
+            || (name == "mpm_event"
+                && names.iter().any(|n| {
+                    matches!(
+                        *n,
+                        "event.c"
+                            | "prefork.c"
+                            | "worker.c"
+                            | "mod_mpm_prefork.c"
+                            | "mod_mpm_worker.c"
+                    )
+                }))
+        {
+            continue;
+        }
+        let filename = format!("mod_{name}.so");
+        let path = roots
+            .iter()
+            .find_map(|dir| {
+                let dir = dir.canonicalize().ok()?;
+                let file = dir.join(&filename);
+                (file.is_file() && file.canonicalize().ok().as_deref() == Some(file.as_path()))
+                    .then_some(file)
+            })
+            .ok_or_else(|| {
+                Error::new(
+                    "installation",
+                    format!("Missing {filename} for the selected Apache"),
+                )
+            })?;
+        out.push_str(&format!("LoadModule {name}_module {}\n", quoted(&path)?));
+    }
+    Ok(out)
+}
+
+impl ApacheModule {
+    pub(super) fn prepare(&self, bin: &Path, settings: &Settings<'_>) -> Result<Runtime> {
+        self.verified_bin(bin)?;
+        let base = self.owner.create_subdirectory(Path::new("runtime"))?;
+        let directory = tempfile::Builder::new().prefix("run-").tempdir_in(base)?;
+        let run = directory.path();
+        let web = self.owner.create_subdirectory(Path::new("www"))?;
+        flyenv_core::files::checked_private_file(&web.join("index.html"), &self.owner.path)?;
+        let mut text = modules(bin)?;
+        let run_path = quoted(run)?;
+        let document_root = quoted(&web)?;
+        let pid = quoted(&run.join("httpd.pid"))?;
+        let errors = quoted(&self.log_path("error")?)?;
+        let access = quoted(&self.log_path("access")?)?;
+        text.push_str(&format!("ServerRoot {run_path}\nDefaultRuntimeDir {run_path}\nServerName 127.0.0.1\nListen 127.0.0.1:{}\nPidFile {pid}\nLogLevel {}\nErrorLog {errors}\nCustomLog {access} \"%h %l %u %t \\\"%r\\\" %>s %b\"\nDocumentRoot {document_root}\nDirectoryIndex index.html\n<Directory />\n Require all denied\n</Directory>\n<Directory {document_root}>\n AllowOverride None\n Options None\n Require all granted\n</Directory>\n",settings.port,settings.level));
+        let mut file = fs::File::create_new(run.join("httpd.conf"))?;
+        file.write_all(text.as_bytes())?;
+        Ok(Runtime {
+            directory,
+            bin: bin.to_owned(),
+            port: settings.port,
+        })
+    }
+}

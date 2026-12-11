@@ -13,13 +13,13 @@ function verify() {
     icon: "module", asideIndex: index, isService: false, page: () => <Text>{id}</Text>,
   })
   const nginx: ModuleDefinition = { ...item("nginx", 4), page: undefined, moduleType: "webServer", icon: "declared-icon" }
-  const registry = new AppModules("macOS", buildNavigation([nginx]))
+  const registry = new AppModules("macOS", buildNavigation([{ ...item("apache", 0), moduleType: "webServer" }, nginx]))
   require(registry.get("nginx")?.icon === "declared-icon", "feature owns metadata")
   require(registry.all().filter(e => e.moduleType === "webServer").map(e => e.typeFlag).join() ===
     "apache,caddy,frankenphp,httpserver,nginx,tomcat", "web group order")
   const ordered = groups.flatMap((group) => modules.filter((entry) =>
     entry.group === group.id && (!entry.platforms || entry.platforms.includes("macOS"))))
-  require(registry.all().filter(e => e.typeFlag !== "nginx").map((e) => e.typeFlag).join() === ordered.map((e) => e.id).join(), "catalog order and platform")
+  require(registry.all().filter(e => e.typeFlag !== "nginx" && e.typeFlag !== "apache").map((e) => e.typeFlag).join() === ordered.map((e) => e.id).join(), "catalog order and platform")
   require(registry.select("nginx") && !registry.selected()?.page, "unmigrated placeholder")
   require(!registry.select("missing") && registry.activeId() === "nginx", "unknown selection")
   registry.register({ ...item("windows-tool"), platforms: ["Windows"] })
