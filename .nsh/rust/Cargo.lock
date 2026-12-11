@@ -1227,7 +1227,7 @@ dependencies = [
 name = "flyenv-application"
 version = "0.1.0"
 dependencies = [
- "base64",
+ "base64 0.22.1",
  "chrono",
  "flyenv-apache",
  "flyenv-caddy",
