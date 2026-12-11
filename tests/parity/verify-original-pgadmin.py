@@ -19,6 +19,8 @@ parser.add_argument("--original", type=Path, required=True)
 parser.add_argument("--python", type=Path, required=True)
 parser.add_argument("--site-packages", type=Path, required=True)
 parser.add_argument("--postgres-bin", type=Path, required=True)
+parser.add_argument("--replay-incomplete", action="store_true",
+                    help="Replay initial setup after losing only the FlyEnv completion marker")
 args = parser.parse_args()
 original = args.original.resolve(strict=True)
 packages = args.site_packages.resolve(strict=True)
@@ -172,3 +174,19 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-evidence-", dir="/tmp") 
         finally:
             postgres.terminate()
             postgres.wait(timeout=15)
+
+    if args.replay_incomplete:
+        # Keep the private SQLite, but repeat the original firstStart branch after losing its completion files.
+        registration = json.loads((root / "servers").read_text())
+        registration["Servers"]["1"]["Port"] = second
+        (root / "servers").write_text(json.dumps(registration))
+        py(package / "setup.py", "setup-db")
+        py(root / "bootstrap", package)
+        py(package / "setup.py", "load-servers", root / "servers")
+        py(root / "bootstrap", package, str(second))
+        with sqlite3.connect(db) as sql:
+            rows = sql.execute("SELECT id, password, save_password FROM server WHERE user_id=?", (uid,)).fetchall()
+            original = next((row for row in rows if str(row[0]) == sid), None)
+            assert len(rows) == 2 and original == (int(sid), None, 0)
+            print("Incomplete-marker replay. Matching account registrations:", len(rows),
+                  "original registration retained its synthetic credentials:", original == (int(sid), marker, 1))

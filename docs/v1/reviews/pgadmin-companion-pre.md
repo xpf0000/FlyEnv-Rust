@@ -35,3 +35,7 @@ python3 tests/parity/verify-original-pgadmin.py --original "$ORIGINAL_FLYENV" \
 ```
 
 后端首段可准入条件为真实已运行的 PostgreSQL、可信解释器与私有 pgAdmin 准备完成后，产生由本次监听和运行所有者共同证明的桌面 URL；新进程／已有进程／外部监听、单停／级联、安装失败与并发重试分别验收。真实下载和可用发行包版本、Windows/Linux 窗口及产品首次获取依赖的完整反馈单列记录。
+
+## 与主清单对照及中断恢复
+
+对照产品清单 `3a7507f`。第一段固定 9.17、以运行代次而非磁盘配置登记端口、要求真正访问本进程 /browser/、保留已可用安装和数据库。原版 3.9 专属 get-pip、无 ensurepip 的发行版及其他操作系统留给后续独立实测。增加一次原版 --replay-incomplete 复验：私有 PostgreSQL 17.10、pgAdmin 9.17 桌面已运行后保留 SQLite，再执行原版缺失初始化标记时的 firstStart 分支。从单条登记变成两条，原 ID 合成凭据变为 NULL，保存位归零。正常完整标记的 reconcile 仍保留凭据。首段应让半完成状态可继续或给出明确修复诊断；只要已有 SQLite，就不能单凭标记缺失重播 load-servers。
