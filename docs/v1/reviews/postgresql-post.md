@@ -32,6 +32,14 @@
 
 原版还有 Version 与 pgAdmin 入口，本轮产品和截图的覆盖范围为服务及文档。[原版停止状态的可编辑目录](../evidence/macos/postgresql-parity/original-postgresql-service.png)另有截图。Windows、Linux、外部已有数据库导入、操作系统文件管理器与 pgAdmin 均未实测。
 
+## 重开后从运行行直接切换
+
+在 `8b6a98c` 的独立正常窗口，两份私有数据目录各自保存了本 major 的 SQL 标记。重开后逐个启动读取。随后用配置页给目标 17.10 保存一个由夹具持续占用的随机回环端口，启动 18.4，直接点 17.10 的 Start。端口错误可见，18.4 的既有 PID 83350 继续执行 SQL，17.10 未产生 postmaster.pid。18.4 行保持选中，盘上 `preferences.json` 指向 18.4 的 pg_ctl。
+
+释放该端口后，再次点 17.10。旧 PID 和 PID 文件退出，目标 PID 83418 实际读到 17 的 SQL 标记。17.10 行、盘上 bin 与运行实例一致。截图显示 17 的数据与 socket 目录、活动服务开关、底部 PID，18.4 行的 Start 仍可用。随后通过该行的 Stop 停止 17，确认 PID 退出。[直切后的正常窗口](../evidence/macos/postgresql-parity/postgresql-direct-switch.png)。
+
+第一次运行发现 NSH 查询尚未出现的 Stop 会立即报错。用例现等待目标按钮存在且已启用，再检查进程和数据。这里检验的失败发生在停止旧实例前，尚未覆盖偏好写入失败或切换中断电。
+
 ## 复验
 
 在仓库根运行，两个 `pg_ctl` 及旁边的 `postgres`、`initdb`、`psql` 需要存在。每次流程新建自己的临时数据根。原版读取从该次窗口导出的文件快照。

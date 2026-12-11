@@ -58,8 +58,9 @@ def select(index):
 def control(index, start):
     action, next_action = ("start", "stop") if start else ("stop", "start")
     key = quote(str(bins[index]), safe="")
-    return (f'await app.press("id:service-{action}-{key}")\n'
-            f'await app.waitUntil(()=>app.enabled("id:service-{next_action}-{key}"),{{timeout:25000}})\n')
+    return (f'await app.waitUntil(()=>app.count("id:service-{action}-{key}") > 0 && app.enabled("id:service-{action}-{key}"),{{timeout:25000}})\n'
+            f'await app.press("id:service-{action}-{key}")\n'
+            f'await app.waitUntil(()=>app.count("id:service-{next_action}-{key}") > 0 && app.enabled("id:service-{next_action}-{key}"),{{timeout:25000}})\n')
 
 
 def save(contents):
@@ -191,22 +192,41 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
             steps(control(i, True))
             assert sql(i, "SELECT series FROM proof") == major
             steps(control(i, False))
-        steps(control(1, True))
-        previous = int(pidfile(1)[0])
+        preferences = home / "postgresql" / "preferences.json"
         first_key = quote(str(bins[0]), safe="")
         with socket.socket() as blocked_port:
-            blocked_port.bind(("127.0.0.1", ports[0]))
+            blocked_port.bind(("127.0.0.1", 0))
             blocked_port.listen()
+            target_port = blocked_port.getsockname()[1]
+            cfg = profiles[0] / "postgresql.conf"
+            text = cfg.read_text()
+            active_port = f"\nport = {ports[0]}\n"
+            assert text.count(active_port) == 1
+            changed = text.replace(active_port, f"\nport = {target_port}\n")
+            steps(select(0) + 'await app.press("id:tab-config")\n'
+                  'await app.waitFor("id:postgresql-config-editor")\n' + save(changed)
+                  + 'await app.press("id:tab-service")\n' + control(1, True))
+            assert cfg.read_text() == changed
+            ports[0] = target_port
+            previous = int(pidfile(1)[0])
+            steps(f'await app.waitUntil(()=>app.accessibility("id:select-{last_key}")?.selected===true)')
             steps(f'await app.waitUntil(()=>app.enabled("id:service-start-{first_key}"))\n'
                   f'await app.press("id:service-start-{first_key}")\n'
                   'await app.waitUntil(()=>app.texts().some(line=>line.includes("Cannot bind")))\n'
                   'await app.press("id:notice-close")\n'
                   f'expect(app.accessibility("id:select-{last_key}")?.selected).toBe(true)')
+            assert json.loads(preferences.read_text())["selected"] == str(bins[1])
             assert int(pidfile(1)[0]) == previous and sql(1, "SELECT series FROM proof") == majors[1]
             assert not (profiles[0] / "postmaster.pid").exists()
         steps(control(0, True))
         steps(f'await app.waitUntil(()=>app.accessibility("id:select-{first_key}")?.selected===true)')
+        steps('await app.waitFor("id:postgresql-data-directory")' + screenshot("postgresql-direct-switch"))
+        assert json.loads(preferences.read_text())["selected"] == str(bins[0])
+        acquired = int(pidfile(0)[0])
+        assert previous != acquired
         assert process_gone(previous) and not (profiles[1] / "postmaster.pid").exists()
         assert sql(0, "SELECT series FROM proof") == majors[0]
         steps(control(0, False))
+        assert process_gone(acquired)
+        print(f"PostgreSQL occupied port preserved {previous}, direct switch acquired {acquired}", flush=True)
     print(f"Both versions {versions} retained separate SQL data after reopening the application", flush=True)
