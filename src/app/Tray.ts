@@ -2,10 +2,9 @@ import { cleanup, computed, effect, platform } from "nsh"
 import { Application, Menu, Tray, Window, type MenuItem } from "nsh/desktop"
 import stoppedIcon from "../../assets/tray.png"
 import runningIcon from "../../assets/tray-active.png"
-import type { AppModules, ModuleDefinition } from "../core/AppModules"
+import type { AppModules, ModuleDefinition, StartupGroupMenu } from "../core/AppModules"
 import { fail } from "../core/Notification"
 import { locale, registerMessages, t } from "../lang"
-import type { StartupGroupMenu } from "../modules/StartupGroup/Power"
 import { trayStyle } from "../store/Preferences"
 import { openTrayPanel, type TrayEntry } from "./TrayPanel"
 
@@ -81,13 +80,19 @@ export function installTray(modules: AppModules, power: StartupGroupMenu, reques
     const separator: MenuItem = { type: "separator" }
     const power = defaultControl()
     if (power) entries.push(power)
-    const controls = [...groups(), ...services()]
-    const visible = controls.slice(0, 14)
-    if (visible.length) entries.push(separator, ...visible)
-    if (groups().length && groups().length < visible.length)
-      entries.splice(2 + groups().length, 0, separator)
-    if (controls.length > visible.length)
-      entries.push({ label: t("tray.more"), submenu: controls.slice(visible.length) })
+    const named = groups()
+    const serviceEntries = services()
+    if (entries.length && (named.length || serviceEntries.length)) entries.push(separator)
+    entries.push(...named)
+    if (named.length && serviceEntries.length) entries.push(separator)
+    entries.push(...serviceEntries)
+    let count = 0
+    const overflow = entries.findIndex((entry) => entry !== separator && ++count > 15)
+    if (overflow >= 0) {
+      const submenu = entries.splice(overflow)
+      if (entries.at(-1) === separator) entries.pop()
+      entries.push({ label: t("tray.more"), submenu })
+    }
     if (entries.length) entries.push(separator)
     return [...entries, ...commands()]
   })

@@ -14,6 +14,11 @@ export interface GroupPower {
   toggle(interactive?:boolean):Promise<boolean>
 }
 
+export interface StartupGroupMenu extends GroupPower {
+  groups(): { id: string; name: string; color?: string; running: boolean; disabled: boolean }[]
+  toggleNamed(id: string): Promise<boolean>
+}
+
 export interface ModuleDefinition {
   typeFlag: string
   moduleType: string

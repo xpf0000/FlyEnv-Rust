@@ -1,13 +1,8 @@
 import { signal } from "nsh"
-import type { AppModules, GroupPower } from "../../core/AppModules"
+import type { AppModules, StartupGroupMenu } from "../../core/AppModules"
 import { t } from "../../lang/index"
 import type { GroupModel } from "./Model"
 import type { Group } from "./Wire"
-
-export interface StartupGroupMenu extends GroupPower {
-  groups(): { id: string; name: string; color?: string; running: boolean; disabled: boolean }[]
-  toggleNamed(id: string): Promise<boolean>
-}
 
 export function createGroupPower(
   model: GroupModel,
