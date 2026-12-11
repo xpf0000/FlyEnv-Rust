@@ -7,10 +7,10 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs::File,
+    fs::{self, File},
     io::Write,
     net::{Ipv4Addr, SocketAddr},
-    os::unix::fs::OpenOptionsExt,
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
     process::Command,
     time::Duration,
@@ -66,6 +66,94 @@ fn write_pem(path: &Path, body: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// The engine uses its own storage by pathname after the preflight process exits.
+pub(super) fn check_storage(root: &Path) -> Result<()> {
+    let invalid = || {
+        Error::new(
+            "ownership",
+            "Caddy TLS storage contains a linked or special entry",
+        )
+    };
+    if root.canonicalize()? != root || !fs::symlink_metadata(root)?.is_dir() {
+        return Err(invalid());
+    }
+    let mut directories = vec![root.to_owned()];
+    while let Some(directory) = directories.pop() {
+        for entry in fs::read_dir(directory)? {
+            let entry = entry?;
+            let metadata = fs::symlink_metadata(entry.path())?;
+            if metadata.is_dir() {
+                directories.push(entry.path());
+            } else if !metadata.is_file() || metadata.nlink() != 1 {
+                return Err(invalid());
+            }
+        }
+    }
+    for name in [
+        "root.crt",
+        "root.key",
+        "intermediate.crt",
+        "intermediate.key",
+    ] {
+        let path = root.join("pki/authorities/local").join(name);
+        if path.try_exists()? && !fs::symlink_metadata(path)?.is_file() {
+            return Err(invalid());
+        }
+    }
+    Ok(())
+}
+
+fn certificate_names(cert: &Path, names: &[String]) -> Result<()> {
+    // The macOS system LibreSSL tool lacks x509 -checkhost. Extract the DNS
+    // Subject Alternative Names from the decoded leaf in the private snapshot.
+    let reply = command_output(
+        Command::new("/usr/bin/openssl")
+            .env_clear()
+            .env("LC_ALL", "C")
+            .args(["x509", "-text", "-noout", "-in"])
+            .arg(cert),
+        Duration::from_secs(4),
+    )?;
+    if !reply.status.success() {
+        return Err(Error::new(
+            "certificate",
+            "Cannot read the site's certificate names",
+        ));
+    }
+    let output = String::from_utf8_lossy(&reply.stdout);
+    let mut lines = output.lines();
+    let candidates = if let Some(header) = lines.find(|line| {
+        line.trim_start()
+            .starts_with("X509v3 Subject Alternative Name:")
+    }) {
+        let indent = header.len() - header.trim_start().len();
+        lines
+            .take_while(|line| line.len() - line.trim_start().len() > indent)
+            .flat_map(|line| line.split(','))
+            .filter_map(|name| name.trim().strip_prefix("DNS:"))
+            .map(str::to_ascii_lowercase)
+            .collect::<BTreeSet<_>>()
+    } else {
+        BTreeSet::new()
+    };
+    for name in names {
+        let name = name.trim_end_matches('.');
+        let wildcard = name
+            .split_once('.')
+            .filter(|(label, _)| *label != "*")
+            .map(|(_, suffix)| format!("*.{suffix}"));
+        if !candidates.contains(name)
+            && !wildcard.is_some_and(|wildcard| candidates.contains(&wildcard))
+        {
+            return Err(Error::new(
+                "certificate",
+                format!("The site certificate does not cover {name}"),
+            ));
+        }
+    }
+    Ok(())
+}
+
 impl Tls {
     pub fn prepare(
         storage: &Path,
@@ -91,6 +179,7 @@ impl Tls {
                 let cert = directory.join(format!("site-{}.crt", site.id));
                 let key = directory.join(format!("site-{}.key", site.id));
                 write_pem(&cert, &pair.chain)?;
+                certificate_names(&cert, &site.names)?;
                 write_pem(&key, &pair.key)?;
                 content = content
                     .replace(&format!(r#""__flyenv_cert_{}__""#, site.id), &quote(&cert)?)
@@ -102,11 +191,14 @@ impl Tls {
                 out.internal.extend(site.names.iter().cloned());
                 storage.join("pki/authorities/local/root.crt")
             };
-            out.probes.push(Probe {
+            out.probes.extend(site.names.iter().map(|name| Probe {
                 address,
-                host: site.name.clone(),
-                certificate,
-            });
+                host: name.strip_prefix("*.").map_or_else(
+                    || name.to_owned(),
+                    |suffix| format!("flyenv-tls-probe.{suffix}"),
+                ),
+                certificate: certificate.clone(),
+            }));
         }
         if !out.internal.is_disjoint(&out.supplied) {
             return Err(Error::new(
@@ -261,7 +353,9 @@ impl Tls {
 
 impl Probe {
     pub fn ready(&self, marker: &str) -> bool {
-        if self.certificate.is_symlink() || !self.certificate.is_file() {
+        if self.certificate.canonicalize().ok().as_ref() != Some(&self.certificate)
+            || !self.certificate.is_file()
+        {
             return false;
         }
         let mut curl = Command::new("/usr/bin/curl");

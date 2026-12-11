@@ -38,7 +38,7 @@ registerMessages("sites", {
   ambiguousPhp: ["Multiple matching installations. Choose a PHP-FPM executable.", "有多个匹配的安装，请选择 PHP-FPM 可执行文件。"],
   missingPhp: ["No matching installation. Choose a PHP-FPM executable.", "没有匹配的安装，请选择 PHP-FPM 可执行文件。"],
   staleBinding: ["This site address is no longer served by the running web server.", "运行中的 Web 服务器已不再提供此站点地址。"],
-  extraWeb: ["Caddy and FrankenPHP", "Caddy 与 FrankenPHP"],
+  extraWeb: ["HTTP ports and reverse proxies", "HTTP 端口与反向代理"],
   caddyHttp: ["Caddy HTTP port (optional)", "Caddy HTTP 端口（选填）"],
   frankenphpHttp: ["FrankenPHP HTTP port (optional)", "FrankenPHP HTTP 端口（选填）"],
   caddyHttps: ["Caddy HTTPS port (optional)", "Caddy HTTPS 端口（选填）"],

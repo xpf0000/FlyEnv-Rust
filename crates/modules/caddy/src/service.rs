@@ -46,6 +46,9 @@ impl CaddyModule {
         let bin = state
             .bin
             .ok_or_else(|| Error::new("service", "Missing Caddy owner identity"))?;
+        if !sites.tls.is_empty() {
+            tls::check_storage(&self.owner.path.join("storage"))?;
+        }
         let revision = tls::snapshot(&self.owner.path, &sites, self.engine.label())?.revision;
         if !lock(&self.runtime)?
             .as_ref()
@@ -133,12 +136,15 @@ impl CaddyModule {
         if receipt.try_exists()? {
             fs::remove_file(&receipt)?;
         }
-        let tls_probes = plan.tls_probes.clone();
+        let mut pending_tls = plan.tls_probes.clone();
+        if !pending_tls.is_empty() {
+            tls::check_storage(&self.owner.path.join("storage"))?;
+        }
         let addresses = plan
             .addresses
             .iter()
             .copied()
-            .filter(|address| !tls_probes.iter().any(|probe| probe.address == *address))
+            .filter(|address| !pending_tls.iter().any(|probe| probe.address == *address))
             .collect::<Vec<_>>();
         let probe = plan.probe.clone();
         self.check_log_destinations(&plan.logs)?;
@@ -198,13 +204,15 @@ impl CaddyModule {
                         == Some(pid)
                 })
                 && addresses.iter().all(|address| responds(*address, &probe))
-                && tls_probes.iter().all(|tls_probe| tls_probe.ready(&probe))
             {
-                let mut owner = lock(&self.service)?;
-                owner.require_intent(*intent)?;
-                if owner.observe(self.engine.label())?.state == Phase::Starting {
-                    owner.ready(pid);
-                    return Ok(owner.observe(self.engine.label())?);
+                pending_tls.retain(|tls_probe| !tls_probe.ready(&probe));
+                if pending_tls.is_empty() {
+                    let mut owner = lock(&self.service)?;
+                    owner.require_intent(*intent)?;
+                    if owner.observe(self.engine.label())?.state == Phase::Starting {
+                        owner.ready(pid);
+                        return Ok(owner.observe(self.engine.label())?);
+                    }
                 }
             }
             if Instant::now() >= deadline {

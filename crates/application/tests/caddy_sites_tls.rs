@@ -62,27 +62,32 @@ fn caddy_family_issues_private_tls_and_loads_named_certificates() {
         fs::write(document.join("proof.php"), "<?php echo PHP_SAPI;").unwrap();
         let cert = root.join("provided.crt");
         let key = root.join("provided.key");
-        let generated = Command::new(&ssl)
-            .args([
-                "req",
-                "-x509",
-                "-nodes",
-                "-days",
-                "1",
-                "-newkey",
-                "rsa:2048",
-                "-subj",
-                "/CN=provided.test",
-                "-addext",
-                "subjectAltName=DNS:provided.test,DNS:alias.test",
-                "-out",
-            ])
-            .arg(&cert)
-            .arg("-keyout")
-            .arg(&key)
-            .output()
-            .unwrap();
-        assert!(generated.status.success());
+        let issue = |san: &str| {
+            let generated = Command::new(&ssl)
+                .args([
+                    "req",
+                    "-x509",
+                    "-nodes",
+                    "-days",
+                    "1",
+                    "-newkey",
+                    "rsa:2048",
+                    "-subj",
+                    "/CN=provided.test",
+                    "-addext",
+                ])
+                .arg(format!("subjectAltName={san}"))
+                .arg("-out")
+                .arg(&cert)
+                .arg("-keyout")
+                .arg(&key)
+                .output()
+                .unwrap();
+            assert!(generated.status.success());
+        };
+        issue("DNS:provided.test,DNS:alias.test");
+        let original_certificate = fs::read(&cert).unwrap();
+        let original_key = fs::read(&key).unwrap();
         let held: Vec<_> = (0..10)
             .map(|_| TcpListener::bind(("127.0.0.1", 0)).unwrap())
             .collect();
@@ -234,6 +239,48 @@ fn caddy_family_issues_private_tls_and_loads_named_certificates() {
                 .iter()
                 .any(|site| site["id"] == certificate_site)
         );
+        issue("DNS:provided.test");
+        let uncovered = call(&app, "hosts.ext.applySites", json!({}));
+        assert!(
+            uncovered["applyError"]
+                .as_str()
+                .is_some_and(|message| message.contains("certificate does not cover alias.test")),
+            "{uncovered}"
+        );
+        assert_eq!(call(&app, "caddy.status", json!({}))["pid"], web["pid"]);
+        assert_eq!(
+            call(&app, "frankenphp.status", json!({}))["pid"],
+            php["pid"]
+        );
+        fs::write(&cert, original_certificate).unwrap();
+        fs::write(&key, original_key).unwrap();
+        let storage = data.join("caddy/storage");
+        let authority = storage.join("pki");
+        let temporarily_retained = storage.join("pki-retained");
+        let unrelated = root.join("unrelated-pki");
+        fs::create_dir(&unrelated).unwrap();
+        fs::write(unrelated.join("fixture"), b"untouched").unwrap();
+        fs::rename(&authority, &temporarily_retained).unwrap();
+        std::os::unix::fs::symlink(&unrelated, &authority).unwrap();
+        let linked = call(&app, "hosts.ext.applySites", json!({}));
+        assert!(
+            linked["applyError"].as_str().is_some_and(
+                |message| message.contains("Caddy: Caddy TLS storage contains a linked")
+            ),
+            "{linked}"
+        );
+        assert_eq!(fs::read_dir(&unrelated).unwrap().count(), 1);
+        assert_eq!(fs::read(unrelated.join("fixture")).unwrap(), b"untouched");
+        fs::remove_file(&authority).unwrap();
+        fs::rename(&temporarily_retained, &authority).unwrap();
+        let recovered = call(&app, "hosts.ext.applySites", json!({}));
+        assert!(recovered["applyError"].is_null(), "{recovered}");
+        assert_eq!(call(&app, "caddy.status", json!({}))["pid"], web["pid"]);
+        assert_eq!(
+            call(&app, "frankenphp.status", json!({}))["pid"],
+            php["pid"]
+        );
+        assert_eq!(request("alias.test", ports[7], &cert), "frankenphp");
         drop(app);
         for port in [ports[0], ports[1], ports[4], ports[5], ports[6], ports[7]] {
             assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());

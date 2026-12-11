@@ -39,6 +39,7 @@ impl Plan {
         let storage = module.owner.path.join("storage");
         if !sites.tls.is_empty() {
             module.owner.create_subdirectory(Path::new("storage"))?;
+            tls::check_storage(&storage)?;
         }
         let (tls, site_content) = tls::Tls::prepare(&storage, directory.path(), &sites, snapshots)?;
         let content = if site_content.is_empty() {
@@ -86,13 +87,14 @@ impl Plan {
         )?;
         let logs = module.runtime_logs(&mut adapted)?;
         let validation = directory.path().join("validate.json");
+        let mut validation_config = super::journal::validation_config(&adapted, directory.path());
+        if !tls.probes.is_empty() {
+            validation_config["storage"]["root"] =
+                json!(directory.path().join("validation-storage"));
+        }
         fs::write(
             &validation,
-            serde_json::to_vec(&super::journal::validation_config(
-                &adapted,
-                directory.path(),
-            ))
-            .map_err(|e| Error::new("config", e))?,
+            serde_json::to_vec(&validation_config).map_err(|e| Error::new("config", e))?,
         )?;
         let policy = match module.engine {
             Engine::Caddy => Some(super::journal::stream_primary(
