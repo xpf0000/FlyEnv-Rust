@@ -52,6 +52,7 @@ app
       sqlProfiles = JSON.parse(fs.readFileSync(path.join(root, "mysql-family-profiles.json"), "utf8"))
     }
     if (process.env.FLYENV_CAPTURE_VIEWS === "app-log") names["/journal-fixture/app.log"] = "app.log"
+    if (process.env.FLYENV_CAPTURE_VIEWS === "minio") names["/visual-fixture/minio/minio.conf"] = "minio.conf"
     if (process.env.FLYENV_CAPTURE_VIEWS === "postgresql") {
       const { base, rows } = JSON.parse(fs.readFileSync(path.join(root, "postgresql-profiles.json"), "utf8"))
       for (const row of rows) {
@@ -135,7 +136,7 @@ app
       throw Error("UI timed out " + test + " " + (await js("document.body.innerText.slice(0,200)")))
     }
     const view = process.env.FLYENV_CAPTURE_VIEWS
-    if (["settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools"].includes(view)) {
+    if (["settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools"].includes(view)) {
       const capture = require("./" + view + "-captures.cjs")
       await capture({ root, w, until, js, wait })
       watcher.close()

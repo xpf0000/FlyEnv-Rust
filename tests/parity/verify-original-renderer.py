@@ -3,6 +3,7 @@ import argparse
 import importlib.util
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -11,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 RESOURCES = Path(__file__).with_name("original-renderer")
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools"), default="nginx")
+parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools"), default="nginx")
 parser.add_argument("--redis-fixtures", type=Path, help="Fixture output of verify-redis-major.py --original-fixtures")
 parser.add_argument("--startup-fixture", type=Path, help="Saved native group snapshot to open in the original editor")
 parser.add_argument("--node-fixtures", type=Path, help="Directory with wide.json and narrow.json project rows")
@@ -19,6 +20,7 @@ parser.add_argument("--mysql-family-fixtures", type=Path, help="Actual MySQL/Mar
 parser.add_argument("--postgresql-fixtures", type=Path, help="profiles.json and private config/default/log files for 17 and 18")
 parser.add_argument("--elasticsearch-fixtures", type=Path, help="Rows and exact private config/log snapshots from verify-elasticsearch.py")
 parser.add_argument("--mailpit-fixture", type=Path, help="Two verified installation rows, first currently selected and running")
+parser.add_argument("--minio-binaries", type=Path, nargs=2, help="Two local binaries used to get genuine MinIO release identities")
 parser.add_argument("--memcached-fixture",type=Path,help="Actual selected/running Memcached installation row from its AppKit workflow")
 parser.add_argument("--apache-host-fixture", type=Path, help="Two site registrations exported by verify-host-sites.py")
 parser.add_argument("--frankenphp-fixtures", type=Path, help="Two live profiles, Caddyfiles and startup logs from verify-original-frankenphp.py")
@@ -55,7 +57,7 @@ def install_rows(tmp):
 
 
 def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=None,
-        app_log_fixtures=None, postgresql_fixtures=None, memcached_fixture=None, mysql_family_fixtures=None, apache_fixtures=None, apache_host_fixture=None, frankenphp_fixtures=None, mailpit_fixture=None, elasticsearch_fixtures=None):
+        app_log_fixtures=None, postgresql_fixtures=None, memcached_fixture=None, mysql_family_fixtures=None, apache_fixtures=None, apache_host_fixture=None, frankenphp_fixtures=None, mailpit_fixture=None, elasticsearch_fixtures=None, minio_binaries=None):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-original-renderer-") as workspace:
         tmp = Path(workspace)
@@ -108,6 +110,22 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
             shutil.copyfile(mailpit_fixture, tmp / "mailpit-rows.json")
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", "/mailpit-renderer.mjs"))
+        elif views == "minio":
+            if not minio_binaries:
+                parser.error("--views minio requires --minio-binaries")
+            rows = []
+            for binary in minio_binaries:
+                banner = subprocess.check_output([binary.resolve(strict=True), "--version"],
+                    env={"HOME": str(tmp), "PATH": "/usr/bin:/bin"}, text=True, timeout=8)
+                release = re.search(r"(?m)^minio version (RELEASE\.\S+)", banner)[1]
+                directory = "/visual-fixture/packages/" + release
+                rows.append({"version": release, "path": directory, "bin": directory + "/minio", "enable": True})
+            assert len({row["version"] for row in rows}) == 2
+            rows.sort(key=lambda row: row["version"], reverse=True)
+            (tmp / "minio-rows.json").write_text(json.dumps(rows))
+            (tmp / "minio.conf").write_text('MINIO_CONSOLE_ADDRESS="127.0.0.1:62826"\n')
+            index = tmp / "index.html"
+            index.write_text(index.read_text().replace("/renderer.mjs", "/minio-renderer.mjs"))
         elif views == "memcached":
             if memcached_fixture is None:
                 parser.error("--views memcached requires --memcached-fixture")
@@ -206,4 +224,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     run(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.views,
         args.redis_fixtures, args.node_fixtures, args.startup_fixture, args.app_log_fixtures,
-        args.postgresql_fixtures, args.memcached_fixture, args.mysql_family_fixtures, args.apache_fixtures, args.apache_host_fixture, args.frankenphp_fixtures, args.mailpit_fixture, args.elasticsearch_fixtures)
+        args.postgresql_fixtures, args.memcached_fixture, args.mysql_family_fixtures, args.apache_fixtures, args.apache_host_fixture, args.frankenphp_fixtures, args.mailpit_fixture, args.elasticsearch_fixtures, args.minio_binaries)

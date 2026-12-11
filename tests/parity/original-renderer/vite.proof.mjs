@@ -4,7 +4,10 @@ import jsx from "@vitejs/plugin-vue-jsx"
 import { resolve } from "node:path"
 const elasticsearch = process.env.FLYENV_CAPTURE_VIEWS === "elasticsearch"
 const mailpit = process.env.FLYENV_CAPTURE_VIEWS === "mailpit"
+const minio = process.env.FLYENV_CAPTURE_VIEWS === "minio"
 const memcached = process.env.FLYENV_CAPTURE_VIEWS === "memcached"
+const installedFixture = elasticsearch || mailpit || minio || memcached
+const installedAdapters = resolve(process.env.FLYENV_CAPTURE_VIEWS + "-adapters.mjs")
 const mysqlFamily = process.env.FLYENV_CAPTURE_VIEWS === "mysql-family"
 const apacheHosts = process.env.FLYENV_CAPTURE_VIEWS === "apache-hosts"
 const tools = process.env.FLYENV_CAPTURE_VIEWS === "tools"
@@ -48,14 +51,18 @@ await build({
     name: "tools-closed-custom-form", enforce: "pre",
     resolveId(id,from="") {if (id === "./add.vue" && from.includes("/Tools/Index.vue")) return "\0closed-custom-tool"},
     load(id) {if (id === "\0closed-custom-tool") return "export default {}"},
-  }, (memcached || mailpit || elasticsearch) && {
+  }, installedFixture && {
     name:"installed-service-readonly-state",enforce:"pre",
     resolveId(id,importer){
       const from=importer ?? ""
       if ((from.includes("/ServiceManager/index.vue") && id==="./setup") || (from.includes("/ServiceManager/EXT/index.vue") && id==="./store"))
-        return resolve(elasticsearch ? "elasticsearch-adapters.mjs" : mailpit ? "mailpit-adapters.mjs" : "memcached-adapters.mjs")
+        return installedAdapters
       if (elasticsearch && from.includes("/Elasticsearch/Index.vue") && id === "../VersionManager/index.vue") return "\0closed-service-tab"
       if (mailpit && from.includes("/MailPit/Index.vue") && ["./Config.vue", "./Logs.vue", "../VersionManager/index.vue"].includes(id)) return "\0closed-service-tab"
+      if (minio && from.includes("/Minio/Index.vue")) {
+        if (id === "./setup") return installedAdapters
+        if (["./Config.vue", "./Logs.vue", "../VersionManager/index.vue"].includes(id)) return "\0closed-service-tab"
+      }
       if(from.includes("/Memcached/Index.vue") && id==="../VersionManager/index.vue")return "\0closed-service-tab"
     },
     load(id){if(id==="\0closed-service-tab")return "export default {}"},
@@ -122,9 +129,10 @@ await build({
         find: /^@\/(?:core\/(?:AppTool|Base)|util\/(?:Index|AsyncComponent|Element))$/,
         replacement: resolve("tools-adapters.mjs"),
       }] : []),
-      ...((memcached || mailpit || elasticsearch) ? [{
+      ...(minio ? [{find: /^(?:@\/util\/(?:File|NodeFn))$/, replacement: installedAdapters}] : []),
+      ...(installedFixture ? [{
         find:/^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/ServiceManager\/(?:EXT\/store|Pgsql\/extension.vue)))$/,
-        replacement:resolve(elasticsearch ? "elasticsearch-adapters.mjs" : mailpit ? "mailpit-adapters.mjs" : "memcached-adapters.mjs"),
+        replacement:installedAdapters,
       }] : []),
       ...(mysqlFamily ? [{
         find: /^@\/components\/(?:ServiceManager\/Pgsql\/extension|Mysql\/Manage\/index)\.vue$/,
