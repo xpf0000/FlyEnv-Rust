@@ -8,6 +8,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(unix)]
+mod site_credentials;
+#[cfg(unix)]
+pub use site_credentials::SiteCredentials;
+
 /// `root` is an absolute, canonical allowlisted directory chosen by the module.
 pub fn checked_file(path: &Path, root: &Path) -> Result<PathBuf> {
     let target = path.canonicalize()?;

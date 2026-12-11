@@ -3,11 +3,8 @@
 use super::*;
 use flyenv_core::files;
 use flyenv_module_api::service::{Phase, ServiceAction};
-use flyenv_platform::command::isolated_output;
 use flyenv_shared::Error;
 use sha2::{Digest, Sha256};
-use std::{fs::File, io::Read};
-use std::{io::Write, process::Command, time::Duration};
 
 #[derive(Default)]
 pub struct SiteConfiguration {
@@ -24,64 +21,6 @@ pub(super) struct Plan {
     pub sites: SiteConfiguration,
     pub signature: String,
     pub credentials: Vec<(String, Vec<u8>, Vec<u8>)>,
-}
-fn pem(path: &Path) -> Result<Vec<u8>> {
-    use std::os::unix::fs::OpenOptionsExt;
-    if path.canonicalize()? != path {
-        return Err(Error::new(
-            "certificate",
-            "The saved credentials path changed",
-        ));
-    }
-    let file = File::options()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(path)?;
-    if !file.metadata()?.is_file() {
-        return Err(Error::new(
-            "certificate",
-            "Expected a regular credentials file",
-        ));
-    }
-    let mut data = Vec::new();
-    file.take(1024 * 1024 + 1).read_to_end(&mut data)?;
-    if data.len() > 1024 * 1024 {
-        return Err(Error::new("certificate", "Apache credential exceeds 1 MiB"));
-    }
-    Ok(data)
-}
-// Apache's syntax check can succeed before mod_ssl has loaded the key.
-// Verify only public-key output using the OS OpenSSL tool and private PEM snapshots.
-fn public_key(root: &Path, pem: &[u8], private: bool) -> Result<Vec<u8>> {
-    let mut file = tempfile::NamedTempFile::new_in(root)?;
-    file.write_all(pem)?;
-    let mut cmd = Command::new("/usr/bin/openssl");
-    cmd.env_clear()
-        .env("PATH", "/usr/bin:/bin")
-        .env("LC_ALL", "C");
-    if private {
-        cmd.args(["pkey", "-pubout", "-passin", "pass:"]);
-    } else {
-        cmd.args(["x509", "-pubkey", "-noout"]);
-    }
-    cmd.arg("-in").arg(file.path());
-    let output = isolated_output(&mut cmd, Duration::from_secs(4), || Ok(())).map_err(|_| {
-        Error::new(
-            "certificate",
-            "The system OpenSSL tool could not validate Apache site credentials",
-        )
-    })?;
-    if !output.status.success() || !output.stdout.starts_with(b"-----BEGIN PUBLIC KEY-----") {
-        return Err(Error::new(
-            "certificate",
-            if private {
-                "Invalid or encrypted Apache site private key"
-            } else {
-                "Invalid Apache site certificate"
-            },
-        ));
-    }
-    Ok(output.stdout)
 }
 impl ApacheModule {
     pub fn with_sites(mut self, source: SiteSource) -> Self {
@@ -106,18 +45,10 @@ impl ApacheModule {
         let mut digest = Sha256::new();
         digest.update(plan.content.as_bytes());
         for (id, cert, key) in &plan.certificates {
-            let chain = pem(cert)?;
-            let secret = pem(key)?;
-            if public_key(&self.owner.path, &chain, false)?
-                != public_key(&self.owner.path, &secret, true)?
-            {
-                return Err(Error::new(
-                    "certificate",
-                    "The Apache site certificate and key do not match",
-                ));
-            }
+            let files::SiteCredentials { chain, key } =
+                files::SiteCredentials::read(&self.owner.path, cert, key)?;
             digest.update(Sha256::digest(&chain));
-            credentials.push((id.clone(), chain, secret));
+            credentials.push((id.clone(), chain, key));
         }
         Ok(Plan {
             sites: plan,
