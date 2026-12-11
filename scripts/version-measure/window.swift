@@ -43,9 +43,12 @@ child.executableURL = executable
 child.arguments = ["-ApplePersistenceIgnoreState", "YES"]
 child.standardOutput = FileHandle.nullDevice
 child.standardError = FileHandle.nullDevice
+let fixture = URL(fileURLWithPath: CommandLine.arguments[2]).deletingLastPathComponent()
 child.environment = ProcessInfo.processInfo.environment.merging([
     "FLYENV_POC_HOME": CommandLine.arguments[2],
-    "HOME": URL(fileURLWithPath: CommandLine.arguments[2]).deletingLastPathComponent().path
+    "FLYENV_DATA_ROOT": fixture.appendingPathComponent("legacy").path,
+    "HOME": fixture.path,
+    "CFFIXED_USER_HOME": fixture.path
 ]) { _, rhs in rhs }
 let start = DispatchTime.now().uptimeNanoseconds
 func milliseconds() -> Double { Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6 }

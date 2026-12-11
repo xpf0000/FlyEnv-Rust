@@ -14,3 +14,16 @@ python3 tests/ui/verify-packaged-nginx.py --app UNPACKED_APP --nginx NGINX_BIN
 ```
 
 最后一项通过本机 macOS 辅助功能授权驱动解包后的应用。签名发行、全模块、旧资料、性能比较及其他平台的验收仍由 V1 清单跟踪。
+
+## A8.6 启动对照尝试
+
+留存 A8.6 发行程序 SHA256 再核对为 `33033fd8f060786db37f5fbcb8188728e21532e77dc547106dd77ed8da895258`。将此预检 ZIP 解包并复查签名，计划与同机 A8.6 每版五轮交替比较。两个程序使用独立数据根与相同引导确认，比较首窗和第一条实际 Nginx 1.27.5 可选行。
+
+```sh
+python3 scripts/version-measure/compare-windows.py \
+  --before 'dist/a86-release/FlyEnv Native PoC.app' \
+  --after UNPACKED_APP --before-label A8.6 --after-label V1-preflight-0a0ffb2 \
+  --after-onboarding --rounds 5 --output WINDOWS_CSV
+```
+
+本机锁屏。两次诊断都观察到旧版窗口出现，但外部辅助功能未取得版本行或退出确认控件。命令退出 1，CSV 只有表头，有效配对为 0。两次测试程序已回收，重复解包目录已清理。该项等待可访问的桌面会话。此前的三个首窗冒烟样本各属于单包启动，完整 V1 与原版的性能对照继续验收。

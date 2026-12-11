@@ -15,6 +15,8 @@ parser.add_argument("--before-label", default="A7")
 parser.add_argument("--after-label", default="A8")
 parser.add_argument("--output", type=Path, required=True)
 parser.add_argument("--rounds", type=int, default=5)
+parser.add_argument("--after-onboarding", action="store_true",
+                    help="Seed the onboarding acknowledgement in both releases before measuring")
 args = parser.parse_args()
 nginx = shutil.which("nginx")
 if not nginx:
@@ -31,10 +33,14 @@ with tempfile.TemporaryDirectory(prefix="flyenv-version-windows-") as temp:
         for i in range(args.rounds):
             for label, bundle in (list(reversed(order)) if i % 2 else order):
                 with tempfile.TemporaryDirectory(dir=lab) as home:
+                    data = Path(home) / "data"
+                    if args.after_onboarding:
+                        data.mkdir()
+                        (data / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
                     for phase in ("cold", "restart"):
                         result = subprocess.check_output([
                             sampler, bundle / "Contents/MacOS/FlyEnvNativePoC",
-                            Path(home) / "data", *row_ids
+                            data, *row_ids
                         ], text=True)
                         writer.writerow([label, i+1, phase, *result.strip().split(",")])
                         out.flush()
