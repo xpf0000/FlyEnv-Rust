@@ -1,5 +1,5 @@
 import { createApp, h } from "vue"
-import ElementPlus from "element-plus"
+import ElementPlus, { ElAside, ElContainer } from "element-plus"
 import "element-plus/dist/index.css"
 import "element-plus/theme-chalk/dark/css-vars.css"
 import "./src/render/index.scss"
@@ -19,26 +19,16 @@ window.visibleEditorValues = () => editor.getEditors()
   .filter(view => view.getDomNode()?.isConnected && view.getDomNode().getClientRects().length)
   .map(view => view.getValue())
 const compact = innerWidth < 960
-const inset = compact ? 45 : 280
+// Match Main.vue's direct children so the original #container > .main-right-panel
+// styles apply. Leave the sidebar empty to isolate the module under test.
 const app = createApp({
-  render: () =>
-    h("div", { id: "container", style: { display: "flex", height: "100vh" } }, [
-      h(Symbols),
-      h(
-        "div",
-        {
-          style: {
-            marginLeft: inset + "px",
-            width: "calc(100% - " + inset + "px)",
-            height: "100%",
-            padding: "18px 14px 0",
-            display: "flex",
-            flexDirection: "column",
-          },
-        },
-        [h(ServicePage)],
-      ),
+  render: () => [
+    h(Symbols),
+    h(ElContainer, { id: "container", class: "overflow-hidden h-screen" }, () => [
+      h(ElAside, { width: "280px", class: compact ? "aside fold" : "aside expanded" }),
+      h(ServicePage),
     ]),
+  ],
 })
 app.use(ElementPlus)
 app.component("YbIcon", Icon)

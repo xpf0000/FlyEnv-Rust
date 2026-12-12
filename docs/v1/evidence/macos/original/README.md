@@ -17,6 +17,14 @@ Electron 临时 session 禁止对外请求、文件对话框和系统权限，�
 | Static，1024×630，英文浅色，两个已安装版本 | [参照尺寸](original-static-reference.png) | [AppKit](../static-reference-size.png) |
 | Static，860×640，英文浅色，两个已安装版本 | [窄窗表格](original-static-narrow.png) | [AppKit](../static-narrow.png) |
 
+## 服务页探针的纵坐标更正
+
+原版 `src/render/App.vue` 的引导页与路由并列，标题栏固定定位。`components/Main.vue` 在 `38bb2366` 增加语言提供器后仍将模块直接放入 `#container`。Bun 和 Deno 的 `v-if` 仅在 `.main-block` 内切换页签。`style/index.scss:226` 从 `b7771b6b` 起给直属 `.main-right-panel` 留 8 点上内边距，连同 `mt-3` 的 12 点、页签高 38 点和内容区上内边距 20 点，卡片顶边为 78。原版参考图 `1796914262` 的侧栏宽约 378 像素，顶边约 105 像素，折算为 280 点侧栏时约 78 点。
+
+`service-renderer.mjs` 旧探针沿用 `647c2b5f` 的额外容器和 18 点上内边距，阻断上述样式。现用原版 ElContainer 和空 ElAside，直接挂载业务模块。经此探针生成的历史图和日志中，常规卡片顶边偏低 10 点。旧图保留，绝对位置以复拍为准。其他探针和固定浮层需分别核对。
+
+在 1200 × 800 英文浅色窗口回放 `--views bun-deno --bun-deno-fixtures <目录>`，实测 Bun 和 Deno 空表、两项目停止和运行三组，原版与新版卡片上边缘均在 2× 图的 y=156 像素。再用 `projectActions: true` 复测[行操作](bun-deno/project-actions/README.md)。[原记录](bun-deno/README.md)中卡片 (294, 88) 884 × 692 更正为 (294, 78) 884 × 702。项目首行 y 从 201.20 变为 191.20，更多菜单从 212.5 变为 202.5，排序浮层从 489.5 变为 479.5。环境抽屉仍在 (300, 0)，尺寸 900 × 800。
+
 ## 动作与剩余视觉差异
 
 - Common 使用与新版验证相同的配置字节。keepalive_timeout=600、gzip=on、client_max_body_size=500m 等五项启用；四项禁用。原版 1519 宽四列、860 宽两列，允许名称省略，页脚包含两个模式与五个文件动作。点击第一项 checkbox，等待原版更新，再点源码可确认编辑器模型删除对应指令，真实配置文件保留原字节。两版的字段、行列组合相符，边框、阴影、未修改时保存按钮状态及新版附加工具仍有差别。
