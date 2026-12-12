@@ -10,7 +10,7 @@ module.exports = async ({ root, w, js, until, wait }) => {
   const headers = () => buttonLabels("th.el-table__cell")
   const capture = async name => {
     await wait(450)
-    const boxes = await js(`[...document.querySelectorAll(".el-card,.el-card__header,.el-table__row,.el-table-v2__row,.el-table__empty-text")].filter(e=>e.getClientRects().length).map(e=>{
+    const boxes = await js(`[...document.querySelectorAll(".el-card,.el-card__header,.el-table__row,.el-table-v2__row,.el-table__empty-text,.el-drawer,.monaco-editor")].filter(e=>e.getClientRects().length).map(e=>{
       const {x,y,width,height}=e.getBoundingClientRect()
       return [e.classList[0],x,y,width,height,e.scrollWidth>e.clientWidth]
     })`)
@@ -31,6 +31,11 @@ module.exports = async ({ root, w, js, until, wait }) => {
     await until("document.querySelectorAll('.el-table__row').length === " + projects.length)
     assert.deepEqual(await buttonLabels(".project-list-cell-id"), projects.map(row => row.path))
     if (!projects.length) await until("document.querySelector('.el-table__empty-text')?.innerText.trim() === 'No Data'")
+    const services = projects.filter(row => row.isService && !row.deling && !row.state?.running)
+    const active = services.filter(row => row.state?.isRun)
+    assert.equal(await js("document.querySelectorAll('.el-table__row .status.start').length"), services.length - active.length)
+    assert.equal(await js("document.querySelectorAll('.el-table__row .status.running').length"), active.length)
+    assert.equal(await js("document.querySelectorAll('.el-table__row .status.refresh').length"), active.length)
     await capture(module + "-projects")
     if (projects.length) {
       const query = projects[0].path
@@ -75,6 +80,19 @@ module.exports = async ({ root, w, js, until, wait }) => {
       await capture("deno-brew")
       await click(".el-table__row .cursor-pointer")
       assert.equal(await js("window.copied"), "brew install deno")
+    }
+    const { log } = snapshots[module]
+    if (log) {
+      assert.ok(projects.some(row => row.id === log.id))
+      await w.loadFile(path.join(root, "capture-build/index.html"), { query: { module } })
+      await until("document.querySelectorAll('.el-table__row').length === " + projects.length)
+      await js("window.showProjectLog()")
+      await until("window.logRead && window.visibleEditorValues().length === 1")
+      assert.equal(await js("window.logRead"), "/service-proof/module-customer/" + log.id + "-out.log")
+      assert.deepEqual(await buttonLabels(".el-drawer .el-radio-button"), ["Log", "Error Log"])
+      await until("window.visibleEditorValues()[0] === " + JSON.stringify(log.text))
+      assert.equal(await js("document.querySelectorAll('.el-drawer .tool button').length"), 3)
+      await capture(module + "-log")
     }
     console.log("Verified", title, "project view, runtime table, source tabs, catalog rows, copy and link requests.")
   }

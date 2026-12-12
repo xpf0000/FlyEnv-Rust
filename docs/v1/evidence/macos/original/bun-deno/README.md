@@ -25,3 +25,20 @@ python3 tests/parity/verify-original-renderer.py --original-checkout ../FlyEnv \
 可加 `--bun-deno-fixtures DIR`，从该目录读取 `bun-profiles.json` 和 `deno-profiles.json`。每份 JSON 的 `rows` 提供 version、path、bin、enable。可选 `path` 为 PATH 目录列表，`staticInstalled` 为已安装的 Static 版本列表，`brewVersion` 为 Deno 可用版本。可选 `projects` 为项目数组，使用 id、path、comment、binVersion、binPath、binBin、projectPort、additionalProjectPorts、isService、state.isRun 和 state.running。只用隔离测试数据，勿传入环境变量值和凭据。
 
 另用每模块两条项目记录验证运行和停止外观、附加端口及按路径筛选，已通过。复跑共享组件的 `--views node-projects` 宽窄窗口检查也通过。上述重复截图未入库。
+
+## 与 AppKit 首轮同状态的补图
+
+| 页面 | Bun | Deno |
+| --- | --- | --- |
+| 两项目停止 | [Bun](matched/original-bun-projects.png) | [Deno](matched/original-deno-projects.png) |
+| 两项目运行 | [Bun](matched/original-bun-running.png) | [Deno](matched/original-deno-running.png) |
+| 运行时列表 | [Bun](matched/original-bun-service.png) | [Deno](matched/original-deno-service.png) |
+| 第一项创建的项目日志 | [Bun](matched/original-bun-log.png) | [Deno](matched/original-deno-log.png) |
+
+[补图测量](matched/bun-deno-renderer.log)保留双运行项目、三行 Deno 和抽屉读数。停止和运行行高均为 49.1953125 点。两组版本页与上方空项目基准的 PNG 文件逐字节一致，直接复用。
+
+新一轮可用 `tests/ui/verify-bun-deno.py` 导出的两份 `*-profiles.json` 在临时目录回放。只复制隔离测试数据，保留项目显示顺序、路径、备注、端口和绑定。按实拍补齐导出文件未含的外部运行时行。本轮在 Deno 的 rows 首位补 `version=2.9.9`、`path=/opt/homebrew/Cellar/deno/2.9.9`、该目录下的 `bin/deno`、`enable=true`。path 数组只需保留相关的 `/opt/homebrew/bin`。运行时行与项目记录分别回放，项目仍绑定临时程序。
+
+停止组沿用导出的 projects。运行组对两项设 `state={"isRun":true,"running":false}`，含义为进程在运行、无在途操作。顶层可选 `log` 对象传入列表末项的 `id` 和合成 `text`，分别为 `Started Bun 0`、`Started Deno 0` 加一个换行。第二次带 `--bun-deno-fixtures` 执行同一探针。探针核对每组启停与重启控件数量，直接挂载原版 `LanguageProjects/LogViewer.vue`，断言请求的项目输出文件、双标签、编辑器内容及底部三控件。文件读取和监听由内存夹具隔离。此步骤未从操作菜单进入，也未测试实时文件变更。
+
+具体差异见[独立复核](../../../../reviews/bun-deno-visual.md)。

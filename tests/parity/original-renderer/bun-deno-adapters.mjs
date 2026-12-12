@@ -1,12 +1,30 @@
 // The real module pages own tab order, tables, search, source selection and copy actions.
-import { reactive } from "vue"
+import { createApp, reactive } from "vue"
+import ElementPlus from "element-plus"
 import profile from "@proof/service-profiles"
 import host from "./src/lang/en/host.json"
 import versions from "./src/lang/en/versionmanager.json"
 import { ModuleStaticItem } from "./src/render/core/Module/ModuleStaticItem"
 import { AppStore as baseStore, Setup as serviceSetup, I18nT as commonTranslation } from "./service-adapters.mjs"
 export { AppModuleSetup } from "./service-adapters.mjs"
-export { fs, dialog } from "./fixture-adapters.mjs"
+import { fs as readOnly } from "./fixture-adapters.mjs"
+export { dialog, nativeTheme } from "./fixture-adapters.mjs"
+
+// Only serve the test project's virtual stdout to the original LogViewer.
+const logPath = profile.log && "/service-proof/module-customer/" + profile.log.id + "-out.log"
+export const fs = {
+  ...readOnly,
+  existsSync: file => file === logPath || readOnly.existsSync(file),
+  async readFile(file) {
+    if (file !== logPath) return readOnly.readFile(file)
+    window.logRead = file
+    return profile.log.text
+  },
+}
+export class FileWatcher {
+  constructor(file) { if (file !== logPath) unavailable() }
+  close() {}
+}
 
 const runtime = profile.module
 const bun = runtime === "bun"
@@ -17,7 +35,11 @@ export function I18nT(key) {
   if (group === "versionmanager") return versions[name] ?? key
   return commonTranslation(key)
 }
-export const AppStore = () => ({ ...baseStore(), envIndex: 1 })
+export const AppStore = () => {
+  const store = baseStore()
+  if (profile.log) store.editorConfig.init({ theme: "vs-dark", fontSize: 16, lineHeight: 2 })
+  return { ...store, envIndex: 1 }
+}
 export const SetupStore = () => ({ isActive: false })
 export const clipboard = { writeText(text) { window.copied = text } }
 export const shell = { async openExternal(url) { window.link = url } }
@@ -64,5 +86,5 @@ export const SdkmanSetup = {}
 export const homebrewUpgrade = { busy: false, catalogs: {}, async loadCatalog() {} }
 export const installedVersionNote = () => ""
 function unavailable() { throw Error("Outside the read-only runtime capture") }
-export const VueExtend = unavailable
+export const VueExtend = (component, data) => createApp(component, data).use(ElementPlus)
 export default { push: unavailable, inspect: unavailable, remove: unavailable }
