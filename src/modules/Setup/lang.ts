@@ -49,12 +49,12 @@ registerMessages("setup", {
   about: ["About", "关于我们"],
   aboutVersionUnavailable: ["Version unavailable", "版本信息不可用"],
   aboutThanks: [
-    "Thanks for using FlyEnv. Join the community to discuss questions and suggestions, or report them on GitHub.",
-    "感谢使用 FlyEnv。欢迎在社区讨论使用问题和建议，也可以通过 GitHub 提交反馈。",
+    "Thanks for using FlyEnv. If you have any questions or suggestions, you can join the community for discussion. You can also submit GitHub Issues",
+    "感谢使用FlyEnv. 使用中的任何问题和建议. 都可以加入社群进行讨论. 也可以提交 GitHub Issues",
   ],
   aboutSupport: [
-    "If FlyEnv is helpful to you, you can star the project on GitHub or support its development.",
-    "如果 FlyEnv 对你有帮助，欢迎在 GitHub 为项目加星或赞助开发。",
+    "If FlyEnv is helpful to you, please star and sponsor for the project. Thanks",
+    "如果FlyEnv有帮助到你. 为了项目更好的发展, 烦请star和赞助. 感谢",
   ],
   aboutSponsor: ["Sponsor", "赞助"],
   trayStyle: ["Tray Popup Style", "托盘弹窗样式"],
