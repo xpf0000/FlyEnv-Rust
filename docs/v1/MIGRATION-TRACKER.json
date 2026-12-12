@@ -1144,6 +1144,20 @@
       "platformRuns": {}
     },
     {
+      "id": "tools.code-library",
+      "owner": "Code Library directory, scoped snippets and repository-free preferences",
+      "source": ["src/render/components/Tools/CodeLibrary/Module.ts", "src/render/components/Tools/CodeLibrary/setup.ts", "src/render/components/Tools/CodeLibrary/content.vue", "src/render/components/Tools/CodeLibrary/groupContent.vue", "src/render/components/Tools/CodeLibrary/groupChange.vue"],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/tools.md",
+      "depends": ["tools.converter-directory", "private document persistence", "explicit import of legacy IndexedDB data"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/tools-code-library-pre.md"},
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
       "id": "tools.json-converter",
       "owner": "Developer tools / JSON conversion",
       "source": ["src/render/components/Tools/Json/Module.ts", "src/render/components/Tools/Json/Index.vue", "src/render/components/Tools/Json/store.ts", "src/render/util/transform/index.ts", "src/render/util/JsonSort.ts", "src/shared/toml.ts"],

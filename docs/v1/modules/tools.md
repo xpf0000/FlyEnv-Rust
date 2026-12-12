@@ -9,3 +9,4 @@
 - 自定义工具验收覆盖旧文件显式导入、稳定 ID、有序收藏、编辑后保存、删除后移除收藏、取消和重开。原版实际 store 已用私有副本复跑，正式接入待独立前审。[原版自定义工具调查](../reviews/tools-custom-links-pre.md)
 - 时间戳工具验收覆盖两向单位转换、本地时区、零点与负值、复制和关闭后停止计时。原版组件已用 Vue 在 UTC 与 America/New_York 复跑，正式接入待独立前审。[原版时间戳调查](../reviews/tools-timestamp-pre.md)
 - Hash Text 验收覆盖八种算法、四种编码、当前行复制及窄窗滚动。原版 `SHA3` 行的 Keccak-512 输出已有两份独立向量复验，正式接入待独立前审。[原版摘要调查](../reviews/tools-hash-text-pre.md)
+- Code Library 验收覆盖旧片段与分组、按语言选择、批量操作及读写失败恢复。原版真实 IndexedDB 已复跑，确认清除旧定时器和读失败重试的历史边界，正式接入待独立前审。[原版代码库调查](../reviews/tools-code-library-pre.md)
