@@ -120,7 +120,7 @@ fn services_and_terminal_sessions_stay_independent_and_close_on_shutdown() {
     let second = open("redis");
     assert_ne!(first["id"], second["id"]);
     assert_ne!(first["pid"], second["pid"]);
-    let expect_output = |session: &Value, prefix, suffix| {
+    let expect_output = |session: &Value, prefix, suffix: &str| {
         let tag = format!("{prefix}{suffix}");
         route(
             "terminal.write",
@@ -149,6 +149,29 @@ fn services_and_terminal_sessions_stay_independent_and_close_on_shutdown() {
     expect_output(&first, "first-", "pty-ready");
     expect_output(&second, "second-", "pty-ready");
     assert!(running(&first) && running(&second));
+    if let Some(seconds) = std::env::var_os("FLYENV_TEST_SOAK_SECONDS") {
+        let duration = Duration::from_secs(
+            seconds
+                .to_str()
+                .and_then(|seconds| seconds.parse().ok())
+                .expect("FLYENV_TEST_SOAK_SECONDS must be a number of seconds"),
+        );
+        let start = Instant::now();
+        let mut probes = 0;
+        while start.elapsed() < duration {
+            thread::sleep(Duration::from_secs(5).min(duration.saturating_sub(start.elapsed())));
+            check_services();
+            assert!(running(&web) && running(&database) && running(&first) && running(&second));
+            probes += 1;
+            let marker = format!("soak-{probes}");
+            expect_output(&first, "nginx-", &marker);
+            expect_output(&second, "redis-", &marker);
+        }
+        eprintln!(
+            "Live service and PTY checks: {probes} in {:?}",
+            start.elapsed()
+        );
+    }
     route("terminal.close", json!({"id":first["id"]}));
     assert!(!running(&first));
     let resumed = route(

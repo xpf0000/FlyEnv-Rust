@@ -12,4 +12,8 @@ SHELL=/bin/sh FLYENV_TEST_NGINX=/path/to/nginx FLYENV_TEST_REDIS_8=/path/to/redi
 cargo clippy -p flyenv-application --test workflow --locked -- -D warnings
 ```
 
-首次运行通过，同一测试二进制随后用独立临时根连续复跑 10 轮，全部通过。Clippy 退出 0。覆盖短周期真实进程的共存和回收，长时间运行、桌面交互和其他平台继续验收。
+首次运行通过，同一测试二进制随后用独立临时根连续复跑 10 轮，全部通过。Clippy 退出 0。
+
+2026-12-12 使用同版本的实际服务复跑，短流程和 Clippy 均退出 0。另按相同命令设置 `FLYENV_TEST_SOAK_SECONDS=300`，添加 `--nocapture`，共在 300.073 秒内对同一批两个服务与两个 PTY 完成 60 次探测。每轮核对 HTTP 200、RESP PONG、四个 PID 和两个会话各自新写入的输出。五分钟后关闭单路 PTY，另一会话以原 PID/ID 恢复，两个服务保持可用。随后应用退出回收余下三个 PID 与两个监听端口。该定向用例连同退出回收用时 300.83 秒，退出 0。测试前后已有的外部 Redis 保持同一 PID。临时编译及数据目录已清理。
+
+五分钟实测覆盖后端的混合进程以及回收。全产品长时间运行、持续资源使用趋势、正常窗口操作及其他平台的持续运行继续验收。
