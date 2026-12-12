@@ -44,6 +44,7 @@ export interface ProjectList {
 export interface SaveProject {
   revision: string
   project: LanguageProject
+  fullEdit?: boolean
 }
 export interface RemoveProject {
   revision: string

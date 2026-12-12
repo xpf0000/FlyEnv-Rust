@@ -206,3 +206,50 @@ fn cross_language_updates_share_one_file_and_preserve_bad_documents() {
     assert!(result["environmentError"].is_string());
     assert_eq!(fs::read(file).unwrap(), bad);
 }
+
+#[test]
+fn full_form_repairs_the_same_binding_but_quick_edit_does_not_rewrite() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let work = root.join("project");
+    let file = work.join(".flyenv");
+    fs::create_dir_all(&file).unwrap();
+    let owner = LanguageProjects::new(ManagedDirectory::open(&root.join("app"), "bun").unwrap());
+    let runtime = Runtime(root.join("runtime"));
+    let added = save(&owner, &runtime, &bound(&work, &runtime), &revision(&owner)).unwrap();
+    assert!(added["environmentError"].is_string());
+    fs::remove_dir(&file).unwrap();
+    let mut edit = added["items"][0].clone();
+    edit["comment"] = json!("quick");
+    let quick = save(&owner, &runtime, &edit, &added["revision"]).unwrap();
+    assert!(!file.exists());
+    let full = json!({"project":edit,"revision":quick["revision"],"fullEdit":true});
+    let result = owner
+        .save_project(&runtime, serde_json::from_value(full.clone()).unwrap())
+        .unwrap();
+    assert!(result.environment_error.is_none());
+    let text = fs::read_to_string(&file).unwrap();
+    assert!(text.starts_with("#!/bin/zsh\nexport PATH="));
+    owner
+        .save_project(&runtime, serde_json::from_value(full).unwrap())
+        .unwrap();
+    assert_eq!(fs::read_to_string(file).unwrap(), text);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn read_only_registration_never_publishes_an_orphan_export() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let work = root.join("work");
+    fs::create_dir(&work).unwrap();
+    let owner = LanguageProjects::new(ManagedDirectory::open(&root.join("app"), "bun").unwrap());
+    let runtime = Runtime(root.join("runtime"));
+    let document = owner.project_file().unwrap();
+    let rev = revision(&owner);
+    fs::set_permissions(&document, fs::Permissions::from_mode(0o400)).unwrap();
+    assert!(save(&owner, &runtime, &bound(&work, &runtime), &rev).is_err());
+    assert_eq!(rev, revision(&owner));
+    assert!(!work.join(".flyenv").exists());
+}

@@ -145,8 +145,10 @@ struct GroupProject {
     port: u32,
 }
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Save {
+    #[serde(default)]
+    full_edit: bool,
     revision: String,
     project: LanguageProject,
 }
@@ -374,6 +376,7 @@ impl LanguageProjects {
         runtime: &dyn ProjectRuntime,
         revision: String,
         id: &str,
+        full_edit: bool,
         change: impl FnOnce(&mut Snapshot) -> Result<()>,
     ) -> Result<ProjectList> {
         let guard = lock(&self.project_lock)?;
@@ -401,16 +404,17 @@ impl LanguageProjects {
             next.items.first()
         } else {
             updated.filter(|item| {
-                before
-                    .items
-                    .iter()
-                    .find(|row| row.id == id)
-                    .is_some_and(|old| {
-                        old.path != item.path
-                            || old.bin_bin != item.bin_bin
-                            || old.bin_version != item.bin_version
-                            || old.bin_path != item.bin_path
-                    })
+                full_edit
+                    || before
+                        .items
+                        .iter()
+                        .find(|row| row.id == id)
+                        .is_some_and(|old| {
+                            old.path != item.path
+                                || old.bin_bin != item.bin_bin
+                                || old.bin_version != item.bin_version
+                                || old.bin_path != item.bin_path
+                        })
             })
         };
         let mut warning = None;
@@ -425,14 +429,16 @@ impl LanguageProjects {
             };
             // New projects initialize the directory before registration. In the original
             // macOS branch file errors are visible but independent of registration.
-            if id.is_empty() {
-                self.current_snapshot(&revision)?;
+            let saved = if id.is_empty() {
+                files::save_private_config_after(&path, &self.owner.path, &text, &revision, || {
+                    warning = sync();
+                    Ok(())
+                })?
+            } else {
+                let saved = files::save_private_config(&path, &self.owner.path, &text, &revision)?;
                 warning = sync();
-            }
-            let saved = files::save_private_config(&path, &self.owner.path, &text, &revision)?;
-            if !id.is_empty() {
-                warning = sync();
-            }
+                saved
+            };
             Ok(saved.revision)
         };
         next.revision = self.commit_registration(runtime, id, &revision, updated, persist)?;
@@ -444,8 +450,10 @@ impl LanguageProjects {
             runtime,
             request.revision,
             &request.project.id.clone(),
+            request.full_edit,
             |s| {
                 let mut project = request.project;
+                let requested_path = project.path.clone();
                 project.validate()?;
                 let new = project.id.is_empty();
                 let pos = if new {
@@ -453,6 +461,17 @@ impl LanguageProjects {
                 } else {
                     Some(s.position(&project.id)?)
                 };
+                // An unchanged form field cannot authorize a newly substituted symlink.
+                if requested_path != project.path
+                    && pos.is_some_and(|i| {
+                        s.rows[i]["path"].as_str().map(Path::new) == Some(requested_path.as_path())
+                    })
+                {
+                    return Err(Error::new(
+                        "ownership",
+                        "Project directory changed. Select the intended directory again",
+                    ));
+                }
                 let previous = pos.and_then(|i| s.rows[i]["binBin"].as_str());
                 let reselected = previous == Some(&project.bin_bin)
                     && !project.bin_version.is_empty()
@@ -600,7 +619,7 @@ impl LanguageProjects {
                 self.save_project(runtime, request)
             }),
             ModuleOperation::new("removeProject", move |request: RegisteredProject| {
-                self.update_projects(runtime, request.revision, &request.id, |s| {
+                self.update_projects(runtime, request.revision, &request.id, false, |s| {
                     let i = s.position(&request.id)?;
                     s.rows.remove(i);
                     Ok(())

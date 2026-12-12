@@ -213,9 +213,13 @@ def workflow(base, mod, bins, versions, archive, shots):
         assert env_file.read_text() == "# edited"
         projects[1]["comment"] = quick_note
         assert json.loads(doc.read_text()) == projects[::-1] and ready(ports[1]) == active[1]
+        first_env = folders[0] / ".flyenv"
+        original = first_env.read_bytes()
+        first_env.unlink()
         note = "Edited label"
         steps(press("project-edit-" + projects[0]["id"]) + shot("edit") + field("project-comment", note)
               + press("project-save") + label(note))
+        assert first_env.read_bytes() == original  # Full edit repairs a missing file, even on a comment change.
         projects[0]["comment"] = note
         assert ready(ports[0]) == active[0]
         steps(press("tab-versions") + wait("package-" + first)

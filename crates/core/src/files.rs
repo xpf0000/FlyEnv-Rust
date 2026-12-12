@@ -258,7 +258,7 @@ pub fn read_config(path: &Path, root: &Path) -> Result<ConfigFile> {
     })
 }
 pub fn save_config(path: &Path, root: &Path, text: &str, revision: &str) -> Result<ConfigFile> {
-    save_checked_config(path, root, text, revision, checked_file)
+    save_checked_config(path, root, text, revision, checked_file, || Ok(()))
 }
 
 pub fn save_private_config(
@@ -267,7 +267,19 @@ pub fn save_private_config(
     text: &str,
     revision: &str,
 ) -> Result<ConfigFile> {
-    save_checked_config(path, root, text, revision, checked_private_file)
+    save_private_config_after(path, root, text, revision, || Ok(()))
+}
+
+/// Stage the complete private document before performing a dependent write.
+/// A failed prerequisite drops the staging file without publishing the document.
+pub(crate) fn save_private_config_after(
+    path: &Path,
+    root: &Path,
+    text: &str,
+    revision: &str,
+    ready: impl FnOnce() -> Result<()>,
+) -> Result<ConfigFile> {
+    save_checked_config(path, root, text, revision, checked_private_file, ready)
 }
 
 fn save_checked_config(
@@ -276,6 +288,7 @@ fn save_checked_config(
     text: &str,
     revision: &str,
     check: fn(&Path, &Path) -> Result<PathBuf>,
+    ready: impl FnOnce() -> Result<()>,
 ) -> Result<ConfigFile> {
     let target = check(path, root)?;
     let original = read_bounded(&target)?;
@@ -316,6 +329,7 @@ fn save_checked_config(
     out.write_all(&bytes)?;
     out.as_file().set_permissions(permissions)?;
     out.as_file().sync_all()?;
+    ready()?;
     if check(path, root)? != target || digest(&read_bounded(&target)?) != revision {
         return Err(Error::new("conflict", "Configuration changed during save"));
     }

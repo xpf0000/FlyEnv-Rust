@@ -76,8 +76,8 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
     const projects = new ProjectStore(
       {
         read: () => client.specific("projects", {}),
-        save: async (revision, project) => {
-          const result = await client.specific("saveProject", { revision, project })
+        save: async (revision, project, fullEdit) => {
+          const result = await client.specific("saveProject", { revision, project, fullEdit })
           if (current() && result.environmentError) {
             notify("languageProjects.environmentWriteFailed", result.environmentError, true)
           }

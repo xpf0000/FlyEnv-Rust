@@ -83,7 +83,7 @@ export function ProjectEditor(p: {
     if (busy()) return
     const result = prepareProject(draft(), ports().primary, ports().additional)
     errors.set(result.errors)
-    if (result.item && await p.store.save(revision(), result.item) && active) p.close()
+    if (result.item && await p.store.save(revision(), result.item, true) && active) p.close()
   }
   const reload = async () => {
     if (!(await confirm(label("reload"), label("replace"))) || !active) return

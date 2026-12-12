@@ -594,6 +594,28 @@ fn stop_uses_the_registered_path_after_the_working_directory_moves() {
             .success()
     };
     fs::rename(&work, &moved).unwrap();
+    let replacement = tmp.path().join("other");
+    fs::create_dir(&replacement).unwrap();
+    std::os::unix::fs::symlink(&replacement, &work).unwrap();
+    let mut edit = project[0].clone();
+    edit["comment"] = serde_json::json!("note");
+    let revision = module
+        .project_snapshot(&module.project_file().unwrap())
+        .unwrap()
+        .revision;
+    let body = serde_json::json!({"revision":revision,"project":edit});
+    let error = module
+        .save_project(&Fixture, serde_json::from_value(body).unwrap())
+        .err()
+        .unwrap();
+    assert_eq!(error.code, "ownership");
+    assert_eq!(
+        fs::read_to_string(module.project_file().unwrap()).unwrap(),
+        project.to_string()
+    );
+    assert!(!replacement.join(".flyenv").exists());
+    assert!(alive());
+    fs::remove_file(&work).unwrap();
     assert_eq!(control(false, &moved).err().unwrap().code, "superseded");
     assert!(alive());
     let stopped = control(false, &work).unwrap();
