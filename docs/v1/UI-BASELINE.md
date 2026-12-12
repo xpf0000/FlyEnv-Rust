@@ -55,3 +55,7 @@
 ## 已安装行环境与别名
 
 [原版实拍和测量](evidence/macos/original/path-alias/)先于实现。[AppKit 实拍](evidence/macos/path-alias/)及[差异](reviews/path-alias-post.md)对应英文浅色 1200 × 800，比较悬停、已托管勾、外部勾、列表、输入和删除确认。原版渲染器留空侧栏，路径来自不同临时目录，比较范围仅为表及弹层。键盘焦点与无焦点应分开比对。
+
+## Composer 与 Maven
+
+[原版 12 个状态](evidence/macos/original/composer/measurements.md)取自 PHP 和 Java 对应第四标签。版本管理器只有一个卡头，不叠加来源控件。Composer 列表的 PHP 列及系统 PHP 默认选项以实拍为准。
