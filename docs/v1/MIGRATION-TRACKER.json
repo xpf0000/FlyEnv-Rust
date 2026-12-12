@@ -1217,19 +1217,25 @@
       "platforms": {
         "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
-        "linux": "NOT_RUN"
+        "linux": "FIXTURE_VERIFIED"
       },
       "reviews": {
         "pre": "docs/v1/reviews/cron-pre.md"
       },
       "evidence": [
-        "docs/v1/evidence/macos/cron-unix-scheduler.md"
+        "docs/v1/evidence/macos/cron-unix-scheduler.md",
+        "docs/v1/evidence/linux/mixed-runtime-ae259a8.md"
       ],
       "platformRuns": {
         "macos": {
           "command": "cargo test --locked -p flyenv-cron --lib",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/cron-unix-scheduler.md"
+        },
+        "linux": {
+          "command": "cargo test --config /work/vendor.toml --locked -p flyenv-cron --lib",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/linux/mixed-runtime-ae259a8.md"
         }
       }
     },

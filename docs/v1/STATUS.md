@@ -56,4 +56,6 @@ macOS arm64 主线 `fd793df` 修复 Unix Cron 的锁作用域，锁定工作区�
 
 Linux arm64 的锁定 Rust 工作区检查及测试通过，212 项通过，58 项按前置条件跳过。真实 Nginx 1.22.1 经正式后端请求完成 HTTP、日志、端口冲突及异常退出回收；Redis 7.2.12 与 8.6.0 通过认证、口令轮换、RDB/AOF 重开及回收。Ubuntu arm64 预检 `e89b50c` 已通过实际打包、校验、原生 GTK 首启、Nginx 1.24.0、配置写后重启、日志、两次退出和配置重开。本地归档位于 `dist/v1-preflight-linux-e89b50c`。全模块与系统集成验收、Windows 实测、独立视觉补审和远端 CI 仍待完成。[Linux 后端](evidence/linux/arm64-workspace.md) · [Ubuntu 原生预检](evidence/linux/release-preflight-e89b50c.md)
 
+macOS 与 Linux arm64 都已从正式后端验证 Nginx、Redis 和两个 PTY 共存、终端独立关闭及应用退出回收。Linux `ae259a8` 同时通过含新锁回归的 11 项 Cron 私有用例。该批为定向实测，使用完毕的临时容器和构建目录已清理。[macOS 并行回收](evidence/macos/mixed-runtime.md) · [Linux 并行回收及 Cron](evidence/linux/mixed-runtime-ae259a8.md)
+
 从当前 Git 状态和 MIGRATION-TRACKER.json 恢复。先按 README 将 rustup 放在 PATH 前部。本机系统 rustc 1.86 无法构建 NSH，rustup stable 为 1.100.1。运行 `python3 scripts/check-migration.py --self-test`，按各条 purpose 读原版、评审、证据与最近失败。离线配置复测用 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images`。Nginx 完整流程去掉 --common-fields-only，使用本机既有网络代理及回环 NO_PROXY。所有脚本均使用隔离数据目录。
