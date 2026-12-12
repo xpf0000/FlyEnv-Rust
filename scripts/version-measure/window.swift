@@ -40,8 +40,15 @@ func press(_ root: AXUIElement, _ id: String) -> Bool {
     return AXUIElementPerformAction(control, "AXPress" as CFString) == .success
 }
 
+func selected(_ root: AXUIElement, _ id: String) -> Bool {
+    find(root) { attribute($0, "AXIdentifier") as? String == id && attribute($0, "AXSelected") as? Bool == true } != nil
+}
+
 let arguments = CommandLine.arguments
-let openNginxService = arguments.count == 6 && arguments.last == "--open-nginx-service"
+let entry = arguments.count == 6 ? arguments.last : nil
+let savedSelection = entry == "--saved-nginx-selection"
+let roundtrip = entry == "--roundtrip-nginx-tabs"
+let openNginxService = savedSelection || roundtrip || entry == "--open-nginx-service"
 guard arguments.count == 5 || openNginxService else { exit(2) }
 let rowIDs = Set(arguments[3...4])
 guard AXIsProcessTrusted() else { fputs("Accessibility unavailable\n", stderr); exit(3) }
@@ -68,13 +75,21 @@ var window: Double?
 var list: Double?
 var nginxOpened: Double?
 var serviceOpened: Double?
+var versionsPressed = false
 var rowProbes = 0
 var matchingProbe = 0.0
+var firstProbeStart = 0.0
+var firstProbeDuration = 0.0
 while child.isRunning && milliseconds() < 15000 {
     if window == nil && hasWindow(pid) { window = milliseconds() }
     if window != nil && openNginxService && serviceOpened == nil {
         if nginxOpened != nil {
-            if press(ax, "tab-service") { serviceOpened = milliseconds() }
+            if roundtrip && !versionsPressed {
+                if selected(ax, "tab-service") { versionsPressed = press(ax, "tab-versions") }
+            } else if (!roundtrip || selected(ax, "tab-versions"))
+                      && (savedSelection ? selected(ax, "tab-service") : press(ax, "tab-service")) {
+                serviceOpened = milliseconds()
+            }
         } else if press(ax, "nav-nginx") {
             nginxOpened = milliseconds()
         }
@@ -82,11 +97,16 @@ while child.isRunning && milliseconds() < 15000 {
     if window != nil && (!openNginxService || serviceOpened != nil) {
         let probeStart = milliseconds()
         rowProbes += 1
-        if find(ax, { element in
+        let found = find(ax, { element in
             guard let id = attribute(element, "AXIdentifier") as? String else { return false }
             return rowIDs.contains(id)
-        }) != nil {
-            let observed = milliseconds()
+        }) != nil
+        let observed = milliseconds()
+        if rowProbes == 1 {
+            firstProbeStart = probeStart
+            firstProbeDuration = observed - probeStart
+        }
+        if found {
             matchingProbe = observed - probeStart
             list = observed
             break
@@ -121,8 +141,8 @@ guard let window = window, let list = list, requestedQuit, !forced, (!openNginxS
     exit(1)
 }
 if let nginxOpened, let serviceOpened {
-    print(String(format: "%d,%.1f,%.1f,%.1f,%.1f,%d,%.1f", pid, window, list, nginxOpened, serviceOpened,
-                 rowProbes, matchingProbe))
+    print(String(format: "%d,%.1f,%.1f,%.1f,%.1f,%d,%.1f,%.1f,%.1f", pid, window, list, nginxOpened, serviceOpened,
+                 rowProbes, matchingProbe, firstProbeStart, firstProbeDuration))
 } else {
     print(String(format: "%d,%.1f,%.1f", pid, window, list))
 }
