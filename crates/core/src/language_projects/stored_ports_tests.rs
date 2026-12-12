@@ -221,3 +221,23 @@ fn only_explicit_service_port_repair_changes_the_stored_values() {
     assert_eq!(healthy["portInputs"], json!([]));
     assert_eq!(disk()[2]["additionalProjectPorts"], json!([]));
 }
+
+#[test]
+fn whole_json_numbers_keep_their_links_and_edit_as_decimal_integers() {
+    let mut row = project(Path::new("/"), "decimal");
+    row["projectPort"] = serde_json::from_str("3e3").unwrap();
+    row["additionalProjectPorts"] = serde_json::from_str("[4000.0,5001.5]").unwrap();
+    let (saved, inputs) = LanguageProject::from_stored(row.clone()).unwrap();
+    assert_eq!(saved.project_port, 3000);
+    assert_eq!(saved.additional_project_ports, [4000, 0]);
+    let inputs = inputs.unwrap();
+    assert_eq!(inputs.primary, "3000");
+    assert_eq!(inputs.quick_primary, "3000");
+    assert_eq!(inputs.additional.unwrap(), ["4000", "5001.5"]);
+
+    row["additionalProjectPorts"] = serde_json::from_str("[4000.0,6.5535e4]").unwrap();
+    let (saved, inputs) = LanguageProject::from_stored(row.clone()).unwrap();
+    assert_eq!(saved.additional_project_ports, [4000, 65535]);
+    assert!(inputs.is_none());
+    assert!(serde_json::from_value::<Save>(json!({"revision":"r","project":row})).is_err());
+}

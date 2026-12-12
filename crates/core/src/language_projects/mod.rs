@@ -82,22 +82,30 @@ struct ProjectPortInputs {
 // Both are read-only projections of this revision, never fields of a Save request.
 impl ProjectPortInputs {
     fn new(id: &str, primary: Option<&Value>, additional: Option<&Value>) -> Self {
+        fn literal(value: &Value) -> String {
+            // JSON.parse supplies JS numbers, including integer-valued decimal and exponent forms.
+            match value.as_f64() {
+                Some(0.0) => "0".into(),
+                Some(n) if n.fract() == 0.0 && n.abs() < 1e21 => n.to_string(),
+                _ => value.to_string(),
+            }
+        }
         fn quick(value: &Value) -> String {
             match value {
                 Value::Null => String::new(),
                 Value::String(s) => s.clone(),
                 Value::Object(_) => "[object Object]".into(),
                 Value::Array(items) => items.iter().map(quick).collect::<Vec<_>>().join(","),
-                _ => value.to_string(),
+                _ => literal(value),
             }
         }
         Self {
             id: id.to_owned(),
-            primary: primary.map(Value::to_string).unwrap_or_default(),
+            primary: primary.map(literal).unwrap_or_default(),
             quick_primary: primary.map(quick).unwrap_or_default(),
             additional: match additional {
                 None => Some(Vec::new()),
-                Some(Value::Array(items)) => Some(items.iter().map(Value::to_string).collect()),
+                Some(Value::Array(items)) => Some(items.iter().map(literal).collect()),
                 Some(_) => None,
             },
         }
@@ -165,8 +173,8 @@ impl LanguageProject {
     // port. Keep the original JSON in Snapshot and the Save request type strict.
     fn from_stored(mut row: Value) -> Result<(Self, Option<ProjectPortInputs>)> {
         fn port(value: &Value) -> u32 {
-            match value.as_u64() {
-                Some(n @ 1..=65535) => n as u32,
+            match value.as_f64() {
+                Some(n) if (1.0..=65535.0).contains(&n) && n.fract() == 0.0 => n as u32,
                 _ => 0,
             }
         }
