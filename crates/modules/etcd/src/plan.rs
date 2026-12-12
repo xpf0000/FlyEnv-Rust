@@ -15,6 +15,7 @@ pub(super) struct Plan {
     pub bin: PathBuf,
     pub version: String,
     identity: Fingerprint,
+    member: std::sync::OnceLock<super::storage::MemberIdentity>,
     pub settings: settings::Settings,
     pub work: tempfile::TempDir,
 }
@@ -32,6 +33,7 @@ impl Plan {
             bin: bin.into(),
             version,
             identity: install.identity,
+            member: Default::default(),
             settings,
             work,
         };
@@ -62,7 +64,8 @@ impl Plan {
         owner: &ManagedDirectory,
         access: ProfileAccess,
     ) -> Result<Option<ReleaseClaim>> {
-        if matches!(access, ProfileAccess::Reopen)
+        let existing = matches!(access, ProfileAccess::Reopen) || self.member.get().is_some();
+        if existing
             && !owner
                 .path
                 .join("profiles")
@@ -86,6 +89,17 @@ impl Plan {
                     "The etcd member belongs to a different release",
                 ));
             }
+            let identity = super::storage::MemberIdentity::read(&profile)?;
+            if self.member.get().is_some_and(|old| *old != identity) {
+                return Err(Error::new(
+                    "ownership",
+                    format!(
+                        "The etcd member changed in {}. Restore the original database and WAL before restarting.",
+                        profile.display()
+                    ),
+                ));
+            }
+            self.member.get_or_init(|| identity);
             // A private member may only contain directories and singly linked regular files.
             let mut dirs = vec![profile];
             while let Some(dir) = dirs.pop() {
@@ -100,7 +114,7 @@ impl Plan {
             }
             return Ok(None);
         }
-        if matches!(access, ProfileAccess::Reopen) {
+        if existing {
             return Err(Error::new(
                 "ownership",
                 "The running etcd member lost its release marker",

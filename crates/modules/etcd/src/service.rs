@@ -123,6 +123,8 @@ impl EtcdModule {
                 && lock(&self.service)?.owns_group_member(pid)
                 && plan.ready(pid).is_ok()
             {
+                // Bind a new member only once both owned listeners are ready.
+                plan.paths(&self.owner, super::plan::ProfileAccess::Reopen)?;
                 let mut owner = lock(&self.service)?;
                 owner.require_intent(*action)?;
                 if owner.observe("Etcd")?.state == Phase::Starting && owner.owns_group_member(pid) {

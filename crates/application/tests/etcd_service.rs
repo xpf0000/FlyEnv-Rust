@@ -373,7 +373,7 @@ fn real_members_with_private_ports_and_reopen() {
         ),
         versions[0]
     );
-    for replacement in [&bins[1], &copy] {
+    for replacement in [Some(&bins[1]), Some(&copy), None] {
         // The candidate stops the old member first and signals when rollback is imminent.
         let started = bad.join("candidate-entered");
         let resume = bad.join("release");
@@ -397,6 +397,28 @@ fn real_members_with_private_ports_and_reopen() {
             }
             assert!(started.is_file(), "candidate never entered startup");
             let previous = fs::read(&db).unwrap();
+            let Some(replacement) = replacement else {
+                let held = tmp.join("detached-db");
+                fs::rename(&db, &held).unwrap();
+                fs::copy(&held, &db).unwrap();
+                fs::write(&resume, "resume").unwrap();
+                let error = switch.join().unwrap().unwrap_err();
+                assert_eq!(error.code, "recovery");
+                assert!(
+                    error.message.contains("CANDIDATE-EXIT")
+                        && error.message.contains("member changed"),
+                    "{}",
+                    error.message
+                );
+                assert!(TcpStream::connect(("127.0.0.1", ports[0])).is_err());
+                assert_eq!(fs::read(&db).unwrap(), previous);
+                fs::remove_file(&db).unwrap();
+                fs::rename(&held, &db).unwrap();
+                println!(
+                    "rollback refused a substituted member file; neither version is listening"
+                );
+                return;
+            };
             fs::rename(&bins[0], &old_file).unwrap();
             fs::copy(replacement, &bins[0]).unwrap();
             let rows = call(&app, "application.installed", query.clone());
@@ -428,7 +450,9 @@ fn real_members_with_private_ports_and_reopen() {
             assert!(TcpStream::connect(("127.0.0.1", ports[0])).is_err());
             assert_eq!(fs::read(&db).unwrap(), previous);
         });
-        fs::rename(&old_file, &bins[0]).unwrap();
+        if replacement.is_some() {
+            fs::rename(&old_file, &bins[0]).unwrap();
+        }
         fs::remove_file(started).unwrap();
         fs::remove_file(resume).unwrap();
         select(&app, &installs, &bins[0]);
@@ -480,6 +504,78 @@ fn real_members_with_private_ports_and_reopen() {
         }
         fs::set_permissions(path, prior).unwrap();
     }
+    let held_data = tmp.join("held-data");
+    let held_wal = tmp.join("held-wal");
+    let assert_preserved = || {
+        for (route, bin) in [
+            ("etcd.restartSaved", &bins[0]),
+            ("etcd.restart", &bins[0]),
+            ("etcd.start", &bins[1]),
+        ] {
+            let result = app.request(
+                route,
+                &json!({"bin":bin,"generation":live["generation"]}).to_string(),
+            );
+            assert_eq!(result.unwrap_err().code, "ownership", "{route}");
+            assert_eq!(call(&app, "etcd.status", json!({})), live);
+        }
+        listeners(live["pid"].as_u64().unwrap(), ports);
+        assert_eq!(
+            ctl(
+                &bins[0],
+                ports[0],
+                &["get", "/marker", "--print-value-only"]
+            ),
+            versions[0]
+        );
+    };
+    let data = profile.join("data");
+    let journal = profile.join("wal");
+    fs::rename(&data, &held_data).unwrap();
+    fs::rename(&journal, &held_wal).unwrap();
+    assert_preserved();
+    assert!(!data.exists() && !journal.exists());
+    fs::rename(&held_data, &data).unwrap();
+    fs::create_dir(&journal).unwrap();
+    assert_preserved();
+    // A plausible WAL in another directory must not let the replacement take over.
+    let segment = fs::read_dir(&held_wal)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "wal"))
+        .unwrap();
+    let name = segment.file_name().unwrap();
+    fs::copy(&segment, journal.join(name)).unwrap();
+    assert_preserved();
+    fs::remove_file(journal.join(name)).unwrap();
+    fs::remove_dir(&journal).unwrap();
+    fs::rename(&held_wal, &journal).unwrap();
+    let db = data.join("member/snap/db");
+    let held_db = tmp.join("held-db");
+    fs::rename(&db, &held_db).unwrap();
+    fs::copy(&held_db, &db).unwrap();
+    assert_preserved();
+    fs::remove_file(&db).unwrap();
+    fs::rename(&held_db, &db).unwrap();
+    println!(
+        "detached member and substituted db or WAL: refused, PID {} retained both listeners and KV",
+        live["pid"]
+    );
+    let live = call(
+        &app,
+        "etcd.restartSaved",
+        json!({"bin":bins[0],"generation":live["generation"]}),
+    );
+    assert_eq!(live["state"], "running");
+    listeners(live["pid"].as_u64().unwrap(), ports);
+    assert_eq!(
+        ctl(
+            &bins[0],
+            ports[0],
+            &["get", "/marker", "--print-value-only"]
+        ),
+        versions[0]
+    );
     let release_marker = profile.join(".flyenv-release");
     let held = tmp.join("held-release-marker");
     fs::rename(&release_marker, &held).unwrap();

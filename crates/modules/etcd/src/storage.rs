@@ -1,6 +1,7 @@
 use super::*;
 use flyenv_core::files;
 use rustix::fs::{Access, Mode, OFlags, access, open};
+use std::os::unix::fs::MetadataExt;
 
 fn permission(path: &Path, cause: rustix::io::Errno) -> Error {
     Error::new(
@@ -57,4 +58,49 @@ pub(super) fn reopenable(profile: &Path, root: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// A release marker identifies the software, not the live member. The database
+/// changes on writes and WAL segments rotate, so track the DB and directory
+/// identities, not sizes, timestamps or individual segment names.
+#[derive(PartialEq, Eq)]
+pub(super) struct MemberIdentity {
+    db: (u64, u64),
+    wal: (u64, u64),
+    data: (u64, u64),
+}
+
+impl MemberIdentity {
+    pub(super) fn read(profile: &Path) -> Result<Self> {
+        let changed = || {
+            Error::new(
+                "ownership",
+                format!(
+                    "Missing or incomplete etcd member in {}. Restore its original data and WAL before restarting.",
+                    profile.display()
+                ),
+            )
+        };
+        let identity = |path: &Path, dir: bool| {
+            let meta = fs::symlink_metadata(path).map_err(|_| changed())?;
+            if (dir && !meta.is_dir()) || (!dir && (!meta.is_file() || meta.len() == 0)) {
+                return Err(changed());
+            }
+            Ok((meta.dev(), meta.ino()))
+        };
+        let wal = profile.join("wal");
+        let member = Self {
+            data: identity(&profile.join("data"), true)?,
+            db: identity(&profile.join("data/member/snap/db"), false)?,
+            wal: identity(&wal, true)?,
+        };
+        for entry in fs::read_dir(wal)? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|ext| ext == "wal") {
+                identity(&path, false)?;
+                return Ok(member);
+            }
+        }
+        Err(changed())
+    }
 }
