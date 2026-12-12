@@ -13,6 +13,11 @@ pub(super) struct Install {
     pub identity: Fingerprint,
 }
 impl InstallationProvider for EtcdModule {
+    fn installation_revision(&self) -> u64 {
+        self.packages
+            .revision
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
     fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
         scan::with_deadline(scan::deadline(), || {
             self.environment.generation();
@@ -34,11 +39,21 @@ impl InstallationProvider for EtcdModule {
             alternatives: &[],
             system_roots: &[],
         };
-        let candidates =
-            discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)?;
+        let packages = self.owner.path.join("packages");
+        let candidates = discover_with_layout(
+            layout,
+            Some(&packages),
+            dirs,
+            &permit,
+            &self.environment,
+            batch,
+        )?;
         let mut report = InstallationScan::default();
         let mut verified = BTreeMap::new();
         for c in candidates {
+            if c.source == "PoC" && !packages::owned_bin(&packages, &c.bin) {
+                continue;
+            }
             let version = self
                 .cache
                 .probe_with_fingerprint(
@@ -48,30 +63,11 @@ impl InstallationProvider for EtcdModule {
                     |value: &String| version_components(value).is_some(),
                     |bin| {
                         let home = self.owner.create_subdirectory(Path::new("home"))?;
-                        let mut command = std::process::Command::new(bin);
-                        command
-                            .env_clear()
-                            .current_dir(&home)
-                            .env("HOME", &home)
-                            .env("TMPDIR", &home)
-                            .env("PATH", "/usr/bin:/bin")
-                            .arg("--version");
-                        let out = permit
-                            .command_output(&mut command, std::time::Duration::from_secs(8))?;
-                        if !out.status.success() {
-                            return Err(Error::new("version", "The Etcd version command failed"));
-                        }
-                        let stdout = String::from_utf8_lossy(&out.stdout);
-                        let stderr = String::from_utf8_lossy(&out.stderr);
-                        let version = stdout
-                            .lines()
-                            .chain(stderr.lines())
-                            .find_map(|line| line.trim().strip_prefix("etcd Version: "))
-                            .filter(|s| version_components(s).is_some())
-                            .ok_or_else(|| {
-                                Error::new("version", "Expected the etcd server version banner")
-                            })?;
-                        Ok(version.to_owned())
+                        let mut command = probe(bin, &home);
+                        parse(
+                            permit
+                                .command_output(&mut command, std::time::Duration::from_secs(8))?,
+                        )
                     },
                 )
                 .map(|(version, identity)| {
@@ -107,4 +103,31 @@ impl InstallationProvider for EtcdModule {
         *existing = verified;
         Ok(report)
     }
+}
+
+pub(super) fn probe(bin: &Path, home: &Path) -> std::process::Command {
+    let mut command = std::process::Command::new(bin);
+    command
+        .env_clear()
+        .current_dir(home)
+        .env("HOME", home)
+        .env("TMPDIR", home)
+        .env("PATH", "/usr/bin:/bin")
+        .arg("--version");
+    command
+}
+
+pub(super) fn parse(out: std::process::Output) -> Result<String> {
+    if !out.status.success() {
+        return Err(Error::new("version", "The Etcd version command failed"));
+    }
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let version = stdout
+        .lines()
+        .chain(stderr.lines())
+        .find_map(|line| line.trim().strip_prefix("etcd Version: "))
+        .filter(|s| version_components(s).is_some())
+        .ok_or_else(|| Error::new("version", "Expected the etcd server version banner"))?;
+    Ok(version.to_owned())
 }
