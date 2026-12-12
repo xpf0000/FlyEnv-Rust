@@ -1,4 +1,6 @@
 //! Revision-checked project registration. Project files and child processes have separate owners.
+mod actions;
+pub use actions::ProjectEditor;
 mod documents;
 use documents::PickedBinding;
 mod run;
@@ -187,6 +189,10 @@ impl Snapshot {
 }
 
 pub trait ProjectRuntime {
+    /// Additional IDE offered by this language's project menu.
+    fn project_editor(&self) -> Option<ProjectEditor> {
+        None
+    }
     fn known(&self, bin: &Path) -> Result<(String, PathBuf)>;
     fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path>;
     #[cfg(unix)]
@@ -395,7 +401,21 @@ impl LanguageProjects {
         )
     }
     pub fn operations<'a>(&'a self, runtime: &'a dyn ProjectRuntime) -> Vec<ModuleOperation<'a>> {
+        self.operations_with_opener(runtime, actions::launch)
+    }
+
+    /// The native host controls dispatch. Client input cannot specify an executable or arguments.
+    pub fn operations_with_opener<'a>(
+        &'a self,
+        runtime: &'a dyn ProjectRuntime,
+        open: impl Fn(std::process::Command) -> Result<()> + 'a,
+    ) -> Vec<ModuleOperation<'a>> {
         vec![
+            ModuleOperation::new("moveProject", |request| self.move_project(request)),
+            ModuleOperation::new("openProject", move |request| {
+                open(self.open_command(runtime, request)?)?;
+                Ok(true)
+            }),
             ModuleOperation::new("groupProjects", |_: NoArgs| {
                 let _guard = lock(&self.project_lock)?;
                 let rows = self

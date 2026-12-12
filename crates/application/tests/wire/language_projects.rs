@@ -3,6 +3,9 @@ use flyenv_module_api::module::SoftwareModule;
 use serde_json::{Value, json};
 use std::path::Path;
 
+#[path = "../fixtures/project_opener.rs"]
+mod project_opener;
+
 pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
     let call = |op: &str, args: Value| -> Value {
         serde_json::from_str(
@@ -22,6 +25,35 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
     assert!(!saved["items"][0]["id"].as_str().unwrap().is_empty());
     let remove = json!({"id":saved["items"][0]["id"],"revision":saved["revision"]});
     let id = json!({"id":saved["items"][0]["id"]});
+    let movement = json!({"revision":saved["revision"],"id":id["id"],"index":0});
+    let ordered = call("moveProject", movement.clone());
+    assert_eq!(ordered, saved);
+    let open = json!({"revision":saved["revision"],"id":id["id"],"target":"Finder"});
+    let mut invalid = open.clone();
+    invalid["path"] = json!(root);
+    assert!(
+        app.request(&format!("{module}.ext.openProject"), &invalid.to_string())
+            .is_err()
+    );
+    // Replay the same registration through the native command recorder without launching Finder.
+    let home = tempfile::tempdir().unwrap();
+    let expected = root.canonicalize().unwrap();
+    let recorder = project_opener::app(home.path(), None, move |cmd| {
+        assert_eq!(cmd.get_program(), "/usr/bin/open");
+        assert_eq!(cmd.get_args().last(), Some(expected.as_os_str()));
+        Ok(())
+    });
+    std::fs::write(
+        home.path().join("fixture/projects.json"),
+        serde_json::to_string_pretty(&saved["items"]).unwrap(),
+    )
+    .unwrap();
+    let opened: Value = serde_json::from_str(
+        &recorder
+            .request("fixture.ext.openProject", &open.to_string())
+            .unwrap(),
+    )
+    .unwrap();
     let documents = call("projectFiles", id.clone());
     let members = call("groupProjects", json!({}));
     let package = (module == "node").then(|| call("package", id.clone()));
@@ -41,6 +73,8 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         "projectStatuses":{"args":{},"result":statuses},
         "projects":{"args":{},"result":empty},
         "saveProject":{"args":save,"result":saved},
+        "moveProject":{"args":movement,"result":ordered},
+        "openProject":{"args":open,"result":opened},
         "removeProject":{"args":remove,"result":removed}
     });
     let other = tempfile::tempdir().unwrap();

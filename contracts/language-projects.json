@@ -7,6 +7,9 @@
   "ProjectList": {"revision":"string","items":"LanguageProject[]"},
   "SaveProject": {"revision":"string","project":"LanguageProject"},
   "RemoveProject": {"revision":"string","id":"string"},
+  "MoveProject": {"revision":"string","id":"string","index":"u32"},
+  "ProjectOpenTarget": ["Finder","Terminal","VSCode","PhpStorm","WebStorm","Sublime","IntelliJ","GoLand","PyCharm","RubyMine","RustRover"],
+  "OpenProject": {"revision":"string","id":"string","target":"ProjectOpenTarget"},
   "ProjectId": {"id":"string"},
   "ProjectAction": {"id":"string","expectedPath?":"string"},
   "GroupProject": {"id":"string","path":"string","label":"string","port":"u32"},
@@ -22,6 +25,8 @@
     "projectStop": {"args":"ProjectAction","result":"ProjectRunState"},
     "projects": {"args":"NoArgs","result":"ProjectList"},
     "saveProject": {"args":"SaveProject","result":"ProjectList"},
+    "moveProject": {"args":"MoveProject","result":"ProjectList"},
+    "openProject": {"args":"OpenProject","result":"boolean"},
     "removeProject": {"args":"RemoveProject","result":"ProjectList"}
   }
 }
