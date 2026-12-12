@@ -110,13 +110,48 @@ fn package_changes_and_service_starts_guard_the_same_cellar() {
         running["pid"]
     );
     call("etcd.stopVersion", json!({"bin":bin})).unwrap();
+    // A zero exit after Ctrl+C is still a cancellation. Until the handler
+    // actually exits, both Cellar users and other mutations must stay out.
+    let wait_for = |marker: &str| {
+        let until = Instant::now() + Duration::from_secs(15);
+        while !root.join(marker).exists() {
+            assert!(Instant::now() < until);
+            thread::sleep(Duration::from_millis(25));
+        }
+    };
+    fs::write(root.join("cancel-test"), "").unwrap();
+    let canceled = install().unwrap();
+    let id = &canceled["id"];
+    wait_for("cancel-ready");
+    call("terminal.write", json!({"id":id,"data":"\x03"})).unwrap();
+    wait_for("canceling");
+    let pending = call("terminal.read", json!({"id":id})).unwrap();
+    assert_eq!(pending["canceled"], true);
+    assert_eq!(pending["finished"], false);
+    assert!(pending["code"].is_null());
+    assert_eq!(
+        call("etcd.startVersion", json!({"bin":bin}))
+            .unwrap_err()
+            .code,
+        "packageInUse"
+    );
+    assert_eq!(
+        call(
+            "terminal.open",
+            json!({"action":"uninstall","key":"legacy-check","confirmed":true})
+        )
+        .unwrap_err()
+        .message,
+        "terminal.brew_busy"
+    );
+    fs::remove_file(root.join("cancel-test")).unwrap();
+    let outcome = call("terminal.close", json!({"id":id})).unwrap();
+    assert_eq!(outcome["code"], 0);
+    assert_eq!(outcome["canceled"], true);
+    assert!(!root.join("brew-nginx").exists());
     fs::write(root.join("pause"), "").unwrap();
     let session = install().unwrap();
-    let until = Instant::now() + Duration::from_secs(15);
-    while !root.join("waiting").exists() {
-        assert!(Instant::now() < until);
-        thread::sleep(Duration::from_millis(25));
-    }
+    wait_for("waiting");
     assert_eq!(install().unwrap()["id"], session["id"]);
     for op in ["start", "startVersion", "restart", "restartSaved"] {
         let err = call(&format!("etcd.{op}"), json!({"bin":bin,"generation":0})).unwrap_err();
@@ -133,6 +168,7 @@ fn package_changes_and_service_starts_guard_the_same_cellar() {
         let status = call("terminal.read", json!({"id":session["id"]})).unwrap();
         if status["finished"] == true {
             assert_eq!(status["code"], 0);
+            assert_eq!(status["canceled"], false);
             break;
         }
         assert!(Instant::now() < until);

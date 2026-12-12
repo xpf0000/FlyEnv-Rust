@@ -199,9 +199,14 @@ impl HomebrewCoordinator {
         } else {
             None
         };
-        let opened = terminals
-            .open(options, owner, spec)
-            .map_err(terminal_error)?;
+        let open = TerminalManager::open;
+        #[cfg(target_os = "macos")]
+        let open = if gate.is_some() {
+            TerminalManager::open_managed
+        } else {
+            open
+        };
+        let opened = open(terminals, options, owner, spec).map_err(terminal_error)?;
         #[cfg(target_os = "macos")]
         if let Some((mut guard, installation)) = gate {
             *guard = Some((opened.id, installation));

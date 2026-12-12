@@ -70,6 +70,20 @@ elif args[0] in {"install", "uninstall"}:
     else:
         flags = ["--follow-dependents", "-v"] if action == "uninstall" else ["-v"]
         assert args == [action, *flags, name] and name in ports
+    if manager == "brew" and (root / "cancel-test").is_file():
+        import signal
+
+        def cancel(*_):
+            (root / "canceling").touch()
+            deadline = time.monotonic() + 4
+            while (root / "cancel-test").exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            sys.exit(0)
+
+        signal.signal(signal.SIGTERM, cancel)
+        (root / "cancel-ready").touch()
+        time.sleep(10)
+        sys.exit(24)
     if (root / "pause").exists():
         (root / "waiting").touch()
         deadline = time.monotonic() + 15

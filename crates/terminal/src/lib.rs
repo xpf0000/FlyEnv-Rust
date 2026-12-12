@@ -1,12 +1,14 @@
 //! Native pseudo-terminal sessions. Views attach, detach, and resume by a provider's stable key.
 mod command;
+#[cfg(target_os = "macos")]
+mod managed;
 mod output;
 mod session;
 
 pub use command::{CommandSpec, Program};
 pub use output::TerminalBatch;
 use serde::Serialize;
-use session::{Session, lock};
+use session::{Lifetime, Session, lock};
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -99,6 +101,27 @@ impl TerminalManager {
         owner: &str,
         command: CommandSpec,
     ) -> Result<Opened, String> {
+        self.open_with(options, owner, command, Lifetime::Interactive)
+    }
+
+    /// Await the complete command tree even when its PTY leader exits first.
+    #[cfg(target_os = "macos")]
+    pub fn open_managed(
+        &self,
+        options: SessionOptions,
+        owner: &str,
+        command: CommandSpec,
+    ) -> Result<Opened, String> {
+        self.open_with(options, owner, command, Lifetime::Managed)
+    }
+
+    fn open_with(
+        &self,
+        options: SessionOptions,
+        owner: &str,
+        command: CommandSpec,
+        lifetime: Lifetime,
+    ) -> Result<Opened, String> {
         let _lifecycle = lock(&self.lifecycle);
         let id = {
             let mut state = lock(&self.state);
@@ -118,7 +141,7 @@ impl TerminalManager {
                 .ok_or("terminal.id_exhausted")?;
             state.next
         };
-        let session = Session::start(id, options, owner, command)?;
+        let session = Session::start(id, options, owner, command, lifetime)?;
         let result = Opened {
             id: session.id,
             pid: session.pid,

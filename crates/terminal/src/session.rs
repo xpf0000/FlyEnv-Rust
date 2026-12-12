@@ -28,7 +28,21 @@ pub(crate) fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
     value.lock().unwrap_or_else(|poison| poison.into_inner())
 }
 
+pub(super) enum Lifetime {
+    Interactive,
+    #[cfg(target_os = "macos")]
+    Managed,
+}
+
+pub(super) enum Request {
+    Poll,
+    #[cfg(target_os = "macos")]
+    Cancel,
+}
+
 struct Process {
+    #[cfg(target_os = "macos")]
+    managed: Option<crate::managed::Managed>,
     child: Box<dyn Child + Send + Sync>,
     exit: Option<(u32, Option<String>)>,
     error: Option<String>,
@@ -36,9 +50,23 @@ struct Process {
 
 impl Process {
     fn poll(&mut self) -> Result<bool, String> {
-        if self.exit.is_none()
-            && let Some(status) = self.child.try_wait().map_err(|e| e.to_string())?
+        self.update(Request::Poll)
+    }
+
+    fn update(&mut self, _request: Request) -> Result<bool, String> {
+        if self.exit.is_some() {
+            return Ok(true);
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(tree) = &mut self.managed
+            && !tree
+                .settled(self.child.process_id(), _request)
+                .map_err(|e| e.to_string())?
         {
+            return Ok(false);
+        }
+        if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {
+            self.error = None;
             self.exit = Some((status.exit_code(), status.signal().map(str::to_owned)));
         }
         Ok(self.exit.is_some())
@@ -63,6 +91,7 @@ impl Session {
         request: SessionOptions,
         owner: &str,
         spec: CommandSpec,
+        _lifetime: Lifetime,
     ) -> Result<Self, String> {
         let command = spec.build()?;
         let dims = size(request.cols, request.rows)?;
@@ -79,6 +108,8 @@ impl Session {
 
         let pid = child.process_id();
         let process = Arc::new(Mutex::new(Process {
+            #[cfg(target_os = "macos")]
+            managed: matches!(_lifetime, Lifetime::Managed).then(crate::managed::Managed::default),
             child,
             exit: None,
             error: None,
@@ -129,12 +160,27 @@ impl Session {
         }
         let code = proc.exit.as_ref().map(|s| s.0);
         let signal = proc.exit.as_ref().and_then(|s| s.1.as_deref());
-        Ok(lock(&self.output).read(after, code, signal))
+        let batch = lock(&self.output).read(after, code, signal);
+        #[cfg(target_os = "macos")]
+        if let Some(tree) = &proc.managed {
+            return Ok(TerminalBatch {
+                canceled: tree.canceled(),
+                ..batch
+            });
+        }
+        Ok(batch)
     }
 
     pub fn write(&self, data: &str) -> Result<(), String> {
         if data.len() > 1024 * 1024 {
             return Err("terminal.input_too_large".into());
+        }
+        #[cfg(target_os = "macos")]
+        if data == "\x03" {
+            let mut proc = lock(&self.process);
+            if proc.managed.is_some() {
+                return proc.update(Request::Cancel).map(|_| ());
+            }
         }
         let mut input = lock(&self.input);
         input
@@ -151,6 +197,15 @@ impl Session {
 
     pub fn close(&self) -> Result<(), String> {
         let mut proc = lock(&self.process);
+        #[cfg(target_os = "macos")]
+        if proc.managed.is_some() {
+            while !proc.update(Request::Cancel)? {
+                drop(proc);
+                thread::sleep(Duration::from_millis(50));
+                proc = lock(&self.process);
+            }
+            return Ok(());
+        }
         if proc.poll()? {
             return Ok(());
         }

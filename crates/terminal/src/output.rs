@@ -16,6 +16,7 @@ pub struct TerminalBatch {
     pub error: Option<String>,
     pub code: Option<u32>,
     pub finished: bool,
+    pub canceled: bool,
     pub signal: Option<String>,
 }
 
@@ -67,6 +68,7 @@ impl Output {
             error: self.error.clone(),
             code: exit,
             finished: finished && exit.is_some(),
+            canceled: false,
             signal: signal.map(str::to_owned),
         }
     }
