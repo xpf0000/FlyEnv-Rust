@@ -75,7 +75,7 @@ def serve(port):
 
 
 def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_folders,
-           check_config_panels, check_config_export):
+           check_config_panels, check_config_export, check_config_import):
     helper = base / 'packaged-application'
     subprocess.run(['/usr/bin/swiftc', ROOT / 'tests/ui/packaged-application.swift', '-o', helper], check=True)
 
@@ -253,6 +253,26 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
             drive_pid(pid, 'press', 'config-save')
             await_result(lambda: conf.read_bytes() == template.encode(), 'Explicit Save did not commit the draft')
         print('Verified native export, both overwrite decisions and explicit draft save.', flush=True)
+    if check_config_import:
+        original = conf.read_bytes()
+        folder = base / ('FlyEnv-Config-Import-' + base.name)
+        folder.mkdir()
+        source = folder / 'FlyEnv-Input.conf'
+        imported = original + b'\n# Private macOS native import proof\n'
+        source.write_bytes(imported)
+        with launch_for_file_panels(helper, program, base) as pid:
+            drive_pid(pid, 'press', 'nav-nginx')
+            drive_pid(pid, 'press', 'tab-config')
+            drive_pid(pid, 'enabled', 'config-check')
+            drive_pid(pid, 'press', 'config-import')
+            drive_pid(pid, 'import-private-config', str(source))
+            drive_pid(pid, 'enabled', 'config-import')
+            drive_pid(pid, 'disabled', 'config-check')
+            assert conf.read_bytes() == original
+            drive_pid(pid, 'press', 'config-save')
+            await_result(lambda: conf.read_bytes() == imported, 'Explicit Save did not commit the imported bytes')
+            assert source.read_bytes() == imported
+        print('Verified native import and explicit save of the exact file bytes.', flush=True)
 
 
 def main():
@@ -267,6 +287,8 @@ def main():
                         help='Also verify native Open/Save cancellation and Finder selection')
     parser.add_argument('--check-config-export', action='store_true',
                         help='Also export an isolated configuration through the native Save panel')
+    parser.add_argument('--check-config-import', action='store_true',
+                        help='Also import an isolated configuration through the native Open panel')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
@@ -277,7 +299,8 @@ def main():
                Path(tmp).resolve(), check_folder_cancel=args.check_folder_cancel,
                check_scan_folders=args.check_scan_folders,
                check_config_panels=args.check_config_panels,
-               check_config_export=args.check_config_export)
+               check_config_export=args.check_config_export,
+               check_config_import=args.check_config_import)
 
 
 if __name__ == '__main__':

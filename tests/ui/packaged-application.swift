@@ -64,14 +64,16 @@ func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
     return value
 }
 
-func findElement(in candidates: [AXUIElement], matching: (AXUIElement) -> Bool) -> AXUIElement? {
+func findElement(in candidates: [AXUIElement], children: [String] = ["AXChildren", "AXSheets"],
+                 matching: (AXUIElement) -> Bool) -> AXUIElement? {
     var pending = candidates
     var visited = Set<AXUIElement>()
     while let node = pending.popLast() {
         guard visited.insert(node).inserted else { continue }
         if matching(node) { return node }
-        pending.append(contentsOf: ((attribute(node, "AXChildren") as? [AXUIElement]) ?? []).reversed())
-        pending.append(contentsOf: (attribute(node, "AXSheets") as? [AXUIElement]) ?? [])
+        for name in children {
+            pending.append(contentsOf: ((attribute(node, name) as? [AXUIElement]) ?? []).reversed())
+        }
     }
     return nil
 }
@@ -299,6 +301,34 @@ func decideConfigOverwrite() -> Int32 {
     return 0
 }
 
+func openPrivateConfig() -> Int32 {
+    let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
+    let folder = file.deletingLastPathComponent()
+    guard isPrivateFixture(folder.deletingLastPathComponent()),
+          folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-"),
+          file.lastPathComponent == "FlyEnv-Input.conf",
+          (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+    else { return 6 }
+    let titles = ["Open"]
+    let navigation = navigatePanel(to: file, accepting: titles)
+    guard navigation == 0 else { return navigation }
+    let contents = ["AXChildren", "AXSheets", "AXContents", "AXRows", "AXColumns", "AXVisibleChildren"]
+    guard confirmPanel(accepting: titles, matching: { panel in
+        let directory = findElement(in: [panel]) {
+            attribute($0, "AXRole") as? String == "AXPopUpButton"
+                && matchesLabel($0, folder.lastPathComponent)
+        }
+        return directory != nil && findElement(in: [panel], children: contents) {
+            matchesLabel($0, file.lastPathComponent)
+        } != nil
+    }) else {
+        fputs("Unable to confirm the exact private configuration in the Open panel.\n", stderr)
+        return 13
+    }
+    print("Confirmed the private configuration in the native Open panel")
+    return 0
+}
+
 func verifyFinderReveal() -> Int32 {
     let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let folder = file.deletingLastPathComponent()
@@ -355,6 +385,7 @@ if action == "verify-finder-selection" { exit(verifyFinderReveal()) }
 if action == "choose-private-folder" { exit(choosePrivateFolder()) }
 if action == "export-private-config" { exit(exportPrivateConfig()) }
 if action == "decide-config-overwrite" { exit(decideConfigOverwrite()) }
+if action == "import-private-config" { exit(openPrivateConfig()) }
 
 let deadline = Date().addingTimeInterval(14)
 while Date() < deadline && !application.isTerminated {

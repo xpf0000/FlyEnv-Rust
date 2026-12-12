@@ -14,12 +14,13 @@ python3 scripts/archive-macos.py --dist "$package_dir"
 unzip -tq "$package_dir/FlyEnv-Native-PoC-macOS-arm64.zip"
 codesign --verify --deep --strict "$app"
 python3 tests/ui/verify-packaged-nginx.py --app "$app" --nginx /opt/homebrew/bin/nginx \
-  --check-folder-cancel --check-scan-folders --check-config-panels --check-config-export
+  --check-folder-cancel --check-scan-folders --check-config-panels --check-config-export --check-config-import
 python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl \
   /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl
 ```
 
-- **配置另存**。真实 AppKit Save 面板选中私有目录并确认。磁盘生成 `nginx-custom.conf`，输出与草稿逐字节相等。受管文件和已修改状态保留到显式 Save，之后独立读取确认新内容。旧包真实面板曾产生 `nginx-custom.conf.conf`。同一包追加复跑原生覆盖提示的 Cancel 和 Replace，分别复核既有字节保留和替换。完整流程退出 0，应用 PID 41391、Nginx PID 41415、回环端口 52044。正向导入继续验收。[系统面板证据](config-system-panel.md)
+- **配置另存**。真实 AppKit Save 面板选中私有目录并确认。磁盘生成 `nginx-custom.conf`，输出与草稿逐字节相等。受管文件和已修改状态保留到显式 Save，之后独立读取确认新内容。旧包真实面板曾产生 `nginx-custom.conf.conf`。同一包追加复跑原生覆盖提示的 Cancel 和 Replace，分别复核既有字节保留和替换。完整流程退出 0，应用 PID 41391、Nginx PID 41415、回环端口 52044。[系统面板证据](config-system-panel.md)
+- **配置导入**。用真实 Open 面板选择私有配置。显式保存前受管文件逐字一致，保存后逐字等于导入文件，导入源保持。包内定向运行退出 0，应用 PID 41920、Nginx PID 41945、回环端口 52279。同一命令将全部文件面板用例与 Nginx 工作流合跑再次退出 0，回环端口为 52295。[系统面板证据](config-system-panel.md)
 - **Nginx**。实际 HTTP 200、访问日志、配置与选择重开和正常退出全通过。应用 PID 40228、Nginx PID 40285、回环端口 51591。实际系统选择器取消两次、增加与替换扫描目录并重开通过。配置 Open/Save 取消、两次 Finder 实际选中 `nginx.conf` 和 `access.log` 通过。测试读取本机已有的 Homebrew Nginx。
 - **PostgreSQL**。现有的两版 Homebrew `pg_ctl` 用于各自的隔离数据目录。17.10 与 18.4 实际建库写入、重开读取、直接切换和退出后回收通过。该项与 Nginx 同一归档，验证进程退出 0。
 
