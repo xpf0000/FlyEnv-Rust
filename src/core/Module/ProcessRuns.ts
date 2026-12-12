@@ -8,7 +8,7 @@ export interface ProcessRunProvider {
   statuses(): Promise<ProcessRunState[]>
   start(id: string, expectedPath?: string): Promise<ProcessRunState>
   stop(id: string, expectedPath?: string): Promise<ProcessRunState>
-  restart?(id: string): Promise<ProcessRunState>
+  restart?(id: string, expectedPath?: string): Promise<ProcessRunState>
 }
 
 export class ProcessRuns {

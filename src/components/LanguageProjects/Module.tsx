@@ -1,13 +1,13 @@
 import type { StaticController } from "../../core/Module/ModuleStaticItem"
 import type { StartupTarget } from "../../core/Module/StartupTargets"
-import { platform, signal, type JSX } from "nsh"
+import { platform, signal } from "nsh"
 import { ProjectDocuments } from "./ProjectDocuments"
 import { confirm } from "../UI/index"
-import { Projects } from "./Projects"
+import { Projects, type RowAction } from "./Projects"
 import { ProjectRuns } from "./ProjectRuns"
 import { ProjectStore } from "./ProjectStore"
-import type { Operations } from "./Wire"
-import { type Installation } from "../../bridge"
+import type { Operations, ProjectOpenTarget } from "./Wire"
+import { BackendError, type Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { ModuleDefinition } from "../../core/AppModules"
 import { lazyModule } from "../../core/Module/LazyService"
@@ -25,7 +25,8 @@ import VersionManager from "../VersionManager/Index"
 type Options = {
   title: () => string
   runtimeLabel: () => string
-  rowAction?: (id: string) => JSX.Element
+  rowAction?: RowAction
+  editor?: ProjectOpenTarget
   inUse?: () => boolean
   catalogSessions?: TerminalSessions
   managers?: readonly Manager[]
@@ -66,6 +67,8 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       list: id => client.specific("projectFiles", {id}),
       read: key => client.readConfig(key),
       save: client.saveConfig,
+      missingMessage: error => error instanceof BackendError && ["missing", "permission"].includes(error.code)
+        ? t("languageProjects.missingEnvironment") : undefined,
       discard: () => confirm(t("modified"), t("languageProjects.discardDocument")),
       saved: file => notify("saved", file.path),
     }, current)
@@ -73,6 +76,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       {
         read: () => client.specific("projects", {}),
         save: (revision, project) => client.specific("saveProject", { revision, project }),
+        move: (revision, id, index) => client.specific("moveProject", { revision, id, index }),
         remove: (revision, id) => client.specific("removeProject", { revision, id }),
       },
       current,
@@ -85,6 +89,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       },
       current,
       fail,
+      (id, revision) => client.specific("projectTerminal", {id, revision}),
     )
     const services = () => projects.snapshot()?.items.filter((item) => item.isService) ?? []
     const hasRunning = () => services().some((item) => runs.owned(item.id))
@@ -109,6 +114,8 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
             title={options.title()}
             runtimeLabel={options.runtimeLabel()}
             rowAction={options.rowAction}
+            editor={options.editor}
+            open={(revision, id, target) => client.specific("openProject", { revision, id, target })}
             installations={list.installations}
             scanError={list.scanError}
             scan={loadInstalled}
@@ -133,10 +140,10 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         const [rows, ready] = await Promise.all([client.specific("groupProjects", {}), runs.refresh()])
         if (!ready) throw new Error(runs.error())
         return rows.map(row => ({
-          kind: "language-project", identity: row.id, path: row.path, label: row.label || row.path, port: row.port,
+          kind: "language-project", identity: row.id, path: row.path, label: row.label || row.path, port: row.port || undefined,
           state: () => {
             const phase = runs.state(row.id)?.state
-            if (runs.pending(row.id) || phase === "starting" || phase === "stopping") return "executing"
+            if (runs.busy(row.id) || phase === "starting" || phase === "stopping") return "executing"
             return phase === "running" ? "running" : "stopped"
           },
           async run(action) {
@@ -153,11 +160,11 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         running: hasRunning,
         disabled: () =>
           projects.busy() ||
-          runs.groupBusy() ||
+          runs.groupBusy() || runs.anyDispatch() ||
           !services().length ||
           (!runs.ready() && !hasRunning()),
         disabledReason: () =>
-          runs.groupBusy()
+          runs.groupBusy() || runs.anyDispatch()
             ? "busy"
             : !runs.ready()
               ? "serviceStatusUnavailable"
@@ -173,7 +180,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         void runs.refresh()
       },
       dirty: () => dirty() || files.dirty(),
-      inUse: () => projects.busy() || runs.inUse() || files.saving() || !!operations?.pending() ||
+      inUse: () => projects.busy() || runs.anyDispatch() || runs.inUse() || files.saving() || !!operations?.pending() ||
         !!options.catalogSessions?.owns(metadata.typeFlag) || !!options.inUse?.() || !!additional?.pending?.() ||
         !!staticSource?.active() || !!staticSource?.busy(),
       refreshInstalled: () => {

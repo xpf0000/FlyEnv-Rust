@@ -41,6 +41,21 @@ export interface RemoveProject {
   revision: string
   id: string
 }
+export interface MoveProject {
+  revision: string
+  id: string
+  index: number
+}
+export type ProjectOpenTarget = "Finder" | "Terminal" | "VSCode" | "PhpStorm" | "WebStorm" | "Sublime" | "IntelliJ" | "GoLand" | "PyCharm" | "RubyMine" | "RustRover"
+export interface OpenProject {
+  revision: string
+  id: string
+  target: ProjectOpenTarget
+}
+export interface ProjectTerminal {
+  id: string
+  revision: string
+}
 export interface ProjectId {
   id: string
 }
@@ -69,15 +84,19 @@ export interface ProjectDocument {
 }
 export interface ProjectFiles {
   configs: ProjectDocument[]
+  environment: ProjectDocument[]
   logs: ProjectDocument[]
 }
 export interface Operations {
   projectFiles: { args: ProjectId; result: ProjectFiles }
   groupProjects: { args: NoArgs; result: GroupProject[] }
   projectStatuses: { args: NoArgs; result: ProjectRunState[] }
+  projectTerminal: { args: ProjectTerminal; result: boolean }
   projectStart: { args: ProjectAction; result: ProjectRunState }
   projectStop: { args: ProjectAction; result: ProjectRunState }
   projects: { args: NoArgs; result: ProjectList }
   saveProject: { args: SaveProject; result: ProjectList }
+  moveProject: { args: MoveProject; result: ProjectList }
+  openProject: { args: OpenProject; result: boolean }
   removeProject: { args: RemoveProject; result: ProjectList }
 }

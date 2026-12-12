@@ -20,6 +20,7 @@ export function createJavaModule(additional: Additional) {
     capabilities: ["installations", "projectServices", "config", "logs"],
   }, {
     title: () => t("javaProjects.title"),
+    editor: "IntelliJ",
     runtimeLabel: () => t("javaProjects.bind"),
     additional,
   })

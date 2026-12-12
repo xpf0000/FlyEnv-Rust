@@ -30,6 +30,7 @@ export function Configuration(p: {
     readMode(): Promise<boolean>
     setMode(common: boolean): Promise<boolean>
   }
+  fileOnly?: boolean
   editorId: string
   language?: string
   documentation?: string
@@ -69,7 +70,7 @@ export function Configuration(p: {
         if (alive && !modeChanged) mode.set(common ? "common" : "code")
       })
       .catch(fail)
-  void p.tools
+  if (!p.fileOnly) void p.tools
     .defaults()
     .then((value) => {
       if (alive) defaultText.set(value)
@@ -118,7 +119,7 @@ export function Configuration(p: {
   keymap.bind("mod+f", showFind)
   keymap.bind(platform.os === "macos" ? "mod+alt+f" : "mod+h", showFind)
   return (
-    <View class={panel}>
+    <View class={p.fileOnly ? "min-h-0 flex-1" : panel}>
       <If
         when={!!config() || !!p.document.missing()}
         else={
@@ -190,7 +191,7 @@ export function Configuration(p: {
           />
         </If>
       </If>
-      <View class={footer}>
+      <View class={p.fileOnly ? "h-[60px] flex-row items-center gap-3 border-t border-border px-5" : footer}>
         <If when={!!p.common}>
           <Tabs class="flex-row items-center">
             <Each of={["code", "common"]}>
@@ -216,7 +217,7 @@ export function Configuration(p: {
             </Each>
           </Tabs>
         </If>
-        <View class="flex-row">
+        <View class={p.fileOnly ? "flex-row gap-3" : "flex-row"}>
           <IconButton
             fileTool
             name="FolderOpened"
@@ -237,17 +238,19 @@ export function Configuration(p: {
               <View class="absolute top-1 right-1 rounded-full size-1.5 bg-destructive" />
             </If>
           </View>
-          <IconButton
-            fileTool
-            id="config-default"
-            name="LoadDefault"
-            label={t("configDefault")}
-            disabled={unavailable() || defaultText() === null}
-            onPress={() => {
-              const text = defaultText()
-              if (text !== null) p.document.replaceDraft(text)
-            }}
-          />
+          <If when={!p.fileOnly}>
+            <IconButton
+              fileTool
+              id="config-default"
+              name="LoadDefault"
+              label={t("configDefault")}
+              disabled={unavailable() || defaultText() === null}
+              onPress={() => {
+                const text = defaultText()
+                if (text !== null) p.document.replaceDraft(text)
+              }}
+            />
+          </If>
         </View>
         <View class="flex-row">
           <IconButton
@@ -272,7 +275,7 @@ export function Configuration(p: {
             onPress={() => { if (p.documentation) void openUrl(p.documentation).catch(fail) }} />
         </If>
         <View class="flex-1" />
-        <Action label={t("search")} onPress={showFind} disabled={!config()} />
+        <If when={!p.fileOnly}><Action label={t("search")} onPress={showFind} disabled={!config()} /></If>
         <If when={!!p.check}>
           <IconButton
             id="config-check"
@@ -282,13 +285,15 @@ export function Configuration(p: {
             onPress={() => p.check?.run()}
           />
         </If>
-        <IconButton
-          id="config-reload"
-          name="Refresh"
-          label={t("reload")}
-          disabled={loading() || saving() || pending()}
-          onPress={() => void loadFile()}
-        />
+        <If when={!p.fileOnly}>
+          <IconButton
+            id="config-reload"
+            name="Refresh"
+            label={t("reload")}
+            disabled={loading() || saving() || pending()}
+            onPress={() => void loadFile()}
+          />
+        </If>
       </View>
     </View>
   )

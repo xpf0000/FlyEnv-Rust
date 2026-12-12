@@ -1,0 +1,184 @@
+import { cleanup, Clipboard, Image, Overlay, signal, Text, View, type Bounds, type ViewRef } from "nsh"
+import { Button, Popover, Slider } from "nsh/base"
+import { fail, notify } from "../../core/Notification"
+import { t } from "../../lang"
+import { icon } from "../UI/icons"
+import type { LanguageProject, ProjectOpenTarget } from "./Wire"
+
+const label = (key: string) => t("languageProjects." + key)
+const targets: ProjectOpenTarget[] = ["Terminal", "VSCode", "PhpStorm", "WebStorm", "Sublime"]
+const names: Partial<Record<ProjectOpenTarget, string>> = {
+  VSCode: "Visual Studio Code",
+  IntelliJ: "IntelliJ IDEA",
+  Sublime: "Sublime Text",
+}
+
+async function copy(path: string) {
+  try {
+    const result = await Clipboard.writeText(path)
+    if (result === "failed") notify("clipboardError", undefined, true)
+    else notify("copied")
+  } catch (error) {
+    fail(error)
+  }
+}
+
+export function ProjectMenu(p: {
+  project: LanguageProject
+  disabled: boolean
+  editing: boolean
+  editor?: ProjectOpenTarget
+  action?: { id: string; title: string; icon: string }
+  extra: () => void
+  open: (target: ProjectOpenTarget) => void
+  edit: () => void
+  terminal: () => void
+  terminalDisabled: boolean
+  environment: () => void
+  logs: () => void
+  configs: () => void
+  remove: () => void
+  count: number
+  index: number
+  preview: (index: number) => void
+  finish: () => void
+}) {
+  const visible = signal(false),
+    sorting = signal<Bounds | undefined>(undefined)
+  let sortRow!: ViewRef
+  let leave: ReturnType<typeof setTimeout> | undefined
+  let enter: ReturnType<typeof setTimeout> | undefined
+  const clear = () => {
+    clearTimeout(leave)
+    clearTimeout(enter)
+  }
+  cleanup(clear)
+  const sort = async () => {
+    const row = await sortRow?.measure()
+    if (row && visible()) sorting.set({ origin: row.pagePosition, size: row.bounds.size })
+  }
+  const finish = () => {
+    if (!sorting()) return
+    sorting.set(undefined)
+    p.finish()
+    show(false)
+  }
+  const show = (next: boolean) => {
+    clear()
+    visible.set(next && !p.editing)
+  }
+  const hideLater = () => {
+    clear()
+    leave = setTimeout(() => show(false), 220)
+  }
+  const item = (key: string, title: string, glyph: string, run: () => void, disabled = false) => (
+    <Button
+      testID={"project-" + key + "-" + p.project.id}
+      accessibilityLabel={title}
+      class="h-[35.6px] flex-row items-center gap-3 px-[15px] hover:bg-[#466c99]/50 focus-visible:bg-[#466c99]/50 disabled:opacity-60"
+      disabled={disabled}
+      onPress={() => {
+        if (key !== "sort") show(false)
+        run()
+      }}
+    >
+      <Image src={icon(glyph)} class="size-[13px] tint-white" />
+      <Text class="text-sm text-white">{title}</Text>
+    </Button>
+  )
+  return (
+    <>
+      <Popover
+        open={visible()}
+        onOpenChange={({ open }) => show(open)}
+        placement="left"
+        align="start"
+        offset={12}
+        margin={10}
+        popupClass="rounded shadow-md bg-[#466c99]/60"
+        popupStyle={{ backdropFilter: "blur(5px)" }}
+        trigger={
+          <Button
+            disabled={p.editing}
+            testID={"project-more-" + p.project.id}
+            accessibilityLabel={label("operation")}
+            onMouseEnter={() => {
+              clear()
+              enter = setTimeout(() => show(true), 180)
+            }}
+            onMouseLeave={hideLater}
+            class="size-7 items-center justify-center rounded focus-visible:outline"
+          >
+            <Image
+              src={icon("more1")}
+              class={visible() ? "size-[22px] tint-warning" : "size-[22px] tint-foreground"}
+            />
+          </Button>
+        }
+      >
+        <View class="w-[232px]" onMouseEnter={clear} onMouseLeave={hideLater}>
+          {item("open", label("open"), "folder", () => p.open("Finder"))}
+          {item("edit", label("editAction"), "edit", p.edit, p.disabled)}
+          <If when={!!p.action}>{item(p.action!.id, p.action!.title, p.action!.icon, p.extra)}</If>
+          <If when={p.project.isService}>
+            {item("terminal", label("terminal"), "play", p.terminal, p.disabled || p.terminalDisabled)}
+          </If>
+          {item("environment", label("projectEnvironment"), "config", p.environment)}
+          {item("copy", label("copyPath"), "dirpath", () => void copy(p.project.path))}
+          {item("logs", label("logTitle"), "log", p.logs)}
+          <If when={p.project.configPath.length > 0}>
+            {item("configs", t("config"), "config", p.configs)}
+          </If>
+          <Each of={p.editor ? [...targets, p.editor] : targets} key={(target) => target}>
+            {(target) =>
+              item(
+                "open-" + target(),
+                t("languageProjects.openWith", { app: names[target()] ?? target() }),
+                target() === "IntelliJ" ? "idea" : target().toLowerCase(),
+                () => p.open(target()),
+              )
+            }
+          </Each>
+          <View ref={sortRow}>{item("sort", label("sort"), "sort", () => void sort(), p.disabled)}</View>
+          {item("remove", label("deleteTitle"), "trash", p.remove, p.disabled)}
+        </View>
+      </Popover>
+      <If when={!!sorting()}>
+        <Overlay
+          anchor={sorting()}
+          placement="left"
+          offset={12}
+          margin={10}
+          onPressOutside={finish}
+          onCancel={finish}
+          class="rounded shadow-md bg-[#466c99]/60"
+          style={{ backdropFilter: "blur(5px)" }}
+        >
+          <View class="h-[265px] w-[98px] items-center pt-[35px]">
+            <Slider
+              testID={"project-position-" + p.project.id}
+              accessibilityLabel={label("sort")}
+              axis="vertical"
+              min={0}
+              max={Math.max(1, p.count - 1)}
+              step={1}
+              value={p.count - 1 - p.index}
+              disabled={p.count < 2 || p.disabled}
+              class="h-[200px] w-6"
+              trackClass="h-[200px] w-6 items-center"
+              indicatorClass="h-[200px] w-1.5 rounded-full bg-muted"
+              rangeClass="rounded-full bg-primary"
+              thumbClass="size-5 rounded-full border-2 border-primary bg-card hover:size-6"
+              onChange={({ value }) => {
+                if (typeof value === "number") {
+                  show(false)
+                  p.preview(p.count - 1 - value)
+                }
+              }}
+            />
+          </View>
+        </Overlay>
+      </If>
+    </>
+  )
+}

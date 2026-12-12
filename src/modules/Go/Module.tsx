@@ -22,6 +22,7 @@ export function createGoModule(sessions: TerminalSessions) {
     capabilities: ["installations", "versions", "packageCatalog", "projectServices", "config", "logs", "terminal"],
   }, {
     title: () => t("goProjects.title"),
+    editor: "GoLand",
     runtimeLabel: () => t("goProjects.bind"),
     catalogSessions: sessions,
     staticSource: goStaticSource,

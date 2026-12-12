@@ -62,7 +62,7 @@ function PackageTable(p: { title: string; rows: PackageEntry[]; scripts?: boolea
   </View>
 }
 
-export function PackageButton(p: { id: string; sessions: TerminalSessions }) {
+export function PackageDrawer(p: { id: string; sessions: TerminalSessions; dismiss: () => void }) {
   const open = signal(false)
   const data = signal<ProjectPackage | null>(null)
   const error = signal("")
@@ -79,10 +79,10 @@ export function PackageButton(p: { id: string; sessions: TerminalSessions }) {
       if (turn === generation && p.id === id) error.set(cause instanceof Error ? cause.message : String(cause))
     }
   }
-  const close = () => { generation++; open.set(false) }
+  const close = () => { generation++; open.set(false); p.dismiss() }
   cleanup(() => { generation++ })
+  void load()
   return <>
-    <Action id={"project-package-" + p.id} label="package.json" onPress={() => void load()} />
     <Sheet open={open()} side="right" onOpenChange={event => { if (!event.open) close() }}
       accessibilityLabel="package.json" popupStyle={{ width: Math.round(windowSize().width * .75) }}
       popupClass="bg-card" backdropClass="bg-overlay">

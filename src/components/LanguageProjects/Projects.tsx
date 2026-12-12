@@ -1,7 +1,7 @@
-import { cleanup, computed, openUrl, Scroll, signal, Text, View, type JSX } from "nsh"
-import { Button } from "nsh/base"
-import { fail } from "../../core/Notification"
-import { Action, confirm, Empty, Field, font, IconButton, panel } from "../UI/index"
+import { cleanup, computed, Scroll, signal, Text, View, type JSX } from "nsh"
+import { Button, Input } from "nsh/base"
+import { fail, notify } from "../../core/Notification"
+import { Action, confirm, Glyph, IconButton, panel } from "../UI/index"
 import type { Installation } from "../../bridge"
 import { t } from "../../lang/index"
 import { newProject, ProjectStore } from "./ProjectStore"
@@ -9,66 +9,22 @@ import { ProjectFileDrawer, type ProjectFileClient } from "./ProjectFiles"
 import type { ProjectDocuments } from "./ProjectDocuments"
 import { ProjectEditor } from "./ProjectEditor"
 import type { ProjectRuns } from "./ProjectRuns"
-import type { LanguageProject } from "./Wire"
+import { ProjectHeader, ProjectRow } from "./ProjectRow"
+import type { LanguageProject, ProjectOpenTarget } from "./Wire"
 import "./lang"
 
 const label = (name: string) => t("languageProjects." + name)
 
-function ProjectLinks(p: { project: LanguageProject }) {
-  const expanded = signal(false)
-  const ports = computed(() => {
-    const seen = new Set<number>()
-    const valid = (value: number) => {
-      if (!Number.isInteger(value) || value < 1 || value > 65535 || seen.has(value)) return false
-      seen.add(value)
-      return true
-    }
-    const primary = valid(p.project.projectPort) ? p.project.projectPort : undefined
-    const extra = p.project.additionalProjectPorts.filter(valid)
-    return {
-      primary,
-      extra,
-      invalid: !primary || extra.length !== p.project.additionalProjectPorts.length,
-    }
-  })
-  const link = (port: number) => {
-    const url = "http://127.0.0.1:" + port
-    return (
-      <Button
-        testID={"project-link-" + p.project.id + "-" + port}
-        accessibilityLabel={url}
-        onPress={() => void openUrl(url).catch(fail)}
-        class="h-7 justify-center rounded focus-visible:outline"
-      >
-        <Text class="text-xs text-primary">{url}</Text>
-      </Button>
-    )
-  }
-  return (
-    <If when={p.project.isService} else={<Text class={font}>—</Text>}>
-      <View class="items-start gap-1">
-        <Each of={ports().primary ? [ports().primary!] : []}>{(port) => link(port())}</Each>
-        <If when={ports().extra.length > 0}>
-          <Action
-            id={"project-ports-" + p.project.id}
-            label={(expanded() ? "−" : "+") + ports().extra.length}
-            onPress={() => expanded.set(!expanded())}
-          />
-          <If when={expanded()}>
-            <Each of={ports().extra} key={(port) => port}>
-              {(port) => link(port())}
-            </Each>
-          </If>
-        </If>
-        <If when={ports().invalid}>
-          <Text class="text-xs text-destructive">{label("storedPorts")}</Text>
-        </If>
-      </View>
-    </If>
-  )
+export type RowAction = {
+  id: string
+  title: string
+  icon: string
+  render: (id: string, close: () => void) => JSX.Element
 }
 
-export function Projects(p: {
+export type ProjectsProps = {
+  editor?: ProjectOpenTarget
+  open: (revision: string, id: string, target: ProjectOpenTarget) => Promise<boolean>
   store: ProjectStore
   files: ProjectDocuments
   client: ProjectFileClient
@@ -76,36 +32,78 @@ export function Projects(p: {
   moduleId: string
   title: string
   runtimeLabel: string
-  rowAction?: (id: string) => JSX.Element
+  rowAction?: RowAction
   scanError: () => string
   installations: () => Installation[]
   scan: () => Promise<boolean>
   dirty: (value: boolean) => void
-}) {
+}
+
+export function Projects(p: ProjectsProps) {
   const search = signal(""),
     draft = signal<{ project: LanguageProject; revision: string } | undefined>(undefined)
   const notice = signal(""),
     pendingRemove = signal(false),
-    width = signal(800)
+    width = signal(882)
+  const quick = signal<{ id: string; revision: string } | undefined>(undefined)
+  const extra = signal("")
+  const order = signal<{ id: string; index: number; revision: string } | undefined>(undefined)
+  const grid = computed(() => Math.max(860, width() - 2))
+  const linksWidth = computed(() => Math.min(300, grid() - 640))
+  const pathWidth = computed(() => (grid() - linksWidth() - 480) / 2)
   let active = true
   cleanup(() => {
     active = false
     p.dirty(false)
   })
   void p.store.load()
+  const rows = computed(() => {
+    const saved = p.store.snapshot()
+    const items = saved?.items ?? []
+    const move = order()
+    if (!move || move.revision !== saved?.revision) return items
+    const from = items.findIndex((item) => item.id === move.id)
+    if (from < 0 || from === move.index) return items
+    const next = items.slice()
+    next.splice(move.index, 0, ...next.splice(from, 1))
+    return next
+  })
   const items = computed(() => {
     const query = search().trim()
-    return (
-      p.store
-        .snapshot()
-        ?.items.filter(
-          (item) =>
-            !query || [item.path, item.comment, item.binVersion].some((text) => text.includes(query)),
-        ) ?? []
+    return rows().filter(
+      (item) => !query || [item.path, item.comment, item.binVersion].some((text) => text.includes(query)),
     )
   })
+  const finish = () => {
+    const move = order()
+    if (!move) return
+    const saved = p.store.snapshot()
+    if (saved?.revision === move.revision && saved.items[move.index]?.id !== move.id)
+      void p.store.move(move.revision, move.id, move.index).finally(() => {
+        if (active) order.set(undefined)
+      })
+    else order.set(undefined)
+  }
+  const cancel = () => {
+    notice.set("")
+    quick.set(undefined)
+    p.dirty(false)
+  }
+  const save = async (project: LanguageProject) => {
+    const current = quick()
+    if (!current || current.id !== project.id || p.store.busy()) return
+    if (await p.store.save(current.revision, project)) {
+      if (active && quick() === current) cancel()
+    }
+    void p.runs.refresh()
+  }
+  const open = (id: string, target: ProjectOpenTarget) => {
+    const saved = p.store.snapshot()
+    if (saved) void p.open(saved.revision, id, target).catch(fail)
+  }
   const close = () => {
     draft.set(undefined)
+    void p.runs.refresh()
     p.dirty(false)
   }
   const edit = (item?: LanguageProject) => {
@@ -132,30 +130,54 @@ export function Projects(p: {
       if (active) pendingRemove.set(false)
     }
   }
-  const disabled = () => p.store.busy() || pendingRemove() || !p.store.snapshot()
+  const disabled = () => !!quick() || p.store.busy() || pendingRemove() || !p.store.snapshot()
   return (
     <View class={panel} onLayout={({ bounds }) => width.set(bounds.size.width)}>
-      <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
-        <Text class="text-base font-semibold text-foreground">{p.title}</Text>
-        <View class="min-w-[140px] flex-1">
-          <Field
-            id="project-search"
+      <View class="h-[59px] flex-row items-center gap-4 border-b border-border px-3">
+        <Text class="text-base text-foreground">{p.title}</Text>
+        <View class="h-6 w-[171px] flex-row items-center rounded border border-input bg-card focus-within:border-primary">
+          <Input
+            testID="project-search"
             value={search()}
+            accessibilityLabel={label("search")}
             placeholder={label("search")}
-            onChange={(v) => search.set(v)}
+            onChange={({ value }) => search.set(value)}
+            disabled={!!quick() || !!order()}
+            class="h-[22px] flex-1 px-[7px] text-xs text-foreground placeholder:text-muted-foreground"
           />
+          <If when={!!search()}>
+            <Button
+              testID="project-clear"
+              accessibilityLabel={t("clear")}
+              disabled={!!quick() || !!order()}
+              class="size-[22px] items-center justify-center"
+              onPress={() => search.set("")}
+            >
+              <Glyph name="close" size={12} />
+            </Button>
+          </If>
         </View>
+        <View class="flex-1" />
+        <If when={!!p.store.error()}>
+          <IconButton
+            id="project-refresh"
+            name="icon_refresh"
+            label={t("refresh")}
+            disabled={p.store.busy() || pendingRemove() || !!quick()}
+            onPress={() => {
+              void p.store.load(true)
+              void p.runs.refresh()
+            }}
+          />
+        </If>
         <IconButton
-          id="project-refresh"
-          name="icon_refresh"
-          label={t("refresh")}
-          disabled={p.store.busy() || pendingRemove()}
-          onPress={() => {
-            void p.store.load(true)
-            void p.runs.refresh()
-          }}
+          id="project-add"
+          name={rows().length >= 3 ? "lock" : "folder-add"}
+          size={24}
+          label={label(rows().length >= 3 ? "limit" : "add")}
+          onPress={() => edit()}
+          disabled={disabled()}
         />
-        <Action id="project-add" label={label("add")} onPress={() => edit()} disabled={disabled()} />
       </View>
       <If when={!!notice() || (!!p.store.error() && !draft())}>
         <Text accessibilityLiveRegion="assertive" class="select-text p-3 text-sm text-destructive">
@@ -173,117 +195,71 @@ export function Projects(p: {
           />
         </View>
       </If>
-      <Scroll class="min-h-0 flex-1">
-        <If
-          when={items().length > 0}
-          else={
-            <If when={!p.store.error()}>
-              <Empty
-                label={p.store.busy() ? t("loading") : label(search().trim() ? "noMatch" : "empty")}
-              />
-            </If>
-          }
-        >
-          <If when={width() >= 940}>
-            <View class="flex-row items-center gap-2 border-b border-border bg-muted px-3 py-2">
-              <Text class={font + " min-w-0 flex-1"}>{label("directory")}</Text>
-              <Text class={font + " w-[100px]"}>{label("version")}</Text>
-              <Text class={font + " w-[148px]"}>{label("ports")}</Text>
-              <Text class={font + " w-[108px]"}>{t("service")}</Text>
-              <Text class={font + " w-[248px]"}>{label("actions")}</Text>
+      <Scroll horizontal class="min-h-0 flex-1">
+        <View style={{ width: grid() }} class="h-full">
+          <ProjectHeader linksWidth={linksWidth()} pathWidth={pathWidth()} />
+          <If when={!items().length && !p.store.error()}>
+            <View class="h-[60px] items-center justify-center">
+              <Text class="text-sm text-muted-foreground">
+                {p.store.busy() ? t("loading") : label(search().trim() ? "noMatch" : "empty")}
+              </Text>
             </View>
           </If>
-          <Each of={items()} key={(item) => item.id}>
-            {(item) => (
-              <View
-                testID={"project-row-" + item().id}
-                class={
-                  (width() >= 940 ? "flex-row items-center " : "") +
-                  "min-h-[59px] gap-2 border-b border-border px-3 py-2"
-                }
-              >
-                <View class="min-w-0 flex-1 gap-1">
-                  <Text class={font + " select-text"} style={{ numberOfLines: 2 }}>
-                    {item().path}
-                  </Text>
-                  <If when={!!item().comment}>
-                    <Text class="select-text text-xs text-muted-foreground">{item().comment}</Text>
-                  </If>
-                </View>
-                <Text class={font + (width() >= 940 ? " w-[100px]" : "")}>
-                  {item().binVersion || "—"}
-                </Text>
-                <View style={{ width: width() >= 940 ? 148 : undefined }}>
-                  <ProjectLinks project={item()} />
-                </View>
-                <View style={{ width: width() >= 940 ? 108 : undefined }}>
-                  <If when={item().isService}>
-                    <View class="items-start gap-1">
-                      <Action
-                        id={"project-run-" + item().id}
-                        disabled={
-                          !!p.runs.pending(item().id) ||
-                          (!p.runs.ready() && !p.runs.owned(item().id)) ||
-                          p.store.busy()
-                        }
-                        label={t(
-                          p.runs.pending(item().id) === "start"
-                            ? "starting"
-                            : p.runs.pending(item().id) === "stop"
-                              ? "stopping"
-                              : p.runs.owned(item().id)
-                                ? "stop"
-                                : "start",
-                        )}
-                        onPress={() =>
-                          void p.runs.run(item().id, p.runs.owned(item().id) ? "stop" : "start")
-                        }
-                      />
-                      <If when={!!p.runs.state(item().id)?.pid}>
-                        <Text class="text-xs text-muted-foreground">
-                          PID {p.runs.state(item().id)?.pid}
-                        </Text>
-                      </If>
-                      <If when={!!p.runs.rowError(item().id)}>
-                        <Text
-                          accessibilityLiveRegion="assertive"
-                          class="select-text text-xs text-destructive"
-                        >
-                          {p.runs.rowError(item().id)}
-                        </Text>
-                      </If>
-                    </View>
-                  </If>
-                </View>
-                <View
-                  class="min-w-0 flex-row flex-wrap gap-2"
-                  style={{ width: width() >= 940 ? 248 : undefined }}
-                >
-                  <IconButton id={"project-logs-" + item().id} label={t("accessLog")} name="log"
-                    onPress={() => void p.files.open(item().id, "logs")} />
-                  <If when={item().configPath.length > 0}>
-                    <IconButton id={"project-configs-" + item().id} label={t("config")} name="config"
-                      onPress={() => void p.files.open(item().id, "configs")} />
-                  </If>
-                  {p.rowAction?.(item().id)}
-                  <Action
-                    id={"project-edit-" + item().id}
-                    label={label("editAction")}
+          <Scroll class="min-h-0 flex-1">
+            <Each of={items()} key={(item) => item.id}>
+              {(item) => (
+                <View>
+                  <ProjectRow
+                    page={p}
+                    item={item()}
+                    pathWidth={pathWidth()}
+                    linksWidth={linksWidth()}
+                    index={rows().findIndex((row) => row.id === item().id)}
+                    count={rows().length}
                     disabled={disabled()}
-                    onPress={() => edit(item())}
+                    editing={!!quick()}
+                    quick={quick()?.id === item().id}
+                    begin={() => {
+                      const saved = p.store.snapshot()
+                      if (saved && !disabled() && !order()) {
+                        notice.set("")
+                        quick.set({ id: item().id, revision: saved.revision })
+                        void p.scan()
+                      }
+                    }}
+                    change={() => {
+                      notice.set("")
+                      p.dirty(true)
+                    }}
+                    invalid={() => notify("languageProjects.invalidPorts", undefined, true)}
+                    cancel={cancel}
+                    save={(next) => void save(next)}
+                    open={(target) => open(item().id, target)}
+                    edit={() => edit(item())}
+                    extra={() => extra.set(item().id)}
+                    remove={() => void remove(item())}
+                    preview={(index) => {
+                      const saved = p.store.snapshot()
+                      if (saved && !disabled())
+                        order.set({ id: item().id, index, revision: saved.revision })
+                    }}
+                    finish={finish}
                   />
-                  <Action
-                    id={"project-remove-" + item().id}
-                    label={t("remove")}
-                    disabled={disabled()}
-                    onPress={() => void remove(item())}
-                  />
+                  <If when={!!p.runs.rowError(item().id)}>
+                    <Text
+                      accessibilityLiveRegion="assertive"
+                      class="select-text px-3 py-1 text-xs text-destructive"
+                    >
+                      {p.runs.rowError(item().id)}
+                    </Text>
+                  </If>
                 </View>
-              </View>
-            )}
-          </Each>
-        </If>
+              )}
+            </Each>
+          </Scroll>
+        </View>
       </Scroll>
+      <If when={!!extra()}>{p.rowAction?.render(extra(), () => extra.set(""))}</If>
       <ProjectFileDrawer files={p.files} client={p.client} />
       <If when={!!draft()}>
         <ProjectEditor

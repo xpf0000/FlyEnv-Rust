@@ -36,7 +36,7 @@ export class ProjectDocuments {
   private bind(file: ProjectDocument | null) {
     this.fileError.set("")
     const controller: DocumentController | null =
-      file && this.active()?.group === "configs"
+      file && this.active()?.group !== "logs"
         ? new DocumentController({
             read: () => {
               this.report(file.key)
@@ -47,6 +47,7 @@ export class ProjectDocuments {
               return this.provider.save(text, revision)
             },
             discard: this.provider.discard,
+            missingMessage: this.active()?.group === "environment" ? this.provider.missingMessage : undefined,
             saved: (value) => {
               if (this.current() && this.document() === controller) this.provider.saved(value)
             },

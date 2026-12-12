@@ -1,3 +1,14 @@
+import i_trash from "../../../assets/icons/trash.svg"
+import i_pycharm from "../../../assets/icons/pycharm.svg"
+import i_goland from "../../../assets/icons/goland.svg"
+import i_sublime from "../../../assets/icons/sublime.svg"
+import i_webstorm from "../../../assets/icons/webstorm.svg"
+import i_phpstorm from "../../../assets/icons/phpstorm.svg"
+import i_vscode from "../../../assets/icons/vscode.svg"
+import i_idea from "../../../assets/icons/idea.svg"
+import i_sort from "../../../assets/icons/sort.svg"
+import i_lock from "../../../assets/icons/lock.svg"
+import i_folder_add from "../../../assets/icons/folder-add.svg"
 import FolderOpened from "../../../assets/icons/element-plus/FolderOpened.svg"
 import Refresh from "../../../assets/icons/element-plus/Refresh.svg"
 import Notebook from "../../../assets/icons/element-plus/Notebook.svg"
@@ -94,6 +105,14 @@ import SaveAs from "../../../assets/icons/saveas.svg"
 import LoadDefault from "../../../assets/icons/load-default.svg"
 import logo from "../../../assets/flyenv.png"
 export const images = {
+  trash: i_trash,
+  pycharm: i_pycharm,
+  goland: i_goland,
+  sublime: i_sublime,
+  webstorm: i_webstorm,
+  phpstorm: i_phpstorm,
+  vscode: i_vscode,
+  idea: i_idea,
   Question,
   Document,
   Operation,
@@ -185,6 +204,9 @@ export const images = {
   custom: i_custom,
   edit: i_edit,
   delete: i_delete,
+  "folder-add": i_folder_add,
+  "lock": i_lock,
+  "sort": i_sort,
   folder: i_folder,
   close: i_close,
   dirpath: i_dirpath,

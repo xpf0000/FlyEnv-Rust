@@ -266,6 +266,10 @@ impl VersionPreferencesProvider for GoModule {
 }
 
 impl ProjectRuntime for GoModule {
+    fn project_editor(&self) -> Option<flyenv_core::language_projects::ProjectEditor> {
+        Some(flyenv_core::language_projects::ProjectEditor::GoLand)
+    }
+
     fn known(&self, bin: &Path) -> Result<(String, PathBuf)> {
         lock(&self.verified)?
             .get(bin)

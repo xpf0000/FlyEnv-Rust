@@ -1,0 +1,177 @@
+import { cleanup, computed, effect, keymap, Overlay, signal, Text, View, type ViewRef } from "nsh"
+import { Input, Select } from "nsh/base"
+import type { Installation } from "../../bridge"
+import { t } from "../../lang"
+import { font } from "../UI"
+import { projectPort } from "./ProjectPorts"
+import { runtimeSelection } from "./RuntimeSelection"
+import type { LanguageProject } from "./Wire"
+
+const label = (key: string) => t("languageProjects." + key)
+const input =
+  "h-8 rounded border border-input bg-card px-[10px] text-sm text-foreground focus:border-primary"
+export function QuickProject(p: {
+  project: LanguageProject
+  linksWidth: number
+  installations: () => Installation[]
+  runtimeLabel: string
+  disabled: boolean
+  cancel: () => void
+  change: () => void
+  invalid: () => void
+  save: (next: LanguageProject) => void
+}) {
+  let rowView!: ViewRef
+  const original = p.project
+  const draft = signal(original)
+  const port = signal(String(original.projectPort))
+  const primary = computed(() => projectPort(port()))
+  const options = computed(() => [
+    { value: "default", title: label("system") },
+    ...p
+      .installations()
+      .filter((row) => row.version && row.bin)
+      .map((row) => ({ value: row.bin, title: row.version + "-" + row.bin })),
+  ])
+  let closed = false,
+    warned = false
+  const selecting = signal(false),
+    composing = signal(false)
+  effect(() => {
+    if (!selecting() && !composing() && !p.disabled)
+      return keymap.bind(
+        "escape",
+        () => {
+          closed = true
+          p.cancel()
+        },
+        { when: "always" },
+      )
+  })
+  let blur: ReturnType<typeof setTimeout> | undefined
+  cleanup(() => {
+    clearTimeout(blur)
+    closed = true
+  })
+  const update = (patch: Partial<LanguageProject>) => {
+    warned = false
+    p.change()
+    draft.update((row) => ({ ...row, ...patch }))
+  }
+  const submit = () => {
+    if (closed || p.disabled || selecting() || composing()) return
+    const next = draft()
+    const number = original.isService ? primary() : original.projectPort
+    if (
+      (port() === String(original.projectPort) || number === original.projectPort) &&
+      next.binBin === original.binBin &&
+      next.binVersion === original.binVersion &&
+      next.binPath === original.binPath &&
+      next.comment === original.comment
+    ) {
+      p.cancel()
+      return
+    }
+    const all = [number, ...next.additionalProjectPorts]
+    if (
+      original.isService &&
+      (!number ||
+        all.some((n) => !Number.isInteger(n) || !n || n < 1 || n > 65535) ||
+        new Set(all).size !== all.length)
+    ) {
+      if (!warned) p.invalid()
+      warned = true
+      return
+    }
+    p.save({ ...next, projectPort: number ?? original.projectPort })
+  }
+  return (
+    <View
+      ref={rowView}
+      class="flex-1 flex-row items-center"
+      onFocusIn={() => clearTimeout(blur)}
+      onFocusOut={() => {
+        // Native selects may take focus before they report that their popup opened.
+        clearTimeout(blur)
+        blur = setTimeout(submit, 100)
+      }}
+    >
+      <View class="px-3" style={{ width: p.linksWidth }}>
+        <If when={original.isService}>
+          <Text class={font}>{primary() ? "http://127.0.0.1:" + primary() : "—"}</Text>
+        </If>
+      </View>
+      <View class="w-[100px] px-[13px]">
+        <If when={original.isService}>
+          <Input
+            testID={"project-quick-port-" + original.id}
+            keyboardType="numeric"
+            autoFocus
+            accessibilityLabel={label("columnPort")}
+            disabled={p.disabled}
+            class={input}
+            value={port()}
+            onChange={({ value }) => {
+              port.set(value)
+              update({})
+            }}
+            submitBehavior="submit"
+            onCompositionChange={({ composing: value }) => composing.set(value)}
+            onSubmit={submit}
+          />
+        </If>
+      </View>
+      <View class="w-[160px] px-[13px]">
+        <Select
+          testID={"project-quick-version-" + original.id}
+          accessibilityLabel={p.runtimeLabel}
+          value={runtimeSelection(draft(), p.installations())}
+          items={options()}
+          disabled={p.disabled}
+          onOpenChange={({ open }) => {
+            clearTimeout(blur)
+            selecting.set(open)
+          }}
+          cover={false}
+          placement="left"
+          align="start"
+          popupClass="w-[512px] rounded border border-border bg-popover py-[6px] shadow-md"
+          itemClass="h-[34px] justify-center px-3 text-sm text-foreground focus:bg-accent"
+          trigger={
+            <View class="h-8 flex-row items-center gap-2 rounded border border-input bg-card px-[10px]">
+              <Text class={font + " min-w-0 flex-1"} style={{ numberOfLines: 1 }}>
+                {draft().binBin ? draft().binVersion + "-" + draft().binBin : label("system")}
+              </Text>
+              <Text class="text-sm text-muted-foreground">⌄</Text>
+            </View>
+          }
+          onChange={({ value }) => {
+            const row = p.installations().find((row) => row.bin === value)
+            if (row || value === "default")
+              update({
+                binBin: row?.bin ?? "",
+                binVersion: row?.version ?? "",
+                binPath: row?.installDir ?? "",
+              })
+          }}
+        />
+      </View>
+      <View class="min-w-0 flex-1 px-[13px]">
+        <Input
+          testID={"project-quick-comment-" + original.id}
+          autoFocus={!original.isService}
+          accessibilityLabel={label("comment")}
+          disabled={p.disabled}
+          value={draft().comment}
+          class={input}
+          onChange={({ value }) => update({ comment: value })}
+          submitBehavior="submit"
+          onCompositionChange={({ composing: value }) => composing.set(value)}
+          onSubmit={submit}
+        />
+      </View>
+      <View class="w-[110px]" />
+      <Overlay anchor={rowView} onPressOutside={submit} />
+    </View>
+  )
+}

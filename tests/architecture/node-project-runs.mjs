@@ -117,3 +117,27 @@ assert.equal(restarting.state("a").pid, 3011)
 assert.equal(restarting.pending("a"), undefined)
 assert.equal(restarting.groupBusy(), false)
 console.log("PASS restart requires a clean stop, retains the project path and blocks reentry through both phases")
+
+let releaseDispatch, sent = 0
+const outside = new ProjectRuns({
+  statuses: async () => [state("live", 1, 32)],
+  start: async () => { throw Error("must not enter normal start during dispatch") },
+  stop: async () => state("live", 1, null),
+}, () => true, assert.fail, async (id, revision) => {
+  assert.equal(id, "idle")
+  assert.equal(revision, "stored")
+  sent++
+  return new Promise(resolve => { releaseDispatch = resolve })
+})
+await outside.refresh()
+assert.equal(await outside.terminal("live", "stored"), undefined)
+const dispatched = outside.terminal("idle", "stored")
+assert.equal(outside.busy("idle"), true)
+assert.equal(await outside.terminal("idle", "stored"), undefined)
+assert.equal(await outside.run("idle", "start"), false)
+assert.equal(sent, 1)
+releaseDispatch(true)
+assert.equal(await dispatched, true)
+assert.equal(outside.anyDispatch(), false)
+assert.equal(outside.owned("idle"), false)
+console.log("PASS one-shot Terminal dispatch is exclusive and never implies service ownership")

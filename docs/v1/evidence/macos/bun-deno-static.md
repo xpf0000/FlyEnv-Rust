@@ -17,3 +17,16 @@ macOS 15.0.1 arm64，独立 Cargo 目标与临时数据目录。临时接合 `7b
 - `cargo test --offline -p flyenv-js-runtime -p flyenv-qdrant -p flyenv-rnacos -p flyenv-core` 常规套件通过。核心库 26 项，另用临时项目执行受监管的 /bin/sleep 验证运行时外部改写保存记录后仍保护实际绑定，正常停止后解除保护。JS 运行时安装单测覆盖架构、标签、摘要、版本不符、程序失败、补全失败、工作目录及隔离环境、未知文件保护，集成测试覆盖目录准入和确认要求。负向程序测试使用临时脚本夹具。
 - 四个 crate 的 fmt 检查通过，core 与 js-runtime 全目标 clippy 拒绝告警通过。ohmyrust 的 js-runtime 严格门通过，模块、core/download 的 audit 均为 100，core/language_projects 为 85，提示 documents.rs 两处布尔参数及 run.rs 的 clone 密度。工作区 deps 完成，16 组重复依赖。迁移与架构自测通过。独立树架构登记检查未通过，临时模块缺少完整注册和可识别清单，主线需复验。
 - 预置 ZIP 的完整安装、重开、发现、过期身份及未知文件拒删、确认移除和缓存保留由主线运行 `FLYENV_BUN_ZIP=<1.3.14 官方包> FLYENV_DENO_ZIP=<2.9.9 官方包> cargo test -p flyenv-js-runtime --test static_packages verified_cached -- --ignored --nocapture`。本分支未重复下载整包，未验 AppKit、代理、跨页和 Finder 操作。
+
+## 官方包安装与卸载复测
+
+macOS arm64。取得两份官方发行 ZIP 后，按 GitHub 资产声明的完整字节数和 SHA-256 核对，再交给隔离缓存。未在本机编译 Bun 或 Deno。
+
+| 版本 | ZIP 字节 | SHA-256 |
+| --- | ---: | --- |
+| Bun 1.3.14 | 23586433 | `d8b96221828ad6f97ac7ac0ab7e95872341af763001e8803e8267652c2652620` |
+| Deno 2.9.9 | 39730351 | `09a92f9c78ae8f6215631156dd5585f038aa81f9e20d185d6f8a7dcfe925e17f` |
+
+首次运行 `FLYENV_BUN_ZIP=<Bun zip> FLYENV_DENO_ZIP=<Deno zip> cargo test --locked -p flyenv-js-runtime --test static_packages verified_cached -- --ignored --nocapture` 在卸载 Bun 时因陌生的 bunx 退出 101。独立隔离实验确认，归档与版本探测均不含 bunx，completions 成功后才在同目录生成指向本次暂存路径的绝对链接。原版在最终位置执行该命令，本工程先准备再发布，改名使这个链接失效。
+
+修复提交 `569b00a` 只转换本次新生成且指向本程序的链接，改用相对目标 bun。安装收据记录链接自身身份。独立工作树同一命令两次通过，两份已验证缓存均无网络下载。重开发现、bunx --no-install 调用私有测试命令、拒绝过期确认与未知文件、受管卸载、缓存保留均通过。旧安装未记录归属的断链继续保护。未改通用卸载规则或用户 shell 配置。

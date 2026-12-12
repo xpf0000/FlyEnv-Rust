@@ -137,7 +137,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         (p.provider.aliases ? 120 : 0)
       : 0)
   const tableHeading = "text-sm font-semibold text-muted-foreground"
-  const installedRow = "group/installed min-h-[53px] items-center border-b border-border hover:bg-accent"
+  const installedRow = "group/installed min-h-[53px] items-center border-b border-border hover:bg-muted"
 
   return (
     <View class={panel} onLayout={({ bounds }) => width.set(bounds.size.width)}>

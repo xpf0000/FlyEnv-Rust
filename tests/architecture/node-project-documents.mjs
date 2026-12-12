@@ -10,7 +10,7 @@ registerHooks({
 })
 const { ProjectDocuments } = await import("../../src/components/LanguageProjects/ProjectDocuments.ts")
 const doc = (key) => ({ key, name: key, path: "/private/" + key })
-const groups = (k) => ({ configs: [doc(k + "-a"), doc(k + "-b")], logs: [doc(k + "-out")] })
+const groups = (k) => ({ configs: [doc(k + "-a"), doc(k + "-b")], environment: [doc(k + "-env")], logs: [doc(k + "-out")] })
 let finish,
   accepted = false,
   saved = []
@@ -52,3 +52,11 @@ await files.close()
 assert.equal(files.active(), null)
 assert.equal(files.fileError(), "")
 console.log("PASS project document target, late read, guarded change and revision-bound save")
+await files.open("a", "environment")
+await files.document().load()
+assert.equal(files.selected().key, "a-env")
+files.document().replaceDraft("# edited")
+await files.document().save()
+assert.deepEqual(saved.at(-1), ["# edited", "a-env-revision"])
+await files.close()
+console.log("PASS separate .flyenv revision and draft")

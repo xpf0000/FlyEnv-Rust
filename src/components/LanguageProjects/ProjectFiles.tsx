@@ -12,7 +12,9 @@ export type ProjectFileClient = Pick<ModuleClient, "configToolsFor" | "readLog" 
 
 export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectFileClient }) {
   const state = p.files
-  const title = () => t(state.active()?.group === "configs" ? "config" : "accessLog")
+  const environment = () => state.active()?.group === "environment"
+  const title = () => t(environment() ? "languageProjects.projectEnvironment" :
+    state.active()?.group === "configs" ? "config" : "accessLog")
   const fileName = (file: ProjectDocument, index: number) => {
     if (state.active()?.group === "logs") {
       if (!index && file.name === "stdout") return t("accessLog")
@@ -37,10 +39,11 @@ export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectF
       backdropClass="bg-overlay"
     >
       <View class="min-h-0 flex-1">
-        <View class="flex-row items-center gap-3 border-b border-border p-3">
+        <View class={environment() ? "h-[55px] flex-row items-center gap-2 border-b border-border pl-2 pr-5" :
+          "flex-row items-center gap-3 border-b border-border p-3"}>
           <IconButton
             id="project-file-close"
-            name="close"
+            name={environment() ? "delete" : "close"}
             label={t("close")}
             disabled={state.saving()}
             onPress={() => void state.close()}
@@ -62,14 +65,16 @@ export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectF
             />
           }
         >
-          <View class="p-3">
-            <Segments
-              id="project-file-tabs"
-              value={state.selected()?.key || ""}
-              items={state.files().map((f, i) => ({ value: f.key, title: fileName(f, i) }))}
-              onChange={(key) => void state.select(key)}
-            />
-          </View>
+          <If when={!environment()}>
+            <View class="p-3">
+              <Segments
+                id="project-file-tabs"
+                value={state.selected()?.key || ""}
+                items={state.files().map((f, i) => ({ value: f.key, title: fileName(f, i) }))}
+                onChange={(key) => void state.select(key)}
+              />
+            </View>
+          </If>
           <If when={!!state.fileError()}>
             <Text
               testID="project-file-error"
@@ -86,9 +91,10 @@ export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectF
               if (doc)
                 return (
                   <Configuration
-                    editorId="project-config-editor"
+                    editorId={environment() ? "project-environment-editor" : "project-config-editor"}
+                    fileOnly={environment()}
                     document={doc}
-                    language={selected.path.split(/[\\/]/).pop()?.split(".").pop() || "ini"}
+                    language={environment() ? "ini" : selected.path.split(/[\\/]/).pop()?.split(".").pop() || "ini"}
                     tools={p.client.configToolsFor(selected.key)}
                   />
                 )

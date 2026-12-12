@@ -29,6 +29,7 @@ export function newProject(): LanguageProject {
 interface ProjectStorage {
   read(): Promise<ProjectList>
   save(revision: string, item: LanguageProject): Promise<ProjectList>
+  move(revision: string, id: string, index: number): Promise<ProjectList>
   remove(revision: string, id: string): Promise<ProjectList>
 }
 
@@ -74,6 +75,10 @@ export class ProjectStore {
 
   save(revision: string, project: LanguageProject) {
     return this.run(() => this.storage.save(revision, project))
+  }
+
+  move(revision: string, id: string, index: number) {
+    return this.run(() => this.storage.move(revision, id, index))
   }
 
   remove(revision: string, id: string) {

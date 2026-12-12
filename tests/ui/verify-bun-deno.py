@@ -20,6 +20,9 @@ def wait(name):
 
 
 def press(name):
+    for prefix in ("project-logs-", "project-edit-", "project-environment-"):
+        if name.startswith(prefix):
+            return press("project-more-" + name[len(prefix):]) + wait(name) + f'await app.press("id:{name}")\n'
     return wait(name) + f'await app.press("id:{name}")\n'
 
 
@@ -137,13 +140,71 @@ def workflow(base, mod, bins, versions, archive, shots):
             assert entry["binBin"] == row["bin"] and entry["binVersion"] == row["version"]
             assert entry["projectPort"] == ports[i] and entry["envVarType"] == "file"
             projects.append(entry)
-        steps(shot("projects"))
+        top = projects[1]["id"]
+        other = projects[0]["id"]
+        def quick():
+            return (field("project-search", " ") + 'await app.keyboard.press("tab")\n' * 3
+                    + 'await app.keyboard.press("f2")\n'
+                    + f'if (!app.count("id:project-quick-port-{top}")) await app.keyboard.press("space")\n'
+                    + wait("project-quick-port-" + top))
+        def move_down(first, second, capture=False):
+            slider = "project-position-" + first
+            steps(press("project-more-" + first) + wait("project-sort-" + first)
+                  + f'expect(app.enabled("id:project-terminal-{first}")).toBe(true)\n'
+                  + (shot("menu") if capture else "") + press("project-sort-" + first) + wait(slider)
+                  + (shot("sort") if capture else "") + f'await app.drag("id:{slider}",{{y:95}})\n'
+                  + f'await app.waitUntil(()=>app.layout("id:project-row-{second}").y<app.layout("id:project-row-{first}").y)\n'
+                  + (shot("moved") if capture else ""))
+            assert json.loads(doc.read_text())[0]["id"] == first
+            steps('await app.keyboard.press("escape")\nawait app.waitUntil(()=>app.enabled("id:project-add"))\n')
+            assert json.loads(doc.read_text())[0]["id"] == second
+        steps(shot("projects") + f'await app.hover("id:project-row-{top}")\n' + shot("hover"))
+        move_down(top, other, True)
+        move_down(other, top)
+        steps(quick() + shot("quick") + press("project-quick-version-" + top) + shot("versions")
+              + 'await app.keyboard.press("escape")\n'
+              + field("project-quick-port-" + top, "65536")
+              + f'await app.submit("id:project-quick-port-{top}")\n'
+              + label("Enter distinct whole-number ports from 1 to 65535.") + shot("invalid")
+              + 'await app.keyboard.press("escape")\n' + wait("project-run-" + top)
+              + 'await app.clear("id:project-search")\n')
+        assert json.loads(doc.read_text()) == projects[::-1]
         (shots / (mod + "-profiles.json")).write_text(json.dumps(dict(rows=rows, path=[], projects=projects[::-1])))
         for i in range(2):
             active.append(toggle(i, True))
-        steps(shot("running") + press("project-logs-" + projects[0]["id"]) + wait("project-log-editor")
+        steps('await app.hover("id:project-add")\n' + shot("running") + press("project-logs-" + projects[0]["id"]) + wait("project-log-editor")
               + shot("log") + press("project-file-close"))
         assert f"Started {name} 0" in (owner / "project-logs" / (projects[0]["id"] + ".out.log")).read_text()
+        restart = projects[0]["id"]
+        steps(press("project-restart-" + restart) + action("project-run-" + restart, "Stop"))
+        before = active[0]
+        active[0] = ready(ports[0])
+        assert active[0][0] != before[0] and active[0][1:] == before[1:]
+        assert ready(ports[1]) == active[1]
+        steps(press("project-more-" + top) + wait("project-terminal-" + top)
+              + f'expect(app.enabled("id:project-terminal-{top}")).toBe(false)\n' + shot("running-menu")
+              + 'await app.keyboard.press("escape")\n')
+        env_file = folders[1] / ".flyenv"
+        steps(press("project-environment-" + top) + wait("project-environment-editor")
+              + 'expect(app.enabled("id:config-save")).toBe(false)\n' + press("project-file-close"))
+        assert not env_file.exists()
+        env_file.write_text("#!/bin/zsh\n# preserved\n")
+        steps(press("project-environment-" + top) + wait("project-environment-editor")
+              + 'expect(app.count("id:config-default")).toBe(0)\n'
+              + 'expect(app.count("id:project-file-tabs")).toBe(0)\n'
+              + 'expect(app.enabled("id:config-save")).toBe(true)\n' + shot("environment")
+              + 'await app.paste("id:project-environment-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
+              + 'await app.paste("id:project-environment-editor",{text:"# edited"})\n'
+              + press("config-save") + 'await app.waitUntil(()=>app.enabled("id:project-file-close"))\n'
+              + press("project-file-close"))
+        assert env_file.read_text() == "# edited"
+        assert ready(ports[1]) == active[1]
+        quick_note = "Quick comment"
+        steps(quick() + field("project-quick-comment-" + top, quick_note)
+              + f'await app.submit("id:project-quick-comment-{top}")\n' + label(quick_note)
+              + 'await app.clear("id:project-search")\n')
+        projects[1]["comment"] = quick_note
+        assert json.loads(doc.read_text()) == projects[::-1] and ready(ports[1]) == active[1]
         note = "Edited label"
         steps(press("project-edit-" + projects[0]["id"]) + field("project-comment", note)
               + press("project-save") + label(note))

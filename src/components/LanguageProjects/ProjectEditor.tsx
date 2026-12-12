@@ -278,15 +278,6 @@ export function ProjectEditor(p: {
                   />
                   <Text class={font}>{translated("sudo")}</Text>
                 </View>
-                <View class="flex-row items-center gap-2">
-                  <Toggle
-                    label={translated("terminal")}
-                    checked={draft().runInTerminal}
-                    disabled={busy()}
-                    onChange={() => update({ runInTerminal: !draft().runInTerminal })}
-                  />
-                  <Text class={font}>{translated("terminal")}</Text>
-                </View>
                 <FileEntries
                   id="project-config"
                   root={draft().path} moduleId={p.moduleId} kind="configPath"

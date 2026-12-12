@@ -19,6 +19,7 @@ export function createPythonModule(sessions: TerminalSessions) {
     capabilities: ["installations", "packageCatalog", "projectServices", "config", "logs"],
   }, {
     title: () => t("pythonProjects.title"),
+    editor: "PyCharm",
     runtimeLabel: () => t("pythonProjects.bind"),
     catalogSessions: sessions,
   })

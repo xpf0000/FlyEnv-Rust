@@ -196,6 +196,10 @@ impl VersionPreferencesProvider for JavaModule {
 }
 
 impl ProjectRuntime for JavaModule {
+    fn project_editor(&self) -> Option<flyenv_core::language_projects::ProjectEditor> {
+        Some(flyenv_core::language_projects::ProjectEditor::IntelliJ)
+    }
+
     fn known(&self, bin: &Path) -> Result<(String, PathBuf)> {
         lock(&self.verified)?
             .get(bin)

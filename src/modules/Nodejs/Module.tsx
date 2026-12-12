@@ -1,7 +1,7 @@
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { languageProjectModule } from "../../components/LanguageProjects/Module"
 import { registerMessages, t } from "../../lang/index"
-import { PackageButton } from "./Package"
+import { PackageDrawer } from "./Package"
 
 registerMessages("nodeProjects", {
   title: ["Node.js Projects", "Node.js 项目"],
@@ -21,7 +21,10 @@ export function createNodeModule(sessions: TerminalSessions) {
   }, {
     title: () => t("nodeProjects.title"),
     runtimeLabel: () => t("nodeProjects.bind"),
-    rowAction: id => <PackageButton id={id} sessions={sessions} />,
+    rowAction: {
+      id: "package", title: "package.json", icon: "nodejs",
+      render: (id, close) => <PackageDrawer id={id} sessions={sessions} dismiss={close} />,
+    },
     inUse: () => sessions.owns("node"),
   })
 }

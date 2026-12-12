@@ -1,0 +1,17 @@
+# macOS 语言项目表复验
+
+原版固定为 `c39c72d`。先核对[公共行](../../reviews/project-and-service-rows-pre.md)、[项目环境](../../reviews/project-environment-pre.md)、[终端派发](../../reviews/project-terminal-pre.md)与[原版同数据菜单和编辑控件](original/bun-deno/project-actions/README.md)。窗口为 1200 × 800、浅色、英文，AppKit 与原版均为 2×。所有可写内容使用新数据目录。
+
+## 表格与动作
+
+- 首轮差异是可用宽度 882 小于 940 时表头消失，每条记录变成纵向多行。原版是七列内容总宽至少 940，保留横向滚动。新版在 882 宽时先把 Links 缩到 242，保留右侧操作。宽度低于 860 后横向滚动。常规行 49.2，快编 50.3，表头 53。在真实外壳核对顶部位置后修正了[原版探针](original/README.md)，不改 AppKit 上边距。
+- `python3 tests/ui/verify-bun-deno.py --bun <1.3.14> <1.2.23> --deno <2.9.9> <2.4.5> --screenshots-dir <临时目录>` 在 yFH7ovJc 通过四个窗口。两对独立 HTTP 项目、运行状态、显式重启前后 PID 变化、同伴 PID 不变、仅改备注 PID 不变、日志、关闭和重开、原路径重选均通过。Bun 端口 49992、49993，Deno 50718、50719。该轮菜单尚未接入项目环境与系统终端，未传官方压缩包。
+- 排序后行位置改变时，原先嵌套弹层曾移至窗口左上角。改按原版记录菜单项的窗口坐标，独立窗口 BBkAtcLS 拖动后面板保留原位，行顺序立即更新，文件未写，Esc 关闭后文件顺序改变。操作目标为完整列表的稳定 ID，见[后端证据](project-actions.md)。
+- AppKit 附着测试在两次 press 之间曾等待 2.45 秒，实际收到两次单击。保留系统的 clickCount 判定。d5qgkgu0 通过 Tab 聚焦和键盘快编，版本列表打开、关闭、输入 65536、保留草稿、Esc 撤销和排序通过。鼠标双击仍需独立实测。选择框打开时焦点先离开输入，现以选择器打开及重新聚焦来取消失焦提交。
+- `node --experimental-transform-types tests/architecture/node-project-runs.mjs` 通过重启中互斥、保留路径、停止失败不续启及终端派发不建立服务所有权。另运行同目录 project-ports.mjs 和 node-project-documents.mjs，端口范围、坏值、重复、过期成员、项目级文件修订与草稿通过。
+
+## 项目环境与终端
+
+- `cargo test --locked -p flyenv-application --test project_actions --test project_terminal --test wire` 在实现工作树分别通过 5、4、1 项。已有 .flyenv 只能按当前登记的固定路径读写。拒绝链接替换、越界路径、旧修订和伪造文件键。六语言共用同一接口，Bun 示例保存前后 PID 和代次不变。缺失与受保护目标只读，打开不创建也不执行。保留现有丢弃确认、草稿导入与冲突检查。导入和另存使用现有系统选择器，隐藏文件显示和另存扩展名规则与原版仍有差异。
+- 系统终端派发按项目 ID 与 revision 处理，拒绝额外命令和未验证的路径。运行时与卸载互斥，进行中和已有受管进程禁止再次派发。无 PID 文件时，只说明已派发且执行结果不可得，未登记为运行中。旧的 runInTerminal 标志不影响后续启动。实测命令录参、隔离 zsh 字面量、退出排空与清理，没有打开真实 Terminal.app 或编辑器。
+- 尚待目录 .flyenv 自动合并与授权登记、shell 初始化、外部 PID 文件验证、提权流程、真实外部应用、许可证跳转、完整编辑表单及独立复核。没有写入真实用户目录或系统配置。
