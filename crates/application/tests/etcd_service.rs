@@ -373,6 +373,75 @@ fn real_members_with_private_ports_and_reopen() {
         ),
         versions[0]
     );
+    for replacement in [&bins[1], &copy] {
+        // The candidate stops the old member first and signals when rollback is imminent.
+        let started = bad.join("candidate-entered");
+        let resume = bad.join("release");
+        let script = format!(
+            "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'etcd Version: 3.0.99'; exit 0; fi\n: > '{}'\ni=0; while [ ! -f '{}' ] && [ $i -lt 120 ]; do /bin/sleep 0.1; i=$((i+1)); done\necho CANDIDATE-EXIT >&2\nexit 42\n",
+            started.display(),
+            resume.display()
+        );
+        fs::write(&b, script).unwrap();
+        call(&app, "application.installed", query.clone());
+        let old_file = bins[0].with_file_name("etcd-original");
+        let db = root
+            .join("etcd/profiles")
+            .join(&versions[0])
+            .join("data/member/snap/db");
+        std::thread::scope(|scope| {
+            let switch = scope.spawn(|| app.request("etcd.start", &json!({"bin":b}).to_string()));
+            let limit = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while !started.is_file() && std::time::Instant::now() < limit {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            assert!(started.is_file(), "candidate never entered startup");
+            let previous = fs::read(&db).unwrap();
+            fs::rename(&bins[0], &old_file).unwrap();
+            fs::copy(replacement, &bins[0]).unwrap();
+            let rows = call(&app, "application.installed", query.clone());
+            let observed = rows[0]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["bin"] == json!(bins[0]))
+                .unwrap();
+            assert_eq!(
+                observed["version"],
+                if replacement == &copy {
+                    &versions[0]
+                } else {
+                    &versions[1]
+                }
+                .as_str()
+            );
+            fs::write(&resume, "resume").unwrap();
+            let error = switch.join().unwrap().unwrap_err();
+            assert!(
+                error.message.contains("CANDIDATE-EXIT")
+                    && error
+                        .message
+                        .contains("installation changed since the launch plan"),
+                "{}",
+                error.message
+            );
+            assert!(TcpStream::connect(("127.0.0.1", ports[0])).is_err());
+            assert_eq!(fs::read(&db).unwrap(), previous);
+        });
+        fs::rename(&old_file, &bins[0]).unwrap();
+        fs::remove_file(started).unwrap();
+        fs::remove_file(resume).unwrap();
+        select(&app, &installs, &bins[0]);
+        call(&app, "etcd.start", json!({"bin":bins[0]}));
+        assert_eq!(
+            ctl(
+                &bins[0],
+                ports[0],
+                &["get", "/marker", "--print-value-only"]
+            ),
+            versions[0]
+        );
+    }
     call(&app, "etcd.stop", json!({}));
     fs::remove_file(root.join("etcd/etcd.yaml.default")).unwrap();
     drop(app);

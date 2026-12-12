@@ -69,7 +69,7 @@ impl EtcdModule {
             runtime: Default::default(),
         })
     }
-    fn verified_version(&self, bin: &Path) -> Result<String> {
+    fn verified_installation(&self, bin: &Path) -> Result<discovery::Install> {
         let rows = lock(&self.verified)?;
         let install = rows
             .get(bin)
@@ -82,7 +82,7 @@ impl EtcdModule {
                 "The Etcd executable changed; refresh installed versions",
             ));
         }
-        Ok(install.version.clone())
+        Ok(install.clone())
     }
 }
 impl VersionPreferencesProvider for EtcdModule {
@@ -92,7 +92,7 @@ impl VersionPreferencesProvider for EtcdModule {
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
         version_preferences::save(&self.owner.path, value, |path| {
-            self.verified_version(path).map(|_| true)
+            self.verified_installation(path).map(|_| true)
         })
     }
 }

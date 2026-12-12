@@ -36,7 +36,7 @@ impl EtcdModule {
         }
     }
     fn start(&self, plan: Arc<Plan>, action: &mut ServiceAction) -> Result<ServiceStatus> {
-        self.verified_version(&plan.bin)?;
+        plan.require_current(self)?;
         let claim = plan.paths(&self.owner, super::plan::ProfileAccess::Launch)?;
         let result = self.launch(plan, action);
         if result.is_err() {
@@ -73,6 +73,7 @@ impl EtcdModule {
             let mut service = lock(&self.service)?;
             service.require_intent(*action)?;
             check_active()?;
+            plan.require_current(self)?;
             let child = OwnedProcess::start_group(cmd, out, err, &receipt)?;
             service.starting(&plan.bin);
             if let ServiceAction::RestartSaved { generation } = action {
@@ -150,7 +151,7 @@ impl ServiceProvider for EtcdModule {
         {
             return Err(Error::new("superseded", "Etcd selection changed"));
         }
-        self.verified_version(bin)?;
+        self.verified_installation(bin)?;
         if active
             && !switching
             && matches!(action, ServiceAction::Start | ServiceAction::StartVersion)

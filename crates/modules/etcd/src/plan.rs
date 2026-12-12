@@ -13,12 +13,14 @@ pub(super) enum ProfileAccess {
 pub(super) struct Plan {
     pub bin: PathBuf,
     pub version: String,
+    identity: Fingerprint,
     pub settings: settings::Settings,
     pub work: tempfile::TempDir,
 }
 impl Plan {
     pub fn prepare(module: &EtcdModule, bin: &Path) -> Result<Self> {
-        let version = module.verified_version(bin)?;
+        let install = module.verified_installation(bin)?;
+        let version = install.version;
         let profile = module.owner.path.join("profiles").join(&version);
         let settings = settings::effective(&module.raw()?.text, bin, &profile)?;
         let work = tempfile::Builder::new()
@@ -28,11 +30,30 @@ impl Plan {
         let plan = Self {
             bin: bin.into(),
             version,
+            identity: install.identity,
             settings,
             work,
         };
         plan.paths(&module.owner, ProfileAccess::Check)?;
         Ok(plan)
+    }
+    pub fn require_current(&self, module: &EtcdModule) -> Result<()> {
+        if module
+            .verified_installation(&self.bin)
+            .is_ok_and(|install| {
+                install.version == self.version && install.identity == self.identity
+            })
+        {
+            return Ok(());
+        }
+        Err(Error::new(
+            "installationChanged",
+            format!(
+                "etcd {} installation changed since the launch plan was prepared: {}. Refresh installations before opening this member.",
+                self.version,
+                self.bin.display()
+            ),
+        ))
     }
     pub fn paths(
         &self,

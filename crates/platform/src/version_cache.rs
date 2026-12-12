@@ -334,6 +334,22 @@ impl VersionCache {
         valid: impl Fn(&T) -> bool,
         probe: impl FnOnce(&Path) -> Result<T, E>,
     ) -> Result<T, E> {
+        self.probe_with_fingerprint(executable, rule, check, valid, probe)
+            .map(|(value, _)| value)
+    }
+
+    /// Return the exact cache-hit or checked post-probe identity alongside its value.
+    pub fn probe_with_fingerprint<
+        T: Serialize + serde::de::DeserializeOwned,
+        E: From<io::Error>,
+    >(
+        &self,
+        executable: &Path,
+        rule: &'static str,
+        check: impl Fn() -> io::Result<()>,
+        valid: impl Fn(&T) -> bool,
+        probe: impl FnOnce(&Path) -> Result<T, E>,
+    ) -> Result<(T, Fingerprint), E> {
         let rt = self.runtime.get_or_init(|| Runtime::open(&self.root));
         let shared = &rt.shared;
         let path = executable.canonicalize()?;
@@ -381,7 +397,7 @@ impl VersionCache {
             if metrics() {
                 eprintln!("version-cache hit");
             }
-            return Ok(result);
+            return Ok((result, fingerprint));
         }
         if metrics() {
             if previous.is_some() {
@@ -403,14 +419,14 @@ impl VersionCache {
         }
         let Ok(encoded) = serde_json::to_value(&value) else {
             eprintln!("Version cache serialization failed");
-            return Ok(value);
+            return Ok((value, fingerprint));
         };
         let mut state = shared.state.lock().unwrap_or_else(|e| e.into_inner());
         state.entries.insert(
             key.clone(),
             Arc::new(Entry {
                 key,
-                fingerprint,
+                fingerprint: fingerprint.clone(),
                 value: encoded,
             }),
         );
@@ -423,7 +439,7 @@ impl VersionCache {
         {
             eprintln!("Version cache writer unavailable");
         }
-        Ok(value)
+        Ok((value, fingerprint))
     }
 }
 

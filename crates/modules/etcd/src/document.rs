@@ -47,7 +47,7 @@ impl EtcdModule {
     }
     fn bound_log(&self, kind: &str) -> Result<PathBuf> {
         let selected = self.get_preferences()?.selected;
-        let version = self.verified_version(Path::new(&selected))?;
+        let version = self.verified_installation(Path::new(&selected))?.version;
         // Both the chosen version and binary are part of a delayed UI action.
         let channel = ["out", "error"]
             .into_iter()

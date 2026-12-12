@@ -7,6 +7,7 @@ use flyenv_platform::{
 };
 use flyenv_shared::{Error, directory_batch::DirectoryBatch};
 
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct Install {
     pub version: String,
     pub identity: Fingerprint,
@@ -40,11 +41,11 @@ impl InstallationProvider for EtcdModule {
         for c in candidates {
             let version = self
                 .cache
-                .version(
+                .probe_with_fingerprint(
                     &c.bin,
                     "etcd/version-offline/1",
                     || permit.check(),
-                    |value| version_components(value).is_some(),
+                    |value: &String| version_components(value).is_some(),
                     |bin| {
                         let home = self.owner.create_subdirectory(Path::new("home"))?;
                         let mut command = std::process::Command::new(bin);
@@ -73,8 +74,7 @@ impl InstallationProvider for EtcdModule {
                         Ok(version.to_owned())
                     },
                 )
-                .and_then(|version| {
-                    let identity = Fingerprint::read(&c.bin)?;
+                .map(|(version, identity)| {
                     verified.insert(
                         c.bin.clone(),
                         Install {
@@ -82,7 +82,7 @@ impl InstallationProvider for EtcdModule {
                             identity,
                         },
                     );
-                    Ok(version)
+                    version
                 });
             report.record(
                 Installation {
