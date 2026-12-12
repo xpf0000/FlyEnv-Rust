@@ -26,6 +26,7 @@ async function verify() {
     busy = 0,
     refreshes = 0,
     code: number | null = null
+  let canceled = false
   let refreshOK = true,
     failOpen = false
   const notices: PackageResult[] = []
@@ -36,6 +37,7 @@ async function verify() {
         finished: code !== null,
         next: 0,
         signal: null,
+        canceled,
         data: "",
         truncated: false,
         more: false,
@@ -120,9 +122,20 @@ async function verify() {
   sessions.tick()
   await new Promise((resolve) => setTimeout(resolve, 30))
   assert(notices[2]?.outcome === "succeeded", "success path")
+  canceled = true
+  const before = refreshes
+  await controller.run("install")
+  sessions.hide()
+  sessions.tick()
+  sessions.tick()
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  const aborted = notices[3]
+  assert(aborted?.outcome === "canceled" && aborted.code === 0 && refreshes === before + 2,
+    "canceled zero exit keeps its code and refreshes each source exactly once")
+  canceled = false
   failOpen = true
   await controller.run("uninstall")
-  assert(notices[3]?.outcome === "openFailed", "open failure")
+  assert(notices[4]?.outcome === "openFailed", "open failure")
   confirm = deferred<boolean>()
   const pending = controller.run("uninstall")
   controller.dispose()
@@ -131,7 +144,7 @@ async function verify() {
   controller.activate()
   confirm.resolve(true)
   await pending
-  assert(starts === 4 && notices.length === 4, "late confirmation cannot start after disposal")
+  assert(starts === 5 && notices.length === 5, "late confirmation cannot start after disposal")
 }
 function Probe() {
   const state = signal("")

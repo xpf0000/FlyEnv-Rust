@@ -23,7 +23,7 @@ export interface TerminalRequest {
   open: (options: TerminalOpen) => Promise<TerminalOpened>
   channel: TerminalChannel
   observeWhileHidden?: boolean
-  onExit?: (code: number) => void
+  onExit?: (code: number, canceled?: boolean) => void
 }
 export function terminalIdentity(target: Pick<TerminalRequest, "namespace" | "key">): string {
   return JSON.stringify([target.namespace, target.key])
@@ -39,7 +39,7 @@ interface ShellOptions {
   module?: string
   cwd?: string
   env?: Record<string, string>
-  onExit?: (code: number) => void
+  onExit?: (code: number, canceled?: boolean) => void
 }
 export function shellTerminal(key = "flyenv-shell", options: ShellOptions = {}): TerminalRequest {
   return {

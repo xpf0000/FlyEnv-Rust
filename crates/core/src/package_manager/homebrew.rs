@@ -206,6 +206,8 @@ impl HomebrewCoordinator {
         } else {
             open
         };
+        // Closing can start while the catalog, launch gate or services are being checked.
+        flyenv_platform::command::check_active()?;
         let opened = open(terminals, options, owner, spec).map_err(terminal_error)?;
         #[cfg(target_os = "macos")]
         if let Some((mut guard, installation)) = gate {
@@ -260,6 +262,57 @@ mod tests {
             assert!(Formula::new(name).is_err(), "{name:?}");
         }
         assert!(Formula::new("test-formula@2.1").is_ok());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn shutdown_during_ownership_check_prevents_pty_submission() {
+        use flyenv_platform::command::Cancellation;
+        use std::{fs, os::unix::fs::PermissionsExt};
+
+        let directory = tempfile::tempdir().unwrap();
+        let prefix = directory.path().canonicalize().unwrap();
+        let brew = prefix.join("brew");
+        fs::create_dir(prefix.join("Cellar")).unwrap();
+        fs::write(
+            &brew,
+            r#"#!/bin/sh
+case "$1" in
+    --prefix) echo "${0%/*}" ;;
+    --cellar) echo "${0%/*}/Cellar" ;;
+    *) touch "${0%/*}/changed" ;;
+esac
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(&brew, fs::Permissions::from_mode(0o700)).unwrap();
+        let cancel = Cancellation::default();
+        let coordinator = HomebrewCoordinator::watching(|| {
+            Cancellation::current().unwrap().cancel();
+            Ok(Vec::new())
+        });
+        let terminals = TerminalManager::default();
+        let result = cancel.run(|| {
+            coordinator.admit(
+                &terminals,
+                SessionOptions::new("shutdown-test"),
+                "test",
+                true,
+                Confirmation::Confirmed,
+                || formula_command(Some(&brew), "install", "nginx", None),
+            )
+        });
+        if let Ok(opened) = &result {
+            terminals.close(opened.id).unwrap();
+        }
+        assert!(
+            result
+                .unwrap_err()
+                .message
+                .contains("Application is closing")
+        );
+        assert!(coordinator.active_mutation.lock().unwrap().is_none());
+        assert!(!prefix.join("changed").exists());
     }
 
     #[test]

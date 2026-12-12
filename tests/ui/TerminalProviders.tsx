@@ -15,6 +15,7 @@ function Fixture() {
       next: 1,
       code,
       signal: null,
+      canceled: false,
       finished: code !== null,
       truncated: false,
       more: false,

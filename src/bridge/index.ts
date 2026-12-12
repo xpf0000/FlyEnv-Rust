@@ -1,5 +1,6 @@
 import type { WireError } from "./Wire"
 export type * from "./Wire"
+import { t } from "../lang"
 import { FlyEnv } from "flyenv-native"
 
 export class BackendError extends Error {
@@ -23,6 +24,9 @@ export async function request<T>(route: string, args: object | boolean = {}): Pr
     } catch {
       /* Unstructured native error. */
     }
-    throw new BackendError(parsed.code || "native_error", parsed.message || raw)
+    const code = parsed.code || "native_error"
+    if (code === "packageInUse" || code === "serviceInUse")
+      throw new BackendError(code, t(code))
+    throw new BackendError(code, parsed.message || raw)
   }
 }

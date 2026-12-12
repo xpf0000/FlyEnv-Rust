@@ -138,12 +138,12 @@ export class TerminalSessions {
     if (this.current()?.target === target) this.hide()
     this.known.update((sessions) => sessions.filter((item) => item !== session))
   }
-  exited(target: TerminalRequest, id: number, code: number) {
+  exited(target: TerminalRequest, id: number, code: number, canceled = false) {
     const session = this.find(target)
     if (session?.target !== target || session.id !== id || session.completed) return
     session.completed = true
     this.known.update((sessions) => [...sessions])
-    target.onExit?.(code)
+    target.onExit?.(code, canceled)
   }
   needsObservation() {
     return this.known().some((session) => session.target.observeWhileHidden &&
@@ -162,8 +162,8 @@ export class TerminalSessions {
       // A cursor past the last frame returns the exit status without copying terminal output.
       void session.target.channel
         .read(session.id, Number.MAX_SAFE_INTEGER)
-        .then(({ code }) => {
-          if (code !== null) this.exited(session.target, session.id, code)
+        .then(({ code, canceled }) => {
+          if (code !== null) this.exited(session.target, session.id, code, canceled)
         })
         .catch((error) => {
           if (error instanceof Error && error.message === "terminal.session_missing")

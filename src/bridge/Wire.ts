@@ -187,6 +187,7 @@ export interface TerminalBatch {
   error: string | null
   code: number | null
   finished: boolean
+  canceled: boolean
   signal: string | null
 }
 export interface ModuleManifest {

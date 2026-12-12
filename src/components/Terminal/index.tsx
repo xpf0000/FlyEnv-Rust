@@ -11,7 +11,7 @@ interface Props {
   resumeOnly?: boolean
   onClose: () => void
   onOpened?: (id: number) => void
-  onExit?: (id: number, code: number) => void
+  onExit?: (id: number, code: number, canceled: boolean) => void
   onEnd?: (id: number) => void
 }
 
@@ -35,9 +35,9 @@ export default function TerminalPanel(props: Props) {
         <Text class="flex-1 text-sm font-medium text-foreground">{props.target.title()}</Text>
         <If when={session.exitCode() !== null}>
           <Text
-            class={session.exitCode() === 0 ? "text-xs text-success" : "text-xs text-destructive"}
+            class={!session.canceled() && session.exitCode() === 0 ? "text-xs text-success" : "text-xs text-destructive"}
           >
-            {t("terminalExit", { code: session.exitCode() ?? 0 })}
+            {t(session.canceled() ? "terminalCanceled" : "terminalExit", { code: session.exitCode() ?? 0 })}
           </Text>
         </If>
         <Action id="terminal-hide" label={t("terminalHide")} onPress={props.onClose} />

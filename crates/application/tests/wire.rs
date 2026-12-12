@@ -70,6 +70,7 @@ fn serialize_bridge_contracts() {
         error: code.map(|_| "read error".into()),
         code,
         finished: code.is_some(),
+        canceled: code.is_some(),
         signal: code.map(|_| "SIGHUP".into()),
     };
     let phase = [

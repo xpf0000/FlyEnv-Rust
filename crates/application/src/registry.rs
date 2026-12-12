@@ -18,6 +18,7 @@ struct Entry {
 
 #[derive(Default)]
 pub struct ModuleRegistry {
+    restarts: std::sync::RwLock<()>,
     entries: BTreeMap<&'static str, Entry>,
     pub(crate) environment: Option<Arc<flyenv_platform::discovery_env::DiscoveryEnvironment>>,
 }
@@ -223,15 +224,35 @@ impl ModuleRegistry {
         )
     }
 
+    // Site and project edits may restart an existing owner, but never start
+    // a stopped service. Keep the stop/restart gap out of ownership snapshots.
+    pub(crate) fn with_restart<T>(&self, action: impl FnOnce() -> Result<T>) -> Result<T> {
+        let _guard = self
+            .restarts
+            .read()
+            .map_err(|_| Error::new("service", "Unknown restart state"))?;
+        action()
+    }
+
     pub(crate) fn owned_services(&self) -> Result<Vec<flyenv_module_api::service::ServiceStatus>> {
+        let _guard = self
+            .restarts
+            .write()
+            .map_err(|_| Error::new("service", "Unknown restart state"))?;
         let mut states = Vec::new();
         for entry in self.entries.values() {
-            if !entry.manifest.capabilities.contains(&"service") {
+            let project = entry.manifest.capabilities.contains(&"projectServices");
+            if !project && !entry.manifest.capabilities.contains(&"service") {
                 continue;
             }
-            let module = lock(&entry.instance)?.clone();
-            if let Some(owner) = module.as_ref().and_then(|instance| instance.service()) {
+            let Some(module) = lock(&entry.instance)?.clone() else {
+                continue;
+            };
+            if let Some(owner) = module.service() {
                 states.extend(owner.owned_statuses()?);
+            }
+            if project {
+                states.extend(module.owned_project_statuses()?);
             }
         }
         Ok(states)
@@ -248,5 +269,42 @@ impl ModuleRegistry {
             }
         }
         first_error.map_or(Ok(()), Err)
+    }
+}
+
+#[cfg(test)]
+mod restart_tests {
+    use super::*;
+    use std::{sync::mpsc, thread, time::Duration};
+
+    #[test]
+    fn ownership_snapshot_waits_through_a_restart_gap() {
+        let registry = ModuleRegistry::default();
+        let (entered, pending) = mpsc::channel();
+        let (done, result) = mpsc::channel();
+        thread::scope(|scope| {
+            registry
+                .with_restart(|| {
+                    let modules = &registry;
+                    scope.spawn(move || {
+                        entered.send(()).unwrap();
+                        done.send(modules.owned_services()).unwrap();
+                    });
+                    pending.recv_timeout(Duration::from_secs(2)).unwrap();
+                    assert!(matches!(
+                        result.recv_timeout(Duration::from_millis(100)),
+                        Err(mpsc::RecvTimeoutError::Timeout)
+                    ));
+                    Ok(())
+                })
+                .unwrap();
+            assert!(
+                result
+                    .recv_timeout(Duration::from_secs(2))
+                    .unwrap()
+                    .unwrap()
+                    .is_empty()
+            );
+        });
     }
 }

@@ -33,7 +33,7 @@ export class CatalogOperations extends PackageTaskController {
         const detail = result.refreshErrors.length
           ? t("packageRefreshFailed", { sources: result.refreshErrors.join(", ") })
           : undefined
-        notify("managerCatalog.exited", detail, result.outcome !== "succeeded", { code: result.code })
+        notify(result.outcome === "canceled" ? "terminalCanceled" : "managerCatalog.exited", detail, result.outcome !== "succeeded", { code: result.code })
       },
     })
   }

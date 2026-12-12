@@ -259,6 +259,9 @@ impl SoftwareModule for NodeModule {
     fn shutdown(&self) -> Result<()> {
         self.projects.shutdown()
     }
+    fn owned_project_statuses(&self) -> Result<Vec<flyenv_module_api::service::ServiceStatus>> {
+        self.projects.owned_statuses()
+    }
     fn operations(&self) -> Vec<flyenv_module_api::module::ModuleOperation<'_>> {
         #[derive(serde::Deserialize)]
         #[serde(deny_unknown_fields)]

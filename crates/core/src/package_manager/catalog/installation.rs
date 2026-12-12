@@ -44,12 +44,12 @@ pub(crate) fn formula_command(
         locate(PackageSource::Brew, false)?
             .ok_or_else(|| Error::new("managerMissing", "Homebrew executable not found"))?
     };
-    let reader = Reader {
-        bin: &path,
-        deadline: Instant::now() + Duration::from_secs(25),
-        notices: Default::default(),
-    };
     let directory = |query| -> Result<PathBuf> {
+        let reader = Reader {
+            bin: &path,
+            deadline: Instant::now() + Duration::from_secs(120),
+            notices: Default::default(),
+        };
         let raw = reader.read(&[query])?;
         let dir = Path::new(raw.trim());
         if !dir.is_absolute() || !dir.is_dir() {
@@ -60,10 +60,18 @@ pub(crate) fn formula_command(
         }
         Ok(dir.canonicalize()?)
     };
-    let installation = Installation {
-        prefix: directory("--prefix")?,
-        cellar: directory("--cellar")?,
-    };
+    let cancel = flyenv_platform::command::Cancellation::current().unwrap_or_default();
+    let installation = std::thread::scope(|scope| -> Result<Installation> {
+        let prefix = scope.spawn(|| cancel.run(|| directory("--prefix")));
+        let cellar = directory("--cellar");
+        let prefix = prefix
+            .join()
+            .map_err(|_| Error::new("managerFailed", "Homebrew prefix query failed"))??;
+        Ok(Installation {
+            prefix,
+            cellar: cellar?,
+        })
+    })?;
     let formula = if name.contains('/') {
         name.to_owned()
     } else {

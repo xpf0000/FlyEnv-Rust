@@ -38,6 +38,9 @@ export const commonMessages = {
   ],
   terminalHide: ["Hide", "隐藏"],
   terminalEnd: ["End session", "结束会话"],
+  packageInUse: ["Homebrew is changing this installation. Wait for it to finish before starting the service.", "Homebrew 正在修改此安装目录。请等待操作结束后再启动服务。"],
+  serviceInUse: ["Stop services using this Homebrew installation and running language projects before changing packages.", "请先停止使用此 Homebrew 的服务和正在运行的语言项目，再更改软件包。"],
+  terminalCanceled: ["Canceled (exit code {code})", "已取消（退出码 {code}）"],
   terminalExit: ["Exited ({code})", "已退出（{code}）"],
   terminalTruncated: [
     "Earlier output exceeded the retained history.",

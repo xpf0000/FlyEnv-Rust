@@ -81,7 +81,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
       const detail = result.refreshErrors.length
         ? t("packageRefreshFailed", { sources: result.refreshErrors.join(", ") })
         : undefined
-      notify("packageChanged", detail, result.outcome !== "succeeded", { code: result.code })
+      notify(result.outcome === "canceled" ? "terminalCanceled" : "packageChanged", detail, result.outcome !== "succeeded", { code: result.code })
     },
   })
   const versions = createVersionProvider(

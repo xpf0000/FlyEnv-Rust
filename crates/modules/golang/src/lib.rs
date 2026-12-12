@@ -361,6 +361,9 @@ impl SoftwareModule for GoModule {
         self.projects.shutdown().and(transfer)
     }
 
+    fn owned_project_statuses(&self) -> Result<Vec<flyenv_module_api::service::ServiceStatus>> {
+        self.projects.owned_statuses()
+    }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         let shared = self.projects.operations(self);
         #[cfg(unix)]

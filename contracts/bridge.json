@@ -39,7 +39,7 @@
   "LogCursor": {"id":"string","kind":"string","offset":"uint53","anchor":"string"},
   "LogChunk": {"path":"string","text":"string","reset":"boolean","exists":"boolean","cursor":"LogCursor?"},
   "TerminalOpened": {"id":"uint53","resumed":"boolean","pid":"u32?"},
-  "TerminalBatch": {"data":"string","next":"uint53","more":"boolean","truncated":"boolean","error":"string?","code":"u32?","finished":"boolean","signal":"string?"},
+  "TerminalBatch": {"data":"string","next":"uint53","more":"boolean","truncated":"boolean","error":"string?","code":"u32?","finished":"boolean","canceled":"boolean","signal":"string?"},
   "ModuleManifest": {"typeFlag":"string","capabilities":"Capability[]"},
   "WireError": {"code":"string","message":"string"}
 }

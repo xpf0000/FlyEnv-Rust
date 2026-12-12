@@ -73,12 +73,25 @@ pub(crate) fn invoke(
 ) -> Result<String> {
     let module = registry.get(name)?;
     if let Some(name) = operation.strip_prefix("ext.") {
-        return module
+        let method = module
             .operations()
             .into_iter()
             .find(|op| op.name == name)
-            .ok_or_else(|| Error::new("method", operation))?
-            .invoke(body);
+            .ok_or_else(|| Error::new("method", operation))?;
+        if module.manifest().capabilities.contains(&"projectServices") {
+            match name {
+                "projectStart" => {
+                    return runtime
+                        .packages
+                        .start(&runtime.terminals, None, || method.invoke(body));
+                }
+                "saveProject" | "removeProject" => {
+                    return registry.with_restart(|| method.invoke(body));
+                }
+                _ => {}
+            }
+        }
+        return method.invoke(body);
     }
     let args = parse::<Option<Args>>(body)?.unwrap_or_default();
     let unsupported = || Error::new("unsupported_capability", operation);

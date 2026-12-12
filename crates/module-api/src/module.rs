@@ -161,6 +161,13 @@ pub trait SoftwareModule: Send + Sync {
             "project files",
         ))
     }
+    /// Project commands can depend on a shell environment with no provable installation.
+    fn owned_project_statuses(&self) -> Result<Vec<ServiceStatus>> {
+        Err(flyenv_shared::Error::new(
+            "unsupported_capability",
+            "projectServices",
+        ))
+    }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         Vec::new()
     }

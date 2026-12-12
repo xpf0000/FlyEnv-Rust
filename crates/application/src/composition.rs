@@ -128,7 +128,7 @@ pub(crate) fn register(
                         .as_ref()
                         .and_then(Weak::upgrade)
                         .ok_or_else(|| Error::new("siteServer", "Nginx is unavailable"))?;
-                    server.apply_sites()
+                    modules.with_restart(|| server.apply_sites())
                 })();
                 #[cfg(not(unix))]
                 return nginx_result;
@@ -162,7 +162,7 @@ pub(crate) fn register(
                             .as_ref()
                             .and_then(Weak::upgrade)
                             .ok_or_else(|| Error::new("siteServer", "Apache is unavailable"))?;
-                        let result = server.apply_sites()?;
+                        let result = modules.with_restart(|| server.apply_sites())?;
                         server.remove_retired_site_logs(&pending)?;
                         registered
                             .finish_log_removals(flyenv_hosts::SiteLogOwner::Apache, &pending)?;
@@ -196,7 +196,7 @@ pub(crate) fn register(
                                             format!("{} is unavailable", engine.label()),
                                         )
                                     })?;
-                                let result = server.apply_sites()?;
+                                let result = modules.with_restart(|| server.apply_sites())?;
                                 server.remove_retired_site_logs(&pending)?;
                                 registered.finish_log_removals(engine.log_owner(), &pending)?;
                                 Ok(result)

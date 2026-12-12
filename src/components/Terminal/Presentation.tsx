@@ -20,8 +20,8 @@ export function SessionView(p: { sessions: TerminalSessions }) {
             onEnd={(id) => {
               p.sessions.ended(target, id)
             }}
-            onExit={(id, code) => {
-              p.sessions.exited(target, id, code)
+            onExit={(id, code, canceled) => {
+              p.sessions.exited(target, id, code, canceled)
             }}
             onClose={() => {
               if (p.sessions.current() === active) p.sessions.hide()

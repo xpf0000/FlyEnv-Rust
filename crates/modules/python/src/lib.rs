@@ -302,6 +302,9 @@ impl SoftwareModule for PythonModule {
     fn shutdown(&self) -> Result<()> {
         self.projects.shutdown()
     }
+    fn owned_project_statuses(&self) -> Result<Vec<flyenv_module_api::service::ServiceStatus>> {
+        self.projects.owned_statuses()
+    }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         self.projects.operations(self)
     }

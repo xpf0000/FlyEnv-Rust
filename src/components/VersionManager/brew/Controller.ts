@@ -5,7 +5,7 @@ import type { PackageCommand } from "../Provider"
 
 export type PackageAction = Exclude<PackageCommand, "shell">
 export type PackageResult =
-  | { outcome: "succeeded" | "failed" | "partial"; code: number; refreshErrors: string[] }
+  | { outcome: "succeeded" | "failed" | "partial" | "canceled"; code: number; refreshErrors: string[] }
   | { outcome: "openFailed"; error: string }
 
 export interface PackageTasks {
@@ -83,8 +83,8 @@ export class PackageTaskController {
       const target = sessions.show({
         ...source,
         observeWhileHidden: true,
-        onExit: (code) => {
-          void this.finish(action, job, code, refresh)
+        onExit: (code, canceled) => {
+          void this.finish(action, job, code, refresh, canceled)
         },
       })
       if (!target) {
@@ -102,7 +102,7 @@ export class PackageTaskController {
     }
   }
 
-  private async finish(action: PackageAction, job: Job, code: number, refresh: Refresh) {
+  private async finish(action: PackageAction, job: Job, code: number, refresh: Refresh, canceled = false) {
     if (this.jobs.get(action) !== job || job.finishing) return
     job.finishing = true
     // A failed refresh must not erase a known command exit or cause a second package operation.
@@ -116,7 +116,7 @@ export class PackageTaskController {
       const name = refresh[index].name
       return [res.status === "rejected" ? name + ": " + String(res.reason) : name]
     })
-    const outcome = code !== 0 ? "failed" : refreshErrors.length ? "partial" : "succeeded"
+    const outcome = canceled ? "canceled" : code !== 0 ? "failed" : refreshErrors.length ? "partial" : "succeeded"
     this.publish({ outcome, code, refreshErrors })
   }
 

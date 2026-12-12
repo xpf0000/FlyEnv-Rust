@@ -149,10 +149,40 @@ fn package_changes_and_service_starts_guard_the_same_cellar() {
     assert_eq!(outcome["code"], 0);
     assert_eq!(outcome["canceled"], true);
     assert!(!root.join("brew-nginx").exists());
+    // Language project commands have no registered service bin, even when
+    // a shell or a runtime path appears in the saved project.
+    let project = root.join("project");
+    fs::create_dir(&project).unwrap();
+    let list = call("node.ext.projects", json!({})).unwrap();
+    let saved = call("node.ext.saveProject", json!({
+        "revision":list["revision"], "project":{
+            "id":"","comment":"private project","path":project,"binBin":"","binVersion":"","binPath":"",
+            "isService":true,"commandType":"command","runCommand":"exec /bin/sleep 60","runFile":"",
+            "projectPort":3000,"additionalProjectPorts":[],"configPath":[],"logPath":[],"pidPath":"",
+            "isSudo":false,"envVarType":"none","envVar":"","envFile":"","runInTerminal":false
+        }
+    })).unwrap();
+    let id = json!({"id":saved["items"][0]["id"]});
+    let child = call("node.ext.projectStart", id.clone()).unwrap();
+    assert_eq!(child["state"], "running");
+    let rejected = install();
+    if let Ok(session) = &rejected {
+        call("terminal.close", json!({"id":session["id"]})).unwrap();
+    }
+    assert_eq!(rejected.unwrap_err().code, "serviceInUse");
+    assert_eq!(
+        call("node.ext.projectStatuses", json!({})).unwrap()[0]["pid"],
+        child["pid"]
+    );
+    call("node.ext.projectStop", id.clone()).unwrap();
     fs::write(root.join("pause"), "").unwrap();
     let session = install().unwrap();
     wait_for("waiting");
     assert_eq!(install().unwrap()["id"], session["id"]);
+    for language in ["node", "java", "golang", "python"] {
+        let path = format!("{language}.ext.projectStart");
+        assert_eq!(call(&path, id.clone()).unwrap_err().code, "packageInUse");
+    }
     for op in ["start", "startVersion", "restart", "restartSaved"] {
         let err = call(&format!("etcd.{op}"), json!({"bin":bin,"generation":0})).unwrap_err();
         assert_eq!(err.code, "packageInUse", "{op}: {err}");

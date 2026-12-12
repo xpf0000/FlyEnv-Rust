@@ -106,6 +106,23 @@ impl ProjectRuns {
     }
 }
 
+impl LanguageProjects {
+    pub fn owned_statuses(&self) -> Result<Vec<ServiceStatus>> {
+        Ok(self
+            .runs
+            .statuses()?
+            .into_iter()
+            .map(|state| ServiceStatus {
+                state: state.state,
+                pid: state.pid,
+                generation: state.generation,
+                error: state.error,
+                bin: None,
+            })
+            .collect())
+    }
+}
+
 impl Drop for ProjectRuns {
     fn drop(&mut self) {
         let _ = self.shutdown();

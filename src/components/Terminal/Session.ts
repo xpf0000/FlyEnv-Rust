@@ -6,6 +6,7 @@ import type { TerminalRequest, TerminalSize } from "./Provider"
 export class TerminalSession {
   readonly ready = signal(false)
   readonly error = signal("")
+  readonly canceled = signal(false)
   readonly exitCode = signal<number | null>(null)
   readonly truncated = signal(false)
   private id?: number
@@ -21,7 +22,7 @@ export class TerminalSession {
     private readonly target: TerminalRequest,
     private readonly events: {
       opened?: (id: number) => void
-      exited?: (id: number, code: number) => void
+      exited?: (id: number, code: number, canceled: boolean) => void
       ended?: (id: number) => void
       focus: () => void
       reset: () => void
@@ -77,7 +78,7 @@ export class TerminalSession {
       if (batch.data) this.events.output(batch.data)
       this.after = batch.next
       if (batch.error) this.error.set(batch.error)
-      this.recordExit(id, batch.code)
+      this.recordExit(id, batch.code, batch.canceled)
       if (!batch.finished && epoch === this.epoch) {
         this.timer = setTimeout(
           () => {
@@ -98,7 +99,7 @@ export class TerminalSession {
     this.cancelPoll()
     try {
       const batch = await this.target.channel.close(id)
-      this.recordExit(id, batch.code)
+      this.recordExit(id, batch.code, batch.canceled)
       this.events.ended?.(id)
     } catch (error) {
       this.closing = false
@@ -112,10 +113,11 @@ export class TerminalSession {
     this.cancelPoll()
   }
 
-  private recordExit(id: number, code: number | null) {
+  private recordExit(id: number, code: number | null, canceled: boolean) {
     if (code === null || this.exitCode() !== null) return
+    this.canceled.set(canceled)
     this.exitCode.set(code)
-    this.events.exited?.(id, code)
+    this.events.exited?.(id, code, canceled)
   }
 
   private cancelPoll() {
