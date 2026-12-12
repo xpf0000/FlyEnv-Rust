@@ -24,7 +24,14 @@ struct Instance {
     operation: Mutex<()>,
     service: Mutex<OwnedService>,
     #[cfg(unix)]
-    aliases: Mutex<Option<tempfile::TempDir>>,
+    launch: Mutex<LaunchResources>,
+}
+
+#[cfg(unix)]
+#[derive(Default)]
+struct LaunchResources {
+    aliases: Option<tempfile::TempDir>,
+    runtime: Option<std::path::PathBuf>,
 }
 
 #[derive(Serialize)]
@@ -48,7 +55,7 @@ impl Instance {
         } = service.observe("Project command")?;
         #[cfg(unix)]
         if !service.has_child() {
-            lock(&self.aliases)?.take();
+            lock(&self.launch)?.aliases.take();
         }
         Ok(ProjectRunState {
             id: id.into(),
@@ -107,6 +114,31 @@ impl ProjectRuns {
 }
 
 impl LanguageProjects {
+    /// Hold project admission through a short, synchronous filesystem operation.
+    /// Do not wait on a lifecycle lock while holding the project document lock.
+    #[cfg(unix)]
+    pub fn with_runtime_idle<T>(&self, bin: &Path, op: impl FnOnce() -> Result<T>) -> Result<T> {
+        let _admission = lock(&self.project_lock)?;
+        let handles = lock(&self.runs.0)?.clone();
+        for (id, owner) in handles {
+            if lock(&owner.launch)?.runtime.as_deref() != Some(bin) {
+                continue;
+            }
+            let busy = || {
+                Error::new(
+                    "running",
+                    format!("Stop project {id} before removing this runtime"),
+                )
+            };
+            let _op = owner.operation.try_lock().map_err(|_| busy())?;
+            owner.status(&id)?;
+            if lock(&owner.service)?.has_child() {
+                return Err(busy());
+            }
+        }
+        op()
+    }
+
     pub fn owned_statuses(&self) -> Result<Vec<ServiceStatus>> {
         Ok(self
             .runs
@@ -210,7 +242,7 @@ impl LanguageProjects {
         }
         let owner = self.runs.find(id)?;
         let _op = lock(&owner.operation)?;
-        let before = {
+        let mut before = {
             let _files = lock(&self.project_lock)?;
             let doc = self.project_snapshot(&self.project_file()?)?;
             if doc.revision != revision {
@@ -225,6 +257,14 @@ impl LanguageProjects {
                 .find(|item| item.id == id)
                 .ok_or_else(|| Error::new("missing", "Project registration no longer exists"))?
         };
+        if let Some(next) = next {
+            // Keep the process (and its logs) when only the displayed note changed.
+            let old_comment = std::mem::replace(&mut before.comment, next.comment.clone());
+            if before == *next {
+                return persist();
+            }
+            before.comment = old_comment;
+        }
         let was_running = owner.status(id)?.state == Phase::Running;
         if lock(&owner.service)?.has_child() {
             owner.stop(id)?;
@@ -408,6 +448,13 @@ impl LanguageProjects {
     ) -> Result<ProjectRunState> {
         use flyenv_platform::process::OwnedProcess;
         use std::fs::{self, File};
+        // Record the actual requested runtime before validation while holding the
+        // same admission lock as removal. Retain it even if the document changes.
+        {
+            let _admission = lock(&self.project_lock)?;
+            lock(&owner.launch)?.runtime =
+                (!project.bin_bin.is_empty()).then(|| project.bin_bin.clone().into());
+        }
         let (command, aliases) = self.project_command(runtime, project)?;
         // Imported IDs are data; only our path-safe IDs may name private files.
         if !super::valid_project_id(&project.id) {
@@ -455,7 +502,7 @@ impl LanguageProjects {
         let mut service = lock(&owner.service)?;
         service.starting(&program);
         service.attach(child);
-        *lock(&owner.aliases)? = aliases;
+        lock(&owner.launch)?.aliases = aliases;
         if let Err(error) = ready {
             drop(service);
             owner.stop(&project.id)?;
@@ -466,4 +513,66 @@ impl LanguageProjects {
         drop(service);
         owner.status(&project.id)
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn removal_serializes_with_launch_only_for_the_bound_runtime() {
+    let tmp = tempfile::tempdir().unwrap();
+    let module = LanguageProjects::new(
+        flyenv_shared::managed::ManagedDirectory::open(tmp.path(), "bun").unwrap(),
+    );
+    let owner = module.runs.find("project").unwrap();
+    let launching = lock(&owner.operation).unwrap();
+    let bin = module.root().join("packages/bun-1.0.0/bun");
+    lock(&owner.launch).unwrap().runtime = Some(bin.clone());
+    let err = module
+        .with_runtime_idle(&bin, || -> Result<()> { panic!("removal during launch") })
+        .unwrap_err();
+    assert_eq!(err.code, "running");
+    module
+        .with_runtime_idle(&module.root().join("packages/bun-1.1.0/bun"), || Ok(()))
+        .unwrap();
+    drop(launching);
+    module.with_runtime_idle(&bin, || Ok(())).unwrap();
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn removal_tracks_the_launched_runtime_even_when_the_saved_binding_changes() {
+    struct Fixture;
+    impl ProjectRuntime for Fixture {
+        fn known(&self, _: &Path) -> Result<(String, std::path::PathBuf)> {
+            unreachable!()
+        }
+        fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path> {
+            Ok(Path::new(&project.bin_bin))
+        }
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let module = LanguageProjects::new(
+        flyenv_shared::managed::ManagedDirectory::open(tmp.path(), "fixture").unwrap(),
+    );
+    let file = module.project_file().unwrap();
+    let bin = module.root().join("packages/runtime-1.0.0/runtime");
+    let mut project = serde_json::json!([{"id":"test","path":module.root(),"comment":"","binVersion":"1.0.0","binBin":bin,"binPath":bin.parent(),
+        "isService":true,"runCommand":"exec /bin/sleep 10","runFile":"","commandType":"command","projectPort":3401,
+        "configPath":[],"logPath":[],"pidPath":"","envVarType":"none","envVar":"","envFile":"","runInTerminal":false,"isSudo":false}]);
+    std::fs::write(&file, project.to_string()).unwrap();
+    let started = module
+        .control_project(&Fixture, "test", true, None)
+        .unwrap();
+    assert_eq!(started.state, Phase::Running);
+    let other = module.root().join("packages/runtime-2.0.0/runtime");
+    project[0]["binBin"] = serde_json::json!(other);
+    std::fs::write(&file, project.to_string()).unwrap();
+    assert_eq!(
+        module.with_runtime_idle(&bin, || Ok(())).unwrap_err().code,
+        "running"
+    );
+    module.with_runtime_idle(&other, || Ok(())).unwrap();
+    module
+        .control_project(&Fixture, "test", false, None)
+        .unwrap();
+    module.with_runtime_idle(&bin, || Ok(())).unwrap();
 }

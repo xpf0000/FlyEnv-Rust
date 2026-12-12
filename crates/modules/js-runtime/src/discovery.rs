@@ -68,6 +68,9 @@ pub(crate) fn parse(runtime: Runtime, output: Output) -> Result<String> {
 }
 
 impl InstallationProvider for JsRuntimeModule {
+    fn installation_revision(&self) -> u64 {
+        self.packages.revision()
+    }
     fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
         scan::with_deadline(scan::deadline(), || {
             self.environment.generation();
@@ -90,7 +93,15 @@ impl InstallationProvider for JsRuntimeModule {
             alternatives: &[],
             system_roots: &[],
         };
-        let rows = discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)?;
+        let packages = self.projects.root().join("packages");
+        let rows = discover_with_layout(
+            layout,
+            Some(&packages),
+            dirs,
+            &permit,
+            &self.environment,
+            batch,
+        )?;
         let mut verified = BTreeMap::new();
         let mut report = InstallationScan::default();
         let rule = match self.runtime {
@@ -102,6 +113,9 @@ impl InstallationProvider for JsRuntimeModule {
             return Err(Error::new("ownership", "Invalid runtime probe directory"));
         }
         for row in rows {
+            if row.source == "PoC" && !self.packages.owned_bin(&row.bin) {
+                continue;
+            }
             let version = self
                 .cache
                 .probe_with_fingerprint(

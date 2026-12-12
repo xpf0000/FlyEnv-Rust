@@ -16,7 +16,7 @@ if not args:
 with (root / "calls").open("a") as output:
     print(manager, *args, file=output)
 
-formulae = {"r-nacos": "0.8.6", "hashicorp/tap/consul": "2.1.1", "etcd": "3.7.4", "nginx": "1.28.0", "redis": "8.2.2", "fixture/cache/redis@7": "7.4.7",
+formulae = {"deno": "2.9.9", "r-nacos": "0.8.6", "hashicorp/tap/consul": "2.1.1", "etcd": "3.7.4", "nginx": "1.28.0", "redis": "8.2.2", "fixture/cache/redis@7": "7.4.7",
             "postgresql": "18.4", "postgresql@17": "17.10"}
 ports = {"consul": ("1.22.7", "Consul is a distributed service mesh to connect, secure, and configure services across any runtime platform and public or private cloud"),
          "nginx": ("1.28.0", "High-performance HTTP(S) server"),
@@ -46,7 +46,7 @@ elif manager == "brew" and args == ["--cellar"]:
     (root / "Cellar").mkdir(exist_ok=True)
     print(root / "Cellar")
 elif manager == "brew" and args[:3] == ["search", "-q", "--formula"]:
-    search = {"/^redis@[0-9.]+$/": "fixture/cache/redis@7", "/^postgresql@[0-9.]+$/": "postgresql@17"}
+    search = {"/^deno$/": "deno", "/^redis@[0-9.]+$/": "fixture/cache/redis@7", "/^postgresql@[0-9.]+$/": "postgresql@17"}
     print(search[args[3]])
 elif manager == "brew" and args[:3] == ["info", "--json", "--formula"]:
     if args[3:] == ["r-nacos"] and (root / "rnacos-tapped").read_text() == "official":

@@ -120,7 +120,7 @@ impl SoftwareModule for EtcdModule {
         Some(flyenv_module_api::package_catalog::CatalogSpec {
             package: "etcd",
             port_package: None,
-            brew_versioned: false,
+            brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
             row_actions: true,
             official_brew: None,
             port_description: "",

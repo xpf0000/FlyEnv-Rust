@@ -27,6 +27,8 @@ import { createHostsModule } from "../modules/Hosts/Module"
 import { createPhpModules } from "../modules/PHP/Module"
 import { createPostgresModule } from "../modules/PostgreSQL/Module"
 import { createPythonModule } from "../modules/Python/Module"
+import { createBunModule } from "../modules/Bun/Module"
+import { createDenoModule } from "../modules/Deno/Module"
 import { createGoModule } from "../modules/Go/Module"
 import { createJavaModule } from "../modules/Java/Module"
 import { createMavenTab } from "../modules/Maven/Module"
@@ -66,7 +68,7 @@ export const modules: AppModules = new AppModules(
     refresh: () => {
       for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
     },
-  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createGoModule(sessions), createJavaModule((refreshJava, current) => {
+  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createGoModule(sessions), createBunModule(), createDenoModule(sessions), createJavaModule((refreshJava, current) => {
     if (platform.os === "windows") return createMavenTab(sessions, current)
     const java = createSdkmanPage("java", current, sessions, refreshJava)
     const maven = createMavenTab(sessions, current, refreshMaven =>

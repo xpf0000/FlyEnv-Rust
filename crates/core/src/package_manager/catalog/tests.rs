@@ -20,7 +20,7 @@ fn reader(path: &Path) -> Reader<'_> {
 const SPEC: CatalogSpec = CatalogSpec {
     package: "sample",
     port_package: None,
-    brew_versioned: true,
+    brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Versioned,
     row_actions: false,
     official_brew: None,
     port_description: "Example port",
@@ -101,7 +101,7 @@ fn failures_remain_distinct_from_an_empty_catalog() {
     assert_eq!(
         brew::catalog(
             &CatalogSpec {
-                brew_versioned: false,
+                brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
                 ..SPEC
             },
             &reader(&bin)
@@ -176,7 +176,7 @@ esac"#,
     assert_eq!(
         brew::catalog(
             &CatalogSpec {
-                brew_versioned: false,
+                brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
                 ..SPEC
             },
             &reader(&bin)
@@ -208,7 +208,7 @@ fn official_tap_only_queries_registered_family_and_keeps_trust_errors() {
     let spec = CatalogSpec {
         package: "mongodb",
         port_package: None,
-        brew_versioned: true,
+        brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Versioned,
         row_actions: true,
         official_brew: Some(OfficialBrew {
             tap: "mongodb/brew",
@@ -276,7 +276,7 @@ fn single_formula_with_required_tap_queries_a_bare_name_without_search() {
             tap: "acme/tap",
             families: &["sample"],
         }),
-        brew_versioned: false,
+        brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
         ..SPEC
     };
     let (_dir, missing) = fake("test \"$*\" = tap || exit 8");
@@ -333,4 +333,54 @@ printf 'sample\t1.2\tnet\tExample port\nsample\t1.11\tnet\tExample port\nsample2
     assert!(result.rows[1].installation_known && result.rows[1].installed.is_empty());
     assert_eq!(result.rows[2].installed, ["1.2"]);
     assert_eq!(result.warnings.len(), 2);
+}
+
+#[test]
+fn exact_formula_lookup_requires_the_declared_name_before_info() {
+    let spec = CatalogSpec {
+        brew_lookup: flyenv_module_api::package_catalog::BrewLookup::ExactSearch,
+        ..SPEC
+    };
+    for name in ["", "sample@3", "acme/tap/sample", "sample"] {
+        let (dir, bin) = fake(&format!(
+            r#"
+case "$1" in
+    search) [ "$*" = 'search -q --formula /^sample$/' ] || exit 70
+            echo '{name}' ;;
+    info) [ "$*" = "info --json --formula sample" ] || exit 72
+          touch "$0.info"
+          echo '[{{"full_name":"sample","versions":{{"stable":"3"}},"installed":[]}}]' ;;
+    *) exit 71 ;;
+esac"#
+        ));
+        let result = brew::catalog(&spec, &reader(&bin));
+        assert_eq!(dir.path().join("manager.info").exists(), name == "sample");
+        match name {
+            "" => assert!(result.unwrap().rows.is_empty()),
+            "sample" => assert_eq!(result.unwrap().rows[0].name, "sample"),
+            _ => assert!(result.is_err()),
+        }
+    }
+}
+
+#[test]
+fn exact_search_rejects_info_for_a_different_formula_or_tap() {
+    let spec = CatalogSpec {
+        brew_lookup: flyenv_module_api::package_catalog::BrewLookup::ExactSearch,
+        ..SPEC
+    };
+    for (name, tap) in [
+        ("other/tap/sample", "other/tap"),
+        ("sample", "other/tap"),
+        ("unrelated", "homebrew/core"),
+    ] {
+        let (_tmp, bin) = fake(&format!(
+            r#"case "$1" in
+    search) echo sample ;;
+    info) echo '[{{"full_name":"{name}","tap":"{tap}","versions":{{"stable":"3"}},"installed":[]}}]' ;;
+    *) exit 71 ;;
+esac"#
+        ));
+        assert!(brew::catalog(&spec, &reader(&bin)).is_err(), "{name} {tap}");
+    }
 }

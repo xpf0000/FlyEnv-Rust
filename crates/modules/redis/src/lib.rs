@@ -593,7 +593,7 @@ impl SoftwareModule for RedisModule {
         Some(flyenv_module_api::package_catalog::CatalogSpec {
             package: "redis",
             port_package: None,
-            brew_versioned: true,
+            brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Versioned,
             row_actions: true,
             official_brew: None,
             port_description: "Redis is an open source, advanced key-value store.",

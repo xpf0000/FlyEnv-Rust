@@ -214,7 +214,7 @@ impl SoftwareModule for MavenModule {
         Some(CatalogSpec {
             package: "maven",
             port_package: None,
-            brew_versioned: false,
+            brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
             row_actions: true,
             official_brew: None,
             port_description: "build and project management environment.",

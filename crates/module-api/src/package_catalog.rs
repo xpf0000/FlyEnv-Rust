@@ -9,11 +9,18 @@ pub struct OfficialBrew {
 
 pub type PortVersionProbe = fn(&str, std::time::Duration) -> flyenv_shared::Result<Option<String>>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BrewLookup {
+    Direct,
+    ExactSearch,
+    Versioned,
+}
+
 #[derive(Clone, Copy)]
 pub struct CatalogSpec {
     pub package: &'static str,
     pub port_package: Option<&'static str>,
-    pub brew_versioned: bool,
+    pub brew_lookup: BrewLookup,
     pub row_actions: bool,
     pub official_brew: Option<OfficialBrew>,
     /// An empty description disables MacPorts for modules with a Homebrew-only catalog.

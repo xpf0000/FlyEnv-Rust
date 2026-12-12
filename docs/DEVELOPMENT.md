@@ -70,6 +70,8 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 
 ### 验证 Unix 定时任务
 
+Bun 与 Deno 使用 `python3 tests/ui/verify-bun-deno.py --bun <1.3.14/bun> <1.2.23/bun> --deno <2.9.9/deno> <2.4.5/deno> --screenshots-dir <临时目录>`。原程序只作复制来源。添加 `--bun-archive <官方 zip> --deno-archive <官方 zip>` 验证缓存安装及移除。原版对照按[同状态探针](v1/evidence/macos/original/bun-deno/README.md)操作。
+
 Qdrant 使用 `python3 tests/ui/verify-qdrant.py --releases <同时含 1.17.1/qdrant 和 1.18.3/qdrant 的目录> --dashboard <v0.2.13 的 dist-qdrant.zip> --archive <1.18.3 arm64 官方 tar.gz> --screenshots-dir <临时目录>`。仅复制程序。完整测试访问线上目录和摘要，使用系统剪贴板。`--service-only` 可单验离线服务，省略 --archive。见[窗口回放](v1/evidence/macos/qdrant-window.md)。
 
 R-Nacos 使用 `python3 tests/ui/verify-rnacos.py --bin <0.8.6/rnacos> --screenshots-dir <临时目录>`。附加 `--archive <rnacos-0.8.9.tgz>` 验证预置完整包的安装和删除。真实版本目录和发行摘要需要联网。Homebrew 命令在临时前缀执行。服务配置和数据随测试根隔离，故障重试另见[回归记录](v1/evidence/macos/rnacos-window.md)。

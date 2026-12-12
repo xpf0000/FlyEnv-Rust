@@ -179,7 +179,7 @@ impl SoftwareModule for MongoModule {
         Some(CatalogSpec {
             package: "mongodb",
             port_package: None,
-            brew_versioned: true,
+            brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Versioned,
             row_actions: true,
             official_brew: Some(OfficialBrew {
                 tap: "mongodb/brew",

@@ -625,6 +625,7 @@ dependencies = [
  "flyenv-golang",
  "flyenv-hosts",
  "flyenv-java",
+ "flyenv-js-runtime",
  "flyenv-mailpit",
  "flyenv-maven",
  "flyenv-meilisearch",
@@ -815,6 +816,7 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "reqwest",
  "serde_json",
  "tempfile",
 ]

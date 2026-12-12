@@ -2,13 +2,13 @@ import type { ModuleClient } from "../../bridge/ModuleClient"
 import { StaticController } from "../../core/Module/ModuleStaticItem"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
-import type { serviceInstallationTable } from "../ServiceManager/Installations"
+import type { installationTable, serviceInstallationTable } from "../ServiceManager/Installations"
 import { managedRemoval } from "../ServiceManager/ManagedRemoval"
 
 type Client = Pick<ModuleClient, "openInstallation" | "catalog" | "watchDownload" | "download" | "cancel" | "uninstall">
 
 export function managedArchiveSource(name: string, label: string, client: Client,
-  { list, provider, forgetRemoved }: ReturnType<typeof serviceInstallationTable>) {
+  { list, provider, forgetRemoved }: ReturnType<typeof serviceInstallationTable | typeof installationTable>) {
   const removal = managedRemoval(client.openInstallation)
   const managed = (version: string) => list.installations().find(item =>
     item.source === "PoC" && item.version === version && item.bin === item.installDir + "/" + name &&
@@ -19,6 +19,8 @@ export function managedArchiveSource(name: string, label: string, client: Client
     catalog: async () => (await client.catalog()).map(row => ({ ...row, name: label + "-" + row.version })),
     watch: client.watchDownload, download: client.download, cancel: client.cancel,
     confirmUninstall: async (version, identity) => {
+      // Project pages may open the source tab before the installed table.
+      if (!managed(version)) await list.scan(false)
       const item = managed(version)
       if (!item) throw new Error(t("versionDelete.changed"))
       return removal.ask(item, provider.notes!.get(item.bin), async () => {
@@ -28,9 +30,10 @@ export function managedArchiveSource(name: string, label: string, client: Client
     },
     uninstall: async args => {
       const item = managed(args.version)
-      if (!item || list.serviceBusy() || !args.removalIdentity) throw new Error(t("versionDelete.changed"))
+      if (!item || ("serviceBusy" in list && list.serviceBusy()) || !args.removalIdentity) throw new Error(t("versionDelete.changed"))
       // Rust verifies the confirmation snapshot before stopping and again before removal.
-      const result = await client.uninstall(args).finally(() => list.refreshStatus())
+      const result = await client.uninstall(args).finally(() =>
+        "refreshStatus" in list ? list.refreshStatus() : undefined)
       if (result.warning) notify(name + ".cleanup", result.warning, true)
       await forgetRemoved(item.bin).catch(fail)
     },

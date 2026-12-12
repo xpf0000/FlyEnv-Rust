@@ -123,7 +123,7 @@ impl SoftwareModule for RabbitMQModule {
         Some(flyenv_module_api::package_catalog::CatalogSpec {
             package: "rabbitmq",
             port_package: Some("rabbitmq-server"),
-            brew_versioned: false,
+            brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
             row_actions: false,
             official_brew: None,
             port_description: "The RabbitMQ AMQP Server",

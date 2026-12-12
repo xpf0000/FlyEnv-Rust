@@ -87,6 +87,14 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
             )
             .unwrap(),
         )
+    } else if matches!(module, "bun" | "deno") {
+        use flyenv_js_runtime::{JsRuntimeModule, Runtime};
+        let runtime = if module == "bun" {
+            Runtime::Bun
+        } else {
+            Runtime::Deno
+        };
+        Box::new(JsRuntimeModule::new(runtime, other.path(), cache, Default::default()).unwrap())
     } else if module == "java" {
         Box::new(flyenv_java::JavaModule::new(other.path(), cache, Default::default()).unwrap())
     } else {

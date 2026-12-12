@@ -17,6 +17,7 @@ use std::{
 const SOURCE: github_release::Source = github_release::Source {
     app: "qdrant",
     repository: "qdrant/qdrant",
+    tag_prefix: "v",
     filename,
 };
 fn filename(_version: &str) -> String {

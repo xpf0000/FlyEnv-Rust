@@ -1,5 +1,5 @@
 use super::*;
-use flyenv_module_api::package_catalog::PackageRow;
+use flyenv_module_api::package_catalog::{BrewLookup, PackageRow};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -19,10 +19,13 @@ fn allowed(name: &str, spec: &CatalogSpec) -> bool {
     {
         return false;
     }
+    if spec.brew_lookup == BrewLookup::ExactSearch {
+        return name == spec.package;
+    }
     let base = parts[parts.len() - 1];
     let matches = |family: &str| {
         base == family
-            || (spec.brew_versioned
+            || (spec.brew_lookup == BrewLookup::Versioned
                 && base
                     .strip_prefix(family)
                     .and_then(|s| s.strip_prefix('@'))
@@ -33,7 +36,7 @@ fn allowed(name: &str, spec: &CatalogSpec) -> bool {
                     }))
     };
     if let Some(official) = spec.official_brew {
-        (!spec.brew_versioned && name == spec.package)
+        (spec.brew_lookup != BrewLookup::Versioned && name == spec.package)
             || name
                 .rsplit_once('/')
                 .is_some_and(|(tap, _)| tap == official.tap)
@@ -65,8 +68,8 @@ fn parse_row(value: &Value, spec: &CatalogSpec) -> Result<PackageRow> {
         .as_str()
         .filter(|s| allowed(s, spec))
         .ok_or_else(|| malformed("Unexpected formula identity"))?;
-    if spec.official_brew.is_some()
-        && !spec.brew_versioned
+    if (spec.official_brew.is_some() || spec.brew_lookup == BrewLookup::ExactSearch)
+        && spec.brew_lookup != BrewLookup::Versioned
         && let Some(tap) = value["tap"].as_str()
         && name
             .rsplit_once('/')
@@ -157,7 +160,10 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
     {
         return Err(Error::new("tapMissing", official.tap));
     }
-    if let Some(official) = spec.official_brew.filter(|_| spec.brew_versioned) {
+    if let Some(official) = spec
+        .official_brew
+        .filter(|_| spec.brew_lookup == BrewLookup::Versioned)
+    {
         let pattern = format!("/({})(@[0-9.]+)?$/", official.families.join("|"));
         let search = reader.read(&["search", "-q", "--formula", &pattern])?;
         names.extend(
@@ -169,9 +175,21 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
         if names.is_empty() {
             return Ok(result);
         }
+    } else if spec.brew_lookup == BrewLookup::ExactSearch {
+        let pattern = format!("/^{}$/", spec.package);
+        let search = reader.read(&["search", "-q", "--formula", &pattern])?;
+        for name in search.split_whitespace() {
+            if name != spec.package {
+                return Err(malformed("Unexpected exact Homebrew search result"));
+            }
+            names.insert(name.to_owned());
+        }
+        if names.is_empty() {
+            return Ok(result);
+        }
     } else {
         names.insert(spec.package.to_owned());
-        if spec.brew_versioned {
+        if spec.brew_lookup == BrewLookup::Versioned {
             let pattern = format!("/^{}@[0-9.]+$/", spec.package);
             match reader.read(&["search", "-q", "--formula", &pattern]) {
                 Ok(search) => {

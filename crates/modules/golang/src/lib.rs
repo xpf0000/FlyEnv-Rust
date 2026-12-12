@@ -327,7 +327,7 @@ impl SoftwareModule for GoModule {
         Some(CatalogSpec {
             package: "go",
             port_package: None,
-            brew_versioned: false,
+            brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
             row_actions: true,
             official_brew: None,
             port_description: "compiled, garbage-collected, concurrent programming language",

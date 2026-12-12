@@ -17,6 +17,7 @@ use std::{
 const SOURCE: github_release::Source = github_release::Source {
     app: "r-nacos",
     repository: "nacos-group/r-nacos",
+    tag_prefix: "v",
     filename,
 };
 fn filename(version: &str) -> String {

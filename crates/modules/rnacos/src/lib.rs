@@ -122,7 +122,7 @@ impl SoftwareModule for RnacosModule {
         Some(CatalogSpec {
             package: "r-nacos",
             port_package: None,
-            brew_versioned: false,
+            brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
             row_actions: true,
             official_brew: Some(OfficialBrew {
                 tap: "r-nacos/r-nacos",

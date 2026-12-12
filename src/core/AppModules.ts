@@ -24,6 +24,7 @@ export interface ModuleDefinition {
   moduleType: string
   label: { en: string; zh: string }
   icon: string
+  asideIcon?: { size: number; originalColors?: boolean }
   asideIndex: number
   isService: boolean
   isTray?: boolean

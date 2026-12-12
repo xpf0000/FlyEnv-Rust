@@ -314,8 +314,18 @@ impl LanguageProjects {
                     Some(s.position(&project.id)?)
                 };
                 let previous = pos.and_then(|i| s.rows[i]["binBin"].as_str());
-                if !project.bin_bin.is_empty() && previous != Some(&project.bin_bin) {
+                let reselected = previous == Some(&project.bin_bin)
+                    && !project.bin_version.is_empty()
+                    && pos.is_some_and(|i| s.rows[i]["binVersion"] != project.bin_version);
+                if !project.bin_bin.is_empty() && (previous != Some(&project.bin_bin) || reselected)
+                {
                     let (version, dir) = runtime.known(Path::new(&project.bin_bin))?;
+                    if reselected && version != project.bin_version {
+                        return Err(Error::new(
+                            "selection",
+                            "The selected version changed. Refresh installed versions",
+                        ));
+                    }
                     project.bin_version = version;
                     project.bin_path = dir.to_string_lossy().into_owned();
                 } else if let Some(index) = pos.filter(|_| !project.bin_bin.is_empty()) {

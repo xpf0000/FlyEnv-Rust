@@ -314,3 +314,40 @@ fn project_files_require_registered_bindings_and_external_picker_receipts() {
     assert_eq!(fs::read(log).unwrap(), b"");
     assert_eq!(fs::read_to_string(external).unwrap(), "outside");
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn comment_only_save_preserves_the_active_project_process() {
+    let tmp = tempfile::tempdir().unwrap();
+    let work = tmp.path().join("work");
+    fs::create_dir(&work).unwrap();
+    let app = AppContext::open(tmp.path().join("app")).unwrap();
+    let original = call(&app, "projects", json!({}));
+    let mut item = project(&work);
+    item["runCommand"] = json!("exec /bin/sleep 30");
+    let mut list = call(
+        &app,
+        "saveProject",
+        json!({"project":item,"revision":original["revision"]}),
+    );
+    let id = json!({"id":list["items"][0]["id"]});
+    let first = call(&app, "projectStart", id.clone());
+    assert!(first["pid"].is_number());
+    for (key, value) in [
+        ("comment", json!("only a note")),
+        ("projectPort", json!(3502)),
+    ] {
+        let mut row = list["items"][0].clone();
+        row[key] = value.clone();
+        list = call(
+            &app,
+            "saveProject",
+            json!({"revision":list["revision"],"project":row}),
+        );
+        assert_eq!(list["items"][0][key], value);
+        let state = &call(&app, "projectStatuses", json!({}))[0];
+        assert_eq!(state["state"], "running");
+        assert_eq!(state["pid"] == first["pid"], key == "comment");
+    }
+    call(&app, "projectStop", id);
+}

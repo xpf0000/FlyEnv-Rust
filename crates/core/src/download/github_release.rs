@@ -24,6 +24,7 @@ pub const CACHE: &str = if cfg!(target_arch = "aarch64") {
 pub struct Source {
     pub app: &'static str,
     pub repository: &'static str,
+    pub tag_prefix: &'static str,
     pub filename: fn(&str) -> String,
 }
 
@@ -95,8 +96,9 @@ async fn metadata(request: RequestBuilder, expected: &str) -> Result<Vec<u8>> {
 impl Source {
     pub fn url(&self, version: &str) -> String {
         format!(
-            "https://github.com/{}/releases/download/v{version}/{}",
+            "https://github.com/{}/releases/download/{}{version}/{}",
             self.repository,
+            self.tag_prefix,
             (self.filename)(version)
         )
     }
@@ -154,7 +156,7 @@ impl Source {
         let asset = matches
             .next()
             .ok_or_else(|| Error::new("metadata", format!("Missing {name} in GitHub release")))?;
-        if release.tag_name != format!("v{version}")
+        if release.tag_name != format!("{}{version}", self.tag_prefix)
             || asset.id == 0
             || asset.browser_download_url != self.url(version)
             || matches.next().is_some()
@@ -185,8 +187,8 @@ impl Source {
             }
         }
         let url = format!(
-            "https://api.github.com/repos/{}/releases/tags/v{version}",
-            self.repository
+            "https://api.github.com/repos/{}/releases/tags/{}{version}",
+            self.repository, self.tag_prefix
         );
         let (id, hash) = self.resolve(version, &metadata(client.get(&url), &url).await?)?;
         lock(&pins.0)?.insert(

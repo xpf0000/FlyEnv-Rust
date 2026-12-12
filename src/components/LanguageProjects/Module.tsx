@@ -18,7 +18,8 @@ import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 import type { TerminalSessions } from "../Terminal/Sessions"
 import { CatalogOperations } from "../VersionManager/CatalogOperations"
-import { PackageSources } from "../VersionManager/PackageSources"
+import { managedArchiveSource } from "../VersionManager/ManagedArchiveSource"
+import { type Manager, PackageSources } from "../VersionManager/PackageSources"
 import VersionManager from "../VersionManager/Index"
 
 type Options = {
@@ -27,6 +28,8 @@ type Options = {
   rowAction?: (id: string) => JSX.Element
   inUse?: () => boolean
   catalogSessions?: TerminalSessions
+  managers?: readonly Manager[]
+  archiveHomepage?: string
   staticSource?: (refreshInstalled: () => Promise<boolean>) => StaticController
   additional?: (refreshInstalled: () => Promise<boolean>, current: () => boolean) => {
     tabs: ModuleTab[]
@@ -39,9 +42,14 @@ type Options = {
 export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0], options: Options): ModuleDefinition {
   return lazyModule(metadata, (current) => {
     const client = new ModuleClient<Installation, Operations>(metadata.typeFlag)
-    const { list, provider } = installationTable(metadata.typeFlag, metadata.label.en, client, current)
-    const staticSource = options.staticSource?.(list.refreshAfterChange)
-    const catalogs = options.catalogSessions ? new PackageSources(platform.os, !!staticSource, client) : undefined
+    const table = installationTable(metadata.typeFlag, metadata.label.en, client, current)
+    const { list, provider } = table
+    const archive = options.archiveHomepage
+      ? managedArchiveSource(metadata.typeFlag, metadata.label.en, client, table)
+      : undefined
+    const RemovalPrompt = archive?.removal.view
+    const staticSource = archive?.source ?? options.staticSource?.(list.refreshAfterChange)
+    const catalogs = options.catalogSessions ? new PackageSources(platform.os, !!staticSource, client, options.managers) : undefined
     const operations = options.catalogSessions && catalogs?.options.length
       ? new CatalogOperations(options.catalogSessions, catalogs, {
           module: metadata.typeFlag,
@@ -49,7 +57,10 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
           installed: list.refreshAfterChange,
         })
       : undefined
-    const versions = catalogs && operations ? { catalogs, operations, static: staticSource } : undefined
+    const versions = staticSource || (catalogs && operations) ? {
+      catalogs, operations, static: staticSource,
+      homepage: options.archiveHomepage ? { label: metadata.label.en, url: options.archiveHomepage } : undefined,
+    } : undefined
     const additional = options.additional?.(list.refreshAfterChange, current)
     const files = new ProjectDocuments({
       list: id => client.specific("projectFiles", {id}),
@@ -108,7 +119,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       { id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider}
         onVersions={versions ? () => tab.set("versions") : undefined} /> },
       ...(versions ? [{ id: "versions", title: () => t("versions"),
-        page: () => <VersionManager provider={versions} /> }] : []),
+        page: () => <><VersionManager provider={versions} />{RemovalPrompt && <RemovalPrompt />}</> }] : []),
       ...(additional?.tabs ?? []),
     ]
     const choose = (id: string) => {
@@ -171,6 +182,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       },
       dispose: () => {
         operations?.dispose()
+        archive?.removal.close()
         staticSource?.dispose()
         additional?.dispose?.()
         catalogs?.dispose()

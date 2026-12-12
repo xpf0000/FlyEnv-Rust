@@ -182,7 +182,7 @@ impl SoftwareModule for CaddyModule {
         (self.engine == Engine::Caddy).then_some(CatalogSpec {
             package: "caddy",
             port_package: None,
-            brew_versioned: false,
+            brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
             row_actions: true,
             official_brew: None,
             port_description: "Fast, multi-platform web server with automatic HTTPS",

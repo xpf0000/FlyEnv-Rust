@@ -89,7 +89,7 @@ function bindings(name: string, client: TableClient, current: () => boolean,
 export function installationTable(module: string, name: string, client: TableClient, current: () => boolean) {
   const source = discovery(module, client, current)
   const list = new InstallationsController<Installation>(source, current)
-  return { list, ...bindings(name, client, current, source.preferences, list) }
+  return { list, forgetRemoved: source.forgetRemoved, ...bindings(name, client, current, source.preferences, list) }
 }
 
 type ServiceClient = TableClient & Pick<ModuleClient, "control" | "status" | "startVersion" | "stopVersion" | "restartSaved" | "check">

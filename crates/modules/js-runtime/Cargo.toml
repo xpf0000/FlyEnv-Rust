@@ -9,7 +9,6 @@ flyenv-core = { path = "../../core" }
 flyenv-module-api = { path = "../../module-api" }
 flyenv-platform = { path = "../../platform" }
 flyenv-shared = { path = "../../shared" }
-
-[dev-dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "stream"] }
 serde_json = "1"
 tempfile = "3"

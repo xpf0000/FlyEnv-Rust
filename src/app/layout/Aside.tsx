@@ -11,6 +11,7 @@ type NavRow = {
   id: string
   label: ModuleDefinition["label"]
   icon?: string
+  asideIcon?: ModuleDefinition["asideIcon"]
   header?: boolean
   isService?: boolean
   service?: ModuleDefinition["service"]
@@ -71,13 +72,13 @@ export default function Aside(p: {
           <Image
             src={icon(v().icon ?? "module")}
             class={
-              v().service?.running()
+              v().asideIcon?.originalColors ? "" : v().service?.running()
                 ? "tint-success"
                 : p.modules.activeId() === v().id && colorScheme() !== "dark"
                   ? "tint-primary"
                   : "tint-foreground"
             }
-            style={{ width: 18, height: 18 }}
+            style={{ width: v().asideIcon?.size ?? 18, height: v().asideIcon?.size ?? 18 }}
           />
         </View>
         <If when={!p.folded}>

@@ -6,6 +6,7 @@ import { Action, ChoiceField, confirm, Field, font, Segments, Toggle } from "../
 import { fail } from "../../core/Notification"
 import { t } from "../../lang/index"
 import type { LanguageProject, ProjectFile } from "./Wire"
+import { runtimeSelection } from "./RuntimeSelection"
 import type { ProjectStore } from "./ProjectStore"
 
 const translated = (name: string) => t("languageProjects." + name)
@@ -341,7 +342,7 @@ export function ProjectEditor(p: {
                 id="project-runtime"
                 fill
                 label={p.runtimeLabel}
-                value={draft().binBin || "default"}
+                value={runtimeSelection(draft(), p.installations())}
                 disabled={busy()}
                 items={[
                   { value: "default", title: translated("unbound") },

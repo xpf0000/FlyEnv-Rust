@@ -546,6 +546,26 @@ pub(crate) fn register(
             )?))
         })?;
     }
+    #[cfg(target_os = "macos")]
+    {
+        use flyenv_js_runtime::{JsRuntimeModule, Runtime, bun, deno};
+        for (runtime, manifest) in [
+            (Runtime::Bun, bun::MANIFEST),
+            (Runtime::Deno, deno::MANIFEST),
+        ] {
+            let directory = root.to_owned();
+            let cache = cache.clone();
+            let environment = environment.clone();
+            registry.register(manifest, move || {
+                Ok(Arc::new(JsRuntimeModule::new(
+                    runtime,
+                    &directory,
+                    cache.clone(),
+                    environment.clone(),
+                )?))
+            })?;
+        }
+    }
     let python_root = root.to_owned();
     let python_cache = cache.clone();
     let python_env = environment.clone();

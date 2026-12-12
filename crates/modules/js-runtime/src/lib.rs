@@ -1,6 +1,8 @@
 //! Per-runtime discovery and project bindings for the shared language project runner.
 #![cfg(target_os = "macos")]
 mod discovery;
+mod releases;
+mod static_packages;
 
 use flyenv_core::{
     language_projects::{LanguageProject, LanguageProjects, ProjectRuntime},
@@ -9,7 +11,7 @@ use flyenv_core::{
 use flyenv_module_api::{
     module::{
         ConfigProvider, InstallationProvider, LogProvider, ModuleManifest, ModuleOperation,
-        SoftwareModule,
+        SoftwareModule, VersionProvider,
     },
     package_catalog::CatalogSpec,
     preferences::{VersionPreferences, VersionPreferencesProvider},
@@ -40,27 +42,35 @@ impl Runtime {
         }
     }
 }
-pub const BUN_MANIFEST: ModuleManifest = ModuleManifest {
-    type_flag: "bun",
-    capabilities: &[
-        "installations",
-        "projectServices",
-        "config",
-        "logs",
-        "terminal",
-    ],
-};
-pub const DENO_MANIFEST: ModuleManifest = ModuleManifest {
-    type_flag: "deno",
-    capabilities: &[
-        "installations",
-        "packageCatalog",
-        "projectServices",
-        "config",
-        "logs",
-        "terminal",
-    ],
-};
+pub mod bun {
+    use super::ModuleManifest;
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "bun",
+        capabilities: &[
+            "installations",
+            "versions",
+            "projectServices",
+            "config",
+            "logs",
+            "terminal",
+        ],
+    };
+}
+pub mod deno {
+    use super::ModuleManifest;
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "deno",
+        capabilities: &[
+            "installations",
+            "versions",
+            "packageCatalog",
+            "projectServices",
+            "config",
+            "logs",
+            "terminal",
+        ],
+    };
+}
 
 struct Installed {
     version: String,
@@ -71,6 +81,7 @@ struct Installed {
 pub struct JsRuntimeModule {
     runtime: Runtime,
     projects: Arc<LanguageProjects>,
+    packages: static_packages::Packages,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
@@ -87,9 +98,11 @@ impl JsRuntimeModule {
         let owner = ManagedDirectory::open(root, runtime.id())?;
         owner.create_subdirectory(Path::new("probe-home"))?;
         owner.mark_initialized()?;
+        let packages = static_packages::Packages::new(runtime, &owner);
         let projects = Arc::new(LanguageProjects::new(owner));
         Ok(Self {
             runtime,
+            packages: packages.with_projects(projects.clone()),
             projects,
             cache,
             environment,
@@ -152,18 +165,21 @@ impl ProjectRuntime for JsRuntimeModule {
 impl SoftwareModule for JsRuntimeModule {
     fn manifest(&self) -> ModuleManifest {
         match self.runtime {
-            Runtime::Bun => BUN_MANIFEST,
-            Runtime::Deno => DENO_MANIFEST,
+            Runtime::Bun => bun::MANIFEST,
+            Runtime::Deno => deno::MANIFEST,
         }
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
     }
+    fn versions(&self) -> Option<&dyn VersionProvider> {
+        Some(&self.packages)
+    }
     fn package_catalog(&self) -> Option<CatalogSpec> {
         (self.runtime == Runtime::Deno).then_some(CatalogSpec {
             package: "deno",
             port_package: None,
-            brew_versioned: false,
+            brew_lookup: flyenv_module_api::package_catalog::BrewLookup::ExactSearch,
             row_actions: true,
             official_brew: None,
             port_description: "",
@@ -189,7 +205,7 @@ impl SoftwareModule for JsRuntimeModule {
         Some(self.projects.as_ref())
     }
     fn shutdown(&self) -> Result<()> {
-        self.projects.shutdown()
+        self.packages.shutdown().and(self.projects.shutdown())
     }
     fn owned_project_statuses(&self) -> Result<Vec<ServiceStatus>> {
         self.projects.owned_statuses()
