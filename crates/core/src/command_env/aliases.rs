@@ -1,5 +1,6 @@
 //! The caller holds the command environment's writer lock and resolves both
 //! paths from the installed row. PHP's CLI may differ from the row's bin.
+use super::AliasInterpreter;
 use crate::{files, language_projects::shell};
 use flyenv_module_api::files::ConfigFile;
 use flyenv_shared::{Error, Result, managed::ManagedDirectory};
@@ -23,6 +24,9 @@ pub struct Alias {
     pub name: String,
     pub bin: PathBuf,
     pub command: PathBuf,
+    // Keep the original serialization (and profile revision) for unbound aliases.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interpreter: Option<AliasInterpreter>,
 }
 
 fn valid_path(path: &Path) -> bool {
@@ -50,6 +54,9 @@ fn validate(entries: &[Alias]) -> Result<()> {
             || !ids.insert(&entry.id)
             || !valid_path(&entry.bin)
             || !valid_path(&entry.command)
+            || entry.interpreter.as_ref().is_some_and(|i| {
+                !valid_path(&i.bin) || entry.command == entry.bin || i.version.trim().is_empty()
+            })
         {
             return Err(Error::new("ownership", "Invalid alias registration"));
         }
@@ -80,9 +87,21 @@ impl Alias {
     fn script(&self, inode: u64) -> String {
         // Only validated absolute UTF-8 paths can reach this point. Disable
         // user startup files and keep empty arguments and glob characters.
-        let command = self.command.to_string_lossy().replace('\'', "'\\''");
+        let quote = |path: &Path| format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"));
+        let command = quote(&self.command);
+        let exec = if let Some(interpreter) = &self.interpreter {
+            // Keep the selected CLI link for the editor, but never follow it
+            // to a different executable after a switch outside FlyEnv.
+            format!(
+                "cli={}\n[[ -f \"$cli\" && \"${{cli:A}}\" == {command} ]] || exit 126\nexec {command} {}",
+                quote(&interpreter.bin),
+                quote(&self.bin)
+            )
+        } else {
+            format!("exec {command}")
+        };
         format!(
-            "#!/bin/zsh -f\n# FlyEnv alias {} {inode}\nexec '{command}' \"$@\"\n",
+            "#!/bin/zsh -f\n# FlyEnv alias {} {inode}\n{exec} \"$@\"\n",
             self.id
         )
     }
@@ -90,7 +109,8 @@ impl Alias {
     fn missing_target(&self) -> bool {
         // Permission errors and transient I/O failures do not prove removal.
         [&self.bin, &self.command]
-            .iter()
+            .into_iter()
+            .chain(self.interpreter.iter().map(|i| &i.bin))
             .any(|path| matches!(fs::metadata(path), Err(e) if e.kind() == ErrorKind::NotFound))
     }
 
@@ -161,6 +181,7 @@ pub(super) fn change(
     owner: &ManagedDirectory,
     bin: &Path,
     command: &Path,
+    interpreter: Option<&AliasInterpreter>,
     id: Option<&str>,
     name: Option<&str>,
 ) -> Result<Vec<Alias>> {
@@ -179,9 +200,10 @@ pub(super) fn change(
         .transpose()?;
     let mut next = Vec::new();
     if let Some(name) = name {
-        if !bin.try_exists()?
+        if !bin.is_file()
             || !command.is_file()
             || command.metadata()?.permissions().mode() & 0o111 == 0
+            || interpreter.is_some_and(|i| !i.bin.canonicalize().is_ok_and(|path| path == command))
         {
             return Err(Error::new("missing", "Missing alias executable"));
         }
@@ -197,6 +219,7 @@ pub(super) fn change(
             name: name.trim().to_owned(),
             bin: bin.to_owned(),
             command: command.to_owned(),
+            interpreter: interpreter.cloned(),
         });
     } else if old.is_none() {
         return Err(Error::new("aliasName", "Missing alias name or id"));

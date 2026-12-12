@@ -177,7 +177,7 @@ fn serialize_bridge_contracts() {
     #[cfg(target_os = "macos")]
     {
         use flyenv_application::command_env::{AliasRequest, CommandPathRequest, ProfileRequest};
-        use flyenv_core::command_env::CommandAlias;
+        use flyenv_core::command_env::{AliasInterpreter, CommandAlias};
         let initial = call("application.commandEnvironment", json!({}));
         let mut receipt = flyenv_core::command_env::snapshot(root.path()).unwrap();
         let revision = receipt.revision.clone();
@@ -190,6 +190,19 @@ fn serialize_bridge_contracts() {
             name: name.clone().unwrap(),
             bin: bin.clone(),
             path: root.path().join("command-env/alias/web"),
+            interpreter: None,
+        });
+        let interpreter = AliasInterpreter {
+            bin: root.path().join("bin/php"),
+            version: "8.4.23".to_owned(),
+        };
+        common.insert("AliasInterpreter", json!([interpreter]));
+        receipt.aliases.push(CommandAlias {
+            id: "fc4b99ff".into(),
+            name: "project".into(),
+            bin: root.path().join("bin/composer"),
+            path: root.path().join("command-env/alias/project"),
+            interpreter: Some(interpreter),
         });
         receipt.refresh_error = Some("fixture".to_string());
         common.insert("CommandAlias", json!(receipt.aliases));
@@ -208,6 +221,16 @@ fn serialize_bridge_contracts() {
             "AliasRequest",
             json!([
                 AliasRequest {
+                    module: "composer".to_owned(),
+                    bin: root.path().join("bin/composer"),
+                    interpreter: Some(root.path().join("sbin/php-fpm")),
+                    id: None,
+                    name: Some("project".into()),
+                    revision: revision.clone(),
+                    confirmed: true
+                },
+                AliasRequest {
+                    interpreter: None,
                     module: module.clone(),
                     bin: bin.clone(),
                     id: None,
@@ -216,6 +239,7 @@ fn serialize_bridge_contracts() {
                     confirmed: false
                 },
                 AliasRequest {
+                    interpreter: None,
                     module,
                     bin,
                     id,

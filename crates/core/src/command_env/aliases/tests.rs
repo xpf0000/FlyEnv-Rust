@@ -2,6 +2,16 @@ use super::*;
 use std::{os::unix::fs::symlink, process::Command};
 use tempfile::{TempDir, tempdir};
 
+fn change(
+    owner: &ManagedDirectory,
+    bin: &Path,
+    command: &Path,
+    id: Option<&str>,
+    name: Option<&str>,
+) -> Result<Vec<Alias>> {
+    super::change(owner, bin, command, None, id, name)
+}
+
 fn open(tmp: &TempDir) -> Result<ManagedDirectory> {
     let owner = ManagedDirectory::open(tmp.path(), "command-env")?;
     owner.mark_initialized()?;
@@ -196,4 +206,50 @@ fn cleanup_only_after_edit_and_only_for_proven_missing_targets() {
         fs::read_to_string(dir.join("unrelated")).unwrap(),
         "unmanaged"
     );
+}
+
+#[test]
+fn a_missing_interpreter_retires_only_the_bound_alias_on_the_next_edit() {
+    let tmp = tempdir().unwrap();
+    let owner = open(&tmp).unwrap();
+    let phar = program(&owner, "cmd ' run").unwrap();
+    let cli = program(&owner, "php ' 8").unwrap();
+    let ledger = owner.path.join("alias.json");
+    let dir = owner.path.join("alias");
+    change(&owner, &phar, &phar, None, Some("default")).unwrap();
+    let mut stored: serde_json::Value =
+        serde_json::from_slice(&fs::read(&ledger).unwrap()).unwrap();
+    assert!(stored[0].get("interpreter").is_none());
+    stored.as_array_mut().unwrap().push(serde_json::json!({
+        "id": "e9e7cc37", "name": "bound", "bin": phar, "command": cli,
+        "interpreter": {"bin": cli, "version": "8.4.23"}
+    }));
+    fs::write(&ledger, serde_json::to_vec(&stored).unwrap()).unwrap();
+    let both = read(&owner).unwrap();
+    both[1].publish(&dir).unwrap();
+    let output = Command::new(dir.join("bound"))
+        .env_clear()
+        .env("HOME", tmp.path())
+        .args(["", "a b", "*"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(17));
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        format!("<{}>\n<>\n<a b>\n<*>\n", phar.display())
+    );
+    fs::remove_file(cli).unwrap();
+    assert_eq!(read(&owner).unwrap(), both);
+    let current = change(&owner, &phar, &phar, None, Some("new")).unwrap();
+    assert_eq!(current.len(), 2);
+    assert_eq!(current[1], both[0]);
+    assert!(dir.join("default").is_file());
+    assert!(!dir.join("bound").exists());
+    fs::remove_file(&phar).unwrap();
+    let other = program(&owner, "other").unwrap();
+    let current = change(&owner, &other, &other, None, Some("keep")).unwrap();
+    assert_eq!(current.len(), 1);
+    assert!(!dir.join("default").exists());
+    assert!(!dir.join("new").exists());
+    assert!(dir.join("keep").is_file());
 }

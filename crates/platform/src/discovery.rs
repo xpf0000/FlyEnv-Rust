@@ -18,13 +18,13 @@ pub struct Candidate {
     pub aliases: Vec<String>,
 }
 
-fn executable(path: &Path) -> Option<PathBuf> {
+fn candidate(path: &Path, mode: Candidates) -> Option<PathBuf> {
     let real = path.canonicalize().ok()?;
     let meta = real.metadata().ok()?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        if meta.permissions().mode() & 0o111 == 0 {
+        if matches!(mode, Candidates::Commands(_)) && meta.permissions().mode() & 0o111 == 0 {
             return None;
         }
     }
@@ -56,6 +56,7 @@ fn listing(
 }
 
 struct Search<'a, 'p> {
+    mode: Candidates,
     name: &'a str,
     alternatives: &'a [&'a str],
     bins: BTreeMap<PathBuf, &'static str>,
@@ -70,6 +71,12 @@ impl Search<'_, '_> {
         let Ok(real) = root.canonicalize() else {
             return Ok(());
         };
+        // A managed document must be the direct file published in its own
+        // tree. Do not let a symlink consume another source's real path.
+        let published = matches!(self.mode, Candidates::Documents) && source == "PoC";
+        if published && real != root {
+            return Ok(());
+        }
         let restricted = cfg!(unix) && matches!(source, "MacPorts" | "System");
         #[cfg(unix)]
         if restricted && !trusted_system_path(&real) {
@@ -95,7 +102,10 @@ impl Search<'_, '_> {
             .map(|p| root.join(p))
             .chain(standard)
         {
-            if let Some(bin) = executable(&path) {
+            if let Some(bin) = candidate(&path, self.mode) {
+                if published && path != bin {
+                    continue;
+                }
                 #[cfg(unix)]
                 if restricted && !trusted_system_path(&bin) {
                     continue;
@@ -270,6 +280,57 @@ pub fn discover_with_port_binaries(
     batch: &DirectoryBatch,
     versioned: Option<fn(&str) -> bool>,
 ) -> io::Result<Vec<Candidate>> {
+    discover_candidates(
+        layout,
+        managed,
+        custom,
+        permit,
+        environment,
+        batch,
+        Candidates::Commands(versioned),
+    )
+}
+
+/// File-based version providers inspect data without executing the file.
+/// An interpreter may read a document even if the shell cannot launch it.
+pub fn discover_documents(
+    layout: DiscoveryLayout<'_>,
+    managed: Option<&Path>,
+    custom: &[PathBuf],
+    permit: &ScanPermit<'_>,
+    environment: &DiscoveryEnvironment,
+    batch: &DirectoryBatch,
+) -> io::Result<Vec<Candidate>> {
+    discover_candidates(
+        layout,
+        managed,
+        custom,
+        permit,
+        environment,
+        batch,
+        Candidates::Documents,
+    )
+}
+
+#[derive(Clone, Copy)]
+enum Candidates {
+    Commands(Option<fn(&str) -> bool>),
+    Documents,
+}
+
+fn discover_candidates(
+    layout: DiscoveryLayout<'_>,
+    managed: Option<&Path>,
+    custom: &[PathBuf],
+    permit: &ScanPermit<'_>,
+    environment: &DiscoveryEnvironment,
+    batch: &DirectoryBatch,
+    mode: Candidates,
+) -> io::Result<Vec<Candidate>> {
+    let versioned = match mode {
+        Candidates::Commands(filter) => filter,
+        Candidates::Documents => None,
+    };
     let DiscoveryLayout {
         name: binary_name,
         formula,
@@ -280,6 +341,7 @@ pub fn discover_with_port_binaries(
     let _ = (environment, system_roots);
     let name = format!("{binary_name}{}", env::consts::EXE_SUFFIX);
     let mut search = Search {
+        mode,
         name: &name,
         alternatives,
         checked: BTreeMap::new(),
@@ -342,7 +404,7 @@ pub fn discover_with_port_binaries(
                     .file_name()
                     .and_then(|n| n.to_str())
                     .is_some_and(accept)
-                    && let Some(real) = executable(path)
+                    && let Some(real) = candidate(path, Candidates::Commands(None))
                     && trusted_system_path(&real)
                 {
                     search.bins.entry(real).or_insert("MacPorts");
@@ -356,7 +418,7 @@ pub fn discover_with_port_binaries(
     let mut active = None;
     for dir in path.entries() {
         permit.check()?;
-        if let Some(bin) = executable(&dir.join(&name)) {
+        if let Some(bin) = candidate(&dir.join(&name), Candidates::Commands(None)) {
             active.get_or_insert_with(|| bin.clone());
             search.bins.entry(bin).or_insert("PATH");
         }
@@ -423,6 +485,7 @@ mod tests {
         let batch = DirectoryBatch::default();
         for name in ["nginx", "redis-server"] {
             let mut search = Search {
+                mode: Candidates::Commands(None),
                 name,
                 alternatives: &[],
                 permit: &permit,

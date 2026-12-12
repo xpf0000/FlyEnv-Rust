@@ -78,7 +78,7 @@ def main():
         with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
             steps(enter + shot('maven-installed') + press(rows[1]) +
                   f'await app.waitUntil(()=>app.accessibility("id:{rows[1]}")?.selected===true)\n' +
-                  press('tab-library') + wait('tab-port') + press('tab-port') + wait('change-port-maven3') +
+                  'expect(app.count("id:tab-library")).toBe(0)\n' + wait('tab-port') + press('tab-port') + wait('change-port-maven3') +
                   shot('maven-macports'))
             if args.brew:
                 steps(press('tab-brew') + wait('change-brew-maven') + shot('maven-homebrew'))

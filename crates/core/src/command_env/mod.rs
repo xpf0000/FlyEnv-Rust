@@ -13,12 +13,44 @@ use std::path::{Path, PathBuf};
 
 const DIR: &str = "command-env";
 
+// Unlike a service lease this lock never outlives the synchronous edit.
+// macOS can retain a duplicate descriptor briefly while spawning a child.
+struct Transaction(ManagedDirectory);
+
+impl Transaction {
+    fn open(root: &Path) -> Result<Self> {
+        ManagedDirectory::open(root, DIR).map(Self)
+    }
+}
+impl std::ops::Deref for Transaction {
+    type Target = ManagedDirectory;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+impl Drop for Transaction {
+    fn drop(&mut self) {
+        if let Err(error) = self.lease.unlock() {
+            eprintln!("Could not release command profile lock: {error}");
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct AliasInterpreter {
+    pub bin: PathBuf,
+    pub version: String,
+}
+
 #[derive(Serialize)]
 pub struct CommandAlias {
     pub id: String,
     pub name: String,
     pub bin: PathBuf,
     pub path: PathBuf,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interpreter: Option<AliasInterpreter>,
 }
 
 #[derive(Serialize)]
@@ -83,6 +115,7 @@ pub enum Change<'a> {
     Alias {
         bin: &'a Path,
         command: &'a Path,
+        interpreter: Option<&'a AliasInterpreter>,
         id: Option<&'a str>,
         name: Option<&'a str>,
     },
@@ -119,6 +152,7 @@ impl Bindings {
                     id: a.id,
                     name: a.name,
                     bin: a.bin,
+                    interpreter: a.interpreter,
                 })
                 .collect(),
             completed: vec![],
@@ -145,19 +179,36 @@ pub fn snapshot(root: &Path) -> Result<Snapshot> {
         return Bindings::default().snapshot(root, home(root)?.as_deref());
     }
     let root = root.canonicalize()?;
-    let dir = ManagedDirectory::open(&root, DIR)?;
+    let dir = Transaction::open(&root)?;
     Bindings::read(&dir)?
         .snapshot(&root, home(&root)?.as_deref())?
         .restore(&dir)
 }
 
 pub fn reveal(root: &Path, id: &str) -> Result<PathBuf> {
+    reveal_target(root, id, |alias, dir| Some(dir.join(alias.name)))
+}
+
+pub fn reveal_interpreter(root: &Path, id: &str) -> Result<PathBuf> {
+    reveal_target(root, id, |alias, _| {
+        alias
+            .interpreter
+            .map(|i| i.bin)
+            .filter(|path| path.is_file() && path.canonicalize().is_ok_and(|p| p == alias.command))
+    })
+}
+
+fn reveal_target(
+    root: &Path,
+    id: &str,
+    target: impl FnOnce(aliases::Alias, &Path) -> Option<PathBuf>,
+) -> Result<PathBuf> {
     let _edit = lock(&shell::EDIT)?;
-    let owner = ManagedDirectory::open(root, DIR)?;
+    let owner = Transaction::open(root)?;
     let dir = owner.path.join("alias");
     for a in aliases::read(&owner)? {
         if a.id == id && a.verify(&dir)? {
-            return Ok(dir.join(&a.name));
+            return target(a, &dir).ok_or_else(|| Error::new("missing", "Alias target not found"));
         }
     }
     Err(Error::new("missing", "Alias not found"))
@@ -176,7 +227,7 @@ pub fn change(
     if home.is_some() && !approval.confirmed {
         return Err(Error::new("shellPermission", "Update .bashrc and .zshrc"));
     }
-    let owner = ManagedDirectory::open(&root, DIR)?;
+    let owner = Transaction::open(&root)?;
     let mut current = Bindings::read(&owner)?;
     if revision != current.revision()? {
         return Err(Error::new(
@@ -223,10 +274,11 @@ pub fn change(
             Change::Alias {
                 bin,
                 command,
+                interpreter,
                 id,
                 name,
             } => {
-                current.aliases = aliases::change(&owner, bin, command, id, name)?;
+                current.aliases = aliases::change(&owner, bin, command, interpreter, id, name)?;
             }
             Change::Repair => {}
         }
@@ -263,6 +315,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn inherited_descriptor_cannot_extend_a_completed_command_transaction() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let inherited = {
+            let owner = Transaction::open(tmp.path())?;
+            let child = owner.lease.try_clone()?;
+            assert!(snapshot(tmp.path()).is_err());
+            child
+        };
+        snapshot(tmp.path())?;
+        drop(inherited);
+        Ok(())
+    }
+
+    #[test]
     fn rechecks_the_selection_under_the_edit_lock_before_publishing() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
@@ -274,6 +340,7 @@ mod tests {
             Change::Alias {
                 bin: Path::new("/usr/bin/true"),
                 command: Path::new("/usr/bin/true"),
+                interpreter: None,
                 id: None,
                 name: Some("queued"),
             },

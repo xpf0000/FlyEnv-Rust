@@ -84,6 +84,7 @@ function TransferStatus(p: { data: Transfer }) {
 export function StaticTable(p: { source: StaticSource }) {
   const width = signal(900)
   const compact = () => width() < 760
+  const heading = () => compact() ? faint : "text-sm font-semibold text-muted-foreground"
   const actionWidth = () => (compact() ? 80 : 120)
   const statusWidth = () => (compact() ? 64 : 120)
   const versionWidth = () => (compact() ? Math.min(110, width() * 0.2) : 200)
@@ -136,7 +137,7 @@ export function StaticTable(p: { source: StaticSource }) {
         class="flex-row items-center border-b border-border hover:bg-accent"
         style={{ height: 59 }}
       >
-        <View class="flex-1 min-w-0 pr-2" style={{ paddingLeft: compact() ? 8 : 24 }}>
+        <View class="flex-1 min-w-0 pr-2" style={{ paddingLeft: compact() ? 8 : 36 }}>
           <Button
             testID={"copy-" + id()}
             onPress={() => void copy(item())}
@@ -160,7 +161,7 @@ export function StaticTable(p: { source: StaticSource }) {
             </If>
           </View>
         </If>
-        <View style={{ width: versionWidth() }} tooltip={<RowTip text={item().version} />}>
+        <View style={{ width: versionWidth(), paddingLeft: compact() ? 0 : 6 }} tooltip={<RowTip text={item().version} />}>
           <Text class={font} style={{ numberOfLines: 1 }}>
             {item().version}
           </Text>
@@ -205,20 +206,20 @@ export function StaticTable(p: { source: StaticSource }) {
   return (
     <View class="flex-1 min-h-0" onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <View class="flex-row items-center border-b border-border" style={{ height: 59 }}>
-        <View class="flex-1" style={{ paddingLeft: compact() ? 8 : 24 }}>
-          <Text class={faint}>{t("versionTable.library")}</Text>
+        <View class="flex-1" style={{ paddingLeft: compact() ? 8 : 36 }}>
+          <Text class={heading()}>{t("versionTable.library")}</Text>
         </View>
         <If when={!compact()}>
           <View class="flex-1" />
         </If>
-        <View style={{ width: versionWidth() }}>
-          <Text class={faint}>{t("version")}</Text>
+        <View style={{ width: versionWidth(), paddingLeft: compact() ? 0 : 6 }}>
+          <Text class={heading()}>{t("version")}</Text>
         </View>
         <View class="items-center" style={{ width: statusWidth() }}>
-          <Text class={faint}>{t("installed")}</Text>
+          <Text class={heading()}>{t("installed")}</Text>
         </View>
         <View class="items-center" style={{ width: actionWidth() }}>
-          <Text class={faint}>{t("action")}</Text>
+          <Text class={heading()}>{t("action")}</Text>
         </View>
       </View>
       <If when={p.source.catalog().length > 0}>

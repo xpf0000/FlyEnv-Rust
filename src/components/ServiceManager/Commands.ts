@@ -77,6 +77,6 @@ export async function togglePath(module: string, bin: string) {
   if (commands.state() && !commands.unavailable()) return save(bin, { route: "setCommandPath", data: { module, bin, enabled: !managed(bin) } })
   return false
 }
-export const changeAlias = (module: string, bin: string, id: string | null, name: string | null) =>
-  save(bin, { route: "changeAlias", data: { module, bin, id, name } })
+export const changeAlias = (module: string, bin: string, id: string | null, name: string | null, interpreter?: string | null) =>
+  save(bin, { route: "changeAlias", data: { module, bin, id, name, interpreter: interpreter ?? null } })
 export const repairProfiles = () => save("", { route: "repairProfiles", data: {} })

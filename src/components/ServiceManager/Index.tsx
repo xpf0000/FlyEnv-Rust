@@ -28,6 +28,7 @@ import {
 import type { InstalledVersion, ServiceManagerProvider } from "./Provider"
 
 import { RowButton } from "./RowButton"
+import type { AliasInterpreters } from "./AliasInterpreter"
 import { AliasDialogs } from "./AliasDialogs"
 import { CommandMenu, PathButton } from "./CommandMenu"
 import { aliasNames, aliasesFor, changeAlias, commands, loadCommands, managed, profileProblem, repairProfiles } from "./Commands"
@@ -61,6 +62,8 @@ function pathSummary(item: InstalledVersion | null) {
 
 export default function ServiceManager<Item extends InstalledVersion>(p: {
   provider: ServiceManagerProvider<Item>
+  embedded?: boolean
+  interpreters?: AliasInterpreters
   tools?: () => JSX.Element
   onVersions?: () => void
   detailActions?: (item: Item, close: () => void) => JSX.Element
@@ -137,9 +140,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
       if (detailSession === session) noteBusy.set(false)
     }
   }
-  const versionStyle = () => ({ width: compact() ? 100 : 140, paddingLeft: compact() ? 12 : 36 })
+  const versionStyle = () => ({ width: compact() ? 100 : p.embedded && wide() ? 200 : 140, paddingLeft: compact() ? 12 : 36 })
   const serviceStyle = () => ({ width: compact() ? 78 : 110 })
-  const actionsStyle = () => ({ width: compact() ? 65 : 100 })
+  const actionsStyle = () => ({ width: compact() ? 65 : p.embedded && wide() ? 150 : 100 })
   const optionalWidth = () =>
     (showComponents() ? componentWidth : 0) +
     (wide()
@@ -151,7 +154,8 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const installedRow = "group/installed min-h-[53px] items-center border-b border-border hover:bg-muted"
 
   return (
-    <View class={panel} onLayout={({ bounds }) => width.set(bounds.size.width)}>
+    <View class={p.embedded ? "flex-1 min-h-0 min-w-0" : panel} onLayout={({ bounds }) => width.set(bounds.size.width)}>
+      <If when={!p.embedded}>
       <Header
         right={
           <RowButton
@@ -179,6 +183,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         </View>
         {p.tools?.()}
       </Header>
+      </If>
       <If when={!!moduleId && commands.unavailable()}>
         <Action id="reload-command-path" label={t("commands.retryRead")} onPress={() => void loadCommands()} />
       </If>
@@ -258,7 +263,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               {(item) => {
                 const selected = () => p.provider.selected() === item().bin
                 const current = () => p.provider.service ? selected() :
-                  managed(item().bin) || (p.provider.highlightEnvironment && item().inEnvironment)
+                  p.provider.highlightEnvironment ? item().inEnvironment : managed(item().bin)
                 const versionClass = () => (current() ? "text-sm text-[#409eff]" : font)
                 const rowStatus = () =>
                   p.provider.service?.rowStatus ? p.provider.service.rowStatus(item().bin) : service()
@@ -521,8 +526,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
       </Scroll>
       <If when={p.provider.fetching() && !!p.provider.installations().length}>
         <View
-          class="absolute inset-x-0 top-[58px] bottom-0 items-center justify-center bg-card/75"
-          style={{ pointerEvents: "box-only" }}
+          class="absolute inset-x-0 bottom-0 items-center justify-center bg-card/75" style={{ top: p.embedded ? 0 : 58, pointerEvents: "box-only" }}
           accessibilityState={{ busy: true }}
           accessibilityLabel={t("loading")}
         >
@@ -552,7 +556,8 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
       <If when={!!aliasItem()}>
         <AliasDialogs module={moduleId} item={aliasItem()!}
           rows={() => aliasesFor(aliasItem()!.bin)}
-          change={(id, name) => changeAlias(moduleId, aliasItem()!.bin, id, name)}
+          interpreters={p.interpreters}
+          change={(id, name, interpreter) => changeAlias(moduleId, aliasItem()!.bin, id, name, interpreter)}
           reveal={id => FlyEnv.revealAlias(id)}
           close={() => aliasItem.set(null)} />
       </If>

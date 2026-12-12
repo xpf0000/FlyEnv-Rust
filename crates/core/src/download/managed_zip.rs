@@ -17,7 +17,7 @@ use std::{
     collections::BTreeMap,
     fs::{self, File},
     io::{Read, Write},
-    os::unix::fs::MetadataExt,
+    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -25,9 +25,17 @@ use std::{
     },
 };
 
+/// A standalone executable has a detached signature instead of an archive digest.
+/// The publisher checks both cached and newly downloaded bytes before publication.
+pub struct SignedBinary {
+    pub extension: &'static str,
+    pub verify: fn(&InstallContext, &Path, &str, &str) -> Result<bool>,
+}
+
 pub trait Publisher: Default + Send + Sync + 'static {
     const BIN: &'static str;
     const ARCHIVE: (Format, &'static str) = (Format::Zip, "zip");
+    const SIGNED_BINARY: Option<SignedBinary> = None;
     /// A bundled sample may have become user configuration since installation.
     const BUNDLED_CONFIG: Option<&'static str> = None;
     const METADATA_SOURCE: &'static str = "SHA256SUMS";
@@ -35,6 +43,8 @@ pub trait Publisher: Default + Send + Sync + 'static {
     fn url(version: &str) -> String;
     fn catalog(cache: &Path) -> Result<Vec<String>>;
     fn valid(version: &str) -> bool;
+    /// Return the pinned asset and either its SHA-256 or the detached signature
+    /// passed to SIGNED_BINARY.verify.
     fn verified_asset(
         &self,
         client: &Client,
@@ -307,14 +317,16 @@ impl<P: Publisher> Packages<P> {
 
 // Copy a cache hit into this worker's private staging directory while
 // hashing it. Never extract the mutable cache file after validating it.
-fn cached_archive(
+fn cached_archive<P: Publisher>(
     ctx: &InstallContext,
     cache: &Path,
     archive: &Path,
-    expected: &str,
-) -> Result<bool> {
+    version: &str,
+    proof: &str,
+    discard_invalid: bool,
+) -> Result<Option<String>> {
     if !cache.try_exists()? && !cache.is_symlink() {
-        return Ok(false);
+        return Ok(None);
     }
     let root = cache
         .parent()
@@ -338,20 +350,71 @@ fn cached_archive(
         hash.update(&buffer[..count]);
         file.write_all(&buffer[..count])?;
     }
-    if total <= MAX_PACKAGE && format!("{:x}", hash.finalize()) == expected {
-        return Ok(true);
+    let digest = format!("{:x}", hash.finalize());
+    if total <= MAX_PACKAGE
+        && match P::SIGNED_BINARY {
+            Some(signed) => (signed.verify)(ctx, archive, version, proof)?,
+            None => digest == proof,
+        }
+    {
+        return Ok(Some(digest));
     }
     fs::remove_file(archive)?;
-    if directory_entry_matches(cache, &source)? {
+    if discard_invalid && directory_entry_matches(cache, &source)? {
         fs::remove_file(cache)?
     }
-    Ok(false)
+    Ok(None)
 }
 
 fn directory_entry_matches(path: &Path, file: &File) -> Result<bool> {
     let old = file.metadata()?;
     let new = path.symlink_metadata()?;
     Ok(old.ino() == new.ino() && old.dev() == new.dev())
+}
+
+// Standalone executable signatures are checked against the publisher key
+// on every cache hit. A local digest alone can never authorize installation.
+fn cached_signature(cache: &Path, name: &str) -> Option<String> {
+    let file = checked_private_file(&cache.join(name), cache).ok()?;
+    if file.metadata().ok()?.len() > 4096 {
+        return None;
+    }
+    serde_json::from_str(&import_config(&file).ok()?).ok()
+}
+
+fn download<P: Publisher>(
+    ctx: &InstallContext,
+    version: &str,
+    publisher: &P,
+    cached: &Path,
+    archive: &Path,
+    signature: Option<&str>,
+    validate: &impl Fn() -> Result<()>,
+) -> Result<(String, String, bool)> {
+    ctx.metadata_source(P::METADATA_SOURCE)?;
+    if let Some(proof) = signature
+        && let Some(hash) = cached_archive::<P>(ctx, cached, archive, version, proof, false)?
+    {
+        return Ok((proof.to_owned(), hash, true));
+    }
+    let http = client()?;
+    let rt = runtime()?;
+    let (id, proof) = rt.block_on(ctx.cancellable(publisher.verified_asset(&http, version)))?;
+    validate()?;
+    let expected = if P::SIGNED_BINARY.is_none() {
+        parse_sha256(&format!("sha256:{proof}"))?;
+        vec![proof.as_str()]
+    } else {
+        Vec::new()
+    };
+    if let Some(hash) = cached_archive::<P>(ctx, cached, archive, version, &proof, true)? {
+        return Ok((proof, hash, true));
+    }
+    let hash = rt.block_on(ctx.cancellable(async {
+        let response = P::asset(&http, id).await?;
+        write_verified(response, archive, MAX_PACKAGE, &expected, ctx).await
+    }))?;
+    Ok((proof, hash, false))
 }
 
 fn install<P: Publisher>(
@@ -363,25 +426,40 @@ fn install<P: Publisher>(
 ) -> Result<()> {
     let staging = ctx.staging()?;
     let (format, extension) = P::ARCHIVE;
+    let extension = P::SIGNED_BINARY.map_or(extension, |signed| signed.extension);
     let archive = staging.path().join(format!("download.{extension}"));
     let cached = cache.join(format!("{}-{version}.{extension}", P::BIN));
-    let http = client()?;
-    let rt = runtime()?;
-    let (id, hash) = rt.block_on(ctx.cancellable(publisher.verified_asset(&http, version)))?;
-    validate()?;
-    parse_sha256(&format!("sha256:{hash}"))?;
-    let hit = cached_archive(ctx, &cached, &archive, &hash)?;
-    ctx.metadata_source(P::METADATA_SOURCE)?;
+    let signature_name = format!("{}-{version}.{extension}.sig", P::BIN);
+    let saved = P::SIGNED_BINARY.and_then(|_| cached_signature(cache, &signature_name));
+    let (proof, hash, hit) = download(
+        ctx,
+        version,
+        publisher,
+        &cached,
+        &archive,
+        saved.as_deref(),
+        &validate,
+    )?;
     if hit {
         ctx.update(|p| p.sha256 = Some(hash.clone()))?;
-    } else {
-        rt.block_on(ctx.cancellable(async {
-            let response = P::asset(&http, id).await?;
-            write_verified(response, &archive, MAX_PACKAGE, &[&hash], ctx).await
-        }))?;
     }
-    ctx.installing()?;
-    let tree = unpack(&archive, &staging, format)?;
+    let tree = if let Some(signed) = P::SIGNED_BINARY {
+        validate()?;
+        // Install a separate inode. Editing a cached download must never
+        // change the installed command or invalidate its receipt.
+        let tree = tempfile::tempdir_in(staging.path())?;
+        let command = tree.path().join(P::BIN);
+        fs::copy(&archive, &command)?;
+        if !(signed.verify)(ctx, &command, version, &proof)? {
+            return Err(Error::new("checksum", "Invalid publisher signature"));
+        }
+        ctx.installing()?;
+        fs::set_permissions(&command, fs::Permissions::from_mode(0o700))?;
+        tree
+    } else {
+        ctx.installing()?;
+        unpack(&archive, &staging, format)?
+    };
     let root = P::root(tree.path(), version);
     validate()?;
     let directory = directory_id(&root)?;
@@ -416,6 +494,13 @@ fn install<P: Publisher>(
     validate()?;
     if !hit && let Err(e) = fs::hard_link(&archive, &cached) {
         eprintln!("Could not retain archive cache: {e}");
+    }
+    if P::SIGNED_BINARY.is_some()
+        && saved.as_ref() != Some(&proof)
+        && !cache.join(&signature_name).is_symlink()
+        && let Err(e) = flyenv_shared::preferences::write(cache, &signature_name, &proof)
+    {
+        eprintln!("Could not retain release signature: {e}");
     }
     ctx.publish(staging, &root)
 }

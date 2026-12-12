@@ -635,6 +635,19 @@ pub(crate) fn register(
             )?))
         })?;
     }
+    #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
+        registry.register(flyenv_composer::MANIFEST, move || {
+            Ok(Arc::new(flyenv_composer::ComposerModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
     {
         let directory = root.to_owned();
         let cache = cache.clone();

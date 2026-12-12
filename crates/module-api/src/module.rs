@@ -20,6 +20,10 @@ pub trait InstallationProvider: Send + Sync {
     fn command_path<'a>(&self, item: &'a Installation) -> Option<&'a Path> {
         Some(&item.bin)
     }
+    /// Only this provider can supply an optional interpreter for an alias.
+    fn alias_interpreter(&self) -> Option<&'static str> {
+        None
+    }
     fn needs_python_shims(&self) -> bool {
         false
     }

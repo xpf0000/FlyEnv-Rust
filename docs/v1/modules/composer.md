@@ -15,3 +15,7 @@
 | CP9 | 另列消费者验收。PHP 第五标签与 Host 共用 phpCreate 的系统或指定 PHP × 系统或指定 Composer，取真实 bin，self-update 与 create-project 或 WordPress update，迁移隐藏文件、链接及 vendor，冲突保护。修正原版仅选择 PHP 时 PATH 误传文件。MCP 目录可查及安装，无服务控制。SwooleCli 私有运行时不复用用户选择。以上随对应工作包联验，当前仍缺。 |
 
 前审补充的必要断言如下。CP2 缓存键核实 realpath、mtime、size 和探测规则版本，无匹配及不可读不阻塞兄弟。CP3 版本及路径文字高亮依据 allPath 是否含 bin 的父目录，独立于蓝勾。CP4 系统分支直接执行 Composer，新增和编辑置顶，编辑保留 ID，更新逗号串，空白、重名、写失败保留窗口。Rust 从可信的 PHP 安装项解析 CLI。CP7 发布仅接受与目录匹配的 URL、版本、bin 和任务代次。CP8 卸载成功后回到 Install。
+
+## 第一段集成
+
+[窗口与实际命令](../evidence/macos/composer.md)及[后审修订与未验项](../reviews/composer-post.md)。CP2、CP5、CP6 已接入。CP1、CP3、CP4 有可用入口，仍须 PHP 父页、CD1–4、备注身份与 Finder 联验。CP7 已安装并实际执行签名 PHAR，公共代理未接。CP8、CP9 依赖共享更新与建站流程。

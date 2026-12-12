@@ -59,3 +59,5 @@
 ## Composer 与 Maven
 
 [原版 12 个状态](evidence/macos/original/composer/measurements.md)取自 PHP 和 Java 对应第四标签。版本管理器只有一个卡头，不叠加来源控件。Composer 列表的 PHP 列及系统 PHP 默认选项以实拍为准。
+
+[Composer 与 Maven 正常窗口](evidence/macos/composer.md)经空表重入与长路径复测，标题和来源布局修订见[后审](reviews/composer-post.md)。PHP 仍须恢复原版项目、服务、版本管理、Composer、新建项目顺序。共享目录组件按[原版实际宽度与关闭时序](evidence/macos/original/custom-path/measurements.md)调整。Homebrew 升级、清理与终端按[原版 16 个状态](evidence/macos/original/homebrew-upgrade/measurements.md)联验。

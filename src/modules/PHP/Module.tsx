@@ -1,7 +1,7 @@
 import { signal, View } from "nsh"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { Installation, Service } from "../../bridge"
-import ModulePage from "../../components/ModulePage/Index"
+import ModulePage, { type ModuleTab } from "../../components/ModulePage/Index"
 import { VersionDocuments, type FileOwner } from "../../components/ModulePage/VersionDocuments"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { installationTable } from "../../components/ServiceManager/Installations"
@@ -18,7 +18,15 @@ registerMessages("phpFiles", {
   fpm: ["FPM configuration", "FPM 配置"],
 })
 
-export function createPhpModules() {
+type Child = {
+  tabs: ModuleTab[]
+  pending(): boolean
+  refreshInstalled(): void
+  dispose(): void
+}
+
+export function createPhpModules(active: () => string,
+  createComposer?: (current: () => boolean, php: () => Installation[]) => Child) {
   const php = lazyService({
     typeFlag: "php",
     moduleType: "language",
@@ -32,6 +40,7 @@ export function createPhpModules() {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("php")
     const { list, provider } = installationTable("php", "PHP", client, current)
+    const composer = createComposer?.(current, list.installations)
     const identified = (id: string, service: Service) => {
       if (service.bin && service.bin !== id) throw Error(t("serviceStatusUnavailable"))
       return { id, state: service.state, generation: service.generation, pid: service.pid, error: service.error }
@@ -159,10 +168,12 @@ export function createPhpModules() {
       { id: "fpm", title: () => t("phpFiles.fpm"), page: fpm.config },
       { id: "logs", title: () => t("errorLog"), page: logs.log },
     ]
+    const phpTabs = [...tabs, ...(composer?.tabs ?? [])]
+    const visible = () => active() === "php" ? phpTabs : tabs
     const scan = () => list.scan(false)
     const running = () => runs.items().some(item => item.state === "running")
     return {
-      page: () => <ModulePage id="php-tabs" tabs={tabs} selected={tab()} onChange={choose} />,
+      page: () => <ModulePage id="php-tabs" tabs={visible()} selected={visible().some(entry => entry.id === tab()) ? tab() : "service"} onChange={choose} />,
       initialize: async () => (await Promise.all([scan(), runs.refresh()])).every(Boolean),
       service: {
         running,
@@ -185,11 +196,12 @@ export function createPhpModules() {
       },
       monitor: runs.inUse,
       tick: () => { void runs.refresh() },
-      refreshInstalled: () => { void list.refreshAfterChange() },
+      refreshInstalled: () => { void list.refreshAfterChange(); composer?.refreshInstalled() },
       dirty: () => ini.dirty() || fpm.dirty(),
-      inUse: () => runs.inUse() || ini.busy() || fpm.busy() || configFlights() > 0,
+      inUse: () => !!composer?.pending() || runs.inUse() || ini.busy() || fpm.busy() || configFlights() > 0,
       dispose: () => {
         for (const owner of restartOwners.values()) owner.cancel()
+        composer?.dispose()
         list.invalidate()
       },
     }

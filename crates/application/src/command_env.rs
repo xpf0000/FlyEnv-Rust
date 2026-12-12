@@ -1,8 +1,12 @@
-use super::{AppContext, routes};
-use flyenv_core::command_env::{self, Change, ProfileApproval};
+use super::{AppContext, installed::CommandSelection, routes};
+use flyenv_core::command_env::{self, AliasInterpreter, Change, ProfileApproval};
+use flyenv_module_api::{module::InstallationProvider, service::Installation};
 use flyenv_shared::{Error, Result};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::{
+    os::unix::fs::MetadataExt,
+    path::{Path, PathBuf},
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -25,6 +29,8 @@ pub struct AliasRequest {
     pub bin: PathBuf,
     pub id: Option<String>,
     pub name: Option<String>,
+    /// The interpreter's installed row key, never a caller-supplied CLI.
+    pub interpreter: Option<PathBuf>,
     pub revision: String,
     pub confirmed: bool,
 }
@@ -36,10 +42,109 @@ pub struct ProfileRequest {
     pub confirmed: bool,
 }
 
+struct Binding {
+    module: &'static str,
+    selection: CommandSelection,
+    interpreter: AliasInterpreter,
+    command: PathBuf,
+}
+
+fn checked_command<'a>(
+    provider: &dyn InstallationProvider,
+    item: &'a Installation,
+) -> Result<(&'a Path, PathBuf)> {
+    let path = provider
+        .command_path(item)
+        .ok_or_else(|| Error::new("missing", "Command-line executable not installed"))?;
+    let resolved = path.canonicalize()?;
+    if !path.starts_with(&item.install_dir) || !resolved.starts_with(&item.install_dir) {
+        return Err(Error::new("ownership", "Command outside installation"));
+    }
+    if path != item.bin {
+        let row = item.bin.metadata()?;
+        let cli = resolved.metadata()?;
+        if (row.dev(), row.ino()) == (cli.dev(), cli.ino()) {
+            return Err(Error::new(
+                "selection",
+                "Command points to the service executable",
+            ));
+        }
+    }
+    Ok((path, resolved))
+}
+
 impl AppContext {
     pub fn alias_for_reveal(&self, id: &str) -> Result<PathBuf> {
         self.admission
             .request(false, || command_env::reveal(&self.root, id))
+    }
+
+    pub fn alias_interpreter_for_reveal(&self, id: &str) -> Result<PathBuf> {
+        self.admission
+            .request(false, || command_env::reveal_interpreter(&self.root, id))
+    }
+
+    fn change_alias(&self, p: AliasRequest) -> Result<command_env::Snapshot> {
+        let resolve = || self.modules.command_item(&p.module, &p.bin);
+        let selection = resolve()?;
+        let item = &selection.item;
+        let module = self.modules.get(&p.module)?;
+        let provider = module
+            .installations()
+            .ok_or_else(|| Error::new("unsupported_capability", "installations"))?;
+        let binding = if let Some(bin) = p.interpreter.as_deref() {
+            let module_id = provider
+                .alias_interpreter()
+                .filter(|_| p.name.is_some())
+                .ok_or_else(|| Error::new("argument", "Unsupported alias interpreter"))?;
+            let selected = self.modules.command_item(module_id, bin)?;
+            let module = self.modules.get(module_id)?;
+            let provider = module
+                .installations()
+                .ok_or_else(|| Error::new("unsupported_capability", "installations"))?;
+            let (path, command) = checked_command(provider, &selected.item)?;
+            let interpreter = AliasInterpreter {
+                bin: path.to_owned(),
+                version: selected.item.version.clone(),
+            };
+            Some(Binding {
+                module: module_id,
+                selection: selected,
+                interpreter,
+                command,
+            })
+        } else {
+            None
+        };
+        let command = if let Some(binding) = &binding {
+            &binding.command
+        } else if p.name.is_some() {
+            &checked_command(provider, item)?.1
+        } else {
+            &item.bin
+        };
+        command_env::change(
+            &self.root,
+            &p.revision,
+            ProfileApproval {
+                confirmed: p.confirmed,
+            },
+            Change::Alias {
+                bin: &item.bin,
+                command,
+                interpreter: binding.as_ref().map(|b| &b.interpreter),
+                id: p.id.as_deref(),
+                name: p.name.as_deref(),
+            },
+            || {
+                selection.check_scan(resolve()?)?;
+                if let Some(b) = &binding {
+                    b.selection
+                        .check_scan(self.modules.command_item(b.module, &b.selection.item.bin)?)?;
+                }
+                Ok(())
+            },
+        )
     }
 
     pub(super) fn commands(&self, op: &str, body: &str) -> Result<String> {
@@ -72,42 +177,7 @@ impl AppContext {
                     || selection.check_scan(resolve()?),
                 )?
             }
-            "changeAlias" => {
-                let p: AliasRequest = routes::parse(body)?;
-                let resolve = || self.modules.command_item(&p.module, &p.bin);
-                let selection = resolve()?;
-                let item = &selection.item;
-                let module = self.modules.get(&p.module)?;
-                let command = if p.name.is_some() {
-                    let path = module
-                        .installations()
-                        .and_then(|m| m.command_path(item))
-                        .ok_or_else(|| {
-                            Error::new("missing", "Command-line executable not installed")
-                        })?;
-                    let resolved = path.canonicalize()?;
-                    if !resolved.starts_with(&item.install_dir) {
-                        return Err(Error::new("ownership", "Command outside installation"));
-                    }
-                    resolved
-                } else {
-                    item.bin.clone()
-                };
-                command_env::change(
-                    &self.root,
-                    &p.revision,
-                    ProfileApproval {
-                        confirmed: p.confirmed,
-                    },
-                    Change::Alias {
-                        bin: &item.bin,
-                        command: &command,
-                        id: p.id.as_deref(),
-                        name: p.name.as_deref(),
-                    },
-                    || selection.check_scan(resolve()?),
-                )?
-            }
+            "changeAlias" => self.change_alias(routes::parse(body)?)?,
             "repairProfiles" => {
                 let p: ProfileRequest = routes::parse(body)?;
                 command_env::change(

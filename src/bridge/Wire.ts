@@ -18,11 +18,16 @@ export interface PluginCatalog {
   items: PluginItem[]
   diagnostics: PluginDiagnostic[]
 }
+export interface AliasInterpreter {
+  bin: string
+  version: string
+}
 export interface CommandAlias {
   id: string
   name: string
   bin: string
   path: string
+  interpreter?: AliasInterpreter
 }
 export interface CommandEnvironment {
   revision: string
@@ -45,6 +50,7 @@ export interface AliasRequest {
   bin: string
   id: string | null
   name: string | null
+  interpreter: string | null
   revision: string
   confirmed: boolean
 }
@@ -124,6 +130,7 @@ export interface Installation {
   source: string
   inPath: boolean
   inEnvironment?: boolean
+  phpBin?: string
   components?: Record<string,string>
   aliases: string[]
   installDir: string

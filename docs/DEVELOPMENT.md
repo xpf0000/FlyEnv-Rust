@@ -155,3 +155,7 @@ python3 scripts/measure-architecture.py \
 ### macOS 项目目录验证
 
 普通调试使用独立的绝对 FLYENV_POC_HOME，禁止指向默认根或旧版目录。项目目录也用独立临时目录。新增会建立 .flyenv，完整编辑可恢复该文件，手写命令只在已授权的 zsh 中执行。测试 shell 授权使用 `python3 tests/ui/verify-project-shell.py` 和 `cargo test --locked -p flyenv-application --test project_shell`。脚本为原生宿主单独创建临时 HOME 及 ZDOTDIR，验证取消、确认和删除，不要用个人 profile 替代。授权登记和重开回归见[项目环境](v1/evidence/macos/project-environment.md)。
+
+### macOS Composer
+
+从 PHP 内进入 Composer，安装与别名使用独立表。运行 [Composer 复测命令](v1/evidence/macos/composer.md) 前准备 8.3.32 和 8.4.23 的 PHP 安装根，包含 bin/php 和 sbin/php-fpm。外部 PHAR 为 2.8.7 与 2.7.9。--empty-start 需要系统默认扫描位置没有 Composer，--release 仅用于当前公开目录存在的版本。脚本只在临时根运行命令，Homebrew 行用夹具。升级联验另见 [BU1–8](v1/modules/homebrew-upgrade.md)。

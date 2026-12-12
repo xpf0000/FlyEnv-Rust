@@ -81,6 +81,19 @@ impl FlyEnv {
         reveal_path(path).await.map_err(|e| failure("reveal", e))
     }
 
+    /// Resolve the saved CLI through its verified wrapper, never a raw UI path.
+    #[cfg(target_os = "macos")]
+    pub async fn reveal_alias_interpreter(id: String) -> Result<(), String> {
+        let path = blocking(move || {
+            context()?
+                .alias_interpreter_for_reveal(&id)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        reveal_path(path).await.map_err(|e| failure("reveal", e))
+    }
+
     /// Only a row discovered by this module may resolve an installation directory.
     pub async fn open_installation(module_id: String, bin: String) -> Result<(), String> {
         let path = blocking(move || {

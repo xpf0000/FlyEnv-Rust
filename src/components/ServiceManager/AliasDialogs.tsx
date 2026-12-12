@@ -3,6 +3,7 @@ import { Button, Dialog, Input, Popover } from "nsh/base"
 import { registerMessages, t } from "../../lang"
 import { button, font, Glyph, Tip } from "../UI"
 import { icon } from "../UI/icons"
+import { AliasInterpreter, type AliasBinding, type AliasInterpreters } from "./AliasInterpreter"
 import type { InstalledVersion } from "./Provider"
 
 registerMessages("aliasDialog", {
@@ -19,10 +20,9 @@ registerMessages("aliasDialog", {
   reveal: ["Show in Finder", "在访达中显示"],
 })
 
-type Alias = { id: string; name: string; path: string }
+type Alias = { id: string; name: string; path: string; interpreter?: AliasBinding | null }
 const rowHeight = 49.2
 const heading = "text-sm font-semibold text-muted-foreground"
-const cell = "h-full justify-center border-r border-border/50 px-3"
 const primary = button + " bg-primary hover:bg-primary-hover"
 const top = () => windowSize().height * 0.15
 const width = () => Math.min(600, windowSize().width - 32)
@@ -63,7 +63,8 @@ export function AliasDialogs(p: {
   module: string
   item: InstalledVersion
   rows: () => Alias[]
-  change: (id: string | null, name: string | null) => Promise<boolean>
+  interpreters?: AliasInterpreters
+  change: (id: string | null, name: string | null, interpreter?: string | null) => Promise<boolean>
   reveal: (id: string) => Promise<void>
   close: () => void
 }) {
@@ -73,6 +74,7 @@ export function AliasDialogs(p: {
   const editing = signal(false)
   const id = signal<string | null>(null)
   const name = signal("")
+  const binding = signal<AliasBinding | null>(null)
   const touched = signal(false)
   const composing = signal(false)
   const problem = signal("")
@@ -97,6 +99,7 @@ export function AliasDialogs(p: {
     deleting.set(null)
     id.set(row?.id ?? null)
     name.set(row?.name ?? "")
+    binding.set(row?.interpreter ?? null)
     touched.set(false)
     composing.set(false)
     editing.set(true)
@@ -108,12 +111,19 @@ export function AliasDialogs(p: {
   }
   const change = async (key: string | null, value: string | null) => {
     if (busy()) return
+    const selected = value === null ? null : binding()
+    const row = selected && p.interpreters?.options().find(item =>
+      item.command === selected.bin && item.version === selected.version)
+    if (selected && !row) {
+      problem.set(t("wrongBinary"))
+      return
+    }
     deleting.set(null)
     removing.set(value === null ? key : null)
     problem.set("")
     busy.set(true)
     try {
-      if (await p.change(key, value)) editing.set(false)
+      if (await p.change(key, value, row?.bin ?? null)) editing.set(false)
     } catch (cause) {
       report(cause)
     } finally {
@@ -126,27 +136,49 @@ export function AliasDialogs(p: {
     touched.set(true)
     if (!error()) void change(id(), name().trim())
   }
-  const nameWidth = () => Math.min(120, Math.max(76, (width() - 132) / 2))
+  const compact = () => !!p.interpreters && width() < 480
+  const nameWidth = () => Math.min(120, Math.max(76, (width() - 132) / (p.interpreters ? 3 : 2)))
+  const interpreterWidth = () => compact() ? 102 : 120
+  const cell = () => "h-full justify-center border-r border-border/50 " + (compact() ? "px-1.5" : "px-3")
+  const actionWidth = () => compact() ? 71 : 99
 
   function Row(r: { item: Alias }) {
     return (
       <View class="flex-row items-center border-x border-b border-border/50 hover:bg-muted"
         style={{ height: rowHeight }}>
-        <View class={cell} style={{ width: nameWidth() - 1 }}>
+        <View class={cell()} style={{ width: nameWidth() - 1 }}>
           <Button testID={"alias-copy-" + r.item.id} disabled={busy()}
             accessibilityLabel={t("copy") + " " + r.item.name} tooltip={<Tip text={r.item.name} />}
             class={button + " h-5 self-start max-w-full px-[3px]"} onPress={() => void copyName(r.item.name).catch(report)}>
             <Text class={font + " font-medium"} style={{ numberOfLines: 1 }}>{r.item.name}</Text>
           </Button>
         </View>
-        <View class={cell + " flex-1 min-w-0"}>
+        <If when={!!p.interpreters}>
+          <View class={cell()} style={{ width: interpreterWidth() }}>
+            <If when={!!r.item.interpreter} else={
+              <Text testID={"alias-interpreter-default-" + r.item.id} class={font}
+                style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>{r.item.name}</Text>
+            }>
+              <Button testID={"alias-interpreter-reveal-" + r.item.id} disabled={busy()}
+                accessibilityLabel={t("aliasDialog.reveal") + " " + r.item.interpreter?.bin}
+                tooltip={<Tip text={r.item.interpreter?.bin ?? ""} />}
+                class={button + " h-5 self-start max-w-full px-[3px]"}
+                onPress={() => void p.interpreters!.reveal(r.item.id).catch(report)}>
+                <Text class={font + " font-medium"} style={{ numberOfLines: 1 }}>
+                  {p.interpreters!.versionLabel(r.item.interpreter?.version ?? "")}
+                </Text>
+              </Button>
+            </If>
+          </View>
+        </If>
+        <View class={cell() + " flex-1 min-w-0"}>
           <Button testID={"alias-reveal-" + r.item.id} disabled={busy()}
             accessibilityLabel={t("aliasDialog.reveal") + " " + r.item.path} tooltip={<Tip text={r.item.path} />}
             class="h-5 w-full justify-center px-[3px] focus-visible:outline" onPress={() => void p.reveal(r.item.id).catch(report)}>
             <Text class="w-full text-sm text-primary" style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>{r.item.path}</Text>
           </Button>
         </View>
-        <View class="w-[99px] flex-row items-center justify-center gap-3">
+        <View class="flex-row items-center justify-center gap-3" style={{ width: actionWidth() }}>
           <Button class={button + " size-5"} testID={"alias-edit-" + r.item.id}
             accessibilityLabel={t("aliasDialog.edit") + " " + r.item.name}
             onPress={() => edit(r.item)} disabled={busy()}>
@@ -195,9 +227,14 @@ export function AliasDialogs(p: {
           <Image src={icon("Plus")} class="size-3 tint-primary-foreground" />
         </Button>
         <View class="flex-row items-center border border-border/50" style={{ height: rowHeight }}>
-          <View class={cell} style={{ width: nameWidth() - 1 }}><Text class={heading}>{t("alias")}</Text></View>
-          <View class={cell + " flex-1 min-w-0"}><Text class={heading}>{t("path")}</Text></View>
-          <View class="w-[99px] items-center"><Text class={heading}>{t("action")}</Text></View>
+          <View class={cell()} style={{ width: nameWidth() - 1 }}><Text class={heading}>{t("alias")}</Text></View>
+          <If when={!!p.interpreters}>
+            <View class={cell()} style={{ width: interpreterWidth() }}>
+              <Text class={heading}>{p.interpreters!.column?.() ?? p.interpreters!.title()}</Text>
+            </View>
+          </If>
+          <View class={cell() + " flex-1 min-w-0"}><Text class={heading}>{t("path")}</Text></View>
+          <View class="items-center" style={{ width: actionWidth() }}><Text class={heading}>{t("action")}</Text></View>
         </View>
         <If when={p.rows().length > 0} else={
           <View class="h-[60px] items-center justify-center border-x border-border/50">
@@ -217,7 +254,12 @@ export function AliasDialogs(p: {
       <If when={editing()}>
         <Frame id="alias-editor" title={t(id() ? "aliasDialog.edit" : "add")}
           locked={busy() || composing()} close={() => { problem.set(""); editing.set(false) }}>
-          <View class="mx-[10px] mt-[5px] mb-[21px] rounded-lg bg-form-panel px-5 py-10">
+          <View class={"mx-[10px] mt-[5px] mb-[21px] rounded-lg bg-form-panel px-5 pb-10 " +
+            (p.interpreters ? "pt-[35px]" : "pt-10")}>
+            <If when={!!p.interpreters}>
+              <AliasInterpreter provider={p.interpreters!} binding={binding()} disabled={busy()}
+                change={next => { problem.set(""); binding.set(next) }} />
+            </If>
             <Input testID="alias-name" accessibilityLabel={t("alias")} placeholder={t("alias")}
               accessibilityDescription={touched() ? error() : undefined}
               value={name()} readonly={busy()} autoCapitalize="none" autoCorrect={false}

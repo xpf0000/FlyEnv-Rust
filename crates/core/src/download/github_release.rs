@@ -93,6 +93,51 @@ async fn metadata(request: RequestBuilder, expected: &str) -> Result<Vec<u8>> {
     .await
 }
 
+fn parse_versions(app: &str, bytes: &[u8], url: impl Fn(&str) -> String) -> Result<Vec<String>> {
+    let response: Catalog = serde_json::from_slice(bytes).map_err(|e| Error::new("metadata", e))?;
+    if response.code != 200 {
+        return Err(Error::new("catalog", format!("{app} catalog unavailable")));
+    }
+    let mut list = Vec::new();
+    for entry in response.data {
+        if !valid(&entry.version) || entry.url != url(&entry.version) {
+            return Err(Error::new(
+                "source",
+                format!("Unexpected {app} macOS release URL or architecture"),
+            ));
+        }
+        list.push(entry.version);
+    }
+    list.sort_by_cached_key(|v| std::cmp::Reverse(version_components(v)));
+    list.dedup();
+    Ok(list)
+}
+
+/// Original macOS catalog with a pinned upstream URL for each version.
+pub fn catalog_for(root: &Path, app: &str, url: impl Fn(&str) -> String) -> Result<Vec<String>> {
+    if let Some(list) = cached_versions(root) {
+        return Ok(list);
+    }
+    let arch = if cfg!(target_arch = "aarch64") {
+        "arm"
+    } else {
+        "x86"
+    };
+    let body = serde_json::json!({"app":app,"os":"mac","arch":arch});
+    let request = client()?
+        .post(CATALOG)
+        .header("Content-Type", "application/json")
+        .body(body.to_string());
+    let list = parse_versions(app, &request_io(metadata(request, CATALOG))?, url)?;
+    if !list.is_empty()
+        && !root.join(CACHE).is_symlink()
+        && let Err(e) = flyenv_shared::preferences::write(root, CACHE, &list)
+    {
+        eprintln!("Could not cache {app} releases: {e}");
+    }
+    Ok(list)
+}
+
 impl Source {
     pub fn url(&self, version: &str) -> String {
         format!(
@@ -103,50 +148,10 @@ impl Source {
         )
     }
     pub fn versions(&self, bytes: &[u8]) -> Result<Vec<String>> {
-        let response: Catalog =
-            serde_json::from_slice(bytes).map_err(|e| Error::new("metadata", e))?;
-        if response.code != 200 {
-            return Err(Error::new(
-                "catalog",
-                format!("{} catalog unavailable", self.app),
-            ));
-        }
-        let mut list = Vec::new();
-        for entry in response.data {
-            if !valid(&entry.version) || entry.url != self.url(&entry.version) {
-                return Err(Error::new(
-                    "source",
-                    format!("Unexpected {} macOS release URL or architecture", self.app),
-                ));
-            }
-            list.push(entry.version);
-        }
-        list.sort_by_cached_key(|v| std::cmp::Reverse(version_components(v)));
-        list.dedup();
-        Ok(list)
+        parse_versions(self.app, bytes, |v| self.url(v))
     }
     pub fn catalog(&self, root: &Path) -> Result<Vec<String>> {
-        if let Some(list) = cached_versions(root) {
-            return Ok(list);
-        }
-        let arch = if cfg!(target_arch = "aarch64") {
-            "arm"
-        } else {
-            "x86"
-        };
-        let body = serde_json::json!({"app":self.app,"os":"mac","arch":arch});
-        let request = client()?
-            .post(CATALOG)
-            .header("Content-Type", "application/json")
-            .body(body.to_string());
-        let list = self.versions(&request_io(metadata(request, CATALOG))?)?;
-        if !list.is_empty()
-            && !root.join(CACHE).is_symlink()
-            && let Err(e) = flyenv_shared::preferences::write(root, CACHE, &list)
-        {
-            eprintln!("Could not cache {} releases: {e}", self.app);
-        }
-        Ok(list)
+        catalog_for(root, self.app, |v| self.url(v))
     }
     pub fn resolve(&self, version: &str, bytes: &[u8]) -> Result<(u64, String)> {
         let release: Release =
