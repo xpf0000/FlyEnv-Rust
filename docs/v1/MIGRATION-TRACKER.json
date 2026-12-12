@@ -517,6 +517,40 @@
       "evidence": ["docs/v1/evidence/macos/packaged-onboarding-9fcd5da.md"]
     },
     {
+      "id": "settings.ui-editor",
+      "owner": "application preferences / editor and terminal consumers",
+      "source": [
+        "src/render/components/Setup/Index.vue",
+        "src/render/components/Setup/AppFont/index.vue",
+        "src/render/components/Setup/CodeFont/index.vue",
+        "src/render/components/Setup/EditorConfig/index.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/settings-ui-about.md",
+      "depends": ["native font families", "persisted editor preferences", "normal configuration and terminal consumers"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/settings-ui-about-pre.md"},
+      "evidence": []
+    },
+    {
+      "id": "settings.about-local",
+      "owner": "Settings / packaged app information",
+      "source": [
+        "src/render/components/Setup/About/index.vue",
+        "src/render/components/About/index.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/settings-ui-about.md",
+      "depends": ["bundled app version", "native URL opener"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/settings-ui-about-pre.md"},
+      "evidence": []
+    },
+    {
       "id": "startup.module-onboarding",
       "owner": "application preferences / AppShell",
       "source": [

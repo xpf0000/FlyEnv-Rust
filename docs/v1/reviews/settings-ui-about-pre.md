@@ -1,6 +1,6 @@
 # Settings 的 UI 与 About 独立前审 · macOS
 
-固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，新版基点 870c311。本次批准分别实现字体/编辑器设置，以及本地关于信息及固定链接。更新查询、反馈投递与开发者诊断各有独立的外部接口或宿主能力，须各自验收。当前签名包的入口差异已由 [87d8c9a 后审](signed-onboarding-9fcd5da-post.md) 实拍。
+独立审查者 `ui_pre`。行为 `settings.ui-editor` 与 `settings.about-local`。固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，新版基点 870c311。本次批准分别实现字体/编辑器设置，以及本地关于信息及固定链接。更新查询、反馈投递与开发者诊断各有独立的外部接口或宿主能力，须各自验收。当前签名包的入口差异已由 [87d8c9a 后审](signed-onboarding-9fcd5da-post.md) 实拍。
 
 ## UI 页签
 
