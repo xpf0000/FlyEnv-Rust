@@ -1,6 +1,8 @@
 //! Read-only package catalogs. The registered module owns the package name and
 //! the allowed version family. Query output never supplies an executable or shell command.
 mod brew;
+#[cfg(target_os = "macos")]
+pub(crate) mod installation;
 pub mod operation;
 mod port;
 use flyenv_module_api::package_catalog::{

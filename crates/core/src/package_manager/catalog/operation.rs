@@ -1,5 +1,6 @@
 //! A package operation accepts a catalog identity. Only the registered provider can name a tap or declare formula families.
 use super::{CatalogSpec, PackageSource, Reader, brew, locate, port};
+use crate::package_manager::homebrew::Prepared;
 use crate::package_manager::homebrew::{Confirmation, HomebrewCoordinator};
 use flyenv_module_api::package_catalog::{CatalogChange as Change, CatalogTarget as Target};
 use flyenv_shared::{Error, Result};
@@ -22,13 +23,13 @@ pub(super) fn program(
     })
 }
 
-fn command(target: &Target, spec: &CatalogSpec) -> Result<CommandSpec> {
+fn command(target: &Target, spec: &CatalogSpec) -> Result<Prepared> {
     let bin = locate(target.source, false)?
         .ok_or_else(|| Error::new("managerMissing", "Manager executable not found"))?;
     command_at(target, spec, &bin)
 }
 
-fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<CommandSpec> {
+fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Prepared> {
     if !spec.supports(target.source) {
         return Err(Error::new(
             "unsupported_capability",
@@ -98,6 +99,10 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Command
         } else {
             "uninstall"
         };
+        #[cfg(target_os = "macos")]
+        if target.source == PackageSource::Brew {
+            return super::installation::formula_command(Some(bin), verb, &row.name, None);
+        }
         match target.source {
             PackageSource::Brew => vec![verb.into(), row.name.clone()],
             PackageSource::Port => {
@@ -119,10 +124,13 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Command
         }
     };
     flyenv_platform::command::check_active()?;
-    Ok(CommandSpec {
-        program: Program::Executable { path, args },
-        ..Default::default()
-    })
+    Ok((
+        CommandSpec {
+            program: Program::Executable { path, args },
+            ..Default::default()
+        },
+        None,
+    ))
 }
 
 impl HomebrewCoordinator {

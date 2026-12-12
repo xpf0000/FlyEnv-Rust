@@ -6,7 +6,8 @@ printf 'brew %s\n' "$*" >> "$state/calls"
 formula=mongodb/brew/mongodb-community@7.0
 case "$1" in
     shellenv) printf 'export HOMEBREW_CELLAR="%s/Cellar";\n' "$state" ;;
-    --cellar) echo "$state/Cellar" ;;
+    --prefix) echo "$state" ;;
+    --cellar) mkdir -p "$state/Cellar"; echo "$state/Cellar" ;;
     tap)
         if [ "$#" -eq 1 ]; then
             [ ! -f "$state/tapped" ] || echo mongodb/brew
@@ -29,7 +30,8 @@ case "$1" in
         done
         printf '[%s]\n' "$rows" ;;
     install|uninstall)
-        [ "$#" -eq 2 ] && [ "$2" = "$formula" ] || exit 89
+        [ "$#" -eq 4 ] && [ "$2" = --formula ] && [ "$3" = --verbose ] && [ "$4" = "$formula" ] || exit 89
+        set -- "$1" "$4"
         [ ! -f "$state/deny" ] || exit 19
         if [ "$1" = install ]; then touch "$state/${2##*/}"; else rm "$state/${2##*/}"; fi ;;
     *) exit 90 ;;

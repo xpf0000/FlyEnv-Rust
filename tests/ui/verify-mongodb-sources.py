@@ -88,17 +88,17 @@ def controlled(steps, private):
         if identity != brew:
             steps(click("tab-port") + wait(identity))
         executable = shlex.quote(str(private / ("brew" if identity == brew else "port")))
-        install = executable + (" install " + name if identity == brew else " clean -v mongodb\n" + executable + " install -v mongodb")
+        install = executable + (" install --formula --verbose " + name if identity == brew else " clean -v mongodb\n" + executable + " install -v mongodb")
         change(identity, f'await app.waitUntil(()=>app.accessibility("id:{identity}")?.label==="Uninstall",{{timeout:30000}})\n', install.replace("'\"'\"'", "'\\''"))
         assert state.exists()
         if identity == brew:
             steps('if(app.count("id:notice-close")) await app.press("id:notice-close")\nawait app.setViewport(860,640)\n' + shot("mongodb-brew-controlled-narrow.png"))
-        uninstall = executable + (" uninstall " + name if identity == brew else " clean -v mongodb\n" + executable + " uninstall --follow-dependents -v mongodb")
+        uninstall = executable + (" uninstall --formula --verbose " + name if identity == brew else " clean -v mongodb\n" + executable + " uninstall --follow-dependents -v mongodb")
         change(identity, f'await app.waitUntil(()=>app.accessibility("id:{identity}")?.label==="Install",{{timeout:30000}})\n', uninstall.replace("'\"'\"'", "'\\''"))
         assert not state.exists()
     calls = (private / "calls").read_text().splitlines()
     assert calls.count("brew tap mongodb/brew") == 1
-    assert calls.count("brew install " + name) == calls.count("brew uninstall " + name) == 1
+    assert calls.count("brew install --formula --verbose " + name) == calls.count("brew uninstall --formula --verbose " + name) == 1
     assert calls.count("port clean -v mongodb") == 2
     assert "port uninstall --follow-dependents -v mongodb" in calls
     assert not any("trust" in line for line in calls)

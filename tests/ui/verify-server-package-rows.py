@@ -123,7 +123,8 @@ def run(mode):
                     def command(remove):
                         verb = "uninstall" if remove else "install"
                         if source == "brew":
-                            return f"{executable} {verb} {name}"
+                            target = name if "/" in name else "homebrew/core/" + name
+                            return f"{executable} {verb} --formula --verbose {target}"
                         if remove:
                             verb += " --follow-dependents"
                         return f"{executable} clean -v {name}\n{executable} {verb} -v {name}"
@@ -150,9 +151,9 @@ def run(mode):
         if mode == "controlled":
             calls = (managers/"calls").read_text().splitlines()
             assert all(not line.startswith("brew tap") for line in calls)
-            expected = {"nginx": ["brew install nginx", "port uninstall --follow-dependents -v nginx"],
-                        "redis": ["brew uninstall fixture/cache/redis@7", "port install -v redis7"],
-                        "postgresql": ["brew install postgresql@17", "brew uninstall postgresql@17",
+            expected = {"nginx": ["brew install --formula --verbose homebrew/core/nginx", "port uninstall --follow-dependents -v nginx"],
+                        "redis": ["brew uninstall --formula --verbose fixture/cache/redis@7", "port install -v redis7"],
+                        "postgresql": ["brew install --formula --verbose homebrew/core/postgresql@17", "brew uninstall --formula --verbose homebrew/core/postgresql@17",
                                        "port clean -v postgresql17", "port install -v postgresql17",
                                        "port uninstall --follow-dependents -v postgresql17"]}
             for module in opts.modules:

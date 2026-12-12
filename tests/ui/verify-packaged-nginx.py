@@ -76,7 +76,8 @@ def nginx_package_sources():
     brew_name = formula['full_name']
     brew_installed = tuple(sorted(item['version'] for item in formula['installed']))
     brew_action = 'uninstall' if brew_installed else 'install'
-    brew_command = f'{shlex.quote(brew)} {brew_action} {brew_name}'
+    target = brew_name if '/' in brew_name else 'homebrew/core/' + brew_name
+    brew_command = f'{shlex.quote(brew)} {brew_action} --formula --verbose {target}'
 
     entries = read(port, 'search', '--name', '--line', '--regex', '^nginx[0-9]*$')
     port_name, port_version, *_ = next(line.split('\t') for line in entries.splitlines()

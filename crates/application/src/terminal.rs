@@ -7,9 +7,10 @@ use flyenv_terminal::{CommandSpec, OpenMode, SessionOptions, TerminalManager};
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::PathBuf};
 
+#[derive(Default)]
 pub(crate) struct TerminalRuntime {
     pub(crate) terminals: std::sync::Arc<TerminalManager>,
-    packages: HomebrewCoordinator,
+    pub(crate) packages: HomebrewCoordinator,
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -70,10 +71,13 @@ fn terminal_error(message: impl ToString) -> Error {
 }
 
 impl TerminalRuntime {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(
+        terminals: std::sync::Arc<TerminalManager>,
+        modules: std::sync::Arc<crate::ModuleRegistry>,
+    ) -> Self {
         Self {
-            terminals: std::sync::Arc::default(),
-            packages: HomebrewCoordinator::default(),
+            terminals,
+            packages: HomebrewCoordinator::watching(move || modules.owned_services()),
         }
     }
 
@@ -259,7 +263,7 @@ mod tests {
 
     #[test]
     fn package_operations_require_a_registered_formula_and_reject_caller_commands() {
-        let runtime = TerminalRuntime::new();
+        let runtime = TerminalRuntime::default();
         for (body, code) in [
             (
                 json!({"action":"install","key":"pkg","module":"unknown","confirmed":true}),
@@ -285,7 +289,7 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn scoped_packages_resume_legacy_sessions_and_scope_each_module_independently() {
-        let runtime = TerminalRuntime::new();
+        let runtime = TerminalRuntime::default();
         let open = |module: Option<&str>, resume: bool| {
             request(
                 &runtime,

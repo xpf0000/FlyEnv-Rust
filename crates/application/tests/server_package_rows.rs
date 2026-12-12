@@ -139,7 +139,7 @@ fn nginx_and_redis_package_rows_share_the_mutation_gate_and_keep_exact_targets()
         );
     }
     let calls = fs::read_to_string(root.join("calls")).unwrap();
-    assert!(calls.contains("brew uninstall fixture/cache/redis@7"));
+    assert!(calls.contains("brew uninstall --formula --verbose fixture/cache/redis@7"));
     assert!(calls.contains("port clean -v redis7\nport uninstall --follow-dependents -v redis7"));
     assert!(!calls.lines().any(|line| line.starts_with("brew tap")));
     app.shutdown().unwrap();

@@ -114,7 +114,9 @@ export function ManagerTable(p: {
               key={(r) => JSON.stringify([r.name, r.version])}
             >
               {(row) => {
-                const command = () => packageCommand(p.manager, row(), p.catalog.data()?.program)
+                // The library copies the original short command. Confirmation shows
+                // the pinned manager path and exact arguments used by the PTY.
+                const command = () => packageCommand(p.manager, row(), p.manager === "brew" ? undefined : p.catalog.data()?.program)
                 return (
                   <TableRow class="min-h-[59px] items-center border-b border-border hover:bg-accent">
                     <TableCell class="min-w-0 flex-1 pl-6 pr-2">

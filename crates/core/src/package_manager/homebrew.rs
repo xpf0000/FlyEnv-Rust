@@ -1,7 +1,18 @@
+#[cfg(target_os = "macos")]
+use super::catalog::installation::{Installation, formula_command};
+use flyenv_module_api::service::{Phase, ServiceStatus};
+use flyenv_shared::Error;
 #[cfg(unix)]
 use flyenv_terminal::Program;
 use flyenv_terminal::{CommandSpec, OpenMode, Opened, SessionOptions, TerminalManager};
-use std::{path::PathBuf, sync::Mutex};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Mutex, RwLock},
+};
+#[cfg(not(target_os = "macos"))]
+pub(super) type Installation = ();
+pub(super) type Prepared = (CommandSpec, Option<Installation>);
+type ServiceSnapshot = dyn Fn() -> flyenv_shared::Result<Vec<ServiceStatus>> + Send + Sync;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PackageAction {
@@ -55,9 +66,45 @@ pub struct PackageRequest<'a> {
 #[derive(Default)]
 pub struct HomebrewCoordinator {
     active_mutation: Mutex<Option<u64>>,
+    services: Option<Box<ServiceSnapshot>>,
+    changing: RwLock<Option<(u64, Installation)>>,
 }
 
 impl HomebrewCoordinator {
+    pub fn watching(
+        services: impl Fn() -> flyenv_shared::Result<Vec<ServiceStatus>> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            services: Some(Box::new(services)),
+            ..Self::default()
+        }
+    }
+
+    /// A write lock at submission drains accepted launches. Stops never take this lock.
+    pub fn start<T>(
+        &self,
+        terminals: &TerminalManager,
+        bin: Option<&Path>,
+        launch: impl FnOnce() -> flyenv_shared::Result<T>,
+    ) -> flyenv_shared::Result<T> {
+        #[cfg(target_os = "macos")]
+        let flight = self.changing.read().unwrap_or_else(|p| p.into_inner());
+        #[cfg(target_os = "macos")]
+        if let Some((id, installation)) = flight.as_ref()
+            && installation.contains(bin)
+            && terminals
+                .running(*id)
+                .map_err(|error| Error::new("terminal", error))?
+                == Some(true)
+        {
+            return Err(Error::new(
+                "packageInUse",
+                "Homebrew is changing this installation",
+            ));
+        }
+        launch()
+    }
+
     pub fn open(
         &self,
         terminals: &TerminalManager,
@@ -76,7 +123,20 @@ impl HomebrewCoordinator {
             &owner,
             operation.action.changes_packages(),
             operation.confirmation,
-            || command(&operation, cwd).map_err(|s| flyenv_shared::Error::new("terminal", s)),
+            || {
+                #[cfg(target_os = "macos")]
+                if operation.action.changes_packages() {
+                    return formula_command(
+                        None,
+                        operation.action.verb(),
+                        operation.formula.0,
+                        cwd,
+                    );
+                }
+                command(&operation, cwd)
+                    .map(|spec| (spec, None))
+                    .map_err(|s| Error::new("terminal", s))
+            },
         )
         .map_err(|e| e.message)
     }
@@ -88,7 +148,7 @@ impl HomebrewCoordinator {
         owner: &str,
         changes: bool,
         confirmation: Confirmation,
-        command: impl FnOnce() -> flyenv_shared::Result<CommandSpec>,
+        command: impl FnOnce() -> flyenv_shared::Result<Prepared>,
     ) -> flyenv_shared::Result<Opened> {
         let terminal_error = |s: String| flyenv_shared::Error::new("terminal", s);
         // A single admission lock covers the liveness check and receipt of the next PTY id.
@@ -115,10 +175,37 @@ impl HomebrewCoordinator {
                 return Err(terminal_error("terminal.confirmation_required".into()));
             }
         }
-        let spec = command()?;
+        let (spec, installation) = command()?;
+        #[cfg(target_os = "macos")]
+        let gate = if let Some(installation) = installation {
+            let guard = self.changing.write().unwrap_or_else(|p| p.into_inner());
+            if let Some(services) = &self.services {
+                for status in services()? {
+                    if (status.pid.is_some()
+                        || matches!(
+                            status.state,
+                            Phase::Starting | Phase::Running | Phase::Stopping
+                        ))
+                        && installation.contains(status.bin.as_deref())
+                    {
+                        return Err(Error::new(
+                            "serviceInUse",
+                            "Stop running services in this Homebrew installation before changing packages",
+                        ));
+                    }
+                }
+            }
+            Some((guard, installation))
+        } else {
+            None
+        };
         let opened = terminals
             .open(options, owner, spec)
             .map_err(terminal_error)?;
+        #[cfg(target_os = "macos")]
+        if let Some((mut guard, installation)) = gate {
+            *guard = Some((opened.id, installation));
+        }
         if changes {
             *active = Some(opened.id);
         }

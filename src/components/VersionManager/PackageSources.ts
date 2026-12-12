@@ -1,4 +1,4 @@
-import { signal } from "nsh"
+import { platform, signal } from "nsh"
 import type { CatalogProgram, PackageCatalog, PackageManagers, PackageRow } from "../../bridge"
 
 export type Manager = "brew" | "port"
@@ -32,6 +32,10 @@ export function packageCommand(source: Manager, row: PackageRow, program?: Catal
   const names = [name, ...(row.companions ?? [])].map(shellArgument).join(" ")
   if (program) {
     const executable = (program.elevated ? "/usr/bin/sudo " : "") + shellArgument(program.path)
+    if (source === "brew" && platform.os === "macos") {
+      const formula = name.includes("/") ? name : "homebrew/core/" + name
+      return `${executable} ${action} --formula --verbose ${formula}`
+    }
     if (source === "brew") return `${executable} ${action} ${name}`
     const change = action === "install" ? "install" : "uninstall --follow-dependents"
     return `${executable} clean -v ${names}\n${executable} ${change} -v ${names}`

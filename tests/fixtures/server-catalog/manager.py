@@ -16,7 +16,7 @@ if not args:
 with (root / "calls").open("a") as output:
     print(manager, *args, file=output)
 
-formulae = {"nginx": "1.28.0", "redis": "8.2.2", "fixture/cache/redis@7": "7.4.7",
+formulae = {"etcd": "3.7.4", "nginx": "1.28.0", "redis": "8.2.2", "fixture/cache/redis@7": "7.4.7",
             "postgresql": "18.4", "postgresql@17": "17.10"}
 ports = {"nginx": ("1.28.0", "High-performance HTTP(S) server"),
          "redis": ("8.2.2", "Redis is an open source, advanced key-value store."),
@@ -30,7 +30,10 @@ def marker(name):
 
 if manager == "brew" and args[0] == "shellenv":
     print(f'export HOMEBREW_CELLAR="{root}/Cellar";')
+elif manager == "brew" and args == ["--prefix"]:
+    print(root)
 elif manager == "brew" and args == ["--cellar"]:
+    (root / "Cellar").mkdir(exist_ok=True)
     print(root / "Cellar")
 elif manager == "brew" and args[:3] == ["search", "-q", "--formula"]:
     search = {"/^redis@[0-9.]+$/": "fixture/cache/redis@7", "/^postgresql@[0-9.]+$/": "postgresql@17"}
@@ -59,7 +62,11 @@ elif manager == "port" and args[0] == "clean":
 elif args[0] in {"install", "uninstall"}:
     action, name = args[0], args[-1]
     if manager == "brew":
-        assert args == [action, name] and name in formulae
+        import os
+        name = name.removeprefix("homebrew/core/")
+        target = name if "/" in name else "homebrew/core/" + name
+        assert args == [action, "--formula", "--verbose", target] and name in formulae
+        assert all(os.environ.get("HOMEBREW_" + k) == "1" for k in ("NO_AUTO_UPDATE","NO_INSTALL_CLEANUP","NO_ANALYTICS"))
     else:
         flags = ["--follow-dependents", "-v"] if action == "uninstall" else ["-v"]
         assert args == [action, *flags, name] and name in ports

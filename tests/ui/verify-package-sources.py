@@ -30,7 +30,7 @@ def expected_row(module, manager):
         data = json.loads(cli("brew", "info", "--json=v2", "--formula", module))["formulae"][0]
         name, version = data["full_name"], data["versions"]["stable"]
         installed = [item["version"] for item in data["installed"]]
-        command = f"{shlex.quote(shutil.which('brew', path=env['PATH']))} {'uninstall' if installed else 'install'} {name}"
+        command = f"brew {'uninstall' if installed else 'install'} {name}"
         inactive = False
     else:
         entries = cli("port", "search", "--name", "--line", "--regex", "^" + module + "[0-9]*$")

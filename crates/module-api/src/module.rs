@@ -45,6 +45,10 @@ pub trait InstallationProvider: Send + Sync {
 
 pub trait ServiceProvider: Send + Sync {
     fn status(&self) -> Result<ServiceStatus>;
+    /// Include all owned instances, even when a different version is selected.
+    fn owned_statuses(&self) -> Result<Vec<ServiceStatus>> {
+        self.status().map(|status| vec![status])
+    }
     fn control(&self, action: ServiceAction, executable: Option<&Path>) -> Result<ServiceStatus>;
 }
 

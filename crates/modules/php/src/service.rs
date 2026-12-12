@@ -223,6 +223,9 @@ impl CheckProvider for PhpModule {
     }
 }
 impl ServiceProvider for PhpModule {
+    fn owned_statuses(&self) -> Result<Vec<ServiceStatus>> {
+        self.statuses()
+    }
     fn status(&self) -> Result<ServiceStatus> {
         let selected = self.get_preferences()?.selected;
         if selected.is_empty() {

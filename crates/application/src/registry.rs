@@ -223,6 +223,20 @@ impl ModuleRegistry {
         )
     }
 
+    pub(crate) fn owned_services(&self) -> Result<Vec<flyenv_module_api::service::ServiceStatus>> {
+        let mut states = Vec::new();
+        for entry in self.entries.values() {
+            if !entry.manifest.capabilities.contains(&"service") {
+                continue;
+            }
+            let module = lock(&entry.instance)?.clone();
+            if let Some(owner) = module.as_ref().and_then(|instance| instance.service()) {
+                states.extend(owner.owned_statuses()?);
+            }
+        }
+        Ok(states)
+    }
+
     pub fn shutdown(&self) -> Result<()> {
         let mut first_error = None;
         for entry in self.entries.values() {

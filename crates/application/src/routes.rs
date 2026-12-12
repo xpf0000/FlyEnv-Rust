@@ -68,6 +68,7 @@ pub(crate) fn scan_dirs(body: &str) -> Result<Vec<PathBuf>> {
 pub(crate) fn invoke(
     registry: &crate::registry::ModuleRegistry,
     app_log: &crate::app_log::AppLog,
+    runtime: &crate::TerminalRuntime,
     name: &str,
     operation: &str,
     body: &str,
@@ -86,7 +87,13 @@ pub(crate) fn invoke(
     let service = || module.service().ok_or_else(unsupported);
     let control = |owner: &dyn ServiceProvider, action, bin: Option<&Path>| {
         app_log.service(module.manifest().type_flag, action, || {
-            owner.control(action, bin)
+            if action == ServiceAction::Stop {
+                owner.control(action, bin)
+            } else {
+                runtime
+                    .packages
+                    .start(&runtime.terminals, bin, || owner.control(action, bin))
+            }
         })
     };
     let versions = || module.versions().ok_or_else(unsupported);

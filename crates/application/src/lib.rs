@@ -40,14 +40,14 @@ impl AppContext {
         let cache = Arc::new(flyenv_platform::version_cache::VersionCache::new(
             root.clone(),
         ));
-        let terminal = Arc::new(TerminalRuntime::new());
+        let terminals = Arc::default();
         let modules = composition::register(
             &root,
             cache.clone(),
-            Arc::clone(&terminal.terminals),
+            Arc::clone(&terminals),
             Arc::clone(&license),
         )?;
-        let mut app = Self::from_shared_registry(root, modules, terminal, license);
+        let mut app = Self::from_shared_registry(root, modules, terminals, license);
         app.probe_cache = Some(cache);
         if let Some(env) = &app.modules.environment {
             env.prewarm();
@@ -57,18 +57,13 @@ impl AppContext {
 
     pub fn with_registry(root: PathBuf, modules: ModuleRegistry) -> Self {
         let license = Arc::new(licensing::Authority::new(&root));
-        Self::from_shared_registry(
-            root,
-            Arc::new(modules),
-            Arc::new(TerminalRuntime::new()),
-            license,
-        )
+        Self::from_shared_registry(root, Arc::new(modules), Arc::default(), license)
     }
 
     fn from_shared_registry(
         root: PathBuf,
         modules: Arc<ModuleRegistry>,
-        terminal: Arc<TerminalRuntime>,
+        terminals: Arc<flyenv_terminal::TerminalManager>,
         license: Arc<licensing::Authority>,
     ) -> Self {
         Self {
@@ -76,8 +71,8 @@ impl AppContext {
             plugins: plugins::Catalog::new(&root),
             probe_cache: None,
             root,
+            terminal: Arc::new(TerminalRuntime::new(terminals, modules.clone())),
             modules,
-            terminal,
             admission: Arc::default(),
             license,
         }
@@ -268,7 +263,14 @@ impl AppContext {
                 }
             }
             ("settings" | "application", _) => Err(Error::new("unknown_operation", route)),
-            _ => routes::invoke(&self.modules, &self.app_log, name, operation, body),
+            _ => routes::invoke(
+                &self.modules,
+                &self.app_log,
+                &self.terminal,
+                name,
+                operation,
+                body,
+            ),
         }
     }
 

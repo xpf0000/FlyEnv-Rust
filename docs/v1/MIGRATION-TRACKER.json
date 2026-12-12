@@ -2420,6 +2420,22 @@
       }
     },
     {
+      "id": "shared.homebrew-mutation",
+      "owner": "HomebrewCoordinator / TerminalManager / registered service providers",
+      "source": ["src/main/core/HomebrewOperationCoordinator.ts", "src/main/core/ForkManager.ts", "src/fork/module/Brew/UpgradeCatalog.ts", "src/render/components/VersionManager/brew/Controller.ts"],
+      "implementation": ["crates/core/src/package_manager/catalog/installation.rs", "crates/core/src/package_manager/homebrew.rs", "crates/application/src/routes.rs", "crates/application/src/registry.rs", "src/components/VersionManager/PackageSources.ts"],
+      "acceptance": "docs/v1/modules/version-sources.md",
+      "depends": ["verified Homebrew installation", "owned service and PTY identities"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/homebrew-mutation-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/homebrew-mutation.md"],
+      "platformRuns": {"macos": {"command": "FLYENV_BREW_TEST_ETCD=<3.6.14/etcd> cargo test --locked -p flyenv-application --test homebrew_admission -- --ignored --nocapture", "exitCode": 0, "artifact": "docs/v1/evidence/macos/homebrew-mutation.md"}},
+      "reviewDecisions": {"pre": {"reviewer": "brew_admission_pre", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "原版影响范围按 Cellar 判定，旧客户端和版本表共享，绑定实际管理器入口。已测真实服务和隔离管理器，系统变更未验。"}]
+    },
+    {
       "id": "etcd.server-lifecycle",
       "owner": "etcd owned server, version-bound data and both listeners",
       "source": [
