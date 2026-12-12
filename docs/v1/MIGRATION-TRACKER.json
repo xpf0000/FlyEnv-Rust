@@ -578,9 +578,24 @@
       "depends": ["bundled app version", "native URL opener"],
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
-      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
-      "reviews": {"pre": "docs/v1/reviews/settings-ui-about-pre.md"},
-      "evidence": ["docs/v1/evidence/macos/settings-about-local.md"]
+      "platforms": {"macos": "FIXTURE_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/settings-ui-about-pre.md", "post": "docs/v1/reviews/settings-about-post.md"},
+      "evidence": ["docs/v1/evidence/macos/settings-about-local.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "nsh test tests/ui/About.test.tsx",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/settings-about-local.md"
+        }
+      },
+      "reviewDecisions": {
+        "pre": {"reviewer": "ui_pre", "result": "APPROVED"},
+        "post": {"reviewer": "visual", "result": "APPROVED"}
+      },
+      "findings": [
+        {"stage": "pre", "resolution": "本地版本和三个明确的链接独立于反馈、更新与诊断。"},
+        {"stage": "post", "resolution": "按原版实拍修正主页起点、图标高度和英文换行。"}
+      ]
     },
     {
       "id": "startup.module-onboarding",

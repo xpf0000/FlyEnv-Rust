@@ -35,6 +35,7 @@
 | Elasticsearch | 真实 8.19.19、9.4.4 和附带 JDK 在普通窗口验证索引持久、安装切换、文档和回收。独立正式后端复跑同时验证候选失败恢复和两个真实 JVM 监听。固定原版同数据截图已入库。原版受保护配置已复跑 8.19.19 与 9.4.4 的认证、TLS 和索引重开。新版受保护模式、版本库和外部集群待验。[实测与对照](evidence/macos/elasticsearch-service.md) |
 | MinIO | 两个真实发行的正常窗口已验证私有目录、S3 签名对象、分版本日志、可选 Console 和重开。独立后端复跑验证失败恢复及当前代次凭据。原生复制按钮已接入，实际剪贴板、浏览器和软件源待验。[运行证据](evidence/macos/minio-service.md) |
 | Consul | 固定原版用真实 1.22.7、2.1.1 验证按主版本配置、Web UI、DNS、KV、重启和端口释放。原版历史测试核对 16 秒退出与超时保留登记。正式接入和原版同状态视觉对照待独立前审。[原版复跑](reviews/consul-pre.md) |
+| 关于页 | 普通设置已接本地构建版本、主页、仓库及支持链接。签名组件夹具两次实拍和独立复核已完成，完整集成包导航与版本比对待验。[实测](evidence/macos/settings-about-local.md) · [独立后审](reviews/settings-about-post.md) |
 | etcd | macOS 已安装服务通过独立前审。固定原版 3.6.14 与 3.7.1 共八次真实启动。独立核对默认及相对数据路径均以所选安装目录为基准，双监听、SIGTERM 和 KV 重开通过。原生私有数据和服务入口正在独立工作树接入。[原版实测与裁决](reviews/etcd-pre.md) |
 | Tomcat | 9.0.120 与 10.1.63 已在四个普通窗口用 Java 21、25 完成编辑、真实 JSP、日志、停止和重开。正式 Rust provider 实测晚失败恢复旧 JVM，端口冲突保留服务。独立原版截图、Homebrew 实际写入、站点与外部目录待验。[窗口及后端](evidence/macos/tomcat.md) · [原版前审](reviews/tomcat-service-pre.md) |
 | Memcached | 1.6.42 的正常窗口、配置检查、真实 TCP SET/GET、诊断日志与退出重开通过。外部占用候选端口时原缓存还可读取。已完成固定原版服务表的同状态对照，原版适用的 macOS 软件源继续迁移。[实测](evidence/macos/memcached-service.md) |
