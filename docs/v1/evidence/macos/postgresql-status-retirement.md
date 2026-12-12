@@ -12,12 +12,20 @@
 | 插入同步点的双真库实验 | 修复前，SQL 可读但 Restart 返回 `inUse`，测试退出 101。修复后，同一顺序下 SQL 和 Restart 均成功，重启后仍读到同一数据，测试退出 0。 |
 | 未加同步点的生产路径回归 | 两版建库、失败保留、独立 SQL、正常切换、未提交事务回滚、旧 PID 拒绝和重开回收，1/1 通过。 |
 | PostgreSQL 模块和静态检查 | 单元 3 项通过，两项依外部软件的 pgAdmin 用例按前置条件跳过。该模块全目标 Clippy、fmt、架构运行时、架构负例及迁移清单通过。 |
+| macOS 锁定 Rust 工作区 | 229 项通过，61 项按前置条件跳过，共 140 个目标，退出 0。 |
+| 固定原版回放 | PostgreSQL 启动诊断、停止规划、文档身份和真实两库各自的数据保留通过。原版驱动的隔离测试另行复跑了 `pg_upgrade --check` 与 `--copy`，执行结果与第一次前审一致。 |
+| 正常 AppKit 窗口 | 使用含本次修订的 `App.tsx` 后端，在两个正常窗口通过 24 段独立操作，退出 0。复查了配置写后重启、重开并读取两个数据库、端口被占时保护正在运行的 18.4、释放端口后直接切换到 17.10，最终回收实际进程。 |
+| pgAdmin 相关回归 | 真实 PostgreSQL 的 IPv4 监听所有权拒绝 1/1。另一项需要本地 9.17 完整依赖，首次预装因 jsonformatter 仅提供源码包而失败，允许源码构建后再次尝试在下载阶段超时。该次未运行完整双版本面板用例。 |
 
 ```sh
 cargo test --locked --offline -p flyenv-postgresql --lib
 FLYENV_TEST_PG_CTLS=/opt/homebrew/opt/postgresql@17/bin/pg_ctl:/opt/homebrew/opt/postgresql@18/bin/pg_ctl \
   cargo test --locked --offline -p flyenv-application --test postgresql_service -- --include-ignored --test-threads=1
 cargo clippy --locked --offline -p flyenv-postgresql --all-targets -- -D warnings
+python3 tests/ui/verify-postgresql.py \
+  --pg-ctl /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl
 ```
 
-同步点仅用于隔离副本的可重复调度，产品路径与已提交的模块用例直接检验操作作用域。本次新增修订的独立复核仍待代理服务可用。既有 macOS 预检包构建于此前的源码，需要在候选构建中包含此修订。
+前两次 AppKit 运行在冷编译期间超过等待窗口的上限，尚未启动窗口。复用已完成的临时宿主编译后，生产窗口脚本通过，随后清理 Rust 与 NSH 临时输出。同步点仅用于隔离副本的可重复调度，产品路径与已提交的模块用例直接检验操作作用域。本次新增修订的独立复核仍待代理服务可用。既有 macOS 预检包构建于此前的源码，需要在候选构建中包含此修订。
+
+Linux arm64 准备包含该修订的 `service.rs`，SHA-256 `c72a4891e414fa89d1a2a216a060cc68e0c2ba742776e819a9d88fce0df2b5db`。从 PostgreSQL 官方核对 17.10 和 18.4 源码，启动隔离 CoreOS 虚拟机并传入源码与锁定依赖。固定 Debian Rust 镜像拉取 490 秒仍未完成，测试未开始。该项保持 NOT_RUN，虚拟机与其资料已回收。[PostgreSQL 17.10 下载](https://www.postgresql.org/ftp/source/v17.10/) · [PostgreSQL 18.4 下载](https://www.postgresql.org/ftp/source/v18.4/)

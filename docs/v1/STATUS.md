@@ -60,6 +60,6 @@ macOS 与 Linux arm64 都已从正式后端验证 Nginx、Redis 和两个 PTY �
 
 Windows x64 与 arm64 的 GNU LLVM 目标通过锁定 Rust 工作区全目标交叉检查，并链接为各自架构的 PE 工作流测试程序。MSVC 交叉试验缺少 Windows SDK 的 C 头文件。Windows 实机执行、NSH 打包及平台工作流仍为 NOT_RUN。临时标准库、编译器和目标目录已清理。[Windows 交叉预检](evidence/windows/cross-check-5ebbbed.md)
 
-PostgreSQL 修复了旧状态查询在新实例启动后错误清掉当前目录和监听归属的问题。macOS 17.10 与 18.4 已实测修复前后的两库切换、并发重启与数据保持。新增修订的独立复核待进行。[真实并发重启证据](evidence/macos/postgresql-status-retirement.md)
+PostgreSQL 修复了旧状态查询在新实例启动后错误清掉当前目录和监听归属的问题。macOS 17.10 与 18.4 已实测修复前后的真实并发重启。正常 AppKit 窗口 24 段操作通过，含两库数据、端口冲突保留当前实例和释放后直接切换。锁定 Rust 工作区 229 项通过。Linux arm64 固定构建镜像拉取超时，定向测试保持 NOT_RUN。新增修订的独立复核待进行。[并发重启与正常窗口证据](evidence/macos/postgresql-status-retirement.md)
 
 从当前 Git 状态和 MIGRATION-TRACKER.json 恢复。先按 README 将 rustup 放在 PATH 前部。本机系统 rustc 1.86 无法构建 NSH，rustup stable 为 1.100.1。运行 `python3 scripts/check-migration.py --self-test`，按各条 purpose 读原版、评审、证据与最近失败。离线配置复测用 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images`。Nginx 完整流程去掉 --common-fields-only，使用本机既有网络代理及回环 NO_PROXY。所有脚本均使用隔离数据目录。

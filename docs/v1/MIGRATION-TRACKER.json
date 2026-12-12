@@ -2935,9 +2935,9 @@
       ],
       "platformRuns": {
         "macos": {
-          "command": "python3 tests/ui/verify-postgresql.py --pg-ctl /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl --screenshots-dir OUTPUT",
+          "command": "python3 tests/ui/verify-postgresql.py --pg-ctl /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl",
           "exitCode": 0,
-          "artifact": "docs/v1/evidence/macos/postgresql-window.md"
+          "artifact": "docs/v1/evidence/macos/postgresql-status-retirement.md"
         }
       }
     },
