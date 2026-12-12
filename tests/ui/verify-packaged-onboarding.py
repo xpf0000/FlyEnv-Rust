@@ -11,6 +11,7 @@ from packaged_window import await_result, launch_packaged
 
 
 PREFERENCES = 'module-visibility.json'
+INVENTORY = Path(__file__).resolve().parents[2] / 'docs/v1/INVENTORY.json'
 NODE_PROFILE = {'startup-group', 'hosts', 'tools', 'node', 'nginx', 'mysql',
                 'postgresql', 'mongodb', 'redis'}
 
@@ -120,8 +121,10 @@ def verify(app, root, *, check_language_write_rejection, check_appearance_load_r
         drive(child, 'wait', 'nginx-tabs')
         all_modules = read_preferences(home)
         assert all_modules['onboardingVersion'] == 1
-        assert NODE_PROFILE | {'php', 'java', 'python', 'golang'} <= all_modules['showItem'].keys()
-        assert len(all_modules['showItem']) > 30 and all(all_modules['showItem'].values())
+        entries = json.loads(INVENTORY.read_bytes())['entries']
+        expected = {entry['id'].removeprefix('module.'): True for entry in entries
+                    if entry['id'].startswith('module.') and 'macOS' in entry.get('platforms', ['macOS'])}
+        assert all_modules['showItem'] == expected
         quit_app(child)
 
     base, home = isolated_paths('existing')

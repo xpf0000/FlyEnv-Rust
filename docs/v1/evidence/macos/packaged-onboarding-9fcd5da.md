@@ -7,9 +7,9 @@
 | 空根首启与再次打开 | 默认 PHP 显示 11 项。无 Nginx 导航、终端入口或 Nginx 数据目录。首启版本为 0，结束该测试进程后再次打开仍显示选择。PHP 与 Node.js 同选为 13 项，只选 Node.js 为 9 项。 |
 | 启动前保存失败与重试 | 临时偏好锁确实已被另一进程持有。窗口显示具体错误，保留 Node.js 选择，磁盘偏好逐字未变且业务目录未创建。释放锁后重试，进入 Nginx 并保存准确九项。下一进程保持这九项及隐藏的 Java。 |
 | 偏好读失败与自定义 | 保留坏 JSON；将私有副本修复成版本 0 后从重试按钮返回首启。自定义打开 Settings→Module 并保留隐藏 Nginx、未知插件键。切换站点显隐只新增站点键。退出再开，Nginx 和站点仍隐藏。 |
-| 显示全部与已有原生设置 | 全新根点显示全部后正常进入 Nginx，保存的三十余个模块键均为可见。另一根仅有旧的原生 Settings 文件时也正常进入 Nginx，原设置逐字未变。 |
+| 显示全部与已有原生设置 | 全新根点显示全部后正常进入 Nginx。另从固定原版所有 `Module.ts` 读取 macOS 实际注册键，与签名包写出的 71 个键双向逐项比较，一致且全部为可见。另一根仅有旧的原生 Settings 文件时也正常进入 Nginx，原设置逐字未变。 |
 | 成功的主题与语言保存 | 从 Settings 的实际选择器切换深色、绿色及简体中文。界面出现中文，磁盘三个设置精确匹配，退出确认本地化。重开后原生设置页依旧显示中文，绿色选中，磁盘保留深色。 |
 
-运行 `python3 tests/ui/verify-packaged-onboarding.py --app "$app"`，退出 0。原版与原生的同状态截图及首启独立视觉后审已分别留存。[原版同状态窗口](original/settings.md) · [独立首启后审](../../reviews/onboarding-post.md)
+运行 `python3 tests/ui/verify-packaged-onboarding.py --app "$app"`，退出 0。原版与原生的同状态截图及首启独立视觉后审已分别留存。[原版同状态窗口](original/settings.md) · [签名包独立实拍](../../reviews/signed-onboarding-9fcd5da-post.md)
 
 对另一个隔离根，将原有英文设置保存到私有副本，并在设置文件处临时放置同名目录制造写入失败。真实签名窗口报告失败，却已变为中文。英文设置副本逐字完好，恢复文件后重开为英文。使用同一入口附加 `--check-language-write-rejection` 复跑，退出 1，失败在等待英文 Language 控件。保留完整语言目录与失败处理的独立前审待进行。[语言行为调查](../../reviews/settings-language-pre.md)
