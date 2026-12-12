@@ -14,6 +14,8 @@
 
 隐藏文件探针在同一包先成功导入普通的 `FlyEnv-Input.conf`，再向同一个原生 Open 面板提交同目录的 `.FlyEnv-Input.conf` 绝对路径。面板无法确认该隐藏条目，探针退出 1。固定原版 `Conf/setup.ts::loadCustom` 显式请求 `showHiddenFiles`，当前 NSH 0.8.1 的 `OpenDialog` 缺少该设置。保留失败记录及普通导入回归，默认显示隐藏文件仍待解决。
 
+核对 NSH 稳定版 v0.9.0，`OpenDialog` 仍没有隐藏文件选项，macOS 面板实现也没有传递该属性。此项继续跟踪，当前运行时锁文件保持 0.8.1。[v0.9.0 对话框契约](https://raw.githubusercontent.com/longbridge/nsh/v0.9.0/crates/nsh-core/src/file_dialog.rs) · [v0.9.0 AppKit 实现](https://raw.githubusercontent.com/longbridge/nsh/v0.9.0/crates/nsh-platform-macos/src/file_requests.rs)
+
 2026-12-11，macOS arm64，Darwin 24.0.0。系统桌面当时处于锁定状态，有辅助功能授权的测试进程只能观察到面板等待状态。
 
 ## 权限和窗口观测

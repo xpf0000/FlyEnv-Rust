@@ -492,6 +492,64 @@ func verifyFinderReveal() -> Int32 {
     return 8
 }
 
+func dragPrivateWindow() -> Int32 {
+    func position(_ element: AXUIElement) -> CGPoint? {
+        guard let value = attribute(element, "AXPosition"), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var point = CGPoint.zero
+        return AXValueGetValue(unsafeBitCast(value, to: AXValue.self), .cgPoint, &point) ? point : nil
+    }
+    func frontmost() -> Bool { NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }
+    var main: AXUIElement?
+    guard waitFor({
+        main = (attribute(app, "AXWindows") as? [AXUIElement])?.first
+        return main != nil && frontmost()
+    }), let main, let before = position(main), let size = attribute(main, "AXSize"),
+       CFGetTypeID(size) == AXValueGetTypeID(), CGPreflightPostEventAccess()
+    else { return 6 }
+    var bounds = CGSize.zero
+    guard AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &bounds), bounds.width > 500
+    else { return 6 }
+    let start = CGPoint(x: before.x + bounds.width * 0.56, y: before.y + 12)
+    let delta = CGPoint(x: 40, y: 28)
+    let end = CGPoint(x: start.x + delta.x, y: start.y + delta.y)
+    var hit: AXUIElement?
+    var hitPID: pid_t = 0
+    guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(start.x), Float(start.y), &hit) == .success,
+          let hit, AXUIElementGetPid(hit, &hitPID) == .success, hitPID == pid, frontmost(),
+          let initialCursor = CGEvent(source: nil)?.location,
+          let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left)
+    else { return 7 }
+    down.post(tap: .cghidEventTap)
+    var lastPoint = start
+    for step in 1...8 {
+        Thread.sleep(forTimeInterval: 0.065)
+        guard frontmost() else { break }
+        let factor = CGFloat(step) / 8
+        lastPoint = CGPoint(x: start.x + delta.x * factor, y: start.y + delta.y * factor)
+        CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: lastPoint, mouseButton: .left)?
+            .post(tap: .cghidEventTap)
+    }
+    CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: lastPoint, mouseButton: .left)?
+        .post(tap: .cghidEventTap)
+    var measured = CGPoint.zero
+    let moved = waitFor {
+        guard let after = position(main) else { return false }
+        measured = CGPoint(x: after.x - before.x, y: after.y - before.y)
+        return abs(measured.x - delta.x) <= 5 && abs(measured.y - delta.y) <= 5
+    }
+    if frontmost(), let cursor = CGEvent(source: nil)?.location,
+       abs(cursor.x - end.x) < 2 && abs(cursor.y - end.y) < 2 {
+        CGWarpMouseCursorPosition(initialCursor)
+    }
+    guard moved else {
+        fputs("The private macOS window did not follow the drag from its title strip.\n", stderr)
+        return 8
+    }
+    print("The private macOS window moved \(measured.x) by \(measured.y) points through its title strip")
+    return 0
+}
+
+if action == "drag-private-window" { exit(dragPrivateWindow()) }
 if action == "verify-finder-selection" { exit(verifyFinderReveal()) }
 if action == "watch-finder-installation" { exit(watchFinderInstallation()) }
 if action == "choose-private-folder" { exit(choosePrivateFolder()) }

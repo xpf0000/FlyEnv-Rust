@@ -76,7 +76,7 @@ def serve(port):
 
 
 def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_folders,
-           check_config_panels, check_config_export, check_config_import, check_app_log_reveal):
+           check_config_panels, check_config_export, check_config_import, check_app_log_reveal, check_window_drag):
     helper = base / 'packaged-application'
     subprocess.run(['/usr/bin/swiftc', ROOT / 'tests/ui/packaged-application.swift', '-o', helper], check=True)
 
@@ -131,6 +131,10 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         assert conf.read_text() == draft
         quit_app(second)
     print('Reopened with the exact Nginx selection and configuration, then exited normally.', flush=True)
+    if check_window_drag:
+        with launch_for_file_panels(helper, program, base) as app_pid:
+            drive_pid(app_pid, 'wait', 'sidebar-exit')
+            drive_pid(app_pid, 'drag-private-window', 'window-drag-region')
     if check_app_log_reveal:
         journal = home / 'app.log'
         original_journal = journal.read_bytes()
@@ -337,6 +341,8 @@ def main():
                         help='Also import an isolated configuration through the native Open panel')
     parser.add_argument('--check-app-log-reveal', action='store_true',
                         help='Also verify Finder selects the application journal')
+    parser.add_argument('--check-window-drag', action='store_true',
+                        help='Also drag the private macOS app window by its title strip')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
@@ -349,7 +355,8 @@ def main():
                check_config_panels=args.check_config_panels,
                check_config_export=args.check_config_export,
                check_config_import=args.check_config_import,
-               check_app_log_reveal=args.check_app_log_reveal)
+               check_app_log_reveal=args.check_app_log_reveal,
+               check_window_drag=args.check_window_drag)
 
 
 if __name__ == '__main__':
