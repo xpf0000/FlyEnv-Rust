@@ -182,8 +182,10 @@ impl LanguageProjects {
         let owner = self.runs.find(id)?;
         let _op = lock(&owner.operation)?;
         let project = self.registered_project(id)?;
+        // Moving a working directory must not prevent stopping its owned process.
+        // A stale row still cannot control a different registration.
         if let Some(path) = expected_path
-            && (project.path != path || !path.is_dir() || !project.is_service)
+            && (project.path != path || !project.is_service || (start && !path.is_dir()))
         {
             return Err(Error::new(
                 "superseded",
@@ -551,17 +553,59 @@ fn removal_serializes_with_launch_only_for_the_bound_runtime() {
 }
 
 #[cfg(all(test, target_os = "macos"))]
+struct Fixture;
+
+#[cfg(all(test, target_os = "macos"))]
+impl ProjectRuntime for Fixture {
+    fn known(&self, _: &Path) -> Result<(String, std::path::PathBuf)> {
+        Err(Error::new("fixture", "No installed runtime"))
+    }
+
+    fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path> {
+        Ok(Path::new(&project.bin_bin))
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn stop_uses_the_registered_path_after_the_working_directory_moves() {
+    use std::{fs, process::Command};
+    let tmp = tempfile::tempdir().unwrap();
+    let module = LanguageProjects::new(
+        flyenv_shared::managed::ManagedDirectory::open(tmp.path(), "fixture").unwrap(),
+    );
+    let work = module.root().join("project");
+    let moved = module.root().join("moved");
+    fs::create_dir(&work).unwrap();
+    let project = serde_json::json!([{"id":"test","path":work,"comment":"","binVersion":"","binBin":"","binPath":"",
+        "isService":true,"runCommand":"exec /bin/sleep 30","runFile":"","commandType":"command","projectPort":3401,
+        "configPath":[],"logPath":[],"pidPath":"","envVarType":"none","envVar":"","envFile":"","runInTerminal":false,"isSudo":false}]);
+    fs::write(module.project_file().unwrap(), project.to_string()).unwrap();
+    let control = |start, path: &Path| module.control_project(&Fixture, "test", start, Some(path));
+    let started = control(true, &work).unwrap();
+    assert_eq!(started.state, Phase::Running);
+    let pid = started.pid.unwrap().to_string();
+    let alive = || {
+        Command::new("/bin/kill")
+            .args(["-0", &pid])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    };
+    fs::rename(&work, &moved).unwrap();
+    assert_eq!(control(false, &moved).err().unwrap().code, "superseded");
+    assert!(alive());
+    let stopped = control(false, &work).unwrap();
+    assert_eq!(stopped.state, Phase::Stopped);
+    assert_eq!(stopped.pid, None);
+    assert!(!alive());
+    assert_eq!(control(true, &work).err().unwrap().code, "superseded");
+}
+
+#[cfg(all(test, target_os = "macos"))]
 #[test]
 fn removal_tracks_the_launched_runtime_even_when_the_saved_binding_changes() {
-    struct Fixture;
-    impl ProjectRuntime for Fixture {
-        fn known(&self, _: &Path) -> Result<(String, std::path::PathBuf)> {
-            unreachable!()
-        }
-        fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path> {
-            Ok(Path::new(&project.bin_bin))
-        }
-    }
     let tmp = tempfile::tempdir().unwrap();
     let module = LanguageProjects::new(
         flyenv_shared::managed::ManagedDirectory::open(tmp.path(), "fixture").unwrap(),
