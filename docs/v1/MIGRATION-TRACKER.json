@@ -80,7 +80,8 @@
       ],
       "implementation": [
         "src/components/Log/index.tsx",
-        "src/modules/Nginx/Files.tsx"
+        "src/modules/Nginx/Files.tsx",
+        "src/modules/Redis/Module.tsx"
       ],
       "acceptance": "docs/v1/modules/log-reader.md",
       "depends": [
@@ -101,7 +102,8 @@
       "evidence": [
         "docs/v1/evidence/macos/log-files.log",
         "docs/v1/evidence/macos/log-error.png",
-        "docs/v1/evidence/macos/release-preflight-1044e6e.md"
+        "docs/v1/evidence/macos/release-preflight-1044e6e.md",
+        "docs/v1/evidence/macos/release-preflight-9fcd5da.md"
       ],
       "reviewDecisions": {
         "pre": {

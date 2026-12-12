@@ -32,3 +32,13 @@
 后续在解包的 macOS arm64 `1044e6e` 从正式 Nginx 访问日志页点击定位。Finder 新窗口包含本次日志目录的唯一标记，选中实际响应 HTTP 200 后写出的 `access.log`。关闭该测试窗口后，访问日志与定位前逐字一致。[包内验证](../evidence/macos/release-preflight-1044e6e.md)
 
 在签名 `eae1a62` 的实际 Nginx 会话复测两个日志标签。Finder 分别选中 `access.log` 和 `error.log`，仅关闭新开的验证窗口，两份文件字节保持一致。该轮同时通过正常退出、重开及应用日志定位。[当前 macOS 预检](../evidence/macos/release-preflight-eae1a62.md)
+
+## 清空确认期间的日志轮转
+
+原版 `LogSetup.logDo('clean')` 从当前日志入口直接截断文件，macOS 写入失败时报告具体错误。前审要求在保留新版确认的同时，继续清空用户选中的文件。确认期间发生轮转时，文件身份校验用于履行同一个操作。[原版及历史回归](../reviews/log-pre.md)
+
+2026-12-12，在 `eae1a62` 以真实 Nginx 和 Redis 进程复现确认期间换文件的问题。打开清空确认后，测试轮转正在查看的文件并让同一服务向替换文件写入。原包确认后修改了替换文件，两条保留字节断言分别在 Nginx 回环 61436 和 Redis 回环 61285 上失败。两份测试数据均属于隔离应用根。Nginx 正常取消和清空、权限恢复，以及清空后原 PID 继续写访问日志和错误日志，已在同一旧包通过。
+
+Nginx 和 Redis 的原生清空确认现在沿现有 `expectedId` 契约提交打开确认时的日志身份。模块在自己的受管路径打开文件，重用现有 `clear_module_log` 在截断前比较已打开的文件身份。轮转后，同一路径的新文件需经过重新查看和确认。没有 `expectedId` 的既有调用仍按原模块路径执行。
+
+从 `9fcd5da` 干净源码构建的 macOS arm64 签名包复跑通过。两种服务发生轮转后均保留新旧文件的原字节，Nginx 的相邻日志也保持原样。重新查看和确认后，Nginx 仅清空当前文件，原 PID 继续响应。Redis 保留原进程和已有数据，双版本 RDB 恢复与 Modern 托盘控制同时通过。本次改动待独立复核。[包内操作和校验](../evidence/macos/release-preflight-9fcd5da.md)
