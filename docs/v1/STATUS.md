@@ -71,7 +71,7 @@ Windows x64 与 arm64 的 GNU LLVM 目标通过锁定 Rust 工作区全目标交
 
 PostgreSQL 修复了旧状态查询在新实例启动后错误清掉当前目录和监听归属的问题。macOS 17.10 与 18.4 已实测修复前后的真实并发重启。正常 AppKit 窗口 24 段操作通过，含两库数据、端口冲突保留当前实例和释放后直接切换。锁定 Rust 工作区 229 项通过。本轮独立复核待进行。[并发重启与正常窗口证据](evidence/macos/postgresql-status-retirement.md)
 
-[集成预检 6319a55](evidence/macos/release-preflight-6319a55.md) 已从干净源码重建，解包签名、架构、关于页、设置拒写恢复及重开通过。此包尚不含设置 UI。
+[集成预检 6319a55](evidence/macos/release-preflight-6319a55.md) 已从干净源码重建，解包签名、架构、关于页、设置拒写恢复、etcd 双版独立 KV、监听回收及重开通过。此包尚不含设置 UI。
 
 设置 UI 已合入 f8539a1。[原生窗口](evidence/macos/settings-ui.md)完成重开、拒写、跨页配置和日志、运行期间切换字体并恢复同一 PTY。[独立后审](reviews/settings-editor-post.md)复核 c56a340 的语言配色修订通过。设置 UI 签名包待验。etcd 版本库的预编译 ZIP 与 Homebrew 分别依据[来源前审](reviews/etcd-sources-pre.md)和[普通包变更前审](reviews/homebrew-mutation-pre.md)推进。分支 impl/etcd-static-macos 和 impl/mac-etcd-sources 尚未合入。
 

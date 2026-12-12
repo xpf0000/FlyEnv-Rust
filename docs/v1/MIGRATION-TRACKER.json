@@ -2436,7 +2436,7 @@
       "status": "VERIFIED",
       "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
       "reviews": {"pre": "docs/v1/reviews/etcd-pre.md", "post": "docs/v1/reviews/etcd-service-post.md"},
-      "evidence": ["docs/v1/evidence/macos/etcd-service.md"],
+      "evidence": ["docs/v1/evidence/macos/etcd-service.md", "docs/v1/evidence/macos/release-preflight-6319a55.md"],
       "platformRuns": {
         "macos": {
           "command": "python3 tests/ui/verify-etcd.py --bins <3.6.14/etcd> <3.7.1/etcd> --screenshots-dir <private-dir>",
