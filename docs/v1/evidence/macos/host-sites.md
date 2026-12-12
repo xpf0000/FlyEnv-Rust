@@ -9,3 +9,14 @@ AppContext 真实路由单独运行已安装 PHP-FPM 8.4.23。站点通过 PHP p
 - `python3 tests/ui/verify-host-sites.py --nginx /opt/homebrew/bin/nginx --openssl /opt/homebrew/bin/openssl --screenshots-dir OUTPUT`。初次窗口的动态输入控件替换导致两个端口未完整保留，改成稳定的公共 Field 后在脚本逐项读回真实控件值，再完成八段工作流。
 - `FLYENV_TEST_NGINX=/opt/homebrew/bin/nginx FLYENV_TEST_OPENSSL=/opt/homebrew/bin/openssl FLYENV_TEST_FPM="$HOME/Library/PhpWebStudy/app/static-php-8.4.23/sbin/php-fpm" cargo test --locked -p flyenv-application --test host_sites -- --ignored`。真实 HTTP、TLS、FastCGI、冲突与回收通过。
 - 本阶段由回环地址和显式域名解析进行验证。系统 hosts、系统证书信任、自动签发证书、反向代理、停放子项目、Apache/Caddy 和完整用户数据迁移继续单列。
+
+## 签名包读取旧站点并由两个引擎执行 PHP
+
+2026-12-12 在 macOS arm64 签名包 `eae1a62` 中初始化空站点目录，再使用原版字段创建两条私有测试记录。一条旧记录含稳定 ID 231、`phpVersion: 83`、`phpVersionFull: 8.3.32` 和原有备注。打开原生 Site 编辑器确认显示已验证的 PHP-FPM 路径，取消后登记文件逐字一致。
+
+原生服务入口启动 PHP-FPM 8.3.32、Nginx 1.27.5 和 Caddy 2.8.4。回环端口 57434 和 57435 的 HTTP 请求分别经两个引擎返回 `8.3.32:fpm-fcgi:legacy`，共用受管 PHP-FPM PID 53998。另一条同目录的静态记录在 57436、57437 返回独立正文。取消删除时四条响应均保持。确认删除后，旧站两条监听关闭，另一条记录保持原字段，两个静态站端口继续响应。正常退出后六个私有 HTTP 端口和 FPM PID 均回收，脚本退出 0。[签名包证据](release-preflight-eae1a62.md)
+
+```sh
+python3 tests/ui/verify-packaged-legacy-site.py --app "$app" --nginx "$nginx" \
+  --caddy "$caddy" --fpm "$php83_fpm"
+```
