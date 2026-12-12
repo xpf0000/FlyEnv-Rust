@@ -27,7 +27,7 @@ use std::{
 
 pub trait Publisher: Default + Send + Sync + 'static {
     const BIN: &'static str;
-    const FORMAT: Format = Format::Zip;
+    const ARCHIVE: (Format, &'static str) = (Format::Zip, "zip");
     /// A bundled sample may have become user configuration since installation.
     const BUNDLED_CONFIG: Option<&'static str> = None;
     const METADATA_SOURCE: &'static str = "SHA256SUMS";
@@ -43,6 +43,14 @@ pub trait Publisher: Default + Send + Sync + 'static {
     fn asset(client: &Client, asset: Self::Asset) -> impl Future<Output = Result<Response>>;
     fn root(tree: &Path, version: &str) -> PathBuf;
     fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()>;
+    /// Optional resources belong to this private staging tree. Their failure
+    /// must not undo a successful executable verification.
+    fn prepare(_ctx: &InstallContext, _bin: &Path, _cache: &Path) -> Result<Option<String>> {
+        Ok(None)
+    }
+    fn check_resources(_root: &Path, _identity: Option<&str>) -> Result<()> {
+        Ok(())
+    }
     /// Some publishers ship a closed set of files. Preserve additions in that tree.
     fn check_removal(_root: &Path) -> Result<()> {
         Ok(())
@@ -68,6 +76,8 @@ struct Snapshot {
     bin: Fingerprint,
     #[serde(skip_serializing_if = "Option::is_none")]
     bundled_config: Option<Fingerprint>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    resources: Option<String>,
 }
 
 impl Snapshot {
@@ -85,6 +95,8 @@ struct Receipt {
     executable: Fingerprint,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bundled_config: Option<Fingerprint>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    resources: Option<String>,
 }
 
 fn bundled_config<P: Publisher>(dir: &Path) -> Result<Option<Fingerprint>> {
@@ -135,6 +147,7 @@ fn snapshot<P: Publisher>(root: &Path, dir: &Path, version: &str) -> Result<Snap
         receipt: before,
         bin: data.executable,
         bundled_config: data.bundled_config,
+        resources: data.resources,
     })
 }
 
@@ -259,7 +272,8 @@ impl<P: Publisher> Packages<P> {
                 {
                     return Err(changed());
                 }
-                P::check_removal(path)
+                P::check_removal(path)?;
+                P::check_resources(path, expected.resources.as_deref())
             };
             let verify = || {
                 check_active()?;
@@ -348,11 +362,7 @@ fn install<P: Publisher>(
     validate: impl Fn() -> Result<()>,
 ) -> Result<()> {
     let staging = ctx.staging()?;
-    let extension = match P::FORMAT {
-        Format::Zip => "zip",
-        Format::TarGz => "tgz",
-        Format::TarXz => return Err(Error::new("archive", "Unsupported managed archive format")),
-    };
+    let (format, extension) = P::ARCHIVE;
     let archive = staging.path().join(format!("download.{extension}"));
     let cached = cache.join(format!("{}-{version}.{extension}", P::BIN));
     let http = client()?;
@@ -371,16 +381,33 @@ fn install<P: Publisher>(
         }))?;
     }
     ctx.installing()?;
-    let tree = unpack(&archive, &staging, P::FORMAT)?;
+    let tree = unpack(&archive, &staging, format)?;
     let root = P::root(tree.path(), version);
     validate()?;
     let directory = directory_id(&root)?;
     P::verify(ctx, &root, version)?;
+    let bin = checked_private_file(&root.join(P::BIN), &root)?;
+    let executable = Fingerprint::read(&bin)?;
+    validate()?;
+    let resources = match P::prepare(ctx, &bin, cache) {
+        Ok(result) => result,
+        Err(error) => {
+            ctx.update(|p| p.warning = Some(error.message))?;
+            None
+        }
+    };
+    validate()?;
+    if directory_id(&root)? != directory
+        || Fingerprint::read(&checked_private_file(&bin, &root)?)? != executable
+    {
+        return Err(Error::new("ownership", "The staged installation changed"));
+    }
     let receipt = Receipt {
         url: P::url(version),
         sha256: hash,
         directory,
-        executable: Fingerprint::read(&checked_private_file(&root.join(P::BIN), &root)?)?,
+        executable,
+        resources,
         bundled_config: bundled_config::<P>(&root)?,
     };
     let mut file = File::create_new(root.join(RECEIPT))?;

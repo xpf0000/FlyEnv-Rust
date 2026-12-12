@@ -1,35 +1,24 @@
-//! FlyEnv selects R-Nacos builds. Only the matching macOS release asset and
-//! its GitHub-published SHA-256 digest authorize an installation.
+//! Only the matching macOS release asset and its publisher SHA-256 are eligible.
 use super::discovery;
 use flyenv_core::{
-    download::{
-        InstallContext, client, managed_zip, network, parse_sha256, read_bounded, request_io,
-    },
-    files::{checked_private_file, import_config},
+    download::{InstallContext, github_release, managed_zip},
+    files::checked_private_file,
 };
-use flyenv_platform::{command::isolated_output, discovery::version_components};
-use flyenv_shared::{Error, Result, archive::Format, lock};
-use managed_zip::Publisher as _;
-use reqwest::{Client, RequestBuilder, Response};
-use serde::Deserialize;
+use flyenv_platform::command::isolated_output;
+use flyenv_shared::{Error, Result, archive::Format};
+use reqwest::{Client, Response};
 use std::{
-    collections::BTreeMap,
     fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    sync::Mutex,
-    time::{Duration, Instant, SystemTime},
+    time::Duration,
 };
 
-const CATALOG: &str = "https://api.one-env.com/api/version/fetch";
-const RELEASES: &str = "https://api.github.com/repos/nacos-group/r-nacos/releases";
-const HOUR: Duration = Duration::from_secs(3600);
-pub(super) const CACHE: &str = if cfg!(target_arch = "aarch64") {
-    "versions-mac-arm64.json"
-} else {
-    "versions-mac-amd64.json"
+const SOURCE: github_release::Source = github_release::Source {
+    app: "r-nacos",
+    repository: "nacos-group/r-nacos",
+    filename,
 };
-
 fn filename(version: &str) -> String {
     format!(
         "rnacos-{}-apple-darwin-v{version}.tar.gz",
@@ -37,188 +26,28 @@ fn filename(version: &str) -> String {
     )
 }
 
-#[derive(Deserialize)]
-struct Catalog {
-    code: u32,
-    data: Vec<Entry>,
-}
-#[derive(Deserialize)]
-struct Entry {
-    version: String,
-    url: String,
-}
-
-fn versions(response: Catalog) -> Result<Vec<String>> {
-    if response.code != 200 {
-        return Err(Error::new("catalog", "R-Nacos catalog unavailable"));
-    }
-    let mut list = Vec::new();
-    for entry in response.data {
-        if !Publisher::valid(&entry.version) || entry.url != Publisher::url(&entry.version) {
-            return Err(Error::new(
-                "source",
-                "Unexpected R-Nacos macOS release URL or architecture",
-            ));
-        }
-        list.push(entry.version);
-    }
-    list.sort_by_cached_key(|v| std::cmp::Reverse(version_components(v)));
-    list.dedup();
-    Ok(list)
-}
-
-fn cached_versions(root: &Path) -> Option<Vec<String>> {
-    let path = checked_private_file(&root.join(CACHE), root).ok()?;
-    let modified = path.metadata().ok()?.modified().ok()?;
-    if SystemTime::now().duration_since(modified).ok()? >= HOUR {
-        return None;
-    }
-    let list: Vec<String> = serde_json::from_str(&import_config(&path).ok()?).ok()?;
-    (!list.is_empty() && list.iter().all(|v| Publisher::valid(v))).then_some(list)
-}
-
-async fn metadata<T: serde::de::DeserializeOwned>(
-    request: RequestBuilder,
-    expected: &str,
-) -> Result<T> {
-    let response = request
-        .timeout(Duration::from_secs(30))
-        .send()
-        .await
-        .map_err(network)?
-        .error_for_status()
-        .map_err(network)?;
-    if response.url().as_str() != expected {
-        return Err(Error::new("source", "R-Nacos metadata redirected"));
-    }
-    let bytes = read_bounded(
-        response,
-        1024 * 1024,
-        Error::new("size", "R-Nacos metadata too large"),
-    )
-    .await?;
-    serde_json::from_slice(&bytes).map_err(|e| Error::new("metadata", e))
-}
-
-#[derive(Deserialize)]
-struct Release {
-    tag_name: String,
-    assets: Vec<Asset>,
-}
-#[derive(Deserialize)]
-struct Asset {
-    name: String,
-    id: u64,
-    browser_download_url: String,
-    digest: Option<String>,
-}
-impl Release {
-    fn resolve(self, version: &str) -> Result<(u64, String)> {
-        let name = filename(version);
-        let mut matches = self.assets.into_iter().filter(|a| a.name == name);
-        let asset = matches
-            .next()
-            .ok_or_else(|| Error::new("metadata", format!("Missing {name} in R-Nacos release")))?;
-        if self.tag_name != format!("v{version}")
-            || asset.id == 0
-            || asset.browser_download_url != Publisher::url(version)
-            || matches.next().is_some()
-        {
-            return Err(Error::new(
-                "source",
-                "Mismatched or duplicate R-Nacos release asset",
-            ));
-        }
-        let digest = asset.digest.ok_or_else(|| {
-            Error::new("checksum", format!("GitHub provides no SHA-256 for {name}"))
-        })?;
-        Ok((asset.id, parse_sha256(&digest)?))
-    }
-}
-
 #[derive(Default)]
-pub(super) struct Publisher(Mutex<BTreeMap<String, Pin>>);
-struct Pin {
-    at: Instant,
-    id: u64,
-    hash: String,
-}
-
+pub(super) struct Publisher(github_release::Pins);
 impl managed_zip::Publisher for Publisher {
     const BIN: &'static str = "rnacos";
-    const FORMAT: Format = Format::TarGz;
+    const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tgz");
     const BUNDLED_CONFIG: Option<&'static str> = Some(".env");
     const METADATA_SOURCE: &'static str = "GitHub release asset digest";
     type Asset = u64;
-
     fn url(version: &str) -> String {
-        format!(
-            "https://github.com/nacos-group/r-nacos/releases/download/v{version}/{}",
-            filename(version)
-        )
+        SOURCE.url(version)
     }
     fn valid(version: &str) -> bool {
-        version_components(version).is_some_and(|parts| parts.len() == 3)
+        github_release::valid(version)
     }
     fn catalog(root: &Path) -> Result<Vec<String>> {
-        if let Some(list) = cached_versions(root) {
-            return Ok(list);
-        }
-        let arch = if cfg!(target_arch = "aarch64") {
-            "arm"
-        } else {
-            "x86"
-        };
-        let body = serde_json::json!({"app":"r-nacos","os":"mac","arch":arch});
-        let response = request_io(metadata(client()?.post(CATALOG).json(&body), CATALOG))?;
-        let list = versions(response)?;
-        if !list.is_empty()
-            && !root.join(CACHE).is_symlink()
-            && let Err(e) = flyenv_shared::preferences::write(root, CACHE, &list)
-        {
-            eprintln!("Could not cache R-Nacos releases: {e}");
-        }
-        Ok(list)
+        SOURCE.catalog(root)
     }
     async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
-        // Reuse a publisher pin only in this process. A cached archive alone
-        // never supplies its own digest.
-        let key = Self::url(version);
-        {
-            let mut pins = lock(&self.0)?;
-            pins.retain(|_, pin| pin.at.elapsed() < HOUR);
-            if let Some(pin) = pins.get(&key) {
-                return Ok((pin.id, pin.hash.clone()));
-            }
-        }
-        let url = format!("{RELEASES}/tags/v{version}");
-        let release: Release = metadata(client.get(&url), &url).await?;
-        let (id, hash) = release.resolve(version)?;
-        lock(&self.0)?.insert(
-            key,
-            Pin {
-                at: Instant::now(),
-                id,
-                hash: hash.clone(),
-            },
-        );
-        Ok((id, hash))
+        SOURCE.verified_asset(&self.0, client, version).await
     }
     async fn asset(client: &Client, id: u64) -> Result<Response> {
-        let url = format!("{RELEASES}/assets/{id}");
-        let response = client
-            .get(&url)
-            .header("Accept", "application/octet-stream")
-            .send()
-            .await
-            .and_then(Response::error_for_status)
-            .map_err(|e| network(e.without_url()))?;
-        if response.url().as_str() != url
-            && response.url().host_str() != Some("release-assets.githubusercontent.com")
-        {
-            return Err(Error::new("source", "R-Nacos release asset source changed"));
-        }
-        Ok(response)
+        SOURCE.asset(client, id).await
     }
     fn root(tree: &Path, _version: &str) -> PathBuf {
         tree.to_path_buf()
@@ -271,15 +100,18 @@ mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
 
-    fn entry(version: &str) -> Entry {
-        Entry {
-            version: version.to_owned(),
-            url: Publisher::url(version),
-        }
+    use github_release::{CACHE, cached_versions};
+    use managed_zip::Publisher as _;
+    use serde_json::json;
+    use std::{sync::Mutex, time::SystemTime};
+    fn entry(version: &str) -> serde_json::Value {
+        json!({"version":version,"url":Publisher::url(version)})
     }
     #[test]
     fn only_accept_matching_macos_rows_in_numeric_order() {
-        let catalog = |data| versions(Catalog { code: 200, data });
+        let catalog = |data: Vec<serde_json::Value>| {
+            SOURCE.versions(json!({"code":200,"data":data}).to_string().as_bytes())
+        };
         assert_eq!(
             catalog(
                 ["0.7.9", "0.7.10", "0.8.9", "0.7.10"]
@@ -294,69 +126,46 @@ mod tests {
         for version in ["../0.8.9", "0.8", "0.8.9-beta.1"] {
             assert!(catalog(vec![entry(version)]).is_err());
         }
-        let row = entry("0.8.9");
+        let original = Publisher::url("0.8.9");
+        assert!(original.contains("nacos-group/r-nacos/releases/download/v0.8.9/rnacos-"));
         for url in [
             Publisher::url("0.7.10"),
-            row.url.replace("https://", "http://"),
-            row.url.replace("nacos-group", "other"),
-            row.url.replace(std::env::consts::ARCH, "other"),
-            row.url.replace(".tar.gz", ".zip"),
+            original.replace("https://", "http://"),
+            original.replace("nacos-group", "other"),
+            original.replace(std::env::consts::ARCH, "other"),
+            original.replace(".tar.gz", ".zip"),
         ] {
-            assert!(
-                catalog(vec![Entry {
-                    url,
-                    ..entry("0.8.9")
-                }])
-                .is_err()
-            );
+            assert!(catalog(vec![json!({"version":"0.8.9","url":url})]).is_err());
         }
     }
     #[test]
     fn release_requires_one_exact_asset_with_publisher_sha256() {
         let hash = "b1".repeat(32);
-        let asset = || Asset {
-            id: 23,
-            name: filename("0.8.9"),
-            browser_download_url: Publisher::url("0.8.9"),
-            digest: Some(format!("sha256:{hash}")),
+        let asset = || json!({"id":23,"name":filename("0.8.9"),"browser_download_url":Publisher::url("0.8.9"),"digest":format!("sha256:{hash}")});
+        let resolve = |tag: &str, assets: Vec<serde_json::Value>| {
+            SOURCE.resolve(
+                "0.8.9",
+                json!({"tag_name":tag,"assets":assets})
+                    .to_string()
+                    .as_bytes(),
+            )
         };
-        let resolve = |assets| {
-            Release {
-                tag_name: "v0.8.9".into(),
-                assets,
-            }
-            .resolve("0.8.9")
-        };
-        assert_eq!(resolve(vec![asset()]).unwrap(), (23, hash.clone()));
-        assert!(resolve(vec![asset(), asset()]).is_err());
-        assert!(
-            Release {
-                tag_name: "v0.8.8".into(),
-                assets: vec![asset()]
-            }
-            .resolve("0.8.9")
-            .is_err()
+        assert_eq!(
+            resolve("v0.8.9", vec![asset()]).unwrap(),
+            (23, hash.clone())
         );
-        for incorrect in [
-            Asset { id: 0, ..asset() },
-            Asset {
-                name: filename("0.7.10"),
-                ..asset()
-            },
-            Asset {
-                browser_download_url: Publisher::url("0.7.10"),
-                ..asset()
-            },
-            Asset {
-                digest: None,
-                ..asset()
-            },
-            Asset {
-                digest: Some("sha256:bad".into()),
-                ..asset()
-            },
+        assert!(resolve("v0.8.9", vec![asset(), asset()]).is_err());
+        assert!(resolve("v0.8.8", vec![asset()]).is_err());
+        for (key, value) in [
+            ("id", json!(0)),
+            ("name", json!(filename("0.7.10"))),
+            ("browser_download_url", json!(Publisher::url("0.7.10"))),
+            ("digest", json!(null)),
+            ("digest", json!("sha256:bad")),
         ] {
-            assert!(resolve(vec![incorrect]).is_err());
+            let mut incorrect = asset();
+            incorrect[key] = value;
+            assert!(resolve("v0.8.9", vec![incorrect]).is_err());
         }
     }
     #[test]
@@ -371,7 +180,8 @@ mod tests {
         fs::write(&cache, br#"["0.8.9"]"#).unwrap();
         assert_eq!(cached_versions(&root).unwrap(), ["0.8.9"]);
         let file = fs::File::options().write(true).open(&cache).unwrap();
-        file.set_modified(SystemTime::now() - HOUR).unwrap();
+        file.set_modified(SystemTime::now() - Duration::from_secs(3600))
+            .unwrap();
         assert!(cached_versions(&root).is_none());
         file.set_modified(SystemTime::now()).unwrap();
         fs::rename(&cache, root.join("elsewhere")).unwrap();

@@ -8,3 +8,7 @@
 4. 原版服务 cwd 为程序父目录，无参数。原版默认监听 0.0.0.0，HTTP 6333、gRPC 6334，关闭集群，实测显式限定回环并关闭遥测。核对 4ce79270 的 spawn、3 秒存活、无启动脚本、SIGINT 和 10 秒退出。PID 为 qdrant/qdrant.pid。沿用 OwnedService，验证实际 HTTP、gRPC、写入向量、查询、停止和重开，检查两版切换、数据独立、失败恢复、过期意图、关机和端口释放。双日志按完整版本映射 qdrant-<version>-start-{out,error}.log，核对轮换、增量、清空与离页释放。按 c9264299，MCP 服务、安装及文件查询单列实测。两份配置和两份日志带存在标记。
 5. 3c11196e 实现安装及启动时检查 static/index.html，缺失时补齐固定 v0.2.13 的 dist-qdrant.zip，将 dist 发布为 static，缓存 qdrant-web-ui-v0.2.13.zip。传入 QDRANT__SERVICE__STATIC_CONTENT_DIR，资源失败须保留服务启动结果，独立报告且可重试。清临时目录，不删除未知文件。043533fa 的 scripts/qdrant-test.ts 断言版本、静态目录、启动补齐和缓存名称，service-spawn-smoke.ts 验证第 4 条的存活、无脚本及停止，另需实际使用浏览器资源验证。
 6. 原版只提供 Static，主页指向 GitHub releases，FlyEnv 目录 app=qdrant，macOS 预编译 qdrant-<version>.tar.gz。核对真实 URL、缓存、发布方摘要、版本、安装后可执行、下载取消、失败重试、跨页终态和安装刷新。删除的确认、身份复核、停服、备注和选择回退复用公共流程，保留数据库。无 Homebrew 或 MacPorts 入口。
+
+## 本轮状态
+
+[独立前审](../reviews/qdrant-pre.md)后，已接入五页、[服务后端](../evidence/macos/qdrant-backend.md)、[受管安装](../evidence/macos/qdrant-static.md)与[普通窗口](../evidence/macos/qdrant-window.md)。服务与传输分别由模块和公共 Transfer 持有，前者按世代和程序身份处理换代及回收，后者按受管根、版本和下载任务跟踪终态。已初始化的库不自动移除，未登记的旧数据尚不能接管。继续核对共有交互、旧数据、客户端完整下载和外部消费者。

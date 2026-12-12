@@ -79,14 +79,32 @@ impl QdrantModule {
         require_active()?;
         lock(&self.service)?.require_intent(*action)?;
         plan.require_current(self)?;
-        self.check_directory(&plan.bin)?;
-        let result = self.launch(plan, action);
+        let fresh = self.prepare_storage(&plan.bin)?;
+        let result = self.launch(&plan, action, fresh.as_ref());
         if result.is_err() && lock(&self.service)?.has_child() {
             self.stop(ServiceAction::Stop)?;
         }
+        // The server may finish initializing Raft before binding either socket.
+        // Accept only a complete store in the exact directories this attempt
+        // started with. Partial or replaced stores remain unregistered.
+        if result.is_err()
+            && fresh.is_some()
+            && plan.work.path().join("launched.pid").is_file()
+            && !lock(&self.service)?.has_child()
+            && installation_dir(&plan.bin)?
+                .join("storage/raft_state.json")
+                .is_file()
+        {
+            self.remember_data(&plan.bin, fresh.as_ref())?;
+        }
         result
     }
-    fn launch(&self, plan: Arc<Plan>, action: &mut ServiceAction) -> Result<ServiceStatus> {
+    fn launch(
+        &self,
+        plan: &Arc<Plan>,
+        action: &mut ServiceAction,
+        fresh: Option<&storage::FreshStore>,
+    ) -> Result<ServiceStatus> {
         let home = self.owner.create_subdirectory(Path::new("home"))?;
         let work = plan.work.path();
         let receipt = work.join("launched.pid");
@@ -145,7 +163,7 @@ impl QdrantModule {
                 && lock(&self.service)?.owns_group_member(pid)
                 && plan.ready(pid).is_ok()
             {
-                self.remember_data(&plan.bin)?;
+                self.remember_data(&plan.bin, fresh)?;
                 require_active()?;
                 let mut owner = lock(&self.service)?;
                 owner.require_intent(*action)?;
@@ -231,6 +249,15 @@ impl ServiceProvider for QdrantModule {
         let plan = Arc::new(Plan::prepare(self, bin)?);
         let settings = &plan.settings;
         let current = lock(&self.runtime)?.clone();
+        // Shared ports are still occupied by the old member. Check a changed
+        // bind address separately before retiring a healthy server.
+        if let Some(old) = current.as_ref()
+            && let Some(host) = settings.host
+            && old.settings.host != Some(host)
+        {
+            TcpListener::bind((host, 0))
+                .map_err(|e| Error::new("listen", format!("Cannot bind Qdrant to {host}: {e}")))?;
+        }
         let tcp = settings
             .tcp
             .iter()

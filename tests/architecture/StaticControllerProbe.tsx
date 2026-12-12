@@ -44,6 +44,7 @@ function source(version: string) {
     fail: 0,
     unwatch: 0,
     partial: 0,
+    warning: "",
     confirms: 0,
     cancel: 0,
     deleted: "",
@@ -81,6 +82,7 @@ function source(version: string) {
     partial: () => {
       counts.partial++
     },
+    installedWarning: message => { counts.warning += message },
     fail: () => {
       counts.fail++
     },
@@ -171,12 +173,13 @@ async function verify() {
   a.setCatalog(false)
   const restored = a.controller.enter()
   restored()
-  a.emit("installed")
+  a.updates[a.updates.length - 1]({ ...status("one", "installed"), warning: "optional files unavailable" })
   lastSubscription(status("one", "cancelled"))
   await pause()
   check(
     a.controller.transfer()?.state === "installed" &&
       a.controller.catalog()[0].installed &&
+      a.counts.warning === "optional files unavailable" &&
       a.counts.partial === 1 &&
       a.counts.scan === 1,
     "publication plus failed catalog",

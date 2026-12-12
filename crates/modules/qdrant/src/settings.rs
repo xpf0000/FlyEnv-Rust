@@ -3,6 +3,7 @@ use super::*;
 use serde_yaml_ng::Value;
 pub(super) struct Settings {
     pub revision: String,
+    pub host: Option<std::net::Ipv4Addr>,
     pub http: u16,
     pub tcp: Vec<u16>,
     pub secrets: Vec<String>,
@@ -50,10 +51,11 @@ pub(super) fn read(bin: &Path) -> Result<Settings> {
     // Without a --config-path override these extra files can supersede config.yaml.
     for e in fs::read_dir(root.join("config"))? {
         let p = e?.path();
-        if matches!(
-            p.file_stem().and_then(|s| s.to_str()),
-            Some("local" | "development" | "production")
-        ) {
+        if p.file_stem().and_then(|s| s.to_str()).is_some_and(|stem| {
+            ["local", "development", "production"]
+                .iter()
+                .any(|name| stem.eq_ignore_ascii_case(name))
+        }) {
             return Err(Error::new(
                 "config",
                 "Cannot verify layered Qdrant configuration",
@@ -86,6 +88,7 @@ pub(super) fn read(bin: &Path) -> Result<Settings> {
         .collect();
     Ok(Settings {
         revision: doc.revision,
+        host: service["host"].as_str().and_then(|s| s.parse().ok()),
         http,
         tcp,
         secrets,

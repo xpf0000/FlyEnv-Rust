@@ -70,6 +70,8 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 
 ### 验证 Unix 定时任务
 
+Qdrant 使用 `python3 tests/ui/verify-qdrant.py --releases <同时含 1.17.1/qdrant 和 1.18.3/qdrant 的目录> --dashboard <v0.2.13 的 dist-qdrant.zip> --archive <1.18.3 arm64 官方 tar.gz> --screenshots-dir <临时目录>`。仅复制程序。完整测试访问线上目录和摘要，使用系统剪贴板。`--service-only` 可单验离线服务，省略 --archive。见[窗口回放](v1/evidence/macos/qdrant-window.md)。
+
 R-Nacos 使用 `python3 tests/ui/verify-rnacos.py --bin <0.8.6/rnacos> --screenshots-dir <临时目录>`。附加 `--archive <rnacos-0.8.9.tgz>` 验证预置完整包的安装和删除。真实版本目录和发行摘要需要联网。Homebrew 命令在临时前缀执行。服务配置和数据随测试根隔离，故障重试另见[回归记录](v1/evidence/macos/rnacos-window.md)。
 
 Consul 在 macOS 的普通入口使用 `python3 tests/ui/verify-consul.py --bin <consul> --screenshots-dir <临时目录>`。先复制二进制到私有目录，再运行 Web、DNS 和 KV 回归。版本页使用[官方 ZIP 与隔离管理器](v1/evidence/macos/consul-sources.md)，测试不会替换原版安装目录或系统命令。数据目录按程序选择，共享日志独立于版本选择。

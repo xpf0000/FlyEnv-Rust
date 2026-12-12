@@ -167,14 +167,6 @@ export const modules: ModuleEntry[] = [
   },
   { id: "neo4j", en: "Neo4j", zh: "Neo4j", group: "dataBaseServer", icon: "neo4j", service: true },
   {
-    id: "qdrant",
-    en: "Qdrant",
-    zh: "Qdrant",
-    group: "dataBaseServer",
-    icon: "qdrant",
-    service: true,
-  },
-  {
     asideIndex: 50,
     id: "temporal",
     en: "Temporal",

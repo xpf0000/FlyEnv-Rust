@@ -13,6 +13,11 @@ pub(super) struct Install {
     pub identity: Fingerprint,
 }
 impl InstallationProvider for QdrantModule {
+    fn installation_revision(&self) -> u64 {
+        self.packages
+            .revision
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
     fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
         scan::with_deadline(scan::deadline(), || {
             self.environment.generation();
@@ -34,11 +39,21 @@ impl InstallationProvider for QdrantModule {
             alternatives: &[],
             system_roots: &[],
         };
-        let candidates =
-            discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)?;
+        let packages = self.owner.path.join("packages");
+        let candidates = discover_with_layout(
+            layout,
+            Some(&packages),
+            dirs,
+            &permit,
+            &self.environment,
+            batch,
+        )?;
         let mut report = InstallationScan::default();
         let mut verified = BTreeMap::new();
         for c in candidates {
+            if c.source == "PoC" && !packages::Packages::owned_bin(&packages, &c.bin) {
+                continue;
+            }
             let version = self
                 .cache
                 .probe_with_fingerprint(

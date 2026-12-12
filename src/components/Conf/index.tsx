@@ -120,7 +120,7 @@ export function Configuration(p: {
   return (
     <View class={panel}>
       <If
-        when={!!config()}
+        when={!!config() || !!p.document.missing()}
         else={
           <Empty
             label={t(loading() ? "loading" : "unavailable")}
@@ -171,9 +171,9 @@ export function Configuration(p: {
             ref={editor}
             {...editorLook}
             fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
-            value={draft()}
-            onChange={({ value }) => draft.set(value)}
-            readOnly={loading()}
+            value={p.document.missing() || draft()}
+            onChange={({ value }) => { if (config()) draft.set(value) }}
+            readOnly={!config() || loading()}
             language={p.language ?? "ini"}
             highlighting={syntax() === "native"} decorations={syntax() === "native" ? [] : ini.colors()}
             onLayout={() => void ini.update()} onScroll={() => void ini.update()}

@@ -35,6 +35,7 @@ export function managedArchiveSource(name: string, label: string, client: Client
       await forgetRemoved(item.bin).catch(fail)
     },
     refreshInstalled: list.refreshAfterChange,
+    installedWarning: message => notify("installed", message),
     partial: version => notify("refreshIncomplete", undefined, true, { version }), fail,
   })
   return { source, removal }

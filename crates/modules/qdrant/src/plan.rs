@@ -112,7 +112,7 @@ impl Plan {
     }
 }
 impl QdrantModule {
-    pub(super) fn dashboard_url(&self, bin: &Path) -> Result<String> {
+    pub(super) fn dashboard_url(&self, bin: &Path) -> Result<Option<String>> {
         let _guard = lock(&self.files)?;
         self.verified_installation(bin)?;
         let status = self.status()?;
@@ -137,8 +137,8 @@ impl QdrantModule {
             }
             live
         } else {
-            return Err(Error::new("superseded", "The Qdrant target changed"));
+            return Ok(None);
         };
-        Ok(format!("http://127.0.0.1:{port}/dashboard"))
+        Ok(Some(format!("http://127.0.0.1:{port}/dashboard")))
     }
 }

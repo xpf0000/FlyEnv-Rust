@@ -1,0 +1,72 @@
+use super::*;
+use flyenv_core::download::{Progress, managed_zip};
+use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider, service::Phase};
+
+pub(super) type Packages = managed_zip::Packages<releases::Publisher>;
+
+impl VersionProvider for QdrantModule {
+    fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
+        self.packages.catalog(&self.owner)
+    }
+    fn install(&self, version: &str) -> Result<Progress> {
+        self.packages.install(&self.owner, version)
+    }
+    fn progress(&self) -> Result<Progress> {
+        self.packages.transfer.snapshot()
+    }
+    fn cancel(&self) -> Result<Progress> {
+        self.packages.transfer.cancel()
+    }
+    fn requires_delete_phrase(&self) -> bool {
+        true
+    }
+    fn uninstall(&self, version: &str) -> Result<()> {
+        if let Some(warning) = self.remove_package(version, None)? {
+            return Err(Error::new("cleanup", warning));
+        }
+        Ok(())
+    }
+    fn uninstall_confirmed(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
+        let identity = identity
+            .ok_or_else(|| Error::new("ownership", "Refresh the Qdrant version before removal"))?;
+        self.remove_package(version, Some(identity))
+    }
+}
+
+impl QdrantModule {
+    fn remove_package(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
+        use flyenv_module_api::service::ServiceAction;
+        self.packages.remove(
+            &self.owner,
+            &self.operation,
+            version,
+            identity,
+            |dir, verify| {
+                let status = self.status()?;
+                let active = matches!(
+                    status.state,
+                    Phase::Starting | Phase::Running | Phase::Stopping
+                ) || lock(&self.service)?.has_child();
+                if active && status.bin.as_ref().is_none_or(|b| b.starts_with(dir)) {
+                    let bin = dir.join("qdrant");
+                    if identity.is_none()
+                        || status.bin.as_ref() != Some(&bin)
+                        || status.state != Phase::Running
+                    {
+                        return Err(Error::new(
+                            "running",
+                            "Stop this Qdrant member before uninstalling",
+                        ));
+                    }
+                    self.verify_active_owner(ServiceAction::Stop, Some(&bin))?;
+                    verify()?;
+                    self.stop(ServiceAction::Stop)?;
+                    if lock(&self.service)?.has_child() {
+                        return Err(Error::new("running", "Qdrant is still running"));
+                    }
+                }
+                Ok(())
+            },
+        )
+    }
+}

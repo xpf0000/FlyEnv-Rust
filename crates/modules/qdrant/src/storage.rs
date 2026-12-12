@@ -16,6 +16,18 @@ fn directory(dir: &Path) -> Result<(u64, u64)> {
     }
     Ok((m.dev(), m.ino()))
 }
+#[derive(PartialEq)]
+pub(super) struct FreshStore([(u64, u64); 3]);
+
+impl FreshStore {
+    fn capture(root: &Path) -> Result<Self> {
+        Ok(Self([
+            directory(root)?,
+            directory(&root.join("storage"))?,
+            directory(&root.join("snapshots"))?,
+        ]))
+    }
+}
 pub(super) fn inspect_links(root: &Path) -> Result<()> {
     let mut dirs = vec![root.to_owned()];
     while let Some(dir) = dirs.pop() {
@@ -85,13 +97,34 @@ impl QdrantModule {
         }
         Ok(())
     }
-    pub(super) fn remember_data(&self, bin: &Path) -> Result<()> {
+    pub(super) fn prepare_storage(&self, bin: &Path) -> Result<Option<FreshStore>> {
+        self.check_directory(bin)?;
+        if self.marker(bin).try_exists()? {
+            return Ok(None);
+        }
+        let root = installation_dir(bin)?;
+        for name in ["storage", "snapshots"] {
+            let dir = root.join(name);
+            if !dir.try_exists()? {
+                fs::create_dir(dir)?;
+            }
+        }
+        let fresh = FreshStore::capture(root)?;
+        self.check_directory(bin)?;
+        Ok(Some(fresh))
+    }
+    pub(super) fn remember_data(&self, bin: &Path, fresh: Option<&FreshStore>) -> Result<()> {
         let marker = self.marker(bin);
         if marker.is_symlink() || marker.try_exists()? {
             return self.check_directory(bin);
         }
+        let root = installation_dir(bin)?;
+        let data = record(root)?;
+        if Some(&FreshStore::capture(root)?) != fresh {
+            return Err(invalid());
+        }
         let mut temp = tempfile::NamedTempFile::new_in(&self.owner.path)?;
-        temp.write_all(&record(installation_dir(bin)?)?)?;
+        temp.write_all(&data)?;
         temp.persist_noclobber(marker).map_err(|e| e.error)?;
         Ok(())
     }

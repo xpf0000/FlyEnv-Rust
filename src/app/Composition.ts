@@ -12,6 +12,7 @@ import { createRabbitMQModule } from "../modules/RabbitMQ/Module"
 import { createElasticsearchModule } from "../modules/Elasticsearch/Module"
 import { createMeilisearchModule } from "../modules/MeiliSearch/Module"
 import { createConsulModule } from "../modules/Consul/Module"
+import { createQdrantModule } from "../modules/Qdrant/Module"
 import { createRnacosModule } from "../modules/Rnacos/Module"
 import { createEtcdModule } from "../modules/Etcd/Module"
 import { createTypesenseModule } from "../modules/Typesense/Module"
@@ -76,7 +77,7 @@ export const modules: AppModules = new AppModules(
       pending: () => java.pending() || maven.pending(),
       dispose: () => { java.dispose(); maven.dispose() },
     }
-  }), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

@@ -6,6 +6,7 @@ export interface DocumentProvider {
   save(text: string, revision: string): Promise<ConfigFile>
   discard(): Promise<boolean>
   saved(file: ConfigFile): void
+  missingMessage?(error: unknown): string | undefined
   fail(error: unknown): void
 }
 
@@ -18,6 +19,7 @@ export class DocumentController {
   // A reload starts a new editing session. Saving a revision keeps that session.
   readonly editSession = signal<object>({})
   readonly draft = signal("")
+  readonly missing = signal("")
   readonly loading = signal(false)
   readonly saving = signal(false)
   private confirming = false
@@ -41,11 +43,17 @@ export class DocumentController {
       this.loading.set(true)
       const next = normalized(await this.provider.read())
       this.file.set(next)
+      this.missing.set("")
       if (this.draft() === before) {
         this.replaceDraft(next.text)
       }
     } catch (error) {
-      this.provider.fail(error)
+      const message = this.provider.missingMessage?.(error)
+      if (message && !this.dirty() && this.draft() === before) {
+        this.file.set(null)
+        this.replaceDraft("")
+        this.missing.set(message)
+      } else this.provider.fail(error)
     } finally {
       this.loading.set(false)
       this.confirming = false

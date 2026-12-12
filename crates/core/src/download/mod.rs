@@ -8,3 +8,6 @@ pub use task::{InstallContext, Transfer};
 
 #[cfg(target_os = "macos")]
 pub mod managed_zip;
+
+#[cfg(target_os = "macos")]
+pub mod github_release;

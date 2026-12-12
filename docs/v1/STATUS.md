@@ -2,7 +2,7 @@
 
 本次 V1 只实现并验收 macOS，以固定原版在 macOS 的实际行为为准。第三方系统软件构建由原版已集成的包管理器处理。Windows 和 Linux 的既有证据保留为历史记录。[任务边界](GOAL.md)
 
-固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 30 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
+固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 31 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
@@ -35,7 +35,7 @@
 | Typesense | 两个正常窗口及两次独立后端回放通过 29.1、30.2 的 API 与 peering、认证索引、日志、端口抢占和启动失败恢复。新目录首次失败遗留的版本标记已修正并独立复验。已存在的发行记录与已写入数据继续保留。软件源和外部集群待验。[实际窗口](evidence/macos/typesense-service.md) · [独立后审](reviews/typesense-service-post.md) |
 | Elasticsearch | 真实 8.19.19、9.4.4 和附带 JDK 在普通窗口验证索引持久、安装切换、文档和回收。独立正式后端复跑同时验证候选失败恢复和两个真实 JVM 监听。固定原版同数据截图已入库。原版受保护配置已复跑 8.19.19 与 9.4.4 的认证、TLS 和索引重开。新版受保护模式、版本库和外部集群待验。[实测与对照](evidence/macos/elasticsearch-service.md) |
 | MinIO | 两个真实发行的正常窗口已验证私有目录、S3 签名对象、分版本日志、可选 Console 和重开。独立后端复跑验证失败恢复及当前代次凭据。原生复制按钮已接入，实际剪贴板、浏览器和软件源待验。[运行证据](evidence/macos/minio-service.md) |
-| Qdrant | [独立前审](reviews/qdrant-pre.md)核对五页签、首次启动配置与 v0.2.13 仪表盘修复。原版只有 Static。按[清单](modules/qdrant.md)验证两版独立目录、数据和资源补齐。 |
+| Qdrant | [普通窗口](evidence/macos/qdrant-window.md)通过 1.17.1 与 1.18.3 独立向量读写、真实仪表盘与切换重开，修复了首次绑定失败后的重试。[Static](evidence/macos/qdrant-static.md)已验证官方缓存、安装及确认删除。旧数据接管、系统浏览器、完整在线传输与公共消费者待验。 |
 | R-Nacos | [普通窗口](evidence/macos/rnacos-window.md)实测 0.8.6 读写、三监听和重开。0.8.9 已复验首启失败恢复、日志段改名及截短保护。[Static](evidence/macos/rnacos-static.md) 与隔离 Homebrew 的安装和卸载通过，[后审](reviews/rnacos-post.md)与[九组视觉对照](evidence/macos/original/rnacos/README.md)已复核。旧版通配监听、跨版本库、完整网络传输及系统包写入未验。 |
 | Consul | 原版 1.22.7、2.1.1 和原生 2.0.3 均验证 Web、DNS、KV、重启与端口回收。普通窗口已验配置保存、日志和替换程序后保留旧成员。[三来源](evidence/macos/consul-sources.md)已通过私有包操作、真实 ZIP 和独立复审。已修复存储文件缺失导致的空库启动、切换恢复和版本回退，[服务复审](reviews/consul-post.md)通过。系统选择器和新包待验。[窗口](evidence/macos/consul-window.md) · [后端](evidence/macos/consul-backend.md) · [原版](reviews/consul-pre.md) |
 | 关于页 | 普通设置已接本地构建版本、主页、仓库及支持链接。签名组件夹具两次实拍和独立复核已完成，[集成签名包](evidence/macos/release-preflight-6319a55.md)导航、三条链接及版本比对通过。更新和反馈能力另计。[实测](evidence/macos/settings-about-local.md) · [独立后审](reviews/settings-about-post.md) |

@@ -1,0 +1,5 @@
+{
+  "module": "qdrant",
+  "Selected": {"bin": "string"},
+  "operations": {"dashboardUrl": {"args": "Selected", "result": "string?"}}
+}

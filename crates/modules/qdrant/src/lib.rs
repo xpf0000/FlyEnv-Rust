@@ -2,16 +2,19 @@
 #![cfg(target_os = "macos")]
 mod discovery;
 mod document;
+mod packages;
 mod plan;
+mod releases;
 mod service;
 mod settings;
 mod storage;
+mod web_ui;
 
 use flyenv_core::{service::OwnedService, version_preferences};
 use flyenv_module_api::{
     module::{
         ConfigProvider, InstallationProvider, LogProvider, ModuleManifest, ModuleOperation,
-        ServiceProvider, SoftwareModule,
+        ServiceProvider, SoftwareModule, VersionProvider,
     },
     preferences::{VersionPreferences, VersionPreferencesProvider},
 };
@@ -31,13 +34,14 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "qdrant",
-    capabilities: &["installations", "service", "config", "logs"],
+    capabilities: &["installations", "service", "config", "logs", "versions"],
 };
 pub struct QdrantModule {
     owner: ManagedDirectory,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
+    packages: packages::Packages,
     verified: Mutex<BTreeMap<PathBuf, discovery::Install>>,
     files: Mutex<()>,
     operation: Mutex<()>,
@@ -62,6 +66,7 @@ impl QdrantModule {
             cache,
             environment,
             scans: Default::default(),
+            packages: Default::default(),
             verified: Default::default(),
             files: Default::default(),
             operation: Default::default(),
@@ -103,6 +108,9 @@ impl SoftwareModule for QdrantModule {
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
     }
+    fn versions(&self) -> Option<&dyn VersionProvider> {
+        Some(self)
+    }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)
     }
@@ -126,9 +134,13 @@ impl SoftwareModule for QdrantModule {
         })]
     }
     fn shutdown(&self) -> Result<()> {
+        let transfer = self
+            .packages
+            .transfer
+            .shutdown(std::time::Duration::from_secs(5));
         let _guard = lock(&self.operation)?;
         self.stop(flyenv_module_api::service::ServiceAction::Stop)
-            .map(|_| ())
+            .and(transfer)
     }
 }
 impl Drop for QdrantModule {
@@ -144,15 +156,4 @@ fn installation_dir(bin: &Path) -> Result<&Path> {
 }
 fn static_dir(bin: &Path) -> Result<PathBuf> {
     Ok(installation_dir(bin)?.join("static"))
-}
-impl QdrantModule {
-    fn ensure_web_ui(&self, bin: &Path) -> Result<()> {
-        let index = static_dir(bin)?.join("index.html");
-        flyenv_core::files::checked_private_file(&index, installation_dir(bin)?)?;
-        storage::inspect_links(&static_dir(bin)?)?;
-        if index.metadata()?.len() == 0 {
-            return Err(Error::new("missing", "Empty Qdrant dashboard"));
-        }
-        Ok(())
-    }
 }

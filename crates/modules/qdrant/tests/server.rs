@@ -54,7 +54,7 @@ exit 42
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
     path
 }
-fn dashboard(m: &QdrantModule, path: &Path) -> flyenv_shared::Result<String> {
+fn dashboard(m: &QdrantModule, path: &Path) -> flyenv_shared::Result<Option<String>> {
     let call = m
         .operations()
         .into_iter()
@@ -141,7 +141,7 @@ fn only_launch_fills_missing_files_and_revisions_are_bound_to_the_install() {
     assert_eq!(m.read().unwrap_err().code, "missing");
     assert!(m.default_text().unwrap().is_none());
     assert!(!dirs[0].join("config").exists());
-    assert!(dashboard(&m, &a).is_err());
+    assert_eq!(dashboard(&m, &a).unwrap(), None);
     let cfg = dirs[0].join("config");
     fs::create_dir(&cfg).unwrap();
     fs::write(cfg.join("config.default.yaml"), "# keep default").unwrap();
@@ -222,6 +222,14 @@ fn refuse_unidentified_storage_and_external_configuration() {
         fs::read_to_string(external.join("config.yaml")).unwrap(),
         "# user"
     );
+    fs::write(dir.join("config/config.yaml"), "log_level: INFO\n").unwrap();
+    for name in ["Local.yaml", "DEVELOPMENT.YAML", "Production.yml"] {
+        let path = dir.join("config").join(name);
+        fs::write(&path, "storage:\n  storage_path: ./other\n").unwrap();
+        assert_eq!(m.control(Start, Some(&a)).unwrap_err().code, "config");
+        assert!(!dir.join("other").exists());
+        fs::remove_file(path).unwrap();
+    }
 }
 
 fn request(port: u16, method: &str, path: &str, body: &str) -> serde_json::Value {
@@ -345,7 +353,7 @@ fn real_versions_keep_independent_vectors_and_recover_the_old_member() {
             .trim(),
         first.pid.unwrap().to_string()
     );
-    let url = dashboard(&m, &a).unwrap();
+    let url = dashboard(&m, &a).unwrap().unwrap();
     assert_eq!(url, format!("http://127.0.0.1:{http}/dashboard"));
     let page = Command::new("/usr/bin/curl")
         .args([
@@ -365,6 +373,24 @@ fn real_versions_keep_independent_vectors_and_recover_the_old_member() {
     );
     insert(http, 17);
     query(http, 17);
+    let saved = m.read().unwrap();
+    let invalid = saved.text.replace("host: 127.0.0.1", "host: 127.0.0.127");
+    let changed = m.save(&invalid, &saved.revision).unwrap();
+    assert_eq!(
+        m.control(
+            RestartSaved {
+                generation: m.status().unwrap().generation
+            },
+            Some(&a)
+        )
+        .unwrap_err()
+        .code,
+        "listen"
+    );
+    assert_eq!(m.status().unwrap().pid, first.pid);
+    assert_eq!(m.read().unwrap().text, invalid);
+    query(http, 17);
+    m.save(&saved.text, &changed.revision).unwrap();
     configure(&dirs[1], http, busy);
     assert_eq!(m.control(Start, Some(&b)).unwrap_err().code, "listen");
     assert_eq!(m.status().unwrap().pid, first.pid);
@@ -398,7 +424,7 @@ fn real_versions_keep_independent_vectors_and_recover_the_old_member() {
             .contains("Web UI")
     );
     assert!(dashboard(&m, &a).is_err());
-    assert_eq!(dashboard(&m, &b).unwrap(), url);
+    assert_eq!(dashboard(&m, &b).unwrap().unwrap(), url);
     assert!(
         m.control(
             RestartSaved {
@@ -447,7 +473,7 @@ fn real_versions_keep_independent_vectors_and_recover_the_old_member() {
     let restored = m.control(Start, Some(&a)).unwrap();
     query(http, 17);
     m.control(Stop, None).unwrap();
-    assert!(dashboard(&m, &a).is_err());
+    assert_eq!(dashboard(&m, &a).unwrap(), None);
     assert!(!root.join("qdrant/qdrant.pid").exists());
     drop(m);
     let m = instance(&root);
@@ -468,4 +494,44 @@ fn real_versions_keep_independent_vectors_and_recover_the_old_member() {
                 .ends_with(".sh"))
         );
     }
+}
+
+#[test]
+#[ignore = "Requires QDRANT_TEST_ROOT containing 1.18.3/qdrant"]
+fn first_bind_failure_does_not_lock_out_a_corrected_configuration() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let dir = root.join("isolated");
+    let bin = dir.join("qdrant");
+    let sockets = [(); 2].map(|_| TcpListener::bind("127.0.0.1:0").unwrap());
+    let [http, grpc] = sockets.each_ref().map(|s| s.local_addr().unwrap().port());
+    configure(&dir, http, grpc);
+    fs::copy(
+        PathBuf::from(env::var_os("QDRANT_TEST_ROOT").unwrap()).join("1.18.3/qdrant"),
+        &bin,
+    )
+    .unwrap();
+    fs::create_dir(dir.join("static")).unwrap();
+    fs::write(dir.join("static/index.html"), "local").unwrap();
+    let path = dir.join("config/config.yaml");
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(&path, text.replace("host: 127.0.0.1", "host: 127.0.0.127")).unwrap();
+    drop(sockets);
+    let m = instance(&root);
+    m.scan(std::slice::from_ref(&dir)).unwrap();
+    select(&m, &bin);
+    let failure = m.control(Start, Some(&bin)).unwrap_err();
+    let initialized = dir.join("storage/raft_state.json").is_file();
+    eprintln!("first failure {} initialized {initialized}", failure.code);
+    assert!(initialized);
+    assert!(!root.join("qdrant/qdrant.pid").exists());
+    m.save(&text, &m.read().unwrap().revision).unwrap();
+    drop(m);
+    let m = instance(&root);
+    m.scan(&[dir]).unwrap();
+    let ok = m.control(Start, Some(&bin)).unwrap();
+    eprintln!("restored Qdrant {:?} ports {http}/{grpc}", ok.pid);
+    insert(http, 18);
+    query(http, 18);
+    m.shutdown().unwrap();
 }

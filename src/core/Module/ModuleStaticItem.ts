@@ -18,6 +18,7 @@ export interface StaticOperations {
   uninstall(request: Readonly<VersionRemoval & { confirmed: true }>): Promise<unknown>
   confirmUninstall(version: string, identity?: string): Promise<boolean | string>
   refreshInstalled(): Promise<boolean>
+  installedWarning?(message: string): void
   partial(version: string): void
   fail(error: unknown): void
 }
@@ -100,13 +101,15 @@ export class StaticController {
     if (
       next.state === "installed" &&
       (previous?.state !== "installed" || previous.version !== next.version)
-    )
+    ) {
+      if (next.warning) this.provider.installedWarning?.(next.warning)
       void this.refreshAfterChange(
         next.version,
         this.starting || (previous?.version === next.version && inProgress(previous.state))
           ? true
           : undefined,
       )
+    }
     if (
       next.state === "error" &&
       next.error &&

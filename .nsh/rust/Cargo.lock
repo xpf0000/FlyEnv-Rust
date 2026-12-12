@@ -1269,6 +1269,7 @@ dependencies = [
  "flyenv-platform",
  "flyenv-postgresql",
  "flyenv-python",
+ "flyenv-qdrant",
  "flyenv-rabbitmq",
  "flyenv-redis",
  "flyenv-rnacos",
@@ -1636,6 +1637,22 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+]
+
+[[package]]
+name = "flyenv-qdrant"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2 0.10.9",
+ "tempfile",
 ]
 
 [[package]]

@@ -14,6 +14,7 @@ export interface FileOwner {
   current(): Installation | undefined
   target(bin: string): Promise<Target>
   read(target: string): Promise<ConfigFile>
+  missingMessage?(error: unknown): string | undefined
   save(text: string, revision: string, target: Target): Promise<ConfigFile>
   tools(target: string): ModuleClient["configTools"]
   log(kind: string, cursor?: LogCursor): Promise<LogChunk>
@@ -35,6 +36,7 @@ export class VersionDocuments {
     logName?: string
     sharedLog?: string
     language?: string
+    documentation?: string
     common?(document: DocumentController, setValid: (valid: boolean) => void): JSX.Element
   }) {}
 
@@ -46,6 +48,7 @@ export class VersionDocuments {
     if (!document) {
       document = new DocumentController({
         read: () => this.owner.read(target.kind),
+        missingMessage: this.owner.missingMessage,
         save: (text, revision) => this.owner.save(text, revision, target),
         discard: this.owner.discard,
         saved: file => notify("saved", file.path),
@@ -130,6 +133,6 @@ function BoundFile(p: PageProps & {target: Target}) {
   const document = p.files.document(target)
   const common = p.files.display.common
   return <Configuration tools={p.owner.tools(target.kind)} editorId={p.files.display.configId}
-    document={document} check={p.owner.check} language={p.files.display.language}
+    document={document} check={p.owner.check} language={p.files.display.language} documentation={p.files.display.documentation}
     common={common ? setValid => common(document, setValid) : undefined} />
 }

@@ -73,6 +73,27 @@ function DocumentProbe() {
       b.dirty() && b.file()?.revision === "r1" && events.join() === "r2,Error: conflict",
       "retain failed draft",
     )
+    let exists = false
+    const optional = new DocumentController({
+      read: async () => {
+        if (!exists) throw Error("missing")
+        return file
+      },
+      missingMessage: e => e instanceof Error && e.message === "missing" ? "not initialized" : undefined,
+      save: async () => { throw Error("unexpected save") },
+      saved: () => { throw Error("unexpected success") },
+      discard: async () => true,
+      fail: e => events.push(String(e)),
+    })
+    await optional.load()
+    assert(!optional.file() && !optional.dirty() && optional.missing() === "not initialized", "read-only missing file")
+    exists = true
+    await optional.load()
+    assert(!optional.missing() && optional.file()?.path === "one", "initialized file is editable")
+    optional.draft.set("keep")
+    exists = false
+    await optional.load()
+    assert(optional.dirty() && optional.draft() === "keep" && !optional.missing(), "failed reload retains draft")
     result.set("Document contracts passed")
   }
   return (
