@@ -421,9 +421,20 @@ impl LanguageProjects {
                         })
             })
         };
-        let shell_confirmed =
-            binding.is_some_and(|item| Some(item.path.as_path()) == shell_directory);
+        let shell_confirmed = shell_directory.is_some();
+        let changing_path = updated.is_some_and(|item| {
+            before
+                .items
+                .iter()
+                .any(|row| row.id == id && row.path != item.path)
+        });
         if let Some(item) = binding {
+            if shell_directory.is_some_and(|dir| dir != item.path) {
+                return Err(Error::new(
+                    "conflict",
+                    "The project directory changed while awaiting confirmation",
+                ));
+            }
             self.shell_approval(&item.path, shell_confirmed)?;
         }
         let mut warning = None;
@@ -449,7 +460,13 @@ impl LanguageProjects {
                 pending = self.update_shell(id, None, false)?;
                 save()
             } else {
-                let doc = save()?;
+                // Retire this row's previous trust with the path change. A failure
+                // preparing the new environment cannot re-authorize a stale path.
+                let doc = if changing_path && let Some(edit) = self.update_shell(id, None, false)? {
+                    edit.finish(save())?
+                } else {
+                    save()?
+                };
                 if let Some(item) = binding {
                     let sync = self
                         .write_environment(runtime, item)

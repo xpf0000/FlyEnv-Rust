@@ -128,6 +128,14 @@ fn profile_and_directory_grants_are_scoped_to_a_private_mac_home() {
     run();
     assert_eq!(fs::read_to_string(home.join("entered")).unwrap(), wanted);
     assert!(work.join(".flyenv").is_file() && profile.is_file());
+    let record = add(&app, "bun", &work, true).unwrap();
+    fs::rename(&profile, home.join("backup")).unwrap();
+    fs::create_dir(&profile).unwrap();
+    let moved = move_to(&app, &record, &other, &other).unwrap();
+    assert!(moved["environmentError"].is_string());
+    assert_eq!(moved["items"][0]["path"], json!(other));
+    assert_eq!(fs::read(&list).unwrap(), b"");
+    assert!(work.join(".flyenv").is_file());
 }
 
 #[test]
@@ -181,4 +189,78 @@ fn parallel_changes_reopen_and_corruption_preserve_unrelated_grants() {
     remove(&app, "deno", &second);
     remove(&app, "bun", &first);
     assert_eq!(fs::read_to_string(list).unwrap(), c.to_str().unwrap());
+}
+
+fn move_to(
+    app: &AppContext,
+    record: &Value,
+    target: &Path,
+    confirmation: &Path,
+) -> flyenv_shared::Result<Value> {
+    let mut p = record["items"][0].clone();
+    p["path"] = json!(target);
+    call(
+        app,
+        "bun",
+        "saveProject",
+        json!({"project":p,"revision":record["revision"],"fullEdit":true,"shellDirectory":confirmation}),
+    )
+}
+
+#[test]
+fn moving_a_project_revokes_only_its_old_reference_even_if_the_new_file_fails() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let data = root.join("app");
+    let list = data.join("project-shell/bin/.flyenv.dir");
+    let a = root.join("a");
+    let b = root.join("b");
+    let c = root.join("c");
+    for dir in [&a, &b, &c] {
+        fs::create_dir(dir).unwrap();
+    }
+    let app = AppContext::open(data.clone()).unwrap();
+    let row = add(&app, "bun", &a, false).unwrap();
+    let other = add(&app, "deno", &a, false).unwrap();
+    let moved = move_to(&app, &row, &b, &b).unwrap();
+    assert_eq!(
+        fs::read_to_string(&list).unwrap(),
+        format!("{}\n{}", a.display(), b.display())
+    );
+    fs::create_dir(c.join(".flyenv")).unwrap();
+    let failed = move_to(&app, &moved, &c, &c).unwrap();
+    assert!(failed["environmentError"].is_string());
+    assert_eq!(failed["items"][0]["path"], json!(c));
+    assert_eq!(fs::read_to_string(&list).unwrap(), a.to_str().unwrap());
+    assert!(a.join(".flyenv").is_file() && b.join(".flyenv").is_file());
+    drop(app);
+    let app = AppContext::open(data).unwrap();
+    call(&app, "bun", "projects", json!({})).unwrap();
+    assert_eq!(fs::read_to_string(&list).unwrap(), a.to_str().unwrap());
+    remove(&app, "deno", &other);
+    assert!(fs::read(&list).unwrap().is_empty());
+}
+
+#[test]
+fn confirmation_must_match_the_resolved_directory_even_if_already_allowed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let app = AppContext::open(root.join("app")).unwrap();
+    let a = root.join("a");
+    let b = root.join("b");
+    for dir in [&a, &b] {
+        fs::create_dir(dir).unwrap();
+    }
+    let registered = add(&app, "bun", &a, false).unwrap();
+    add(&app, "deno", &b, false).unwrap();
+    let link = root.join("link");
+    std::os::unix::fs::symlink(&b, &link).unwrap();
+    assert_eq!(
+        move_to(&app, &registered, &link, &a).unwrap_err().code,
+        "conflict"
+    );
+    assert_eq!(
+        call(&app, "bun", "projects", json!({})).unwrap(),
+        registered
+    );
 }
