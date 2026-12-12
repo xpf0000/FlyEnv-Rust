@@ -51,3 +51,14 @@ ohmyrust audit --cwd crates/modules/consul
 | 2.1.1 | 55181 | 50037 | 51947 | 53495 | 5/5，46.29 秒 |
 
 模块 fmt、Clippy 与迁移检查含七项自测通过。模块 ohmyrust audit 为 95/100，现有 lib.rs:164 的析构输出有一条警告。独立工作树架构检查仍报告基线 Consul TSX 尚未声明 Rust 的 versions 能力，交由主线集成复验。
+
+## C3、C4 后审补验 · 切换等待期间的身份变化与具名重启
+
+在 ef19579 上先运行 `cargo test --locked -p flyenv-consul --test server named_consul -- --include-ignored --nocapture`。沿用上节隔离环境。B 是真实 macOS 2.0.3 副本，偏好 A 是只用于版本探测的临时脚本。由 `StartVersion` 运行 B 后写入 KV。旧版在重启 B 时报 `superseded`。另一次复现核对服务状态、进程监督回执和 Consul PID 后，仅暂停该用例的 B，发起向 A 的切换，在等待 B 退出时替换 A 并重新扫描。B 退出后同样返回 `superseded`，PID 59003 未恢复。
+
+修复保留现有服务队列和版本缓存。运行中的重启以实际所属 bin 校验目标，继续执行保存世代校验。候选身份或私有配置快照失效分别归为 `selection` 和 `ownership`，恢复时重新校验旧计划。应用取消在进入启动和恢复时识别为 `closing`。仅修改身份错误码时，关闭实测曾误报 `recovery`。
+
+- C3 在 HTTP 58972 重测。替换并扫描候选后，PID 64847 恢复为 67210。仅改动候选启动快照后恢复为 69215。两次均未执行候选启动命令，B 均读回原 KV。第三次等待时取消操作返回 `closing`，没有重新启动。
+- C4 在 HTTP 58754 重测。B 从 PID 63993 手动重启为 64836，再以当前保存世代重启为 67495。指向 A 的重启和过期保存均被拒绝，偏好仍为 A，原 KV 可读。保存重启等待退出时收到明确停止，返回 `superseded`，最后无运行 PID。
+
+2.0.3 全部 server 用例含真实测试共 7/7 通过，耗时 41.61 秒。模块 fmt、Clippy 和迁移检查含自测通过。ohmyrust 95/100 与独立工作树架构检查仍为上节记录的同一警告和同一能力差异。

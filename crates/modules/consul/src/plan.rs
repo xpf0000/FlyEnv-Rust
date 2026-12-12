@@ -34,13 +34,13 @@ impl Plan {
     }
     pub fn require_current(&self, m: &ConsulModule) -> Result<()> {
         if m.verified_installation(&self.bin)? != self.install {
-            return Err(Error::new("superseded", "The Consul installation changed"));
+            return Err(Error::new("selection", "The Consul installation changed"));
         }
         let config =
             files::checked_private_file(&self.work.path().join("consul.json"), self.work.path())?;
         if fs::read_to_string(config)? != self.settings.config {
             return Err(Error::new(
-                "superseded",
+                "ownership",
                 "The Consul launch snapshot changed",
             ));
         }

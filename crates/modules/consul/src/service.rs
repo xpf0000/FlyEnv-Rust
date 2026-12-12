@@ -70,6 +70,8 @@ impl ConsulModule {
         }
     }
     fn start(&self, plan: Arc<Plan>, action: &mut ServiceAction) -> Result<ServiceStatus> {
+        require_active()?;
+        lock(&self.service)?.require_intent(*action)?;
         plan.require_current(self)?;
         let claim = self.claim(&plan.data, plan.install.major())?;
         let result = self.launch(plan, action);
@@ -127,7 +129,7 @@ impl ConsulModule {
         {
             let mut service = lock(&self.service)?;
             service.require_intent(*action)?;
-            check_active()?;
+            require_active()?;
             plan.require_current(self)?;
             let child = OwnedProcess::start_group(cmd, out, err, &receipt)?;
             service.starting(&plan.bin);
@@ -139,7 +141,7 @@ impl ConsulModule {
         }
         let until = Instant::now() + Duration::from_secs(30);
         loop {
-            check_active()?;
+            require_active()?;
             lock(&self.service)?.require_intent(*action)?;
             let status = self.status()?;
             if status.state != Phase::Starting {
@@ -217,7 +219,8 @@ impl ServiceProvider for ConsulModule {
         if switching && action != ServiceAction::Start {
             return Err(Error::new("inUse", "A different Consul version is running"));
         }
-        if !switching
+        // A named startup group can own a different version than the saved selection.
+        if !active
             && action != ServiceAction::StartVersion
             && Path::new(&self.get_preferences()?.selected) != bin
         {
@@ -274,6 +277,7 @@ impl ServiceProvider for ConsulModule {
             Ok(status) => return Ok(status),
             Err(e) => e,
         };
+        require_active()?;
         if matches!(failure.code, "superseded" | "closing") {
             return Err(failure);
         }
@@ -290,6 +294,7 @@ impl ServiceProvider for ConsulModule {
                     ));
                 }
                 Err(error) => {
+                    require_active()?;
                     if matches!(error.code, "superseded" | "closing") {
                         return Err(error);
                     }
@@ -305,6 +310,12 @@ impl ServiceProvider for ConsulModule {
         lock(&self.service)?.failed(failure.message.clone());
         Err(failure)
     }
+}
+
+// A cancelled application must never enter recovery, even if a file check
+// returned an interrupted I/O error while validating the candidate.
+fn require_active() -> Result<()> {
+    check_active().map_err(|e| Error::new("closing", e))
 }
 
 fn startup_error(streams: &[(fs::File, u64)], state: &ServiceStatus) -> Error {

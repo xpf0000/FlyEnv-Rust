@@ -524,3 +524,213 @@ fn missing_raft_storage_never_bootstraps_an_empty_replacement() {
     m.control(ServiceAction::Stop, Some(&bin)).unwrap();
     m.shutdown().unwrap();
 }
+
+// Keep the saved preference on A but explicitly start a real B through the named route.
+fn named_agent(test: impl FnOnce(&ConsulModule, &Path, &Path, &Path, u16)) {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let dir = root.join("running");
+    fs::create_dir(&dir).unwrap();
+    let b = dir.join("consul");
+    fs::copy(env::var_os("FLYENV_CONSUL_BIN").unwrap(), &b).unwrap();
+    let a = fixture(&root, "2.0.0");
+    let m = instance(&root);
+    m.scan(&[dir, a.parent().unwrap().into()]).unwrap();
+    select(&m, &a);
+    let listeners: Vec<_> = (0..5)
+        .map(|_| TcpListener::bind("127.0.0.1:0").unwrap())
+        .collect();
+    let ports: Vec<_> = listeners
+        .iter()
+        .map(|l| l.local_addr().unwrap().port())
+        .collect();
+    let doc = m.read().unwrap();
+    let mut config: Value = serde_json::from_str(&doc.text).unwrap();
+    config["ports"] = json!({"http":ports[0],"server":ports[1],"serf_lan":ports[2],"serf_wan":ports[3],"dns":ports[4],"https":-1,"grpc":-1,"grpc_tls":-1});
+    config["disable_update_check"] = json!(true);
+    m.save(&config.to_string(), &doc.revision).unwrap();
+    drop(listeners);
+    let state = m.control(ServiceAction::StartVersion, Some(&b)).unwrap();
+    assert_eq!(state.bin.as_deref(), Some(b.as_path()));
+    let url = format!("http://127.0.0.1:{}/v1/kv/private/item", ports[0]);
+    let put = Command::new("/usr/bin/curl")
+        .args([
+            "-q",
+            "--noproxy",
+            "*",
+            "-sf",
+            "--max-time",
+            "4",
+            "-X",
+            "PUT",
+            "--data",
+            "retained",
+            &url,
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(put.stdout, b"true");
+    eprintln!("Named B {:?}, HTTP {}", state.pid, ports[0]);
+    test(&m, &root, &a, &b, ports[0]);
+    m.shutdown().unwrap();
+}
+
+// Hold only the child launched by this test, after matching both PID records.
+fn paused(root: &Path, m: &ConsulModule) -> impl Drop + use<> {
+    let pid = m.status().unwrap().pid.unwrap();
+    assert!(pid > 1);
+    let base = root.join("consul");
+    let owns = |path: PathBuf| fs::read_to_string(path).is_ok_and(|s| s.trim() == pid.to_string());
+    assert!(owns(base.join("consul.pid")));
+    assert!(
+        fs::read_dir(base.join("runtime"))
+            .unwrap()
+            .any(|d| owns(d.unwrap().path().join("launched.pid")))
+    );
+    struct Resume(u32, PathBuf);
+    impl Drop for Resume {
+        fn drop(&mut self) {
+            assert!(
+                Command::new("/bin/kill")
+                    .args(["-CONT", &self.0.to_string()])
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+            // On macOS a stopped Go process can miss the pending interrupt.
+            // Only release this test's pause, never signal the replacement.
+            std::thread::sleep(std::time::Duration::from_millis(350));
+            let matches =
+                |p: PathBuf| fs::read_to_string(p).is_ok_and(|s| s.trim() == self.0.to_string());
+            if matches(self.1.join("consul.pid"))
+                && fs::read_dir(self.1.join("runtime"))
+                    .unwrap()
+                    .any(|d| matches(d.unwrap().path().join("launched.pid")))
+            {
+                let result = Command::new("/bin/kill")
+                    .args(["-INT", &self.0.to_string()])
+                    .status()
+                    .unwrap();
+                assert!(result.success() || !matches(self.1.join("consul.pid")));
+            }
+        }
+    }
+    assert!(
+        Command::new("/bin/kill")
+            .args(["-STOP", &pid.to_string()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    Resume(pid, base)
+}
+fn wait_for(condition: impl Fn() -> bool) {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(6);
+    while !condition() {
+        assert!(std::time::Instant::now() < until);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+#[test]
+#[ignore = "requires private FLYENV_CONSUL_BIN for a real named service"]
+fn named_consul_keeps_the_running_target_and_restart_generation() {
+    named_agent(|m, root, a, b, port| {
+        let original = m.status().unwrap();
+        let first = m.control(ServiceAction::Restart, Some(b)).unwrap();
+        assert_ne!(first.pid, original.pid);
+        assert_eq!(first.bin.as_deref(), Some(b));
+        let saved = |generation| ServiceAction::RestartSaved { generation };
+        assert_eq!(
+            m.control(saved(original.generation), Some(b))
+                .unwrap_err()
+                .code,
+            "superseded"
+        );
+        assert_eq!(
+            m.control(saved(first.generation), Some(a))
+                .unwrap_err()
+                .code,
+            "superseded"
+        );
+        assert_eq!(m.status().unwrap().pid, first.pid);
+        let second = m.control(saved(first.generation), Some(b)).unwrap();
+        assert_ne!(second.pid, first.pid);
+        assert_eq!(second.bin.as_deref(), Some(b));
+        assert_eq!(
+            m.control(ServiceAction::Restart, Some(a)).unwrap_err().code,
+            "inUse"
+        );
+        assert_eq!(m.status().unwrap().pid, second.pid);
+        assert_eq!(Path::new(&m.get_preferences().unwrap().selected), a);
+        assert_eq!(http(port, "GET"), "retained");
+        eprintln!("Named B restarted {:?}, saved {:?}", first.pid, second.pid);
+        let generation = m.status().unwrap().generation;
+        std::thread::scope(|s| {
+            let resume = paused(root, m);
+            let restart = s.spawn(|| m.control(saved(generation), Some(b)));
+            wait_for(|| m.status().unwrap().state == Phase::Stopping);
+            let stop = s.spawn(|| m.control(ServiceAction::Stop, None));
+            wait_for(|| m.status().unwrap().generation != generation);
+            drop(resume);
+            assert_eq!(restart.join().unwrap().unwrap_err().code, "superseded");
+            assert_eq!(stop.join().unwrap().unwrap().state, Phase::Stopped);
+            assert!(m.status().unwrap().pid.is_none());
+        });
+    });
+}
+#[test]
+#[ignore = "requires private FLYENV_CONSUL_BIN for a real switch"]
+fn named_consul_recovers_when_candidate_changes_during_stop() {
+    named_agent(|m, root, a, b, port| {
+        for cause in ["selection", "ownership", "closing"] {
+            let pid = m.status().unwrap().pid.unwrap();
+            let cancellation = flyenv_platform::command::Cancellation::default();
+            std::thread::scope(|s| {
+                let resume = paused(root, m);
+                let switching =
+                    s.spawn(|| cancellation.run(|| m.control(ServiceAction::Start, Some(a))));
+                wait_for(|| m.status().unwrap().state == Phase::Stopping);
+                match cause {
+                    "selection" => {
+                        let replacement = root.join("updated");
+                        fs::write(&replacement,"#!/bin/sh\nif [ \"$1\" = version ]; then echo 'Consul v2.0.1'; exit; fi\n/usr/bin/touch launched-replacement\nexit 5\n").unwrap();
+                        fs::set_permissions(&replacement, fs::Permissions::from_mode(0o700))
+                            .unwrap();
+                        fs::rename(&replacement, a).unwrap();
+                        let scan = m
+                            .scan(&[a.parent().unwrap().into(), b.parent().unwrap().into()])
+                            .unwrap();
+                        assert!(scan.iter().any(|r| r.bin == a && r.version == "2.0.1"));
+                    }
+                    "ownership" => {
+                        let candidate = fs::read_dir(root.join("consul/runtime"))
+                            .unwrap()
+                            .map(|d| d.unwrap().path())
+                            .find(|p| !p.join("launched.pid").exists())
+                            .unwrap();
+                        fs::write(candidate.join("consul.json"), "{}").unwrap();
+                    }
+                    _ => cancellation.cancel(),
+                }
+                drop(resume);
+                let err = switching.join().unwrap().unwrap_err();
+                let after = m.status().unwrap();
+                eprintln!(
+                    "Candidate {cause} returned {}. Previous PID {pid}, now {:?}",
+                    err.code, after.pid
+                );
+                assert_eq!(err.code, cause);
+                assert!(!a.parent().unwrap().join("launched-replacement").exists());
+                if cause == "closing" {
+                    assert!(after.pid.is_none());
+                } else {
+                    assert_ne!(after.pid, Some(pid));
+                    assert_eq!(after.bin.as_deref(), Some(b));
+                    assert_eq!(after.state, Phase::Running);
+                    assert_eq!(http(port, "GET"), "retained");
+                }
+            });
+        }
+    });
+}
