@@ -33,8 +33,6 @@ struct Args {
     target: Option<String>,
     #[serde(default, deserialize_with = "log_cursor")]
     cursor: Option<LogCursor>,
-    #[serde(default)]
-    confirmed: bool,
 }
 // Older clients can retain an obsolete cursor after a restart or rotation.
 fn log_cursor<'de, D: serde::Deserializer<'de>>(
@@ -153,14 +151,21 @@ pub(crate) fn invoke(
         "downloadStatus" => encode(versions()?.progress()?),
         "cancel" => encode(versions()?.cancel()?),
         "uninstall" => {
-            if !args.confirmed {
+            let removal: flyenv_module_api::download::VersionRemoval = parse(body)?;
+            if !removal.confirmed {
                 return Err(Error::new(
                     "confirmation",
-                    "Confirm removal of this PoC installation",
+                    "Confirm removal of this installation",
                 ));
             }
-            let version = args.version()?;
-            versions()?.uninstall(version)?;
+            let provider = versions()?;
+            if provider.requires_delete_phrase()
+                && removal.confirmation.as_deref() != Some("Force Delete")
+            {
+                return Err(Error::new("confirmation", "Type Force Delete to confirm"));
+            }
+            let version = removal.version;
+            provider.uninstall(&version)?;
             encode(serde_json::json!({ "removed": version }))
         }
         "configDefault" => {

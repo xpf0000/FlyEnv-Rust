@@ -64,6 +64,13 @@ export class VersionPreferencesStore {
 
   saveDirectories = (dirs: string[]) => this.update(profile => ({ ...profile, dirs }))
 
+  forgetRemoved = (bin: string) => this.update(profile => {
+    if (profile.selected !== bin && !Object.hasOwn(profile.notes, bin)) return
+    const notes = { ...profile.notes }
+    delete notes[bin]
+    return { ...profile, notes, selected: profile.selected === bin ? "" : profile.selected }
+  })
+
   saveNote = (bin: string, value: string) => this.update(profile => {
     const notes = { ...profile.notes }
     const note = value.trim().slice(0, 200)

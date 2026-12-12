@@ -115,7 +115,7 @@ def verify(program, bins, base):
             drive(child, 'press', 'nav-etcd')
             if not reopen:
                 drive(child, 'selected', 'tab-versions')
-                drive(child, 'press-title', 'Manage installed versions')
+                drive(child, 'press', 'tab-service')
             for version, binary in (reversed(releases) if reopen else releases):
                 suffix = quote(str(binary), safe='')
                 select, start, stop = [action + '-' + suffix for action in ('select', 'service-start', 'service-stop')]

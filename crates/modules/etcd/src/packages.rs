@@ -158,6 +158,9 @@ impl VersionProvider for EtcdModule {
     fn cancel(&self) -> Result<Progress> {
         self.packages.transfer.cancel()
     }
+    fn requires_delete_phrase(&self) -> bool {
+        true
+    }
     fn uninstall(&self, version: &str) -> Result<()> {
         let mut catalog = lock(&self.packages.catalog)?;
         let _op = lock(&self.operation)?;

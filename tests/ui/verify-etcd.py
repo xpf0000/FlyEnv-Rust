@@ -69,8 +69,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-window-") as temp:
 
     enter = press("id:nav-etcd") + 'await app.waitFor("id:etcd-tabs")\n'
     with live_window("App.tsx", home, env=env, startup_timeout=1800) as steps:
-        steps(enter + 'await app.waitFor("text:Manage installed versions")\n' +
-              press("text:Manage installed versions"))
+        steps(enter + 'await app.waitFor("id:tab-static")\n' + tab("service"))
         for i, (version, binary, client) in enumerate(releases):
             choose, start, stop = (row(action, binary) for action in ("select", "service-start", "service-stop"))
             steps(press(choose) + f'await app.waitUntil(()=>app.accessibility({json.dumps(choose)})?.selected===true)')

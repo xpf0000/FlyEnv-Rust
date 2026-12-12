@@ -40,6 +40,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
         "config",
         "logs",
         "versions",
+        "packageCatalog",
     ],
 };
 pub struct EtcdModule {
@@ -114,6 +115,17 @@ impl SoftwareModule for EtcdModule {
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
+    }
+    fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
+        Some(flyenv_module_api::package_catalog::CatalogSpec {
+            package: "etcd",
+            port_package: None,
+            brew_versioned: false,
+            row_actions: false,
+            official_brew: None,
+            port_description: "",
+            port_companions: None,
+        })
     }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)

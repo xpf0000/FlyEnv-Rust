@@ -101,5 +101,5 @@ export function serviceInstallationTable(module: string, name: string, client: S
   const { select, provider } = bindings(name, client, current, source.preferences, list)
   provider.service = { status: list.service, busy: list.serviceBusy, run: list.serviceAction,
     canSwitchVersion: !!options?.switchVersion }
-  return { list, provider }
+  return { list, provider, forgetRemoved: source.preferences.forgetRemoved }
 }
