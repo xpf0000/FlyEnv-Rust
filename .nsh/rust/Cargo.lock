@@ -1366,6 +1366,7 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "rustix",
  "serde",
  "serde_json",
  "serde_yaml_ng",

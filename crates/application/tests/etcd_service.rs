@@ -442,6 +442,100 @@ fn real_members_with_private_ports_and_reopen() {
             versions[0]
         );
     }
+    let live = call(&app, "etcd.status", json!({}));
+    let profile = root.join("etcd/profiles").join(&versions[0]);
+    let wal = fs::read_dir(profile.join("wal"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.extension().is_some_and(|v| v == "wal"))
+        .unwrap();
+    for path in [
+        profile.join("data/member/snap/db"),
+        wal,
+        profile.join("wal"),
+        profile.join("data/member/snap"),
+    ] {
+        let prior = path.metadata().unwrap().permissions();
+        let mode = if path.is_dir() { 0o500 } else { 0o400 };
+        fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
+        assert_eq!(
+            ctl(
+                &bins[0],
+                ports[0],
+                &["get", "/marker", "--print-value-only"]
+            ),
+            versions[0]
+        );
+        for route in ["etcd.check", "etcd.restart", "etcd.restartSaved"] {
+            let error = app
+                .request(
+                    route,
+                    &json!({"bin":bins[0],"generation":live["generation"]}).to_string(),
+                )
+                .unwrap_err();
+            assert_eq!(error.code, "permission", "{route}: {}", error.message);
+            let status = call(&app, "etcd.status", json!({}));
+            assert_eq!(status["pid"], live["pid"]);
+            assert_eq!(status["generation"], live["generation"]);
+        }
+        fs::set_permissions(path, prior).unwrap();
+    }
+    let release_marker = profile.join(".flyenv-release");
+    let held = tmp.join("held-release-marker");
+    fs::rename(&release_marker, &held).unwrap();
+    assert_eq!(
+        app.request("etcd.start", &json!({"bin":bins[1]}).to_string())
+            .unwrap_err()
+            .code,
+        "ownership"
+    );
+    assert_eq!(call(&app, "etcd.status", json!({})), live);
+    fs::rename(&held, &release_marker).unwrap();
+    fs::rename(&errlog, &held).unwrap();
+    symlink(&preserved, &errlog).unwrap();
+    assert!(
+        app.request("etcd.start", &json!({"bin":bins[1]}).to_string())
+            .is_err()
+    );
+    assert_eq!(call(&app, "etcd.status", json!({})), live);
+    fs::remove_file(&errlog).unwrap();
+    fs::rename(&held, &errlog).unwrap();
+    let saved_bin = bins[0].with_file_name("running-actual");
+    fs::rename(&bins[0], &saved_bin).unwrap();
+    fs::copy(&bins[1], &bins[0]).unwrap();
+    call(&app, "application.installed", query.clone());
+    for route in [
+        "etcd.startVersion",
+        "etcd.stopVersion",
+        "etcd.start",
+        "etcd.restart",
+        "etcd.restartSaved",
+    ] {
+        let error = app
+            .request(
+                route,
+                &json!({"bin":bins[0],"generation":live["generation"]}).to_string(),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.code, "installationChanged",
+            "{route}: {}",
+            error.message
+        );
+        assert_eq!(call(&app, "etcd.status", json!({})), live);
+    }
+    assert_eq!(
+        ctl(
+            &bins[0],
+            ports[0],
+            &["get", "/marker", "--print-value-only"]
+        ),
+        versions[0]
+    );
+    println!(
+        "read-only db, WAL and directories; same-path replacement: refused, PID {} and generation {} preserved",
+        live["pid"], live["generation"]
+    );
     call(&app, "etcd.stop", json!({}));
     fs::remove_file(root.join("etcd/etcd.yaml.default")).unwrap();
     drop(app);

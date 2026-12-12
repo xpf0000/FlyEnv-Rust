@@ -9,6 +9,7 @@ use std::io::{Read, Write};
 pub(super) enum ProfileAccess {
     Check,
     Launch,
+    Reopen,
 }
 pub(super) struct Plan {
     pub bin: PathBuf,
@@ -60,7 +61,21 @@ impl Plan {
         owner: &ManagedDirectory,
         access: ProfileAccess,
     ) -> Result<Option<ReleaseClaim>> {
+        if matches!(access, ProfileAccess::Reopen)
+            && !owner
+                .path
+                .join("profiles")
+                .join(&self.version)
+                .join(MARKER)
+                .is_file()
+        {
+            return Err(Error::new(
+                "ownership",
+                "The running etcd member lost its release marker; keep it running until ownership is restored",
+            ));
+        }
         let profile = owner.create_subdirectory(&Path::new("profiles").join(&self.version))?;
+        super::storage::reopenable(&profile, &owner.path)?;
         let marker = profile.join(MARKER);
         if marker.try_exists()? {
             files::checked_private_file(&marker, &owner.path)?;
@@ -83,6 +98,12 @@ impl Plan {
                 }
             }
             return Ok(None);
+        }
+        if matches!(access, ProfileAccess::Reopen) {
+            return Err(Error::new(
+                "ownership",
+                "The running etcd member lost its release marker",
+            ));
         }
         if fs::read_dir(&profile)?.next().is_some() {
             return Err(Error::new(

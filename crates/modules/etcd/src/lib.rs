@@ -5,6 +5,7 @@ mod document;
 mod plan;
 mod service;
 mod settings;
+mod storage;
 
 use flyenv_core::{service::OwnedService, version_preferences};
 use flyenv_module_api::{

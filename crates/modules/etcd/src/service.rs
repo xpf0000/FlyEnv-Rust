@@ -10,6 +10,33 @@ use std::{
 };
 
 impl EtcdModule {
+    fn verify_active_owner(&self, action: ServiceAction, bin: Option<&Path>) -> Result<()> {
+        if action == ServiceAction::Stop && bin.is_none() {
+            return Ok(());
+        }
+        if self.status()?.state != Phase::Running {
+            return Ok(());
+        }
+        let Some(plan) = lock(&self.runtime)?.clone() else {
+            return Ok(());
+        };
+        if action == ServiceAction::Stop && bin != Some(plan.bin.as_path()) {
+            return Err(Error::new(
+                "superseded",
+                "Another etcd installation owns the running member",
+            ));
+        }
+        plan.require_current(self)?;
+        let will_retire = matches!(
+            action,
+            ServiceAction::Restart | ServiceAction::RestartSaved { .. }
+        ) || (action == ServiceAction::Start && bin != Some(plan.bin.as_path()));
+        if will_retire {
+            plan.paths(&self.owner, super::plan::ProfileAccess::Reopen)?;
+            self.open_logs(&plan.version)?;
+        }
+        Ok(())
+    }
     pub(super) fn stop(&self, action: ServiceAction) -> Result<ServiceStatus> {
         {
             let mut service = lock(&self.service)?;
@@ -133,7 +160,10 @@ impl ServiceProvider for EtcdModule {
         Ok(state)
     }
     fn control(&self, action: ServiceAction, bin: Option<&Path>) -> Result<ServiceStatus> {
+        // Reject known ownership and reopen failures before changing the intent generation.
+        self.verify_active_owner(action, bin)?;
         let _op = OwnedService::operation(&self.service, &self.operation, action, bin)?;
+        self.verify_active_owner(action, bin)?;
         if action == ServiceAction::Stop {
             return self.stop(action);
         }
