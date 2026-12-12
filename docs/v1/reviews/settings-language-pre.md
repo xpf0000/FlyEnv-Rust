@@ -1,6 +1,6 @@
 # 设置语言的前置调查
 
-行为 `settings.language-selection`。固定原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`，macOS。下文收录主代理的签名包实测与独立复核的原版失败路径。
+行为 `settings.language-selection` 与 `settings.language-commit`。独立审查者 `inventory`。固定原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`，macOS。下文收录主代理的签名包实测与独立复核的原版失败路径。
 
 - `Setup/Common.vue` 挂载 `Setup/LangSet/index.vue`。后者从 `src/lang/catalog.ts` 和 `LangSetup` 提供预装与自定义语言列表、重新扫描与打开语言目录。原版目录包含 34 个内置键，涵盖 `zh`、`zhhant`、`pt`、`pt-br`；正规化保留具体键并支持传统中文区域别名。`LanguageRepository` 读取清单、支持英文本地回退，验证语言目录身份及自定义元数据。
 - `src/render/core/LanguageService.ts` 通过生产 IPC 准备语言和组件语言，确认本次请求仍为最新后提交。收到成功应答后，渲染层才更新翻译和组件语言；失败从 `LangSet` 通知。`LanguageCoordinator` 管理准备令牌、失效时间、持久化、原生菜单刷新和进程间通知，原版主进程对磁盘失败的完整回滚仍需独立核对。

@@ -54,7 +54,7 @@ macOS arm64 集成预检 `eae1a62` 的 ZIP 保留在 `dist/v1-preflight-macos-ea
 
 同一签名包从八个正常进程窗口复验首次启动、锁失败重试、坏偏好恢复、自定义显隐与重开，也通过英中、深色和强调色的正常保存。显示全部与固定原版 macOS 的 71 个模块键逐项一致。独立实拍完成两个尺寸和主题的四图对照，记录 Settings 页签、卡片尺寸与自定义入口差异。[包内设置](evidence/macos/packaged-onboarding-9fcd5da.md) · [独立视觉对照](reviews/signed-onboarding-9fcd5da-post.md)
 
-旧签名包复现设置写入失败时界面先切换语言。独立前审批准现有英中入口的提交修正。`a9130f5` 的确定性回归验证失败后保留已提交值、串行合并独立操作，以及启动读取失败后从权威文件恢复。macOS 签名预检包及实机独立复核正在进行。原版 34 个内置键、自定义目录和更多消费者仍独立跟踪。[原版语言](reviews/settings-language-pre.md)
+macOS 签名预检包 `a9130f5` 的设置提交与恢复通过原生回归和独立后审。语言拒写时窗口和 Modern 托盘保持英文，成功后 Modern 和 Classic 原生托盘使用中文。坏设置文件在拒写时保留，恢复后只保存本次改动。ZIP 位于 `dist/v1-preflight-macos-a9130f5`。原版 34 个内置键、自定义目录和更多消费者仍独立跟踪。[包内证据](evidence/macos/release-preflight-a9130f5.md) · [独立后审](reviews/appearance-commit-post.md)
 
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 

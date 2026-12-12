@@ -5,10 +5,10 @@
 | 项目 | 当前证据与剩余验收 |
 | --- | --- |
 | 产品范围 | 174 个入口已登记。仍须逐项拆出菜单、发现、安装、权限、后台消费者与历史修复的独立行为并落实。 |
-| UI | Nginx 三个公共页面有实际 NSH 运行证据，见 tracker 和独立评审。macOS 预检包通过实际扫描目录面板、首次启动、模块显隐以及英中、深色和强调色设置的成功保存。语言写失败时界面提前切换已复现。原版语言目录、壳层及全部模块的主题、语言、操作和同状态原版窗口仍需逐项复核。[扫描目录实测](evidence/macos/service-table.md#系统目录面板取消) · [签名包设置](evidence/macos/packaged-onboarding-9fcd5da.md) |
+| UI | Nginx 三个公共页面有实际 NSH 运行证据，见 tracker 和独立评审。macOS 预检包通过实际扫描目录面板、首次启动、模块显隐、英中与外观设置提交和拒写恢复、两种原生托盘。原版语言目录、壳层及全部模块的主题、语言、操作和同状态原版窗口仍需逐项复核。[扫描目录实测](evidence/macos/service-table.md#系统目录面板取消) · [签名包设置](evidence/macos/release-preflight-a9130f5.md) |
 | 默认入口 | Nginx 已在解包后的集成包完成真实 HTTP、日志、配置、两种系统包管理器目录及操作取消。Redis 已在同一签名包验证双版持久化、真实托盘启停和具名组。其他模块的实装范围见 STATUS，仍须核对各自默认入口和完整工作流。 |
 | 系统与数据 | 原版设置与服务路径分流已复现。需要隔离旧数据副本迁移及回滚、Helper 受控授权、真实系统资源身份验证、启动组部分失败、插件全生命周期及实际 MCP 工具工作流。[旧版数据目录](reviews/legacy-data-pre.md) |
 | 工程 | macOS arm64 锁定工作区已复跑 229 项通过。继续核对 macOS 模块矩阵、原版包管理器集成及真实默认入口。[工作区及实际窗口](evidence/macos/postgresql-status-retirement.md) |
 | 性能与稳定性 | macOS 已验证真实 Nginx、Redis 与两个 PTY 的独立性和退出回收。五分钟混合运行 60 次检查通过。`eae1a62` 与 A8.6 的 Nginx 对照在两版均直接进入 Service 和均切换页签两种条件下通过 40 次实测。各自走相同入口时，版本行的中位差在一次 10 ms 轮询间隔内。完整产品、实际规模、长时间资源趋势及取消仍需复测。[macOS 并行进程](evidence/macos/mixed-runtime.md) · [原生发行窗口](evidence/macos/window-eae1a62/README.md) |
-| 候选交付 | macOS arm64 集成预检 `eae1a62` 已完成干净构建、哈希、许可证、解包签名和启动。包内真实验收包括 Nginx、系统文件面板与 Finder、PostgreSQL、Redis 和 MongoDB 的双版本持久化、两种托盘、PHP-FPM 双版本并行、旧站点在线换绑及自动 HTTPS 换发。V1 候选须在 macOS 范围验收后从最终源码重建与复跑。[macOS 原生预检](evidence/macos/release-preflight-eae1a62.md) |
+| 候选交付 | macOS arm64 集成预检 `eae1a62` 已完成干净构建、哈希、许可证、解包签名和启动。包内真实验收包括 Nginx、系统文件面板与 Finder、PostgreSQL、Redis 和 MongoDB 的双版本持久化、两种托盘、PHP-FPM 双版本并行、旧站点在线换绑及自动 HTTPS 换发。更新的 `a9130f5` 签名预检包有设置和托盘的定向验收。V1 候选须在 macOS 范围验收后从最终源码重建与复跑。[应用集成预检](evidence/macos/release-preflight-eae1a62.md) · [设置预检](evidence/macos/release-preflight-a9130f5.md) |
 | 交接 | 全部成立后填写 FINAL-REPORT，列出精确 SHA、命令、包、平台及证据。公开发布另行授权。 |

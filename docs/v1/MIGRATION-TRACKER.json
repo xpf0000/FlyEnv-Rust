@@ -517,6 +517,38 @@
       "evidence": ["docs/v1/evidence/macos/packaged-onboarding-9fcd5da.md"]
     },
     {
+      "id": "settings.language-commit",
+      "owner": "application preferences / Settings and tray",
+      "source": [
+        "src/render/components/Setup/LangSet/index.vue",
+        "src/render/core/LanguageService.ts",
+        "src/main/core/LanguageCoordinator.ts"
+      ],
+      "implementation": ["src/store/Preferences.ts", "src/app/Bootstrap.ts", "src/modules/Setup/Index.tsx"],
+      "acceptance": "docs/v1/modules/settings-language.md",
+      "depends": ["settings bridge persistence", "loaded settings baseline", "native tray"],
+      "strategy": "ADAPT",
+      "status": "VERIFIED",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/settings-language-pre.md", "post": "docs/v1/reviews/appearance-commit-post.md"},
+      "evidence": ["docs/v1/evidence/macos/release-preflight-a9130f5.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-packaged-onboarding.py --app <unpacked-signed-app> --check-language-write-rejection --check-appearance-load-recovery",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/release-preflight-a9130f5.md"
+        }
+      },
+      "reviewDecisions": {
+        "pre": {"reviewer": "inventory", "result": "APPROVED"},
+        "post": {"reviewer": "visual", "result": "APPROVED"}
+      },
+      "findings": [
+        {"stage": "pre", "resolution": "设置写入成功后应用语言，队列逐项以最新已提交值合并。"},
+        {"stage": "post", "resolution": "启动读取失败阻止盲写，从恢复的磁盘配置重新合并局部修改。"}
+      ]
+    },
+    {
       "id": "settings.ui-editor",
       "owner": "application preferences / editor and terminal consumers",
       "source": [
