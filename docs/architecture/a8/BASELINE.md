@@ -18,6 +18,8 @@
 
 “冷”指数据根无缓存，操作系统页缓存未清空。首轮冷启动为 416.9 ms，保留在原始结果中。首份列表时间包含加载测量可执行文件和写出 JSON；窗口通过另一组原生 release bundle 测量。首窗用既有 `scripts/measure-launch.swift` 和本机 `dist/a7` bundle 取得 364.9、215.6、216.3 ms；bundle 为留存发行产物，本次未独立重建。空闲数据在启动后等待两秒，通过 `scripts/measure-process.py` 取 5 次。[首窗](evidence/A8.0/baseline-window.csv) · [空闲 CPU/RSS](evidence/A8.0/baseline-idle.csv)
 
+本地保留 A7 ZIP。复跑需要原解包路径时，执行 `ditto -x -k dist/a7/FlyEnv-Native-PoC-macOS-arm64.zip dist/a7`。移除重复解包副本前，已从 ZIP 解包逐文件比对应用并重新验证签名。
+
 ## 并发、替换和预算
 
 在同 SHA 的独立源码目录运行 `cargo test --locked -p flyenv-platform scan::tests`，退出 0。两项测试覆盖两个许可、旧代失效、过期检查、同文件并行 miss 合并、指纹或解析规则变更、失败重试以及探测中替换文件。A7 的 `crates/platform/src/scan.rs` 在排队前设置预算，Nginx 的 brew 枚举与版本探测分别传入固定 8 秒、5 秒上限；源码缺少将剩余扫描时间传入命令的路径。本阶段未测量 30 秒超时的墙钟上界。[测试记录](evidence/A8.0/baseline-structure.log)
