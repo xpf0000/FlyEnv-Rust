@@ -13,7 +13,7 @@ import Symbols from "./src/render/components/VueSvgIcon/svg.vue"
 
 document.documentElement.className = "light"
 document.documentElement.lang = "en"
-window.Server = { isWindows: false, isMacOS: true, ApacheDir: "/apache-proof", BaseDir: "/service-proof" }
+window.Server = { isWindows: false, isMacOS: true, ApacheDir: "/apache-proof", BaseDir: new URLSearchParams(location.search).get("baseDir") || "/service-proof" }
 window.readModel = () => editor.getModels().map((model) => model.getValue())
 window.visibleEditorValues = () => editor.getEditors()
   .filter(view => view.getDomNode()?.isConnected && view.getDomNode().getClientRects().length)

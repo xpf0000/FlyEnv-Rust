@@ -1,0 +1,5 @@
+stopped [["el-card",294,88,884,692,false],["el-table__row",295,201.1953125,882,53,false]]
+running [["el-card",294,88,884,692,false],["cursor-pointer",564.4765625,104,262.6171875,28,false],["el-table__row",295,201.1953125,882,53,false]]
+config [["el-card",294,88,884,692,false],["monaco-editor",303,97,866,605,false],["el-card__footer",295,710,882,69,false]]
+log [["el-card",294,88,884,692,false],["monaco-editor",303,97,866,605,false],["el-card__footer",295,710,882,69,false]]
+Verified first selected Consul row, stopped/running tools, intercepted directory and Web UI requests, exact configuration and shared log text.
