@@ -21,3 +21,9 @@
 固定原版 1200 × 800、展开侧栏，项目表可视宽 882，总宽 940。横向滚轮移动 34 点，表头与表身同步移动 34，右端为 58。1257、1258、1259 外宽下表体分别宽 940、940、941。原先为了露出操作按钮而缩窄 Links 的方案错移整行，已撤除。现 Links 固定 300，Path 和 Comment 平分超过 780 的宽度，奇数点归 Path。原版 sort.vue 查找的 data-node-project-id 与 index.vue 实际绑定不同，未添加排序后自动居中。
 
 复测右滚后从三点进入菜单、原地排序与关闭保存、左滚后快编和版本浮层。已有环境文件抽屉改用原版遮罩、导航与工具栏宽度。[行操作后审](../../reviews/project-actions-post.md)另追踪目录移走后停止及异常端口。损坏数字的原始文本只读回显，严格写入契约不变。当前未补系统级双击事件的原生注入。
+
+## 安装行备注清空回归
+
+在 667c130 上复测 `nsh test tests/ui/InstalledRows.test.tsx --target macos`，短按清空后提交仍为 friend，四次均失败。固定原版 `ServiceManager/base.vue`、`setup.ts` 与 9f8dd196 使用 clearable 输入框，Element Plus 在按下清空时阻止失焦。NSH 的 macOS 指针按下先处理焦点，随后才触发按钮动作。
+
+初试延后保存 100 毫秒，短按通过。独立后审 note_post 指出长按与立即离页风险。新增 `app.longPress` 后旧方案实测 2/3，空草稿变成 null，输入框已被卸载。最终在编辑区用 `focusable={false}` 保留原生输入焦点，普通失焦仍立即发起保存，已撤除计时器。两轮 AppKit 各 3/3，覆盖长按清空后 Escape 恢复、短按清空 160 毫秒后仍在编辑且未写盘、提交空值和跨行保存。note_post 复核新 diff 和正反日志通过。NSH 仍提示 SVG 字体及 macOS Tokens 警告。仅验证上述交互。

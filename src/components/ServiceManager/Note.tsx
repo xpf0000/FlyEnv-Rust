@@ -77,6 +77,8 @@ export function Note(p: { bin: string; notes: NonNullable<ServiceManagerProvider
     >
       <View
         class="h-7 flex-row items-center rounded border border-input bg-card px-1 focus-within:border-primary"
+        // Keep the native field active on pointer-down inside its clear control.
+        focusable={false}
         onFocusIn={() => focused.set(true)}
         onFocusOut={() => {
           focused.set(false)
