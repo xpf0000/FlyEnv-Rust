@@ -156,3 +156,29 @@ fn shutdown_reaps_detached_child() {
     assert_eq!(kill(pid, None), Err(Errno::ESRCH));
     assert_eq!(manager.running(id).unwrap(), None);
 }
+
+#[test]
+fn prewarmed_pty_reserves_its_identity_until_launch_drop_or_shutdown() {
+    let manager = TerminalManager::default();
+    let mut options = SessionOptions::new("update");
+    options.namespace = Some("fixture".into());
+    let reserve = || {
+        manager
+            .reserve_managed(options.clone(), "package", CommandSpec::default())
+            .unwrap()
+    };
+    let shell = |options| manager.open(options, "shell", CommandSpec::default());
+    let pty = reserve();
+    assert!(shell(options.clone()).is_err());
+    let other = shell(SessionOptions::new("update")).unwrap();
+    manager.close(other.id).unwrap();
+    drop(pty);
+    let pty = reserve();
+    manager.close_all().unwrap();
+    let current = reserve();
+    assert!(pty.launch(|| Ok(())).is_err());
+    assert!(shell(options.clone()).is_err());
+    let id = current.launch(|| Ok(())).unwrap().id;
+    manager.close(id).unwrap();
+    manager.close(shell(options).unwrap().id).unwrap();
+}

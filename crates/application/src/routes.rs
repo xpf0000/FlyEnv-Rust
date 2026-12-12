@@ -154,6 +154,60 @@ pub(crate) fn invoke(
                 environment,
             )?)
         }
+        #[cfg(target_os = "macos")]
+        "brewUpdates" => {
+            let spec = module.package_catalog().ok_or_else(unsupported)?;
+            encode(flyenv_core::package_manager::catalog::upgrade::updates(
+                &spec,
+                parse(body)?,
+            )?)
+        }
+        #[cfg(target_os = "macos")]
+        "brewPrepare" => {
+            let spec = module.package_catalog().ok_or_else(unsupported)?;
+            encode(
+                runtime
+                    .packages
+                    .prepare_upgrade(name, &spec, parse(body)?)?,
+            )
+        }
+        #[cfg(target_os = "macos")]
+        "brewUpgrade" => {
+            let spec = module.package_catalog().ok_or_else(unsupported)?;
+            encode(runtime.packages.open_upgrade(
+                &runtime.terminals,
+                name,
+                &spec,
+                parse(body)?,
+                |target| {
+                    let module = registry.get(&target.module)?;
+                    let owner = module
+                        .service()
+                        .filter(|s| s.supports_upgrade_stop())
+                        .ok_or_else(unsupported)?;
+                    owner.stop_for_upgrade(&target.bin, target.pid, target.generation)
+                },
+            )?)
+        }
+        #[cfg(target_os = "macos")]
+        "brewCleanup" => {
+            let spec = module.package_catalog().ok_or_else(unsupported)?;
+            encode(
+                runtime
+                    .packages
+                    .open_cleanup(&runtime.terminals, name, &spec, parse(body)?)?,
+            )
+        }
+        #[cfg(target_os = "macos")]
+        "brewStopping" => {
+            module.package_catalog().ok_or_else(unsupported)?;
+            encode(runtime.packages.stopping(name, parse(body)?)?)
+        }
+        #[cfg(target_os = "macos")]
+        "brewCancel" => {
+            module.package_catalog().ok_or_else(unsupported)?;
+            encode(runtime.packages.cancel_pending(name, parse(body)?)?)
+        }
         "packageCatalog" => {
             let spec = module.package_catalog().ok_or_else(unsupported)?;
             #[derive(Deserialize)]

@@ -1,7 +1,8 @@
-import { request, type CatalogOpen, type PackageRow } from "../../bridge"
+import { request, type BrewFormulaSnapshot, type CatalogOpen, type PackageRow } from "../../bridge"
 import { nativeTerminalChannel, type TerminalOpened } from "../Terminal/Provider"
 import type { TerminalSessions } from "../Terminal/Sessions"
 import { confirm } from "../UI"
+import { brewUpdates, selection, type BrewUpdates } from "./brew/Updates"
 import { PackageTaskController } from "./brew/Controller"
 import { packageCommand, type Manager, type PackageSources } from "./PackageSources"
 import { notify } from "../../core/Notification"
@@ -11,6 +12,7 @@ interface Owner {
   module: string
   label: string
   tap?: string
+  warnSeries?: boolean
   installed: () => Promise<boolean>
 }
 
@@ -36,6 +38,32 @@ export class CatalogOperations extends PackageTaskController {
         notify(result.outcome === "canceled" ? "terminalCanceled" : "managerCatalog.exited", detail, result.outcome !== "succeeded", { code: result.code })
       },
     })
+    this.updates = brewUpdates(sessions)
+  }
+  readonly updates: BrewUpdates
+  private updateOwner() {
+    return { ...this.owner, catalog: () => this.catalogs.load("brew", true) }
+  }
+  ownBrewTerminal() {
+    return this.updates.visible() && this.updates.owns(this.owner.module)
+  }
+  brewBusy() {
+    return this.updates.busy() || super.pending()
+  }
+  override pending() {
+    return super.pending() || this.updates.owns(this.owner.module)
+  }
+  override dispose() {
+    this.updates.dispose(this.owner.module)
+    super.dispose()
+  }
+  upgrade(row: PackageRow, snapshot: BrewFormulaSnapshot) {
+    if (this.active && !this.brewBusy() && snapshot.eligible)
+      void this.updates.prepare(this.updateOwner(), selection(row, snapshot))
+  }
+  cleanup(row: PackageRow, snapshot: BrewFormulaSnapshot) {
+    if (this.active && !this.brewBusy() && snapshot.kegs.length > 1 && snapshot.reason !== "identity")
+      this.updates.cleanup(this.updateOwner(), selection(row, snapshot))
   }
   prepare() {
     if (this.tap && this.catalogs.brew.error()?.code === "tapMissing")

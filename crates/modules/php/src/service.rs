@@ -15,6 +15,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(target_os = "macos")]
+mod upgrade;
+
 #[derive(Default)]
 pub(super) struct Instance {
     state: Mutex<OwnedService>,
@@ -35,10 +38,14 @@ impl Instance {
         owner.check_before_stop(action)?;
         owner.request_stop(|_| Err(Error::new("platform", "PHP-FPM requires Unix")))?;
         drop(owner);
+        self.wait_for_stop()
+    }
+    fn wait_for_stop(&self) -> Result<ServiceStatus> {
         let until = Instant::now() + Duration::from_secs(8);
         loop {
             let s = self.status()?;
-            if s.state != Phase::Stopping {
+            // A disappearing FPM master can precede the supervisor exit observation.
+            if s.state != Phase::Stopping && s.pid.is_none() {
                 return Ok(s);
             }
             if Instant::now() >= until {
@@ -223,6 +230,18 @@ impl CheckProvider for PhpModule {
     }
 }
 impl ServiceProvider for PhpModule {
+    #[cfg(target_os = "macos")]
+    fn supports_upgrade_stop(&self) -> bool {
+        true
+    }
+    #[cfg(target_os = "macos")]
+    fn stop_for_upgrade(&self, bin: &Path, pid: u32, generation: u64) -> Result<()> {
+        let owner = lock(&self.instances)?
+            .get(bin)
+            .cloned()
+            .ok_or_else(upgrade::changed)?;
+        owner.stop_for_upgrade(bin, pid, generation)
+    }
     fn owned_statuses(&self) -> Result<Vec<ServiceStatus>> {
         self.statuses()
     }

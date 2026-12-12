@@ -1,0 +1,149 @@
+// Node 24. Production request decoding, version-page task and PTY connection.
+// Only the native bridge, signals and notification presentation are replaced.
+import assert from "node:assert/strict"
+import {registerHooks} from "node:module"
+
+const imports = {
+  nsh: "export function signal(value) { const read = () => value; read.set = next => { value = next }; return read }",
+  "flyenv-native": "export const FlyEnv = { request: (...args) => globalThis.native(...args) }",
+  "../../../core/Notification": "export function notify() {} export function fail(error) { globalThis.errors.push(error) }",
+}
+registerHooks({resolve(name, context, next) {
+  if (Object.hasOwn(imports, name)) return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(imports[name]) }
+  if (name.startsWith(".") && !name.endsWith(".ts"))
+    return next(name + (/\/(lang|bridge)$/.test(name) ? "/index.ts" : ".ts"), context)
+  return next(name, context)
+}})
+const {brewUpdates} = await import("../../src/components/VersionManager/brew/Updates.ts")
+const settle = () => new Promise(resolve => setImmediate(resolve))
+const backend = {}
+globalThis.errors = []
+let calls = []
+globalThis.native = async (route, body) => {
+  const args = JSON.parse(body)
+  calls.push([route,args])
+  assert.ok(backend[route], route)
+  return JSON.stringify(await backend[route](args))
+}
+const deferred = () => Promise.withResolvers()
+let open, read, refresh, installed, updates, close
+const selection = {managerPath:"/fixture/brew",name:"test",version:"2",fingerprint:"abc"}
+const scope = {}
+const controller = brewUpdates(scope)
+assert.equal(controller,brewUpdates(scope))
+assert.notEqual(controller,brewUpdates({}))
+const owner = {
+  module:"fixture",
+  installed() { installed++; return refresh.promise },
+  catalog() { updates++; throw new Error("broken catalog") },
+}
+const reset = () => {
+  calls = []
+  installed = updates = close = 0
+  open = deferred()
+  read = deferred()
+  refresh = deferred()
+}
+const count = name => calls.filter(([route]) => name === route).length
+const done = {code:0,finished:true,canceled:false,data:"Done",next:1,error:null,more:false,truncated:false}
+backend["fixture.brewPrepare"] = () => ({previewId:"capability",module:"fixture",targets:[]})
+backend["fixture.brewUpgrade"] = backend["fixture.brewCleanup"] = () => open.promise
+backend["fixture.brewCancel"] = () => true
+backend["terminal.read"] = () => read.promise
+backend["terminal.write"] = backend["terminal.resize"] = () => null
+backend["terminal.close"] = () => { close++; return done }
+
+reset()
+await Promise.all([controller.prepare(owner,selection), controller.prepare(owner,selection)])
+assert.equal(count("fixture.brewPrepare"),1)
+controller.decline()
+controller.confirm(true)
+assert.equal(count("fixture.brewUpgrade"),0)
+await controller.prepare(owner,selection)
+controller.confirm(false)
+controller.confirm(true)
+controller.cleanup(owner, selection)
+controller.cancel()
+controller.cancel()
+assert.equal(count("fixture.brewUpgrade"),1)
+assert.equal(calls.find(([k]) => k === "fixture.brewUpgrade")[1].keepOldVersions,false)
+assert.equal(count("fixture.brewCancel"),1)
+assert.equal(count("fixture.brewCleanup"),0)
+open.resolve({id:1})
+await settle()
+assert.deepEqual(calls.filter(([k])=>k==="terminal.write").map(([,a])=>a.data),["\x03"])
+assert.equal(count("terminal.read"),1)
+read.resolve({...done,code:130,canceled:true})
+await settle()
+assert.equal(controller.phase(),"refreshing")
+controller.dismiss()
+assert.equal(controller.visible(), true)
+assert.deepEqual([installed,updates,close],[1,1,1])
+refresh.resolve(true)
+await settle()
+assert.equal(controller.phase(),"failed")
+assert.match(controller.diagnostic(),/broken catalog/)
+controller.dismiss()
+console.log("Passed one preview, cancellation before receipt, single Ctrl+C, exit with refresh failure")
+
+reset()
+owner.catalog = () => { updates++; return true }
+controller.cleanup(owner, selection)
+open.resolve({id:2})
+await settle()
+const first = read
+read = deferred()
+first.resolve({...done,code:null,finished:false,data:"x".repeat(70000),more:true})
+await new Promise(resolve=>setTimeout(resolve,20))
+let history = ""
+const detach = controller.bind({focus(){},reset(){},write(s){history += s}})
+assert.equal(history.length,65536)
+detach()
+controller.resize(93,33)
+controller.write("y")
+controller.write("\r")
+await settle()
+assert.deepEqual(calls.filter(([k])=>k==="terminal.write").map(([,a])=>a.data),["y","\r"])
+assert.equal(calls.filter(([k])=>k==="terminal.resize").at(-1)[1].cols,93)
+read.resolve(done)
+refresh.resolve(false)
+await settle()
+assert.equal(controller.phase(),"refreshFailed")
+assert.deepEqual([installed,updates,close],[1,1,1])
+assert.equal(count("fixture.brewCleanup"),1)
+controller.dismiss()
+console.log("Passed 65536 tail, reattachment, resize and ordered input, independent refresh without replay")
+
+reset()
+controller.cleanup(owner, selection)
+open.reject(new Error(JSON.stringify({code:"catalogChanged",message:"changed"})))
+await settle()
+assert.equal(controller.phase(),"failed")
+assert.deepEqual([installed,updates,close],[0,0,0])
+controller.dismiss()
+reset()
+controller.cleanup(owner, selection)
+open.resolve({id:3})
+await settle()
+read.reject(new Error("transport lost after submit"))
+await settle()
+assert.equal(controller.phase(),"unknown")
+controller.dismiss()
+assert.equal(controller.busy(),true)
+controller.cleanup(owner, selection)
+assert.equal(count("fixture.brewCleanup"),1)
+assert.deepEqual([installed,updates,close],[0,0,0])
+assert.deepEqual(errors,[])
+console.log("Passed known failure and unknown command outcome without false refresh or replay")
+reset()
+const crashed = brewUpdates({})
+crashed.cleanup(owner,selection)
+open.reject(new Error(JSON.stringify({code:"worker",message:"worker exited"})))
+await settle()
+assert.equal(crashed.phase(),"unknown")
+crashed.dismiss()
+crashed.cleanup(owner,selection)
+assert.equal(crashed.busy(),true)
+assert.equal(count("fixture.brewCleanup"),1)
+assert.deepEqual([installed,updates,close],[0,0,0])
+console.log("Passed native worker loss without replay")

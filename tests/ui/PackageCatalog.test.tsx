@@ -37,7 +37,7 @@ test("source tab owns catalog, errors, retry and confirmed clipboard commands", 
 })
 
 test("a custom MacPorts prefix copies its own unprivileged install commands", async () => {
-  const app = await open("./PackageCatalogProbe.tsx", {platform: "macos"})
+  const app = await open("./PackageCatalogProbe.tsx", { platform: "macos", width: 980, height: 650 })
   await app.waitFor("text:Inactive")
   await app.press("id:catalog-refresh")
   await app.waitFor("text:reads 0/2")

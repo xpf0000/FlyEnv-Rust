@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 // Homebrew can return owner/tap/formula. Keep that identity, restricting version
 // discovery and every subsequent argv to the module's declared formula family.
-fn allowed(name: &str, spec: &CatalogSpec) -> bool {
+pub(super) fn allowed(name: &str, spec: &CatalogSpec) -> bool {
     let parts: Vec<_> = name.split('/').collect();
     if !matches!(parts.len(), 1 | 3)
         || parts.iter().any(|p| {

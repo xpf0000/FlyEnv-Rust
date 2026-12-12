@@ -1,0 +1,74 @@
+--cellar
+--prefix
+info --json --formula composer
+--prefix
+--cellar
+info --json=v2 --formula homebrew/core/composer
+outdated --json=v2 --formula homebrew/core/composer
+--cellar
+--prefix
+info --json=v2 --formula homebrew/core/composer
+outdated --json=v2 --formula homebrew/core/composer
+info --json=v2 --installed --formula
+--cellar
+--prefix
+outdated --json=v2 --formula homebrew/core/composer
+info --json=v2 --formula homebrew/core/composer
+info --json=v2 --installed --formula
+--cellar
+--prefix
+outdated --json=v2 --formula homebrew/core/composer
+info --json=v2 --formula homebrew/core/composer
+info --json=v2 --installed --formula
+--prefix
+--cellar
+info --json=v2 --formula homebrew/core/composer
+outdated --json=v2 --formula homebrew/core/composer
+info --json=v2 --installed --formula
+upgrade --formula --verbose homebrew/core/composer
+info --json --formula composer
+--cellar
+--prefix
+info --json=v2 --formula homebrew/core/composer
+outdated --json=v2 --formula homebrew/core/composer
+info --json --formula nginx
+--prefix
+--cellar
+info --json=v2 --formula homebrew/core/composer
+outdated --json=v2 --formula homebrew/core/composer
+--cellar
+--prefix
+outdated --json=v2 --formula homebrew/core/composer
+info --json=v2 --formula homebrew/core/composer
+--prefix
+--cellar
+cleanup --verbose homebrew/core/composer
+info --json --formula composer
+--cellar
+--prefix
+outdated --json=v2 --formula homebrew/core/composer
+info --json=v2 --formula homebrew/core/composer
+--prefix
+--cellar
+info --json=v2 --formula homebrew/core/composer
+outdated --json=v2 --formula homebrew/core/composer
+--cellar
+--prefix
+cleanup --verbose homebrew/core/composer
+info --json --formula composer
+--prefix
+--cellar
+outdated --json=v2 --formula homebrew/core/composer
+info --json=v2 --formula homebrew/core/composer
+--prefix
+--cellar
+info --json=v2 --formula homebrew/core/composer
+outdated --json=v2 --formula homebrew/core/composer
+--prefix
+--cellar
+cleanup --verbose homebrew/core/composer
+info --json --formula composer
+--prefix
+--cellar
+outdated --json=v2 --formula homebrew/core/composer
+info --json=v2 --formula homebrew/core/composer

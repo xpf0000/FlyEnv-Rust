@@ -174,6 +174,76 @@ export interface PackageCatalog {
   rows: PackageRow[]
   warnings: string[]
 }
+export interface BrewIdentity {
+  bin: string
+  prefix: string
+  cellar: string
+  arch: string
+}
+export interface BrewFormulaSnapshot {
+  identity: BrewIdentity
+  formula: string
+  tap: string
+  installedVersions: string[]
+  availableVersion: string
+  kegs: string[]
+  affectedRacks: string[]
+  pinned: boolean
+  outdated: boolean
+  eligible: boolean
+  reason?: string
+  fingerprint: string
+}
+export interface BrewUpgradeFailure {
+  formula: string
+  error: string
+}
+export interface BrewUpgradeCatalog {
+  rows: BrewFormulaSnapshot[]
+  failures: BrewUpgradeFailure[]
+}
+export interface BrewUpdatesRequest {
+  managerPath: string
+  names: string[]
+}
+export interface BrewServiceTarget {
+  module: string
+  bin: string
+  version: string
+  pid: number
+  generation: number
+}
+export interface BrewUpgradePreview {
+  previewId: string
+  module: string
+  snapshot: BrewFormulaSnapshot
+  targets: BrewServiceTarget[]
+}
+export interface BrewSelection {
+  managerPath: string
+  name: string
+  version: string
+  fingerprint: string
+}
+export interface BrewSession {
+  key: string
+  confirmed: boolean
+  resumeOnly: boolean
+  cols: number
+  rows: number
+}
+export interface BrewUpgradeRequest {
+  session: BrewSession
+  previewId: string
+  keepOldVersions: boolean
+}
+export interface BrewCleanupRequest {
+  session: BrewSession
+  selection: BrewSelection
+}
+export interface BrewCancel {
+  key: string
+}
 export interface VersionRemoval {
   version: string
   confirmed: boolean

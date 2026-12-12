@@ -7,9 +7,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[derive(Clone)]
 pub(crate) struct Installation {
-    prefix: PathBuf,
-    cellar: PathBuf,
+    pub(crate) prefix: PathBuf,
+    pub(crate) cellar: PathBuf,
+    pub(crate) racks: Option<Vec<PathBuf>>,
 }
 
 impl Installation {
@@ -17,8 +19,22 @@ impl Installation {
         let Some(bin) = bin.filter(|path| path.is_absolute()) else {
             return true;
         };
+        let affected = |path: &Path| {
+            self.racks.as_ref().map_or_else(
+                || path.starts_with(&self.cellar),
+                |racks| racks.iter().any(|rack| path.starts_with(rack)),
+            )
+        };
         match bin.canonicalize() {
-            Ok(path) => path.starts_with(&self.cellar),
+            Ok(path) => affected(&path),
+            Err(_)
+                if bin.starts_with(&self.cellar)
+                    && !bin
+                        .components()
+                        .any(|p| p == std::path::Component::ParentDir) =>
+            {
+                affected(bin)
+            }
             // A missing opt/bin alias under this prefix cannot prove independence.
             Err(_) => {
                 bin.starts_with(&self.cellar)
@@ -29,6 +45,38 @@ impl Installation {
             }
         }
     }
+}
+
+pub(crate) fn identify(path: &Path) -> Result<Installation> {
+    let directory = |query| -> Result<PathBuf> {
+        let reader = Reader {
+            bin: path,
+            deadline: Instant::now() + Duration::from_secs(120),
+            notices: Default::default(),
+        };
+        let raw = reader.read(&[query])?;
+        let dir = Path::new(raw.trim());
+        if !dir.is_absolute() || !dir.is_dir() {
+            return Err(Error::new(
+                "managerFailed",
+                "Cannot verify the Homebrew installation",
+            ));
+        }
+        Ok(dir.canonicalize()?)
+    };
+    let cancel = flyenv_platform::command::Cancellation::current().unwrap_or_default();
+    std::thread::scope(|scope| -> Result<Installation> {
+        let prefix = scope.spawn(|| cancel.run(|| directory("--prefix")));
+        let cellar = directory("--cellar");
+        let prefix = prefix
+            .join()
+            .map_err(|_| Error::new("managerFailed", "Homebrew prefix query failed"))??;
+        Ok(Installation {
+            prefix,
+            cellar: cellar?,
+            racks: None,
+        })
+    })
 }
 
 pub(crate) fn formula_command(
@@ -44,34 +92,7 @@ pub(crate) fn formula_command(
         locate(PackageSource::Brew, false)?
             .ok_or_else(|| Error::new("managerMissing", "Homebrew executable not found"))?
     };
-    let directory = |query| -> Result<PathBuf> {
-        let reader = Reader {
-            bin: &path,
-            deadline: Instant::now() + Duration::from_secs(120),
-            notices: Default::default(),
-        };
-        let raw = reader.read(&[query])?;
-        let dir = Path::new(raw.trim());
-        if !dir.is_absolute() || !dir.is_dir() {
-            return Err(Error::new(
-                "managerFailed",
-                "Cannot verify the Homebrew installation",
-            ));
-        }
-        Ok(dir.canonicalize()?)
-    };
-    let cancel = flyenv_platform::command::Cancellation::current().unwrap_or_default();
-    let installation = std::thread::scope(|scope| -> Result<Installation> {
-        let prefix = scope.spawn(|| cancel.run(|| directory("--prefix")));
-        let cellar = directory("--cellar");
-        let prefix = prefix
-            .join()
-            .map_err(|_| Error::new("managerFailed", "Homebrew prefix query failed"))??;
-        Ok(Installation {
-            prefix,
-            cellar: cellar?,
-        })
-    })?;
+    let installation = identify(&path)?;
     let formula = if name.contains('/') {
         name.to_owned()
     } else {
@@ -110,7 +131,11 @@ mod tests {
         std::fs::write(&other, "").unwrap();
         symlink(&other, prefix.join("outside")).unwrap();
         symlink(&installed, root.join("alias")).unwrap();
-        let installation = Installation { prefix, cellar };
+        let installation = Installation {
+            prefix,
+            cellar,
+            racks: None,
+        };
         assert!(installation.contains(None));
         assert!(installation.contains(Some(Path::new("relative"))));
         for path in ["brew/opt/unknown", "brew/Cellar/missing", "alias"] {

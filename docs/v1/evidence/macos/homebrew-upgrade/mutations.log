@@ -1,0 +1,4 @@
+upgrade --formula --verbose homebrew/core/composer 1
+cleanup --verbose homebrew/core/composer 1
+cleanup --verbose homebrew/core/composer 1
+cleanup --verbose homebrew/core/composer 1

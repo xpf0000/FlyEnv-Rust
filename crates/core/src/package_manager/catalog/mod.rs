@@ -5,6 +5,8 @@ mod brew;
 pub(crate) mod installation;
 pub mod operation;
 mod port;
+#[cfg(target_os = "macos")]
+pub mod upgrade;
 use flyenv_module_api::package_catalog::{
     CatalogSpec, PackageCatalog, PackageManagers, PackageSource,
 };
@@ -100,13 +102,27 @@ impl Reader<'_> {
                 "Package catalog query timed out",
             ));
         }
-        let output = flyenv_platform::command::command_output(
-            Command::new(self.bin)
-                .args(args)
-                .env("LC_ALL", "C")
-                .env("HOMEBREW_NO_AUTO_UPDATE", "1")
-                .env("HOMEBREW_NO_ANALYTICS", "1")
-                .env("HOMEBREW_NO_ENV_HINTS", "1"),
+        let mut command = Command::new(self.bin);
+        command
+            .args(args)
+            .env("LC_ALL", "C")
+            .env("HOMEBREW_NO_AUTO_UPDATE", "1")
+            .env("HOMEBREW_NO_ANALYTICS", "1")
+            .env("HOMEBREW_NO_ENV_HINTS", "1");
+        let read = flyenv_platform::command::command_output;
+        #[cfg(target_os = "macos")]
+        let read: fn(&mut Command, Duration) -> _ = if args.contains(&"--json=v2")
+            || matches!(args.first(), Some(&"--cellar" | &"--prefix"))
+        {
+            command
+                .env("HOMEBREW_NO_ASK", "1")
+                .env("HOMEBREW_NO_INSTALL_CLEANUP", "1");
+            flyenv_platform::command::catalog_output
+        } else {
+            read
+        };
+        let output = read(
+            &mut command,
             self.deadline.saturating_duration_since(Instant::now()),
         )
         .map_err(|e| match e.kind() {
@@ -114,7 +130,13 @@ impl Reader<'_> {
             std::io::ErrorKind::TimedOut => Error::new("managerTimeout", e),
             _ => Error::new("managerFailed", format!("{}: {e}", self.bin.display())),
         })?;
-        if !output.status.success() {
+        // Only outdated uses exit 1 for a valid JSON result. The caller still
+        // checks the formulae schema. Timeouts and signals never reach this case.
+        let outdated = args.starts_with(&["outdated", "--json=v2"])
+            && output.status.code() == Some(1)
+            && serde_json::from_slice::<serde_json::Value>(&output.stdout)
+                .is_ok_and(|v| v.is_object());
+        if !output.status.success() && !outdated {
             let diagnostic = String::from_utf8_lossy(&output.stderr);
             let detail: String = diagnostic.trim().chars().take(512).collect();
             return Err(Error::new(

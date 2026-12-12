@@ -1,5 +1,8 @@
 //! Canonical samples come from production Serde DTOs and the real registered routes.
 
+#[cfg(target_os = "macos")]
+#[path = "wire/brew.rs"]
+mod brew;
 #[path = "wire/consul.rs"]
 mod consul;
 #[path = "wire/cron.rs"]
@@ -96,6 +99,8 @@ fn serialize_bridge_contracts() {
         TransferState::Error,
     ];
     let mut common = BTreeMap::new();
+    #[cfg(target_os = "macos")]
+    brew::samples(&mut common);
     common.insert(
         "LicenseStatus",
         json!([

@@ -6,6 +6,7 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
+| Homebrew 更新与清理 | [实测](evidence/macos/homebrew-upgrade.md)覆盖真实 Nginx 更新预览、两个 PHP-FPM 池精确停服、Composer 正常窗口和私有包命令。系统包未变更。[共享实现及已拍状态后审通过](reviews/homebrew-upgrade-post.md)，PHP 来源冲突、父页签与扩展消费另验。 |
 | Homebrew 普通变更 | macOS 真实受管服务与隔离包命令通过同目录互斥、独立目录放行和旧客户端复验。已验项目拦截、已识别后代回收与关机等待，[独立后审](reviews/homebrew-mutation-post.md)通过。系统包写入未验。[记录](evidence/macos/homebrew-mutation.md) |
 | 常用配置 | 九项与源码共享草稿。隔离文件逐字比对，仅目标指令改变。已实跑默认/导入等操作相关的 AppKit fixture、实际重开恢复模式及默认模板，已拍四列、两列与中文深色。macOS 已验证导入及另存面板取消、Finder 选中配置文件及实际另存的文件名和字节。正向导入与显式保存、原生覆盖取消与替换，以及新建导出目录均已实测。配置写后重启已集成到 main（6f6e71d）。实测 Nginx 新 PID 返回更新后的 HTTP 内容，Redis 新 PID 返回新的 timeout；关闭或手动停止可以撤销在途重启，见 [独立后审](reviews/conf-restart-post.md)；原版真实组件和新版的同数据对照见 evidence/macos/original/README.md。 |
 | 静态版本 | 默认 Nginx 入口安装 1.28.0 与 1.27.4，确认 SHA 和两个实际可执行版本；取消/重试、重启、取消与确认卸载均已跑通。Homebrew/MacPorts 只读目录已合入 main（22001fa），Nginx/Redis 各两种来源在真实 macOS 窗口与系统剪贴板核对。失效回退、Homebrew 别名及环境复用均已修复。四次跨模块选择新增子进程 0 个，见[平台来源后审](reviews/version-sources-post.md)。 |

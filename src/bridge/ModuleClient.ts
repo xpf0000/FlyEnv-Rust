@@ -7,6 +7,8 @@ import {
   type ConfigFile,
   type Download,
   type Installation,
+  type BrewUpgradeCatalog,
+  type BrewUpdatesRequest,
   type PackageCatalog,
   type PackageManagers,
   type LogChunk,
@@ -57,6 +59,8 @@ export class ModuleClient<
   check = (bin: string) => this.call<{ output: string }>("check", { bin })
   packageManagers = () => this.call<PackageManagers>("packageManagers")
   packageCatalog = (source: "brew" | "port") => this.call<PackageCatalog>("packageCatalog", { source })
+  brewUpdates = (managerPath: string, names: string[]) =>
+    this.call<BrewUpgradeCatalog>("brewUpdates", { managerPath, names } satisfies BrewUpdatesRequest)
   catalog = () => this.call<Version[]>("catalog")
   download = (args: Readonly<{ version: string }>) => this.call<Download>("download", args)
   cancel = () => this.call<Download>("cancel")

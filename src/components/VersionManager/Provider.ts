@@ -1,8 +1,9 @@
+import type { BrewUpdates } from "./brew/Updates"
 import type {
   ModuleStaticItem as StaticVersion,
   Transfer,
 } from "../../core/Module/ModuleStaticItem"
-import type { PackageRow } from "../../bridge"
+import type { BrewFormulaSnapshot, PackageRow } from "../../bridge"
 import type { Manager, PackageSources } from "./PackageSources"
 export type { StaticVersion, Transfer }
 export type PackageCommand = "shell" | "version" | "install" | "uninstall"
@@ -22,7 +23,16 @@ export interface StaticSource {
 export interface VersionManagerProvider {
   title?: string
   catalogs?: PackageSources
-  operations?: { tap?: string; prepare(): void; run(source: Manager, row: PackageRow): void }
+  operations?: {
+    tap?: string
+    prepare(): void
+    run(source: Manager, row: PackageRow): void
+    updates?: BrewUpdates
+    ownBrewTerminal?(): boolean
+    brewBusy?(): boolean
+    upgrade?(row: PackageRow, snapshot: BrewFormulaSnapshot): void
+    cleanup?(row: PackageRow, snapshot: BrewFormulaSnapshot): void
+  }
   static?: StaticSource
   brew?: { formula: string; run(action: PackageCommand): void }
   homepage?: { label: string; url: string }

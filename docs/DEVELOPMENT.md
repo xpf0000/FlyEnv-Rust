@@ -163,3 +163,5 @@ python3 scripts/measure-architecture.py \
 ### macOS 扫描目录
 
 [目录复测](v1/evidence/macos/custom-path.md)使用隔离根。打开安装表的目录按钮，每次有效修改都会写入，关窗后重扫。删除只影响登记。重复目录按行处理。不要在产品初始化前向受管目录放入偏好文件。验证真实选择器时，按 verify-packaged-nginx.py 使用专用临时目录。
+
+Homebrew 更新和清理按[分层复测命令](v1/evidence/macos/homebrew-upgrade.md)执行。正常窗口运行 `python3 -B tests/ui/verify-homebrew-upgrade.py --screenshots-dir OUTPUT`。该脚本在私有目录录制命令。真实 Nginx 预览仅读取系统安装，需现有 brew 和 Nginx。精确停服测试将 FLYENV_TEST_PHP_FPM 指向可执行的 php-fpm，测试在临时目录运行独立副本。

@@ -112,7 +112,13 @@ pub(crate) fn command_output_checked(
     timeout: Duration,
     check: impl Fn() -> io::Result<()>,
 ) -> io::Result<Output> {
-    supervised_output(command, timeout, false, check)
+    supervised_output(command, timeout, false, OUTPUT_LIMIT, check)
+}
+
+/// Large local catalog responses retain the same deadline, cancellation and process ownership.
+#[cfg(target_os = "macos")]
+pub fn catalog_output(command: &mut Command, timeout: Duration) -> io::Result<Output> {
+    supervised_output(command, timeout, false, 16 * 1024 * 1024, check_active)
 }
 
 /// Isolated tools receive only the environment explicitly set on the Command.
@@ -122,7 +128,7 @@ pub fn isolated_output(
     timeout: Duration,
     check: impl Fn() -> io::Result<()>,
 ) -> io::Result<Output> {
-    supervised_output(command, timeout, true, || {
+    supervised_output(command, timeout, true, OUTPUT_LIMIT, || {
         check_active()?;
         check()
     })
@@ -132,6 +138,7 @@ fn supervised_output(
     command: &mut Command,
     timeout: Duration,
     isolated: bool,
+    limit: u64,
     check: impl Fn() -> io::Result<()>,
 ) -> io::Result<Output> {
     check()?;
@@ -189,7 +196,7 @@ exit $?
     let deadline = Instant::now() + timeout;
     let outcome = (|| loop {
         check()?;
-        if stdout.metadata()?.len().max(stderr.metadata()?.len()) > OUTPUT_LIMIT {
+        if stdout.metadata()?.len().max(stderr.metadata()?.len()) > limit {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "Command output limit exceeded",
@@ -227,8 +234,8 @@ exit $?
     let collect = |file: &mut std::fs::File| -> io::Result<Vec<u8>> {
         file.rewind()?;
         let mut bytes = Vec::new();
-        file.take(OUTPUT_LIMIT + 1).read_to_end(&mut bytes)?;
-        if bytes.len() as u64 > OUTPUT_LIMIT {
+        file.take(limit + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > limit {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "Command output limit exceeded",
@@ -246,6 +253,37 @@ exit $?
 #[cfg(all(test, unix))]
 mod isolated_tests {
     use super::*;
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn catalog_output_limit_is_scoped_to_catalogs() {
+        let read = |bytes: u64| {
+            let mut cmd = Command::new("/usr/bin/head");
+            cmd.args(["-c", &bytes.to_string(), "/dev/zero"]);
+            cmd
+        };
+        let timeout = Duration::from_secs(5);
+        let bytes = OUTPUT_LIMIT + 1;
+        assert_eq!(
+            command_output(&mut read(bytes), timeout)
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert_eq!(
+            catalog_output(&mut read(bytes), timeout)
+                .unwrap()
+                .stdout
+                .len() as u64,
+            bytes
+        );
+        assert_eq!(
+            catalog_output(&mut read(16 * OUTPUT_LIMIT + 1), timeout)
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::InvalidData
+        );
+    }
+
     #[test]
     fn private_command_receives_only_explicit_environment() {
         let mut cmd = Command::new("/bin/sh");

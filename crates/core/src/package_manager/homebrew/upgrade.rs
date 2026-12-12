@@ -1,0 +1,359 @@
+//! A preview is a bounded, single-use capability backed by trusted catalog state.
+//! Only a live TerminalManager session takes over the service guard at submission.
+mod services;
+
+use super::{HomebrewCoordinator, Installation};
+use crate::package_manager::catalog::{
+    installation::identify,
+    upgrade::{Preview, Selection, ServiceTarget, Snapshot, require_multiple, with_impact},
+};
+use flyenv_module_api::package_catalog::CatalogSpec;
+use flyenv_platform::command::check_active;
+use flyenv_shared::{Error, Result, lock};
+use flyenv_terminal::{CommandSpec, OpenMode, Opened, Program, SessionOptions, TerminalManager};
+use serde::{Deserialize, Serialize};
+use services::{StopMode, stop_all};
+use std::{collections::VecDeque, sync::Mutex};
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Session {
+    pub key: String,
+    pub confirmed: bool,
+    pub resume_only: bool,
+    pub cols: u32,
+    pub rows: u32,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UpgradeRequest {
+    pub session: Session,
+    pub preview_id: String,
+    pub keep_old_versions: bool,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CleanupRequest {
+    pub session: Session,
+    pub selection: Selection,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cancel {
+    pub key: String,
+}
+
+#[derive(Default)]
+struct Pending {
+    current: Option<(String, String)>,
+    stopping: bool,
+    // Bridge workers can deliver cancel before open even starts. Keep canceled
+    // keys bounded, independently of the brief window holding admission.
+    canceled: VecDeque<(String, String)>,
+}
+
+#[derive(Default)]
+pub(super) struct State {
+    previews: Mutex<VecDeque<(Preview, Selection)>>,
+    pending: Mutex<Pending>,
+}
+
+fn terminal(error: String) -> Error {
+    Error::new("terminal", error)
+}
+
+fn changed() -> Error {
+    Error::new(
+        "catalogChanged",
+        "Homebrew or running services changed. Confirm again.",
+    )
+}
+
+impl Session {
+    fn options(&self, module: &str) -> Result<SessionOptions> {
+        let invalid = |_| Error::new("argument", "Invalid terminal size");
+        Ok(SessionOptions {
+            key: self.key.clone(),
+            namespace: Some(module.to_owned()),
+            mode: if self.resume_only {
+                OpenMode::ResumeOnly
+            } else {
+                OpenMode::CreateOrResume
+            },
+            cols: self.cols.try_into().map_err(invalid)?,
+            rows: self.rows.try_into().map_err(invalid)?,
+        })
+    }
+}
+
+impl HomebrewCoordinator {
+    pub fn prepare_upgrade(
+        &self,
+        module: &str,
+        spec: &CatalogSpec,
+        selection: Selection,
+    ) -> Result<Preview> {
+        let snapshot = with_impact(selection.verify(spec)?)?;
+        let targets = {
+            let _starts = self.changing.write().unwrap_or_else(|p| p.into_inner());
+            self.targets(&snapshot.installation(), StopMode::ConfirmedOwners)?
+        };
+        let mut bytes = [0; 16];
+        getrandom::fill(&mut bytes).map_err(|e| Error::new("random", e))?;
+        let id = u128::from_ne_bytes(bytes);
+        let preview = Preview {
+            preview_id: format!("{id:032x}"),
+            module: module.into(),
+            snapshot,
+            targets,
+        };
+        let mut previews = lock(&self.upgrades.previews)?;
+        if previews.len() >= 100 {
+            previews.pop_front();
+        }
+        previews.push_back((preview.clone(), selection));
+        Ok(preview)
+    }
+
+    pub fn cancel_pending(&self, module: &str, request: Cancel) -> Result<bool> {
+        if request.key.is_empty() || request.key.len() > 128 {
+            return Err(terminal("terminal.invalid_session_key".into()));
+        }
+        let mut state = lock(&self.upgrades.pending)?;
+        let key = (module.into(), request.key);
+        if !state.canceled.contains(&key) {
+            if state.canceled.len() >= 100 {
+                let index = usize::from(state.canceled.front() == state.current.as_ref());
+                state.canceled.remove(index);
+            }
+            state.canceled.push_back(key);
+        }
+        Ok(true)
+    }
+
+    pub fn stopping(&self, module: &str, request: Cancel) -> Result<bool> {
+        let state = lock(&self.upgrades.pending)?;
+        Ok(state.stopping
+            && state
+                .current
+                .as_ref()
+                .is_some_and(|(owner, key)| owner == module && key == &request.key))
+    }
+
+    fn check_pending(&self) -> Result<()> {
+        check_active()?;
+        let state = lock(&self.upgrades.pending)?;
+        if state
+            .current
+            .as_ref()
+            .is_none_or(|key| state.canceled.contains(key))
+        {
+            return Err(Error::new("canceled", "Homebrew operation canceled"));
+        }
+        Ok(())
+    }
+
+    pub fn open_upgrade(
+        &self,
+        terminals: &TerminalManager,
+        module: &str,
+        spec: &CatalogSpec,
+        request: UpgradeRequest,
+        stop: impl Fn(&ServiceTarget) -> Result<()>,
+    ) -> Result<Opened> {
+        let owner = format!(
+            "upgrade:{}:{}",
+            request.preview_id, request.keep_old_versions
+        );
+        self.submit(terminals, module, request.session, &owner, |options| {
+            let (preview, selection) = {
+                let mut previews = lock(&self.upgrades.previews)?;
+                let index = previews
+                    .iter()
+                    .position(|(p, _)| p.preview_id == request.preview_id && p.module == module)
+                    .ok_or_else(changed)?;
+                previews.remove(index).ok_or_else(changed)?
+            };
+            let mut scope = preview.snapshot.installation();
+            if !request.keep_old_versions {
+                scope.racks = None;
+            }
+            self.guarded(scope, |scope| {
+                let verify = || {
+                    self.check_pending()?;
+                    let current = with_impact(selection.verify(spec)?)?;
+                    if current != preview.snapshot {
+                        return Err(changed());
+                    }
+                    self.check_pending()
+                };
+                verify()?;
+                if self.targets(&preview.snapshot.installation(), StopMode::ConfirmedOwners)?
+                    != preview.targets
+                {
+                    return Err(changed());
+                }
+                if !request.keep_old_versions
+                    && self.targets(scope, StopMode::ConfirmedOwners)? != preview.targets
+                {
+                    return Err(Error::new(
+                        "otherServices",
+                        "Stop other Homebrew services before automatic cleanup",
+                    ));
+                }
+                let action = if request.keep_old_versions {
+                    Action::Upgrade
+                } else {
+                    Action::AutomaticCleanup
+                };
+                let snapshot = &preview.snapshot;
+                let pty = terminals
+                    .reserve_managed(options, &owner, command(snapshot, action))
+                    .map_err(terminal)?;
+                self.check_pending()?;
+                lock(&self.upgrades.pending)?.stopping = !preview.targets.is_empty();
+                stop_all(&preview.targets, &stop)?;
+                lock(&self.upgrades.pending)?.stopping = false;
+                verify()?;
+                self.targets(scope, StopMode::Manual)?;
+                if !request.keep_old_versions {
+                    verify_cellar(snapshot)?;
+                }
+                self.launch(pty)
+            })
+        })
+    }
+
+    pub fn open_cleanup(
+        &self,
+        terminals: &TerminalManager,
+        module: &str,
+        spec: &CatalogSpec,
+        request: CleanupRequest,
+    ) -> Result<Opened> {
+        let owner = format!(
+            "cleanup:{}:{}",
+            request.selection.name, request.selection.fingerprint
+        );
+        self.submit(terminals, module, request.session, &owner, |options| {
+            let row = require_multiple(request.selection.verify(spec)?)?;
+            self.guarded(row.installation(), |scope| {
+                self.targets(scope, StopMode::Manual)?;
+                self.check_pending()?;
+                let pty = terminals
+                    .reserve_managed(options, &owner, command(&row, Action::Cleanup))
+                    .map_err(terminal)?;
+                verify_cellar(&row)?;
+                self.launch(pty)
+            })
+        })
+    }
+
+    fn launch(&self, pty: flyenv_terminal::Reservation<'_>) -> Result<Opened> {
+        // Preserve a structured cancellation when it arrives during the last
+        // Cellar check or while waiting to acquire the terminal lifecycle lock.
+        let mut rejected = None;
+        let result = pty.launch(|| {
+            self.check_pending().map_err(|error| {
+                let message = error.to_string();
+                rejected = Some(error);
+                message
+            })
+        });
+        result.map_err(|message| rejected.unwrap_or_else(|| terminal(message)))
+    }
+
+    fn submit(
+        &self,
+        terminals: &TerminalManager,
+        module: &str,
+        session: Session,
+        owner: &str,
+        begin: impl FnOnce(SessionOptions) -> Result<Opened>,
+    ) -> Result<Opened> {
+        let options = session.options(module)?;
+        let mut active = lock(&self.active_mutation)?;
+        if let Some(opened) = terminals.existing(&options, owner).map_err(terminal)? {
+            return Ok(opened);
+        }
+        if session.resume_only {
+            return Err(terminal("terminal.session_missing".into()));
+        }
+        if !session.confirmed {
+            return Err(terminal("terminal.confirmation_required".into()));
+        }
+        if let Some(id) = *active
+            && terminals.running(id).map_err(terminal)? == Some(true)
+        {
+            return Err(terminal("terminal.brew_busy".into()));
+        }
+        check_active()?;
+        lock(&self.upgrades.pending)?.current = Some((module.into(), session.key));
+        let result = self.check_pending().and_then(|()| begin(options));
+        {
+            let mut state = lock(&self.upgrades.pending)?;
+            state.current = None;
+            state.stopping = false;
+        }
+        let opened = result?;
+        *active = Some(opened.id);
+        Ok(opened)
+    }
+
+    fn guarded(
+        &self,
+        scope: Installation,
+        run: impl FnOnce(&Installation) -> Result<Opened>,
+    ) -> Result<Opened> {
+        // Drain starts accepted before the operation. Unrelated starts and other
+        // shell sessions remain usable during long checks and scoped stops.
+        *self.changing.write().unwrap_or_else(|p| p.into_inner()) = Some((None, scope.clone()));
+        let result = run(&scope);
+        *self.changing.write().unwrap_or_else(|p| p.into_inner()) =
+            result.as_ref().ok().map(|opened| (Some(opened.id), scope));
+        result
+    }
+}
+
+fn verify_cellar(row: &Snapshot) -> Result<()> {
+    let now = identify(&row.identity.bin)?;
+    if now.cellar != row.identity.cellar || now.prefix != row.identity.prefix {
+        return Err(changed());
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Action {
+    Upgrade,
+    AutomaticCleanup,
+    Cleanup,
+}
+
+fn command(row: &Snapshot, action: Action) -> CommandSpec {
+    let mut spec = CommandSpec::default();
+    let mut args = if action == Action::Cleanup {
+        vec!["cleanup".into()]
+    } else {
+        vec!["upgrade".into(), "--formula".into()]
+    };
+    args.extend(["--verbose".into(), row.formula.clone()]);
+    spec.program = Program::Executable {
+        path: row.identity.bin.clone(),
+        args,
+    };
+    for key in ["HOMEBREW_NO_AUTO_UPDATE", "HOMEBREW_NO_ANALYTICS"] {
+        spec.env.insert(key.into(), "1".into());
+    }
+    if action != Action::AutomaticCleanup {
+        spec.env
+            .insert("HOMEBREW_NO_INSTALL_CLEANUP".into(), "1".into());
+    }
+    spec
+}
+
+#[cfg(test)]
+mod tests;

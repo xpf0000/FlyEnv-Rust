@@ -61,6 +61,16 @@ pub trait ServiceProvider: Send + Sync {
     fn owned_statuses(&self) -> Result<Vec<ServiceStatus>> {
         self.status().map(|status| vec![status])
     }
+    /// Opt in only when the provider can stop exactly the confirmed generation.
+    fn supports_upgrade_stop(&self) -> bool {
+        false
+    }
+    fn stop_for_upgrade(&self, _bin: &Path, _pid: u32, _generation: u64) -> Result<()> {
+        Err(flyenv_shared::Error::new(
+            "unsupported_capability",
+            "Stop this service manually before upgrading",
+        ))
+    }
     fn control(&self, action: ServiceAction, executable: Option<&Path>) -> Result<ServiceStatus>;
 }
 

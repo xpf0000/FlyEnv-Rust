@@ -1,6 +1,6 @@
 import { effect, openUrl, signal, Text, untracked, View } from "nsh"
 import { StaticTable } from "./StaticTable"
-import { ManagerTable } from "./ManagerTable"
+import { ManagerContent } from "./ManagerContent"
 import { t } from "../../lang/index"
 import { fail } from "../../core/Notification"
 import { Action, Empty, faint, Header, IconButton, panel, Segments } from "../UI/index"
@@ -37,8 +37,9 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
       providers = p.provider
     return untracked(() => {
       if (value === "static") return providers.static?.enter()
-      if (value) void providers.catalogs?.load(value)
-      else providers.catalogs?.detectDefault()
+      if (value) {
+        if (value !== "brew" || !providers.operations?.ownBrewTerminal?.()) void providers.catalogs?.load(value)
+      } else providers.catalogs?.detectDefault()
     })
   })
   const refresh = () => {
@@ -59,7 +60,7 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
             disabled={
               source() === "static"
                 ? !p.provider.static || p.provider.static.loading()
-                : !catalog() || catalog()!.loading()
+                : !catalog() || catalog()!.loading() || (source() === "brew" && !!p.provider.operations?.brewBusy?.())
             }
             onPress={refresh}
           />
@@ -90,7 +91,7 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
         <StaticTable source={p.provider.static!} />
       </If>
       <If when={!!catalog()}>
-        <ManagerTable manager={source() as Manager} catalog={catalog()!} operations={p.provider.operations} />
+        <ManagerContent manager={source() as Manager} catalog={catalog()!} operations={p.provider.operations} />
       </If>
       <If when={!source()}>
         <Empty label={t(options().length ? "loading" : "unavailable")} />
@@ -105,11 +106,13 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
           />
           <Action
             id="brew-install"
+            disabled={!!p.provider.operations?.brewBusy?.()}
             label={t("install")}
             onPress={() => p.provider.brew?.run("install")}
           />
           <Action
             id="brew-uninstall"
+            disabled={!!p.provider.operations?.brewBusy?.()}
             label={t("uninstall")}
             onPress={() => p.provider.brew?.run("uninstall")}
           />

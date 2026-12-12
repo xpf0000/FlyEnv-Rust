@@ -24,6 +24,8 @@ export class TerminalSession {
       opened?: (id: number) => void
       exited?: (id: number, code: number, canceled: boolean) => void
       ended?: (id: number) => void
+      drained?: (id: number, code: number, canceled: boolean) => void
+      disconnected?: (reason: unknown, stage: "open" | "read") => void
       focus: () => void
       reset: () => void
       output: (data: string) => void
@@ -43,6 +45,7 @@ export class TerminalSession {
       await this.poll(id, this.epoch)
     } catch (error) {
       this.fail(error)
+      if (!this.detached) this.events.disconnected?.(error, "open")
     }
   }
 
@@ -79,6 +82,8 @@ export class TerminalSession {
       this.after = batch.next
       if (batch.error) this.error.set(batch.error)
       this.recordExit(id, batch.code, batch.canceled)
+      if (batch.finished && batch.code !== null)
+        this.events.drained?.(id, batch.code, batch.canceled)
       if (!batch.finished && epoch === this.epoch) {
         this.timer = setTimeout(
           () => {
@@ -88,7 +93,10 @@ export class TerminalSession {
         )
       }
     } catch (error) {
-      if (epoch === this.epoch) this.fail(error)
+      if (epoch === this.epoch) {
+        this.fail(error)
+        this.events.disconnected?.(error, "read")
+      }
     }
   }
 

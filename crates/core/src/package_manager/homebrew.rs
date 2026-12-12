@@ -12,7 +12,18 @@ use std::{
 #[cfg(not(target_os = "macos"))]
 pub(super) type Installation = ();
 pub(super) type Prepared = (CommandSpec, Option<Installation>);
-type ServiceSnapshot = dyn Fn() -> flyenv_shared::Result<Vec<ServiceStatus>> + Send + Sync;
+#[cfg(target_os = "macos")]
+pub mod upgrade;
+
+/// Only the registered service owner can opt into a generation-scoped stop.
+/// Project processes never inherit this permission from their parent module.
+pub struct OwnedService {
+    pub module: &'static str,
+    pub status: ServiceStatus,
+    pub version: Option<String>,
+    pub supports_upgrade_stop: bool,
+}
+type ServiceSnapshot = dyn Fn() -> flyenv_shared::Result<Vec<OwnedService>> + Send + Sync;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PackageAction {
@@ -67,12 +78,14 @@ pub struct PackageRequest<'a> {
 pub struct HomebrewCoordinator {
     active_mutation: Mutex<Option<u64>>,
     services: Option<Box<ServiceSnapshot>>,
-    changing: RwLock<Option<(u64, Installation)>>,
+    changing: RwLock<Option<(Option<u64>, Installation)>>,
+    #[cfg(target_os = "macos")]
+    upgrades: upgrade::State,
 }
 
 impl HomebrewCoordinator {
     pub fn watching(
-        services: impl Fn() -> flyenv_shared::Result<Vec<ServiceStatus>> + Send + Sync + 'static,
+        services: impl Fn() -> flyenv_shared::Result<Vec<OwnedService>> + Send + Sync + 'static,
     ) -> Self {
         Self {
             services: Some(Box::new(services)),
@@ -92,10 +105,15 @@ impl HomebrewCoordinator {
         #[cfg(target_os = "macos")]
         if let Some((id, installation)) = flight.as_ref()
             && installation.contains(bin)
-            && terminals
-                .running(*id)
-                .map_err(|error| Error::new("terminal", error))?
-                == Some(true)
+            && match id {
+                None => true,
+                Some(id) => {
+                    terminals
+                        .running(*id)
+                        .map_err(|error| Error::new("terminal", error))?
+                        == Some(true)
+                }
+            }
         {
             return Err(Error::new(
                 "packageInUse",
@@ -179,7 +197,7 @@ impl HomebrewCoordinator {
         let gate = if let Some(installation) = installation {
             let guard = self.changing.write().unwrap_or_else(|p| p.into_inner());
             if let Some(services) = &self.services {
-                for status in services()? {
+                for OwnedService { status, .. } in services()? {
                     if (status.pid.is_some()
                         || matches!(
                             status.state,
@@ -214,7 +232,7 @@ impl HomebrewCoordinator {
         let opened = opened.map_err(terminal_error)?;
         #[cfg(target_os = "macos")]
         if let Some((mut guard, installation)) = gate {
-            *guard = Some((opened.id, installation));
+            *guard = Some((Some(opened.id), installation));
         }
         if changes {
             *active = Some(opened.id);

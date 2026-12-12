@@ -1,0 +1,247 @@
+import { signal } from "nsh"
+import {
+  BackendError, request, type BrewCancel, type BrewCleanupRequest, type BrewFormulaSnapshot,
+  type BrewSelection, type BrewUpgradePreview, type BrewUpgradeRequest, type PackageRow,
+} from "../../../bridge"
+import { fail, notify } from "../../../core/Notification"
+import { registerMessages, t } from "../../../lang"
+import { nativeTerminalChannel, type TerminalOpened, type TerminalRequest } from "../../Terminal/Provider"
+import { TerminalSession } from "../../Terminal/Session"
+import type { TerminalSessions } from "../../Terminal/Sessions"
+
+registerMessages("brewTask", {
+  ok: ["OK", "确定"],
+  fail: ["Fail", "操作失败"],
+  logs: ["Logs", "查看日志"],
+  checking: ["Checking Homebrew…", "正在检查 Homebrew…"],
+  stopping: ["Stopping related services…", "正在停止相关服务…"],
+  running: ["Running Homebrew…", "正在执行 Homebrew…"],
+  refreshing: ["Refreshing installed versions…", "正在刷新安装清单…"],
+  succeeded: ["Update succeeded. Complete related configuration and start services manually.", "更新成功，请手动完成相关配置并启动服务。"],
+  cleaned: ["Homebrew operation succeeded.", "Homebrew 操作成功。"],
+  failed: ["Update failed. Check logs.", "更新失败，请查看日志。"],
+  refreshFailed: ["Update succeeded, but refreshing the lists failed. Refresh manually.", "更新成功，但列表刷新失败，请手动刷新。"],
+  unknown: ["Result unknown. Do not repeat the operation.", "操作结果未知，请勿重复执行。"],
+  manualStop: ["Stop these services before running Homebrew. {services}", "请先停止以下服务。{services}"],
+  otherServices: ["Stop other Homebrew services before automatic cleanup.", "允许自动清理前，请先停止其他 Homebrew 服务。"],
+  catalogChanged: ["The installation or running services changed. Refresh the list and confirm again.", "安装或运行中的服务已变化，请刷新列表并重新确认。"],
+})
+
+type Phase = "idle" | "checking" | "stopping" | "running" | "refreshing" |
+  "succeeded" | "cleaned" | "failed" | "refreshFailed" | "unknown"
+
+interface Owner {
+  module: string
+  warnSeries?: boolean
+  installed(): Promise<boolean>
+  catalog(): Promise<boolean>
+}
+
+interface Display {
+  write(data: string): void
+  reset(): void
+  focus(): void
+}
+
+function detail(error: unknown) {
+  if (error instanceof BackendError && ["manualStop", "otherServices", "catalogChanged"].includes(error.code))
+    return t("brewTask." + error.code, { services: error.message })
+  return error instanceof Error ? t(error.message) : String(error)
+}
+
+export function selection(row: PackageRow, snapshot: BrewFormulaSnapshot): BrewSelection {
+  return { managerPath: snapshot.identity.bin, name: row.name, version: row.version, fingerprint: snapshot.fingerprint }
+}
+
+const controllers = new WeakMap<TerminalSessions, BrewUpdates>()
+export function brewUpdates(sessions: TerminalSessions) {
+  let updates = controllers.get(sessions)
+  if (!updates) {
+    updates = new BrewUpdates()
+    controllers.set(sessions, updates)
+  }
+  return updates
+}
+
+// Shared by the version pages. A page attaches only the display. The PTY,
+// log tail, input queue and independent refreshes stay with the operation.
+export class BrewUpdates {
+  readonly phase = signal<Phase>("idle")
+  readonly preview = signal<BrewUpgradePreview | null>(null)
+  readonly visible = signal(false)
+  readonly cancelRequested = signal(false)
+  readonly error = signal("")
+  private owner?: Owner
+  private key = ""
+  private terminal?: TerminalSession
+  private display?: Display
+  private logs = ""
+  private sequence = 0
+  private upgrade = false
+
+  busy() {
+    return ["checking", "stopping", "running", "refreshing", "unknown"].includes(this.phase()) || !!this.preview()
+  }
+  owns(module: string) {
+    return this.owner?.module === module && (this.busy() || this.visible())
+  }
+  warnSeries() { return this.owner?.warnSeries }
+  finished() {
+    return ["succeeded", "cleaned", "failed", "refreshFailed", "unknown"].includes(this.phase())
+  }
+  status() {
+    return this.phase() === "failed" && !this.upgrade ? "brewTask.fail" : "brewTask." + this.phase()
+  }
+  bind(display: Display) {
+    this.display = display
+    if (this.logs) display.write(this.logs)
+    // The source tab finishes its press after the new terminal ref is assigned.
+    const focus = setTimeout(() => {
+      if (this.display === display && this.terminal?.ready()) display.focus()
+    }, 0)
+    return () => {
+      clearTimeout(focus)
+      if (this.display === display) this.display = undefined
+    }
+  }
+  write(data: string) { this.terminal?.write(data) }
+  resize(cols: number, rows: number) { this.terminal?.resize({ cols, rows }) }
+  diagnostic() { return this.error() || this.terminal?.error() || "" }
+
+  async prepare(owner: Owner, row: BrewSelection) {
+    if (this.busy()) return
+    this.owner = owner
+    this.phase.set("checking")
+    const token = ++this.sequence
+    try {
+      const preview = await request<BrewUpgradePreview>(owner.module + ".brewPrepare", row)
+      if (token === this.sequence) this.preview.set(preview)
+    } catch (error) {
+      if (token === this.sequence) fail(detail(error))
+    } finally {
+      if (token === this.sequence) this.phase.set("idle")
+    }
+  }
+  decline() {
+    this.preview.set(null)
+    this.owner = undefined
+  }
+  confirm(keepOldVersions: boolean) {
+    const preview = this.preview()
+    if (!preview || !this.owner) return
+    this.preview.set(null)
+    this.launch(this.owner, { previewId: preview.previewId, keepOldVersions })
+    if (preview.targets.length) this.observeStops(this.owner.module, this.key)
+  }
+  private observeStops(module: string, key: string) {
+    const pending = () => key === this.key && this.phase() === "checking"
+    const poll = async () => {
+      if (!pending()) return
+      const stopping = await request<boolean>(module + ".brewStopping", { key } satisfies BrewCancel).catch(() => false)
+      if (!pending()) return
+      if (stopping) this.phase.set("stopping")
+      else setTimeout(poll, 160)
+    }
+    setTimeout(poll, 160)
+  }
+  cleanup(owner: Owner, selection: BrewSelection) {
+    if (!this.busy()) this.launch(owner, { selection })
+  }
+  private launch(owner: Owner, action: { previewId: string; keepOldVersions: boolean } | { selection: BrewSelection }) {
+    this.owner = owner
+    const token = ++this.sequence
+    const key = this.key = "brew:update:" + Date.now() + ":" + token
+    this.upgrade = "previewId" in action
+    this.phase.set("checking")
+    this.error.set("")
+    this.logs = ""
+    this.cancelRequested.set(false)
+    const target: TerminalRequest = {
+      namespace: owner.module, key, title: () => "Homebrew", channel: nativeTerminalChannel,
+      open: size => {
+        const session = { ...size, key, confirmed: !size.resumeOnly }
+        return "previewId" in action
+          ? request<TerminalOpened>(owner.module + ".brewUpgrade", { session, ...action } satisfies BrewUpgradeRequest)
+          : request<TerminalOpened>(owner.module + ".brewCleanup", { session, ...action } satisfies BrewCleanupRequest)
+      },
+    }
+    const terminal = new TerminalSession(target, {
+      opened: id => {
+        if (token !== this.sequence) {
+          void target.channel.close(id).catch(fail)
+          return
+        }
+        this.phase.set("running")
+        if (this.cancelRequested()) void target.channel.write(id, "\x03").catch(fail)
+      },
+      focus: () => this.display?.focus(),
+      reset: () => { this.logs = ""; this.display?.reset() },
+      output: data => {
+        this.logs = (this.logs + data).slice(-65536)
+        this.display?.write(data)
+      },
+      drained: (id, code, canceled) => void this.finish(owner, token, id, code, canceled),
+      disconnected: (error, stage) => {
+        if (token !== this.sequence) return
+        const unknown = stage === "read" || !(error instanceof BackendError) || ["native_error", "worker"].includes(error.code)
+        this.error.set(detail(error))
+        this.phase.set(unknown ? "unknown" : "failed")
+        if (this.cancelRequested() && !unknown && error instanceof BackendError && error.code === "canceled")
+          this.dismiss()
+        else notify(this.status(), this.error(), true)
+      },
+    })
+    this.terminal = terminal
+    this.visible.set(true)
+    void terminal.attach(false)
+  }
+  private async finish(owner: Owner, token: number, id: number, code: number, canceled: boolean) {
+    if (this.sequence !== token) return
+    this.phase.set("refreshing")
+    const [catalog, installed, closed] = await Promise.allSettled([
+      Promise.resolve().then(owner.catalog),
+      Promise.resolve().then(owner.installed),
+      nativeTerminalChannel.close(id),
+    ])
+    if (this.sequence !== token) return
+    const failed = [catalog, installed].flatMap((result, index) => {
+      const name = index ? t("installed") : "Homebrew"
+      if (result.status === "rejected") return [name + " · " + detail(result.reason)]
+      return result.value ? [] : [name]
+    })
+    const messages = []
+    if (code !== 0) messages.push(t("terminalExit", { code }))
+    if (failed.length) messages.push(t("packageRefreshFailed", {sources: failed.join(", ")}))
+    if (closed.status === "rejected") messages.push(detail(closed.reason))
+    this.error.set(messages.join("\n"))
+    this.phase.set(code !== 0 || canceled ? "failed" : failed.length ? "refreshFailed" : this.upgrade ? "succeeded" : "cleaned")
+    if (canceled && !failed.length && closed.status === "fulfilled") this.dismiss()
+    else notify(this.status(), this.error(), messages.length > 0)
+  }
+  cancel() {
+    if (this.cancelRequested() || !this.owner || this.finished() || !this.visible() || this.phase() === "refreshing") return
+    this.cancelRequested.set(true)
+    if (this.phase() === "running") this.write("\x03")
+    else void request<boolean>(this.owner.module + ".brewCancel", {key:this.key} satisfies BrewCancel).catch(fail)
+  }
+  dismiss() {
+    if (!this.finished()) return
+    this.visible.set(false)
+    this.terminal?.detach()
+    this.terminal = undefined
+    this.logs = ""
+    if (this.phase() !== "unknown") {
+      this.owner = undefined
+      this.phase.set("idle")
+    }
+  }
+  dispose(module: string) {
+    if (this.owner?.module !== module) return
+    if (!this.finished()) this.cancel()
+    this.sequence++
+    this.terminal?.detach()
+    this.decline()
+    this.visible.set(false)
+    this.phase.set("idle")
+  }
+}

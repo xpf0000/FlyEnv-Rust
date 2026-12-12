@@ -32,7 +32,7 @@ python3 scripts/archive-macos.py
 
 启动后进入 Nginx 服务标签。扫描结果列出从磁盘找到的二进制。版本页从 FlyEnv 数据源获取安装包；下载后在 PoC 专属目录核验并安装。配置页读取独立 nginx.conf，可编辑、保存、运行配置检查。服务页可选择二进制并启动、停止和重启。默认配置监听 127.0.0.1:18088，监听地址以实际配置为准。日志页按增量读取 error.log 和 access.log。
 
-Homebrew 页中的版本查询仅运行 brew --version。安装和卸载会修改用户的 Homebrew 环境，分别通过 UI 确认后在内嵌 PTY 中运行。终端面板可返回现有会话，结束按钮关闭所属会话。尚未迁移的模块通过导航入口显示迁移状态。
+Homebrew 的版本检测运行 brew --version。版本库还会读取配方、已安装版本及更新状态，预览更新时检查依赖与受管服务。安装、卸载、更新和清理旧版本会修改 Homebrew 环境，确认后在内嵌 PTY 中运行。终端面板可返回现有会话，结束按钮关闭所属会话。尚未迁移的模块通过导航入口显示迁移状态。
 
 正式侧栏中的 Redis 按所选主版本管理配置、服务日志和数据库。Redis 的第二模块验证另有独立 AppKit 入口，设置 `FLYENV_ARCH_REDIS=1` 后使用临时配置和回环端口验证它与 Nginx 同时运行。范围与运行结果见[第二模块验收](docs/architecture/SECOND-MODULE-VALIDATION.md)。
 

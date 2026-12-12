@@ -1,10 +1,12 @@
-import { Clipboard, Scroll, signal, Text, View } from "nsh"
+import installedIcon from "../../../assets/icons/ok.svg"
+import { Clipboard, Image, Scroll, signal, Text, View } from "nsh"
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "nsh/base"
 import { registerMessages, t } from "../../lang/index"
 import { fail, notify } from "../../core/Notification"
 import type { VersionManagerProvider } from "./Provider"
 import { Action, button, Empty, faint, font, Tip } from "../UI/index"
 import { packageCommand, type Manager, type ManagerCatalog } from "./PackageSources"
+import { CleanupOldVersions } from "./brew/CleanupOldVersions"
 
 registerMessages("managerCatalog", {
   library: ["Library", "库"],
@@ -24,7 +26,18 @@ registerMessages("managerCatalog", {
   tapMissing: ["The official Homebrew tap is missing.", "尚未添加官方 Homebrew tap。"],
   confirm: ["Run this package operation?\n{command}", "执行以下软件包操作？\n{command}"],
   empty: ["No matching packages", "没有匹配的软件包"],
+  update: ["Update", "更新"],
+  updateFailed: [
+    "Some Homebrew update information could not be loaded. Refresh the list and try again.",
+    "部分 Homebrew 更新信息加载失败，请刷新列表后重试。",
+  ],
+  identity: ["Cannot verify installation source or architecture", "无法确认安装来源或架构"],
+  pinned: ["Pinned in Homebrew", "已在 Homebrew 中固定"],
+  disabled: ["Formula disabled", "配方已停用"],
+  latest: ["Up to date", "已是最新版本"],
 })
+
+const brewLink = "h-5 px-[3px] justify-center focus-visible:outline disabled:opacity-50"
 
 async function copy(command: string) {
   if (!command) return
@@ -51,6 +64,7 @@ export function ManagerTable(p: {
   const heading = () => width() < 650 ? faint : "text-sm font-semibold text-muted-foreground"
   const library = () => "min-w-0 flex-1 pr-2 " + (width() < 650 ? "pl-3" : "pl-9")
   const name = () => (p.manager === "brew" ? "Homebrew" : "MacPorts")
+  const busy = () => !port() && !!p.operations?.brewBusy?.()
   const failureKey = (code: string) =>
     (
       ({
@@ -79,13 +93,26 @@ export function ManagerTable(p: {
             <Action
               id="catalog-add-tap"
               label={t("managerCatalog.tap", { tap: p.operations?.tap ?? "" })}
-              disabled={p.catalog.loading()}
+              disabled={p.catalog.loading() || busy()}
               onPress={() => p.operations?.prepare()}
             />
           </If>
           <If when={!!p.catalog.data()}>
             <Text class={faint}>{t("managerCatalog.retained")}</Text>
           </If>
+        </View>
+      </If>
+      <If when={!port() && !!p.catalog.updates?.error()}>
+        <View testID="brew-update-warning" class="min-h-[68.5px] flex-row items-center gap-[14px] bg-brew-warning/10 px-[18px] py-2">
+          <View class="size-6 rounded-full items-center justify-center bg-brew-warning">
+            <Text class="text-base font-semibold text-primary-foreground">!</Text>
+          </View>
+          <View class="flex-1 gap-1">
+            <Text class="text-base text-brew-warning">{t("managerCatalog.updateFailed")}</Text>
+            <Scroll style={{ maxHeight: 100 }}>
+              <Text class="select-text text-sm text-brew-warning">{p.catalog.updates?.error()}</Text>
+            </Scroll>
+          </View>
         </View>
       </If>
       <Each of={p.catalog.data()?.warnings ?? []}>
@@ -125,8 +152,18 @@ export function ManagerTable(p: {
                   const program = p.catalog.data()?.program
                   return packageCommand(p.manager, row(), port() && !program?.elevated ? program : undefined)
                 }
+                const snapshot = () => port() ? undefined : p.catalog.updates?.get(row().name)
+                const versions = () => snapshot()?.installedVersions
+                const checkmark = () => !port() && row().installationKnown && !!row().installed.length && !versions()?.length
+                const reason = () => snapshot()?.reason
+                const blocked = () => !row().installationKnown || !!p.catalog.error() || p.catalog.loading() || busy()
+                const upgrade = () => {
+                  const value = snapshot()
+                  if (!blocked() && value?.outdated && value.eligible) p.operations?.upgrade?.(row(), value)
+                }
                 return (
-                  <TableRow class="min-h-[49.2px] items-center border-b border-border hover:bg-accent">
+                  <TableRow class={"items-center border-b border-border hover:bg-accent " +
+                    (reason() ? "min-h-[75px]" : "min-h-[49.2px]")}>
                     <TableCell class={library()}>
                       <Button
                         testID={
@@ -157,12 +194,25 @@ export function ManagerTable(p: {
                         {row().version}
                       </Text>
                     </TableCell>
-                    <TableCell style={{ width: installedWidth() }} class="items-center gap-1 px-2">
-                      <Text class={font}>
-                        {!row().installationKnown
-                          ? t("managerCatalog.unknown")
-                          : row().installed.join(", ")}
-                      </Text>
+                    <TableCell style={{ width: installedWidth() }} class={"items-center px-2 " + (port() ? "gap-1" : "")}>
+                      <If when={checkmark()}>
+                        <Image testID={"brew-installed-" + encodeURIComponent(row().name)}
+                          accessibilityLabel={t("installed")} src={installedIcon} class="size-[18px] tint-success" />
+                      </If>
+                      <If when={!checkmark()}>
+                        <Text class={font + " text-center"} style={port() ? {} : { lineHeight: 25.76 }}>
+                          {!row().installationKnown
+                            ? t("managerCatalog.unknown")
+                            : (versions()?.length ? versions()! : row().installed).join(", ")}
+                        </Text>
+                      </If>
+                      <If when={!!reason()}>
+                        <Text class="text-[11.2px] text-muted-foreground text-center"
+                          style={{ numberOfLines: 1, lineHeight: 25.76, textOverflow: "ellipsis" }}
+                          tooltip={<Tip text={t("managerCatalog." + reason())} />}>
+                          {t("managerCatalog." + reason())}
+                        </Text>
+                      </If>
                       <If
                         when={
                           p.manager === "port" &&
@@ -178,14 +228,27 @@ export function ManagerTable(p: {
                       </If>
                     </TableCell>
                     <If when={!!p.operations}>
-                      <TableCell style={{ width: actionWidth() }} class="items-center px-2">
+                      <TableCell style={{ width: actionWidth() }}
+                        class="flex-row flex-wrap justify-center items-center gap-3 px-2 py-2">
+                        <If when={!!p.operations?.upgrade && !!snapshot()?.outdated}>
+                          <Button testID={"upgrade-brew-" + encodeURIComponent(row().name)}
+                            accessibilityLabel={t("managerCatalog.update")} class={brewLink}
+                            disabled={blocked() || !snapshot()?.eligible} onPress={upgrade}>
+                            <Text class="text-sm text-primary">{t("managerCatalog.update")}</Text>
+                          </Button>
+                        </If>
+                        <If when={!!p.operations?.cleanup && (versions()?.length ?? 0) > 1 && reason() !== "identity"}>
+                          <CleanupOldVersions id={"cleanup-brew-" + encodeURIComponent(row().name)}
+                            snapshot={snapshot()!} disabled={blocked()}
+                            confirm={value => {
+                              if (!blocked() && value === snapshot()) p.operations?.cleanup?.(row(), value)
+                            }} />
+                        </If>
                         <Button
                           testID={"change-" + p.manager + "-" + encodeURIComponent(row().name)}
                           accessibilityLabel={t(row().installed.length ? "uninstall" : "install")}
-                          class={button + " h-8 px-2"}
-                          disabled={
-                            !row().installationKnown || !!p.catalog.error() || p.catalog.loading()
-                          }
+                          class={port() ? button + " h-8 px-2" : brewLink}
+                          disabled={blocked()}
                           onPress={() => p.operations?.run(p.manager, row())}
                         >
                           <Text class="text-sm text-primary">{t(row().installed.length ? "uninstall" : "install")}</Text>

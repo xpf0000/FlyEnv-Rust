@@ -53,13 +53,33 @@ pub struct Opened {
 #[derive(Default)]
 struct Registry {
     next: u64,
+    reserved: HashMap<u64, (Option<String>, String)>,
     sessions: HashMap<u64, Arc<Session>>,
 }
 
 impl Registry {
+    fn allocate(&mut self) -> Result<u64, String> {
+        if self.sessions.len() + self.reserved.len() >= 16 {
+            return Err("terminal.session_limit".into());
+        }
+        self.next = self
+            .next
+            .checked_add(1)
+            .filter(|id| *id <= flyenv_shared::wire::MAX_INTEGER)
+            .ok_or("terminal.id_exhausted")?;
+        Ok(self.next)
+    }
+
     fn find(&self, options: &SessionOptions, owner: &str) -> Result<Option<Opened>, String> {
         if options.key.is_empty() || options.key.len() > 128 {
             return Err("terminal.invalid_session_key".into());
+        }
+        if self
+            .reserved
+            .values()
+            .any(|(namespace, key)| *key == options.key && *namespace == options.namespace)
+        {
+            return Err("terminal.session_action_mismatch".into());
         }
         let Some(existing) = self
             .sessions
@@ -86,7 +106,78 @@ pub struct TerminalManager {
     state: Mutex<Registry>,
 }
 
+enum Launch {
+    Command(CommandSpec),
+    #[cfg(target_os = "macos")]
+    Reserved(u64, Box<session::Prepared>),
+}
+
+/// Reserve a real PTY before a package operation stops any owned services.
+/// The lifecycle lock remains free for other shells while checks are running.
+#[cfg(target_os = "macos")]
+pub struct Reservation<'a> {
+    claim: Claim<'a>,
+    prepared: session::Prepared,
+    options: SessionOptions,
+    owner: String,
+}
+
+#[cfg(target_os = "macos")]
+struct Claim<'a> {
+    manager: &'a TerminalManager,
+    id: u64,
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for Claim<'_> {
+    fn drop(&mut self) {
+        lock(&self.manager.state).reserved.remove(&self.id);
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Reservation<'_> {
+    pub fn launch(
+        self,
+        before_start: impl FnOnce() -> Result<(), String>,
+    ) -> Result<Opened, String> {
+        self.claim.manager.open_with(
+            self.options,
+            &self.owner,
+            Lifetime::Managed,
+            Launch::Reserved(self.claim.id, Box::new(self.prepared)),
+            before_start,
+        )
+    }
+}
+
 impl TerminalManager {
+    #[cfg(target_os = "macos")]
+    pub fn reserve_managed(
+        &self,
+        options: SessionOptions,
+        owner: &str,
+        command: CommandSpec,
+    ) -> Result<Reservation<'_>, String> {
+        let _lifecycle = lock(&self.lifecycle);
+        let mut state = lock(&self.state);
+        if state.find(&options, owner)?.is_some() || options.mode == OpenMode::ResumeOnly {
+            return Err("terminal.session_action_mismatch".into());
+        }
+        let id = state.allocate()?;
+        drop(state);
+        let prepared = session::Prepared::new(&options, command)?;
+        lock(&self.state)
+            .reserved
+            .insert(id, (options.namespace.clone(), options.key.clone()));
+        Ok(Reservation {
+            claim: Claim { manager: self, id },
+            prepared,
+            options,
+            owner: owner.into(),
+        })
+    }
+
     pub fn existing(
         &self,
         options: &SessionOptions,
@@ -101,7 +192,13 @@ impl TerminalManager {
         owner: &str,
         command: CommandSpec,
     ) -> Result<Opened, String> {
-        self.open_with(options, owner, command, Lifetime::Interactive, || Ok(()))
+        self.open_with(
+            options,
+            owner,
+            Lifetime::Interactive,
+            Launch::Command(command),
+            || Ok(()),
+        )
     }
 
     /// Await the complete command tree even when its PTY leader exits first.
@@ -113,38 +210,53 @@ impl TerminalManager {
         command: CommandSpec,
         before_start: impl FnOnce() -> Result<(), String>,
     ) -> Result<Opened, String> {
-        self.open_with(options, owner, command, Lifetime::Managed, before_start)
+        self.open_with(
+            options,
+            owner,
+            Lifetime::Managed,
+            Launch::Command(command),
+            before_start,
+        )
     }
 
     fn open_with(
         &self,
         options: SessionOptions,
         owner: &str,
-        command: CommandSpec,
         lifetime: Lifetime,
+        launch: Launch,
         before_start: impl FnOnce() -> Result<(), String>,
     ) -> Result<Opened, String> {
         let _lifecycle = lock(&self.lifecycle);
         let id = {
             let mut state = lock(&self.state);
-            if let Some(existing) = state.find(&options, owner)? {
-                return Ok(existing);
+            match &launch {
+                #[cfg(target_os = "macos")]
+                Launch::Reserved(id, _) => {
+                    state
+                        .reserved
+                        .remove(id)
+                        .ok_or("terminal.session_missing")?;
+                    *id
+                }
+                Launch::Command(_) => {
+                    if let Some(existing) = state.find(&options, owner)? {
+                        return Ok(existing);
+                    }
+                    if options.mode == OpenMode::ResumeOnly {
+                        return Err("terminal.session_missing".into());
+                    }
+                    state.allocate()?
+                }
             }
-            if options.mode == OpenMode::ResumeOnly {
-                return Err("terminal.session_missing".into());
-            }
-            if state.sessions.len() >= 16 {
-                return Err("terminal.session_limit".into());
-            }
-            state.next = state
-                .next
-                .checked_add(1)
-                .filter(|id| *id <= flyenv_shared::wire::MAX_INTEGER)
-                .ok_or("terminal.id_exhausted")?;
-            state.next
+        };
+        let prepared = match launch {
+            #[cfg(target_os = "macos")]
+            Launch::Reserved(_, ready) => *ready,
+            Launch::Command(spec) => session::Prepared::new(&options, spec)?,
         };
         before_start()?;
-        let session = Session::start(id, options, owner, command, lifetime)?;
+        let session = Session::start(id, options, owner, prepared, lifetime)?;
         let result = Opened {
             id: session.id,
             pid: session.pid,
@@ -185,7 +297,11 @@ impl TerminalManager {
     }
     pub fn close_all(&self) -> Result<(), String> {
         let _lifecycle = lock(&self.lifecycle);
-        let sessions: Vec<_> = lock(&self.state).sessions.values().cloned().collect();
+        let sessions: Vec<_> = {
+            let mut state = lock(&self.state);
+            state.reserved.clear();
+            state.sessions.values().cloned().collect()
+        };
         let mut errors = Vec::new();
         for session in sessions {
             match session.close() {

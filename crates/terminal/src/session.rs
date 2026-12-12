@@ -85,14 +85,15 @@ pub(crate) struct Session {
     output: Arc<Mutex<Output>>,
 }
 
-impl Session {
-    pub fn start(
-        id: u64,
-        request: SessionOptions,
-        owner: &str,
-        spec: CommandSpec,
-        _lifetime: Lifetime,
-    ) -> Result<Self, String> {
+pub(super) struct Prepared {
+    pair: portable_pty::PtyPair,
+    reader: Box<dyn std::io::Read + Send>,
+    input: Box<dyn Write + Send>,
+    command: portable_pty::CommandBuilder,
+}
+
+impl Prepared {
+    pub(super) fn new(request: &SessionOptions, spec: CommandSpec) -> Result<Self, String> {
         let command = spec.build()?;
         let dims = size(request.cols, request.rows)?;
         let pair = native_pty_system()
@@ -100,6 +101,29 @@ impl Session {
             .map_err(|e| e.to_string())?;
         let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
         let input = pair.master.take_writer().map_err(|e| e.to_string())?;
+        Ok(Self {
+            pair,
+            reader,
+            input,
+            command,
+        })
+    }
+}
+
+impl Session {
+    pub fn start(
+        id: u64,
+        request: SessionOptions,
+        owner: &str,
+        prepared: Prepared,
+        _lifetime: Lifetime,
+    ) -> Result<Self, String> {
+        let Prepared {
+            pair,
+            reader,
+            input,
+            command,
+        } = prepared;
         let child = pair
             .slave
             .spawn_command(command)

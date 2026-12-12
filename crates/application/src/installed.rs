@@ -139,6 +139,10 @@ pub(crate) struct ListCache {
     changed: Condvar,
 }
 impl ListCache {
+    pub(crate) fn known_installations(&self) -> Result<Arc<[Installation]>> {
+        Ok(Arc::clone(&lock(&self.state)?.last.items))
+    }
+
     pub fn invalidate(&self) -> Result<()> {
         lock(&self.state)?.invalidate();
         self.changed.notify_all();

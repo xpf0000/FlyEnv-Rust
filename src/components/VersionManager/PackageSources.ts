@@ -1,5 +1,7 @@
 import { platform, signal } from "nsh"
-import type { CatalogProgram, PackageCatalog, PackageManagers, PackageRow } from "../../bridge"
+import type {
+  BrewFormulaSnapshot, BrewUpgradeCatalog, CatalogProgram, PackageCatalog, PackageManagers, PackageRow,
+} from "../../bridge"
 
 export type Manager = "brew" | "port"
 export type Source = "static" | Manager
@@ -7,6 +9,7 @@ export type Source = "static" | Manager
 interface Provider {
   packageManagers(): Promise<PackageManagers>
   packageCatalog(source: Manager): Promise<PackageCatalog>
+  brewUpdates?(managerPath: string, names: string[]): Promise<BrewUpgradeCatalog>
 }
 
 export function platformSources(os: string, hasStatic: boolean): Source[] {
@@ -33,8 +36,7 @@ export function packageCommand(source: Manager, row: PackageRow, program?: Catal
   if (program) {
     const executable = (program.elevated ? "/usr/bin/sudo " : "") + shellArgument(program.path)
     if (source === "brew" && platform.os === "macos") {
-      const formula = name.includes("/") ? name : "homebrew/core/" + name
-      return `${executable} ${action} --formula --verbose ${formula}`
+      return `${executable} ${action} --formula --verbose ${fullName(name)}`
     }
     if (source === "brew") return `${executable} ${action} ${name}`
     const change = action === "install" ? "install" : "uninstall --follow-dependents"
@@ -44,6 +46,66 @@ export function packageCommand(source: Manager, row: PackageRow, program?: Catal
   return `sudo port clean -v ${names}\nsudo port ${action === "install" ? action : "uninstall --follow-dependents"} -v ${names}`
 }
 
+const fullName = (name: string) => name.includes("/") ? name : "homebrew/core/" + name
+
+// Mirror the catalog's accepted name shapes. Rust still verifies membership,
+// the manager and the actual receipts before preparing any mutation.
+function installedFormula(row: PackageRow) {
+  if (!row.installationKnown || !row.installed.length || row.name.startsWith("-")) return false
+  const parts = row.name.split("/")
+  const rack = parts.pop()!
+  const name = rack.split("@")
+  const valid = (part: string) => part !== "." && part !== ".." && /^[a-zA-Z0-9_.+-]+$/.test(part)
+  return (parts.length === 0 || parts.length === 2)
+    && parts.every(valid) && !rack.startsWith("-") && name.length <= 2 && name.every(valid)
+}
+
+// One instance per module. A cached base catalog may be re-entered while the
+// previous metadata request is still in flight. Only the newest can publish.
+class BrewUpdates {
+  private sequence = 0
+  private readonly rows = signal(new Map<string, BrewFormulaSnapshot>())
+  readonly error = signal("")
+
+  constructor(private readonly read: NonNullable<Provider["brewUpdates"]>) {}
+
+  get(name: string) {
+    return this.rows().get(fullName(name))
+  }
+
+  clear() {
+    this.sequence++
+    this.rows.set(new Map())
+    this.error.set("")
+  }
+
+  async load(data: PackageCatalog) {
+    this.clear()
+    const sequence = this.sequence
+    const path = data.program?.path
+    const names = [...new Set(data.rows.filter(installedFormula).map(row => row.name))]
+    if (!path || !names.length) return true
+    try {
+      const result = await this.read(path, names)
+      // An older caller still gets its own result, without publishing it.
+      if (sequence !== this.sequence) return !result.failures.length
+      const requested = new Set(names.map(fullName))
+      const rows = new Map<string, BrewFormulaSnapshot>()
+      for (const row of result.rows) {
+        if (requested.has(row.formula)) rows.set(row.formula, row)
+      }
+      for (const failure of result.failures) rows.delete(fullName(failure.formula))
+      this.rows.set(rows)
+      this.error.set(result.failures.map(item => item.formula + ": " + item.error).join("\n"))
+      return result.failures.length === 0
+    } catch (error) {
+      if (sequence === this.sequence)
+        this.error.set(error instanceof Error ? error.message : String(error))
+      return false
+    }
+  }
+}
+
 export class ManagerCatalog {
   readonly data = signal<PackageCatalog | null>(null)
   readonly loading = signal(false)
@@ -51,7 +113,7 @@ export class ManagerCatalog {
   private request?: Promise<boolean>
   private followup?: Promise<boolean>
   private disposed = false
-  constructor(private readonly read: () => Promise<PackageCatalog>) {}
+  constructor(private readonly read: () => Promise<PackageCatalog>, readonly updates?: BrewUpdates) {}
 
   load(force = false): Promise<boolean> {
     if (this.disposed) return Promise.resolve(false)
@@ -64,7 +126,10 @@ export class ManagerCatalog {
         })
       return this.followup
     }
-    if (!force && (this.data() || this.error())) return Promise.resolve(!this.error())
+    if (!force && this.error()) return Promise.resolve(false)
+    const cached = this.data()
+    if (!force && cached) return this.loadUpdates(cached)
+    this.updates?.clear()
     this.loading.set(true)
     this.request = Promise.resolve()
       .then(this.read)
@@ -72,7 +137,11 @@ export class ManagerCatalog {
         if (this.disposed) return false
         this.data.set(result)
         this.error.set(null)
-        return true
+        if (!this.updates) return true
+        // The base catalog can be used immediately. The caller awaiting a
+        // post-operation refresh also needs to know if metadata failed.
+        this.loading.set(false)
+        return this.loadUpdates(result)
       })
       .catch((cause: unknown) => {
         if (!this.disposed)
@@ -88,8 +157,12 @@ export class ManagerCatalog {
       })
     return this.request
   }
+  private async loadUpdates(data: PackageCatalog) {
+    return this.updates ? await this.updates.load(data) && !this.disposed : true
+  }
   dispose() {
     this.disposed = true
+    this.updates?.clear()
   }
 }
 
@@ -111,7 +184,10 @@ export class PackageSources {
   ) {
     this.options = platformSources(os, hasStatic).filter(source => source === "static" || !managers || managers.includes(source))
     if (hasStatic || this.options.length === 1) this.selected.set(this.options[0])
-    this.brew = new ManagerCatalog(() => provider.packageCatalog("brew"))
+    const updates = os === "macos" && provider.brewUpdates
+      ? new BrewUpdates((path, names) => provider.brewUpdates!(path, names))
+      : undefined
+    this.brew = new ManagerCatalog(() => provider.packageCatalog("brew"), updates)
     this.port = new ManagerCatalog(() => provider.packageCatalog("port"))
   }
   async load(source: Manager, force = false) {

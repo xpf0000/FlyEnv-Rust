@@ -1,0 +1,113 @@
+use flyenv_core::package_manager::catalog::upgrade::{
+    Catalog, Failure, Identity, Preview, Selection, ServiceTarget, Snapshot, UpdatesRequest,
+};
+use flyenv_core::package_manager::homebrew::upgrade::{
+    Cancel, CleanupRequest, Session, UpgradeRequest,
+};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+
+pub(super) fn samples(common: &mut BTreeMap<&str, Value>) {
+    let identity = Identity {
+        bin: "/prefix/bin/brew".into(),
+        prefix: "/prefix".into(),
+        cellar: "/prefix/Cellar".into(),
+        arch: "arm64".into(),
+    };
+    let row = Snapshot {
+        identity: identity.clone(),
+        formula: "homebrew/core/php".into(),
+        tap: "homebrew/core".into(),
+        installed_versions: vec!["8.3".into()],
+        available_version: "8.4".into(),
+        kegs: vec![identity.cellar.join("php/8.3")],
+        affected_racks: vec![identity.cellar.join("php")],
+        pinned: false,
+        outdated: true,
+        eligible: true,
+        reason: None,
+        fingerprint: "digest".into(),
+    };
+    let target = ServiceTarget {
+        module: "php".into(),
+        bin: row.kegs[0].join("sbin/php-fpm"),
+        version: "8.3".into(),
+        pid: 42,
+        generation: 1,
+    };
+    let failure = Failure {
+        formula: "homebrew/core/php@8.2".into(),
+        error: "timeout".into(),
+    };
+    let selection = Selection {
+        manager_path: identity.bin.clone(),
+        name: "php".into(),
+        version: "8.4".into(),
+        fingerprint: row.fingerprint.clone(),
+    };
+    let session = Session {
+        key: "request".into(),
+        confirmed: true,
+        resume_only: false,
+        cols: 80,
+        rows: 24,
+    };
+    common.insert("BrewSelection", json!([selection]));
+    common.insert("BrewSession", json!([session]));
+    common.insert(
+        "BrewCancel",
+        json!([Cancel {
+            key: session.key.clone()
+        }]),
+    );
+    common.insert(
+        "BrewUpgradeRequest",
+        json!([UpgradeRequest {
+            session: session.clone(),
+            preview_id: "preview".into(),
+            keep_old_versions: true
+        }]),
+    );
+    common.insert(
+        "BrewCleanupRequest",
+        json!([CleanupRequest { session, selection }]),
+    );
+    common.insert("BrewIdentity", json!([identity]));
+    common.insert(
+        "BrewFormulaSnapshot",
+        json!([
+            row,
+            Snapshot {
+                eligible: false,
+                pinned: true,
+                reason: Some("pinned".into()),
+                ..row.clone()
+            }
+        ]),
+    );
+    common.insert("BrewUpgradeFailure", json!([failure]));
+    common.insert(
+        "BrewUpgradeCatalog",
+        json!([Catalog {
+            rows: vec![row.clone()],
+            failures: vec![failure]
+        }]),
+    );
+    common.insert(
+        "BrewUpdatesRequest",
+        json!([UpdatesRequest {
+            manager_path: identity.bin,
+            names: vec!["php".into()]
+        }]),
+    );
+    common.insert("BrewServiceTarget", json!([target]));
+    common.insert(
+        "BrewUpgradePreview",
+        json!([Preview {
+            preview_id: "preview".into(),
+            module: "php".into(),
+            snapshot: row,
+            targets: vec![target]
+        }]),
+    );
+}

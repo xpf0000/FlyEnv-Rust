@@ -254,7 +254,9 @@ impl ModuleRegistry {
         action()
     }
 
-    pub(crate) fn owned_services(&self) -> Result<Vec<flyenv_module_api::service::ServiceStatus>> {
+    pub(crate) fn owned_services(
+        &self,
+    ) -> Result<Vec<flyenv_core::package_manager::homebrew::OwnedService>> {
         let _guard = self
             .restarts
             .write()
@@ -268,11 +270,33 @@ impl ModuleRegistry {
             let Some(module) = lock(&entry.instance)?.clone() else {
                 continue;
             };
+            // Use one cached list per owner, without starting a scan or re-probing versions.
+            let known = entry.lists.known_installations()?;
+            let mut append = |status: flyenv_module_api::service::ServiceStatus,
+                              supports_upgrade_stop|
+             -> Result<()> {
+                let version = status
+                    .bin
+                    .as_deref()
+                    .and_then(|bin| known.iter().find(|row| row.bin == bin))
+                    .map(|row| row.version.clone());
+                states.push(flyenv_core::package_manager::homebrew::OwnedService {
+                    module: entry.manifest.type_flag,
+                    status,
+                    version,
+                    supports_upgrade_stop,
+                });
+                Ok(())
+            };
             if let Some(owner) = module.service() {
-                states.extend(owner.owned_statuses()?);
+                for status in owner.owned_statuses()? {
+                    append(status, owner.supports_upgrade_stop())?;
+                }
             }
             if project {
-                states.extend(module.owned_project_statuses()?);
+                for status in module.owned_project_statuses()? {
+                    append(status, false)?;
+                }
             }
         }
         Ok(states)

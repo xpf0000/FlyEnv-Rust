@@ -11,7 +11,7 @@ import type { TerminalSessions } from "../Terminal/Sessions"
 import { Header, IconButton, panel, Segments } from "../UI"
 import { CatalogOperations } from "./CatalogOperations"
 import { managedArchiveSource } from "./ManagedArchiveSource"
-import { ManagerTable } from "./ManagerTable"
+import { ManagerContent } from "./ManagerContent"
 import { PackageSources, type Manager } from "./PackageSources"
 import { StaticTable } from "./StaticTable"
 
@@ -58,7 +58,7 @@ export function combinedVersions(def: Definition, sessions: TerminalSessions, cu
     }
     const fetching = () => active() === "local" ? list.fetching() :
       active() === "static" ? !!archive?.source.loading() :
-      !!manager() && (catalogs[manager()!].loading() || sessions.known().some(s =>
+      !!manager() && (catalogs[manager()!].loading() || (manager() === "brew" && operations.brewBusy()) || sessions.known().some(s =>
         !s.completed && s.target.key.startsWith(manager() + ":")))
     const refresh = () => {
       if (active() === "local") void scan(true)
@@ -72,7 +72,7 @@ export function combinedVersions(def: Definition, sessions: TerminalSessions, cu
           // A successful empty Rust snapshot is cached too. Recheck it only on re-entry.
           if (!list.fetching() && (!loaded || !list.installations().length)) void scan(loaded)
         } else if (value === "static") return archive?.source.enter()
-        else if (manager()) void catalogs.load(manager()!)
+        else if (manager() && (value !== "brew" || !operations.ownBrewTerminal())) void catalogs.load(manager()!)
       })
     })
     const titles = { static: "Static", brew: "Homebrew", port: "MacPorts" }
@@ -104,7 +104,7 @@ export function combinedVersions(def: Definition, sessions: TerminalSessions, cu
       </If>
       <If when={active() === "static" && !!archive}><StaticTable source={archive!.source} /></If>
       <If when={!!manager()}>
-        <ManagerTable manager={manager()!} catalog={catalogs[manager()!]} operations={operations} />
+        <ManagerContent manager={manager()!} catalog={catalogs[manager()!]} operations={operations} />
       </If>
       <If when={active() === sdkKey && !!sdkman}>{sdkman?.page()}</If>
       <If when={directories()}><Directories provider={provider.directories!} close={() => directories.set(false)} /></If>
