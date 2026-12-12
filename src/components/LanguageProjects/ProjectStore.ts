@@ -28,7 +28,7 @@ export function newProject(): LanguageProject {
 
 interface ProjectStorage {
   read(): Promise<ProjectList>
-  save(revision: string, item: LanguageProject, fullEdit: boolean): Promise<ProjectList>
+  save(revision: string, item: LanguageProject, fullEdit: boolean): Promise<ProjectList | undefined>
   move(revision: string, id: string, index: number): Promise<ProjectList>
   remove(revision: string, id: string): Promise<ProjectList>
 }
@@ -44,7 +44,7 @@ export class ProjectStore {
     private current: () => boolean,
   ) {}
 
-  private run(operation: () => Promise<ProjectList>): Promise<boolean> {
+  private run(operation: () => Promise<ProjectList | undefined>): Promise<boolean> {
     if (!this.current() || this.request) return Promise.resolve(false)
     this.busy.set(true)
     this.error.set("")
@@ -52,7 +52,7 @@ export class ProjectStore {
       .then(async () => {
         if (!this.current()) return false
         const result = await operation()
-        if (!this.current()) return false
+        if (!this.current() || !result) return false
         this.snapshot.set(result)
         return true
       })

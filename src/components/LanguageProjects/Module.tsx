@@ -75,10 +75,23 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
     }, current)
     const projects = new ProjectStore(
       {
-        read: () => client.specific("projects", {}),
+        read: async () => {
+          const result = await client.specific("projects", {})
+          if (current() && result.environmentError)
+            notify("languageProjects.shellSyncFailed", result.environmentError, true)
+          return result
+        },
         save: async (revision, project, fullEdit) => {
-          const result = await client.specific("saveProject", { revision, project, fullEdit })
-          if (current() && result.environmentError) {
+          const args = { revision, project, fullEdit }
+          const result = await client.specific("saveProject", args).catch(async error => {
+            if (!current() || !(error instanceof BackendError) || error.code !== "shellPermission") throw error
+            const path = error.message
+            if (!path.startsWith("/")) throw error
+            const approved = await confirm(t("languageProjects.trustTitle"), t("languageProjects.trustDirectory", { path }))
+            if (!approved || !current()) return undefined
+            return client.specific("saveProject", { ...args, shellDirectory: path })
+          })
+          if (current() && result?.environmentError) {
             notify("languageProjects.environmentWriteFailed", result.environmentError, true)
           }
           return result

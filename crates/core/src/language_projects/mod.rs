@@ -3,6 +3,7 @@ mod actions;
 pub use actions::ProjectEditor;
 mod documents;
 mod environment;
+mod shell;
 use documents::PickedBinding;
 mod run;
 #[cfg(test)]
@@ -149,6 +150,8 @@ struct GroupProject {
 struct Save {
     #[serde(default)]
     full_edit: bool,
+    #[serde(default)]
+    shell_directory: Option<PathBuf>,
     revision: String,
     project: LanguageProject,
 }
@@ -377,6 +380,7 @@ impl LanguageProjects {
         revision: String,
         id: &str,
         full_edit: bool,
+        shell_directory: Option<&Path>,
         change: impl FnOnce(&mut Snapshot) -> Result<()>,
     ) -> Result<ProjectList> {
         let guard = lock(&self.project_lock)?;
@@ -417,28 +421,49 @@ impl LanguageProjects {
                         })
             })
         };
+        let shell_confirmed =
+            binding.is_some_and(|item| Some(item.path.as_path()) == shell_directory);
+        if let Some(item) = binding {
+            self.shell_approval(&item.path, shell_confirmed)?;
+        }
         let mut warning = None;
         let persist = || {
             let _guard = lock(&self.project_lock)?;
-            let sync = || {
-                binding
-                    .map(|item| self.write_environment(runtime, item))
-                    .transpose()
-                    .err()
-                    .map(|e| e.to_string())
-            };
-            // New projects initialize the directory before registration. In the original
-            // macOS branch file errors are visible but independent of registration.
+            let save = || files::save_private_config(&path, &self.owner.path, &text, &revision);
+            let mut pending = None;
             let saved = if id.is_empty() {
+                // Stage the registration before touching user files. The original
+                // macOS file warning is nonfatal but must never imply shell trust.
                 files::save_private_config_after(&path, &self.owner.path, &text, &revision, || {
-                    warning = sync();
+                    let item = binding.ok_or_else(|| Error::new("projects", "Missing project"))?;
+                    match self.write_environment(runtime, item) {
+                        Ok(()) => {
+                            pending =
+                                self.update_shell(&item.id, Some(&item.path), shell_confirmed)?
+                        }
+                        Err(error) => warning = Some(error.to_string()),
+                    }
                     Ok(())
-                })?
+                })
+            } else if updated.is_none() {
+                pending = self.update_shell(id, None, false)?;
+                save()
             } else {
-                let saved = files::save_private_config(&path, &self.owner.path, &text, &revision)?;
-                warning = sync();
-                saved
+                let doc = save()?;
+                if let Some(item) = binding {
+                    let sync = self
+                        .write_environment(runtime, item)
+                        .and_then(|()| self.update_shell(id, Some(&item.path), shell_confirmed));
+                    if let Err(error) = sync {
+                        warning = Some(error.to_string());
+                    }
+                }
+                Ok(doc)
             };
+            let saved = match pending {
+                Some(edit) => edit.finish(saved),
+                None => saved,
+            }?;
             Ok(saved.revision)
         };
         next.revision = self.commit_registration(runtime, id, &revision, updated, persist)?;
@@ -451,6 +476,7 @@ impl LanguageProjects {
             request.revision,
             &request.project.id.clone(),
             request.full_edit,
+            request.shell_directory.as_deref(),
             |s| {
                 let mut project = request.project;
                 let requested_path = project.path.clone();
@@ -613,13 +639,16 @@ impl LanguageProjects {
             }),
             ModuleOperation::new("projects", |_: NoArgs| {
                 let _guard = lock(&self.project_lock)?;
-                self.project_snapshot(&self.project_file()?)?.result()
+                let mut snapshot = self.project_snapshot(&self.project_file()?)?.result()?;
+                snapshot.environment_error =
+                    self.sync_shell_list().err().map(|error| error.to_string());
+                Ok(snapshot)
             }),
             ModuleOperation::new("saveProject", move |request: Save| {
                 self.save_project(runtime, request)
             }),
             ModuleOperation::new("removeProject", move |request: RegisteredProject| {
-                self.update_projects(runtime, request.revision, &request.id, false, |s| {
+                self.update_projects(runtime, request.revision, &request.id, false, None, |s| {
                     let i = s.position(&request.id)?;
                     s.rows.remove(i);
                     Ok(())

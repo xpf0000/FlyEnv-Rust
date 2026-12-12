@@ -15,7 +15,7 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         .unwrap()
     };
     let empty = call("projects", json!({}));
-    let save = json!({"revision":empty["revision"],"fullEdit":true,"project":{
+    let save = json!({"revision":empty["revision"],"fullEdit":true,"shellDirectory":root,"project":{
         "id":"","comment":"wire fixture","path":root,"binBin":"","binVersion":"","binPath":"",
         "isService":true,"commandType":"command","runCommand":"exec /bin/sleep 20","runFile":"",
         "projectPort":3000,"additionalProjectPorts":[3010],"configPath":[{"name":"Package","path":"package.json"}],
