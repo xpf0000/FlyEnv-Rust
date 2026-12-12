@@ -2,7 +2,7 @@ import { configColors, configSyntax } from "./Highlight"
 import { editorConfig } from "../../store/Preferences"
 import { visibleIni } from "../Log/VisibleIni"
 import { editorFamily, editorSize } from "../../store/Editor"
-import { cleanup, colorScheme, effect, keymap, platform, signal, Text, View, type JSX } from "nsh"
+import { cleanup, colorScheme, effect, keymap, openUrl, platform, signal, Text, View, type JSX } from "nsh"
 import { Editor, Tab, Tabs, type EditorRef } from "nsh/base"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
@@ -32,6 +32,7 @@ export function Configuration(p: {
   }
   editorId: string
   language?: string
+  documentation?: string
   common?: (setValid: (valid: boolean) => void) => JSX.Element
   check?: { disabled(): boolean; run(): void }
 }) {
@@ -266,6 +267,10 @@ export function Configuration(p: {
             onPress={() => void exportFile()}
           />
         </View>
+        <If when={!!p.documentation}>
+          <IconButton fileTool id="config-documentation" name="http" size={20} label={p.documentation ?? ""}
+            onPress={() => { if (p.documentation) void openUrl(p.documentation).catch(fail) }} />
+        </If>
         <View class="flex-1" />
         <Action label={t("search")} onPress={showFind} disabled={!config()} />
         <If when={!!p.check}>

@@ -175,15 +175,6 @@ export const modules: ModuleEntry[] = [
     service: true,
   },
   {
-    asideIndex: 4,
-    id: "rnacos",
-    en: "R-Nacos",
-    zh: "R-Nacos",
-    group: "serviceGovernance",
-    icon: "rnacos",
-    service: true,
-  },
-  {
     asideIndex: 50,
     id: "temporal",
     en: "Temporal",

@@ -400,3 +400,61 @@ fn legacy_hosts_are_ignored_in_a_no_listener_sandbox() {
         assert!(text.contains(&format!("0.0.0.0:{p}")));
     }
 }
+
+#[test]
+#[ignore = "Requires the official macOS R-Nacos 0.8.9 executable"]
+fn first_listener_failure_can_reopen_only_the_same_initialized_store() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let dir = root.join("install");
+    fs::create_dir(&dir).unwrap();
+    let bin = dir.join("rnacos");
+    fs::copy(env::var_os("FLYENV_RNACOS_RETRY_BIN").unwrap(), &bin).unwrap();
+    let m = instance(&root);
+    m.scan(std::slice::from_ref(&dir)).unwrap();
+    select(&m, &bin);
+    let sockets = [(); 3].map(|_| TcpListener::bind("127.0.0.1:0").unwrap());
+    let [http, grpc, console] = sockets.each_ref().map(|s| s.local_addr().unwrap().port());
+    drop(sockets);
+    let good = format!(
+        "RNACOS_HTTP_PORT={http}\nRNACOS_GRPC_PORT={grpc}\nRNACOS_HTTP_CONSOLE_PORT={console}\nRNACOS_SDK_HOST=127.0.0.1\nRNACOS_CONSOLE_HOST=127.0.0.1\n"
+    );
+    let bad = good.replace("CONSOLE_HOST=127.0.0.1", "CONSOLE_HOST=127.0.0.127");
+    let first = m.save(&bad, &m.read().unwrap().revision).unwrap();
+    let failure = m.control(Start, Some(&bin)).unwrap_err();
+    let data = root.join("rnacos/data");
+    let log = data.join("log_1");
+    assert!(
+        log.is_file() && data.join("index").is_file(),
+        "{}",
+        failure.message
+    );
+    assert!(!root.join("rnacos/rnacos.pid").exists());
+    eprintln!(
+        "partial first launch {http}/{grpc}/{console} {}",
+        failure.message
+    );
+    m.save(&good, &first.revision).unwrap();
+    drop(m);
+    let m = instance(&root);
+    m.scan(&[dir]).unwrap();
+    let started = m.control(Start, Some(&bin)).unwrap();
+    assert_eq!(request(http, true), "true");
+    assert_eq!(request(http, false), "retained");
+    m.control(Stop, None).unwrap();
+    let moved = data.join("log_2");
+    fs::rename(&log, &moved).unwrap();
+    assert_eq!(m.control(Start, Some(&bin)).unwrap_err().code, "ownership");
+    assert!(!log.exists());
+    fs::copy(&moved, &log).unwrap();
+    assert_eq!(m.control(Start, Some(&bin)).unwrap_err().code, "ownership");
+    fs::rename(&moved, &log).unwrap();
+    let bytes = fs::read(&log).unwrap();
+    fs::write(&log, &bytes[..10]).unwrap();
+    assert_eq!(m.control(Start, Some(&bin)).unwrap_err().code, "ownership");
+    fs::write(&log, bytes).unwrap();
+    let reopened = m.control(Start, Some(&bin)).unwrap();
+    assert_eq!(request(http, false), "retained");
+    eprintln!("retry {:?}, restored {:?}", started.pid, reopened.pid);
+    m.shutdown().unwrap();
+}

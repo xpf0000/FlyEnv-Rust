@@ -10,7 +10,7 @@ import { serviceInstallationTable } from "../../components/ServiceManager/Instal
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import VersionManager from "../../components/VersionManager/Index"
-import { managedZipSource } from "../../components/VersionManager/ManagedZipSource"
+import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
 import { versionTabs } from "../../components/VersionManager/Navigation"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
 import { IconButton, Tip, confirm, font } from "../../components/UI"
@@ -83,7 +83,7 @@ export function createConsulModule(sessions: TerminalSessions) {
     const { list, provider } = table
     const navigation = versionTabs(true)
     const catalogs = new PackageSources(platform.os, true, client)
-    const { source, removal } = managedZipSource("consul", "Consul", client, table)
+    const { source, removal } = managedArchiveSource("consul", "Consul", client, table)
     const RemovalPrompt = removal.view
     const operations = new CatalogOperations(sessions, catalogs, {
       module: "consul", label: "Consul", tap: "hashicorp/tap", installed: list.refreshAfterChange,

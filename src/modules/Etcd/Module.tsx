@@ -5,7 +5,7 @@ import { LogView } from "../../components/Log"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { managedZipSource } from "../../components/VersionManager/ManagedZipSource"
+import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import { Empty, confirm } from "../../components/UI"
@@ -36,7 +36,7 @@ export function createEtcdModule(sessions: TerminalSessions) {
     })
     const navigation = versionTabs(true)
     const catalogs = new PackageSources(platform.os, true, client, ["brew"])
-    const {source, removal} = managedZipSource("etcd", "etcd", client, {list, provider, forgetRemoved})
+    const {source, removal} = managedArchiveSource("etcd", "etcd", client, {list, provider, forgetRemoved})
     const RemovalPrompt = removal.view
     const operations = new CatalogOperations(sessions, catalogs, {
       module: "etcd", label: "Etcd", installed: list.refreshAfterChange,

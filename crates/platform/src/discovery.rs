@@ -278,10 +278,14 @@ pub fn discover_with_layout(
         && let Some(entries) = listing(batch, packages, permit)?
     {
         for dir in entries.directories() {
-            if dir
-                .file_name()
-                .is_some_and(|n| n.to_string_lossy().starts_with(formula))
-            {
+            // Managed archives can be named after the executable, independently
+            // of the Homebrew formula used to match Cellar directories.
+            if dir.file_name().is_some_and(|n| {
+                let n = n.to_string_lossy();
+                n.starts_with(formula)
+                    || n.strip_prefix(binary_name)
+                        .is_some_and(|s| s.starts_with('-'))
+            }) {
                 search.walk(dir, "PoC", 1)?;
             }
         }

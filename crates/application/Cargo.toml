@@ -62,3 +62,4 @@ regex = "1"
 [target.'cfg(target_os = "macos")'.dependencies]
 flyenv-consul = { path = "../modules/consul" }
 flyenv-etcd = { path = "../modules/etcd" }
+flyenv-rnacos = { path = "../modules/rnacos" }

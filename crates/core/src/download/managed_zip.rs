@@ -1,4 +1,4 @@
-//! Identity checks and transfer lifecycle for module-owned macOS release ZIPs.
+//! Identity checks and transfer lifecycle for module-owned macOS release archives.
 //! A module supplies the allowed source, layout, executable checks and stop policy.
 use super::{InstallContext, Progress, Transfer, client, parse_sha256, runtime, write_verified};
 use crate::files::{checked_private_file, import_config};
@@ -27,6 +27,10 @@ use std::{
 
 pub trait Publisher: Default + Send + Sync + 'static {
     const BIN: &'static str;
+    const FORMAT: Format = Format::Zip;
+    /// A bundled sample may have become user configuration since installation.
+    const BUNDLED_CONFIG: Option<&'static str> = None;
+    const METADATA_SOURCE: &'static str = "SHA256SUMS";
     type Asset;
     fn url(version: &str) -> String;
     fn catalog(cache: &Path) -> Result<Vec<String>>;
@@ -62,6 +66,8 @@ struct Snapshot {
     directory: (u64, u64),
     receipt: Fingerprint,
     bin: Fingerprint,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bundled_config: Option<Fingerprint>,
 }
 
 impl Snapshot {
@@ -77,6 +83,19 @@ struct Receipt {
     sha256: String,
     directory: (u64, u64),
     executable: Fingerprint,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bundled_config: Option<Fingerprint>,
+}
+
+fn bundled_config<P: Publisher>(dir: &Path) -> Result<Option<Fingerprint>> {
+    let Some(name) = P::BUNDLED_CONFIG else {
+        return Ok(None);
+    };
+    let path = dir.join(name);
+    if !path.try_exists()? && !path.is_symlink() {
+        return Ok(None);
+    }
+    Ok(Some(Fingerprint::read(&checked_private_file(&path, dir)?)?))
 }
 
 fn directory_id(dir: &Path) -> Result<(u64, u64)> {
@@ -115,6 +134,7 @@ fn snapshot<P: Publisher>(root: &Path, dir: &Path, version: &str) -> Result<Snap
         directory,
         receipt: before,
         bin: data.executable,
+        bundled_config: data.bundled_config,
     })
 }
 
@@ -233,12 +253,17 @@ impl<P: Publisher> Packages<P> {
         let warning = self.transfer.while_idle(|| {
             let root = owner.path.join("packages");
             let dir = root.join(format!("{}-{version}", P::BIN));
-            let verify = || -> Result<()> {
-                check_active()?;
-                if snapshot::<P>(&root, &dir, version)? != *expected {
+            let check = |path: &Path| -> Result<()> {
+                if snapshot::<P>(&root, path, version)? != *expected
+                    || bundled_config::<P>(path)? != expected.bundled_config
+                {
                     return Err(changed());
                 }
-                P::check_removal(&dir)
+                P::check_removal(path)
+            };
+            let verify = || {
+                check_active()?;
+                check(&dir)
             };
             verify()?;
             before_remove(&dir, &verify)?;
@@ -251,9 +276,7 @@ impl<P: Publisher> Packages<P> {
             // Never let TempDir drop delete a replacement raced into the source path.
             let recovery = trash.keep();
             self.revision.fetch_add(1, Ordering::Release);
-            if !snapshot::<P>(&root, &moved, version).is_ok_and(|actual| actual == *expected)
-                || P::check_removal(&moved).is_err()
-            {
+            if check(&moved).is_err() {
                 return Ok(Some(format!(
                     "Installation changed. Preserved files at {}",
                     moved.display()
@@ -270,7 +293,12 @@ impl<P: Publisher> Packages<P> {
 
 // Copy a cache hit into this worker's private staging directory while
 // hashing it. Never extract the mutable cache file after validating it.
-fn cached_zip(ctx: &InstallContext, cache: &Path, archive: &Path, expected: &str) -> Result<bool> {
+fn cached_archive(
+    ctx: &InstallContext,
+    cache: &Path,
+    archive: &Path,
+    expected: &str,
+) -> Result<bool> {
     if !cache.try_exists()? && !cache.is_symlink() {
         return Ok(false);
     }
@@ -320,25 +348,30 @@ fn install<P: Publisher>(
     validate: impl Fn() -> Result<()>,
 ) -> Result<()> {
     let staging = ctx.staging()?;
-    let zip = staging.path().join("download.zip");
-    let cached = cache.join(format!("{}-{version}.zip", P::BIN));
+    let extension = match P::FORMAT {
+        Format::Zip => "zip",
+        Format::TarGz => "tgz",
+        Format::TarXz => return Err(Error::new("archive", "Unsupported managed archive format")),
+    };
+    let archive = staging.path().join(format!("download.{extension}"));
+    let cached = cache.join(format!("{}-{version}.{extension}", P::BIN));
     let http = client()?;
     let rt = runtime()?;
     let (id, hash) = rt.block_on(ctx.cancellable(publisher.verified_asset(&http, version)))?;
     validate()?;
     parse_sha256(&format!("sha256:{hash}"))?;
-    let hit = cached_zip(ctx, &cached, &zip, &hash)?;
-    ctx.metadata_source("SHA256SUMS")?;
+    let hit = cached_archive(ctx, &cached, &archive, &hash)?;
+    ctx.metadata_source(P::METADATA_SOURCE)?;
     if hit {
         ctx.update(|p| p.sha256 = Some(hash.clone()))?;
     } else {
         rt.block_on(ctx.cancellable(async {
             let response = P::asset(&http, id).await?;
-            write_verified(response, &zip, MAX_PACKAGE, &[&hash], ctx).await
+            write_verified(response, &archive, MAX_PACKAGE, &[&hash], ctx).await
         }))?;
     }
     ctx.installing()?;
-    let tree = unpack(&zip, &staging, Format::Zip)?;
+    let tree = unpack(&archive, &staging, P::FORMAT)?;
     let root = P::root(tree.path(), version);
     validate()?;
     let directory = directory_id(&root)?;
@@ -348,13 +381,14 @@ fn install<P: Publisher>(
         sha256: hash,
         directory,
         executable: Fingerprint::read(&checked_private_file(&root.join(P::BIN), &root)?)?,
+        bundled_config: bundled_config::<P>(&root)?,
     };
     let mut file = File::create_new(root.join(RECEIPT))?;
     serde_json::to_writer(&mut file, &receipt).map_err(|e| Error::new("receipt", e))?;
     file.sync_all()?;
     validate()?;
-    if !hit && let Err(e) = fs::hard_link(&zip, &cached) {
-        eprintln!("Could not retain ZIP cache: {e}");
+    if !hit && let Err(e) = fs::hard_link(&archive, &cached) {
+        eprintln!("Could not retain archive cache: {e}");
     }
     ctx.publish(staging, &root)
 }

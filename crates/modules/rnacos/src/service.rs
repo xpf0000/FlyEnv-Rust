@@ -79,7 +79,7 @@ impl RnacosModule {
         require_active()?;
         lock(&self.service)?.require_intent(*action)?;
         plan.require_current(self)?;
-        self.check_directory()?;
+        self.begin_data(&plan.data)?;
         let result = self.launch(plan, action);
         if result.is_err() && lock(&self.service)?.has_child() {
             self.stop(ServiceAction::Stop)?;
@@ -144,7 +144,7 @@ impl RnacosModule {
                 && lock(&self.service)?.owns_group_member(pid)
                 && plan.ready(pid).is_ok()
             {
-                self.remember_data(&plan.data)?;
+                self.remember_data()?;
                 require_active()?;
                 let mut owner = lock(&self.service)?;
                 owner.require_intent(*action)?;
@@ -176,6 +176,13 @@ impl ServiceProvider for RnacosModule {
         let mut runtime = lock(&self.runtime)?;
         if !owner.has_child() {
             if let Some(plan) = runtime.take() {
+                // A failed launch can leave either an empty directory or a
+                // complete store. Only checkpoint files observed after exit.
+                let checkpoint = if fs::read_dir(&plan.data).is_ok_and(|mut d| d.next().is_none()) {
+                    Ok(())
+                } else {
+                    self.remember_data()
+                };
                 let p = self.owner.path.join("rnacos.pid");
                 if p.try_exists()? || p.is_symlink() {
                     flyenv_core::files::checked_private_file(&p, &self.owner.path)?;
@@ -185,6 +192,7 @@ impl ServiceProvider for RnacosModule {
                         fs::remove_file(p)?;
                     }
                 }
+                checkpoint?;
             }
         } else if state.state == Phase::Running
             && let Some(plan) = runtime.as_ref()

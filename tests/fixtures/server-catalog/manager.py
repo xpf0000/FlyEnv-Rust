@@ -16,7 +16,7 @@ if not args:
 with (root / "calls").open("a") as output:
     print(manager, *args, file=output)
 
-formulae = {"hashicorp/tap/consul": "2.1.1", "etcd": "3.7.4", "nginx": "1.28.0", "redis": "8.2.2", "fixture/cache/redis@7": "7.4.7",
+formulae = {"r-nacos": "0.8.6", "hashicorp/tap/consul": "2.1.1", "etcd": "3.7.4", "nginx": "1.28.0", "redis": "8.2.2", "fixture/cache/redis@7": "7.4.7",
             "postgresql": "18.4", "postgresql@17": "17.10"}
 ports = {"consul": ("1.22.7", "Consul is a distributed service mesh to connect, secure, and configure services across any runtime platform and public or private cloud"),
          "nginx": ("1.28.0", "High-performance HTTP(S) server"),
@@ -32,10 +32,14 @@ def marker(name):
 if manager == "brew" and args[0] == "shellenv":
     print(f'export HOMEBREW_CELLAR="{root}/Cellar";')
 elif manager == "brew" and args == ["tap"]:
+    if (root / "rnacos-tapped").exists():
+        print("r-nacos/r-nacos")
     if (root / "tapped").exists():
         print("hashicorp/tap")
 elif manager == "brew" and args == ["tap", "hashicorp/tap"]:
     (root / "tapped").touch(exist_ok=False)
+elif manager == "brew" and args == ["tap", "r-nacos/r-nacos"]:
+    (root / "rnacos-tapped").write_text("official")
 elif manager == "brew" and args == ["--prefix"]:
     print(root)
 elif manager == "brew" and args == ["--cellar"]:
@@ -45,6 +49,9 @@ elif manager == "brew" and args[:3] == ["search", "-q", "--formula"]:
     search = {"/^redis@[0-9.]+$/": "fixture/cache/redis@7", "/^postgresql@[0-9.]+$/": "postgresql@17"}
     print(search[args[3]])
 elif manager == "brew" and args[:3] == ["info", "--json", "--formula"]:
+    if args[3:] == ["r-nacos"] and (root / "rnacos-tapped").read_text() == "official":
+        args[3] = "r-nacos/r-nacos/r-nacos"
+        formulae[args[3]] = formulae["r-nacos"]
     if args[3:] == ["consul"]:
         assert (root / "tapped").is_file()
         args[3] = "hashicorp/tap/consul"
@@ -73,6 +80,9 @@ elif args[0] in {"install", "uninstall"}:
     if manager == "brew":
         import os
         name = name.removeprefix("homebrew/core/")
+        if name == "r-nacos/r-nacos/r-nacos":
+            assert (root / "rnacos-tapped").read_text() == "official"
+            formulae[name] = formulae["r-nacos"]
         target = name if "/" in name else "homebrew/core/" + name
         assert args == [action, "--formula", "--verbose", target] and name in formulae
         assert all(os.environ.get("HOMEBREW_" + k) == "1" for k in ("NO_AUTO_UPDATE","NO_INSTALL_CLEANUP","NO_ANALYTICS"))

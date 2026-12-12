@@ -7,7 +7,7 @@ import { managedRemoval } from "../ServiceManager/ManagedRemoval"
 
 type Client = Pick<ModuleClient, "openInstallation" | "catalog" | "watchDownload" | "download" | "cancel" | "uninstall">
 
-export function managedZipSource(name: string, label: string, client: Client,
+export function managedArchiveSource(name: string, label: string, client: Client,
   { list, provider, forgetRemoved }: ReturnType<typeof serviceInstallationTable>) {
   const removal = managedRemoval(client.openInstallation)
   const managed = (version: string) => list.installations().find(item =>
