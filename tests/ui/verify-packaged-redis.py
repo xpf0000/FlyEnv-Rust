@@ -22,7 +22,7 @@ GROUP_ID = 'release-redis-archive'
 GROUP_NAME = 'Release Redis Archive Group'
 
 
-def verify(program, binaries, cli, base, *, tray_style):
+def verify(program, binaries, cli, base, *, tray_style, check_live_log_clear, check_log_rotation):
     versions = []
     for binary in binaries:
         banner = subprocess.check_output([binary, '--version'], text=True)
@@ -93,6 +93,42 @@ def verify(program, binaries, cli, base, *, tray_style):
     def listening(port):
         with socket.socket() as probe:
             return probe.connect_ex(('127.0.0.1', port)) == 0
+
+    def exercise_live_log(child, owner, port):
+        log = redis / f'redis-{majors[0]}.log'
+        other = redis / f'redis-{majors[1]}.log'
+        before, untouched = log.read_bytes(), other.read_bytes()
+        drive(child, 'press', 'tab-serverLog')
+        drive(child, 'enabled', 'log-clear')
+        drive(child, 'press', 'log-clear')
+        drive(child, 'press-title', 'Cancel')
+        drive(child, 'enabled', 'log-clear')
+        assert log.read_bytes() == before and other.read_bytes() == untouched
+        drive(child, 'press', 'log-clear')
+        drive(child, 'press-title', 'Confirm')
+        drive(child, 'wait-label', 'Log cleared')
+        drive(child, 'press', 'notice-close')
+        assert log.stat().st_size == 0 and other.read_bytes() == untouched
+        assert request(port, 'SAVE') == 'OK'
+        await_result(lambda: log.stat().st_size > 0, 'Redis did not write its log after clearing')
+        if check_log_rotation:
+            drive(child, 'press', 'log-refresh')
+            drive(child, 'enabled', 'log-clear')
+            drive(child, 'press', 'log-clear')
+            previous = log.with_suffix('.previous')
+            log.rename(previous)
+            assert request(port, 'SAVE') == 'OK'
+            await_result(lambda: log.is_file() and log.stat().st_size > 0, 'Redis did not open the rotated log path')
+            rotated, replacement = previous.read_bytes(), log.read_bytes()
+            drive(child, 'press-title', 'Confirm')
+            drive(child, 'enabled', 'log-clear')
+            assert log.read_bytes() == replacement, 'Confirmation cleared a different Redis log after rotation'
+            assert previous.read_bytes() == rotated and other.read_bytes() == untouched
+            drive(child, 'wait-label', 'Operation failed · Log file changed before clearing')
+            print('Redis log clear refused the replacement file and retained both log identities.', flush=True)
+        assert active(0, port) == owner and request(port, 'GET', KEY) == majors[0]
+        drive(child, 'press', 'tab-service')
+        print(f'Live Redis {versions[0]} wrote again after clearing its log on port {port}.', flush=True)
 
     def seed_saved_group():
         group_file = home / 'startup-group' / 'flyenv-startup-groups.json'
@@ -195,6 +231,8 @@ def verify(program, binaries, cli, base, *, tray_style):
                 drive(child, 'selected', 'select-' + suffixes[0])
                 current = active(0, ports[0])
                 assert request(ports[0], 'GET', KEY) == majors[0]
+                if check_live_log_clear or check_log_rotation:
+                    exercise_live_log(child, current, ports[0])
                 if tray_style == 'classic':
                     drive(child, 'hide-private-main', 'main')
                     assert active(0, ports[0]) == current
@@ -257,12 +295,17 @@ def main():
     parser.add_argument('--redis-cli', required=True, type=Path)
     parser.add_argument('--check-tray', choices=('classic', 'modern'),
                         help='Also verify native close, tray service control and a named startup group')
+    parser.add_argument('--check-live-log-clear', action='store_true',
+                        help='Also verify Cancel and Clear while the Redis process stays active')
+    parser.add_argument('--check-log-rotation', action='store_true',
+                        help='Also rotate the active Redis log during the native clear confirmation')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
     with tempfile.TemporaryDirectory(prefix='flyenv-release-redis-', dir='/tmp') as tmp:
         verify(app / 'Contents/MacOS/FlyEnvNativePoC', [path.resolve(strict=True) for path in args.redis_server],
-               args.redis_cli.resolve(strict=True), Path(tmp).resolve(), tray_style=args.check_tray)
+               args.redis_cli.resolve(strict=True), Path(tmp).resolve(), tray_style=args.check_tray,
+               check_live_log_clear=args.check_live_log_clear, check_log_rotation=args.check_log_rotation)
 
 
 if __name__ == '__main__':

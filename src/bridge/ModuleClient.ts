@@ -88,6 +88,10 @@ export class ModuleClient<
     this.call<LogChunk>("logs", { kind, cursor })
   revealLog = (kind: string) => FlyEnv.revealLog(this.moduleId, kind)
   clearLog = (kind: string, expectedId?: string) => this.call<LogChunk>("logClear", { kind, expectedId })
+  clearConfirmedLog = (kind: string, cursor?: LogCursor) => {
+    if (!cursor?.id) throw new BackendError("conflict", "Log file changed before clearing")
+    return this.clearLog(kind, cursor.id)
+  }
   watchDownload = (receive: (snapshot: Download) => void) =>
     FlyEnv.watchTransfer(this.moduleId, (raw) => receive(JSON.parse(raw) as Download))
 }

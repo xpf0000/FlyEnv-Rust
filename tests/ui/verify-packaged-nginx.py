@@ -13,6 +13,7 @@ import signal
 import socket
 import subprocess
 import tempfile
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import urlopen
 
@@ -21,6 +22,7 @@ from packaged_window import await_result, launch_packaged, launch_workspace_app 
 ROOT = Path(__file__).resolve().parents[2]
 REQUEST = '/release-proof'
 BODY = b'FlyEnv release proof\n'
+MISSING = '/missing-live-log-proof'
 
 
 def stop_leftover(home, nginx):
@@ -53,6 +55,15 @@ def serve(port):
         return False
 
 
+def request_missing(port):
+    try:
+        with urlopen(f'http://127.0.0.1:{port}{MISSING}', timeout=3):
+            raise AssertionError('The private missing file should have produced HTTP 404')
+    except HTTPError as error:
+        with error:
+            assert error.code == 404
+
+
 def nginx_package_sources():
     env = {**os.environ, 'LC_ALL': 'C'}
 
@@ -83,7 +94,8 @@ def nginx_package_sources():
 
 def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_folders,
            check_config_panels, check_config_export, check_config_import, check_app_log_reveal,
-           check_window_drag, check_tab_keyboard, check_package_sources):
+           check_window_drag, check_tab_keyboard, check_package_sources, check_live_log_clear,
+           check_log_rotation):
     helper = base / 'packaged-application'
     subprocess.run(['/usr/bin/swiftc', ROOT / 'tests/ui/packaged-application.swift', '-o', helper], check=True)
 
@@ -98,6 +110,75 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         drive(child, 'press-title', 'Confirm')
         assert child.wait(20) == 0
 
+    def exercise_live_logs(child, prefix, port, owner):
+        access, error = (prefix / 'logs' / name for name in ('access.log', 'error.log'))
+        request_missing(port)
+        await_result(lambda: MISSING.encode() in error.read_bytes(), 'The private 404 did not reach the error log')
+        drive(child, 'press', 'tab-errorLog')
+        drive(child, 'enabled', 'log-clear')
+        mode = error.stat().st_mode & 0o777
+        try:
+            error.chmod(0)
+            drive(child, 'disabled', 'log-clear')
+            drive(child, 'disabled', 'log-reveal')
+        finally:
+            error.chmod(mode)
+        drive(child, 'enabled', 'log-clear')
+        drive(child, 'enabled', 'log-reveal')
+
+        for tab, target, other in [('tab-accessLog', access, error), ('tab-errorLog', error, access)]:
+            drive(child, 'press', tab)
+            drive(child, 'enabled', 'log-clear')
+            before, untouched = target.read_bytes(), other.read_bytes()
+            assert before and untouched
+            drive(child, 'press', 'log-clear')
+            drive(child, 'press-title', 'Cancel')
+            drive(child, 'enabled', 'log-clear')
+            assert target.read_bytes() == before and other.read_bytes() == untouched
+            drive(child, 'press', 'log-clear')
+            drive(child, 'press-title', 'Confirm')
+            drive(child, 'wait-label', 'Log cleared')
+            drive(child, 'press', 'notice-close')
+            assert target.stat().st_size == 0 and other.read_bytes() == untouched
+            if target == access:
+                assert serve(port)
+                expected = REQUEST
+            else:
+                request_missing(port)
+                expected = MISSING
+            await_result(lambda: expected.encode() in target.read_bytes(), 'Nginx did not write to its cleared log')
+            assert int((prefix / 'logs/nginx.pid').read_text()) == owner
+            drive(child, 'enabled', 'log-refresh')
+            drive(child, 'press', 'log-refresh')
+        print('Native log access recovered, Cancel preserved both files, and Nginx wrote after both clears.', flush=True)
+        if check_log_rotation:
+            drive(child, 'press', 'tab-accessLog')
+            drive(child, 'enabled', 'log-clear')
+            drive(child, 'press', 'log-clear')
+            previous = access.with_suffix('.previous')
+            access.rename(previous)
+            assert int((prefix / 'logs/nginx.pid').read_text()) == owner
+            os.kill(owner, signal.SIGUSR1)
+            await_result(access.is_file, 'Nginx did not reopen its private access log')
+            assert serve(port)
+            await_result(lambda: REQUEST.encode() in access.read_bytes(), 'Nginx did not write to its replacement log')
+            rotated, replacement, untouched = previous.read_bytes(), access.read_bytes(), error.read_bytes()
+            drive(child, 'press-title', 'Confirm')
+            drive(child, 'enabled', 'log-clear')
+            assert access.read_bytes() == replacement, 'Confirmation cleared a different Nginx log after rotation'
+            assert previous.read_bytes() == rotated and error.read_bytes() == untouched
+            drive(child, 'wait-label', 'The file changed on disk. Reload to review the current version. '
+                  '· Log file changed before clearing')
+            drive(child, 'press', 'notice-close')
+            drive(child, 'press', 'log-refresh')
+            drive(child, 'enabled', 'log-clear')
+            drive(child, 'press', 'log-clear')
+            drive(child, 'press-title', 'Confirm')
+            drive(child, 'wait-label', 'Log cleared')
+            assert access.stat().st_size == 0 and previous.read_bytes() == rotated
+            assert serve(port) and int((prefix / 'logs/nginx.pid').read_text()) == owner
+            print('After rotation, Nginx kept both logs until the replacement was reviewed and confirmed.', flush=True)
+
     home = base / 'app'
     for directory in [home, base / 'user', base / 'legacy']:
         directory.mkdir()
@@ -110,6 +191,13 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
     conf = prefix / 'conf/nginx.conf'
     template = (ROOT / 'crates/modules/nginx/src/nginx.conf').read_text()
     draft = template.replace(':18088', f':{port}').replace('FlyEnv Native PoC', 'FlyEnv release proof')
+    if check_live_log_clear or check_log_rotation:
+        empty = base / 'empty-site'
+        empty.mkdir()
+        location = '        location / {'
+        assert draft.count(location) == 1
+        missing = f'        location = {MISSING} {{\n            root "{empty}";\n        }}\n'
+        draft = draft.replace(location, missing + location, 1)
     row = quote(str(nginx), safe='')
 
     with launch(program, nginx, base, home) as first:
@@ -126,6 +214,8 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         pid = int((prefix / 'logs/nginx.pid').read_text().strip())
         assert REQUEST in (prefix / 'logs/access.log').read_text()
         print(f'Packaged app PID {first.pid}; Nginx PID {pid}; actual HTTP 200 on {port}.', flush=True)
+        if check_live_log_clear or check_log_rotation:
+            exercise_live_logs(first, prefix, port, pid)
         quit_app(first)
         with socket.socket() as probe:
             assert probe.connect_ex(('127.0.0.1', port)) != 0
@@ -385,6 +475,10 @@ def main():
                         help='Also drive log tab focus and selection with native arrow keys')
     parser.add_argument('--check-package-sources', action='store_true',
                         help='Also verify the real Homebrew and MacPorts catalogs and cancel their operations')
+    parser.add_argument('--check-live-log-clear', action='store_true',
+                        help='Also verify permission recovery, cancel and clear while Nginx keeps writing its logs')
+    parser.add_argument('--check-log-rotation', action='store_true',
+                        help='Also rotate the active Nginx log during the native clear confirmation')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
@@ -406,7 +500,9 @@ def main():
                check_app_log_reveal=args.check_app_log_reveal,
                check_window_drag=args.check_window_drag,
                check_tab_keyboard=args.check_tab_keyboard,
-               check_package_sources=args.check_package_sources)
+               check_package_sources=args.check_package_sources,
+               check_live_log_clear=args.check_live_log_clear,
+               check_log_rotation=args.check_log_rotation)
 
 
 if __name__ == '__main__':

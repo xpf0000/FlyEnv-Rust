@@ -537,19 +537,28 @@ impl LogProvider for RedisModule {
         files::read_log(&self.dir.join("server.log"), &self.dir, kind, cursor)
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
+        self.clear_owned_log(kind, None)
+    }
+    fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
+        self.clear_owned_log(kind, Some(id))
+    }
+}
+
+impl RedisModule {
+    fn clear_owned_log(&self, kind: &str, expected_id: Option<&str>) -> Result<LogChunk> {
         if self.product {
             if let Some((path, root)) = self.commander.log(kind) {
-                return files::clear_log(&path, &root, kind);
+                return files::clear_module_log(&path, &root, kind, expected_id);
             }
             let _guard = lock(&self.files)?;
             let target = self.major_files(Some(kind))?;
-            return files::clear_log(&target.log, &self.dir, kind);
+            return files::clear_module_log(&target.log, &self.dir, kind, expected_id);
         }
         if kind != "server" {
             return Err(Error::new("argument", "Expected server log"));
         }
         let _guard = lock(&self.files)?;
-        files::clear_log(&self.dir.join("server.log"), &self.dir, kind)
+        files::clear_module_log(&self.dir.join("server.log"), &self.dir, kind, expected_id)
     }
 }
 

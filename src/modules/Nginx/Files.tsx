@@ -41,7 +41,7 @@ export function Logs(p: { kind: "access" | "error" }) {
       label={t(p.kind === "access" ? "accessPath" : "errorPath")}
       read={(cursor) => nginx.readLog(kind, cursor)}
       reveal={() => nginx.revealLog(kind)}
-      clear={() => nginx.clearLog(kind)}
+      clear={(cursor) => nginx.clearConfirmedLog(kind, cursor)}
       fail={fail}
     />
   )

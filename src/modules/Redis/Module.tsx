@@ -68,7 +68,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
   const files = mode === "product" ? new RedisFiles({
     current: service.current, target: bin => redis.specific("documentTarget", { bin }),
     read: redis.readConfig, save, discard, tools: target => redis.configToolsFor(target),
-    log: redis.readLog, clear: redis.clearLog, reveal: redis.revealLog, check,
+    log: redis.readLog, clear: redis.clearLog, clearConfirmed: redis.clearConfirmedLog, reveal: redis.revealLog, check,
   }) : undefined
   const legacy = files ? undefined : new DocumentController({
     read: redis.readConfig, save, discard,
@@ -152,7 +152,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
           label={t("redis.serverLog")}
           read={(cursor) => redis.readLog("server", cursor)}
           reveal={() => redis.revealLog("server")}
-          clear={() => redis.clearLog("server")}
+          clear={(cursor) => redis.clearConfirmedLog("server", cursor)}
           fail={fail}
         />
       )),

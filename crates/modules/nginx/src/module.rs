@@ -83,7 +83,10 @@ impl LogProvider for NginxModule {
         self.logs(kind, cursor)
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
-        self.clear_log(kind)
+        self.clear_log(kind, None)
+    }
+    fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
+        self.clear_log(kind, Some(id))
     }
 }
 

@@ -17,9 +17,14 @@ impl NginxModule {
         }
     }
 
-    pub(crate) fn clear_log(&self, kind: &str) -> Result<LogChunk> {
+    pub(crate) fn clear_log(&self, kind: &str, expected_id: Option<&str>) -> Result<LogChunk> {
         let _write = lock(&self.file_write)?;
-        files::clear_log(&self.log_path(kind)?, &self.prefix().join("logs"), kind)
+        files::clear_module_log(
+            &self.log_path(kind)?,
+            &self.prefix().join("logs"),
+            kind,
+            expected_id,
+        )
     }
     pub(crate) fn logs(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         files::read_log(
