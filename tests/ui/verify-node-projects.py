@@ -84,6 +84,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
               f'expect(app.accessibility("id:{link}3100").label).toBe("http://127.0.0.1:3100")\n'+
               press("project-ports-"+first["id"]))
         assert first["binBin"]=="/opt/local/bin/node" and first["binVersion"] and first["binPath"]
+        runtime=Path(first["binPath"])
+        dirs=":".join(str(d) for d in (runtime,runtime/"bin",runtime/"sbin") if d.is_dir())
+        bound=protected[".flyenv"]+f'export PATH="{dirs}:$PATH" #FlyEnv-ID-{first["id"]}'
+        assert (paths[0]/".flyenv").read_text()==bound
         version_preference=home/"node/preferences.json"
         assert not version_preference.exists() or not json.loads(version_preference.read_text())["selected"]
         add_nonservice(steps,paths[1],"second entry")
@@ -146,5 +150,6 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
     assert doc.read_text()==before
     for path in paths:
         for file,value in protected.items():
-            assert (path/file).read_text()==value
+            expected=bound if path==paths[0] and file==".flyenv" else value
+            assert (path/file).read_text()==expected
     print("Native Node project CRUD, revision conflict, invalid ports, three-project limit, search, cancel and on-disk preservation passed.")

@@ -248,6 +248,9 @@ fn project_environment_is_one_existing_file_for_each_language() {
         assert_eq!(item["path"], json!(path));
         let key = item["key"].as_str().unwrap();
         let target = json!({"target":key});
+        assert_eq!(fs::read(&path).unwrap(), b"");
+        assert!(saved.get("environmentError").is_none());
+        fs::remove_file(&path).unwrap();
         let reveal = || app.config_file_for_reveal_target(module, Some(key));
         assert_eq!(reveal().unwrap_err().code, "missing");
         assert_eq!(
@@ -367,11 +370,12 @@ fn project_environment_rejects_forged_paths_links_and_stale_revisions() {
 
     let mut edited = saved["items"][0].clone();
     edited["path"] = json!(data);
-    call(
+    let result = call(
         &app,
         "saveProject",
         json!({"revision":saved["revision"],"project":edited}),
     );
+    assert!(result["environmentError"].is_string());
     assert_eq!(read(key).unwrap_err().code, "conflict");
     assert_eq!(save(revision).unwrap_err().code, "conflict");
     assert_eq!(reveal().unwrap_err().code, "conflict");

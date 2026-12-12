@@ -131,7 +131,8 @@ fn each_language_rechecks_the_license_only_when_adding_beyond_three() -> Result<
         let added = save(&app, module, &rows, &project)?;
         assert_eq!(added["items"].as_array().unwrap().len(), 3);
     }
-    assert_eq!(work.path().read_dir()?.count(), 0);
+    assert_eq!(work.path().read_dir()?.count(), 1);
+    assert_eq!(fs::read(work.path().join(".flyenv"))?, b"");
     Ok(())
 }
 
@@ -148,6 +149,7 @@ fn broken_license_storage_affects_only_new_registrations_over_the_limit() -> Res
     let mut row = data["items"][0].clone();
     row["comment"] = json!("ok");
     let data = save(&app, "node", &data, &row)?;
+    fs::remove_file(work.path().join(".flyenv"))?;
     assert_eq!(
         save(&app, "node", &data, &project).unwrap_err().code,
         "ownership"
@@ -164,5 +166,6 @@ fn broken_license_storage_affects_only_new_registrations_over_the_limit() -> Res
     );
     assert_eq!(list(&app, "node")?, data);
     assert_eq!(fs::read(dir.join("unowned"))?, b"keep");
+    assert!(!work.path().join(".flyenv").exists());
     Ok(())
 }

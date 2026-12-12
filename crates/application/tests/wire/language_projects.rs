@@ -27,7 +27,13 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
     let id = json!({"id":saved["items"][0]["id"]});
     let movement = json!({"revision":saved["revision"],"id":id["id"],"index":0});
     let ordered = call("moveProject", movement.clone());
-    assert_eq!(ordered, saved);
+    // The fixture is the application data root. A new registration may not
+    // write .flyenv there. Later snapshots must not repeat a transient warning.
+    assert!(saved["environmentError"].is_string());
+    assert!(!root.join(".flyenv").exists());
+    let mut snapshot = saved.clone();
+    snapshot.as_object_mut().unwrap().remove("environmentError");
+    assert_eq!(ordered, snapshot);
     let open = json!({"revision":saved["revision"],"id":id["id"],"target":"Finder"});
     let mut invalid = open.clone();
     invalid["path"] = json!(root);

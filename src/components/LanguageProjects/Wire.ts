@@ -39,6 +39,7 @@ export interface ProjectList {
   revision: string
   items: LanguageProject[]
   portInputs: ProjectPortInputs[]
+  environmentError?: string
 }
 export interface SaveProject {
   revision: string

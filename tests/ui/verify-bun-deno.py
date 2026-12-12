@@ -141,6 +141,10 @@ def workflow(base, mod, bins, versions, archive, shots):
             assert entry["runCommand"] == command, entry["runCommand"]
             assert entry["binBin"] == row["bin"] and entry["binVersion"] == row["version"]
             assert entry["projectPort"] == ports[i] and entry["envVarType"] == "file"
+            runtime = Path(entry["binPath"])
+            dirs = ":".join(str(d) for d in (runtime, runtime/"bin", runtime/"sbin") if d.is_dir())
+            expected = f'#!/bin/zsh\nexport PATH="{dirs}:$PATH" #FlyEnv-ID-{entry["id"]}'
+            assert (folders[i]/".flyenv").read_text() == expected
             projects.append(entry)
         top = projects[1]["id"]
         other = projects[0]["id"]
@@ -187,6 +191,7 @@ def workflow(base, mod, bins, versions, archive, shots):
               + f'expect(app.enabled("id:project-terminal-{top}")).toBe(false)\n' + shot("running-menu")
               + 'await app.keyboard.press("escape")\n')
         env_file = folders[1] / ".flyenv"
+        env_file.unlink()  # Simulate external removal after automatic creation.
         steps(press("project-environment-" + top) + wait("project-environment-editor")
               + 'expect(app.enabled("id:config-save")).toBe(false)\n' + press("project-file-close"))
         assert not env_file.exists()
@@ -205,6 +210,7 @@ def workflow(base, mod, bins, versions, archive, shots):
         steps(quick() + field("project-quick-comment-" + top, quick_note)
               + f'await app.submit("id:project-quick-comment-{top}")\n' + label(quick_note)
               + 'await app.clear("id:project-search")\n')
+        assert env_file.read_text() == "# edited"
         projects[1]["comment"] = quick_note
         assert json.loads(doc.read_text()) == projects[::-1] and ready(ports[1]) == active[1]
         note = "Edited label"
@@ -272,6 +278,7 @@ def workflow(base, mod, bins, versions, archive, shots):
               + f'await app.press({json.dumps("text:" + first + "-" + str(binary))})\n'
               + press("project-save") + 'await app.waitUntil(()=>!app.count("id:project-save"))\n')
         assert json.loads(doc.read_text())[0]["binVersion"] == first
+        assert env_file.read_text() == "# edited\n" + expected.split("\n", 1)[1]
         versions[1] = first
         toggle(1, True)
         toggle(1, False)

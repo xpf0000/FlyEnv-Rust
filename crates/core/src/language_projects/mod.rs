@@ -2,6 +2,7 @@
 mod actions;
 pub use actions::ProjectEditor;
 mod documents;
+mod environment;
 use documents::PickedBinding;
 mod run;
 #[cfg(test)]
@@ -118,6 +119,8 @@ struct ProjectList {
     revision: String,
     items: Vec<LanguageProject>,
     port_inputs: Vec<ProjectPortInputs>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    environment_error: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -260,6 +263,7 @@ impl Snapshot {
             revision: self.revision,
             items,
             port_inputs,
+            environment_error: None,
         })
     }
 
@@ -382,7 +386,7 @@ impl LanguageProjects {
             ));
         }
         // Validate the existing list before changing even a different row.
-        Snapshot {
+        let before = Snapshot {
             revision: String::new(),
             rows: snapshot.rows.clone(),
         }
@@ -392,12 +396,47 @@ impl LanguageProjects {
             serde_json::to_string_pretty(&snapshot.rows).map_err(|e| Error::new("projects", e))?;
         let mut next = snapshot.result()?;
         drop(guard);
+        let updated = next.items.iter().find(|item| item.id == id);
+        let binding = if id.is_empty() {
+            next.items.first()
+        } else {
+            updated.filter(|item| {
+                before
+                    .items
+                    .iter()
+                    .find(|row| row.id == id)
+                    .is_some_and(|old| {
+                        old.path != item.path
+                            || old.bin_bin != item.bin_bin
+                            || old.bin_version != item.bin_version
+                            || old.bin_path != item.bin_path
+                    })
+            })
+        };
+        let mut warning = None;
         let persist = || {
             let _guard = lock(&self.project_lock)?;
-            files::save_config(&path, &self.owner.path, &text, &revision).map(|doc| doc.revision)
+            let sync = || {
+                binding
+                    .map(|item| self.write_environment(runtime, item))
+                    .transpose()
+                    .err()
+                    .map(|e| e.to_string())
+            };
+            // New projects initialize the directory before registration. In the original
+            // macOS branch file errors are visible but independent of registration.
+            if id.is_empty() {
+                self.current_snapshot(&revision)?;
+                warning = sync();
+            }
+            let saved = files::save_private_config(&path, &self.owner.path, &text, &revision)?;
+            if !id.is_empty() {
+                warning = sync();
+            }
+            Ok(saved.revision)
         };
-        let updated = next.items.iter().find(|item| item.id == id);
         next.revision = self.commit_registration(runtime, id, &revision, updated, persist)?;
+        next.environment_error = warning;
         Ok(next)
     }
     fn save_project(&self, runtime: &dyn ProjectRuntime, request: Save) -> Result<ProjectList> {
@@ -570,3 +609,6 @@ impl LanguageProjects {
         ]
     }
 }
+
+#[cfg(test)]
+mod environment_tests;

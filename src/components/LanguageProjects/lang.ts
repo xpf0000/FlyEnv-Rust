@@ -21,6 +21,7 @@ registerMessages("languageProjects", {
   openWith: ["Open In {app}", "使用 {app} 打开"],
   additionalHint: ["Adding ports does not start services or guarantee that they serve HTTP.", "添加端口不会启动服务，也不保证这些端口提供 HTTP 服务。"],
   projectEnvironment: ["Project Environment", "项目环境"],
+  environmentWriteFailed: ["Project saved. Its .flyenv file could not be updated.", "项目已保存，未能更新项目目录中的 .flyenv 文件。"],
   missingEnvironment: ["No config file found, please reselect the version", "未找到配置文件, 请重新选择版本"],
   logTitle: ["Log", "日志"],
   deleteTitle: ["Delete", "删除"],

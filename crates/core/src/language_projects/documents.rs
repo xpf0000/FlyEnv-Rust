@@ -81,7 +81,7 @@ impl LanguageProjects {
         Ok((path, selection))
     }
 
-    fn permit_user_file(&self, path: &Path, config: bool) -> Result<()> {
+    pub(super) fn permit_user_file(&self, path: &Path, config: bool) -> Result<()> {
         if self
             .owner
             .path
@@ -317,6 +317,9 @@ impl ConfigProvider for LanguageProjects {
             .split_once('\n')
             .ok_or_else(|| Error::new("conflict", "Reload the project file before saving"))?;
         let (path, root) = self.bound_file(key, true)?;
+        let _env = (path.file_name().is_some_and(|name| name == ".flyenv"))
+            .then(|| lock(&super::environment::EDIT))
+            .transpose()?;
         let current = files::read_config(&path, &root)?;
         if Self::config_revision(key, &current)? != revision {
             return Err(Error::new(
