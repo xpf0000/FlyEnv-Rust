@@ -237,26 +237,26 @@ func fileSelected(_ file: URL, in window: AXUIElement) -> Bool {
     } != nil
 }
 
-func exportPrivateConfig() -> Int32 {
-    let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
-    guard isPrivateFixture(folder.deletingLastPathComponent()),
-          folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-"),
-          (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-    else { return 6 }
+func panelShowsFolder(_ panel: AXUIElement, _ folder: URL) -> Bool {
+    findElement(in: [panel]) {
+        attribute($0, "AXRole") as? String == "AXPopUpButton"
+            && matchesLabel($0, folder.lastPathComponent)
+    } != nil
+}
+
+func showInSavePanel(_ folder: URL) -> Int32 {
     let titles = ["Save"]
-    func atDestination(_ panel: AXUIElement) -> Bool {
-        findElement(in: [panel]) {
-            attribute($0, "AXRole") as? String == "AXPopUpButton"
-                && matchesLabel($0, folder.lastPathComponent)
-        } != nil
-    }
     var panel: AXUIElement?
-    guard waitFor({ panel = filePanel(accepting: titles); return panel != nil }), let panel else { return 10 }
-    if !atDestination(panel) {
-        let navigation = navigatePanel(to: folder, accepting: titles)
-        guard navigation == 0 else { return navigation }
-    }
-    if !confirmPanel(accepting: titles, matching: atDestination) {
+    guard waitFor({
+        panel = filePanel(accepting: titles)
+        return panel != nil
+    }), let panel else { return 10 }
+    return panelShowsFolder(panel, folder) ? 0 : navigatePanel(to: folder, accepting: titles)
+}
+
+func confirmConfigExport(in folder: URL) -> Int32 {
+    let titles = ["Save"]
+    if !confirmPanel(accepting: titles, matching: { panelShowsFolder($0, folder) }) {
         if filePanel(accepting: ["Replace"]) != nil { return 0 }
         if let current = filePanel(accepting: titles) {
             let knownFolder = findElement(in: [current]) { matchesLabel($0, folder.lastPathComponent) } != nil
@@ -272,6 +272,77 @@ func exportPrivateConfig() -> Int32 {
     }
     print("Confirmed the private destination in the native Save panel")
     return 0
+}
+
+func exportPrivateConfig() -> Int32 {
+    let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
+    guard isPrivateFixture(folder.deletingLastPathComponent()),
+          folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-"),
+          (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+    else { return 6 }
+    let navigation = showInSavePanel(folder)
+    guard navigation == 0 else { return navigation }
+    if action == "export-to-new-private-folder" {
+        let created = folder.appendingPathComponent("FlyEnv-Created-Config", isDirectory: true)
+        var savePanel: AXUIElement?
+        guard !FileManager.default.fileExists(atPath: created.path), waitFor({
+            savePanel = filePanel(accepting: ["Save"])
+            return savePanel.map { panelShowsFolder($0, folder) } == true
+        }), let savePanel else {
+            fputs("The native Save panel did not show the private parent directory.\n", stderr)
+            return 14
+        }
+        func newFolderButton() -> AXUIElement? {
+            guard let current = filePanel(accepting: ["Save"]) else { return nil }
+            return findElement(in: [current]) {
+                attribute($0, "AXRole") as? String == "AXButton" && matchesLabel($0, "New Folder")
+            }
+        }
+        if newFolderButton() == nil, let disclosure = findElement(in: [savePanel], matching: { node in
+            attribute(node, "AXRole") as? String == "AXDisclosureTriangle"
+                || ["Show Details", "Show More Options", "Expand"].contains(where: { matchesLabel(node, $0) })
+        }) {
+            guard AXUIElementPerformAction(disclosure, "AXPress" as CFString) == .success else { return 14 }
+        }
+        var newFolder: AXUIElement?
+        guard waitFor({
+            newFolder = newFolderButton()
+            return newFolder != nil
+        }), let newFolder else {
+            fputs("The native Save panel did not expose its New Folder button.\n", stderr)
+            return 14
+        }
+        // AppKit can enter the modal dialog before the first AXPress reply arrives.
+        _ = AXUIElementPerformAction(newFolder, "AXPress" as CFString)
+        var create: AXUIElement?
+        var nameField: AXUIElement?
+        guard waitFor({
+            let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+            create = findElement(in: windows) {
+                attribute($0, "AXRole") as? String == "AXButton" && matchesLabel($0, "Create")
+            }
+            guard create != nil, let focused = attribute(app, "AXFocusedUIElement"),
+                  CFGetTypeID(focused) == AXUIElementGetTypeID() else { return false }
+            let field = unsafeBitCast(focused, to: AXUIElement.self)
+            guard attribute(field, "AXRole") as? String == "AXTextField" else { return false }
+            nameField = field
+            return true
+        }), let create, let nameField else {
+            fputs("The native New Folder dialog did not expose its Create button and name field.\n", stderr)
+            return 15
+        }
+        let name = created.lastPathComponent
+        guard postKeyToPrivateWindow(0, flags: .maskCommand), postKeyToPrivateWindow(0, text: name),
+              waitFor({ attribute(nameField, "AXValue") as? String == name }) else { return 16 }
+        _ = AXUIElementPerformAction(create, "AXPress" as CFString)
+        guard waitFor({ (try? created.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true })
+        else { return 16 }
+        let createdNavigation = showInSavePanel(created)
+        guard createdNavigation == 0 else { return createdNavigation }
+        print("Created the exact private directory using the native Save panel")
+        return confirmConfigExport(in: created)
+    }
+    return confirmConfigExport(in: folder)
 }
 
 func decideConfigOverwrite() -> Int32 {
@@ -314,11 +385,7 @@ func openPrivateConfig() -> Int32 {
     guard navigation == 0 else { return navigation }
     let contents = ["AXChildren", "AXSheets", "AXContents", "AXRows", "AXColumns", "AXVisibleChildren"]
     guard confirmPanel(accepting: titles, matching: { panel in
-        let directory = findElement(in: [panel]) {
-            attribute($0, "AXRole") as? String == "AXPopUpButton"
-                && matchesLabel($0, folder.lastPathComponent)
-        }
-        return directory != nil && findElement(in: [panel], children: contents) {
+        panelShowsFolder(panel, folder) && findElement(in: [panel], children: contents) {
             matchesLabel($0, file.lastPathComponent)
         } != nil
     }) else {
@@ -332,11 +399,13 @@ func openPrivateConfig() -> Int32 {
 func verifyFinderReveal() -> Int32 {
     let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let folder = file.deletingLastPathComponent()
-    let fixture = folder.deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent()
+    let isJournal = file.lastPathComponent == "app.log" && folder.lastPathComponent == "app"
+    let fixture = isJournal ? folder.deletingLastPathComponent()
+        : folder.deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
     let configuration = fixture.appendingPathComponent("app/nginx/common/conf/nginx.conf").path
     let accessLog = fixture.appendingPathComponent("app/nginx/common/logs/access.log").path
-    guard isPrivateFixture(fixture), [configuration, accessLog].contains(file.path),
+    guard isPrivateFixture(fixture), isJournal || [configuration, accessLog].contains(file.path),
           let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
     else { return 6 }
     let revealLabel = file.path == configuration ? "Show configuration in folder" : "Show log file in folder"
@@ -383,7 +452,7 @@ func verifyFinderReveal() -> Int32 {
 
 if action == "verify-finder-selection" { exit(verifyFinderReveal()) }
 if action == "choose-private-folder" { exit(choosePrivateFolder()) }
-if action == "export-private-config" { exit(exportPrivateConfig()) }
+if ["export-private-config", "export-to-new-private-folder"].contains(action) { exit(exportPrivateConfig()) }
 if action == "decide-config-overwrite" { exit(decideConfigOverwrite()) }
 if action == "import-private-config" { exit(openPrivateConfig()) }
 

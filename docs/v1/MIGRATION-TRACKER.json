@@ -2978,7 +2978,8 @@
         "post": "docs/v1/reviews/app-log-post.md"
       },
       "evidence": [
-        "docs/v1/evidence/macos/app-log.md"
+        "docs/v1/evidence/macos/app-log.md",
+        "docs/v1/evidence/macos/release-preflight-eae1a62.md"
       ],
       "platformRuns": {
         "macos": {

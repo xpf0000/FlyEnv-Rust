@@ -75,7 +75,7 @@ def serve(port):
 
 
 def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_folders,
-           check_config_panels, check_config_export, check_config_import):
+           check_config_panels, check_config_export, check_config_import, check_app_log_reveal):
     helper = base / 'packaged-application'
     subprocess.run(['/usr/bin/swiftc', ROOT / 'tests/ui/packaged-application.swift', '-o', helper], check=True)
 
@@ -130,6 +130,20 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         assert conf.read_text() == draft
         quit_app(second)
     print('Reopened with the exact Nginx selection and configuration, then exited normally.', flush=True)
+    if check_app_log_reveal:
+        journal = home / 'app.log'
+        original_journal = journal.read_bytes()
+        assert f'nginx start: running (PID {pid})'.encode() in original_journal
+        marker = home / ('FlyEnv-Finder-Witness-' + base.name)
+        marker.write_text('Private application journal directory.\n')
+        with launch_for_file_panels(helper, program, base) as app_pid:
+            drive_pid(app_pid, 'press', 'sidebar-app-log')
+            drive_pid(app_pid, 'wait', 'app-log-close')
+            drive_pid(app_pid, 'enabled', 'log-reveal')
+            drive_pid(app_pid, 'verify-finder-selection', str(journal))
+            drive_pid(app_pid, 'press', 'app-log-close')
+        assert journal.read_bytes() == original_journal
+        print('Finder selected the private application journal containing the actual Nginx start.', flush=True)
     if check_folder_cancel:
         directory = base / 'Previously selected scan folder'
         directory.mkdir()
@@ -220,13 +234,26 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         destination = base / ('FlyEnv-Config-Export-' + base.name)
         destination.mkdir()
         exported = destination / 'nginx-custom.conf'
-        with launch_for_file_panels(helper, program, base) as pid:
+
+        def prepare_export(pid):
             drive_pid(pid, 'press', 'nav-nginx')
             drive_pid(pid, 'press', 'tab-config')
             drive_pid(pid, 'enabled', 'config-check')
             drive_pid(pid, 'press', 'config-default')
             drive_pid(pid, 'disabled', 'config-check')
             assert conf.read_bytes() == original
+
+        with launch_for_file_panels(helper, program, base) as pid:
+            prepare_export(pid)
+            created = destination / 'FlyEnv-Created-Config' / exported.name
+            drive_pid(pid, 'press', 'config-export')
+            drive_pid(pid, 'export-to-new-private-folder', str(destination))
+            drive_pid(pid, 'enabled', 'config-export')
+            assert created.read_bytes() == template.encode()
+            assert conf.read_bytes() == original
+
+        with launch_for_file_panels(helper, program, base) as pid:
+            prepare_export(pid)
             drive_pid(pid, 'press', 'config-export')
             drive_pid(pid, 'export-private-config', str(destination))
             drive_pid(pid, 'enabled', 'config-export')
@@ -249,6 +276,7 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
             drive_pid(pid, 'enabled', 'config-export')
             assert exported.read_bytes() == template.encode()
             assert conf.read_bytes() == original
+
             drive_pid(pid, 'disabled', 'config-check')
             drive_pid(pid, 'press', 'config-save')
             await_result(lambda: conf.read_bytes() == template.encode(), 'Explicit Save did not commit the draft')
@@ -289,6 +317,8 @@ def main():
                         help='Also export an isolated configuration through the native Save panel')
     parser.add_argument('--check-config-import', action='store_true',
                         help='Also import an isolated configuration through the native Open panel')
+    parser.add_argument('--check-app-log-reveal', action='store_true',
+                        help='Also verify Finder selects the application journal')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
@@ -300,7 +330,8 @@ def main():
                check_scan_folders=args.check_scan_folders,
                check_config_panels=args.check_config_panels,
                check_config_export=args.check_config_export,
-               check_config_import=args.check_config_import)
+               check_config_import=args.check_config_import,
+               check_app_log_reveal=args.check_app_log_reveal)
 
 
 if __name__ == '__main__':
