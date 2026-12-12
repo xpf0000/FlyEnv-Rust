@@ -74,7 +74,8 @@ def serve(port):
         return False
 
 
-def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_folders, check_config_panels):
+def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_folders,
+           check_config_panels, check_config_export):
     helper = base / 'packaged-application'
     subprocess.run(['/usr/bin/swiftc', ROOT / 'tests/ui/packaged-application.swift', '-o', helper], check=True)
 
@@ -207,6 +208,28 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
             drive_pid(pid, 'verify-finder-selection', str(conf))
         assert conf.read_bytes() == original
         print('Native configuration cancellation preserved the draft state and managed file.', flush=True)
+    if check_config_export:
+        original = conf.read_bytes()
+        destination = base / ('FlyEnv-Config-Export-' + base.name)
+        destination.mkdir()
+        exported = destination / 'nginx-custom.conf'
+        with launch_for_file_panels(helper, program, base) as pid:
+            drive_pid(pid, 'press', 'nav-nginx')
+            drive_pid(pid, 'press', 'tab-config')
+            drive_pid(pid, 'enabled', 'config-check')
+            drive_pid(pid, 'press', 'config-default')
+            drive_pid(pid, 'disabled', 'config-check')
+            assert conf.read_bytes() == original
+            drive_pid(pid, 'press', 'config-export')
+            drive_pid(pid, 'export-private-config', str(destination))
+            drive_pid(pid, 'enabled', 'config-export')
+            assert exported.is_file(), sorted(path.name for path in destination.iterdir())
+            assert exported.read_bytes() == template.encode()
+            assert conf.read_bytes() == original
+            drive_pid(pid, 'disabled', 'config-check')
+            drive_pid(pid, 'press', 'config-save')
+            await_result(lambda: conf.read_bytes() == template.encode(), 'Explicit Save did not commit the draft')
+        print('Exported exact private bytes using the native Save panel and saved the draft explicitly.', flush=True)
 
 
 def main():
@@ -219,6 +242,8 @@ def main():
                         help='Also add and replace a scan directory through the native chooser')
     parser.add_argument('--check-config-panels', action='store_true',
                         help='Also verify native Open/Save cancellation and Finder selection')
+    parser.add_argument('--check-config-export', action='store_true',
+                        help='Also export an isolated configuration through the native Save panel')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
@@ -228,7 +253,8 @@ def main():
         verify(exe, info['CFBundleIdentifier'], args.nginx.resolve(strict=True),
                Path(tmp).resolve(), check_folder_cancel=args.check_folder_cancel,
                check_scan_folders=args.check_scan_folders,
-               check_config_panels=args.check_config_panels)
+               check_config_panels=args.check_config_panels,
+               check_config_export=args.check_config_export)
 
 
 if __name__ == '__main__':

@@ -252,8 +252,14 @@ impl FlyEnv {
             .file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or("config");
+        // AppKit appends the filter extension to the name field when saving.
+        let filename = if cfg!(target_os = "macos") {
+            format!("{stem}-custom")
+        } else {
+            format!("{stem}-custom.{ext}")
+        };
         let dialog = nsh_core::file_dialog::SaveDialog::new()
-            .file_name(format!("{stem}-custom.{ext}"))
+            .file_name(filename)
             .filter(nsh_core::file_dialog::FileFilter::new("Config File", [ext]));
         let Some(path) = pick_save_path(dialog).await? else {
             return Ok(false);

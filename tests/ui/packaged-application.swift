@@ -143,13 +143,7 @@ func postKeyToPrivateWindow(_ code: CGKeyCode, flags: CGEventFlags = [], text: S
     return true
 }
 
-func choosePrivateFolder() -> Int32 {
-    let requested = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
-    guard isPrivateFixture(requested.deletingLastPathComponent()),
-          requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
-          (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-    else { return 6 }
-    let titles = ["Open", "Choose", "Select"]
+func navigatePanel(to requested: URL, accepting titles: [String]) -> Int32 {
     guard waitFor({ filePanel(accepting: titles) != nil }),
           postKeyToPrivateWindow(5, flags: [.maskCommand, .maskShift])
     else { return 10 }
@@ -179,21 +173,36 @@ func choosePrivateFolder() -> Int32 {
     guard waitFor({ attribute(input, "AXValue") as? String == requested.path }) else { return 12 }
     Thread.sleep(forTimeInterval: 0.4)
     guard postKeyToPrivateWindow(36) else { return 12 }
+    return 0
+}
 
+func confirmPanel(accepting titles: [String], matching destination: (AXUIElement) -> Bool) -> Bool {
     var confirm: AXUIElement?
-    guard waitFor({
-        guard let panel = filePanel(accepting: titles),
-              findElement(in: [panel], matching: { matchesLabel($0, requested.lastPathComponent) }) != nil
-        else { return false }
+    let ready = waitFor {
+        guard let panel = filePanel(accepting: titles), destination(panel) else { return false }
         confirm = findElement(in: [panel]) {
             attribute($0, "AXRole") as? String == "AXButton"
                 && titles.contains(attribute($0, "AXTitle") as? String ?? "")
                 && attribute($0, "AXEnabled") as? Bool == true
         }
         return confirm != nil
-    }), let confirm,
-       AXUIElementPerformAction(confirm, "AXPress" as CFString) == .success
-    else { return 13 }
+    }
+    guard ready, let confirm else { return false }
+    return AXUIElementPerformAction(confirm, "AXPress" as CFString) == .success
+}
+
+func choosePrivateFolder() -> Int32 {
+    let requested = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
+    guard isPrivateFixture(requested.deletingLastPathComponent()),
+          requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
+          (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+    else { return 6 }
+    let titles = ["Open", "Choose", "Select"]
+    let navigation = navigatePanel(to: requested, accepting: titles)
+    guard navigation == 0 else { return navigation }
+    guard confirmPanel(accepting: titles, matching: { panel in
+        findElement(in: [panel]) { matchesLabel($0, requested.lastPathComponent) } != nil
+    }) else { return 13 }
     print("Confirmed the exact private directory using the native AppKit chooser")
     return 0
 }
@@ -205,7 +214,7 @@ func fileURL(_ node: AXUIElement, _ name: String) -> URL? {
     return url.resolvingSymlinksInPath()
 }
 
-func finderSelected(_ file: URL, in window: AXUIElement) -> Bool {
+func fileSelected(_ file: URL, in window: AXUIElement) -> Bool {
     func matchesFile(_ node: AXUIElement) -> Bool {
         if let url = fileURL(node, "AXURL") { return url == file }
         return matchesLabel(node, file.lastPathComponent) ||
@@ -223,6 +232,22 @@ func finderSelected(_ file: URL, in window: AXUIElement) -> Bool {
             (attribute(node, name) as? [AXUIElement])?.contains(where: matchesFile) == true
         }
     } != nil
+}
+
+func exportPrivateConfig() -> Int32 {
+    let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
+    guard isPrivateFixture(folder.deletingLastPathComponent()),
+          folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-"),
+          (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+    else { return 6 }
+    let titles = ["Save"]
+    let navigation = navigatePanel(to: folder, accepting: titles)
+    guard navigation == 0 else { return navigation }
+    guard confirmPanel(accepting: titles, matching: { panel in
+        findElement(in: [panel]) { matchesLabel($0, folder.lastPathComponent) } != nil
+    }) else { return 13 }
+    print("Confirmed the private destination in the native Save panel")
+    return 0
 }
 
 func verifyFinderReveal() -> Int32 {
@@ -256,7 +281,7 @@ func verifyFinderReveal() -> Int32 {
                 let exactFolder = ["AXDocument", "AXURL"].contains { fileURL(window, $0) == folder }
                 let isNew = !previous.contains(window)
                 let privateMarker = isNew && findElement(in: [window]) { matchesLabel($0, marker) } != nil
-                guard (exactFolder || privateMarker) && finderSelected(file, in: window) else { continue }
+                guard (exactFolder || privateMarker) && fileSelected(file, in: window) else { continue }
                 print(exactFolder ? "Finder folder URL and selected nginx.conf confirmed"
                       : "Finder private folder marker and selected nginx.conf confirmed")
                 if isNew, let closeButton = attribute(window, "AXCloseButton"),
@@ -277,6 +302,7 @@ func verifyFinderReveal() -> Int32 {
 
 if action == "verify-finder-selection" { exit(verifyFinderReveal()) }
 if action == "choose-private-folder" { exit(choosePrivateFolder()) }
+if action == "export-private-config" { exit(exportPrivateConfig()) }
 
 let deadline = Date().addingTimeInterval(14)
 while Date() < deadline && !application.isTerminated {
