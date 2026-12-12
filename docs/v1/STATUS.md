@@ -48,6 +48,8 @@ macOS arm64 最新本地集成预检 `4109eaa` 的 ZIP 保留在 `dist/v1-prefli
 
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 
+macOS arm64 主线 `fd793df` 修复 Unix Cron 的锁作用域，锁定工作区复跑 228 项通过、60 项按前置条件跳过。架构运行时、wire 和迁移清单通过。同一轮的 Nginx 与 Redis 7.2.12、8.6.0 后端实装共 9 项通过。最近的 macOS 预检包先于此次 Cron 修复构建，发行重建继续验收。[集成复跑](evidence/macos/integration-fd793df.md)
+
 主线 `81ecbdd` 与 A8.6 后端版本发现完成 60 个独立进程的同机对照。Nginx、Redis 的安装身份相同，冷根各执行一次实际版本命令，同根重开零探测，批量目录计数完全一致。300 候选缓存容量和 64 入口调度在当前主线复验通过。发行窗口及全产品性能仍待验收。[对照样本](evidence/macos/version-discovery-81ecbdd/README.md)
 
 Linux arm64 的锁定 Rust 工作区检查及测试通过，212 项通过，58 项按前置条件跳过。真实 Nginx 1.22.1 经正式后端请求完成 HTTP、日志、端口冲突及异常退出回收；Redis 7.2.12 与 8.6.0 通过认证、口令轮换、RDB/AOF 重开及回收。Ubuntu arm64 预检 `e89b50c` 已通过实际打包、校验、原生 GTK 首启、Nginx 1.24.0、配置写后重启、日志、两次退出和配置重开。本地归档位于 `dist/v1-preflight-linux-e89b50c`。全模块与系统集成验收、Windows 实测、独立视觉补审和远端 CI 仍待完成。[Linux 后端](evidence/linux/arm64-workspace.md) · [Ubuntu 原生预检](evidence/linux/release-preflight-e89b50c.md)
