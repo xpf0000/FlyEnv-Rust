@@ -62,20 +62,22 @@ export function Projects(p: ProjectsProps) {
   const atLimit = computed(() => (p.store.snapshot()?.items.length ?? 0) >= 3)
   const licensed = signal<boolean | undefined>(undefined)
   const locked = () => atLimit() && licensed() === false
-  effect(() => {
+  let licenseRead = 0
+  const refreshLicense = () => {
+    const request = ++licenseRead
     licensed.set(undefined)
     if (!atLimit()) return
-    let current = true
+    const current = () => active && request === licenseRead
     void hasActiveLicense().then(
-      (value) => { if (current) licensed.set(value) },
+      (value) => { if (current()) licensed.set(value) },
       (error) => {
-        if (!current) return
+        if (!current()) return
         licensed.set(false)
         fail(error)
       },
     )
-    return () => { current = false }
-  })
+  }
+  effect(refreshLicense)
   const rows = computed(() => {
     const saved = p.store.snapshot()
     const items = saved?.items ?? []
@@ -121,6 +123,8 @@ export function Projects(p: ProjectsProps) {
     if (saved) void p.open(saved.revision, id, target).catch(fail)
   }
   const close = () => {
+    // The entitlement may have changed between opening the form and submitting it.
+    if (draft()?.project.id === "" && p.store.error() && atLimit()) refreshLicense()
     draft.set(undefined)
     void p.runs.refresh()
     p.dirty(false)
