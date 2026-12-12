@@ -444,8 +444,10 @@ func verifyFinderReveal() -> Int32 {
         : folder.deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
     let configuration = fixture.appendingPathComponent("app/nginx/common/conf/nginx.conf").path
-    let accessLog = fixture.appendingPathComponent("app/nginx/common/logs/access.log").path
-    guard isPrivateFixture(fixture), isJournal || [configuration, accessLog].contains(file.path),
+    let logs = ["access.log", "error.log"].map {
+        fixture.appendingPathComponent("app/nginx/common/logs/" + $0).path
+    }
+    guard isPrivateFixture(fixture), isJournal || file.path == configuration || logs.contains(file.path),
           let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
     else { return 6 }
     let revealLabel = file.path == configuration ? "Show configuration in folder" : "Show log file in folder"

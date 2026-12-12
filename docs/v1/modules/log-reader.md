@@ -30,3 +30,5 @@
 `tests/ui/verify-log-files.py --screenshots-dir <temp>` 从生产 App.tsx、隔离数据目录和展开的侧栏进入，先验证缺文件，创建真实零字节文件后验证按钮启用、刷新和清空，再查有内容文件，验证取消与确认、退出后两份文件的字节。该脚本保存窗口与按实际面板位置裁剪的三态图。新增 AppKit 负例在修正前因缺文件找不到编辑器而失败；修正后检查只读首行、概览、文件动作和恢复。原有 100 MiB 稀疏文件、轮转、UTF-8、清空与身份约束的 Rust 回归复跑通过。本机截图采用 AppKit 进程内抓取，Finder 的最终选中文件仍待核实。
 
 后续在解包的 macOS arm64 `1044e6e` 从正式 Nginx 访问日志页点击定位。Finder 新窗口包含本次日志目录的唯一标记，选中实际响应 HTTP 200 后写出的 `access.log`。关闭该测试窗口后，访问日志与定位前逐字一致。[包内验证](../evidence/macos/release-preflight-1044e6e.md)
+
+在签名 `eae1a62` 的实际 Nginx 会话复测两个日志标签。Finder 分别选中 `access.log` 和 `error.log`，仅关闭新开的验证窗口，两份文件字节保持一致。该轮同时通过正常退出、重开及应用日志定位。[当前 macOS 预检](../evidence/macos/release-preflight-eae1a62.md)
