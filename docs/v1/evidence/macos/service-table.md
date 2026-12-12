@@ -26,7 +26,9 @@
 
 ## 系统目录面板取消
 
-2026-12-12，解包运行签名已校验的 macOS arm64 `fd793df`。先用标准流程通过真实 Nginx HTTP 200、日志、配置和选择重开及正常退出。测试脚本随后在同一私有设置中预置一条扫描目录并启动第三次，从原生目录面板的真实 Cancel 按钮连续取消两次。每次重新启用 Add，Save 保持禁用，已有扫描设置逐字一致。脚本退出 0，由夹具回收第三次的受测进程。正向选择和替换及 Finder 选中项继续验收。[包签名和工作流](release-preflight-fd793df.md)
+2026-12-12，解包运行签名已校验的 macOS arm64 `fd793df`。先用标准流程通过真实 Nginx HTTP 200、日志、配置和选择重开及正常退出。测试脚本随后在同一私有设置中预置一条扫描目录并启动第三次，从原生目录面板的真实 Cancel 按钮连续取消两次。每次重新启用 Add，Save 保持禁用，已有扫描设置逐字一致。脚本退出 0，由夹具回收第三次的受测进程。[先前包签名和工作流](release-preflight-fd793df.md)
+
+同日从签名校验后的 `1044e6e` 复跑。通过原生面板增加夹具目录并发现其 Nginx，再从同一行更换到另一实际目录。核对旧行消失、新行出现、两份可执行文件均保留。应用正常退出并重开后仍显示新目录及其安装行。取消两次和正向两次都在此包退出 0。配置文件的 Finder 选中项已另验，安装行打开目录在 Finder 中的最终位置继续验收。[新包工作流](release-preflight-1044e6e.md) · [配置系统面板](config-system-panel.md)
 
 ```sh
 python3 tests/ui/verify-packaged-nginx.py --app UNPACKED_APP --nginx NGINX_BIN --check-folder-cancel

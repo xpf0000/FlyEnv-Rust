@@ -23,4 +23,4 @@ python3 tests/ui/verify-packaged-nginx.py --app UNPACKED_APP --nginx NGINX_BIN
 
 包内标准脚本在应用初始化后的私有文件写入测试配置，以验证它确实在同一份配置上启服和重开。额外尝试通过外部辅助功能赋值触发表单保存，原生字段赋值未触发应用写回。GUI 写后重启已在 macOS 正常开发窗口和 Linux 包内另行验证。[macOS 配置窗口](config-restart.md) · [Linux 原生预检](../linux/release-preflight-e89b50c.md)
 
-保留本 ZIP，并再次验证归档完整性及 SHA-256。清理已使用的编译目录、重复解包、被替换的 `4109eaa` 和 `0a0ffb2` ZIP 以及仅剩校验收据的 `78029b1` 目录。A7、A8.5、A8.6 性能基线及 Linux arm64 预检归档均保留。[上一份 macOS 验收](release-preflight-0a0ffb2.md) · [同机发行窗口对照](window-fd793df/README.md)
+当轮验证 ZIP 完整性和 SHA-256，并清理编译目录及被替换的 `4109eaa`、`0a0ffb2` 和 `78029b1` 本地副本。随后 `1044e6e` 通过包内复测，清理本 ZIP 与校验副本。原位置的解包应用仍保留，`codesign --verify --deep --strict` 通过，执行文件 SHA-256 `442f45c0681b9664b730bc50a5090195239c8c7a505869ef6fbd803cd3f0a9c5`。A7、A8.5、A8.6 性能基线及 Linux arm64 预检归档均保留。[当前 macOS 预检](release-preflight-1044e6e.md) · [同机发行窗口对照](window-fd793df/README.md)

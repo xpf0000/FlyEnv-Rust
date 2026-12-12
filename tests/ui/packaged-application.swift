@@ -2,6 +2,48 @@ import AppKit
 import ApplicationServices
 import Foundation
 
+func isPrivateFixture(_ directory: URL) -> Bool {
+    let parent = URL(fileURLWithPath: "/tmp", isDirectory: true).resolvingSymlinksInPath()
+    return directory.deletingLastPathComponent().path == parent.path
+        && directory.lastPathComponent.hasPrefix("flyenv-release-nginx-")
+}
+
+// File panels require the usual application activation through LaunchServices.
+if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--launch" {
+    let bundle = URL(fileURLWithPath: CommandLine.arguments[2]).resolvingSymlinksInPath()
+    let fixture = URL(fileURLWithPath: CommandLine.arguments[3]).resolvingSymlinksInPath()
+    guard isPrivateFixture(fixture),
+          let id = Bundle(url: bundle)?.bundleIdentifier, id == "com.flyenv.native.poc"
+    else { exit(2) }
+    let existing = Set(NSRunningApplication.runningApplications(withBundleIdentifier: id).map(\.processIdentifier))
+    let user = fixture.appendingPathComponent("user").path
+    let launch = NSWorkspace.OpenConfiguration()
+    launch.activates = true
+    launch.createsNewApplicationInstance = true
+    launch.arguments = ["-ApplePersistenceIgnoreState", "YES"]
+    launch.environment = [
+        "HOME": user, "CFFIXED_USER_HOME": user,
+        "FLYENV_POC_HOME": fixture.appendingPathComponent("app").path,
+        "FLYENV_DATA_ROOT": fixture.appendingPathComponent("legacy").path,
+        "XDG_CONFIG_HOME": fixture.appendingPathComponent("user/config").path,
+        "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8",
+        "PATH": ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin",
+    ]
+    NSWorkspace.shared.openApplication(at: bundle, configuration: launch) { instance, error in
+        guard let instance, instance.bundleIdentifier == id,
+              instance.bundleURL?.resolvingSymlinksInPath() == bundle,
+              !existing.contains(instance.processIdentifier)
+        else {
+            fputs("LaunchServices did not return a new private test instance: \(String(describing: error))\n", stderr)
+            exit(9)
+        }
+        print(instance.processIdentifier)
+        exit(0)
+    }
+    RunLoop.main.run(until: Date().addingTimeInterval(12))
+    exit(9)
+}
+
 guard CommandLine.arguments.count == 5,
       let pid = Int32(CommandLine.arguments[1]),
       let application = NSRunningApplication(processIdentifier: pid),
@@ -38,42 +80,221 @@ func findControl() -> AXUIElement? {
     let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
     return findElement(in: windows) { node in
         if attribute(node, "AXIdentifier") as? String == identifier { return true }
+        if action == "press-label", attribute(node, "AXRole") as? String == "AXButton" {
+            return matchesLabel(node, identifier)
+        }
         return action == "press-title"
             && attribute(node, "AXRole") as? String == "AXButton"
             && attribute(node, "AXTitle") as? String == identifier
     }
 }
 
-func folderPanelCancel() -> AXUIElement? {
+func matchesLabel(_ node: AXUIElement, _ expected: String) -> Bool {
+    ["AXTitle", "AXDescription", "AXLabel", "AXValue"].contains {
+        attribute(node, $0) as? String == expected
+    }
+}
+
+func filePanel(accepting titles: [String]) -> AXUIElement? {
     let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
-    guard let panel = findElement(in: windows, matching: { node in
+    return findElement(in: windows) { node in
         let role = attribute(node, "AXRole") as? String
         let subrole = attribute(node, "AXSubrole") as? String
         guard role == "AXSheet" || subrole == "AXDialog" || subrole == "AXSystemDialog" else { return false }
         return findElement(in: [node]) {
             attribute($0, "AXRole") as? String == "AXButton"
-                && ["Open", "Choose", "Select"].contains(attribute($0, "AXTitle") as? String ?? "")
+                && titles.contains(attribute($0, "AXTitle") as? String ?? "")
         } != nil
-    }) else { return nil }
+    }
+}
+
+func cancelButton(in panel: AXUIElement) -> AXUIElement? {
     return findElement(in: [panel]) {
         attribute($0, "AXRole") as? String == "AXButton"
             && attribute($0, "AXTitle") as? String == "Cancel"
     }
 }
 
+func waitFor(_ condition: () -> Bool) -> Bool {
+    let deadline = Date().addingTimeInterval(6)
+    while Date() < deadline && !application.isTerminated {
+        if condition() { return true }
+        Thread.sleep(forTimeInterval: 0.08)
+    }
+    return false
+}
+
+func postKeyToPrivateWindow(_ code: CGKeyCode, flags: CGEventFlags = [], text: String? = nil) -> Bool {
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+          CGPreflightPostEventAccess(),
+          let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
+          let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false)
+    else { return false }
+    down.flags = flags
+    up.flags = flags
+    if let text {
+        let units = Array(text.utf16)
+        units.withUnsafeBufferPointer {
+            down.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress)
+        }
+    }
+    down.post(tap: .cghidEventTap)
+    up.post(tap: .cghidEventTap)
+    return true
+}
+
+func choosePrivateFolder() -> Int32 {
+    let requested = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
+    guard isPrivateFixture(requested.deletingLastPathComponent()),
+          requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
+          (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+    else { return 6 }
+    let titles = ["Open", "Choose", "Select"]
+    guard waitFor({ filePanel(accepting: titles) != nil }),
+          postKeyToPrivateWindow(5, flags: [.maskCommand, .maskShift])
+    else { return 10 }
+
+    var input: AXUIElement?
+    let isFocusedInput: (AXUIElement) -> Bool = { node in
+        ["AXTextField", "AXComboBox"].contains(attribute(node, "AXRole") as? String ?? "")
+            && attribute(node, "AXSubrole") as? String != "AXSearchField"
+            && attribute(node, "AXFocused") as? Bool == true
+    }
+    guard waitFor({
+        let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+        input = findElement(in: windows, matching: isFocusedInput)
+        if input == nil, let focused = attribute(app, "AXFocusedUIElement"),
+           CFGetTypeID(focused) == AXUIElementGetTypeID() {
+            let element = unsafeBitCast(focused, to: AXUIElement.self)
+            if isFocusedInput(element) { input = element }
+        }
+        return input != nil
+    }), let input else { return 11 }
+
+    let change = AXUIElementSetAttributeValue(input, "AXValue" as CFString, requested.path as CFString)
+    if change != .success || attribute(input, "AXValue") as? String != requested.path {
+        guard postKeyToPrivateWindow(0, flags: .maskCommand),
+              postKeyToPrivateWindow(0, text: requested.path) else { return 12 }
+    }
+    guard waitFor({ attribute(input, "AXValue") as? String == requested.path }) else { return 12 }
+    Thread.sleep(forTimeInterval: 0.4)
+    guard postKeyToPrivateWindow(36) else { return 12 }
+
+    var confirm: AXUIElement?
+    guard waitFor({
+        guard let panel = filePanel(accepting: titles),
+              findElement(in: [panel], matching: { matchesLabel($0, requested.lastPathComponent) }) != nil
+        else { return false }
+        confirm = findElement(in: [panel]) {
+            attribute($0, "AXRole") as? String == "AXButton"
+                && titles.contains(attribute($0, "AXTitle") as? String ?? "")
+                && attribute($0, "AXEnabled") as? Bool == true
+        }
+        return confirm != nil
+    }), let confirm,
+       AXUIElementPerformAction(confirm, "AXPress" as CFString) == .success
+    else { return 13 }
+    print("Confirmed the exact private directory using the native AppKit chooser")
+    return 0
+}
+
+func fileURL(_ node: AXUIElement, _ name: String) -> URL? {
+    let value = attribute(node, name)
+    let url = (value as? URL) ?? (value as? String).flatMap { URL(string: $0) }
+    guard let url, url.isFileURL else { return nil }
+    return url.resolvingSymlinksInPath()
+}
+
+func finderSelected(_ file: URL, in window: AXUIElement) -> Bool {
+    func matchesFile(_ node: AXUIElement) -> Bool {
+        if let url = fileURL(node, "AXURL") { return url == file }
+        return matchesLabel(node, file.lastPathComponent) ||
+            findElement(in: [node]) { matchesLabel($0, file.lastPathComponent) } != nil
+    }
+    return findElement(in: [window]) { node in
+        let role = attribute(node, "AXRole") as? String ?? ""
+        if attribute(node, "AXSelected") as? Bool == true {
+            if matchesLabel(node, file.lastPathComponent) {
+                return fileURL(node, "AXURL").map { $0 == file } ?? true
+            }
+            if ["AXRow", "AXCell", "AXImage"].contains(role), matchesFile(node) { return true }
+        }
+        return ["AXSelectedChildren", "AXSelectedRows"].contains { name in
+            (attribute(node, name) as? [AXUIElement])?.contains(where: matchesFile) == true
+        }
+    } != nil
+}
+
+func verifyFinderReveal() -> Int32 {
+    let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
+    let folder = file.deletingLastPathComponent()
+    let fixture = folder.deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    guard isPrivateFixture(fixture),
+          file.path == fixture.appendingPathComponent("app/nginx/common/conf/nginx.conf").path,
+          let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+    else { return 6 }
+    let finderApp = AXUIElementCreateApplication(finder.processIdentifier)
+    AXUIElementSetMessagingTimeout(finderApp, 0.6)
+    let previous = Set(attribute(finderApp, "AXWindows") as? [AXUIElement] ?? [])
+    let marker = "FlyEnv-Finder-Witness-" + fixture.lastPathComponent
+    var pressed = false
+    let end = Date().addingTimeInterval(12)
+    while Date() < end && !application.isTerminated {
+        if !pressed {
+            let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+            if let reveal = findElement(in: windows, matching: {
+                attribute($0, "AXRole") as? String == "AXButton"
+                    && matchesLabel($0, "Show configuration in folder")
+                    && attribute($0, "AXEnabled") as? Bool != false
+            }) {
+                pressed = AXUIElementPerformAction(reveal, "AXPress" as CFString) == .success
+            }
+        }
+        if pressed {
+            for window in (attribute(finderApp, "AXWindows") as? [AXUIElement] ?? []) {
+                let exactFolder = ["AXDocument", "AXURL"].contains { fileURL(window, $0) == folder }
+                let isNew = !previous.contains(window)
+                let privateMarker = isNew && findElement(in: [window]) { matchesLabel($0, marker) } != nil
+                guard (exactFolder || privateMarker) && finderSelected(file, in: window) else { continue }
+                print(exactFolder ? "Finder folder URL and selected nginx.conf confirmed"
+                      : "Finder private folder marker and selected nginx.conf confirmed")
+                if isNew, let closeButton = attribute(window, "AXCloseButton"),
+                   CFGetTypeID(closeButton) == AXUIElementGetTypeID() {
+                    let button = unsafeBitCast(closeButton, to: AXUIElement.self)
+                    if AXUIElementPerformAction(button, "AXPress" as CFString) == .success {
+                        print("Closed the new private Finder window")
+                    }
+                }
+                return 0
+            }
+        }
+        Thread.sleep(forTimeInterval: 0.15)
+    }
+    fputs("Unable to confirm Finder's selection of the private nginx.conf.\n", stderr)
+    return 8
+}
+
+if action == "verify-finder-selection" { exit(verifyFinderReveal()) }
+if action == "choose-private-folder" { exit(choosePrivateFolder()) }
+
 let deadline = Date().addingTimeInterval(14)
 while Date() < deadline && !application.isTerminated {
-    if action == "cancel-folder-panel", let cancel = folderPanelCancel() {
+    if ["cancel-folder-panel", "cancel-open-panel", "cancel-save-panel"].contains(action),
+       let panel = filePanel(accepting: action == "cancel-save-panel" ? ["Save"] : ["Open", "Choose", "Select"]),
+       let cancel = cancelButton(in: panel) {
         guard AXUIElementPerformAction(cancel, "AXPress" as CFString) == .success else { exit(4) }
-        print("Cancelled a native AppKit folder sheet")
+        print("Cancelled the native AppKit \(action.replacingOccurrences(of: "cancel-", with: ""))")
         exit(0)
     }
-    if let node = findControl() {
+    let node = findControl()
+    if action == "absent" && node == nil { exit(0) }
+    if let node {
         if action == "wait" { exit(0) }
         if action == "selected", attribute(node, "AXSelected") as? Bool == true { exit(0) }
         if action == "enabled", attribute(node, "AXEnabled") as? Bool == true { exit(0) }
         if action == "disabled", attribute(node, "AXEnabled") as? Bool == false { exit(0) }
-        if ["press", "press-title"].contains(action), attribute(node, "AXEnabled") as? Bool != false {
+        if ["press", "press-label", "press-title"].contains(action), attribute(node, "AXEnabled") as? Bool != false {
             let result = AXUIElementPerformAction(node, "AXPress" as CFString)
             if result == .success { exit(0) }
             fputs("AXPress returned \(result.rawValue) for \(identifier)\n", stderr)

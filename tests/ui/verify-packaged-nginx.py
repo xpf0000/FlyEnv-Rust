@@ -6,27 +6,19 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import shutil
 import signal
 import socket
 import subprocess
 import tempfile
-import time
 from urllib.parse import quote
 from urllib.request import urlopen
 
+from packaged_window import await_result, launch_packaged
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUEST = '/release-proof'
 BODY = b'FlyEnv release proof\n'
-
-
-def await_result(check, message, timeout=15):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if check():
-            return
-        time.sleep(0.15)
-    raise AssertionError(message)
 
 
 def stop_leftover(home, nginx):
@@ -44,29 +36,34 @@ def stop_leftover(home, nginx):
 
 @contextmanager
 def launch(program, nginx, base, home):
-    user = base / 'user'
-    env = {**os.environ, 'HOME': str(user), 'CFFIXED_USER_HOME': str(user),
-           'FLYENV_POC_HOME': str(home), 'FLYENV_DATA_ROOT': str(base / 'legacy'),
-           'XDG_CONFIG_HOME': str(user / 'config'), 'LANG': 'en_US.UTF-8', 'LC_ALL': 'en_US.UTF-8'}
-    log = base / 'host.log'
-    with log.open('a') as output:
-        child = subprocess.Popen([program, '-ApplePersistenceIgnoreState', 'YES'], env=env, cwd=base,
-                                 stdout=output, stderr=output, start_new_session=True)
-        try:
-            time.sleep(1)
+    try:
+        with launch_packaged(program, base, home) as child:
             yield child
-        except Exception:
-            print(log.read_text(errors='replace')[-3000:], flush=True)
-            raise
-        finally:
-            if child.poll() is None:
-                child.terminate()
-                try:
-                    child.wait(5)
-                except subprocess.TimeoutExpired:
-                    child.kill()
-                    child.wait(5)
-            stop_leftover(home, nginx)
+    finally:
+        stop_leftover(home, nginx)
+
+
+@contextmanager
+def launch_for_file_panels(helper, program, base):
+    app = program.parents[2]
+    pid = int(subprocess.check_output([helper, '--launch', app, base], text=True, timeout=16))
+
+    def owns_process():
+        result = subprocess.run(['/bin/ps', '-p', str(pid), '-o', 'command='],
+                                capture_output=True, text=True)
+        command = result.stdout.strip()
+        return command.startswith(str(program) + ' ') and '-ApplePersistenceIgnoreState YES' in command
+
+    try:
+        assert owns_process(), 'LaunchServices did not start the private test executable'
+        yield pid
+    finally:
+        if owns_process():
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            await_result(lambda: not owns_process(), 'Private panel test process did not exit', timeout=10)
 
 
 def serve(port):
@@ -77,12 +74,15 @@ def serve(port):
         return False
 
 
-def verify(program, bundle_id, nginx, base, check_folder_cancel):
+def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_folders, check_config_panels):
     helper = base / 'packaged-application'
     subprocess.run(['/usr/bin/swiftc', ROOT / 'tests/ui/packaged-application.swift', '-o', helper], check=True)
 
+    def drive_pid(pid, action, identifier):
+        subprocess.run([helper, str(pid), bundle_id, action, identifier], check=True, timeout=18)
+
     def drive(child, action, identifier):
-        subprocess.run([helper, str(child.pid), bundle_id, action, identifier], check=True, timeout=18)
+        drive_pid(child.pid, action, identifier)
 
     def quit_app(child):
         drive(child, 'press', 'sidebar-exit')
@@ -136,19 +136,77 @@ def verify(program, bundle_id, nginx, base, check_folder_cancel):
         prefs['dirs'] = [str(directory)]
         selected.write_text(json.dumps(prefs))
         original = selected.read_bytes()
-        with launch(program, nginx, base, home) as third:
-            drive(third, 'press', 'nav-nginx')
-            drive(third, 'press', 'tab-service')
-            drive(third, 'press', 'service-directories')
-            drive(third, 'disabled', 'save-scan-directories')
+        with launch_for_file_panels(helper, program, base) as pid:
+            drive_pid(pid, 'press', 'nav-nginx')
+            drive_pid(pid, 'press', 'tab-service')
+            drive_pid(pid, 'press', 'service-directories')
+            drive_pid(pid, 'disabled', 'save-scan-directories')
             for _ in range(2):
-                drive(third, 'press', 'add-scan-directory')
-                drive(third, 'cancel-folder-panel', 'Cancel')
-                drive(third, 'enabled', 'add-scan-directory')
-                drive(third, 'disabled', 'save-scan-directories')
+                drive_pid(pid, 'press', 'add-scan-directory')
+                drive_pid(pid, 'cancel-folder-panel', 'Cancel')
+                drive_pid(pid, 'enabled', 'add-scan-directory')
+                drive_pid(pid, 'disabled', 'save-scan-directories')
                 assert selected.read_bytes() == original
         assert selected.read_bytes() == original
         print('Two native folder cancellations preserved the existing scan settings.', flush=True)
+    if check_scan_folders:
+        prefs = json.loads(selected.read_text())
+        prefs['dirs'] = []
+        selected.write_text(json.dumps(prefs))
+        first_folder, next_folder = (base / f'FlyEnv-Positive-{suffix}' for suffix in ('first', 'replacement'))
+        for folder in (first_folder, next_folder):
+            folder.mkdir()
+            shutil.copy2(nginx, folder / 'nginx')
+        first_row, next_row = ('select-' + quote(str(folder / 'nginx'), safe='')
+                               for folder in (first_folder, next_folder))
+        with launch_for_file_panels(helper, program, base) as pid:
+            drive_pid(pid, 'press', 'nav-nginx')
+            drive_pid(pid, 'press', 'tab-service')
+            drive_pid(pid, 'press', 'service-directories')
+            drive_pid(pid, 'press', 'add-scan-directory')
+            drive_pid(pid, 'choose-private-folder', str(first_folder))
+            drive_pid(pid, 'press', 'save-scan-directories')
+            drive_pid(pid, 'wait', first_row)
+            assert json.loads(selected.read_text())['dirs'] == [str(first_folder)]
+            drive_pid(pid, 'press', 'service-directories')
+            drive_pid(pid, 'press-label', 'Change directory')
+            drive_pid(pid, 'choose-private-folder', str(next_folder))
+            drive_pid(pid, 'press', 'save-scan-directories')
+            drive_pid(pid, 'wait', next_row)
+            drive_pid(pid, 'absent', first_row)
+            assert json.loads(selected.read_text())['dirs'] == [str(next_folder)]
+        with launch(program, nginx, base, home) as reopened:
+            drive(reopened, 'press', 'nav-nginx')
+            drive(reopened, 'press', 'tab-service')
+            drive(reopened, 'wait', next_row)
+            drive(reopened, 'absent', first_row)
+            assert (first_folder / 'nginx').is_file() and (next_folder / 'nginx').is_file()
+            assert json.loads(selected.read_text())['dirs'] == [str(next_folder)]
+            quit_app(reopened)
+        print('Native folder addition and replacement updated discovery and survived reopening.', flush=True)
+    if check_config_panels:
+        original = conf.read_bytes()
+        marker = conf.parent / ('FlyEnv-Finder-Witness-' + base.name)
+        marker.write_text('Private Finder verification folder.\n')
+        with launch_for_file_panels(helper, program, base) as pid:
+            drive_pid(pid, 'press', 'nav-nginx')
+            drive_pid(pid, 'press', 'tab-config')
+            drive_pid(pid, 'enabled', 'config-check')
+            drive_pid(pid, 'press', 'config-import')
+            drive_pid(pid, 'cancel-open-panel', 'Cancel')
+            drive_pid(pid, 'enabled', 'config-import')
+            drive_pid(pid, 'enabled', 'config-check')
+            assert conf.read_bytes() == original
+            drive_pid(pid, 'press', 'config-default')
+            drive_pid(pid, 'disabled', 'config-check')
+            drive_pid(pid, 'press', 'config-export')
+            drive_pid(pid, 'cancel-save-panel', 'Cancel')
+            drive_pid(pid, 'enabled', 'config-export')
+            drive_pid(pid, 'disabled', 'config-check')
+            assert conf.read_bytes() == original
+            drive_pid(pid, 'verify-finder-selection', str(conf))
+        assert conf.read_bytes() == original
+        print('Native configuration cancellation preserved the draft state and managed file.', flush=True)
 
 
 def main():
@@ -157,6 +215,10 @@ def main():
     parser.add_argument('--nginx', required=True, type=Path)
     parser.add_argument('--check-folder-cancel', action='store_true',
                         help='Also cancel the real AppKit scan folder chooser twice')
+    parser.add_argument('--check-scan-folders', action='store_true',
+                        help='Also add and replace a scan directory through the native chooser')
+    parser.add_argument('--check-config-panels', action='store_true',
+                        help='Also verify native Open/Save cancellation and Finder selection')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
@@ -164,7 +226,9 @@ def main():
     exe = app / 'Contents/MacOS' / info['CFBundleExecutable']
     with tempfile.TemporaryDirectory(prefix='flyenv-release-nginx-', dir='/tmp') as tmp:
         verify(exe, info['CFBundleIdentifier'], args.nginx.resolve(strict=True),
-               Path(tmp).resolve(), args.check_folder_cancel)
+               Path(tmp).resolve(), check_folder_cancel=args.check_folder_cancel,
+               check_scan_folders=args.check_scan_folders,
+               check_config_panels=args.check_config_panels)
 
 
 if __name__ == '__main__':

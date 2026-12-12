@@ -46,7 +46,7 @@
 
 上一集成点实测 fmt、locked workspace check/test、Clippy、NSH、架构运行时和负例、wire、调度及完整性检查通过。ohmyrust strict 退出 2，42 条警告均来自生成的 .nsh runner；其 fmt、Clippy、test、deny 和 machete 分项通过。新增的目录探测计数回归已通过。首启引导的落盘、竞争提交与旧数据兼容已通过公开路由测试；首启显式释放文件锁后连续 100 轮 onboarding 路由测试通过，独立复跑 30 轮通过。正式 Redis 集成后 workspace test、Clippy、架构与 wire 门禁通过。
 
-macOS arm64 最新本地集成预检 `fd793df` 的 ZIP 保留在 `dist/v1-preflight-macos-fd793df`。清洁源码打包、哈希、许可证、解包签名和三次开窗通过。可访问桌面会话中的两次包内 Nginx 均验证真实 HTTP、配置及选择重开和正常退出。已清理被替换的 `0a0ffb2`、`4109eaa` 和 `78029b1` 副本。V1 候选继续按全范围验收。[新包启动和 Nginx 实装](evidence/macos/release-preflight-fd793df.md)
+macOS arm64 最新本地集成预检 `1044e6e` 的 ZIP 保留在 `dist/v1-preflight-macos-1044e6e`。干净源码构建、哈希、许可证、解包签名均通过。包内真实 Nginx HTTP、配置和选择重开、正向扫描目录及替换、配置面板取消和 Finder 选中文件通过。PostgreSQL 17.10 和 18.4 实际建库写入、重开读取、直接切换和回收通过。V1 候选继续按全范围验收。[新包验证](evidence/macos/release-preflight-1044e6e.md)
 
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 

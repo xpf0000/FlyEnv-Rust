@@ -224,7 +224,8 @@
       "evidence": [
         "docs/v1/evidence/macos/config-exchange.log",
         "docs/v1/evidence/macos/config-views.log",
-        "docs/v1/evidence/macos/config-system-panel.md"
+        "docs/v1/evidence/macos/config-system-panel.md",
+        "docs/v1/evidence/macos/release-preflight-1044e6e.md"
       ],
       "platformRuns": {
         "macos": {
@@ -302,7 +303,8 @@
       },
       "evidence": [
         "docs/v1/evidence/macos/service-table.md",
-        "docs/v1/evidence/macos/redis-concurrent-services.log"
+        "docs/v1/evidence/macos/redis-concurrent-services.log",
+        "docs/v1/evidence/macos/release-preflight-1044e6e.md"
       ],
       "platformRuns": {
         "macos": {
@@ -2931,7 +2933,8 @@
         "docs/v1/evidence/macos/postgresql-service.md",
         "docs/v1/evidence/macos/postgresql-window.md",
         "docs/v1/evidence/macos/postgresql-package-sources.md",
-        "docs/v1/evidence/macos/postgresql-status-retirement.md"
+        "docs/v1/evidence/macos/postgresql-status-retirement.md",
+        "docs/v1/evidence/macos/release-preflight-1044e6e.md"
       ],
       "platformRuns": {
         "macos": {
