@@ -1145,7 +1145,7 @@
     },
     {
       "id": "tools.code-library",
-      "owner": "Code Library directory, scoped snippets and repository-free preferences",
+      "owner": "Code Library / private snippet and group storage",
       "source": ["src/render/components/Tools/CodeLibrary/Module.ts", "src/render/components/Tools/CodeLibrary/setup.ts", "src/render/components/Tools/CodeLibrary/content.vue", "src/render/components/Tools/CodeLibrary/groupContent.vue", "src/render/components/Tools/CodeLibrary/groupChange.vue"],
       "implementation": [],
       "acceptance": "docs/v1/modules/tools.md",

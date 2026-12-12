@@ -55,6 +55,13 @@ async function main() {
   try {
     await win.loadFile(page)
     await win.webContents.executeJavaScript(bundle.outputFiles[0].text)
+    if (process.argv.includes('--reopen')) {
+      const state = await win.webContents.executeJavaScript('probe.storage.getItem("flyenv-code-library")')
+      assert.deepEqual(state.group.map(group => group.name), ['新目录', 'Keep'])
+      assert.deepEqual(state.items.map(item => item.id), ['loose'])
+      console.log('A second original Electron process reopened the same Code Library records.')
+      return
+    }
     const results = await win.webContents.executeJavaScript(`(async () => {
       const key = 'flyenv-code-library'
       const { codeLibrary: library, storage, nextTick } = probe
