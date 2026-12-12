@@ -2638,9 +2638,9 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
-      "reviews": {"pre": "docs/v1/reviews/project-runtime-env-pre.md"},
-      "reviewDecisions": {"pre": {"reviewer": "bun_deno_pre", "result": "APPROVED"}},
-      "findings": [{"stage": "pre", "resolution": "按原版逐行读取环境变量，保留原生的文件限制、监管和运行时别名。"}],
+      "reviews": {"pre": "docs/v1/reviews/project-runtime-env-pre.md", "post": "docs/v1/reviews/project-runtime-env-post.md"},
+      "reviewDecisions": {"pre": {"reviewer": "bun_deno_pre", "result": "APPROVED"}, "post": {"reviewer": "etcd_visual", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "按原版逐行读取环境变量，保留原生的文件限制、监管和运行时别名。"}, {"stage": "post", "resolution": "四项目按实际 HTTP 核实 file 模式。普通进程参数与终端名称检查分列，未把派发视为真实终端。"}],
       "evidence": ["docs/v1/evidence/macos/project-environment.md"],
       "platformRuns": {"macos": {"command": "cargo test --locked --offline -p flyenv-application --test node_running --test project_terminal -p flyenv-js-runtime --test projects -- --include-ignored --nocapture", "exitCode": 0, "artifact": "docs/v1/evidence/macos/project-environment.md"}}
     },
