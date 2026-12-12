@@ -1,0 +1,360 @@
+//! Identity checks and transfer lifecycle for module-owned macOS release ZIPs.
+//! A module supplies the allowed source, layout, executable checks and stop policy.
+use super::{InstallContext, Progress, Transfer, client, parse_sha256, runtime, write_verified};
+use crate::files::{checked_private_file, import_config};
+use flyenv_module_api::download::ReleaseInfo;
+use flyenv_platform::{command::check_active, version_cache::Fingerprint};
+use flyenv_shared::{
+    Error, Result,
+    archive::{Format, unpack},
+    lock,
+    managed::ManagedDirectory,
+};
+use reqwest::{Client, Response};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    fs::{self, File},
+    io::{Read, Write},
+    os::unix::fs::MetadataExt,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
+};
+
+pub trait Publisher: Default + Send + Sync + 'static {
+    const BIN: &'static str;
+    type Asset;
+    fn url(version: &str) -> String;
+    fn catalog(cache: &Path) -> Result<Vec<String>>;
+    fn valid(version: &str) -> bool;
+    fn verified_asset(
+        &self,
+        client: &Client,
+        version: &str,
+    ) -> impl Future<Output = Result<(Self::Asset, String)>>;
+    fn asset(client: &Client, asset: Self::Asset) -> impl Future<Output = Result<Response>>;
+    fn root(tree: &Path, version: &str) -> PathBuf;
+    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()>;
+    /// Some publishers ship a closed set of files. Preserve additions in that tree.
+    fn check_removal(_root: &Path) -> Result<()> {
+        Ok(())
+    }
+}
+
+pub const RECEIPT: &str = ".flyenv-install.json";
+const MAX_PACKAGE: u64 = 128 * 1024 * 1024;
+
+#[derive(Default)]
+pub struct Packages<P: Publisher> {
+    pub revision: Arc<AtomicU64>,
+    pub transfer: Arc<Transfer>,
+    catalog: Mutex<BTreeMap<String, Option<Snapshot>>>,
+    publisher: Arc<P>,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize)]
+struct Snapshot {
+    root: (u64, u64),
+    directory: (u64, u64),
+    receipt: Fingerprint,
+    bin: Fingerprint,
+}
+
+impl Snapshot {
+    fn identity(&self) -> Result<String> {
+        let bytes = serde_json::to_vec(self).map_err(|e| Error::new("ownership", e))?;
+        Ok(format!("{:x}", Sha256::digest(bytes)))
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Receipt {
+    url: String,
+    sha256: String,
+    directory: (u64, u64),
+    executable: Fingerprint,
+}
+
+fn directory_id(dir: &Path) -> Result<(u64, u64)> {
+    let meta = dir.symlink_metadata()?;
+    if !meta.is_dir() || dir.canonicalize()? != dir {
+        return Err(Error::new("ownership", dir.display()));
+    }
+    Ok((meta.dev(), meta.ino()))
+}
+
+fn snapshot<P: Publisher>(root: &Path, dir: &Path, version: &str) -> Result<Snapshot> {
+    let directory = directory_id(dir)?;
+    let receipt = checked_private_file(&dir.join(RECEIPT), dir)?;
+    let before = Fingerprint::read(&receipt)?;
+    let data: Receipt =
+        serde_json::from_str(&import_config(&receipt)?).map_err(|e| Error::new("ownership", e))?;
+    if data.url != P::url(version)
+        || data.directory != directory
+        || parse_sha256(&format!("sha256:{}", data.sha256)).is_err()
+    {
+        return Err(Error::new("ownership", "Installation receipt changed"));
+    }
+    let bin = dir.join(P::BIN);
+    if !bin.try_exists()? {
+        return Err(Error::new("ownership", "Executable is missing"));
+    }
+    checked_private_file(&bin, dir)?;
+    if Fingerprint::read(&bin)? != data.executable
+        || bin.metadata()?.mode() & 0o111 == 0
+        || Fingerprint::read(&receipt)? != before
+    {
+        return Err(Error::new("ownership", "Executable or receipt changed"));
+    }
+    Ok(Snapshot {
+        root: directory_id(root)?,
+        directory,
+        receipt: before,
+        bin: data.executable,
+    })
+}
+
+impl<P: Publisher> Packages<P> {
+    pub fn owned_bin(packages: &Path, bin: &Path) -> bool {
+        let Some(dir) = bin.parent() else {
+            return false;
+        };
+        let Some(version) = dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|s| s.strip_prefix(P::BIN)?.strip_prefix('-'))
+        else {
+            return false;
+        };
+        dir.parent() == Some(packages)
+            && P::valid(version)
+            && bin == dir.join(P::BIN)
+            && snapshot::<P>(packages, dir, version).is_ok()
+    }
+
+    pub fn catalog(&self, owner: &ManagedDirectory) -> Result<Vec<ReleaseInfo>> {
+        // Serialize cache fills. Selection and installation identity are refreshed
+        // even on a disk cache hit and never inferred from a matching formula.
+        let mut catalog = lock(&self.catalog)?;
+        let cache = owner.create_subdirectory(Path::new("cache"))?;
+        let versions = P::catalog(&cache)?;
+        let root = owner.create_subdirectory(Path::new("packages"))?;
+        let mut entries = BTreeMap::new();
+        let mut rows = Vec::new();
+        for version in versions {
+            if !P::valid(&version) {
+                return Err(Error::new("source", "Invalid release version"));
+            }
+            let dir = root.join(format!("{}-{version}", P::BIN));
+            let (state, removal_identity) = match snapshot::<P>(&root, &dir, &version) {
+                Ok(current) => {
+                    let identity = current.identity()?;
+                    (Some(current), Some(identity))
+                }
+                // Temporary I/O failure is not evidence of uninstallation. Never
+                // reuse this snapshot for deletion without a fresh identity check.
+                Err(e) if matches!(e.code, "permission" | "io") => {
+                    (catalog.get(&version).cloned().flatten(), None)
+                }
+                Err(_) => (None, None),
+            };
+            rows.push(ReleaseInfo {
+                url: P::url(&version),
+                version: version.clone(),
+                installed: state.is_some(),
+                removal_identity,
+                managed: state.is_some(),
+            });
+            entries.insert(version, state);
+        }
+        *catalog = entries;
+        Ok(rows)
+    }
+    pub fn install(&self, owner: &ManagedDirectory, version: &str) -> Result<Progress> {
+        if !lock(&self.catalog)?.contains_key(version) {
+            return Err(Error::new("catalog", "Choose a listed release"));
+        }
+        let packages = owner.create_subdirectory(Path::new("packages"))?;
+        let cache = owner.create_subdirectory(Path::new("cache"))?;
+        let destination = packages.join(format!("{}-{version}", P::BIN));
+        if destination.is_symlink() {
+            return Err(Error::new("ownership", destination.display()));
+        }
+        let roots = (directory_id(&packages)?, directory_id(&cache)?);
+        let lease = owner.lease.clone();
+        let release = version.to_owned();
+        let revision = self.revision.clone();
+        let publisher = self.publisher.clone();
+        self.transfer
+            .start(version, &destination.clone(), move |ctx| {
+                let _lease = lease;
+                let validate = || {
+                    ctx.ensure_active()?;
+                    if roots != (directory_id(&packages)?, directory_id(&cache)?)
+                        || destination.is_symlink()
+                    {
+                        return Err(Error::new("ownership", "Installation destination changed"));
+                    }
+                    Ok(())
+                };
+                validate()?;
+                install(ctx, &release, &cache, publisher.as_ref(), validate)?;
+                revision.fetch_add(1, Ordering::Release);
+                Ok(())
+            })
+    }
+
+    /// The module holds the lifecycle lock until the final identity check and rename.
+    /// A running service must call verify again immediately before stopping.
+    pub fn remove(
+        &self,
+        owner: &ManagedDirectory,
+        operation: &Mutex<()>,
+        version: &str,
+        identity: Option<&str>,
+        before_remove: impl FnOnce(&Path, &dyn Fn() -> Result<()>) -> Result<()>,
+    ) -> Result<Option<String>> {
+        let mut catalog = lock(&self.catalog)?;
+        let _op = lock(operation)?;
+        let expected = catalog
+            .get(version)
+            .and_then(Option::as_ref)
+            .ok_or_else(|| Error::new("ownership", "Select a managed version"))?;
+        let changed = || Error::new("ownership", "Installation changed since confirmation");
+        if let Some(token) = identity
+            && token != expected.identity()?
+        {
+            return Err(changed());
+        }
+        let warning = self.transfer.while_idle(|| {
+            let root = owner.path.join("packages");
+            let dir = root.join(format!("{}-{version}", P::BIN));
+            let verify = || -> Result<()> {
+                check_active()?;
+                if snapshot::<P>(&root, &dir, version)? != *expected {
+                    return Err(changed());
+                }
+                P::check_removal(&dir)
+            };
+            verify()?;
+            before_remove(&dir, &verify)?;
+            let trash = tempfile::Builder::new()
+                .prefix(".uninstall-")
+                .tempdir_in(&root)?;
+            verify()?;
+            let moved = trash.path().join("package");
+            fs::rename(&dir, &moved)?;
+            // Never let TempDir drop delete a replacement raced into the source path.
+            let recovery = trash.keep();
+            self.revision.fetch_add(1, Ordering::Release);
+            if !snapshot::<P>(&root, &moved, version).is_ok_and(|actual| actual == *expected)
+                || P::check_removal(&moved).is_err()
+            {
+                return Ok(Some(format!(
+                    "Installation changed. Preserved files at {}",
+                    moved.display()
+                )));
+            }
+            Ok(fs::remove_dir_all(&recovery)
+                .err()
+                .map(|e| format!("{}: {e}", recovery.display())))
+        })?;
+        catalog.insert(version.to_owned(), None);
+        Ok(warning)
+    }
+}
+
+// Copy a cache hit into this worker's private staging directory while
+// hashing it. Never extract the mutable cache file after validating it.
+fn cached_zip(ctx: &InstallContext, cache: &Path, archive: &Path, expected: &str) -> Result<bool> {
+    if !cache.try_exists()? && !cache.is_symlink() {
+        return Ok(false);
+    }
+    let root = cache
+        .parent()
+        .ok_or_else(|| Error::new("ownership", cache.display()))?;
+    checked_private_file(cache, root)?;
+    let mut source = File::open(cache)?;
+    let mut file = File::create_new(archive)?;
+    let mut hash = Sha256::new();
+    let mut buffer = [0u8; 65536];
+    let mut total = 0;
+    loop {
+        ctx.ensure_active()?;
+        let count = source.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        total += count as u64;
+        if total > MAX_PACKAGE {
+            break;
+        }
+        hash.update(&buffer[..count]);
+        file.write_all(&buffer[..count])?;
+    }
+    if total <= MAX_PACKAGE && format!("{:x}", hash.finalize()) == expected {
+        return Ok(true);
+    }
+    fs::remove_file(archive)?;
+    if directory_entry_matches(cache, &source)? {
+        fs::remove_file(cache)?
+    }
+    Ok(false)
+}
+
+fn directory_entry_matches(path: &Path, file: &File) -> Result<bool> {
+    let old = file.metadata()?;
+    let new = path.symlink_metadata()?;
+    Ok(old.ino() == new.ino() && old.dev() == new.dev())
+}
+
+fn install<P: Publisher>(
+    ctx: &InstallContext,
+    version: &str,
+    cache: &Path,
+    publisher: &P,
+    validate: impl Fn() -> Result<()>,
+) -> Result<()> {
+    let staging = ctx.staging()?;
+    let zip = staging.path().join("download.zip");
+    let cached = cache.join(format!("{}-{version}.zip", P::BIN));
+    let http = client()?;
+    let rt = runtime()?;
+    let (id, hash) = rt.block_on(ctx.cancellable(publisher.verified_asset(&http, version)))?;
+    validate()?;
+    parse_sha256(&format!("sha256:{hash}"))?;
+    let hit = cached_zip(ctx, &cached, &zip, &hash)?;
+    ctx.metadata_source("SHA256SUMS")?;
+    if hit {
+        ctx.update(|p| p.sha256 = Some(hash.clone()))?;
+    } else {
+        rt.block_on(ctx.cancellable(async {
+            let response = P::asset(&http, id).await?;
+            write_verified(response, &zip, MAX_PACKAGE, &[&hash], ctx).await
+        }))?;
+    }
+    ctx.installing()?;
+    let tree = unpack(&zip, &staging, Format::Zip)?;
+    let root = P::root(tree.path(), version);
+    validate()?;
+    let directory = directory_id(&root)?;
+    P::verify(ctx, &root, version)?;
+    let receipt = Receipt {
+        url: P::url(version),
+        sha256: hash,
+        directory,
+        executable: Fingerprint::read(&checked_private_file(&root.join(P::BIN), &root)?)?,
+    };
+    let mut file = File::create_new(root.join(RECEIPT))?;
+    serde_json::to_writer(&mut file, &receipt).map_err(|e| Error::new("receipt", e))?;
+    file.sync_all()?;
+    validate()?;
+    if !hit && let Err(e) = fs::hard_link(&zip, &cached) {
+        eprintln!("Could not retain ZIP cache: {e}");
+    }
+    ctx.publish(staging, &root)
+}

@@ -5,3 +5,6 @@ mod task;
 pub use flyenv_module_api::download::{Progress, TransferState};
 pub use http::{client, network, parse_sha256, read_bounded, request_io, runtime, write_verified};
 pub use task::{InstallContext, Transfer};
+
+#[cfg(target_os = "macos")]
+pub mod managed_zip;

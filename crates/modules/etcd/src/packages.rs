@@ -1,186 +1,23 @@
 use super::*;
 use flyenv_core::{
-    download::{InstallContext, Progress, Transfer, client, parse_sha256, runtime, write_verified},
-    files::{checked_private_file, import_config},
+    download::{InstallContext, Progress, managed_zip},
+    files::checked_private_file,
 };
 use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider, service::Phase};
-use flyenv_platform::command::{check_active, isolated_output};
-use flyenv_shared::archive::{Format, unpack};
-use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
-use std::{
-    fs::File,
-    io::{Read, Write},
-    os::unix::fs::MetadataExt,
-    sync::atomic::{AtomicU64, Ordering},
-    time::Duration,
-};
+use flyenv_platform::command::isolated_output;
+use std::time::Duration;
 
-const RECEIPT: &str = ".flyenv-install.json";
-const MAX_PACKAGE: u64 = 128 * 1024 * 1024;
-
-#[derive(Default)]
-pub(super) struct Packages {
-    pub revision: Arc<AtomicU64>,
-    pub transfer: Arc<Transfer>,
-    catalog: Mutex<BTreeMap<String, Option<Snapshot>>>,
-    publisher: Arc<releases::Publisher>,
-}
-
-#[derive(Clone, PartialEq, Eq, Serialize)]
-struct Snapshot {
-    root: (u64, u64),
-    directory: (u64, u64),
-    receipt: Fingerprint,
-    bin: Fingerprint,
-}
-
-impl Snapshot {
-    fn identity(&self) -> Result<String> {
-        let bytes = serde_json::to_vec(self).map_err(|e| Error::new("ownership", e))?;
-        Ok(format!("{:x}", Sha256::digest(bytes)))
-    }
-}
-
-#[derive(Serialize, Deserialize)]
-struct Receipt {
-    url: String,
-    sha256: String,
-    directory: (u64, u64),
-    executable: Fingerprint,
-}
-
-fn directory_id(dir: &Path) -> Result<(u64, u64)> {
-    let meta = dir.symlink_metadata()?;
-    if !meta.is_dir() || dir.canonicalize()? != dir {
-        return Err(Error::new("ownership", dir.display()));
-    }
-    Ok((meta.dev(), meta.ino()))
-}
-
-fn snapshot(root: &Path, dir: &Path, version: &str) -> Result<Snapshot> {
-    let directory = directory_id(dir)?;
-    let receipt = checked_private_file(&dir.join(RECEIPT), dir)?;
-    let before = Fingerprint::read(&receipt)?;
-    let data: Receipt =
-        serde_json::from_str(&import_config(&receipt)?).map_err(|e| Error::new("ownership", e))?;
-    if data.url != releases::url(version)
-        || data.directory != directory
-        || parse_sha256(&format!("sha256:{}", data.sha256)).is_err()
-    {
-        return Err(Error::new("ownership", "Etcd installation receipt changed"));
-    }
-    let bin = dir.join("etcd");
-    if !bin.try_exists()? {
-        return Err(Error::new("ownership", "Etcd executable is missing"));
-    }
-    checked_private_file(&bin, dir)?;
-    if Fingerprint::read(&bin)? != data.executable
-        || bin.metadata()?.mode() & 0o111 == 0
-        || Fingerprint::read(&receipt)? != before
-    {
-        return Err(Error::new(
-            "ownership",
-            "Etcd executable or receipt changed",
-        ));
-    }
-    Ok(Snapshot {
-        root: directory_id(root)?,
-        directory,
-        receipt: before,
-        bin: data.executable,
-    })
-}
-
+pub(super) type Packages = managed_zip::Packages<releases::Publisher>;
 pub(super) fn owned_bin(packages: &Path, bin: &Path) -> bool {
-    let Some(dir) = bin.parent() else {
-        return false;
-    };
-    let Some(version) = dir
-        .file_name()
-        .and_then(|n| n.to_str())
-        .and_then(|s| s.strip_prefix("etcd-"))
-    else {
-        return false;
-    };
-    dir.parent() == Some(packages)
-        && releases::valid(version)
-        && bin == dir.join("etcd")
-        && snapshot(packages, dir, version).is_ok()
+    Packages::owned_bin(packages, bin)
 }
 
 impl VersionProvider for EtcdModule {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
-        // Serialize cache fills. Selection and installation identity are refreshed
-        // even on a disk cache hit and never inferred from a matching formula.
-        let mut catalog = lock(&self.packages.catalog)?;
-        let cache = self.owner.create_subdirectory(Path::new("cache"))?;
-        let versions = releases::catalog(&cache)?;
-        let root = self.owner.create_subdirectory(Path::new("packages"))?;
-        let mut entries = BTreeMap::new();
-        let mut rows = Vec::new();
-        for version in versions {
-            let dir = root.join(format!("etcd-{version}"));
-            let (state, removal_identity) = match snapshot(&root, &dir, &version) {
-                Ok(current) => {
-                    let identity = current.identity()?;
-                    (Some(current), Some(identity))
-                }
-                // Temporary I/O failure is not evidence of uninstallation. Never
-                // reuse this snapshot for deletion without a fresh identity check.
-                Err(e) if matches!(e.code, "permission" | "io") => {
-                    (catalog.get(&version).cloned().flatten(), None)
-                }
-                Err(_) => (None, None),
-            };
-            rows.push(ReleaseInfo {
-                url: releases::url(&version),
-                version: version.clone(),
-                installed: state.is_some(),
-                removal_identity,
-                managed: state.is_some(),
-            });
-            entries.insert(version, state);
-        }
-        *catalog = entries;
-        Ok(rows)
+        self.packages.catalog(&self.owner)
     }
     fn install(&self, version: &str) -> Result<Progress> {
-        if !lock(&self.packages.catalog)?.contains_key(version) {
-            return Err(Error::new("catalog", "Choose a listed Etcd release"));
-        }
-        let packages = self.owner.create_subdirectory(Path::new("packages"))?;
-        let cache = self.owner.create_subdirectory(Path::new("cache"))?;
-        let destination = packages.join(format!("etcd-{version}"));
-        if destination.is_symlink() {
-            return Err(Error::new("ownership", destination.display()));
-        }
-        let roots = (directory_id(&packages)?, directory_id(&cache)?);
-        let lease = self.owner.lease.clone();
-        let release = version.to_owned();
-        let revision = self.packages.revision.clone();
-        let publisher = self.packages.publisher.clone();
-        self.packages
-            .transfer
-            .start(version, &destination.clone(), move |ctx| {
-                let _lease = lease;
-                let validate = || {
-                    ctx.ensure_active()?;
-                    if roots != (directory_id(&packages)?, directory_id(&cache)?)
-                        || destination.is_symlink()
-                    {
-                        return Err(Error::new(
-                            "ownership",
-                            "Etcd installation destination changed",
-                        ));
-                    }
-                    Ok(())
-                };
-                validate()?;
-                install(ctx, &release, &cache, &publisher, validate)?;
-                revision.fetch_add(1, Ordering::Release);
-                Ok(())
-            })
+        self.packages.install(&self.owner, version)
     }
     fn progress(&self) -> Result<Progress> {
         self.packages.transfer.snapshot()
@@ -207,155 +44,82 @@ impl VersionProvider for EtcdModule {
 impl EtcdModule {
     fn remove_package(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
         use flyenv_module_api::service::ServiceAction;
-        let mut catalog = lock(&self.packages.catalog)?;
-        let _op = lock(&self.operation)?;
-        let expected = catalog
-            .get(version)
-            .and_then(Option::as_ref)
-            .ok_or_else(|| Error::new("ownership", "Select a managed Etcd version"))?;
-        let changed = || Error::new("ownership", "Etcd installation changed since confirmation");
-        if let Some(token) = identity
-            && token != expected.identity()?
-        {
-            return Err(changed());
-        }
-        let warning = self.packages.transfer.while_idle(|| {
-            let root = self.owner.path.join("packages");
-            let dir = root.join(format!("etcd-{version}"));
-            let verify = || -> Result<()> {
-                check_active()?;
-                if snapshot(&root, &dir, version)? != *expected {
-                    return Err(changed());
+        self.packages.remove(
+            &self.owner,
+            &self.operation,
+            version,
+            identity,
+            |dir, verify| {
+                let status = self.status()?;
+                let active = matches!(
+                    status.state,
+                    Phase::Starting | Phase::Running | Phase::Stopping
+                ) || lock(&self.service)?.has_child();
+                if active && status.bin.as_ref().is_none_or(|b| b.starts_with(dir)) {
+                    let bin = dir.join("etcd");
+                    if identity.is_none()
+                        || status.bin.as_ref() != Some(&bin)
+                        || status.state != Phase::Running
+                    {
+                        return Err(Error::new(
+                            "running",
+                            "Stop this Etcd member before uninstalling",
+                        ));
+                    }
+                    self.verify_active_owner(ServiceAction::Stop, Some(&bin))?;
+                    verify()?;
+                    self.stop(ServiceAction::Stop)?;
+                    if lock(&self.service)?.has_child() {
+                        return Err(Error::new("running", "Etcd is still running"));
+                    }
                 }
                 Ok(())
-            };
-            verify()?;
-            let status = self.status()?;
-            let active = matches!(
-                status.state,
-                Phase::Starting | Phase::Running | Phase::Stopping
-            ) || lock(&self.service)?.has_child();
-            if active && status.bin.as_ref().is_none_or(|b| b.starts_with(&dir)) {
-                let bin = dir.join("etcd");
-                if identity.is_none()
-                    || status.bin.as_ref() != Some(&bin)
-                    || status.state != Phase::Running
-                {
-                    return Err(Error::new(
-                        "running",
-                        "Stop this Etcd member before uninstalling",
-                    ));
-                }
-                self.verify_active_owner(ServiceAction::Stop, Some(&bin))?;
-                verify()?;
-                self.stop(ServiceAction::Stop)?;
-                if lock(&self.service)?.has_child() {
-                    return Err(Error::new("running", "Etcd is still running"));
-                }
-            }
-            let trash = tempfile::Builder::new()
-                .prefix(".uninstall-")
-                .tempdir_in(&root)?;
-            verify()?;
-            let moved = trash.path().join("package");
-            fs::rename(&dir, &moved)?;
-            // Never let TempDir drop delete a replacement raced into the source path.
-            let recovery = trash.keep();
-            self.packages.revision.fetch_add(1, Ordering::Release);
-            if !snapshot(&root, &moved, version).is_ok_and(|actual| actual == *expected) {
-                return Ok(Some(format!(
-                    "Installation changed. Preserved files at {}",
-                    moved.display()
-                )));
-            }
-            Ok(fs::remove_dir_all(&recovery)
-                .err()
-                .map(|e| format!("{}: {e}", recovery.display())))
-        })?;
-        catalog.insert(version.to_owned(), None);
-        Ok(warning)
+            },
+        )
     }
 }
 
-// Copy a cache hit into this worker's private staging directory while
-// hashing it. Never extract the mutable cache file after validating it.
-fn cached_zip(ctx: &InstallContext, cache: &Path, archive: &Path, expected: &str) -> Result<bool> {
-    if !cache.try_exists()? && !cache.is_symlink() {
-        return Ok(false);
+impl managed_zip::Publisher for releases::Publisher {
+    const BIN: &'static str = "etcd";
+    type Asset = u64;
+
+    fn url(version: &str) -> String {
+        releases::url(version)
     }
-    let root = cache
-        .parent()
-        .ok_or_else(|| Error::new("ownership", cache.display()))?;
-    checked_private_file(cache, root)?;
-    let mut source = File::open(cache)?;
-    let mut file = File::create_new(archive)?;
-    let mut hash = Sha256::new();
-    let mut buffer = [0u8; 65536];
-    let mut total = 0;
-    loop {
+    fn valid(version: &str) -> bool {
+        releases::valid(version)
+    }
+    fn catalog(cache: &Path) -> Result<Vec<String>> {
+        releases::catalog(cache)
+    }
+    async fn verified_asset(
+        &self,
+        client: &reqwest::Client,
+        version: &str,
+    ) -> Result<(Self::Asset, String)> {
+        self.verified_asset(client, version).await
+    }
+    async fn asset(client: &reqwest::Client, asset: Self::Asset) -> Result<reqwest::Response> {
+        releases::asset(client, asset).await
+    }
+    fn root(tree: &Path, version: &str) -> PathBuf {
+        tree.join(releases::folder(version))
+    }
+    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
+        let bin = prepare_executables(root)?;
+        let mut cmd = discovery::probe(&bin, root);
+        let output = isolated_output(&mut cmd, Duration::from_secs(8), || {
+            ctx.ensure_active().map_err(std::io::Error::other)
+        });
         ctx.ensure_active()?;
-        let count = source.read(&mut buffer)?;
-        if count == 0 {
-            break;
+        if discovery::parse(output?)? != version {
+            return Err(Error::new(
+                "version",
+                "The archive reports another Etcd version",
+            ));
         }
-        total += count as u64;
-        if total > MAX_PACKAGE {
-            break;
-        }
-        hash.update(&buffer[..count]);
-        file.write_all(&buffer[..count])?;
+        Ok(())
     }
-    if total <= MAX_PACKAGE && format!("{:x}", hash.finalize()) == expected {
-        return Ok(true);
-    }
-    fs::remove_file(archive)?;
-    if directory_entry_matches(cache, &source)? {
-        fs::remove_file(cache)?
-    }
-    Ok(false)
-}
-
-fn directory_entry_matches(path: &Path, file: &File) -> Result<bool> {
-    let old = file.metadata()?;
-    let new = path.symlink_metadata()?;
-    Ok(old.ino() == new.ino() && old.dev() == new.dev())
-}
-
-fn install(
-    ctx: &InstallContext,
-    version: &str,
-    cache: &Path,
-    publisher: &releases::Publisher,
-    validate: impl Fn() -> Result<()>,
-) -> Result<()> {
-    let staging = ctx.staging()?;
-    let zip = staging.path().join("download.zip");
-    let cached = cache.join(format!("etcd-{version}.zip"));
-    let http = client()?;
-    let rt = runtime()?;
-    let (id, hash) = rt.block_on(ctx.cancellable(publisher.verified_asset(&http, version)))?;
-    validate()?;
-    let hit = cached_zip(ctx, &cached, &zip, &hash)?;
-    ctx.metadata_source("SHA256SUMS")?;
-    if !hit {
-        rt.block_on(ctx.cancellable(async {
-            let response = releases::asset(&http, id).await?;
-            write_verified(response, &zip, MAX_PACKAGE, &[&hash], ctx).await
-        }))?;
-    }
-    ctx.installing()?;
-    let tree = unpack(&zip, &staging, Format::Zip)?;
-    let root = tree.path().join(releases::folder(version));
-    validate()?;
-    let receipt = verify(ctx, &root, version, hash)?;
-    let mut file = File::create_new(root.join(RECEIPT))?;
-    serde_json::to_writer(&mut file, &receipt).map_err(|e| Error::new("receipt", e))?;
-    file.sync_all()?;
-    validate()?;
-    if !hit && let Err(e) = fs::hard_link(&zip, &cached) {
-        eprintln!("Could not retain Etcd ZIP cache: {e}");
-    }
-    ctx.publish(staging, &root)
 }
 
 // The shared ZIP decoder deliberately drops executable bits. Restore them
@@ -371,28 +135,6 @@ fn prepare_executables(root: &Path) -> Result<PathBuf> {
         }
     }
     Ok(bin)
-}
-
-fn verify(ctx: &InstallContext, root: &Path, version: &str, hash: String) -> Result<Receipt> {
-    let directory = directory_id(root)?;
-    let bin = prepare_executables(root)?;
-    let mut cmd = discovery::probe(&bin, root);
-    let output = isolated_output(&mut cmd, Duration::from_secs(8), || {
-        ctx.ensure_active().map_err(std::io::Error::other)
-    });
-    ctx.ensure_active()?;
-    if discovery::parse(output?)? != version {
-        return Err(Error::new(
-            "version",
-            "The archive reports another Etcd version",
-        ));
-    }
-    Ok(Receipt {
-        url: releases::url(version),
-        sha256: hash,
-        directory,
-        executable: Fingerprint::read(&bin)?,
-    })
 }
 
 #[cfg(test)]
@@ -420,13 +162,19 @@ mod tests {
         let bin = dir.join("etcd");
         fs::write(&bin, b"sample file identity").unwrap();
         fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
-        let receipt = Receipt {
-            url: releases::url("3.7.1"),
-            sha256: "11".repeat(32),
-            directory: directory_id(dir).unwrap(),
-            executable: Fingerprint::read(&bin).unwrap(),
-        };
-        fs::write(dir.join(RECEIPT), serde_json::to_vec(&receipt).unwrap()).unwrap();
+        use std::os::unix::fs::MetadataExt;
+        let meta = dir.metadata().unwrap();
+        let receipt = serde_json::json!({
+            "url": releases::url("3.7.1"),
+            "sha256": "11".repeat(32),
+            "directory": (meta.dev(),meta.ino()),
+            "executable": Fingerprint::read(&bin).unwrap(),
+        });
+        fs::write(
+            dir.join(".flyenv-install.json"),
+            serde_json::to_vec(&receipt).unwrap(),
+        )
+        .unwrap();
     }
 
     #[test]

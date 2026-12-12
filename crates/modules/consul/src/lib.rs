@@ -2,6 +2,7 @@
 #![cfg(target_os = "macos")]
 mod discovery;
 mod document;
+mod packages;
 mod plan;
 mod service;
 mod settings;
@@ -11,7 +12,7 @@ use flyenv_core::{service::OwnedService, version_preferences};
 use flyenv_module_api::{
     module::{
         CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
-        ModuleOperation, ServiceProvider, SoftwareModule,
+        ModuleOperation, ServiceProvider, SoftwareModule, VersionProvider,
     },
     preferences::{VersionPreferences, VersionPreferencesProvider},
 };
@@ -31,13 +32,21 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "consul",
-    capabilities: &["installations", "service", "check", "config", "logs"],
+    capabilities: &[
+        "installations",
+        "service",
+        "check",
+        "config",
+        "logs",
+        "versions",
+    ],
 };
 pub struct ConsulModule {
     owner: ManagedDirectory,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
+    packages: packages::Packages,
     verified: Mutex<BTreeMap<PathBuf, discovery::Install>>,
     files: Mutex<()>,
     operation: Mutex<()>,
@@ -62,6 +71,7 @@ impl ConsulModule {
             cache,
             environment,
             scans: Default::default(),
+            packages: Default::default(),
             verified: Default::default(),
             files: Default::default(),
             operation: Default::default(),
@@ -115,6 +125,9 @@ impl SoftwareModule for ConsulModule {
     fn logs(&self) -> Option<&dyn LogProvider> {
         Some(self)
     }
+    fn versions(&self) -> Option<&dyn VersionProvider> {
+        Some(self)
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }
@@ -136,8 +149,19 @@ impl SoftwareModule for ConsulModule {
         ]
     }
     fn shutdown(&self) -> Result<()> {
+        let transfer = self
+            .packages
+            .transfer
+            .shutdown(std::time::Duration::from_secs(5));
         let _guard = lock(&self.operation)?;
         self.stop(flyenv_module_api::service::ServiceAction::Stop)
-            .map(|_| ())
+            .and(transfer)
+    }
+}
+impl Drop for ConsulModule {
+    fn drop(&mut self) {
+        if let Err(error) = self.shutdown() {
+            eprintln!("Consul shutdown: {error}");
+        }
     }
 }

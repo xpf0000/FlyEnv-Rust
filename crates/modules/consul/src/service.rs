@@ -10,7 +10,11 @@ use std::{
 };
 
 impl ConsulModule {
-    fn verify_active_owner(&self, action: ServiceAction, bin: Option<&Path>) -> Result<()> {
+    pub(super) fn verify_active_owner(
+        &self,
+        action: ServiceAction,
+        bin: Option<&Path>,
+    ) -> Result<()> {
         if action == ServiceAction::Stop && bin.is_none() {
             return Ok(());
         }
