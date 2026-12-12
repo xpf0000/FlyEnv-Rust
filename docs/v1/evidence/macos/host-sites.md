@@ -20,3 +20,7 @@ AppContext 真实路由单独运行已安装 PHP-FPM 8.4.23。站点通过 PHP p
 python3 tests/ui/verify-packaged-legacy-site.py --app "$app" --nginx "$nginx" \
   --caddy "$caddy" --fpm "$php83_fpm"
 ```
+
+追加 `--switch-fpm "$php84_fpm"` 时，从真实 Site 编辑器打开 PHP-FPM 选择器并点击 8.4.23 对应的完整路径。Nginx 和 Caddy 对原地址的请求随后均返回 PHP-FPM 8.4.23。原版 ID、备注、两引擎端口及缺省的 FrankenPHP 端口字段保持原值。登记文件只保留明确选中的执行文件作为 PHP 绑定，两个 FPM 实例保持各自的原 PID，分别为 55320 和 55335。
+
+最终复跑的 Nginx 和 Caddy 动态站端口为 58067、58068，同目录静态站端口为 58069、58070。静态站的 PHP 请求在两引擎均返回 404。重跑基础场景使用端口 58225 至 58228。两种运行均退出 0，关闭后相应 PID 及端口已回收。

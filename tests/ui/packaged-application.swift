@@ -85,6 +85,9 @@ func findControl() -> AXUIElement? {
     return findElement(in: windows, children: children) { node in
         if attribute(node, "AXIdentifier") as? String == identifier { return true }
         if action == "wait-label" { return matchesLabel(node, identifier) }
+        if action == "press-combo", attribute(node, "AXRole") as? String == "AXComboBox" {
+            return matchesLabel(node, identifier)
+        }
         if action == "press-label", attribute(node, "AXRole") as? String == "AXButton" {
             return matchesLabel(node, identifier)
         }
@@ -136,6 +139,42 @@ func matchesLabel(_ node: AXUIElement, _ expected: String) -> Bool {
     ["AXTitle", "AXDescription", "AXLabel", "AXValue"].contains {
         attribute(node, $0) as? String == expected
     }
+}
+
+func clickVisibleChoice() -> Int32 {
+    func frontmost() -> Bool { NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }
+    if !frontmost() { _ = application.activate(options: []) }
+    var option: AXUIElement?
+    guard waitFor({
+        let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+        option = findElement(in: windows, children: ["AXChildren", "AXSheets", "AXContents", "AXVisibleChildren"]) {
+            attribute($0, "AXRole") as? String == "AXStaticText" && matchesLabel($0, identifier)
+        }
+        return option != nil && frontmost()
+    }), let option, let position = attribute(option, "AXPosition"), let extent = attribute(option, "AXSize"),
+        CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(extent) == AXValueGetTypeID(),
+        CGPreflightPostEventAccess() else { return 6 }
+    var origin = CGPoint.zero
+    var size = CGSize.zero
+    guard AXValueGetValue(unsafeBitCast(position, to: AXValue.self), .cgPoint, &origin),
+          AXValueGetValue(unsafeBitCast(extent, to: AXValue.self), .cgSize, &size),
+          size.width > 0, size.height > 0 else { return 7 }
+    let point = CGPoint(x: origin.x + size.width / 2, y: origin.y + size.height / 2)
+    var hit: AXUIElement?
+    var hitPID: pid_t = 0
+    guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
+          let hit, AXUIElementGetPid(hit, &hitPID) == .success, hitPID == pid, frontmost(),
+          let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
+          let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left)
+    else { return 8 }
+    let before = CGEvent(source: nil)?.location
+    down.post(tap: .cghidEventTap)
+    up.post(tap: .cghidEventTap)
+    if frontmost(), let before, let current = CGEvent(source: nil)?.location,
+       abs(current.x - point.x) < 2 && abs(current.y - point.y) < 2 {
+        CGWarpMouseCursorPosition(before)
+    }
+    return 0
 }
 
 func filePanel(accepting titles: [String]) -> AXUIElement? {
@@ -693,6 +732,7 @@ if action == "hide-private-main" { exit(hidePrivateMainWindow()) }
 if action == "choose-classic-tray-command" { exit(chooseClassicTrayCommand()) }
 if action == "open-modern-tray" { exit(openModernTray()) }
 if action == "verify-modern-tray-restore" { exit(verifyModernTrayRestore()) }
+if action == "click-visible-choice" { exit(clickVisibleChoice()) }
 if action == "drag-private-window" { exit(dragPrivateWindow()) }
 if action == "verify-tab-keyboard" { exit(verifyTabKeyboard()) }
 if action == "verify-finder-selection" { exit(verifyFinderReveal()) }
@@ -718,7 +758,8 @@ while Date() < deadline && !application.isTerminated {
         if action == "selected", attribute(node, "AXSelected") as? Bool == true { exit(0) }
         if action == "enabled", attribute(node, "AXEnabled") as? Bool == true { exit(0) }
         if action == "disabled", attribute(node, "AXEnabled") as? Bool == false { exit(0) }
-        if ["press", "press-label", "press-title"].contains(action), attribute(node, "AXEnabled") as? Bool != false {
+        if ["press", "press-label", "press-title", "press-combo"].contains(action),
+           attribute(node, "AXEnabled") as? Bool != false {
             let result = AXUIElementPerformAction(node, "AXPress" as CFString)
             if result == .success { exit(0) }
             fputs("AXPress returned \(result.rawValue) for \(identifier)\n", stderr)

@@ -16,14 +16,15 @@ from node_window import show_node_navigation
 from packaged_window import await_result, launch_packaged
 
 
-def available(port):
+def port_closed(port):
     with socket.socket() as peer:
         return peer.connect_ex(('127.0.0.1', port)) != 0
 
 
-def request(name, port, path):
+def request(name, port, path, *, status_only=False):
+    output = ['-sS', '-o', '/dev/null', '-w', '%{http_code}'] if status_only else ['-fsS']
     return subprocess.check_output([
-        '/usr/bin/curl', '-q', '--noproxy', '*', '-fsS', '--max-time', '5',
+        '/usr/bin/curl', '-q', '--noproxy', '*', *output, '--max-time', '5',
         '--resolve', f'{name}:{port}:127.0.0.1', f'http://{name}:{port}/{path}',
     ], text=True)
 
@@ -34,14 +35,20 @@ def local_port(path, original, port):
     path.write_text(text.replace(original, f'127.0.0.1:{port}', 1))
 
 
-def verify(app, nginx, caddy, fpm, base):
+def verify(app, nginx, caddy, fpm, replacement, base):
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     program = app / 'Contents/MacOS' / info['CFBundleExecutable']
     helper = base / 'packaged-site-controls'
     subprocess.run(['/usr/bin/swiftc', Path(__file__).with_name('packaged-application.swift'), '-o', helper], check=True)
-    banner = subprocess.check_output([fpm, '-n', '-v'], text=True)
-    version = next(line.split()[1] for line in banner.splitlines() if line.startswith('PHP '))
+    def php_version(binary):
+        banner = subprocess.check_output([binary, '-n', '-v'], text=True)
+        return next(line.split()[1] for line in banner.splitlines() if line.startswith('PHP '))
+
+    version = php_version(fpm)
     minor = int(''.join(version.split('.')[:2]))
+    replacement_version = php_version(replacement) if replacement else None
+    if replacement_version:
+        assert replacement_version.split('.')[:2] != version.split('.')[:2]
     home = base / 'app'
     for directory in (home, base / 'user', base / 'legacy'):
         directory.mkdir()
@@ -58,6 +65,9 @@ def verify(app, nginx, caddy, fpm, base):
     (project / 'index.html').write_text('isolated static site')
     paths = [binary.parent for binary in (nginx, caddy, fpm)]
     rows = {name: quote(str(binary), safe='') for name, binary in [('nginx', nginx), ('caddy', caddy), ('php', fpm)]}
+    if replacement:
+        paths.append(replacement.parent)
+        rows['php-replacement'] = quote(str(replacement), safe='')
 
     def drive(child, action, control):
         subprocess.run([helper, str(child.pid), info['CFBundleIdentifier'], action, control], check=True, timeout=18)
@@ -66,10 +76,11 @@ def verify(app, nginx, caddy, fpm, base):
         drive(child, 'press', 'nav-' + module)
         drive(child, 'press', 'tab-' + page)
 
-    def start(child, module):
+    def start(child, module, row=None):
         tab(child, module, 'service')
-        drive(child, 'press', 'service-start-' + rows[module])
-        drive(child, 'enabled', 'service-stop-' + rows[module])
+        row = row or rows[module]
+        drive(child, 'press', 'service-start-' + row)
+        drive(child, 'enabled', 'service-stop-' + row)
 
     def close(child):
         drive(child, 'press', 'sidebar-exit')
@@ -107,10 +118,17 @@ def verify(app, nginx, caddy, fpm, base):
     nginx_conf = home / 'nginx/common/conf/nginx.conf'
     caddy_conf = home / 'caddy/Caddyfile'
 
+    def fpm_pid(binary):
+        php_dir = home / 'php' / ('php-' + hashlib.sha256(os.fsencode(binary)).hexdigest()[:16])
+        return int((php_dir / 'var/run/php-fpm.pid').read_text())
+
     with launch_packaged(program, base, home, path_dirs=paths) as child:
         start(child, 'php')
-        php_dir = home / 'php' / ('php-' + hashlib.sha256(os.fsencode(fpm)).hexdigest()[:16])
-        php_pid = int((php_dir / 'var/run/php-fpm.pid').read_text())
+        php_pids = [fpm_pid(fpm)]
+        if replacement:
+            start(child, 'php', rows['php-replacement'])
+            php_pids.append(fpm_pid(replacement))
+            assert php_pids[0] != php_pids[1]
         drive(child, 'press', 'nav-hosts')
         drive(child, 'press', 'site-edit-231')
         drive(child, 'wait-label', f'Inherited PHP {version} · {fpm}')
@@ -124,22 +142,39 @@ def verify(app, nginx, caddy, fpm, base):
         for module in ('nginx', 'caddy'):
             start(child, module)
 
-        def verify_responses():
+        def verify_responses(expected_version):
             for port in (nginx_site, caddy_site):
-                assert request('legacy.test', port, 'probe.php?q=legacy') == f'{version}:fpm-fcgi:legacy'
+                assert request('legacy.test', port, 'probe.php?q=legacy') == f'{expected_version}:fpm-fcgi:legacy'
             for port in (nginx_static, caddy_static):
                 assert request('static.test', port, '') == 'isolated static site'
+                assert request('static.test', port, 'probe.php', status_only=True) == '404'
 
-        verify_responses()
+        verify_responses(version)
         assert file.read_bytes() == original
         drive(child, 'press', 'nav-hosts')
         drive(child, 'press', 'site-remove-231')
         drive(child, 'press-title', 'Cancel')
-        verify_responses()
+        verify_responses(version)
         assert file.read_bytes() == original
+        if replacement:
+            drive(child, 'press', 'site-edit-231')
+            drive(child, 'press-combo', 'PHP-FPM version')
+            drive(child, 'click-visible-choice', f'{replacement_version} · {replacement}')
+            drive(child, 'press', 'site-save')
+            await_result(lambda: json.loads(file.read_text())[0].get('phpBin') == str(replacement),
+                         'The native Site editor did not save the new PHP binding')
+            drive(child, 'absent', 'site-save')
+            selected = json.loads(file.read_text())[0]
+            assert selected['id'] == legacy['id'] and selected['mark'] == legacy['mark']
+            assert 'phpVersion' not in selected and 'phpVersionFull' not in selected
+            assert selected['port']['nginx'] == nginx_site and selected['port']['caddy'] == caddy_site
+            assert 'frankenphp' not in selected['port']
+            verify_responses(replacement_version)
+            assert [fpm_pid(fpm), fpm_pid(replacement)] == php_pids
+            print(f'Both servers switched to PHP-FPM {replacement_version} (PID {php_pids[1]}).', flush=True)
         drive(child, 'press', 'site-remove-231')
         drive(child, 'press-title', 'Confirm')
-        await_result(lambda: available(nginx_site) and available(caddy_site), 'Removed site still had an HTTP listener')
+        await_result(lambda: port_closed(nginx_site) and port_closed(caddy_site), 'Removed site still had an HTTP listener')
         drive(child, 'absent', 'site-row-231')
         saved = json.loads(file.read_text())
         assert saved == [static] and script.is_file()
@@ -147,9 +182,11 @@ def verify(app, nginx, caddy, fpm, base):
             assert request('static.test', port, '') == 'isolated static site'
         close(child)
 
-    await_result(lambda: all(available(port) for port in ports), 'The application left a fixture HTTP listener')
-    assert subprocess.run(['/bin/ps', '-p', str(php_pid)], capture_output=True).returncode == 1
-    print(f'Legacy PHP {minor} resolved to {version} (PID {php_pid}) on Nginx {nginx_site} and Caddy {caddy_site}.', flush=True)
+    await_result(lambda: all(port_closed(port) for port in ports), 'The application left a fixture HTTP listener')
+    for pid in php_pids:
+        assert subprocess.run(['/bin/ps', '-p', str(pid)], capture_output=True).returncode == 1
+    print(f'Legacy PHP {minor} resolved to {version} (PID {php_pids[0]}) '
+          f'on Nginx {nginx_site} and Caddy {caddy_site}.', flush=True)
     print(f'The remaining static site stayed live on {nginx_static} and {caddy_static} until application exit.', flush=True)
 
 
@@ -157,11 +194,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for argument in ('app', 'nginx', 'caddy', 'fpm'):
         parser.add_argument('--' + argument, type=Path, required=True)
+    parser.add_argument('--switch-fpm', type=Path, help='Change the active site to a different PHP-FPM minor version')
     args = parser.parse_args()
     app, nginx, caddy, fpm = (path.resolve(strict=True) for path in (args.app, args.nginx, args.caddy, args.fpm))
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
     with tempfile.TemporaryDirectory(prefix='flyenv-release-legacy-site-', dir='/tmp') as root:
-        verify(app, nginx, caddy, fpm, Path(root).resolve())
+        replacement = args.switch_fpm.resolve(strict=True) if args.switch_fpm else None
+        verify(app, nginx, caddy, fpm, replacement, Path(root).resolve())
 
 
 if __name__ == '__main__':
