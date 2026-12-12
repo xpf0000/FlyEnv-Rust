@@ -23,4 +23,4 @@ FLYENV_TEST_REDIS_7=REDIS7_BIN FLYENV_TEST_REDIS_8=REDIS8_BIN \
   cargo test -p flyenv-redis --locked --test instance --test major -- --include-ignored --test-threads=1
 ```
 
-上述实装从后端运行。macOS 本地解包开窗另有记录，Cron 修复之后的发行重建和包内完整工作流继续验收。[最近打包证据](release-preflight-4109eaa.md)
+上述实装从后端运行。包含此次 Cron 修复的 macOS 发行归档已重建并开窗，包内完整工作流仍需可访问的桌面会话。[最近打包证据](release-preflight-fd793df.md)

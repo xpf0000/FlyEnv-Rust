@@ -38,17 +38,19 @@
 | Memcached | 1.6.42 的正常窗口、配置检查、真实 TCP SET/GET、诊断日志与退出重开通过。外部占用候选端口时原缓存还可读取。已完成固定原版服务表的同状态对照，软件源和跨平台实机继续迁移。[实测](evidence/macos/memcached-service.md) |
 | Cron | 正常窗口创建、执行、重开及删除私有任务。真实退出码 7 的输出和错误均可查回，实际工作目录有回执。原版日历规则和表达式兼容已复验。Unix 调度从正常页面确认启用、停用和恢复刷新，使用私有 crontab 进程验证旧包装脚本、工作目录、失败回滚及回执丢失。真实系统 crontab、定时触发及 Windows 待验。[实测](evidence/macos/cron.md) · [调度夹具](evidence/macos/cron-unix-scheduler.md) |
 | 现有插件目录 | 本地只读路由已按固定原版 13 个清单核对安装资格、重复记录、已知模块和 API/平台约束。正式设置页已通过本地列表、损坏存储时保留上次结果和修复后重试。市场、签名安装和第三方运行待实现。[夹具](evidence/macos/plugin-catalog.md) · [正常窗口](evidence/macos/setup-local.md) |
+| 官方插件原版复跑 | Command Shortcuts 的 29 项及真实 API 1 包安装、禁用重开与卸载通过。AI Memory 的 226 项及真实 API 2 回环 MCP/渲染 IPC 和重开通过。正式宿主和两个插件的独立前审及接入继续。[快捷命令](reviews/plugin-command-shortcuts-pre.md) · [AI Memory](reviews/plugin-ai-memory-pre.md) |
 | 离线许可证 | 使用原版发布公钥核对本机绑定。正式设置窗口验证拒绝无效代码、清空输入、重试及未知状态。合成隔离凭据使 Cron 与启动组第二项在重开后保留，目录锁故障同时传播至两模块。原版 user.json 的显式导入已通过私有副本，真实选择器、账号在线状态、其他消费者和跨平台继续。[独立复验](reviews/license-offline-post.md) · [正常窗口](evidence/macos/setup-local.md) |
 | 工具箱 | 正式窗口已验证反向搜索、Unicode Base64、URL 参数和 URI 编解码。收藏侧栏与原分类都可打开同一工具，关闭重开和取消收藏已通过双窗口实测。原版 JSON 核心已在 Chromium 隔离复跑七类输入，并记录清空旧输出、合法零值和 TOML 整数边界。原版自定义工具已复跑旧文件、按 ID 编辑与删除关联收藏。JSON、自定义工具及资料导入的独立前审和正式接入继续。[窗口实测](evidence/macos/tools.md) · [独立后审](reviews/tools-converters-post.md) · [视觉后审](reviews/tools-converters-visual-post.md) · [收藏复测](evidence/macos/tools-favorites.md) · [JSON 调查](reviews/tools-json-pre.md) · [自定义工具调查](reviews/tools-custom-links-pre.md) |
+| 其余工具的原版复跑 | 时间戳已覆盖两种时区，Hash Text 已核对 Keccak-512，代码库已通过真实 IndexedDB 和两次原版 Electron 启动。迁移验收记录涵盖秒与毫秒、四种摘要编码及旧资料读写失败。[工具验收](modules/tools.md) |
 | Node 项目工具 | 配置/日志抽屉、项目间同名文件、保存冲突和清空已[独立复查](reviews/node-project-files-post.md)。npm、Yarn、pnpm 经过两套真实 Node 的正常 AppKit 脚本执行、恢复相同 PID、非零退出与回收，[脚本后审](reviews/node-package-scripts-post.md)。 |
 
 上一集成点实测 fmt、locked workspace check/test、Clippy、NSH、架构运行时和负例、wire、调度及完整性检查通过。ohmyrust strict 退出 2，42 条警告均来自生成的 .nsh runner；其 fmt、Clippy、test、deny 和 machete 分项通过。新增的目录探测计数回归已通过。首启引导的落盘、竞争提交与旧数据兼容已通过公开路由测试；首启显式释放文件锁后连续 100 轮 onboarding 路由测试通过，独立复跑 30 轮通过。正式 Redis 集成后 workspace test、Clippy、架构与 wire 门禁通过。
 
-macOS arm64 最新本地集成预检 `4109eaa` 的 ZIP 保留在 `dist/v1-preflight-macos-4109eaa`。清洁源码打包、哈希、许可证、解包签名和三次开窗通过。锁屏会话中的包内 Nginx 自动操作停在导航控件，上一预检 `0a0ffb2` 保留了包内真实 Nginx、配置重开及正常退出的实测归档。更早的 `78029b1` 归档已随退役缓存清理，可按记录重建。V1 候选继续按全范围验收。[新包启动证据](evidence/macos/release-preflight-4109eaa.md) · [上一包实装](evidence/macos/release-preflight-0a0ffb2.md) · [早期预检](evidence/macos/release-preflight.md)
+macOS arm64 最新本地集成预检 `fd793df` 的 ZIP 保留在 `dist/v1-preflight-macos-fd793df`。清洁源码打包、哈希、许可证、解包签名和三次开窗通过。锁屏会话中的包内 Nginx 自动操作停在导航控件。`0a0ffb2` 保留了在可访问桌面会话中通过真实 Nginx、配置重开及正常退出的实测归档。已清理中间的 `4109eaa` 和 `78029b1` 副本。V1 候选继续按全范围验收。[新包启动证据](evidence/macos/release-preflight-fd793df.md) · [包内实装](evidence/macos/release-preflight-0a0ffb2.md)
 
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 
-macOS arm64 主线 `fd793df` 修复 Unix Cron 的锁作用域，锁定工作区复跑 228 项通过、60 项按前置条件跳过。架构运行时、wire 和迁移清单通过。同一轮的 Nginx 与 Redis 7.2.12、8.6.0 后端实装共 9 项通过。最近的 macOS 预检包先于此次 Cron 修复构建，发行重建继续验收。[集成复跑](evidence/macos/integration-fd793df.md)
+macOS arm64 主线 `fd793df` 修复 Unix Cron 的锁作用域，锁定工作区复跑 228 项通过、60 项按前置条件跳过。架构运行时、wire 和迁移清单通过。同一轮的 Nginx 与 Redis 7.2.12、8.6.0 后端实装共 9 项通过。[集成复跑](evidence/macos/integration-fd793df.md)
 
 主线 `81ecbdd` 与 A8.6 后端版本发现完成 60 个独立进程的同机对照。Nginx、Redis 的安装身份相同，冷根各执行一次实际版本命令，同根重开零探测，批量目录计数完全一致。300 候选缓存容量和 64 入口调度在当前主线复验通过。发行窗口及全产品性能仍待验收。[对照样本](evidence/macos/version-discovery-81ecbdd/README.md)
 

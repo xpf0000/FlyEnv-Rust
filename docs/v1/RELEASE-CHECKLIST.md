@@ -10,5 +10,5 @@
 | 系统与数据 | 原版设置与服务路径分流已复现。需要隔离旧数据副本迁移及回滚、Helper 受控授权、真实系统资源身份验证、启动组部分失败、插件全生命周期及实际 MCP 工具工作流。[旧版数据目录](reviews/legacy-data-pre.md) |
 | 工程 | Linux arm64 锁定工作区 212 项通过，真实 Nginx 和双版本 Redis 后端已复验。Ubuntu arm64 原生 GTK 窗口和 Nginx 实装也已通过预检。继续完整平台和模块矩阵。[Linux 后端](evidence/linux/arm64-workspace.md) · [Ubuntu 窗口](evidence/linux/release-preflight-e89b50c.md) |
 | 性能与稳定性 | 以相同功能、数据及启动条件复测完整产品，与历史 A8.6 同机基线区分，验证实际规模、长时间运行、取消和并发回收。 |
-| 候选交付 | macOS arm64 集成预检 `4109eaa` 已完成干净构建、哈希、许可证、解包和启动。包内 Nginx 复跑需可访问的桌面会话，上一预检 `0a0ffb2` 的真实 Nginx、配置重开及正常退出已留证。Linux arm64 预检 `e89b50c` 已完成官方打包、归档校验、解包真实窗口和 Nginx 重开。保留的 Linux 归档已补入发行声明，全部应用文件与实测包逐项一致。V1 候选须在全范围验收后从最终源码重建与复跑。[最新 macOS 预检](evidence/macos/release-preflight-4109eaa.md) · [macOS 包内 Nginx](evidence/macos/release-preflight-0a0ffb2.md) · [Linux 原生预检](evidence/linux/release-preflight-e89b50c.md) |
+| 候选交付 | macOS arm64 集成预检 `fd793df` 已完成干净构建、哈希、许可证、解包和启动。包内 Nginx 复跑需可访问的桌面会话，`0a0ffb2` 的真实 Nginx、配置重开及正常退出已留证。Linux arm64 预检 `e89b50c` 已完成官方打包、归档校验、解包真实窗口和 Nginx 重开。保留的 Linux 归档已补入发行声明，全部应用文件与实测包逐项一致。V1 候选须在全范围验收后从最终源码重建与复跑。[最新 macOS 预检](evidence/macos/release-preflight-fd793df.md) · [macOS 包内 Nginx](evidence/macos/release-preflight-0a0ffb2.md) · [Linux 原生预检](evidence/linux/release-preflight-e89b50c.md) |
 | 交接 | 全部成立后填写 FINAL-REPORT，列出精确 SHA、命令、包、平台及证据。公开发布另行授权。 |

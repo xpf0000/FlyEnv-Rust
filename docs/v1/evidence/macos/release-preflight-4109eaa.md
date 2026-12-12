@@ -4,7 +4,7 @@
 
 | 项目 | 实际结果 |
 | --- | --- |
-| 本地归档 | `dist/v1-preflight-macos-4109eaa/FlyEnv-Native-PoC-macOS-arm64.zip`，21,738,139 字节。SHA-256 `195045911fed56e0064e4d0629e9de0dd9fdaa5a41a799e0ba711e749342e366`。 |
+| 当时的归档 | `dist/v1-preflight-macos-4109eaa/FlyEnv-Native-PoC-macOS-arm64.zip`，21,738,139 字节。SHA-256 `195045911fed56e0064e4d0629e9de0dd9fdaa5a41a799e0ba711e749342e366`。后来由 `fd793df` 预检包替换并清理。 |
 | 应用元数据 | `com.flyenv.native.poc`，`0.1.0` build 1。解包后 `codesign --verify --deep --strict` 退出 0，本地 ad hoc 签名。`lipo -archs` 返回 `arm64`。 |
 | 发行声明 | `Licenses/` 中共 621 个文件。FlyEnv 声明与仓库保留的原版文本逐字相同，索引覆盖当前 runner 的 372 项 Rust 依赖。 |
 | 解包启动 | 用独立用户、临时及旧资料路径启动三次，按各次子 PID 观察到原生首窗。样本为 992.1、285.4、209.1 ms，仅用于启动冒烟。测试辅助程序随后回收子进程。 |
