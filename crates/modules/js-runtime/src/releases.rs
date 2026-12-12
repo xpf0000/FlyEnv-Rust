@@ -10,7 +10,7 @@ use flyenv_shared::{Error, Result};
 use reqwest::{Client, Response};
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
+    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
     path::{Path, PathBuf},
     process::{Command, Output},
     time::Duration,
@@ -85,39 +85,84 @@ impl<const BUN: bool> managed_zip::Publisher for Publisher<BUN> {
         Ok(())
     }
     fn prepare(ctx: &InstallContext, bin: &Path, _: &Path) -> Result<Option<String>> {
-        if BUN {
-            let home = tempfile::tempdir()?;
-            if !run(ctx, &mut completions(bin, home.path()))?
-                .status
-                .success()
-            {
-                return Err(Error::new(
-                    "completion",
-                    "Bun completions failed in the isolated home",
-                ));
-            }
+        if !BUN {
+            return Ok(None);
         }
-        Ok(None)
+        let alias = bin.with_file_name("bunx");
+        if bunx_identity(&alias, bin)?.is_some() {
+            return Err(protected(&alias));
+        }
+        let home = tempfile::tempdir()?;
+        let result = run(ctx, &mut completions(bin, home.path()));
+        // Bun 1.3.14 creates an absolute link into this private stage. Only
+        // replace a newly generated link to this binary, never follow it.
+        let generated = bunx_identity(&alias, bin)?.is_some();
+        if generated {
+            fs::remove_file(&alias)?;
+        }
+        if !result?.status.success() {
+            return Err(Error::new(
+                "completion",
+                "Bun completions failed in the isolated home",
+            ));
+        }
+        if !generated {
+            return Ok(None);
+        }
+        symlink("bun", &alias)?;
+        bunx_identity(&alias, Path::new("bun"))
     }
     fn check_removal(root: &Path) -> Result<()> {
+        let files = [Self::BIN, managed_zip::RECEIPT];
         for entry in fs::read_dir(root)? {
             let entry = entry?;
-            if !matches!(
-                entry.file_name().to_str(),
-                Some(name) if name == Self::BIN || name == managed_zip::RECEIPT
-            ) || !entry.file_type()?.is_file()
-            {
-                return Err(Error::new(
-                    "ownership",
-                    format!(
-                        "Preserve the unrecognized file at {}",
-                        entry.path().display()
-                    ),
-                ));
+            let ty = entry.file_type()?;
+            match entry.file_name().to_str() {
+                Some(name) if ty.is_file() && files.contains(&name) => {}
+                Some("bunx") if BUN && ty.is_symlink() => {}
+                _ => return Err(protected(&entry.path())),
             }
         }
         Ok(())
     }
+    fn check_resources(root: &Path, expected: Option<&str>) -> Result<()> {
+        if BUN {
+            let alias = root.join("bunx");
+            if bunx_identity(&alias, Path::new("bun"))?.as_deref() != expected {
+                return Err(protected(&alias));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn protected(path: &Path) -> Error {
+    Error::new(
+        "ownership",
+        format!("Preserve the unrecognized file at {}", path.display()),
+    )
+}
+
+// The receipt binds the link itself, including replacement with the same
+// spelling. The package snapshot separately protects its executable.
+fn bunx_identity(link: &Path, target: &Path) -> Result<Option<String>> {
+    let meta = match link.symlink_metadata() {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        result => result?,
+    };
+    if !meta.is_symlink()
+        || meta.nlink() != 1
+        || fs::read_link(link)?.as_os_str() != target.as_os_str()
+    {
+        return Err(protected(link));
+    }
+    Ok(Some(format!(
+        "bunx:{}:{}:{}:{}",
+        meta.dev(),
+        meta.ino(),
+        meta.ctime(),
+        meta.ctime_nsec()
+    )))
 }
 
 fn run(ctx: &InstallContext, command: &mut Command) -> Result<Output> {
@@ -203,10 +248,13 @@ mod tests {
                 let deno = root.join("deno");
                 fs::write(
                     &bun,
-                    b"#!/bin/sh
-[ x$1 = x--version ] || exit 2
-echo 1.0.0
-",
+                    br#"#!/bin/sh
+if [ "$1" = --version ]; then
+    echo 1.0.0
+else
+    ln -s "$0" bunx && test -f ready
+fi
+"#,
                 )?;
                 fs::write(
                     &deno,
@@ -219,6 +267,13 @@ exit 2
                 let failed = Publisher::<false>::verify(ctx, &root, "1.0.0").unwrap_err();
                 Publisher::<true>::verify(ctx, &root, "1.0.0")?;
                 let warning = Publisher::<true>::prepare(ctx, &bun, &root).unwrap_err();
+                assert!(!root.join("bunx").is_symlink());
+                fs::write(root.join("ready"), "")?;
+                let receipt = Publisher::<true>::prepare(ctx, &bun, &root)?.unwrap();
+                assert_eq!(fs::read_link(root.join("bunx"))?, Path::new("bun"));
+                Publisher::<true>::check_resources(&root, Some(&receipt))?;
+                assert!(Publisher::<true>::prepare(ctx, &bun, &root).is_err());
+                Publisher::<true>::check_resources(&root, Some(&receipt))?;
                 let skipped = Publisher::<false>::prepare(ctx, &deno, &root)?;
                 sender
                     .send((mismatch.code, failed.code, warning.code, skipped))
@@ -232,6 +287,46 @@ exit 2
         );
         transfer.shutdown(Duration::from_secs(3)).unwrap();
         assert_eq!(temp.path().read_dir().unwrap().count(), 0);
+    }
+
+    #[test]
+    fn only_the_receipted_relative_link_can_leave_with_bun() {
+        let dir = tempfile::tempdir().unwrap();
+        let package = dir.path().join("package");
+        fs::create_dir(&package).unwrap();
+        let alias = package.join("bunx");
+        let bin = package.join("bun");
+        fs::write(&bin, "runtime").unwrap();
+        let verify = |expected| {
+            Publisher::<true>::check_removal(&package)?;
+            Publisher::<true>::check_resources(&package, expected)
+        };
+        verify(None).unwrap();
+        symlink("bun", &alias).unwrap();
+        let expected = bunx_identity(&alias, Path::new("bun")).unwrap().unwrap();
+        verify(Some(&expected)).unwrap();
+        assert!(verify(None).is_err());
+        let deno = dir.path().join("deno-package");
+        fs::create_dir(&deno).unwrap();
+        fs::write(deno.join("deno"), "runtime").unwrap();
+        Publisher::<false>::check_removal(&deno).unwrap();
+        symlink("bun", deno.join("bunx")).unwrap();
+        assert!(Publisher::<false>::check_removal(&deno).is_err());
+
+        fs::rename(&alias, dir.path().join("saved")).unwrap();
+        assert!(verify(Some(&expected)).is_err());
+        let external = dir.path().join("user-file");
+        fs::write(&external, b"keep").unwrap();
+        for target in [Path::new("bun"), &external, &bin, Path::new("missing")] {
+            symlink(target, &alias).unwrap();
+            assert!(verify(Some(&expected)).is_err());
+            assert_eq!(fs::read_link(&alias).unwrap(), target);
+            fs::remove_file(&alias).unwrap();
+        }
+        fs::write(&alias, b"user").unwrap();
+        assert!(verify(Some(&expected)).is_err());
+        assert_eq!(fs::read(&alias).unwrap(), b"user");
+        assert_eq!(fs::read(&external).unwrap(), b"keep");
     }
 
     #[test]

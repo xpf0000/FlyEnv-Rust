@@ -19,6 +19,31 @@ fn module(root: &Path, runtime: Runtime) -> JsRuntimeModule {
     .unwrap()
 }
 
+fn check_bunx(package: &Path, home: &Path) {
+    use std::{os::unix::fs::PermissionsExt, process::Command};
+    let alias = package.join("bunx");
+    assert_eq!(fs::read_link(&alias).unwrap(), Path::new("bun"));
+    let tools = home.join("node_modules/.bin");
+    fs::create_dir_all(&tools).unwrap();
+    let tool = tools.join("flyenv-fixture");
+    fs::write(&tool, "#!/bin/sh\necho bunx-ok\n").unwrap();
+    fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
+    let mut command = Command::new(alias);
+    command
+        .env_clear()
+        .env("HOME", home)
+        .env("TMPDIR", home)
+        .env("PATH", "/usr/bin:/bin")
+        .env("DO_NOT_TRACK", "1")
+        .current_dir(home)
+        .args(["--no-install", "flyenv-fixture"]);
+    let out =
+        flyenv_platform::command::isolated_output(&mut command, Duration::from_secs(8), || Ok(()))
+            .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(out.stdout, b"bunx-ok\n");
+}
+
 #[test]
 fn admission_is_catalog_scoped_and_requires_confirmation() {
     let temp = tempfile::tempdir().unwrap();
@@ -142,6 +167,9 @@ fn verified_cached_install_reopen_discover_and_confirm_removal() {
                     && i.source == "PoC")
         );
         let token = row(&m).removal_identity.unwrap();
+        if runtime == Runtime::Bun {
+            check_bunx(&package, &home);
+        }
         let versions = m.versions().unwrap();
         assert!(versions.uninstall_confirmed(target, Some("stale")).is_err());
         fs::write(package.join("keep"), "user").unwrap();
