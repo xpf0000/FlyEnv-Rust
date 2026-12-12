@@ -1,0 +1,6 @@
+{
+  "module":"consul",
+  "Selected":{"bin":"string"},
+  "Storage":{"root":"string","path":"string"},
+  "operations":{"storage":{"args":"Selected","result":"Storage"},"consoleUrl":{"args":"Selected","result":"string"}}
+}

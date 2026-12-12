@@ -94,7 +94,7 @@ export function installationTable(module: string, name: string, client: TableCli
 
 type ServiceClient = TableClient & Pick<ModuleClient, "control" | "status" | "startVersion" | "stopVersion" | "restartSaved" | "check">
 export function serviceInstallationTable(module: string, name: string, client: ServiceClient, current: () => boolean,
-  options?: { switchVersion?: (bin: string) => Promise<Service> }) {
+  options?: { switchVersion?: (bin: string) => Promise<Service>; bindRowStop?: boolean }) {
   const source = discovery(module, client, current)
   const list = new InstalledController<Installation>({
     ...source,
@@ -123,7 +123,14 @@ export function serviceInstallationTable(module: string, name: string, client: S
     check: { run: client.check, checked: output => notify("checkOk", output) }
   }, current)
   const { select, provider } = bindings(name, client, current, source.preferences, list)
-  provider.service = { status: list.service, busy: list.serviceBusy, run: list.serviceAction,
+  provider.service = {
+    status: () => {
+      const owner = list.service()
+      // A replaced program no longer owns the running PID. Only the footer can stop it.
+      return options?.bindRowStop && owner?.state === "running" && owner.error ? { ...owner, bin: null } : owner
+    },
+    busy: list.serviceBusy,
+    run: (action, bin) => list.serviceAction(action, bin, !!options?.bindRowStop && action === "stop" && !!bin),
     canSwitchVersion: !!options?.switchVersion }
   return { list, provider, forgetRemoved: source.forgetRemoved }
 }

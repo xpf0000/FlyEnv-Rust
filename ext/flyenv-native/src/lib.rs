@@ -113,6 +113,27 @@ impl FlyEnv {
         }
     }
 
+    /// Bind the selected folder directly to the verified installation.
+    pub async fn choose_service_data_directory(
+        module_id: String,
+        bin: String,
+    ) -> Result<Option<String>, String> {
+        let Some(folder) = pick_paths(nsh_core::file_dialog::OpenDialog::folders())
+            .await?
+            .and_then(|paths| paths.into_iter().next())
+        else {
+            return Ok(None);
+        };
+        blocking(move || {
+            context()?
+                .picked_service_data_directory(&module_id, bin.as_ref(), &folder)
+                .map(|dir| Some(dir.to_string_lossy().into_owned()))
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))?
+    }
+
     /// Return the directory explicitly picked for a project registration.
     pub async fn choose_project_directory() -> Result<Option<String>, String> {
         Ok(pick_paths(nsh_core::file_dialog::OpenDialog::folders())

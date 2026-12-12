@@ -284,6 +284,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         <View class={row}>
                           <IconButton
                             name={live() ? "stop2" : "play"}
+                            success={live()}
                             id={"service-" + (live() ? "stop" : "start") + "-" + testSuffix()}
                             disabled={
                               rowBusy() ||

@@ -2,7 +2,7 @@
 
 本次 V1 只实现并验收 macOS，以固定原版在 macOS 的实际行为为准。第三方系统软件构建由原版已集成的包管理器处理。Windows 和 Linux 的既有证据保留为历史记录。[任务边界](GOAL.md)
 
-固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 28 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
+固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 29 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
@@ -35,7 +35,7 @@
 | Typesense | 两个正常窗口及两次独立后端回放通过 29.1、30.2 的 API 与 peering、认证索引、日志、端口抢占和启动失败恢复。新目录首次失败遗留的版本标记已修正并独立复验。已存在的发行记录与已写入数据继续保留。软件源和外部集群待验。[实际窗口](evidence/macos/typesense-service.md) · [独立后审](reviews/typesense-service-post.md) |
 | Elasticsearch | 真实 8.19.19、9.4.4 和附带 JDK 在普通窗口验证索引持久、安装切换、文档和回收。独立正式后端复跑同时验证候选失败恢复和两个真实 JVM 监听。固定原版同数据截图已入库。原版受保护配置已复跑 8.19.19 与 9.4.4 的认证、TLS 和索引重开。新版受保护模式、版本库和外部集群待验。[实测与对照](evidence/macos/elasticsearch-service.md) |
 | MinIO | 两个真实发行的正常窗口已验证私有目录、S3 签名对象、分版本日志、可选 Console 和重开。独立后端复跑验证失败恢复及当前代次凭据。原生复制按钮已接入，实际剪贴板、浏览器和软件源待验。[运行证据](evidence/macos/minio-service.md) |
-| Consul | 固定原版用真实 1.22.7、2.1.1 验证按主版本配置、Web UI、DNS、KV、重启和端口释放。原版历史测试核对 16 秒退出与超时保留登记。独立前审已通过。正式接入和原版同状态视觉对照待验。[原版复跑](reviews/consul-pre.md) |
+| Consul | 原版 1.22.7、2.1.1 和原生 2.0.3 均验证 Web、DNS、KV、重启与端口回收。普通窗口已验配置保存、日志和替换程序后保留旧成员。版本来源、系统选择器、独立后审与新包待验。[窗口](evidence/macos/consul-window.md) · [后端](evidence/macos/consul-backend.md) · [原版](reviews/consul-pre.md) |
 | 关于页 | 普通设置已接本地构建版本、主页、仓库及支持链接。签名组件夹具两次实拍和独立复核已完成，[集成签名包](evidence/macos/release-preflight-6319a55.md)导航、三条链接及版本比对通过。更新和反馈能力另计。[实测](evidence/macos/settings-about-local.md) · [独立后审](reviews/settings-about-post.md) |
 | etcd | macOS 已安装服务通过独立前审。固定原版 3.6.14 与 3.7.1 共八次真实启动。独立核对默认及相对数据路径均以所选安装目录为基准，双监听、SIGTERM 和 KV 重开通过。原生正常窗口已通过双版切换、配置、日志和 KV 重开。修复了旧安装被替换时的误停、重启前未识别数据库移走、回滚误入空库。独立复跑通过。既有服务签名窗口已通过。Static 3.7.4 已验证官方归档、安装、重开和删除。已验双版删除回退、过期确认保留 PID、私有 Homebrew 行和两层确认。[来源复审](reviews/etcd-sources-post.md)通过。旧库导入、代理、升级清理及新包仍待验。[版本来源](evidence/macos/etcd-sources.md) · [实测](evidence/macos/etcd-service.md) · [独立后审](reviews/etcd-service-post.md) · [原版实测与裁决](reviews/etcd-pre.md) |
 | Tomcat | 9.0.120 与 10.1.63 已在四个普通窗口用 Java 21、25 完成编辑、真实 JSP、日志、停止和重开。正式 Rust provider 实测晚失败恢复旧 JVM，端口冲突保留服务。独立原版截图、Homebrew 实际写入、站点与外部目录待验。[窗口及后端](evidence/macos/tomcat.md) · [原版前审](reviews/tomcat-service-pre.md) |

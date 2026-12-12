@@ -1,5 +1,7 @@
 //! Canonical samples come from production Serde DTOs and the real registered routes.
 
+#[path = "wire/consul.rs"]
+mod consul;
 #[path = "wire/cron.rs"]
 mod cron;
 #[path = "wire/elasticsearch.rs"]
@@ -490,7 +492,7 @@ fn serialize_bridge_contracts() {
         std::fs::write(
             dest,
             serde_json::to_vec(
-                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"golang":go_ops,"java":java_ops,"sdkman":{"catalog":{"args":{"candidate":"java"},"result":{"available":true,"entries":[{"identifier":"8.0.472-amzn","version":"8.0.472","vendor":"Corretto","installed":true,"local":true,"current":true}]}},"open":{"args":{"candidate":"maven","identifier":"3.9.11","action":"install","confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(41))}},"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"rabbitmq":rabbitmq::samples(&app,root.path()),"elasticsearch":elasticsearch::samples(&app, root.path()),"meilisearch":meilisearch::samples(&app, root.path()),"memcached":memcached::samples(&app, root.path()),"minio":minio::samples(&app,root.path()),"tomcat":tomcat::samples(&app),"mailpit":{"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("mailpit.ext.webUrl","{}").unwrap()).unwrap()}},"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}}),
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"golang":go_ops,"java":java_ops,"sdkman":{"catalog":{"args":{"candidate":"java"},"result":{"available":true,"entries":[{"identifier":"8.0.472-amzn","version":"8.0.472","vendor":"Corretto","installed":true,"local":true,"current":true}]}},"open":{"args":{"candidate":"maven","identifier":"3.9.11","action":"install","confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(41))}},"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"rabbitmq":rabbitmq::samples(&app,root.path()),"elasticsearch":elasticsearch::samples(&app, root.path()),"meilisearch":meilisearch::samples(&app, root.path()),"memcached":memcached::samples(&app, root.path()),"consul":consul::samples(&app,root.path()),"minio":minio::samples(&app,root.path()),"tomcat":tomcat::samples(&app),"mailpit":{"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("mailpit.ext.webUrl","{}").unwrap()).unwrap()}},"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}}),
             )
             .unwrap(),
         )

@@ -1247,6 +1247,7 @@ dependencies = [
  "chrono",
  "flyenv-apache",
  "flyenv-caddy",
+ "flyenv-consul",
  "flyenv-core",
  "flyenv-cron",
  "flyenv-elasticsearch",
@@ -1302,6 +1303,19 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "x509-cert",
+]
+
+[[package]]
+name = "flyenv-consul"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

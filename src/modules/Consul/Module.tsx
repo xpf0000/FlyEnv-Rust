@@ -1,0 +1,123 @@
+import { cleanup, openUrl, signal, Text, View } from "nsh"
+import { Button } from "nsh/base"
+import { FlyEnv } from "flyenv-native"
+import type { Installation } from "../../bridge"
+import { ModuleClient } from "../../bridge/ModuleClient"
+import ModulePage from "../../components/ModulePage/Index"
+import { VersionDocuments } from "../../components/ModulePage/VersionDocuments"
+import ServiceManager from "../../components/ServiceManager/Index"
+import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
+import { IconButton, Tip, confirm, font } from "../../components/UI"
+import { lazyService } from "../../core/Module/LazyService"
+import { serviceTargets } from "../../core/Module/StartupTargets"
+import { fail } from "../../core/Notification"
+import { registerMessages, t } from "../../lang"
+import type { Operations } from "./Wire"
+
+registerMessages("consul", {
+  open: ["Open Consul UI", "打开 Consul 界面"],
+  directory: ["Data Directory", "数据目录"],
+  choose: ["Choose data directory", "选择数据目录"],
+  log: ["Log", "日志"],
+})
+
+type Client = ModuleClient<Installation, Operations>
+
+function RunningTools(p: { client: Client; bin: string }) {
+  const bin = p.bin
+  let active = true
+  cleanup(() => { active = false })
+  const path = signal("")
+  const choosing = signal(false)
+  void p.client.specific("storage", { bin }).then(result => {
+    if (active) path.set(result.path)
+  }).catch(error => { if (active) fail(error) })
+  const choose = async () => {
+    if (choosing()) return
+    choosing.set(true)
+    try {
+      const selected = await FlyEnv.chooseServiceDataDirectory("consul", bin)
+      if (selected && active) path.set(selected)
+    } catch (error) {
+      if (active) fail(error)
+    } finally {
+      if (active) choosing.set(false)
+    }
+  }
+  const web = async () => {
+    const url = await p.client.specific("consoleUrl", { bin })
+    if (active) await openUrl(url)
+  }
+  return (
+    <View class="flex-row min-w-0 shrink items-center gap-1">
+      <IconButton name="http" success size={20} id="consul-web" label={t("consul.open")} onPress={() => void web().catch(fail)} />
+      <Text class={font + " pl-3"}>{t("consul.directory")}:</Text>
+      <Button testID="consul-data" class="min-w-0 shrink rounded focus-visible:outline"
+        disabled={!path()} accessibilityLabel={path()} tooltip={<Tip text={path()} />}
+        onPress={() => void FlyEnv.openServiceDataDirectory("consul", bin).catch(fail)}>
+        <Text class={font + " hover:text-warning"} style={{numberOfLines: 1}}>{path()}</Text>
+      </Button>
+      <IconButton name="edit" id="consul-choose" label={t("consul.choose")}
+        disabled={!path() || choosing()} onPress={() => void choose()} />
+    </View>
+  )
+}
+
+export function createConsulModule() {
+  return lazyService({
+    typeFlag: "consul", moduleType: "serviceGovernance", label: { en: "Consul", zh: "Consul" },
+    icon: "consul", asideIndex: 3, isService: true, isTray: true, platforms: ["macOS"],
+    capabilities: ["installations", "service", "check", "config", "logs"],
+  }, current => {
+    const client = new ModuleClient<Installation, Operations>("consul")
+    const { list, provider } = serviceInstallationTable("consul", "Consul", client, current, {
+      switchVersion: bin => client.control("start", bin), bindRowStop: true,
+    })
+    const tab = signal("service")
+    const documents = new VersionDocuments({
+      current: list.current,
+      target: async bin => {
+        const row = list.current()
+        if (!row || row.bin !== bin) throw new Error(t("notSelected"))
+        return { kind: row.version.split(".")[0], logs: { agent: "consul" } }
+      },
+      read: client.readConfig,
+      save: list.saveWithRestart(client.saveConfig),
+      tools: key => client.configToolsFor(key),
+      log: client.readLog,
+      clear: client.clearLog,
+      clearConfirmed: client.clearConfirmedLog,
+      reveal: client.revealLog,
+      discard: () => confirm(t("reload"), t("discard")),
+      check: { disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check") },
+    }, {
+      configId: "consul-config-editor", language: "json",
+      logId: "consul-log", logName: "agent", logLabel: () => t("consul.log"),
+    })
+    const selected = () => list.running() && list.current() ? [list.current()!.bin] : []
+    const tabs = [
+      { id: "service", title: () => t("service"), page: () =>
+        <ServiceManager provider={provider} tools={() =>
+          <Each of={selected()} key={bin => bin}>
+            {bin => <RunningTools client={client} bin={bin()} />}
+          </Each>} /> },
+      { id: "config", title: () => t("config"), page: documents.config },
+      { id: "logs", title: () => t("consul.log"), page: documents.log },
+    ]
+    const scan = () => list.scan(false)
+    return {
+      page: () => <ModulePage id="consul-tabs" tabs={tabs} selected={tab()} onChange={value => tab.set(value)} />,
+      service: {
+        running: list.running,
+        disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
+        disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
+        toggle: list.toggleService,
+      },
+      groupControl: list.groupControl, startupTargets: serviceTargets(list, scan),
+      initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
+      monitor: list.serviceInUse, inUse: () => list.serviceInUse() || documents.busy(), dirty: documents.dirty,
+      tick: () => { void list.refreshStatus() }, refreshInstalled: () => { void list.refreshAfterChange() },
+      dispose: () => list.invalidate(),
+    }
+  })
+}

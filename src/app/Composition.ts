@@ -11,6 +11,7 @@ import { createMongoModule } from "../modules/MongoDB/Module"
 import { createRabbitMQModule } from "../modules/RabbitMQ/Module"
 import { createElasticsearchModule } from "../modules/Elasticsearch/Module"
 import { createMeilisearchModule } from "../modules/MeiliSearch/Module"
+import { createConsulModule } from "../modules/Consul/Module"
 import { createEtcdModule } from "../modules/Etcd/Module"
 import { createTypesenseModule } from "../modules/Typesense/Module"
 import { createTomcatModule } from "../modules/Tomcat/Module"
@@ -74,7 +75,7 @@ export const modules: AppModules = new AppModules(
       pending: () => java.pending() || maven.pending(),
       dispose: () => { java.dispose(); maven.dispose() },
     }
-  }), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createEtcdModule(sessions), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createConsulModule(), createEtcdModule(sessions), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

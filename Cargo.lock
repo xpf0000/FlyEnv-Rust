@@ -617,6 +617,7 @@ dependencies = [
  "chrono",
  "flyenv-apache",
  "flyenv-caddy",
+ "flyenv-consul",
  "flyenv-core",
  "flyenv-cron",
  "flyenv-elasticsearch",

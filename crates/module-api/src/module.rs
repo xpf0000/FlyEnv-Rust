@@ -152,6 +152,13 @@ pub trait SoftwareModule: Send + Sync {
             "service data directory",
         ))
     }
+    /// The native host supplies a directory returned by the OS folder picker.
+    fn picked_service_data_directory(&self, _bin: &Path, _path: &Path) -> Result<PathBuf> {
+        Err(flyenv_shared::Error::new(
+            "unsupported_capability",
+            "service data directory selection",
+        ))
+    }
     /// Read one credential of the confirmed running console for the native clipboard.
     fn console_credential(&self, _generation: u64, _secret: bool) -> Result<String> {
         Err(flyenv_shared::Error::new(

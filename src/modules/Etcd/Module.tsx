@@ -33,17 +33,8 @@ export function createEtcdModule(sessions: TerminalSessions) {
   }, current => {
     const client = new ModuleClient("etcd")
     const { list, provider, forgetRemoved } = serviceInstallationTable("etcd", "Etcd", client, current, {
-      switchVersion: bin => client.control("start", bin),
+      switchVersion: bin => client.control("start", bin), bindRowStop: true,
     })
-    // A running member can outlive the installed file. Keep its PID and module stop
-    // in the footer while installation-row actions stay bound to the scanned binary.
-    const tableService = provider.service!
-    tableService.status = () => {
-      const owner = list.service()
-      return owner?.state === "running" && owner.error ? { ...owner, bin: null } : owner
-    }
-    tableService.run = (action, bin) =>
-      list.serviceAction(action, bin, action === "stop" && !!bin)
     const navigation = versionTabs(true)
     const catalogs = new PackageSources(platform.os, true, client, ["brew"])
     const removal = managedRemoval(client.openInstallation)

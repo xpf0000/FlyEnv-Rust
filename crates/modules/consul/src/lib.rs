@@ -118,6 +118,9 @@ impl SoftwareModule for ConsulModule {
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }
+    fn picked_service_data_directory(&self, bin: &Path, path: &Path) -> Result<PathBuf> {
+        self.set_storage(bin, path)
+    }
     fn service_data_directory(&self, bin: &Path) -> Result<PathBuf> {
         Ok(self.storage(bin)?.path)
     }

@@ -60,4 +60,5 @@ sha2 = "0.10"
 regex = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+flyenv-consul = { path = "../modules/consul" }
 flyenv-etcd = { path = "../modules/etcd" }

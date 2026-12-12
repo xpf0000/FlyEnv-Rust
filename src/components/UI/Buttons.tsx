@@ -10,17 +10,19 @@ export function Tip(p: { text: string; fileTool?: boolean }) {
     </Tooltip>
   )
 }
-export function Glyph(p: { name: string; size?: number; active?: boolean; onPrimary?: boolean }) {
+export function Glyph(p: { name: string; size?: number; active?: boolean; success?: boolean; onPrimary?: boolean }) {
   return (
     <Image
       src={icon(p.name)}
       style={{ width: p.size ?? 18, height: p.size ?? 18 }}
-      class={p.onPrimary ? "tint-primary-foreground" : p.active ? "tint-primary" : "tint-foreground"}
+      class={p.onPrimary ? "tint-primary-foreground" : p.success ? "tint-success" : p.active ? "tint-primary" : "tint-foreground"}
     />
   )
 }
 export function IconButton(p: {
   name: string
+  success?: boolean
+  size?: number
   fileTool?: boolean
   label: string
   onPress: () => void
@@ -36,7 +38,7 @@ export function IconButton(p: {
       disabled={p.disabled}
       class={button + (p.fileTool ? " w-12 h-8 border border-border bg-card" : " size-8")}
     >
-      <Glyph name={p.name} />
+      <Glyph name={p.name} success={p.success} size={p.size} />
     </Button>
   )
 }

@@ -2497,14 +2497,17 @@
         "src/render/components/Consul/setup.ts",
         "src/main/core/mcpToolMetadata.ts"
       ],
-      "implementation": [],
+      "implementation": ["crates/modules/consul/src/lib.rs", "crates/modules/consul/src/service.rs", "crates/modules/consul/src/storage.rs", "src/modules/Consul/Module.tsx", "ext/flyenv-native/src/lib.rs"],
       "acceptance": "docs/v1/modules/consul.md",
       "depends": ["verified Consul release", "actual HTTP, DNS and gossip listeners", "approved private data directory"],
       "strategy": "ADAPT",
-      "status": "MISSING",
-      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
       "reviews": {"pre": "docs/v1/reviews/consul-pre.md"},
-      "evidence": []
+      "evidence": ["docs/v1/evidence/macos/consul-backend.md", "docs/v1/evidence/macos/consul-window.md"],
+      "platformRuns": {"macos": {"command": "python3 tests/ui/verify-consul.py --bin <2.0.3/consul> --screenshots-dir <private-dir>", "exitCode": 0, "artifact": "docs/v1/evidence/macos/consul-window.md"}},
+      "reviewDecisions": {"pre": {"reviewer": "consul_pre", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "按 bin 保存目录，主版配置和共享日志，启动和切换前核对实际安装。已验私有回环，停服等待上限 60 秒。"}]
     },
     {
       "id": "sdkman.java-maven-catalog",
