@@ -65,7 +65,7 @@ export function createEtcdModule(sessions: TerminalSessions) {
     }))
     const tabs = [
       {id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider}
-        onVersions={() => navigation.choose("versions")} />},
+        onNavigate={navigation.choose} />},
       {id: "versions", title: () => t("versions"), page: () =>
         <><VersionManager provider={versions} /><RemovalPrompt /></>},
       {id: "config", title: () => t("config"), page: () =>

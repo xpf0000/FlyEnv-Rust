@@ -147,7 +147,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         ),
       },
       { id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider}
-        onVersions={versions ? () => tab.set("versions") : undefined} /> },
+        onNavigate={versions ? tab.set : undefined} /> },
       ...(versions ? [{ id: "versions", title: () => t("versions"),
         page: RemovalPrompt
           ? () => <><VersionManager provider={versions} /><RemovalPrompt /></>

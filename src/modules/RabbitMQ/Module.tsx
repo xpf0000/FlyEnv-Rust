@@ -65,7 +65,7 @@ export function createRabbitMQModule() {
     })
     const tabs = [
       { id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} onVersions={() => navigation.choose("versions")} tools={() =>
+        <ServiceManager provider={provider} onNavigate={navigation.choose} tools={() =>
           <If when={list.running() && list.service()?.bin === list.current()?.bin}>
             <IconButton id="rabbitmq-management" name="http" label={t("rabbitmq.management")} onPress={() => void openManagement()} />
           </If>} /> },

@@ -10,6 +10,7 @@ function Probe() {
   const rows = signal<InstalledVersion[]>([]),
     selected = signal(""),
     folders = signal<string[]>([]),
+    refreshes = signal(0),
     opened = signal("")
   let attempts = 0,
     chooserCalls = 0,
@@ -30,6 +31,7 @@ function Probe() {
     },
     directories: {
       get: folders,
+      refresh: async () => refreshes.update(n => n + 1),
       choose: async () => {
         chooserCalls++
         if (chooserCalls === 1) return null
@@ -45,6 +47,7 @@ function Probe() {
   return (
     <View class="flex-1">
       <ServiceManager provider={provider} />
+      <Text>{"refreshes " + refreshes()}</Text>
       <Text>{"state " + JSON.stringify([folders(), opened()])}</Text>
     </View>
   )

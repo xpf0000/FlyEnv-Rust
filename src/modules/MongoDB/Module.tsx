@@ -68,7 +68,7 @@ export function createMongoModule(sessions: TerminalSessions): ModuleDefinition 
       })),
     ]
     const tabs = [
-      {id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider} onVersions={catalogs.options.length ? () => navigation.choose("versions") : undefined}
+      {id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider} onNavigate={catalogs.options.length ? navigation.choose : undefined}
         tools={() => <If when={list.running()}><DbGateButton panel={dbGate} /></If>} />},
       ...(catalogs.options.length ? [{id: "versions", title: () => t("versions"), page: () => <VersionManager provider={versions} />}] : []),
       {id: "config", title: () => t("config"), page: files.config},

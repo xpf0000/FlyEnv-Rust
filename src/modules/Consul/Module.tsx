@@ -119,7 +119,7 @@ export function createConsulModule(sessions: TerminalSessions) {
     }
     const tabs = [
       { id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} onVersions={() => navigation.choose("versions")} tools={() =>
+        <ServiceManager provider={provider} onNavigate={navigation.choose} tools={() =>
           <Each of={runningMember()} key={bin => bin}>
             {bin => <RunningTools client={client} bin={bin()} />}
           </Each>} /> },

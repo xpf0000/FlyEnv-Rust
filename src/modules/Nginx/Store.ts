@@ -23,16 +23,23 @@ function persistProfile(change: (saved: NginxPreferences) => NginxPreferences) {
   writes = write.catch(fail)
   return write
 }
-export async function loadProfile(current = () => true) {
+async function readProfile(current: () => boolean) {
   const revision = profileRevision
+  const p = await request<NginxPreferences>("nginxPreferences.get")
+  if (!current()) return
+  if (revision === profileRevision) {
+    profile.set(p)
+    selected.set(p.selected)
+  }
+  profileLoaded.set(true)
+}
+export async function ensureProfile() {
+  if (!profileLoaded()) await readProfile(() => true)
+}
+export async function loadProfile(current = () => true) {
   try {
-    const p = await request<NginxPreferences>("nginxPreferences.get")
+    await readProfile(current)
     if (!current()) return false
-    if (revision === profileRevision) {
-      profile.set(p)
-      selected.set(p.selected)
-    }
-    profileLoaded.set(true)
   } catch (err) {
     if (current()) fail(err)
     if (current()) await scan()
@@ -54,7 +61,6 @@ export function saveNote(bin: string, value: string) {
 }
 export async function saveDirs(dirs: string[]) {
   await persistProfile(saved => ({ ...saved, dirs }))
-  await refreshAfterChange()
 }
 export function fail(err: unknown) {
   const keys: Record<string, string> = {

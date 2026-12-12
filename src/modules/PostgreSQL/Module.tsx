@@ -77,7 +77,7 @@ export function createPostgresModule(sessions: TerminalSessions) {
     ]
     const tabs = [
       { id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} tools={tools} onVersions={() => navigation.choose("versions")} /> },
+        <ServiceManager provider={provider} tools={tools} onNavigate={navigation.choose} /> },
       { id: "versions", title: () => t("versions"), page: () => <VersionManager provider={versions} /> },
       { id: "config", title: () => t("config"), page: () =>
         <Each of={[profileRevision()]} key={value => value}>{() => <Config />}</Each> },

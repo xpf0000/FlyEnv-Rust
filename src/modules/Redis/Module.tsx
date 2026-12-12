@@ -104,10 +104,9 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
     directories: {
       get: selection.directories,
       choose: redis.chooseScanDirectory,
-      save: async (dirs: string[]) => {
-        await selection.saveDirectories(dirs)
-        if (current()) await service.refreshAfterChange()
-      },
+      load: () => selection.load(),
+      save: selection.saveDirectories,
+      refresh: async () => current() && service.refreshAfterChange(),
     },
     moduleId: "redis",
     environment: true,
@@ -135,7 +134,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
     {
       id: "service",
       title: () => t("service"),
-      page: () => <ServiceManager provider={provider} tools={() => <If when={mode === "product" && service.running()}><CommanderButton commander={commander} /></If>} onVersions={catalogs.options.length ? () => navigation.choose("versions") : undefined} />,
+      page: () => <ServiceManager provider={provider} tools={() => <If when={mode === "product" && service.running()}><CommanderButton commander={commander} /></If>} onNavigate={catalogs.options.length ? navigation.choose : undefined} />,
     },
     ...(catalogs.options.length ? [{id:"versions",title:()=>t("versions"),page:()=> <VersionManager provider={versions} />}] : []),
     {

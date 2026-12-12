@@ -87,7 +87,7 @@ export function createRnacosModule(sessions: TerminalSessions) {
     }
     const tabs = [
       {id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} onVersions={() => navigation.choose("versions")}
+        <ServiceManager provider={provider} onNavigate={navigation.choose}
           tools={() => <If when={!!member()}>
             <IconButton id="rnacos-web" name="http" success size={20} label={t("rnacos.console")}
               onPress={() => void openConsole().catch(fail)} />

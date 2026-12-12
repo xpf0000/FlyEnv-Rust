@@ -20,7 +20,6 @@ import {
   Field,
   font,
   Header,
-  IconButton,
   panel,
   row,
   Tip,
@@ -33,7 +32,7 @@ import { AliasDialogs } from "./AliasDialogs"
 import { CommandMenu, PathButton } from "./CommandMenu"
 import { aliasNames, aliasesFor, changeAlias, commands, loadCommands, managed, profileProblem, repairProfiles } from "./Commands"
 import { Note } from "./Note"
-import { Directories } from "./Directories"
+import { Directories, DirectoryButton } from "./Directories"
 
 registerMessages("serviceTable", {
   open: ["Open installation directory", "打开安装目录"],
@@ -65,7 +64,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   embedded?: boolean
   interpreters?: AliasInterpreters
   tools?: () => JSX.Element
-  onVersions?: () => void
+  onNavigate?: (tab: "service" | "versions") => void
   detailActions?: (item: Item, close: () => void) => JSX.Element
 }) {
   const moduleId = p.provider.moduleId ?? ""
@@ -172,13 +171,11 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         <View class="flex-row items-center">
           <Text class="text-base text-foreground">{p.provider.name}</Text>
           <If when={!!p.provider.directories}>
-            <IconButton
-              name="folder-add"
-              size={20}
-              id="service-directories"
-              label={t("customDirs")}
-              onPress={() => dirsOpen.set(true)}
-            />
+            <DirectoryButton open={() => {
+              // Opening a directory is an explicit choice of the service tab.
+              p.onNavigate?.("service")
+              dirsOpen.set(true)
+            }} />
           </If>
         </View>
         {p.tools?.()}
@@ -517,14 +514,14 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               module: p.provider.name,
             })}
             action={
-              <If when={!p.provider.fetching() && !!p.onVersions}>
-                <Action label={t("browseVersions")} onPress={() => p.onVersions?.()} />
+              <If when={!p.provider.fetching() && !!p.onNavigate}>
+                <Action label={t("browseVersions")} onPress={() => p.onNavigate?.("versions")} />
               </If>
             }
           />
         </If>
       </Scroll>
-      <If when={p.provider.fetching() && !!p.provider.installations().length}>
+      <If when={!p.embedded && p.provider.fetching() && !!p.provider.installations().length}>
         <View
           class="absolute inset-x-0 bottom-0 items-center justify-center bg-card/75" style={{ top: p.embedded ? 0 : 58, pointerEvents: "box-only" }}
           accessibilityState={{ busy: true }}

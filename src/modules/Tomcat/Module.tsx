@@ -89,7 +89,7 @@ export function createTomcatModule(sessions: TerminalSessions) {
         <Each of={list.current() ? [list.current()!] : []} key={row => row.bin}>
           {row => <BasePath bin={row().bin} load={load} />}
         </Each>
-        <ServiceManager provider={provider} onVersions={() => navigation.choose("versions")} />
+        <ServiceManager provider={provider} onNavigate={navigation.choose} />
       </View>},
       {id: "versions", title: () => t("versions"), page: () => <VersionManager provider={versions} />},
       {id: "server", title: () => "server.xml", page: server.config},

@@ -1,9 +1,9 @@
 import { effect, openUrl, platform, signal, Text, untracked, View, type JSX } from "nsh"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { fail } from "../../core/Notification"
-import { registerMessages, t } from "../../lang"
+import { t } from "../../lang"
 import ServiceManager from "../ServiceManager/Index"
-import { Directories } from "../ServiceManager/Directories"
+import { Directories, DirectoryButton } from "../ServiceManager/Directories"
 import { installationTable } from "../ServiceManager/Installations"
 import type { AliasInterpreters } from "../ServiceManager/AliasInterpreter"
 import { RowButton } from "../ServiceManager/RowButton"
@@ -14,11 +14,6 @@ import { managedArchiveSource } from "./ManagedArchiveSource"
 import { ManagerTable } from "./ManagerTable"
 import { PackageSources, type Manager } from "./PackageSources"
 import { StaticTable } from "./StaticTable"
-
-registerMessages("combined", {
-  directory: ["Customize the version path, it will automatically find the executable file in the bin&sbin directory of this path.",
-    "自定义版本路径，会自动在此路径的 bin&sbin 目录下查找可执行文件"],
-})
 
 type ExtraSource = { page: () => JSX.Element; pending: () => boolean; dispose: () => void }
 type Definition = {
@@ -89,12 +84,13 @@ export function combinedVersions(def: Definition, sessions: TerminalSessions, cu
       </If>}>
         <View class="flex-row items-center">
           <Text class="text-sm text-foreground">{def.label}</Text>
-          <IconButton id="service-directories" name="folder-add" size={14} toolWidth={21} label={t("combined.directory")}
-            onPress={() => directories.set(true)} />
-          <IconButton id="version-homepage" name="http" size={20} toolWidth={36} label={def.homepage}
-            onPress={() => void openUrl(def.homepage).catch(fail)} />
+          <DirectoryButton compact open={() => directories.set(true)} />
+          <View class="ml-2">
+            <IconButton id="version-homepage" name="http" size={20} toolWidth={32} label={def.homepage}
+              onPress={() => void openUrl(def.homepage).catch(fail)} />
+          </View>
         </View>
-        <View class="ml-[15px] shrink">
+        <View class="ml-3 shrink">
           <Segments id={key + "-source"} joined="small" value={active()} onChange={active.set}
             items={[
               { value: "local", title: t("local") },

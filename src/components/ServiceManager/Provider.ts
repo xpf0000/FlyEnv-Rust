@@ -45,6 +45,8 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
     save(bin: string, text: string): Promise<void>
   }
   directories?: {
+    load?(): Promise<void>
+    refresh(): Promise<unknown>
     choose(): Promise<string | null>
     get(): string[]
     save(paths: string[]): Promise<void>

@@ -1,6 +1,6 @@
 # 自定义版本路径前审
 
-独立 reviewer upgrade_visual 从原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c 单独查 ServiceManager 与 VersionManager 的消费者、历史和实际保存，再复核[主清单 CD1–4](../modules/custom-path.md)。一致通过前审。以[23 个实拍状态及测量](../evidence/macos/original/custom-path/measurements.md)为准。
+独立 reviewer upgrade_visual 从原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c 单独查 ServiceManager 与 VersionManager 的消费者、历史和实际保存，再复核[主清单 CD1、CD2、CD3、CD4](../modules/custom-path.md)。一致通过前审。以[23 个实拍状态及测量](../evidence/macos/original/custom-path/measurements.md)为准。
 
 - 采用覆盖样式后的 500 宽与细叉图标。两入口图标与提示分别对照。无底栏。保留重复行，按索引操作。原版新增删除回到原值后的遮罩关闭仍只重扫一次。
 - 原版更新内存并请求保存，关闭后按内存状态扫描。保留原生确实落盘后发布的行为与错误可重试的保护。首读、写入、扫描失败各自独立。首读完成前不能提交空列表。复用既有扫描缓存与去重，修改目录不改变扫描器的来源范围。

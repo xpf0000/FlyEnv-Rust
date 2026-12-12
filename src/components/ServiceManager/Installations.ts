@@ -78,10 +78,9 @@ function bindings(module: string, name: string, client: TableClient, current: ()
     directories: {
       get: preferences.directories,
       choose: client.chooseScanDirectory,
-      save: async (dirs) => {
-        await preferences.saveDirectories(dirs)
-        if (current()) await list.refreshAfterChange()
-      },
+      load: () => preferences.load(),
+      save: preferences.saveDirectories,
+      refresh: async () => current() && list.refreshAfterChange(),
     },
   }
   return { select, provider }

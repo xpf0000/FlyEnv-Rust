@@ -26,7 +26,7 @@ export default function NginxPage(p: { versions: VersionManagerProvider }) {
       id: "service",
       title: () => t("service"),
       page: () => (
-        <ServiceManager provider={installedProvider} onVersions={() => choose("versions")} />
+        <ServiceManager provider={installedProvider} onNavigate={choose} />
       ),
     },
     {

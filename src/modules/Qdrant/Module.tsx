@@ -71,7 +71,7 @@ export function createQdrantModule() {
     }
     const tabs = [
       {id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} onVersions={() => navigation.choose("versions")}
+        <ServiceManager provider={provider} onNavigate={navigation.choose}
           tools={() => <If when={!!member()}>
             <IconButton id="qdrant-web" name="http" success size={20} label={t("qdrant.dashboard")}
               onPress={() => void dashboard().catch(fail)} />

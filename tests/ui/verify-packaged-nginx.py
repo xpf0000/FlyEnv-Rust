@@ -289,12 +289,12 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
             drive_pid(pid, 'press', 'nav-nginx')
             drive_pid(pid, 'press', 'tab-service')
             drive_pid(pid, 'press', 'service-directories')
-            drive_pid(pid, 'disabled', 'save-scan-directories')
+            drive_pid(pid, 'wait', 'replace-scan-directory-0')
             for _ in range(2):
                 drive_pid(pid, 'press', 'add-scan-directory')
                 drive_pid(pid, 'cancel-folder-panel', 'Cancel')
                 drive_pid(pid, 'enabled', 'add-scan-directory')
-                drive_pid(pid, 'disabled', 'save-scan-directories')
+                drive_pid(pid, 'wait', 'replace-scan-directory-0')
                 assert selected.read_bytes() == original
         assert selected.read_bytes() == original
         print('Two native folder cancellations preserved the existing scan settings.', flush=True)
@@ -315,13 +315,15 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
             drive_pid(pid, 'press', 'service-directories')
             drive_pid(pid, 'press', 'add-scan-directory')
             drive_pid(pid, 'choose-private-folder', str(first_folder))
-            drive_pid(pid, 'press', 'save-scan-directories')
+            drive_pid(pid, 'enabled', 'close-scan-directories')
+            drive_pid(pid, 'press', 'close-scan-directories')
             drive_pid(pid, 'wait', first_row)
             assert json.loads(selected.read_text())['dirs'] == [str(first_folder)]
             drive_pid(pid, 'press', 'service-directories')
-            drive_pid(pid, 'press-label', 'Change directory')
+            drive_pid(pid, 'press', 'replace-scan-directory-0')
             drive_pid(pid, 'choose-private-folder', str(next_folder))
-            drive_pid(pid, 'press', 'save-scan-directories')
+            drive_pid(pid, 'enabled', 'close-scan-directories')
+            drive_pid(pid, 'press', 'close-scan-directories')
             drive_pid(pid, 'wait', next_row)
             drive_pid(pid, 'absent', first_row)
             assert json.loads(selected.read_text())['dirs'] == [str(next_folder)]
