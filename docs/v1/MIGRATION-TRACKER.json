@@ -581,6 +581,7 @@
       "evidence": [
         "docs/v1/evidence/macos/redis-product.md",
         "docs/v1/evidence/macos/redis-major.md",
+        "docs/v1/evidence/macos/release-preflight-eae1a62.md",
         "docs/v1/evidence/linux/arm64-workspace.md"
       ],
       "platformRuns": {

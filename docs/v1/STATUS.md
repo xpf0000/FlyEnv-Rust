@@ -48,7 +48,7 @@
 
 上一集成点实测 fmt、locked workspace check/test、Clippy、NSH、架构运行时和负例、wire、调度及完整性检查通过。ohmyrust strict 退出 2，42 条警告均来自生成的 .nsh runner；其 fmt、Clippy、test、deny 和 machete 分项通过。新增的目录探测计数回归已通过。首启引导的落盘、竞争提交与旧数据兼容已通过公开路由测试；首启显式释放文件锁后连续 100 轮 onboarding 路由测试通过，独立复跑 30 轮通过。正式 Redis 集成后 workspace test、Clippy、架构与 wire 门禁通过。
 
-macOS arm64 最新本地集成预检 `eae1a62` 的 ZIP 保留在 `dist/v1-preflight-macos-eae1a62`。干净源码构建、校验、许可证和解包签名通过。包内通过真实 Nginx、原生目录选择与替换、配置面板取消及另存、Finder 选中配置和访问日志。PostgreSQL 17.10 与 18.4 的实际写入、重开读取、切换和回收通过。V1 候选继续按 macOS 范围验收。[新包验证](evidence/macos/release-preflight-eae1a62.md)
+macOS arm64 最新本地集成预检 `eae1a62` 的 ZIP 保留在 `dist/v1-preflight-macos-eae1a62`。干净源码构建、校验、许可证和解包签名通过。包内通过真实 Nginx、原生目录选择与替换、配置面板取消及另存、Finder 选中配置和访问日志。PostgreSQL 17.10 与 18.4 的实际写入、重开读取、切换和回收通过。Redis 7.2.1 与 8.6.0 已通过同一签名包的 RDB 持久化、重开及退出回收。V1 候选继续按 macOS 范围验收。[新包验证](evidence/macos/release-preflight-eae1a62.md)
 
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 

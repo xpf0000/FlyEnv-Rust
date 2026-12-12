@@ -2,6 +2,8 @@
 
 macOS arm64，正常 App.tsx，FLYENV_ARCH_REDIS=0，NSH 0.8.1。只在临时根持久化。使用本机 Homebrew 的 8.6.0 和从 MacPorts 已下载软件包隔离提取的 7.2.1。未修改系统软件包。
 
+签名 `eae1a62` 的包内追加验收通过。使用本机已安装的 Homebrew 8.6.0 和 MacPorts 已下载归档中的 7.2.1，后者只提取一个 `redis-server` 到临时目录。应用的实际 Redis 页面分别生成按 major 归属的配置，测试从各份私有文件写入空闲回环端口 54158、54159。启动后核对真实版本、PID、`PONG` 及 `CONFIG GET dir`，同名键分别写入和 `SAVE`，独立检查日志和 `db-7`、`db-8` 的 RDB。重开时恢复 8.6.0 选择和原值，运行期间 7.2.1 行的启动禁用。停止 8.6.0 后从 7.2.1 行启动并读回另一值。应用正常退出后各受测 PID、端口及 PID 文件均回收，脚本退出 0。[包内复跑命令](release-preflight-eae1a62.md)
+
 ```sh
 export PATH="$HOME/.cargo/bin:$PATH"
 python3 tests/ui/verify-redis-major.py \
