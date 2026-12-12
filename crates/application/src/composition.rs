@@ -468,6 +468,19 @@ pub(crate) fn register(
             )?))
         })?;
     }
+    #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
+        registry.register(flyenv_etcd::MANIFEST, move || {
+            Ok(Arc::new(flyenv_etcd::EtcdModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
     #[cfg(unix)]
     {
         let directory = root.to_owned();

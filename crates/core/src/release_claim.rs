@@ -1,21 +1,25 @@
 //! A failed first launch may relinquish only the untouched marker it published.
-use super::*;
+use flyenv_shared::Result;
 use rustix::fs::{AtFlags, Dir, FileType, fstat, statat, unlinkat};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 use std::{
     fs::File,
     io::Error as IoError,
     os::unix::fs::{FileExt, MetadataExt},
 };
 
-pub(super) const MARKER: &str = ".flyenv-release";
+pub const MARKER: &str = ".flyenv-release";
 
-pub(super) struct IndexClaim {
+pub struct ReleaseClaim {
     directory: File,
     held: File,
     path: PathBuf,
     release: String,
 }
-impl IndexClaim {
+impl ReleaseClaim {
     pub fn create(directory: &Path, release: &str) -> Result<Self> {
         use std::io::Write;
         let parent = File::open(directory)?;
@@ -93,7 +97,7 @@ mod tests {
             let dir = root.join("index");
             fs::create_dir(&dir).unwrap();
             let marker = dir.join(MARKER);
-            let claim = IndexClaim::create(&dir, "29.1").unwrap();
+            let claim = ReleaseClaim::create(&dir, "29.1").unwrap();
             match scenario {
                 "data" => fs::write(dir.join("partial"), "partial index").unwrap(),
                 "replacement" => {

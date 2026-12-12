@@ -1,0 +1,385 @@
+//! Real macOS frontend routes, private members and local etcdctl clients.
+#![cfg(target_os = "macos")]
+use flyenv_application::AppContext;
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    net::{TcpListener, TcpStream},
+    os::unix::fs::{PermissionsExt, symlink},
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+fn call(app: &AppContext, route: &str, args: Value) -> Value {
+    serde_json::from_str(
+        &app.request(route, &args.to_string())
+            .unwrap_or_else(|e| panic!("{route}: {e}")),
+    )
+    .unwrap()
+}
+fn save(app: &AppContext, text: &str) -> Value {
+    let doc = call(app, "etcd.configRead", json!({}));
+    call(
+        app,
+        "etcd.configSave",
+        json!({"text":text,"revision":doc["revision"]}),
+    )
+}
+fn select(app: &AppContext, root: &Path, bin: &Path) {
+    let rows = call(app, "etcd.scan", json!({"dirs":[root]}));
+    assert!(
+        rows.as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["bin"] == json!(bin)),
+        "{rows}"
+    );
+    call(
+        app,
+        "etcdPreferences.save",
+        json!({"selected":bin,"notes":{},"dirs":[root]}),
+    );
+}
+fn ctl(bin: &Path, port: u16, args: &[&str]) -> String {
+    let out = Command::new(bin.with_file_name("etcdctl"))
+        .env_clear()
+        .current_dir(bin.parent().unwrap())
+        .args([
+            format!("--endpoints=http://127.0.0.1:{port}"),
+            "--command-timeout=3s".into(),
+        ])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap().trim().to_owned()
+}
+fn listeners(pid: u64, ports: [u16; 2]) {
+    let out = Command::new("/usr/sbin/lsof")
+        .args([
+            "-nP",
+            "-a",
+            "-p",
+            &pid.to_string(),
+            "-iTCP",
+            "-sTCP:LISTEN",
+            "-Fn",
+        ])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    for port in ports {
+        assert!(
+            text.lines().any(|s| s == format!("n127.0.0.1:{port}")),
+            "{text}"
+        );
+    }
+}
+#[test]
+#[ignore = "requires two macOS release directories in FLYENV_TEST_ETCD_BINS"]
+fn real_members_with_private_ports_and_reopen() {
+    let originals: Vec<_> =
+        env::split_paths(&env::var_os("FLYENV_TEST_ETCD_BINS").unwrap()).collect();
+    assert_eq!(originals.len(), 2);
+    let temp = tempfile::tempdir().unwrap();
+    let tmp = temp.path().canonicalize().unwrap();
+    if env::var_os("FLYENV_ETCD_TEST_CHILD").is_none() {
+        let status = Command::new(env::current_exe().unwrap())
+            .env("FLYENV_ETCD_TEST_CHILD", "1")
+            .env("HOME", &tmp)
+            .env("FLYENV_DATA_ROOT", tmp.join("legacy"))
+            .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+            .args([
+                "--ignored",
+                "--exact",
+                "real_members_with_private_ports_and_reopen",
+                "--nocapture",
+            ])
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+    let root = tmp.join("app");
+    let installs = tmp.join("local releases");
+    let mut bins = vec![];
+    for original in originals {
+        let dir = installs.join(bins.len().to_string());
+        fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("etcd");
+        fs::copy(&original, &bin).unwrap();
+        symlink(original.with_file_name("etcdctl"), dir.join("etcdctl")).unwrap();
+        bins.push(bin);
+    }
+    let api = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let peer = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let ports = [
+        api.local_addr().unwrap().port(),
+        peer.local_addr().unwrap().port(),
+    ];
+    drop((api, peer));
+    let mut versions = vec![];
+    for (i, bin) in bins.iter().enumerate() {
+        let app = AppContext::open(root.clone()).unwrap();
+        select(&app, &installs, bin);
+        let doc = call(&app, "etcd.configRead", json!({}));
+        let template = call(&app, "etcd.configDefault", json!({}));
+        let yaml = template
+            .as_str()
+            .unwrap()
+            .replace("2379", &ports[0].to_string())
+            .replace("2380", &ports[1].to_string())
+            + "# retained comment\n";
+        let saved = save(&app, &yaml);
+        assert_eq!(saved["text"], yaml);
+        if i == 0 {
+            assert!(
+                app.request(
+                    "etcd.configSave",
+                    &json!({"revision":doc["revision"],"text":yaml}).to_string()
+                )
+                .is_err()
+            )
+        }
+        let start = call(&app, "etcd.start", json!({"bin":bin}));
+        assert_eq!(start["state"], "running");
+        let pid = start["pid"].as_u64().unwrap();
+        listeners(pid, ports);
+        let status: Value =
+            serde_json::from_str(&ctl(bin, ports[0], &["endpoint", "status", "-w", "json"]))
+                .unwrap();
+        assert!(status[0]["Status"]["leader"].as_u64().unwrap() > 0);
+        let version = status[0]["Status"]["version"].as_str().unwrap();
+        versions.push(version.to_owned());
+        assert_eq!(
+            ctl(bin, ports[0], &["get", "/marker", "--print-value-only"]),
+            ""
+        );
+        assert_eq!(ctl(bin, ports[0], &["put", "/marker", version]), "OK");
+        let member = root.join("etcd/profiles").join(version);
+        assert!(member.join("data/member/snap/db").is_file());
+        assert!(member.join("wal").is_dir());
+        assert!(!bin.parent().unwrap().join("etcd-flyenv-test.etcd").exists());
+        for port in ports {
+            let occupied = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let blocked = occupied.local_addr().unwrap().port();
+            save(&app, &yaml.replace(&port.to_string(), &blocked.to_string()));
+            let error = app
+                .request(
+                    "etcd.restartSaved",
+                    &json!({"bin":bin,"generation":start["generation"]}).to_string(),
+                )
+                .unwrap_err();
+            assert_eq!(error.code, "listen");
+            assert_eq!(call(&app, "etcd.status", json!({}))["pid"], pid);
+            assert_eq!(
+                ctl(bin, ports[0], &["get", "/marker", "--print-value-only"]),
+                version
+            );
+        }
+        let unsafe_path = bin.parent().unwrap().join("old member");
+        save(
+            &app,
+            &format!("{yaml}data-dir: 'old member' # legacy cwd\n"),
+        );
+        let error = app
+            .request(
+                "etcd.restartSaved",
+                &json!({"bin":bin,"generation":start["generation"]}).to_string(),
+            )
+            .unwrap_err();
+        assert!(error.message.contains(unsafe_path.to_str().unwrap()));
+        assert!(!unsafe_path.exists());
+        save(&app, &yaml);
+        let kind = format!("out:{version}:{}", bin.display());
+        let stdout = call(&app, "etcd.logs", json!({"kind":kind}));
+        assert_eq!(stdout["exists"], true);
+        assert!(stdout["text"].as_str().unwrap().contains("etcd"));
+        let old_id = stdout["cursor"]["id"].clone();
+        let errkind = format!("error:{version}:{}", bin.display());
+        assert_eq!(
+            call(&app, "etcd.logs", json!({"kind":errkind}))["exists"],
+            true
+        );
+        call(&app, "etcd.stopVersion", json!({"bin":bin}));
+        for port in ports {
+            assert!(TcpStream::connect(("127.0.0.1", port)).is_err())
+        }
+        let log = PathBuf::from(stdout["path"].as_str().unwrap());
+        fs::rename(&log, log.with_extension("old")).unwrap();
+        fs::write(&log, "replacement").unwrap();
+        assert!(
+            app.request(
+                "etcd.logClear",
+                &json!({"kind":kind,"expectedId":old_id}).to_string()
+            )
+            .is_err()
+        );
+        assert_eq!(fs::read_to_string(log).unwrap(), "replacement");
+        println!(
+            "etcd {version}: PID {pid}, client {}, peer {}, leader, put, TERM, stale log rejected",
+            ports[0], ports[1]
+        );
+        drop(app);
+    }
+    let app = AppContext::open(root.clone()).unwrap();
+    for (i, bin) in bins.iter().enumerate() {
+        select(&app, &installs, bin);
+        let state = call(&app, "etcd.start", json!({"bin":bin}));
+        assert_eq!(
+            ctl(bin, ports[0], &["get", "/marker", "--print-value-only"]),
+            versions[i]
+        );
+        call(&app, "etcd.stop", json!({"bin":bin}));
+        println!(
+            "reopened {} PID {}: isolated KV restored",
+            versions[i], state["pid"]
+        );
+    }
+    let fake = installs.join("cli");
+    fs::create_dir(&fake).unwrap();
+    let bin = fake.join("etcd");
+    fs::write(&bin, "#!/bin/sh\necho 'etcdctl version: 3.9.0'\n").unwrap();
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+    let dup = installs.join("same version");
+    fs::create_dir(&dup).unwrap();
+    let copy = dup.join("etcd");
+    fs::copy(&bins[0], &copy).unwrap();
+    let alias = installs.join("alias");
+    fs::create_dir(&alias).unwrap();
+    symlink(&bins[0], alias.join("etcd")).unwrap();
+    let list = call(
+        &app,
+        "application.installed",
+        json!({"targets":[{"module":"etcd","dirs":[installs]}],"mode":"refresh"}),
+    );
+    let rows = list[0]["items"].as_array().unwrap();
+    for path in [&copy, &bins[0]] {
+        assert_eq!(
+            rows.iter().filter(|row| row["bin"] == json!(path)).count(),
+            1
+        );
+    }
+    assert!(
+        list[0]["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["bin"] == json!(bin))
+    );
+    assert!(
+        app.request("etcd.startVersion", &json!({"bin":bin}).to_string())
+            .is_err()
+    );
+
+    select(&app, &installs, &bins[0]);
+    let first = call(&app, "etcd.start", json!({"bin":bins[0]}));
+    for route in ["etcd.startVersion", "etcd.stopVersion"] {
+        assert!(
+            app.request(route, &json!({"bin":bins[1]}).to_string())
+                .is_err()
+        );
+        assert_eq!(call(&app, "etcd.status", json!({}))["pid"], first["pid"]);
+    }
+    let old_cfg = call(&app, "etcd.configRead", json!({}));
+    let config = root.join("etcd/etcd.yaml");
+    fs::write(&config, "listen-client-urls: [unterminated\n").unwrap();
+    let active = call(&app, "etcd.status", json!({}));
+    assert_eq!(
+        app.request(
+            "etcd.restartSaved",
+            &json!({"bin":bins[0],"generation":active["generation"]}).to_string()
+        )
+        .unwrap_err()
+        .code,
+        "config"
+    );
+    assert_eq!(call(&app, "etcd.status", json!({}))["pid"], first["pid"]);
+    save(&app, old_cfg["text"].as_str().unwrap());
+    let errlog = root
+        .join("etcd")
+        .join(format!("etcd-{}-start-error.log", versions[0]));
+    let preserved = tmp.join("untouched log");
+    fs::write(&preserved, "private fixture").unwrap();
+    fs::rename(&errlog, errlog.with_extension("prior")).unwrap();
+    symlink(&preserved, &errlog).unwrap();
+    let active = call(&app, "etcd.status", json!({}));
+    assert!(
+        app.request(
+            "etcd.restartSaved",
+            &json!({"bin":bins[0],"generation":active["generation"]}).to_string()
+        )
+        .is_err()
+    );
+    assert_eq!(call(&app, "etcd.status", json!({}))["pid"], first["pid"]);
+    assert_eq!(fs::read_to_string(&preserved).unwrap(), "private fixture");
+    fs::remove_file(&errlog).unwrap();
+    fs::rename(errlog.with_extension("prior"), &errlog).unwrap();
+    let bad = installs.join("fails on start");
+    fs::create_dir(&bad).unwrap();
+    let b = bad.join("etcd");
+    let count = bad.join("probe-count");
+    let script = format!(
+        "#!/bin/sh\nif [ \"$1\" = --version ]; then echo x >> '{}'; echo 'etcd Version: 3.0.99'; exit 0; fi\necho CURRENT-ETCD-FAILURE >&2\nexit 42\n",
+        count.display()
+    );
+    fs::write(&b, script).unwrap();
+    fs::set_permissions(&b, fs::Permissions::from_mode(0o755)).unwrap();
+    let query = json!({"targets":[{"module":"etcd","dirs":[installs]}],"mode":"refresh"});
+    for _ in 0..2 {
+        call(&app, "application.installed", query.clone());
+    }
+    assert_eq!(fs::read_to_string(&count).unwrap().lines().count(), 1);
+    let profile = root.join("etcd/profiles/3.0.99");
+    fs::create_dir_all(&profile).unwrap();
+    fs::write(profile.join("unclaimed"), "existing member material").unwrap();
+    assert_eq!(
+        app.request("etcd.start", &json!({"bin":b}).to_string())
+            .unwrap_err()
+            .code,
+        "ownership"
+    );
+    assert_eq!(
+        fs::read_to_string(profile.join("unclaimed")).unwrap(),
+        "existing member material"
+    );
+    assert_eq!(call(&app, "etcd.status", json!({}))["pid"], first["pid"]);
+    fs::remove_file(profile.join("unclaimed")).unwrap();
+    fs::write(
+        root.join("etcd/etcd-3.0.99-start-error.log"),
+        "HISTORICAL-ERROR\n",
+    )
+    .unwrap();
+    let failure = app
+        .request("etcd.start", &json!({"bin":b}).to_string())
+        .unwrap_err();
+    assert!(
+        failure.message.contains("CURRENT-ETCD-FAILURE")
+            && failure.message.contains("Restored prior")
+            && !failure.message.contains("HISTORICAL-ERROR"),
+        "{}",
+        failure.message
+    );
+    assert!(!profile.join(".flyenv-release").exists());
+    assert_eq!(
+        ctl(
+            &bins[0],
+            ports[0],
+            &["get", "/marker", "--print-value-only"]
+        ),
+        versions[0]
+    );
+    call(&app, "etcd.stop", json!({}));
+    fs::remove_file(root.join("etcd/etcd.yaml.default")).unwrap();
+    drop(app);
+    let reopened = AppContext::open(root.clone()).unwrap();
+    assert!(call(&reopened, "etcd.configDefault", json!({})).is_null());
+    assert!(root.join("etcd/etcd.yaml").is_file());
+    println!(
+        "invalid CLI, real same-version copies, symlink dedup, one version probe, failure/rollback + untouched prior member verified"
+    );
+}

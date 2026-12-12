@@ -1,6 +1,5 @@
 //! Owned Typesense search engine, private indexes and loopback peering.
 #![cfg(unix)]
-mod claim;
 mod discovery;
 mod document;
 mod plan;

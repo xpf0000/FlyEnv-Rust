@@ -12,3 +12,6 @@ pub mod web_panel;
 
 #[cfg(unix)]
 pub mod service_output;
+
+#[cfg(unix)]
+pub mod release_claim;

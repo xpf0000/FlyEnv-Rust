@@ -1250,6 +1250,7 @@ dependencies = [
  "flyenv-core",
  "flyenv-cron",
  "flyenv-elasticsearch",
+ "flyenv-etcd",
  "flyenv-golang",
  "flyenv-hosts",
  "flyenv-java",
@@ -1354,6 +1355,20 @@ dependencies = [
  "serde_json",
  "serde_yaml_ng",
  "sha2 0.10.9",
+ "tempfile",
+]
+
+[[package]]
+name = "flyenv-etcd"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
  "tempfile",
 ]
 
@@ -1720,7 +1735,6 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
- "rustix",
  "serde_json",
  "tempfile",
 ]

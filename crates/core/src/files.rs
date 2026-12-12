@@ -339,6 +339,15 @@ pub fn file_id(meta: &std::fs::Metadata) -> Result<String> {
     }
 }
 
+/// Open a module-selected log for a supervised child's standard stream.
+pub fn append_log_handle(path: &Path, root: &Path) -> Result<File> {
+    open_private_log(
+        path,
+        root,
+        std::fs::OpenOptions::new().read(true).append(true),
+    )
+}
+
 pub(crate) fn open_private_log(
     path: &Path,
     root: &Path,

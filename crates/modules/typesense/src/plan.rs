@@ -32,7 +32,7 @@ impl Plan {
         &self,
         root: &ManagedDirectory,
         claim: bool,
-    ) -> Result<Option<super::claim::IndexClaim>> {
+    ) -> Result<Option<flyenv_core::release_claim::ReleaseClaim>> {
         let relative = self
             .settings
             .data
@@ -57,7 +57,7 @@ impl Plan {
         for entry in fs::read_dir(log)? {
             files::checked_private_file(&entry?.path(), &root.path)?;
         }
-        let marker = directory.join(super::claim::MARKER);
+        let marker = directory.join(flyenv_core::release_claim::MARKER);
         if marker.try_exists()? {
             files::checked_private_file(&marker, &root.path)?;
             if fs::read_to_string(marker)?.trim() != self.version {
@@ -76,7 +76,8 @@ impl Plan {
             ));
         }
         if claim {
-            return super::claim::IndexClaim::create(&directory, &self.version).map(Some);
+            return flyenv_core::release_claim::ReleaseClaim::create(&directory, &self.version)
+                .map(Some);
         }
         Ok(None)
     }
