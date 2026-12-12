@@ -37,6 +37,10 @@ pub(super) fn cli(install: &Install, bin: &Path) -> PathBuf {
     install.prefix.join("bin").join(format!("php{suffix}"))
 }
 impl InstallationProvider for PhpModule {
+    fn command_path<'a>(&self, item: &'a Installation) -> Option<&'a Path> {
+        item.paths.get("phpBin").map(PathBuf::as_path)
+    }
+
     fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
         scan::with_deadline(scan::deadline(), || {
             self.environment.generation();
@@ -107,7 +111,8 @@ impl InstallationProvider for PhpModule {
                     fingerprint: Fingerprint::read(&c.bin)?,
                 };
                 let php = cli(&install, &c.bin);
-                if php.is_file() {
+                // A CLI alias is bound to this program independently of FPM.
+                if Fingerprint::read(&php).is_ok() {
                     paths.insert("phpBin".into(), php);
                 }
                 known.insert(c.bin.clone(), install);

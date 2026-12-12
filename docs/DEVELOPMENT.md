@@ -70,6 +70,8 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 
 ### 验证 Unix 定时任务
 
+安装行的 PATH 和别名由 Rust 复核最近一次有效扫描，默认数据根需明确确认才写 .bashrc 与 .zshrc。设置独立 FLYENV_POC_HOME 时只写其 command-env/profiles。用 `python3 -B tests/ui/verify-command-env.py <临时截图目录>` 测临时 HOME 的两份文件和真实 Ruby；另跑 `nsh test tests/ui/InstalledAlias.test.tsx --target macos`、`node --experimental-transform-types tests/architecture/command-environment.mjs`，详见[测试条件](v1/evidence/macos/path-alias.md)。
+
 Ruby 与 Perl 使用 `python3 -B tests/ui/verify-ruby-perl.py --screenshots-dir <临时目录>`。按脚本指定两种 Ruby 和两种 Perl 的现有安装，版本与命令见[实测记录](v1/evidence/macos/ruby-perl.md)。`--probe-menu press` 和 `--probe-menu hover` 只复测两行菜单互斥。仅查询私有包管理器样本。
 
 Bun 与 Deno 使用 `python3 tests/ui/verify-bun-deno.py --bun <1.3.14/bun> <1.2.23/bun> --deno <2.9.9/deno> <2.4.5/deno> --screenshots-dir <临时目录>`。原程序只作复制来源。添加 `--bun-archive <官方 zip> --deno-archive <官方 zip>` 验证缓存安装及移除。原版对照按[同状态探针](v1/evidence/macos/original/bun-deno/README.md)操作。

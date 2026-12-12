@@ -1,6 +1,8 @@
 //! Resource ownership and composition for a single application data root.
 mod admission;
 mod app_log;
+#[cfg(target_os = "macos")]
+pub mod command_env;
 mod composition;
 pub mod installed;
 mod licensing;
@@ -166,6 +168,11 @@ impl AppContext {
             ("application", "installed") => routes::encode(
                 routes::parse::<installed::InstalledQuery>(body)?.run(&self.modules)?,
             ),
+            #[cfg(target_os = "macos")]
+            (
+                "application",
+                "commandEnvironment" | "setCommandPath" | "changeAlias" | "repairProfiles",
+            ) => self.commands(operation, body),
             ("application", "redetectEnvironment") => {
                 routes::parse::<serde::de::IgnoredAny>(body)?;
                 if let Some(env) = &self.modules.environment {

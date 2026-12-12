@@ -51,3 +51,7 @@
 ## Ruby、Perl 和公共安装行
 
 原版固定 c39c72d，先运行[前审探针](reviews/ruby-perl-visual-pre.md)。再按真实窗口输入复拍[原版](evidence/macos/original/ruby-perl/)与[原生](evidence/macos/ruby-perl/)，1200 × 800，2×，浅色英文。比较右侧主区，原版左侧预留 280 点。项目行按 ID 独占菜单并验证滚动后的悬停、点击、运行与停止状态。Version 小号来源选择器、地球、刷新、表头和列内容按真实表格校正。差异与覆盖范围见[独立复核](reviews/ruby-perl-visual.md)。[PATH、别名原版图](evidence/macos/original/path-alias/)由同一探针加 --alias-dialogs 复拍，应用数据与 IPC 均隔离。
+
+## 已安装行环境与别名
+
+[原版实拍和测量](evidence/macos/original/path-alias/)先于实现。[AppKit 实拍](evidence/macos/path-alias/)及[差异](reviews/path-alias-post.md)对应英文浅色 1200 × 800，比较悬停、已托管勾、外部勾、列表、输入和删除确认。原版渲染器留空侧栏，路径来自不同临时目录，比较范围仅为表及弹层。键盘焦点与无焦点应分开比对。

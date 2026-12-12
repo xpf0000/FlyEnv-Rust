@@ -16,6 +16,14 @@ pub struct ModuleManifest {
 }
 
 pub trait InstallationProvider: Send + Sync {
+    /// Some service rows expose a distinct command-line program.
+    fn command_path<'a>(&self, item: &'a Installation) -> Option<&'a Path> {
+        Some(&item.bin)
+    }
+    fn needs_python_shims(&self) -> bool {
+        false
+    }
+
     /// Advances when this provider publishes or removes managed software.
     fn installation_revision(&self) -> u64 {
         0

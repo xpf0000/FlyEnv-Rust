@@ -53,7 +53,7 @@ function discovery(module: string, client: TableClient, current: () => boolean, 
   }
 }
 
-function bindings(name: string, client: TableClient, current: () => boolean,
+function bindings(module: string, name: string, client: TableClient, current: () => boolean,
   preferences: VersionPreferencesStore, list: InstallationsController<Installation>) {
   const verified = (bin: string) => list.installations().some((item) => item.bin === bin)
   const select = async (bin: string, allowed = () => true) => {
@@ -62,6 +62,7 @@ function bindings(name: string, client: TableClient, current: () => boolean,
   }
   const provider: ServiceManagerProvider<Installation> = {
     name,
+    moduleId: module,
     installations: list.installations,
     issues: list.issues,
     staleInstallations: list.staleInstallations,
@@ -89,7 +90,7 @@ function bindings(name: string, client: TableClient, current: () => boolean,
 export function installationTable(module: string, name: string, client: TableClient, current: () => boolean) {
   const source = discovery(module, client, current)
   const list = new InstallationsController<Installation>(source, current)
-  return { list, forgetRemoved: source.forgetRemoved, ...bindings(name, client, current, source.preferences, list) }
+  return { list, forgetRemoved: source.forgetRemoved, ...bindings(module, name, client, current, source.preferences, list) }
 }
 
 type ServiceClient = TableClient & Pick<ModuleClient, "control" | "status" | "startVersion" | "stopVersion" | "restartSaved" | "check">
@@ -122,7 +123,7 @@ export function serviceInstallationTable(module: string, name: string, client: S
     restartSaved: client.restartSaved,
     check: { run: client.check, checked: output => notify("checkOk", output) }
   }, current)
-  const { select, provider } = bindings(name, client, current, source.preferences, list)
+  const { select, provider } = bindings(module, name, client, current, source.preferences, list)
   provider.service = {
     status: () => {
       const owner = list.service()

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 /// Only the application's default data root can install the user's hook.
 /// Development overrides and explicitly opened private roots never edit HOME.
-pub(super) fn home(root: &Path) -> Option<PathBuf> {
+pub(crate) fn home(root: &Path) -> Option<PathBuf> {
     if !cfg!(target_os = "macos") {
         return None;
     }
@@ -19,7 +19,7 @@ pub(super) fn home(root: &Path) -> Option<PathBuf> {
     home.canonicalize().ok()
 }
 
-fn quoted(path: &Path) -> Result<String> {
+pub(crate) fn quoted(path: &Path) -> Result<String> {
     let value = path
         .to_str()
         .filter(|s| !s.contains(['\n', '\r']))

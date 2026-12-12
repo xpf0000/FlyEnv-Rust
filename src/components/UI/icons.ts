@@ -1,3 +1,8 @@
+import Edit from "../../../assets/icons/element-plus/Edit.svg"
+import Delete from "../../../assets/icons/element-plus/Delete.svg"
+import QuestionFilled from "../../../assets/icons/element-plus/QuestionFilled.svg"
+import Plus from "../../../assets/icons/element-plus/Plus.svg"
+import i_aliase from "../../../assets/icons/aliase.svg"
 import i_trash from "../../../assets/icons/trash.svg"
 import i_pycharm from "../../../assets/icons/pycharm.svg"
 import i_goland from "../../../assets/icons/goland.svg"
@@ -107,6 +112,11 @@ import LoadDefault from "../../../assets/icons/load-default.svg"
 import logo from "../../../assets/flyenv.png"
 export const images = {
   trash: i_trash,
+  Edit,
+  Delete,
+  QuestionFilled,
+  Plus,
+  aliase: i_aliase,
   pycharm: i_pycharm,
   goland: i_goland,
   sublime: i_sublime,

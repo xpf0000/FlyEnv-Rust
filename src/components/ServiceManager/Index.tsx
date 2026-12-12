@@ -1,4 +1,5 @@
-import { computed, type JSX, Scroll, signal, Text, View, windowSize } from "nsh"
+import { FlyEnv } from "flyenv-native"
+import { computed, effect, type JSX, Scroll, signal, Text, View, windowSize } from "nsh"
 import {
   Button,
   Dialog,
@@ -27,6 +28,9 @@ import {
 import type { InstalledVersion, ServiceManagerProvider } from "./Provider"
 
 import { RowButton } from "./RowButton"
+import { AliasDialogs } from "./AliasDialogs"
+import { CommandMenu, PathButton } from "./CommandMenu"
+import { aliasNames, aliasesFor, changeAlias, commands, loadCommands, managed, profileProblem, repairProfiles } from "./Commands"
 import { Note } from "./Note"
 import { Directories } from "./Directories"
 
@@ -47,11 +51,12 @@ registerMessages("serviceTable", {
   select: ["Select version", "选择版本"],
 })
 
-function pathSummary(item: InstalledVersion | null, short = false) {
+function pathSummary(item: InstalledVersion | null) {
   const parts: string[] = []
-  if (item?.inEnvironment) parts.push(short ? "✓" : t("serviceTable.pathDirectory"))
+  if (item && managed(item.bin)) parts.push(t("commands.managed"))
+  if (item?.inEnvironment) parts.push(t("serviceTable.pathDirectory"))
   if (item?.inPath) parts.push(t("serviceTable.firstInPath"))
-  return parts.join(short ? " " : " · ") || (short ? "" : "—")
+  return parts.join(" · ") || "—"
 }
 
 export default function ServiceManager<Item extends InstalledVersion>(p: {
@@ -60,6 +65,12 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   onVersions?: () => void
   detailActions?: (item: Item, close: () => void) => JSX.Element
 }) {
+  const moduleId = p.provider.moduleId ?? ""
+  const activeMenu = signal("")
+  const aliasItem = signal<Item | null>(null)
+  effect(() => {
+    if (moduleId && p.provider.installations().length) void loadCommands()
+  })
   const packageVersionCounts = computed(() => {
     const counts = new Map<string, number>()
     for (const item of p.provider.installations()) {
@@ -168,7 +179,17 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         </View>
         {p.tools?.()}
       </Header>
-      <Scroll class="flex-1">
+      <If when={!!moduleId && commands.unavailable()}>
+        <Action id="reload-command-path" label={t("commands.retryRead")} onPress={() => void loadCommands()} />
+      </If>
+      <If when={!!moduleId && !!profileProblem()}>
+        <View class="flex-row items-center gap-3 px-3 py-2">
+          <Text class="flex-1 text-sm text-destructive">{profileProblem()}</Text>
+          <Action id="repair-profiles" label={t("commands.retry")} disabled={!commands.state() || commands.pending().includes("")}
+            onPress={() => void repairProfiles()} />
+        </View>
+      </If>
+      <Scroll class="flex-1" bounces={false}>
         <If when={!!p.provider.scanError?.()}>
           <Text class="select-text px-3 py-2 text-sm text-destructive">
             {t("serviceTable.scanFailed") + " " + p.provider.scanError?.()}
@@ -236,7 +257,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
             >
               {(item) => {
                 const selected = () => p.provider.selected() === item().bin
-                const versionClass = () => (selected() ? "text-sm text-primary" : font)
+                const current = () => p.provider.service ? selected() :
+                  managed(item().bin) || (p.provider.highlightEnvironment && item().inEnvironment)
+                const versionClass = () => (current() ? "text-sm text-[#409eff]" : font)
                 const rowStatus = () =>
                   p.provider.service?.rowStatus ? p.provider.service.rowStatus(item().bin) : service()
                 const rowBusy = () => p.provider.service?.busy(item().bin) ?? false
@@ -247,7 +270,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                     ? "poc-" + item().version
                     : encodeURIComponent(item().bin)
                 const versionIdentity = () => item().version + " · " + item().bin
-                const aliases = () => item().aliases?.join(",") ?? ""
+                const aliases = () => aliasNames(item())
                 const pick = () => p.provider.selectVersion(item().bin)
                 const transitioning = () =>
                   rowStatus()?.state === "starting" || rowStatus()?.state === "stopping"
@@ -321,7 +344,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         class="group h-10 justify-center rounded active:opacity-70 focus-visible:outline"
                       >
                         <Text
-                          class={versionClass() + " group-hover:text-warning"}
+                          class={versionClass() + " group-hover:text-[#fdab1f]"}
                           style={{ numberOfLines: 1 }}
                         >
                           {item().installDir}
@@ -348,13 +371,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                     <If when={wide()}>
                       <If when={!!p.provider.environment}>
                         <TableCell class="w-[100px] items-center">
-                          <Text
-                            testID={"environment-" + testSuffix()}
-                            class="text-sm text-success"
-                            accessibilityLabel={pathSummary(item())}
-                          >
-                            {pathSummary(item(), true)}
-                          </Text>
+                          <PathButton module={moduleId} item={item()} suffix={testSuffix()} summary={pathSummary(item())} />
                         </TableCell>
                       </If>
                       <If when={!!p.provider.aliases}>
@@ -398,12 +415,13 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                       </TableCell>
                     </If>
                     <TableCell style={actionsStyle()} class="items-center">
-                      <RowButton
-                        id={"details-" + testSuffix()}
-                        name="more1"
-                        label={t("details")}
-                        onPress={() => openDetail(item())}
-                      />
+                      <If when={!!moduleId} else={
+                        <RowButton id={"details-" + testSuffix()} name="more1"
+                          label={t("details")} onPress={() => openDetail(item())} />
+                      }>
+                        <CommandMenu module={moduleId} item={item()} suffix={testSuffix()} active={activeMenu}
+                          details={() => openDetail(item())} alias={() => aliasItem.set(item())} />
+                      </If>
                     </TableCell>
                   </TableRow>
                 )
@@ -531,6 +549,13 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
           </If>
         </View>
       </If>
+      <If when={!!aliasItem()}>
+        <AliasDialogs module={moduleId} item={aliasItem()!}
+          rows={() => aliasesFor(aliasItem()!.bin)}
+          change={(id, name) => changeAlias(moduleId, aliasItem()!.bin, id, name)}
+          reveal={id => FlyEnv.revealAlias(id)}
+          close={() => aliasItem.set(null)} />
+      </If>
       <Dialog
         open={!!detail()}
         onOpenChange={(open) => {
@@ -553,7 +578,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                   ["sourceDir", detail()?.installDir],
                   ["source", detail()?.source],
                   ...(p.provider.environment ? [["env", pathSummary(detail())]] : []),
-                  ...(p.provider.aliases ? [["alias", detail()?.aliases?.join(", ") || "—"]] : []),
+                  ...(p.provider.aliases ? [["alias", (detail() && aliasNames(detail()!)) || "—"]] : []),
                   ...(detail() ? (p.provider.extraDetails?.(detail()!) ?? []) : []),
                 ]}
               >

@@ -109,6 +109,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
         if (current()) await service.refreshAfterChange()
       },
     },
+    moduleId: "redis",
     environment: true,
     aliases: true,
     selected: service.selected,

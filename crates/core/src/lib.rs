@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+pub mod command_env;
 pub mod download;
 pub mod service;
 

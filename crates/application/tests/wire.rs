@@ -174,6 +174,65 @@ fn serialize_bridge_contracts() {
         common.insert("PluginDiagnostic", report["diagnostics"].clone());
         common.insert("PluginCatalog", json!([report]));
     }
+    #[cfg(target_os = "macos")]
+    {
+        use flyenv_application::command_env::{AliasRequest, CommandPathRequest, ProfileRequest};
+        use flyenv_core::command_env::CommandAlias;
+        let initial = call("application.commandEnvironment", json!({}));
+        let mut receipt = flyenv_core::command_env::snapshot(root.path()).unwrap();
+        let revision = receipt.revision.clone();
+        let bin = path.clone();
+        let module = "nginx".to_string();
+        let id = Some("edf5b940".to_string());
+        let name = Some("web".to_string());
+        receipt.aliases.push(CommandAlias {
+            id: id.clone().unwrap(),
+            name: name.clone().unwrap(),
+            bin: bin.clone(),
+            path: root.path().join("command-env/alias/web"),
+        });
+        receipt.refresh_error = Some("fixture".to_string());
+        common.insert("CommandAlias", json!(receipt.aliases));
+        common.insert("CommandEnvironment", json!([initial, receipt]));
+        common.insert(
+            "CommandPathRequest",
+            json!([CommandPathRequest {
+                module: module.clone(),
+                bin: bin.clone(),
+                enabled: true,
+                revision: revision.clone(),
+                confirmed: false
+            }]),
+        );
+        common.insert(
+            "AliasRequest",
+            json!([
+                AliasRequest {
+                    module: module.clone(),
+                    bin: bin.clone(),
+                    id: None,
+                    name,
+                    revision: revision.clone(),
+                    confirmed: false
+                },
+                AliasRequest {
+                    module,
+                    bin,
+                    id,
+                    name: None,
+                    revision: revision.clone(),
+                    confirmed: true
+                }
+            ]),
+        );
+        common.insert(
+            "ProfileRequest",
+            json!([ProfileRequest {
+                revision,
+                confirmed: true
+            }]),
+        );
+    }
     use flyenv_application::installed::{InstalledQuery, ListStatus, ListTarget, QueryMode};
     common.insert(
         "QueryMode",

@@ -18,6 +18,40 @@ export interface PluginCatalog {
   items: PluginItem[]
   diagnostics: PluginDiagnostic[]
 }
+export interface CommandAlias {
+  id: string
+  name: string
+  bin: string
+  path: string
+}
+export interface CommandEnvironment {
+  revision: string
+  isolated: boolean
+  managed: string[]
+  aliases: CommandAlias[]
+  completed: string[]
+  failures: string[]
+  refreshError: string | null
+}
+export interface CommandPathRequest {
+  module: string
+  bin: string
+  enabled: boolean
+  revision: string
+  confirmed: boolean
+}
+export interface AliasRequest {
+  module: string
+  bin: string
+  id: string | null
+  name: string | null
+  revision: string
+  confirmed: boolean
+}
+export interface ProfileRequest {
+  revision: string
+  confirmed: boolean
+}
 export type QueryMode = "cached" | "load" | "refresh"
 export type ListStatus = "unscanned" | "ready" | "stale" | "failed"
 export interface ListTarget {

@@ -91,6 +91,10 @@ fn parse((ok, output): (bool, String)) -> Result<String> {
         .ok_or_else(|| Error::new("version", "Executable did not report a Python version"))
 }
 impl InstallationProvider for PythonModule {
+    fn needs_python_shims(&self) -> bool {
+        true
+    }
+
     fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
         scan::with_deadline(scan::deadline(), || {
             self.environment.generation();

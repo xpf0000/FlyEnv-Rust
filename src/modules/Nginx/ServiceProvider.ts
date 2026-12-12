@@ -28,6 +28,7 @@ export const installedProvider: ServiceManagerProvider<Installation> = {
   selected,
   selectVersion,
   openInstallation: nginx.openInstallation,
+  moduleId: "nginx",
   environment: true,
   aliases: true,
   service: { status: service, busy: serviceBusy, run: serviceAction },

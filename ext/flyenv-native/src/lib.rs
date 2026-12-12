@@ -68,6 +68,19 @@ impl FlyEnv {
         subscribe(flyenv_application::legacy_transfer_route(), listener, cx)
     }
 
+    /// The renderer supplies only the registered wrapper ID.
+    #[cfg(target_os = "macos")]
+    pub async fn reveal_alias(id: String) -> Result<(), String> {
+        let path = blocking(move || {
+            context()?
+                .alias_for_reveal(&id)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        reveal_path(path).await.map_err(|e| failure("reveal", e))
+    }
+
     /// Only a row discovered by this module may resolve an installation directory.
     pub async fn open_installation(module_id: String, bin: String) -> Result<(), String> {
         let path = blocking(move || {

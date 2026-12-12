@@ -24,6 +24,7 @@ export function createMavenTab(
 ) {
   const client = new ModuleClient<Installation>(Maven.typeFlag)
   const { list, provider } = installationTable(Maven.typeFlag, Maven.label, client, current)
+  provider.highlightEnvironment = true
   const source = signal("local")
   const sdkman = createSdkman?.(list.refreshAfterChange)
   const catalogs = new PackageSources(platform.os, false, client)

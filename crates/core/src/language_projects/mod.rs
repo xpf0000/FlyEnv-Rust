@@ -3,7 +3,7 @@ mod actions;
 pub use actions::ProjectEditor;
 mod documents;
 mod environment;
-mod shell;
+pub(crate) mod shell;
 use documents::PickedBinding;
 mod run;
 #[cfg(test)]

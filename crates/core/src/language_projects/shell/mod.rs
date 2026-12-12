@@ -1,6 +1,6 @@
 //! One directory list per application. A registration is a reference, not a
 //! grant inferred from an imported projects.json. Do not load project code here.
-mod profile;
+pub(crate) mod profile;
 
 use super::LanguageProjects;
 use crate::files;
@@ -13,7 +13,7 @@ use std::{
     sync::{Mutex, MutexGuard},
 };
 
-static EDIT: Mutex<()> = Mutex::new(());
+pub(crate) static EDIT: Mutex<()> = Mutex::new(());
 const ROOT: &str = "project-shell";
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
@@ -25,7 +25,7 @@ struct Grant {
     owners: Vec<String>,
 }
 
-fn read(path: &Path) -> Result<Option<ConfigFile>> {
+pub(crate) fn read(path: &Path) -> Result<Option<ConfigFile>> {
     let parent = path
         .parent()
         .ok_or_else(|| Error::new("path", "Missing parent"))?;
@@ -39,7 +39,7 @@ fn read(path: &Path) -> Result<Option<ConfigFile>> {
     files::read_config(path, parent).map(Some)
 }
 
-fn write(path: &Path, text: &str, previous: Option<&ConfigFile>) -> Result<()> {
+pub(crate) fn write(path: &Path, text: &str, previous: Option<&ConfigFile>) -> Result<()> {
     let parent = path
         .parent()
         .ok_or_else(|| Error::new("path", "Missing parent"))?;

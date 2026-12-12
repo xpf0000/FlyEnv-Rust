@@ -165,6 +165,8 @@ def work(base, mod, binaries, shots):
                        + f'expect(app.accessibility("id:select-{key}").label.includes("{row["version"]}")).toBe(true)\n')
         steps(enter + shot("empty") + press("tab-service") + checks + shot("service")
               + f'await app.hover("id:details-{quote(rows[0]["bin"], safe="")}")\n'
+              + wait("command-alias-" + quote(rows[0]["bin"], safe=""))
+              + wait("command-path-" + quote(rows[0]["bin"], safe=""))
               + 'await app.wait(450)\n' + shot("service-hover") + press("tab-projects"))
         for i, folder in enumerate(folders):
             row = rows[i]

@@ -92,11 +92,33 @@ struct Flight {
     cancel: flyenv_platform::command::Cancellation,
 }
 
+#[cfg(target_os = "macos")]
+type Identities =
+    Arc<std::collections::BTreeMap<PathBuf, flyenv_platform::version_cache::Fingerprint>>;
+
+#[cfg(target_os = "macos")]
+pub(crate) struct CommandSelection {
+    pub item: Installation,
+    scan: Identities,
+}
+
+#[cfg(target_os = "macos")]
+impl CommandSelection {
+    pub fn check_scan(&self, latest: Self) -> Result<()> {
+        if !Arc::ptr_eq(&self.scan, &latest.scan) || self.item.bin != latest.item.bin {
+            return Err(Error::new("selection", "Refresh the installation list"));
+        }
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 struct State {
     executing: bool,
     inputs: Option<ScanInputs>,
     last: InstalledList,
+    #[cfg(target_os = "macos")]
+    identities: Identities,
     flight: Option<Arc<Flight>>,
 }
 impl State {
@@ -121,6 +143,52 @@ impl ListCache {
         lock(&self.state)?.invalidate();
         self.changed.notify_all();
         Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn command_item(
+        &self,
+        bin: &std::path::Path,
+        provider: &dyn flyenv_module_api::module::InstallationProvider,
+    ) -> Result<CommandSelection> {
+        use flyenv_platform::version_cache::Fingerprint;
+        let revision = provider.installation_revision();
+        let stale = || Error::new("selection", "Refresh the installation list");
+        let state = lock(&self.state)?;
+        if state.last.state != ListStatus::Ready
+            || state.inputs.as_ref().is_none_or(|s| s.revision != revision)
+        {
+            return Err(stale());
+        }
+        let row = state
+            .last
+            .items
+            .iter()
+            .find(|row| row.bin == bin)
+            .cloned()
+            .ok_or_else(stale)?;
+        let identities = Arc::clone(&state.identities);
+        drop(state);
+        let unchanged = |path: &std::path::Path| {
+            identities.get(path).is_some_and(|expected| {
+                Fingerprint::read(path).is_ok_and(|current| &current == expected)
+            })
+        };
+        if row.install_dir.parent().is_none()
+            || row.install_dir.canonicalize()? != row.install_dir
+            || !row.bin.starts_with(&row.install_dir)
+            || row.bin.canonicalize()? != row.bin
+            || !unchanged(&row.bin)
+            || provider
+                .command_path(&row)
+                .is_some_and(|command| command != row.bin && !unchanged(command))
+        {
+            return Err(stale());
+        }
+        Ok(CommandSelection {
+            item: row,
+            scan: identities,
+        })
     }
 
     pub fn installation_directory(&self, bin: &std::path::Path) -> Result<PathBuf> {
@@ -227,6 +295,10 @@ impl ListCache {
             self.changed.notify_all();
             flight
         };
+        #[cfg(target_os = "macos")]
+        let (result, identities) =
+            flyenv_platform::version_cache::observe_scan(|| self.execute(&flight, deadline, scan));
+        #[cfg(not(target_os = "macos"))]
         let result = self.execute(&flight, deadline, scan);
         let mut state = lock(&self.state)?;
         let result = if state
@@ -242,6 +314,10 @@ impl ListCache {
                     if state.last.error.is_some() {
                         state.last.state = ListStatus::Failed;
                     } else {
+                        #[cfg(target_os = "macos")]
+                        {
+                            state.identities = Arc::new(identities);
+                        }
                         state.last.items = rows.items.into();
                         state.last.state = ListStatus::Ready;
                     }

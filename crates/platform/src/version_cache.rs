@@ -24,6 +24,30 @@ pub struct Fingerprint {
     windows_identity: (u32, u32, u32),
 }
 
+#[cfg(target_os = "macos")]
+type Observed = BTreeMap<PathBuf, Fingerprint>;
+
+#[cfg(target_os = "macos")]
+thread_local! {
+    static OBSERVED: std::cell::RefCell<Option<Observed>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Collect the first identity seen for each file on the synchronous scan
+/// thread, including cache hits and separately verified companion programs.
+/// Never re-stat an earlier row after a later probe or outside the scan budget.
+#[cfg(target_os = "macos")]
+pub fn observe_scan<T>(scan: impl FnOnce() -> T) -> (T, Observed) {
+    struct Restore(Option<Observed>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            OBSERVED.replace(self.0.take());
+        }
+    }
+    let _restore = Restore(OBSERVED.replace(Some(Observed::new())));
+    let result = scan();
+    (result, OBSERVED.take().unwrap_or_default())
+}
+
 impl Fingerprint {
     pub fn read(path: &Path) -> io::Result<Self> {
         #[cfg(windows)]
@@ -38,7 +62,7 @@ impl Fingerprint {
                 "expected executable file",
             ));
         }
-        Ok(Self {
+        let identity = Self {
             size: meta.len(),
             modified: meta.modified()?,
             #[cfg(unix)]
@@ -67,7 +91,16 @@ impl Fingerprint {
                     info.nFileIndexLow,
                 )
             },
-        })
+        };
+        #[cfg(target_os = "macos")]
+        OBSERVED.with_borrow_mut(|scope| {
+            if let Some(files) = scope
+                && !files.contains_key(path)
+            {
+                files.insert(path.to_owned(), identity.to_owned());
+            }
+        });
+        Ok(identity)
     }
 }
 

@@ -160,6 +160,26 @@ impl ModuleRegistry {
         Ok(())
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn command_item(
+        &self,
+        id: &str,
+        bin: &std::path::Path,
+    ) -> Result<crate::installed::CommandSelection> {
+        let entry = self
+            .entries
+            .get(id)
+            .ok_or_else(|| Error::new("unknown_module", id))?;
+        let stale = || Error::new("selection", "Refresh the installation list");
+        let module = lock(&entry.instance)?
+            .as_ref()
+            .map(Arc::clone)
+            .ok_or_else(stale)?;
+        entry
+            .lists
+            .command_item(bin, module.installations().ok_or_else(stale)?)
+    }
+
     pub(crate) fn installation_directory(
         &self,
         id: &str,

@@ -19,11 +19,13 @@ export interface ProcessStatus {
 
 export interface ServiceManagerProvider<Item extends InstalledVersion = InstalledVersion> {
   name: string
+  moduleId?: string
   installations(): Item[]
   issues?(): InstallationIssue[]
   staleInstallations?(): Item[]
   scanError?(): string
   openInstallation?(bin: string): Promise<void>
+  highlightEnvironment?: boolean
   environment?: boolean
   aliases?: boolean
   selected(): string
