@@ -24,9 +24,10 @@ pub(super) struct Packages {
     pub revision: Arc<AtomicU64>,
     pub transfer: Arc<Transfer>,
     catalog: Mutex<BTreeMap<String, Option<Snapshot>>>,
+    publisher: Arc<releases::Publisher>,
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct Snapshot {
     receipt: Fingerprint,
     bin: Option<Fingerprint>,
@@ -104,7 +105,15 @@ impl VersionProvider for EtcdModule {
         let mut rows = Vec::new();
         for version in versions {
             let dir = root.join(format!("etcd-{version}"));
-            let state = snapshot(&dir, &version).ok();
+            let state = match snapshot(&dir, &version) {
+                Ok(current) => Some(current),
+                // Temporary I/O failure is not evidence of uninstallation. Never
+                // reuse this snapshot for deletion without a fresh identity check.
+                Err(e) if matches!(e.code, "permission" | "io") => {
+                    catalog.get(&version).cloned().flatten()
+                }
+                Err(_) => None,
+            };
             rows.push(ReleaseInfo {
                 url: releases::url(&version),
                 version: version.clone(),
@@ -130,6 +139,7 @@ impl VersionProvider for EtcdModule {
         let lease = self.owner.lease.clone();
         let release = version.to_owned();
         let revision = self.packages.revision.clone();
+        let publisher = self.packages.publisher.clone();
         self.packages
             .transfer
             .start(version, &destination.clone(), move |ctx| {
@@ -147,7 +157,7 @@ impl VersionProvider for EtcdModule {
                     Ok(())
                 };
                 validate()?;
-                install(ctx, &release, &cache, validate)?;
+                install(ctx, &release, &cache, &publisher, validate)?;
                 revision.fetch_add(1, Ordering::Release);
                 Ok(())
             })
@@ -251,6 +261,7 @@ fn install(
     ctx: &InstallContext,
     version: &str,
     cache: &Path,
+    publisher: &releases::Publisher,
     validate: impl Fn() -> Result<()>,
 ) -> Result<()> {
     let staging = ctx.staging()?;
@@ -258,7 +269,7 @@ fn install(
     let cached = cache.join(format!("etcd-{version}.zip"));
     let http = client()?;
     let rt = runtime()?;
-    let (id, hash) = rt.block_on(ctx.cancellable(releases::verified_asset(&http, version)))?;
+    let (id, hash) = rt.block_on(ctx.cancellable(publisher.verified_asset(&http, version)))?;
     validate()?;
     let hit = cached_zip(ctx, &cached, &zip, &hash)?;
     ctx.metadata_source("SHA256SUMS")?;
@@ -283,13 +294,24 @@ fn install(
     ctx.publish(staging, &root)
 }
 
+// The shared ZIP decoder deliberately drops executable bits. Restore them
+// only for the official server and its sibling command-line tools.
+fn prepare_executables(root: &Path) -> Result<PathBuf> {
+    let bin = checked_private_file(&root.join("etcd"), root)?;
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
+    for name in ["etcdctl", "etcdutl"] {
+        let file = root.join(name);
+        if file.try_exists()? || file.is_symlink() {
+            checked_private_file(&file, root)?;
+            fs::set_permissions(file, fs::Permissions::from_mode(0o755))?;
+        }
+    }
+    Ok(bin)
+}
+
 fn verify(ctx: &InstallContext, root: &Path, version: &str, hash: String) -> Result<Receipt> {
     let directory = directory_id(root)?;
-    for name in ["etcd", "etcdctl", "etcdutl"] {
-        let file = checked_private_file(&root.join(name), root)?;
-        fs::set_permissions(file, fs::Permissions::from_mode(0o755))?;
-    }
-    let bin = root.join("etcd");
+    let bin = prepare_executables(root)?;
     let mut cmd = discovery::probe(&bin, root);
     let output = isolated_output(&mut cmd, Duration::from_secs(8), || {
         ctx.ensure_active().map_err(std::io::Error::other)
@@ -344,6 +366,16 @@ mod tests {
     }
 
     #[test]
+    fn tools_only_or_linked_server_cannot_be_published() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        fs::write(root.join("etcdctl"), b"tool").unwrap();
+        assert!(prepare_executables(&root).is_err());
+        symlink("etcdctl", root.join("etcd")).unwrap();
+        assert!(prepare_executables(&root).is_err());
+    }
+
+    #[test]
     fn foreign_installs_changed_identity_and_links_cannot_be_deleted() {
         let temp = tempfile::tempdir().unwrap();
         let (app, dir) = fixture(temp.path());
@@ -368,6 +400,29 @@ mod tests {
         assert!(app.uninstall("3.7.1").is_err());
         assert!(!app.catalog().unwrap()[0].managed);
         assert_eq!(fs::read(&foreign).unwrap(), b"preserve");
+    }
+
+    #[test]
+    fn one_unreadable_directory_does_not_clear_or_block_other_rows() {
+        let temp = tempfile::tempdir().unwrap();
+        let (app, dir) = fixture(temp.path());
+        write_receipt(&dir);
+        assert!(app.catalog().unwrap()[0].installed);
+        let second = dir.with_file_name("etcd-3.7.2");
+        fs::create_dir(&second).unwrap();
+        fs::write(
+            app.owner.path.join("cache/versions.json"),
+            br#"["3.7.2","3.7.1"]"#,
+        )
+        .unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o000)).unwrap();
+        let result = app.catalog();
+        let removal = app.uninstall("3.7.1");
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(removal.is_err());
+        let rows = result.unwrap();
+        assert!(!rows[0].installed && rows[1].installed);
+        assert!(dir.join("etcd").exists());
     }
 
     #[test]

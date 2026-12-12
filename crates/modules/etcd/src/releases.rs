@@ -6,13 +6,14 @@ use flyenv_platform::discovery::version_components;
 use reqwest::{Client, Response};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 const CATALOG: &str = "https://api.one-env.com/api/version/fetch";
 const METADATA: &str = "https://api.github.com/repos/etcd-io/etcd/releases";
 const CACHE: &str = "versions.json";
 const LIMIT: usize = 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(30);
+const CACHE_AGE: Duration = Duration::from_secs(3600);
 const ARCH: &str = if cfg!(target_arch = "aarch64") {
     "arm64"
 } else {
@@ -74,7 +75,7 @@ pub(super) fn catalog(root: &Path) -> Result<Vec<String>> {
         && let Ok(modified) = file.metadata().and_then(|meta| meta.modified())
         && SystemTime::now()
             .duration_since(modified)
-            .is_ok_and(|age| age < Duration::from_secs(3600))
+            .is_ok_and(|age| age < CACHE_AGE)
         && let Ok(json) = flyenv_core::files::import_config(&file)
         && let Ok(versions) = serde_json::from_str::<Vec<String>>(&json)
         && !versions.is_empty()
@@ -163,9 +164,9 @@ pub(super) async fn asset(client: &Client, id: u64) -> Result<Response> {
         .header("Accept", "application/octet-stream")
         .send()
         .await
-        .map_err(network)?
+        .map_err(|e| network(e.without_url()))?
         .error_for_status()
-        .map_err(network)?;
+        .map_err(|e| network(e.without_url()))?;
     if response.url().as_str() != url
         && response.url().host_str() != Some("release-assets.githubusercontent.com")
     {
@@ -189,7 +190,41 @@ fn checksum(bytes: &[u8], filename: &str) -> Result<String> {
     parse_sha256(&format!("sha256:{digest}"))
 }
 
-pub(super) async fn verified_asset(client: &Client, version: &str) -> Result<(u64, String)> {
+// The complete URL includes the release version and architecture. Only pins
+// obtained from the publisher in this process are trusted. A disk cache hit
+// across a restart still requires an independent check of the published hash.
+#[derive(Default)]
+pub(super) struct Publisher(Mutex<BTreeMap<String, Pin>>);
+struct Pin {
+    verified: Instant,
+    asset: u64,
+    hash: String,
+}
+
+impl Publisher {
+    pub async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
+        let key = url(version);
+        {
+            let mut entries = lock(&self.0)?;
+            entries.retain(|_, p| p.verified.elapsed() < CACHE_AGE);
+            if let Some(pin) = entries.get(&key) {
+                return Ok((pin.asset, pin.hash.clone()));
+            }
+        }
+        let (asset, hash) = fetch_verified_asset(client, version).await?;
+        lock(&self.0)?.insert(
+            key,
+            Pin {
+                asset,
+                hash: hash.clone(),
+                verified: Instant::now(),
+            },
+        );
+        Ok((asset, hash))
+    }
+}
+
+async fn fetch_verified_asset(client: &Client, version: &str) -> Result<(u64, String)> {
     let url = format!("{METADATA}/tags/v{version}");
     let response = client
         .get(&url)
@@ -215,6 +250,43 @@ pub(super) async fn verified_asset(client: &Client, version: &str) -> Result<(u6
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn in_memory_pin_is_url_scoped_and_expires_without_trusting_disk_metadata() {
+        let publisher = Publisher::default();
+        let hash = "ab".repeat(32);
+        let key = url("3.6.8");
+        let mut pins = publisher.0.lock().unwrap();
+        pins.insert(
+            key.clone(),
+            Pin {
+                asset: 15,
+                hash: hash.clone(),
+                verified: Instant::now(),
+            },
+        );
+        drop(pins);
+        let rt = flyenv_core::download::runtime().unwrap();
+        let blocked = reqwest::Client::builder()
+            .proxy(reqwest::Proxy::all("http://127.0.0.1:0").unwrap())
+            .build()
+            .unwrap();
+        assert_eq!(
+            rt.block_on(publisher.verified_asset(&blocked, "3.6.8"))
+                .unwrap(),
+            (15, hash)
+        );
+        assert!(
+            rt.block_on(publisher.verified_asset(&blocked, "3.6.9"))
+                .is_err()
+        );
+        publisher.0.lock().unwrap().get_mut(&key).unwrap().verified -= CACHE_AGE;
+        assert!(
+            rt.block_on(publisher.verified_asset(&blocked, "3.6.8"))
+                .is_err()
+        );
+        assert!(publisher.0.lock().unwrap().is_empty());
+    }
 
     #[test]
     fn numeric_order_and_exact_upstream_only() {
