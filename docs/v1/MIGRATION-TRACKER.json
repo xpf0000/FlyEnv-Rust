@@ -939,7 +939,8 @@
         "post": "docs/v1/reviews/mongodb-post.md"
       },
       "evidence": [
-        "docs/v1/evidence/macos/mongodb-owner.md"
+        "docs/v1/evidence/macos/mongodb-owner.md",
+        "docs/v1/evidence/macos/release-preflight-eae1a62.md"
       ],
       "platformRuns": {
         "macos": {

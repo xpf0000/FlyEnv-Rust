@@ -10,5 +10,5 @@
 | 系统与数据 | 原版设置与服务路径分流已复现。需要隔离旧数据副本迁移及回滚、Helper 受控授权、真实系统资源身份验证、启动组部分失败、插件全生命周期及实际 MCP 工具工作流。[旧版数据目录](reviews/legacy-data-pre.md) |
 | 工程 | macOS arm64 锁定工作区已复跑 229 项通过。继续核对 macOS 模块矩阵、原版包管理器集成及真实默认入口。[工作区及实际窗口](evidence/macos/postgresql-status-retirement.md) |
 | 性能与稳定性 | macOS 已验证真实 Nginx、Redis 与两个 PTY 的独立性和退出回收。五分钟混合运行 60 次检查通过。`eae1a62` 与 A8.6 的 Nginx 对照在两版均直接进入 Service 和均切换页签两种条件下通过 40 次实测。各自走相同入口时，版本行的中位差在一次 10 ms 轮询间隔内。完整产品、实际规模、长时间资源趋势及取消仍需复测。[macOS 并行进程](evidence/macos/mixed-runtime.md) · [原生发行窗口](evidence/macos/window-eae1a62/README.md) |
-| 候选交付 | macOS arm64 集成预检 `eae1a62` 已完成干净构建、哈希、许可证、解包签名和启动。包内真实验收包括 Nginx、系统文件面板与 Finder、PostgreSQL 和 Redis 的双版本持久化、两种托盘、PHP-FPM 双版本并行、旧站点在线换绑及自动 HTTPS 换发。V1 候选须在 macOS 范围验收后从最终源码重建与复跑。[macOS 原生预检](evidence/macos/release-preflight-eae1a62.md) |
+| 候选交付 | macOS arm64 集成预检 `eae1a62` 已完成干净构建、哈希、许可证、解包签名和启动。包内真实验收包括 Nginx、系统文件面板与 Finder、PostgreSQL、Redis 和 MongoDB 的双版本持久化、两种托盘、PHP-FPM 双版本并行、旧站点在线换绑及自动 HTTPS 换发。V1 候选须在 macOS 范围验收后从最终源码重建与复跑。[macOS 原生预检](evidence/macos/release-preflight-eae1a62.md) |
 | 交接 | 全部成立后填写 FINAL-REPORT，列出精确 SHA、命令、包、平台及证据。公开发布另行授权。 |

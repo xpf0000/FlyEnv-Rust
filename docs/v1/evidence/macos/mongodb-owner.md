@@ -15,4 +15,18 @@ macOS arm64，已安装的 Homebrew mongod 7.0.34 和 8.2.9。从新的临时数
 
 正常 App.tsx 两次启动也已通过。执行 `python3 tests/ui/verify-mongodb-service.py --mongod /opt/homebrew/opt/mongodb-community@7.0/bin/mongod --mongod /opt/homebrew/opt/mongodb-community@8.2/bin/mongod --node /opt/local/bin/node --mongosh /opt/homebrew/bin/mongosh --screenshots-dir /tmp/flyenv-mongodb-production`，在公共原文编辑器写入两个非特权端口（58625、58626），检查落盘字节，从服务表启停。两版分别经 mongosh 写入同一集合及键，项目重开后均恢复各自的值。实际日志文件含 Waiting for connections，NSH 阅读器含对应文件首屏的事件编号。[7.0 服务](mongodb-7.0-service.png) · [8.2 服务](mongodb-8.2-service.png)
 
+## 签名包中的原生配置导入与双版本数据
+
+2026-12-12，macOS arm64 签名预检 `eae1a62`。从 MongoDB 页面选择现有 Homebrew 7.0.34 和 8.2.9，分别通过实际 AppKit Open 面板导入各自的私有 YAML。导入后原配置逐字一致；明确按 Save 后才以导入的字节保存，导入源保持。两个版本使用独立的回环端口和数据目录。对应 MongoDB 日志出现 `Waiting for connections`，原生日志页可定位该版本的日志。
+
+真实 mongosh 在同一连接上核对服务器 PID、完整版本、配置端口、回环地址及数据目录，然后才向同名集合写入各自的值。首次通过的回环端口为 60389、60390。重开保留 8.2.9 选择并读回其数据，运行时另一版本不能启动。停止 8.2.9 后启动 7.0.34，读回它的值。正常退出后所有受测 PID、PID 文件及监听均回收。[签名包记录](release-preflight-eae1a62.md)
+
+7.0.34 运行期间，从原生 Open 面板导入改指向夹具内另一空目录的草稿并尝试保存。窗口报告 MongoDB 需要其分配的数据和日志文件，有效配置逐字一致，PID 60417 继续返回原数据。通过原生确认重新载入磁盘配置后，导入并保存合法的新端口。应用把服务从 60884 迁至 60886，新 PID 60452 读取原数据，旧 PID 和旧监听均回收。8.2.9 首次运行 PID 60477，端口 60885。换版及应用重开后分别从各自端口读回独立记录。最终脚本退出 0。
+
+```sh
+python3 tests/ui/verify-packaged-mongodb.py --app "$app" \
+  --mongod /opt/homebrew/opt/mongodb-community@7.0/bin/mongod /opt/homebrew/opt/mongodb-community@8.2/bin/mongod \
+  --mongosh /opt/homebrew/bin/mongosh --node /opt/local/bin/node
+```
+
 首轮的接入、配置、启动及协议写入通过，阅读器断言等待首屏以外的日志行而超时。按实际磁盘与虚拟渲染内容分别断言后，完整命令退出 0。尚未运行系统默认浏览器、特权安装、Linux 或 Windows。

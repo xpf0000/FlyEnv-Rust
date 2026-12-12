@@ -12,7 +12,8 @@ func isPrivateFixture(_ directory: URL, prefix: String = "flyenv-release-nginx-"
 if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--launch" {
     let bundle = URL(fileURLWithPath: CommandLine.arguments[2]).resolvingSymlinksInPath()
     let fixture = URL(fileURLWithPath: CommandLine.arguments[3]).resolvingSymlinksInPath()
-    guard isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-site-tls-"),
+    guard isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-site-tls-")
+            || isPrivateFixture(fixture, prefix: "flyenv-release-mongodb-"),
           let id = Bundle(url: bundle)?.bundleIdentifier, id == "com.flyenv.native.poc"
     else { exit(2) }
     let existing = Set(NSRunningApplication.runningApplications(withBundleIdentifier: id).map(\.processIdentifier))
@@ -486,7 +487,8 @@ func decideConfigOverwrite() -> Int32 {
 func openPrivateConfig() -> Int32 {
     let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let folder = file.deletingLastPathComponent()
-    guard isPrivateFixture(folder.deletingLastPathComponent()),
+    let fixture = folder.deletingLastPathComponent()
+    guard isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-mongodb-"),
           folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-"),
           file.lastPathComponent == "FlyEnv-Input.conf",
           (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true

@@ -20,6 +20,9 @@ python3 tests/ui/verify-packaged-nginx.py --app "$app" --nginx /opt/homebrew/bin
 python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl \
   /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl
 python3 tests/ui/verify-php-fpm.py --app "$app" --fpm "$php83_fpm" "$php84_fpm"
+python3 tests/ui/verify-packaged-mongodb.py --app "$app" \
+  --mongod /opt/homebrew/opt/mongodb-community@7.0/bin/mongod /opt/homebrew/opt/mongodb-community@8.2/bin/mongod \
+  --mongosh /opt/homebrew/bin/mongosh --node /opt/local/bin/node
 python3 tests/ui/verify-packaged-legacy-site.py --app "$app" --nginx /opt/homebrew/bin/nginx \
   --caddy /opt/homebrew/bin/caddy --fpm "$php83_fpm" --switch-fpm "$php84_fpm"
 python3 tests/ui/verify-packaged-site-tls.py --app "$app" \
@@ -34,6 +37,7 @@ python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" 
 - **Nginx**。实际 HTTP 200、访问日志、配置与选择重开和正常退出全通过。应用 PID 40228、Nginx PID 40285、回环端口 51591。实际系统选择器取消两次、增加与替换扫描目录并重开通过。配置 Open/Save 取消、两次 Finder 实际选中 `nginx.conf` 和 `access.log` 通过。测试读取本机已有的 Homebrew Nginx。
 - **PostgreSQL**。现有的两版 Homebrew `pg_ctl` 用于各自的隔离数据目录。17.10 与 18.4 实际建库写入、重开读取、直接切换和退出后回收通过。该项与 Nginx 同一归档，验证进程退出 0。
 - **PHP-FPM**。已有原版静态发行 8.3.32 与 8.4.23 在同一签名包的 PHP 和 PHP-FPM 页面同时通过私有 FastCGI。单行停止保留另一实例，应用退出回收、重开恢复选择通过，退出 0。[PHP-FPM 包内实测](php-fpm-window.md#签名包内的两个-php-fpm-版本)
+- **MongoDB**。现有 Homebrew 7.0.34 和 8.2.9 均通过原生 YAML 导入、显式保存、真实 shell 读写、换版和退出回收。两个数据根和两条回环监听独立，重开后通过同名集合读回各自的值。运行中提交错误的数据目录被拒绝；保存合法的新端口后，应用重启该实例并保留数据。完整流程退出 0。[MongoDB 包内实测](mongodb-owner.md#签名包中的原生配置导入与双版本数据)
 - **Site**。旧格式 PHP 站点经两个引擎返回真实动态响应。从原生编辑器更换为 PHP-FPM 8.4.23 后，Nginx 和 Caddy 都改用明确选择的实例。确认移除仅关闭所删站点的监听。同根静态站继续提供普通文档，PHP 请求返回 404。正常退出回收服务和所有私有监听，两种运行均退出 0。[Site 包内实测](host-sites.md#签名包读取旧站点并由两个引擎执行-php)
 - **站点证书**。同一包签发私有根和叶证书，在 Nginx 和 Caddy 的真实 HTTPS 上核对链、域名和实际握手证书。原生编辑器添加别名后两个引擎均使用新叶证书。macOS 只读信任查询、重开和退出回收通过，退出 0。[HTTPS 包内实测](site-auto-ssl.md#签名包的-nginx-与-caddy-https)
 - **Redis**。使用已有 MacPorts 7.2.1 包中的单个隔离可执行文件及已安装的 Homebrew 8.6.0。回环端口 54158、54159 各自通过 PING、进程及目录身份、RDB 写入和实际日志断言。重开按上一选择启动，核对另一行在实例运行时禁用。停止后切换并读回另一份 RDB。正常退出回收受测进程和监听，验证脚本退出 0。[Redis 包内证据](redis-product.md)
@@ -55,5 +59,7 @@ python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" 
 Redis 包内脚本分别以 `--check-tray classic` 和 `--check-tray modern` 通过真实系统状态栏测试，两轮均退出 0。确认隐藏主窗时 Redis 持续运行，托盘可以停止、重启 Redis 并恢复主窗。[托盘实测](tray.md)
 
 共享 LaunchServices 测试启动入口后，Nginx 九项附加检查与 Modern 托盘具名组再次合跑，均退出 0。Nginx 进程为 58337，HTTP 回环端口 59133，Redis 使用 59212、59213。前一次复跑在 MacPorts 目录阶段丢失测试进程的辅助功能句柄，当次记录未能确定原因。
+
+MongoDB 复用原生配置选择器后，Nginx 的 `--check-config-import` 再次通过，应用 PID 60056、Nginx PID 60084、HTTP 端口 60652。确认原生选择和显式保存后逐字节落盘，退出 0。
 
 构建和复验的临时目录已回收。ZIP 保留供 macOS 本地集成预检。[V1 候选验收](../../RELEASE-CHECKLIST.md)
