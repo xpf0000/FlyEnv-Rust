@@ -208,3 +208,180 @@ fn editor_extension_comes_from_the_provider_and_dispatch_errors_propagate() {
         );
     }
 }
+
+#[test]
+fn project_environment_is_one_existing_file_for_each_language() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let app = AppContext::open(root.join("data")).unwrap();
+    for module in ["node", "bun", "deno", "python", "java", "golang"] {
+        let work = root.join(format!("{module} 项目"));
+        fs::create_dir(&work).unwrap();
+        let path = work.join(".flyenv");
+        let request = |op: &str, args: Value| -> Value {
+            serde_json::from_str(
+                &app.request(&format!("{module}.{op}"), &args.to_string())
+                    .unwrap(),
+            )
+            .unwrap()
+        };
+        let mut row = project(&work, module);
+        row["isService"] = json!(module == "bun");
+        row["envFile"] = json!("values.env");
+        fs::write(work.join("values.env"), "untouched").unwrap();
+        let list = request("ext.projects", json!({}));
+        let saved = request(
+            "ext.saveProject",
+            json!({"revision":list["revision"],"project":row}),
+        );
+        let id = json!({"id":saved["items"][0]["id"]});
+        let files = request("ext.projectFiles", id.clone());
+        assert_eq!(files["configs"], json!([]));
+        assert_eq!(files["logs"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            files["environment"].as_array().map(Vec::len),
+            Some(1),
+            "{module}"
+        );
+        let item = &files["environment"][0];
+        assert_eq!(item["name"], ".flyenv");
+        assert_eq!(item["path"], json!(path));
+        let key = item["key"].as_str().unwrap();
+        let target = json!({"target":key});
+        let reveal = || app.config_file_for_reveal_target(module, Some(key));
+        assert_eq!(reveal().unwrap_err().code, "missing");
+        assert_eq!(
+            app.request(&format!("{module}.configRead"), &target.to_string())
+                .unwrap_err()
+                .code,
+            "missing"
+        );
+        assert!(!path.exists());
+        fs::write(&path, "").unwrap();
+        let empty = request("configRead", target.clone());
+        assert_eq!(empty["text"], "");
+        assert_eq!(reveal().unwrap(), path);
+        let running = (module == "bun").then(|| request("ext.projectStart", id.clone()));
+        let text = format!("export NAME='{module}'\n# comment\n");
+        let saved = request(
+            "configSave",
+            json!({"text":text,"revision":empty["revision"]}),
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+        assert_eq!(request("configRead", target), saved);
+        assert_eq!(
+            fs::read_to_string(work.join("values.env")).unwrap(),
+            "untouched"
+        );
+        if let Some(before) = running {
+            assert_eq!(before["state"], "running");
+            assert_eq!(request("ext.projectStatuses", json!({}))[0], before);
+            request("ext.projectStop", id);
+        }
+    }
+}
+
+#[test]
+fn project_environment_rejects_forged_paths_links_and_stale_revisions() {
+    use std::os::unix::fs::symlink;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let data = root.join("data");
+    let work = root.join("work");
+    let other = root.join("other");
+    for dir in [&work, &other] {
+        fs::create_dir(dir).unwrap();
+    }
+    let path = work.join(".flyenv");
+    let outside = other.join(".flyenv");
+    fs::write(&outside, "keep").unwrap();
+    let app = AppContext::open(data.clone()).unwrap();
+    let initial = call(&app, "projects", json!({}));
+    let saved = call(
+        &app,
+        "saveProject",
+        json!({"revision":initial["revision"],"project":project(&work,"demo")}),
+    );
+    let id = &saved["items"][0]["id"];
+    let files = call(&app, "projectFiles", json!({"id":id}));
+    let key = files["environment"][0]["key"].as_str().unwrap();
+    let read = |target: &str| app.request("node.configRead", &json!({"target":target}).to_string());
+    let save = |revision: &Value| {
+        app.request(
+            "node.configSave",
+            &json!({"text":"edited","revision":revision}).to_string(),
+        )
+    };
+    let reveal = || app.config_file_for_reveal_target("node", Some(key));
+    let forged = |index: usize, file: &Path| json!([id, "environment", index, file]).to_string();
+
+    fs::write(&path, b"original").unwrap();
+    assert_eq!(read(&forged(1, &path)).unwrap_err().code, "argument");
+    assert_eq!(read(&forged(0, &outside)).unwrap_err().code, "conflict");
+    assert!(
+        app.picked_project_file("node", &work, "environment", &outside)
+            .is_err()
+    );
+    for route in ["node.logs", "node.logClear"] {
+        assert_eq!(
+            app.request(route, &json!({"kind":key}).to_string())
+                .unwrap_err()
+                .code,
+            "argument"
+        );
+    }
+    let original: Value = serde_json::from_str(&read(key).unwrap()).unwrap();
+    let revision = &original["revision"];
+    fs::write(&path, "external").unwrap();
+    assert_eq!(save(revision).unwrap_err().code, "conflict");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "external");
+    // Equal content alone cannot authorize overwriting a replacement inode.
+    fs::write(work.join("new"), "original").unwrap();
+    fs::rename(work.join("new"), &path).unwrap();
+    assert_eq!(save(revision).unwrap_err().code, "conflict");
+    fs::write(&path, [0x80]).unwrap();
+    assert_eq!(read(key).unwrap_err().code, "encoding");
+    assert_eq!(save(revision).unwrap_err().code, "encoding");
+    assert_eq!(fs::read(&path).unwrap(), [0x80]);
+    fs::remove_file(&path).unwrap();
+    assert_eq!(save(revision).unwrap_err().code, "missing");
+    assert!(!path.exists());
+
+    for link in [&outside, &other.join("missing")] {
+        symlink(link, &path).unwrap();
+        assert_eq!(read(key).unwrap_err().code, "ownership");
+        assert_eq!(save(revision).unwrap_err().code, "ownership");
+        assert_eq!(reveal().unwrap_err().code, "ownership");
+        fs::remove_file(&path).unwrap();
+    }
+    fs::hard_link(&outside, &path).unwrap();
+    assert_eq!(reveal().unwrap_err().code, "ownership");
+    assert_eq!(save(revision).unwrap_err().code, "ownership");
+    fs::remove_file(&path).unwrap();
+    fs::remove_dir(&work).unwrap();
+    symlink(&other, &work).unwrap();
+    assert_eq!(read(key).unwrap_err().code, "ownership");
+    fs::remove_file(&work).unwrap();
+    fs::create_dir(&work).unwrap();
+
+    let mut edited = saved["items"][0].clone();
+    edited["path"] = json!(data);
+    call(
+        &app,
+        "saveProject",
+        json!({"revision":saved["revision"],"project":edited}),
+    );
+    assert_eq!(read(key).unwrap_err().code, "conflict");
+    assert_eq!(save(revision).unwrap_err().code, "conflict");
+    assert_eq!(reveal().unwrap_err().code, "conflict");
+    let protected = call(&app, "projectFiles", json!({"id":id}));
+    assert_eq!(
+        read(protected["environment"][0]["key"].as_str().unwrap())
+            .unwrap_err()
+            .code,
+        "permission"
+    );
+    assert_eq!(fs::read_to_string(&outside).unwrap(), "keep");
+    assert!(!data.join(".flyenv").exists());
+}

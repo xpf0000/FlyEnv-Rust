@@ -14,6 +14,7 @@ use std::path::{Component, Path, PathBuf};
 #[serde(rename_all = "lowercase")]
 enum Kind {
     Config,
+    Environment,
     Log,
     Stdout,
     Stderr,
@@ -28,6 +29,7 @@ pub(super) struct ProjectDocument {
 #[derive(Serialize)]
 pub(super) struct ProjectFiles {
     configs: Vec<ProjectDocument>,
+    environment: [ProjectDocument; 1],
     logs: Vec<ProjectDocument>,
 }
 
@@ -169,6 +171,13 @@ impl LanguageProjects {
                 .join(format!("{}.{ext}.log", project.id))
         };
         let (name, path) = match kind {
+            Kind::Environment => {
+                if index != 0 {
+                    return Err(Error::new("argument", "Invalid project environment index"));
+                }
+                // This is a fixed document, independent of configPath and the launch envFile.
+                (".flyenv".into(), project.path.join(".flyenv"))
+            }
             Kind::Config | Kind::Log => {
                 let items = if kind == Kind::Config {
                     &project.config_path
@@ -219,14 +228,18 @@ impl LanguageProjects {
         for i in 0..project.log_path.len() {
             logs.push(self.describe(&project, Kind::Log, i)?);
         }
-        Ok(ProjectFiles { configs, logs })
+        Ok(ProjectFiles {
+            configs,
+            environment: [self.describe(&project, Kind::Environment, 0)?],
+            logs,
+        })
     }
 
     // Caller holds project_lock through I/O so a registration cannot change underneath an action.
     fn bound_file(&self, key: &str, config: bool) -> Result<(PathBuf, PathBuf)> {
         let (id, kind, index, _): (String, Kind, usize, PathBuf) = serde_json::from_str(key)
             .map_err(|_| Error::new("argument", "Choose a registered project file"))?;
-        if (kind == Kind::Config) != config {
+        if matches!(kind, Kind::Config | Kind::Environment) != config {
             return Err(Error::new("argument", "Wrong project file kind"));
         }
         let project = self.stored_project(&id)?;
@@ -241,13 +254,13 @@ impl LanguageProjects {
         let root = if matches!(kind, Kind::Stdout | Kind::Stderr) {
             self.owner.path.clone()
         } else {
+            self.permit_user_file(&path, config)?;
             if project.path.canonicalize()? != project.path
                 || !project.path.is_dir()
                 || path.components().any(|c| matches!(c, Component::ParentDir))
             {
                 return Err(Error::new("ownership", "Project path changed"));
             }
-            self.permit_user_file(&path, config)?;
             if path.starts_with(&project.path) {
                 project.path
             } else {
@@ -265,7 +278,13 @@ impl LanguageProjects {
                     .to_path_buf()
             }
         };
-        if path.is_symlink() || path.try_exists()? {
+        if path.is_symlink() {
+            return Err(Error::new(
+                "ownership",
+                "Project documents cannot be symbolic links",
+            ));
+        }
+        if config || path.try_exists()? {
             files::checked_private_file(&path, &root)?;
         }
         Ok((path, root))
@@ -304,7 +323,7 @@ impl ConfigProvider for LanguageProjects {
                 "Project configuration changed. Reload before saving",
             ));
         }
-        let mut saved = files::save_config(&path, &root, text, &current.revision)?;
+        let mut saved = files::save_private_config(&path, &root, text, &current.revision)?;
         saved.revision = Self::config_revision(key, &saved)?;
         Ok(saved)
     }
