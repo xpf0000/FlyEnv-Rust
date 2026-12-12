@@ -1,0 +1,356 @@
+//! Public module routes with private copies of already installed Consul.
+#![cfg(target_os = "macos")]
+use flyenv_consul::ConsulModule;
+use flyenv_module_api::{
+    module::{
+        CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ServiceProvider,
+        SoftwareModule,
+    },
+    preferences::{VersionPreferences, VersionPreferencesProvider},
+    service::{Phase, ServiceAction},
+};
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    net::{TcpListener, UdpSocket},
+    os::unix::fs::{PermissionsExt, symlink},
+    path::{Path, PathBuf},
+    process::Command,
+    sync::Arc,
+};
+
+fn instance(root: &Path) -> ConsulModule {
+    ConsulModule::new(
+        root,
+        Arc::new(flyenv_platform::version_cache::VersionCache::new(
+            root.into(),
+        )),
+        Arc::default(),
+    )
+    .unwrap()
+}
+fn select(module: &ConsulModule, bin: &Path) {
+    module
+        .save_preferences(VersionPreferences {
+            selected: bin.display().to_string(),
+            ..Default::default()
+        })
+        .unwrap();
+}
+fn specific(module: &ConsulModule, op: &str, args: Value) -> flyenv_shared::Result<Value> {
+    let body = module
+        .operations()
+        .into_iter()
+        .find(|o| o.name == op)
+        .unwrap()
+        .invoke(&args.to_string())?;
+    Ok(serde_json::from_str(&body).unwrap())
+}
+fn fixture(root: &Path, v: &str) -> PathBuf {
+    let dir = root.join(v);
+    fs::create_dir_all(&dir).unwrap();
+    let bin = dir.join("consul");
+    fs::write(
+        &bin,
+        format!("#!/bin/sh\n[ \"$1\" = version ] || exit 5\necho 'Consul v{v}'\n"),
+    )
+    .unwrap();
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o700)).unwrap();
+    bin
+}
+#[test]
+fn select_major_reject_stale_revision_and_preserve_missing_default() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let m = instance(&root);
+    let bins = ["1.22.7", "2.0.3", "2.1.1"].map(|v| fixture(&root, v));
+    let rows = m
+        .scan(
+            &bins
+                .iter()
+                .map(|p| p.parent().unwrap().into())
+                .collect::<Vec<_>>(),
+        )
+        .unwrap();
+    assert_eq!(
+        rows.iter()
+            .filter(|r| bins.contains(&r.bin))
+            .map(|r| r.version.as_str())
+            .collect::<Vec<_>>(),
+        ["2.1.1", "2.0.3", "1.22.7"]
+    );
+    select(&m, &bins[0]);
+    let a = m.read_target("1").unwrap();
+    assert!(a.path.ends_with("consul-1.json"));
+    assert_eq!(Some(a.text.clone()), m.default_text().unwrap());
+    assert_eq!(
+        serde_json::from_str::<Value>(&a.text).unwrap(),
+        json!({"server":true,"bootstrap_expect":1,"client_addr":"127.0.0.1","ui_config":{"enabled":true}})
+    );
+    select(&m, &bins[1]);
+    assert!(m.read_target("1").is_err());
+    let b = m.read().unwrap();
+    assert_ne!(a.revision, b.revision);
+    assert!(m.save(&a.text, &a.revision).is_err());
+    fs::remove_file(b.path.with_extension("default")).unwrap();
+    select(&m, &bins[2]);
+    assert_eq!(b, m.read_target("2").unwrap());
+    assert_eq!(None, m.default_text().unwrap());
+    fs::write(&b.path, "{}").unwrap();
+    assert!(m.save(&b.text, &b.revision).is_err());
+    for (port, expected) in [
+        (json!("9123"), 9123),
+        (json!(65536), 8500),
+        (json!(1), 1),
+        (json!(0), 8500),
+        (json!(30.5), 8500),
+    ] {
+        fs::write(&b.path, json!({"ports":{"http":port}}).to_string()).unwrap();
+        assert_eq!(
+            specific(&m, "consoleUrl", json!({"bin":bins[2]})).unwrap(),
+            format!("http://127.0.0.1:{expected}/ui/")
+        );
+    }
+    fs::write(&b.path, "{").unwrap();
+    assert_eq!(
+        specific(&m, "consoleUrl", json!({"bin":bins[2]})).unwrap(),
+        "http://127.0.0.1:8500/ui/"
+    );
+    assert!(m.check(&bins[2]).is_err());
+    let volumes = root.join("volumes");
+    fs::create_dir_all(volumes.join("second")).unwrap();
+    symlink(&root, volumes.join("bad")).unwrap();
+    for path in ["bad/here", "../outside", "/tmp"] {
+        assert!(m.set_storage(&bins[1], &volumes.join(path)).is_err());
+    }
+    m.set_storage(&bins[1], &volumes.join("second")).unwrap();
+    let ret = specific(&m, "storage", json!({"bin":bins[1]})).unwrap();
+    assert_eq!(ret["path"], json!(volumes.join("second")));
+    assert_eq!(
+        m.service_data_directory(&bins[2]).unwrap(),
+        root.join("consul/consul-2-data")
+    );
+    assert_eq!(
+        m.service_data_directory(&bins[1]).unwrap(),
+        volumes.join("second")
+    );
+    assert!(m.set_storage(&bins[0], &volumes.join("second")).is_err());
+    fs::rename(volumes.join("second"), volumes.join("renamed")).unwrap();
+    fs::create_dir(volumes.join("second")).unwrap();
+    assert!(m.service_data_directory(&bins[1]).is_err());
+    assert!(m.set_storage(&bins[1], &volumes.join("second")).is_err());
+}
+#[test]
+fn shared_log_follows_only_the_live_file_and_never_truncates_a_rotation() {
+    let tmp = tempfile::tempdir().unwrap();
+    let m = instance(tmp.path());
+    let path = tmp.path().join("consul/consul.log");
+    let archive = tmp.path().join("consul/consul-1788890000123456789.log");
+    assert!(!m.read_log("consul", None).unwrap().exists);
+    fs::write(&path, "first\n").unwrap();
+    let first = m.read_log("consul", None).unwrap();
+    fs::rename(&path, &archive).unwrap();
+    fs::write(&path, "replacement\n").unwrap();
+    let next = m.read_log("consul", first.cursor.as_ref()).unwrap();
+    assert_eq!(next.text, "replacement\n");
+    assert!(next.reset);
+    assert!(
+        m.clear_confirmed("consul", &first.cursor.unwrap().id)
+            .is_err()
+    );
+    assert_eq!(fs::read_to_string(&archive).unwrap(), "first\n");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "replacement\n");
+}
+
+fn http(port: u16, request: &str) -> String {
+    let result = Command::new("/usr/bin/curl")
+        .args([
+            "-q",
+            "--noproxy",
+            "*",
+            "-sf",
+            "--max-time",
+            "4",
+            "-X",
+            request,
+            &format!("http://127.0.0.1:{port}/v1/kv/private/item?raw"),
+        ])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{result:?}");
+    String::from_utf8(result.stdout).unwrap()
+}
+
+#[test]
+#[ignore = "requires a preinstalled macOS binary via FLYENV_CONSUL_BIN"]
+fn private_server_preserves_data_across_reopen() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let dir = root.join("program");
+    fs::create_dir(&dir).unwrap();
+    let bin = dir.join("consul");
+    fs::copy(env::var_os("FLYENV_CONSUL_BIN").unwrap(), &bin).unwrap();
+    let listeners: Vec<_> = (0..5)
+        .map(|_| TcpListener::bind("127.0.0.1:0").unwrap())
+        .collect();
+    let ports: Vec<_> = listeners
+        .iter()
+        .map(|l| l.local_addr().unwrap().port())
+        .collect();
+    drop(listeners);
+    let candidate = fixture(&root, "9.0.0");
+    fs::write(&candidate,"#!/bin/sh\nif [ \"$1\" = version ]; then echo 'Consul v9.0.0'; exit; fi\necho rejected-candidate >&2\nexit 27\n").unwrap();
+    let other = root.join("another member");
+    fs::create_dir(&other).unwrap();
+    for reopen in [false, true] {
+        let m = instance(&root);
+        let rows = m
+            .scan(&[dir.clone(), candidate.parent().unwrap().to_path_buf()])
+            .unwrap();
+        let v = &rows.iter().find(|r| r.bin == bin).unwrap().version;
+        select(&m, &bin);
+        let doc = m.read().unwrap();
+        if !reopen {
+            let mut config: Value = serde_json::from_str(&doc.text).unwrap();
+            config["ports"] = json!({"http":ports[0],"server":ports[1],"serf_lan":ports[2],"serf_wan":ports[3],"dns":ports[4],"https":-1,"grpc":-1,"grpc_tls":-1});
+            config["disable_update_check"] = json!(true);
+            m.save(&config.to_string(), &doc.revision).unwrap();
+        }
+        let original = m.service_data_directory(&bin).unwrap();
+        m.check(&bin).unwrap();
+        let status = m.control(ServiceAction::Start, Some(&bin)).unwrap();
+        assert_eq!(status.state, Phase::Running);
+        let pid = status.pid.unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("consul/consul.pid"))
+                .unwrap()
+                .trim(),
+            pid.to_string()
+        );
+        eprintln!("Consul {v} PID {pid} endpoints {ports:?}");
+        assert_eq!(
+            m.control(ServiceAction::Start, Some(&bin)).unwrap().pid,
+            Some(pid)
+        );
+        let ui = Command::new("/usr/bin/curl")
+            .args([
+                "-q",
+                "--noproxy",
+                "*",
+                "-sf",
+                "--max-time",
+                "4",
+                &format!("http://127.0.0.1:{}/ui/", ports[0]),
+            ])
+            .output()
+            .unwrap();
+        assert!(String::from_utf8_lossy(&ui.stdout).contains("<title>Consul"));
+        let dns = Command::new("/usr/bin/dig")
+            .args([
+                "@127.0.0.1",
+                "-p",
+                &ports[4].to_string(),
+                "consul.service.consul",
+                "A",
+                "+short",
+                "+time=2",
+                "+tries=1",
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&dns.stdout).trim(), "127.0.0.1");
+        if !reopen {
+            let put = Command::new("/usr/bin/curl")
+                .args([
+                    "-q",
+                    "--noproxy",
+                    "*",
+                    "-sf",
+                    "--max-time",
+                    "4",
+                    "-X",
+                    "PUT",
+                    "--data",
+                    "retained",
+                    &format!("http://127.0.0.1:{}/v1/kv/private/item", ports[0]),
+                ])
+                .output()
+                .unwrap();
+            assert_eq!(put.stdout, b"true");
+            let busy = TcpListener::bind("127.0.0.1:0").unwrap();
+            let current = m.read().unwrap();
+            let mut config: Value = serde_json::from_str(&current.text).unwrap();
+            config["ports"]["http"] = json!(busy.local_addr().unwrap().port());
+            let changed = m.save(&config.to_string(), &current.revision).unwrap();
+            assert!(m.control(ServiceAction::Restart, Some(&bin)).is_err());
+            assert_eq!(m.status().unwrap().pid, Some(pid));
+            m.save(&current.text, &changed.revision).unwrap();
+            m.set_storage(&bin, &other).unwrap();
+            assert!(fs::read_dir(&other).unwrap().next().is_none());
+            assert_eq!(m.status().unwrap().pid, Some(pid));
+            m.set_storage(&bin, &original).unwrap();
+        }
+        assert_eq!(http(ports[0], "GET"), "retained");
+        if reopen {
+            let current = m.read().unwrap();
+            select(&m, &candidate);
+            m.save(&current.text, &m.read().unwrap().revision).unwrap();
+            select(&m, &bin);
+            let error = m
+                .control(ServiceAction::Start, Some(&candidate))
+                .unwrap_err();
+            assert!(error.message.contains("rejected-candidate"), "{error}");
+            let restored = m.status().unwrap();
+            assert_eq!(restored.bin.as_deref(), Some(bin.as_path()));
+            assert_ne!(restored.pid, Some(pid));
+            eprintln!(
+                "Recovered prior PID {:?} after candidate rejected",
+                restored.pid
+            );
+            assert_eq!(http(ports[0], "GET"), "retained");
+            m.set_storage(&bin, &other).unwrap();
+            let changed = m.control(ServiceAction::Restart, Some(&bin)).unwrap();
+            assert_ne!(changed.pid, restored.pid);
+            assert!(other.join("node-id").is_file());
+            assert_ne!(
+                fs::read(other.join("node-id")).unwrap(),
+                fs::read(original.join("node-id")).unwrap()
+            );
+            assert_eq!(m.service_data_directory(&bin).unwrap(), other);
+            m.set_storage(&bin, &original).unwrap();
+            let back = m
+                .control(
+                    ServiceAction::RestartSaved {
+                        generation: changed.generation,
+                    },
+                    Some(&bin),
+                )
+                .unwrap();
+            assert_ne!(back.pid, changed.pid);
+            assert_eq!(http(ports[0], "GET"), "retained");
+            eprintln!("Picked and original PIDs {:?} {:?}", changed.pid, back.pid);
+        }
+        let logs = m.read_log("consul", None).unwrap();
+        eprintln!("Log {:?} bytes {}", logs.path, logs.text.len());
+        assert!(!logs.text.is_empty());
+        let state = m.control(ServiceAction::Stop, Some(&bin)).unwrap();
+        assert_eq!(state.state, Phase::Stopped);
+        assert!(!root.join("consul/consul.pid").exists());
+        for p in &ports {
+            assert!(std::net::TcpStream::connect(("127.0.0.1", *p)).is_err());
+        }
+        for p in &ports[2..] {
+            UdpSocket::bind(("127.0.0.1", *p)).unwrap();
+        }
+        m.clear_confirmed("consul", &logs.cursor.unwrap().id)
+            .unwrap();
+        assert_eq!(fs::metadata(&logs.path).unwrap().len(), 0);
+        let raft = original.join("raft");
+        let moved = root.join("moved");
+        fs::rename(&raft, &moved).unwrap();
+        assert!(m.check(&bin).is_err());
+        assert!(!raft.exists());
+        fs::rename(&moved, &raft).unwrap();
+        m.shutdown().unwrap();
+    }
+}

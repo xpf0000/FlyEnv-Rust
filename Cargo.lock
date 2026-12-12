@@ -677,6 +677,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "flyenv-consul"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "flyenv-core"
 version = "0.1.0"
 dependencies = [
