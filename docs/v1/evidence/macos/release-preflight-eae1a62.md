@@ -15,7 +15,7 @@ unzip -tq "$package_dir/FlyEnv-Native-PoC-macOS-arm64.zip"
 codesign --verify --deep --strict "$app"
 python3 tests/ui/verify-packaged-nginx.py --app "$app" --nginx /opt/homebrew/bin/nginx \
   --check-folder-cancel --check-scan-folders --check-config-panels --check-config-export \
-  --check-config-import --check-app-log-reveal --check-window-drag
+  --check-config-import --check-app-log-reveal --check-window-drag --check-tab-keyboard
 python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl \
   /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl
 python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" \
@@ -36,5 +36,7 @@ python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" 
 追加复跑 `--check-config-panels --check-app-log-reveal` 在回环端口 54252 上退出 0。Finder 实际选中并分别确认 `app.log`、`nginx.conf`、`access.log` 和 `error.log`，应用仅关闭新开的验证窗口。两份服务日志、配置和应用日志各自与操作前逐字一致。[日志工作流](../../modules/log-reader.md)
 
 再次合跑七项附加检查，回环端口 54572，应用 PID 46608、Nginx PID 46633，退出 0。新增系统鼠标拖动后，AppKit 窗口原点实际移动 40.0 × 28.0 点。[壳层实测](shell.md)
+
+当前命令列出的八项附加检查均已合跑，应用 PID 47133、Nginx PID 47157、回环端口 54767，退出 0。增加的系统左右方向键断言覆盖两个日志标签的选择与焦点。[壳层实测](shell.md)
 
 构建和复验的临时目录已回收。ZIP 保留供 macOS 本地集成预检。[V1 候选验收](../../RELEASE-CHECKLIST.md)

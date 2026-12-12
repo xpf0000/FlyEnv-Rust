@@ -493,6 +493,7 @@ func verifyFinderReveal() -> Int32 {
 }
 
 func dragPrivateWindow() -> Int32 {
+    guard identifier == "window-drag-region" else { return 6 }
     func position(_ element: AXUIElement) -> CGPoint? {
         guard let value = attribute(element, "AXPosition"), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var point = CGPoint.zero
@@ -549,7 +550,41 @@ func dragPrivateWindow() -> Int32 {
     return 0
 }
 
+func verifyTabKeyboard() -> Int32 {
+    guard identifier == "nginx-tabs" else { return 6 }
+    func tab(_ id: String) -> AXUIElement? {
+        let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+        return findElement(in: windows) { attribute($0, "AXIdentifier") as? String == id }
+    }
+    func focused(_ id: String) -> Bool {
+        guard let element = tab(id) else { return false }
+        if attribute(element, "AXFocused") as? Bool == true { return true }
+        guard let value = attribute(app, "AXFocusedUIElement"), CFGetTypeID(value) == AXUIElementGetTypeID()
+        else { return false }
+        return CFEqual(element, value)
+    }
+    let error = "tab-errorLog"
+    let access = "tab-accessLog"
+    guard let first = tab(error), attribute(first, "AXSelected") as? Bool == true else { return 6 }
+    _ = AXUIElementSetAttributeValue(first, "AXFocused" as CFString, kCFBooleanTrue)
+    guard waitFor({ focused(error) }) else {
+        fputs("The private window did not report keyboard focus on the error log tab.\n", stderr)
+        return 7
+    }
+    for (key, expected): (CGKeyCode, String) in [(124, access), (123, error)] {
+        guard postKeyToPrivateWindow(key), waitFor({
+            tab(expected).flatMap { attribute($0, "AXSelected") as? Bool } == true && focused(expected)
+        }) else {
+            fputs("The physical arrow key did not move focus and selection to \(expected).\n", stderr)
+            return 8
+        }
+    }
+    print("Native Left and Right keys moved selection and focus between the two log tabs")
+    return 0
+}
+
 if action == "drag-private-window" { exit(dragPrivateWindow()) }
+if action == "verify-tab-keyboard" { exit(verifyTabKeyboard()) }
 if action == "verify-finder-selection" { exit(verifyFinderReveal()) }
 if action == "watch-finder-installation" { exit(watchFinderInstallation()) }
 if action == "choose-private-folder" { exit(choosePrivateFolder()) }

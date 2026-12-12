@@ -76,7 +76,8 @@ def serve(port):
 
 
 def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_folders,
-           check_config_panels, check_config_export, check_config_import, check_app_log_reveal, check_window_drag):
+           check_config_panels, check_config_export, check_config_import, check_app_log_reveal,
+           check_window_drag, check_tab_keyboard):
     helper = base / 'packaged-application'
     subprocess.run(['/usr/bin/swiftc', ROOT / 'tests/ui/packaged-application.swift', '-o', helper], check=True)
 
@@ -135,6 +136,12 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         with launch_for_file_panels(helper, program, base) as app_pid:
             drive_pid(app_pid, 'wait', 'sidebar-exit')
             drive_pid(app_pid, 'drag-private-window', 'window-drag-region')
+    if check_tab_keyboard:
+        with launch_for_file_panels(helper, program, base) as app_pid:
+            drive_pid(app_pid, 'press', 'nav-nginx')
+            drive_pid(app_pid, 'press', 'tab-errorLog')
+            drive_pid(app_pid, 'selected', 'tab-errorLog')
+            drive_pid(app_pid, 'verify-tab-keyboard', 'nginx-tabs')
     if check_app_log_reveal:
         journal = home / 'app.log'
         original_journal = journal.read_bytes()
@@ -343,6 +350,8 @@ def main():
                         help='Also verify Finder selects the application journal')
     parser.add_argument('--check-window-drag', action='store_true',
                         help='Also drag the private macOS app window by its title strip')
+    parser.add_argument('--check-tab-keyboard', action='store_true',
+                        help='Also drive log tab focus and selection with native arrow keys')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
@@ -356,7 +365,8 @@ def main():
                check_config_export=args.check_config_export,
                check_config_import=args.check_config_import,
                check_app_log_reveal=args.check_app_log_reveal,
-               check_window_drag=args.check_window_drag)
+               check_window_drag=args.check_window_drag,
+               check_tab_keyboard=args.check_tab_keyboard)
 
 
 if __name__ == '__main__':
