@@ -1,0 +1,92 @@
+{
+  "module": "perl",
+  "rows": [
+    {
+      "version": "5.38.4",
+      "path": "/opt/local",
+      "bin": "/opt/local/bin/perl5.38",
+      "enable": true
+    },
+    {
+      "version": "5.34.3",
+      "path": "/opt/local",
+      "bin": "/opt/local/bin/perl5.34",
+      "enable": true
+    },
+    {
+      "version": "5.34.1",
+      "path": "/usr",
+      "bin": "/usr/bin/perl",
+      "enable": true
+    }
+  ],
+  "projects": [
+    {
+      "additionalProjectPorts": [],
+      "binBin": "/opt/local/bin/perl5.34",
+      "binPath": "/opt/local",
+      "binVersion": "5.34.3",
+      "commandType": "command",
+      "comment": "Private Perl HTTP 2",
+      "configPath": [],
+      "envFile": "fixture.env",
+      "envVar": "",
+      "envVarType": "file",
+      "id": "9a936e6443cf91ebba6709fd05d6f95c",
+      "isService": true,
+      "isSudo": false,
+      "logPath": [],
+      "path": "/private/tmp/flyenv-ruby-perl-2e7cypd6/perl/Perl project 2",
+      "pidPath": "",
+      "projectPort": 53818,
+      "runCommand": "exec perl server.pl",
+      "runFile": "",
+      "runInTerminal": false
+    },
+    {
+      "additionalProjectPorts": [],
+      "binBin": "/opt/local/bin/perl5.38",
+      "binPath": "/opt/local",
+      "binVersion": "5.38.4",
+      "commandType": "command",
+      "comment": "Private Perl HTTP 1",
+      "configPath": [],
+      "envFile": "fixture.env",
+      "envVar": "",
+      "envVarType": "file",
+      "id": "ec4d34cfe3ce047899336d2568d4c8da",
+      "isService": true,
+      "isSudo": false,
+      "logPath": [],
+      "path": "/private/tmp/flyenv-ruby-perl-2e7cypd6/perl/Perl project 1",
+      "pidPath": "",
+      "projectPort": 53817,
+      "runCommand": "exec perl server.pl",
+      "runFile": "",
+      "runInTerminal": false
+    }
+  ],
+  "path": [
+    "/opt/local/bin",
+    "/usr/bin"
+  ],
+  "brew": [
+    {
+      "name": "perl",
+      "version": "5.38.4",
+      "installed": false
+    }
+  ],
+  "port": [
+    {
+      "name": "perl5.38",
+      "version": "5.38.4",
+      "installed": false
+    },
+    {
+      "name": "perl5.34",
+      "version": "5.34.3",
+      "installed": false
+    }
+  ]
+}

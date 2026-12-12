@@ -1254,6 +1254,7 @@ dependencies = [
  "flyenv-etcd",
  "flyenv-golang",
  "flyenv-hosts",
+ "flyenv-interpreters",
  "flyenv-java",
  "flyenv-js-runtime",
  "flyenv-mailpit",
@@ -1424,6 +1425,16 @@ dependencies = [
  "socket2",
  "tempfile",
  "x509-cert",
+]
+
+[[package]]
+name = "flyenv-interpreters"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
 ]
 
 [[package]]

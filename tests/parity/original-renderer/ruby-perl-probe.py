@@ -39,7 +39,7 @@ def profile(module):
                 port=[package(name, version) for name, version in zip(ports, versions)])
 
 
-def capture(original, output, fixtures):
+def capture(original, output, fixtures, alias_dialogs=False):
     output.mkdir(parents=True, exist_ok=True)
     snapshots = {}
     for module in ("ruby", "perl"):
@@ -48,6 +48,11 @@ def capture(original, output, fixtures):
             data.update(json.loads((fixtures / f"{module}-profiles.json").read_text()))
         if data["module"] != module or not data["projects"] or not data["rows"]:
             raise ValueError("Expected a nonempty private snapshot for " + module)
+        if alias_dialogs:
+            data["aliasDialogs"] = True
+            data["path"] = [str(Path(data["rows"][1]["bin"]).parent)]
+            for row in data["rows"]:
+                row["typeFlag"] = module
         snapshots[module] = data
     with tempfile.TemporaryDirectory(prefix="flyenv-ruby-perl-renderer-") as work:
         root = Path(work)
@@ -61,6 +66,8 @@ def capture(original, output, fixtures):
             shutil.copyfile(RESOURCES / name, root / name)
         for suffix in ("page.mjs", "adapters.mjs", "captures.cjs"):
             shutil.copyfile(RESOURCES / ("ruby-perl-" + suffix), root / ("bun-deno-" + suffix))
+        if alias_dialogs:
+            shutil.copyfile(RESOURCES / "path-alias-captures.cjs", root / "bun-deno-captures.cjs")
         (root / "index.html").write_text((RESOURCES / "index.html").read_text().replace(
             "/renderer.mjs", "/service-renderer.mjs"))
         (root / "error.log").touch()  # Watched by the isolated host, never opened by these views.
@@ -87,7 +94,8 @@ if __name__ == "__main__":
     parser.add_argument("--original-checkout", type=Path, default=RESOURCES.parents[3] / "FlyEnv")
     parser.add_argument("--fixtures", type=Path, help="Private ruby-profiles.json and perl-profiles.json")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--alias-dialogs", action="store_true", help="Capture original ServiceManager PATH and alias actions")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Requires macOS and the pinned checkout's Electron dependencies")
-    capture(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.fixtures)
+    capture(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.fixtures, args.alias_dialogs)

@@ -48,6 +48,8 @@ export function ManagerTable(p: {
   // The original Homebrew table gives its flexible columns minimum widths of 80 and 210.
   const actionWidth = () => port() ? Math.min(120, width() * 0.23)
     : Math.min(width() * 0.46, (width() - versionWidth() - installedWidth()) * 210 / 290)
+  const heading = () => width() < 650 ? faint : "text-sm font-semibold text-muted-foreground"
+  const library = () => "min-w-0 flex-1 pr-2 " + (width() < 650 ? "pl-3" : "pl-9")
   const name = () => (p.manager === "brew" ? "Homebrew" : "MacPorts")
   const failureKey = (code: string) =>
     (
@@ -94,19 +96,19 @@ export function ManagerTable(p: {
       <Scroll class="flex-1">
         <Table accessibilityLabel={name()}>
           <TableHeader>
-            <TableRow class="h-[49px] items-center border-b border-border">
-              <TableHead class="min-w-0 flex-1 pl-6">
-                <Text class={faint}>{t("managerCatalog.library")}</Text>
+            <TableRow class="h-[53px] items-center border-b border-border">
+              <TableHead class={library()}>
+                <Text class={heading()}>{t("managerCatalog.library")}</Text>
               </TableHead>
-              <TableHead style={{ width: versionWidth() }} class="px-2">
-                <Text class={faint}>{t(port() ? "version" : "managerCatalog.available")}</Text>
+              <TableHead style={{ width: versionWidth() }} class="px-3">
+                <Text class={heading()}>{t(port() ? "version" : "managerCatalog.available")}</Text>
               </TableHead>
               <TableHead style={{ width: installedWidth() }} class="items-center px-2">
-                <Text class={faint}>{t("installed")}</Text>
+                <Text class={heading()}>{t("installed")}</Text>
               </TableHead>
               <If when={!!p.operations}>
                 <TableHead style={{ width: actionWidth() }} class="items-center px-2">
-                  <Text class={faint}>{t("action")}</Text>
+                  <Text class={heading()}>{t("action")}</Text>
                 </TableHead>
               </If>
             </TableRow>
@@ -124,8 +126,8 @@ export function ManagerTable(p: {
                   return packageCommand(p.manager, row(), port() && !program?.elevated ? program : undefined)
                 }
                 return (
-                  <TableRow class="min-h-[49px] items-center border-b border-border hover:bg-accent">
-                    <TableCell class="min-w-0 flex-1 pl-6 pr-2">
+                  <TableRow class="min-h-[49.2px] items-center border-b border-border hover:bg-accent">
+                    <TableCell class={library()}>
                       <Button
                         testID={
                           "copy-catalog-" +
@@ -146,7 +148,7 @@ export function ManagerTable(p: {
                         </Text>
                       </Button>
                     </TableCell>
-                    <TableCell style={{ width: versionWidth() }} class="px-2">
+                    <TableCell style={{ width: versionWidth() }} class="px-3">
                       <Text
                         class={font}
                         style={{ numberOfLines: 1 }}

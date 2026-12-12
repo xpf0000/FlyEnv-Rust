@@ -134,7 +134,6 @@ export const modules: ModuleEntry[] = [
     service: true,
   },
   { id: "gradle", en: "Gradle", zh: "Gradle", group: "language", icon: "gradle", service: false },
-  { id: "perl", en: "Perl", zh: "Perl", group: "language", icon: "perl", service: true },
   {
     id: "roadrunner",
     en: "RoadRunner",
@@ -143,7 +142,6 @@ export const modules: ModuleEntry[] = [
     icon: "roadrunner",
     service: true,
   },
-  { id: "ruby", en: "Ruby", zh: "Ruby", group: "language", icon: "ruby", service: true },
   { id: "rust", en: "Rust", zh: "Rust", group: "language", icon: "rust", service: true },
   {
     id: "swoole-cli",

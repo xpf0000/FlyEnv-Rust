@@ -47,3 +47,7 @@
 ## 先验证原版布局，再接入公共组件
 
 以[原版项目表实拍](evidence/macos/original/bun-deno/README.md)和[同数据复审](reviews/bun-deno-visual.md)为例。1200 × 800 英文浅色，右侧卡片 x294 y88，884 × 692。卡头高 59，搜索框 170 × 24，表头 53，项目行约 49，服务行约 53，Static 行 59。空态也有七列表头。原版项目表的 940 点是内容最小宽，不是改用纵向布局的阈值。保留七列和行操作，宽度不足时保证最右侧操作可达。复拍覆盖空表、停止、运行、悬停、菜单和编辑，核对真实按键与进程结果。项目和服务的交互断言见[补充前审](reviews/project-and-service-rows-pre.md)。
+
+## Ruby、Perl 和公共安装行
+
+原版固定 c39c72d，先运行[前审探针](reviews/ruby-perl-visual-pre.md)。再按真实窗口输入复拍[原版](evidence/macos/original/ruby-perl/)与[原生](evidence/macos/ruby-perl/)，1200 × 800，2×，浅色英文。比较右侧主区，原版左侧预留 280 点。项目行按 ID 独占菜单并验证滚动后的悬停、点击、运行与停止状态。Version 小号来源选择器、地球、刷新、表头和列内容按真实表格校正。差异与覆盖范围见[独立复核](reviews/ruby-perl-visual.md)。[PATH、别名原版图](evidence/macos/original/path-alias/)由同一探针加 --alias-dialogs 复拍，应用数据与 IPC 均隔离。

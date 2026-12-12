@@ -70,6 +70,8 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 
 ### 验证 Unix 定时任务
 
+Ruby 与 Perl 使用 `python3 -B tests/ui/verify-ruby-perl.py --screenshots-dir <临时目录>`。按脚本指定两种 Ruby 和两种 Perl 的现有安装，版本与命令见[实测记录](v1/evidence/macos/ruby-perl.md)。`--probe-menu press` 和 `--probe-menu hover` 只复测两行菜单互斥。仅查询私有包管理器样本。
+
 Bun 与 Deno 使用 `python3 tests/ui/verify-bun-deno.py --bun <1.3.14/bun> <1.2.23/bun> --deno <2.9.9/deno> <2.4.5/deno> --screenshots-dir <临时目录>`。原程序只作复制来源。添加 `--bun-archive <官方 zip> --deno-archive <官方 zip>` 验证缓存安装及移除。原版对照按[同状态探针](v1/evidence/macos/original/bun-deno/README.md)操作。
 
 Qdrant 使用 `python3 tests/ui/verify-qdrant.py --releases <同时含 1.17.1/qdrant 和 1.18.3/qdrant 的目录> --dashboard <v0.2.13 的 dist-qdrant.zip> --archive <1.18.3 arm64 官方 tar.gz> --screenshots-dir <临时目录>`。仅复制程序。完整测试访问线上目录和摘要，使用系统剪贴板。`--service-only` 可单验离线服务，省略 --archive。见[窗口回放](v1/evidence/macos/qdrant-window.md)。

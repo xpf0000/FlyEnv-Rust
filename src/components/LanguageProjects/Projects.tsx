@@ -49,6 +49,7 @@ export function Projects(p: ProjectsProps) {
     width = signal(882)
   const quick = signal<{ id: string; revision: string } | undefined>(undefined)
   const extra = signal("")
+  const activeMenu = signal("")
   const order = signal<{ id: string; index: number; revision: string } | undefined>(undefined)
   const grid = computed(() => Math.max(940, width() - 2))
   const pathWidth = computed(() => Math.ceil((grid() - 780) / 2))
@@ -157,7 +158,7 @@ export function Projects(p: ProjectsProps) {
   return (
     <View class={panel} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <View class="h-[59px] flex-row items-center gap-4 border-b border-border px-3">
-        <Text class="text-base text-foreground">{p.title}</Text>
+        <Text class="text-sm text-foreground">{p.title}</Text>
         <View class="h-6 w-[171px] flex-row items-center rounded border border-input bg-card focus-within:border-primary">
           <Input
             testID="project-search"
@@ -224,7 +225,7 @@ export function Projects(p: ProjectsProps) {
           />
         </View>
       </If>
-      <Scroll testID="project-scroll" horizontal class="min-h-0 flex-1">
+      <Scroll testID="project-scroll" bounces={false} horizontal class="min-h-0 flex-1">
         <View style={{ width: grid() }} class="h-full">
           <ProjectHeader linksWidth={300} pathWidth={pathWidth()} />
           <If when={!items().length && !p.store.error()}>
@@ -234,12 +235,13 @@ export function Projects(p: ProjectsProps) {
               </Text>
             </View>
           </If>
-          <Scroll class="min-h-0 flex-1">
+          <Scroll bounces={false} class="min-h-0 flex-1">
             <Each of={items()} key={(item) => item.id}>
               {(item) => (
                 <View>
                   <ProjectRow
                     page={p}
+                    activeMenu={activeMenu}
                     item={item()}
                     pathWidth={pathWidth()}
                     linksWidth={300}

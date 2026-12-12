@@ -16,10 +16,30 @@ pub enum BrewLookup {
     Versioned,
 }
 
+/// Optional MacPorts-specific name and filters, supplied by the module.
+#[derive(Clone, Copy)]
+pub struct PortQuery {
+    pub name: &'static str,
+    /// Space-separated category sequence, or empty to allow any category.
+    pub category: &'static str,
+    /// Require a numeric suffix with optional dotted components instead of optional digits.
+    pub dotted_version: bool,
+}
+
+impl From<&'static str> for PortQuery {
+    fn from(name: &'static str) -> Self {
+        Self {
+            name,
+            category: "",
+            dotted_version: false,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct CatalogSpec {
     pub package: &'static str,
-    pub port_package: Option<&'static str>,
+    pub port_package: Option<PortQuery>,
     pub brew_lookup: BrewLookup,
     pub row_actions: bool,
     pub official_brew: Option<OfficialBrew>,

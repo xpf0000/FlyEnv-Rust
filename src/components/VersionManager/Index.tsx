@@ -54,6 +54,7 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
           <IconButton
             id="catalog-refresh"
             name="icon_refresh"
+            size={24}
             label={t("refresh")}
             disabled={
               source() === "static"
@@ -67,6 +68,7 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
         <If when={!p.provider.title || options().length > 1}>
           <Segments
             id="version-source"
+            joined="small"
             value={source() ?? ""}
             onChange={choose}
             items={options().map((value) => ({ value, title: titles[value] }))}
@@ -75,6 +77,7 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
         <If when={p.provider.homepage}>
           <IconButton
             name="http"
+            size={20}
             label={p.provider.homepage!.label}
             onPress={() => void openUrl(p.provider.homepage!.url).catch(fail)}
           />

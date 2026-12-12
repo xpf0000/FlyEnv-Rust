@@ -1,0 +1,68 @@
+const assert = require("node:assert/strict")
+const fs = require("node:fs")
+const path = require("node:path")
+
+module.exports = async ({root, w, js, until, wait}) => {
+  const click = (selector, i = 0) => js("document.querySelectorAll(" + JSON.stringify(selector) + ")[" + i + "].click()")
+  const shot = async name => {
+    await wait(440)
+    const boxes = await js(`[...document.querySelectorAll(".el-dialog,.el-dialog__title,.el-dialog th,.el-dialog .el-table__row,.el-dialog .el-button,.el-dialog input,.host-list-poper,.el-popconfirm")].filter(e=>e.offsetWidth).map(e=>{
+      const {x,y,width,height}=e.getBoundingClientRect()
+      return [e.classList[0],e.innerText.trim().slice(0,32),x,y,width,height]
+    })`)
+    console.log(name, JSON.stringify(boxes))
+    fs.writeFileSync(path.join(root, "original-" + name + ".png"), (await w.webContents.capturePage()).toPNG())
+  }
+  w.setContentSize(1200,800)
+  await w.loadFile(path.join(root,"capture-build/index.html"),{query:{module:"ruby",baseDir:"/private/tmp/flyenv-ruby-perl/data"}})
+  await until("document.querySelector('.el-table__empty-text')")
+  await click(".el-radio-button",1)
+  const env = ".el-table__row td:nth-child(4) button"
+  const statuses = () => js("[...document.querySelectorAll('"+env+"')].map(b=>b.className)")
+  await until("document.querySelectorAll('"+env+"').length===2")
+  const colors = await statuses()
+  assert.match(colors[0],/primary/)
+  assert.match(colors[1],/warning/)
+  await click(env)
+  assert.match((await statuses())[0],/current-set/)
+  await click(env)
+  const [x,y] = await js("(()=>{const r=document.querySelector('.el-table__row td:last-child .status').getBoundingClientRect();return [Math.round(r.x+10),Math.round(r.y+10)]})()")
+  w.webContents.sendInputEvent({type:"mouseMove", x,y})
+  await until("[...document.querySelectorAll('.host-list-menu')].some(e=>e.offsetWidth)")
+  await shot("path-managed")
+  await js("[...document.querySelectorAll('.host-list-menu li')].find(e=>e.offsetWidth && e.innerText.includes('Set Alias')).click()")
+  w.webContents.sendInputEvent({type:"mouseMove",x:2,y:2})
+  const list=".host-link-dialog"
+  const edit=".host-edit.new-project"
+  const input=edit+" input"
+  const type=name=>js("(()=>{const input=document.querySelector('"+input+"');input.value="+JSON.stringify(name)+";input.dispatchEvent(new Event('input',{bubbles:true}))})()")
+  const save=()=>click(edit+" .dialog-footer button",1)
+  await until("document.querySelector('.host-link-dialog .el-table__empty-text')")
+  await shot("alias-empty")
+  await click(list+" button.el-button--primary")
+  await until("document.querySelector('"+input+"')")
+  await save()
+  await until("document.querySelector('"+input+".error')")
+  await shot("alias-invalid")
+  await type("ruby33")
+  await shot("alias-add")
+  await save()
+  await until("!document.querySelector('"+input+"') && document.querySelector('.host-link-dialog .el-table__row')")
+  await shot("alias-list")
+  const row=list+" .el-table__row"
+  await click(row+" td:first-child button")
+  assert.equal(await js("window.copied"),"ruby33")
+  await click(row+" td:nth-child(2) button")
+  assert.match(await js("window.revealed"),/\/alias\/ruby33$/)
+  await click(row+" td:last-child button")
+  await until("document.querySelector('"+input+"')?.value==='ruby33'")
+  await type("ruby335")
+  await shot("alias-edit")
+  await save()
+  await until("!document.querySelector('"+input+"') && document.querySelector('.host-link-dialog .el-table__row').innerText.includes('ruby335')")
+  await click(row+" td:last-child button",1)
+  await until("document.querySelector('.el-popconfirm')")
+  await shot("alias-delete")
+  await click(".el-popconfirm button.el-button--primary")
+  await until("!document.querySelector('.host-link-dialog .el-table__row')")
+}

@@ -1,4 +1,4 @@
-import { Image, Text, View } from "nsh"
+import { Image, Text, View, type Signal } from "nsh"
 import { Button, Tooltip } from "nsh/base"
 import { t } from "../../lang"
 import { fail, notify } from "../../core/Notification"
@@ -39,6 +39,7 @@ export function ProjectHeader(p: { linksWidth: number; pathWidth: number }) {
 
 export function ProjectRow(p: {
   page: ProjectsProps
+  activeMenu: Signal<string>
   item: LanguageProject
   linksWidth: number
   pathWidth: number
@@ -208,6 +209,7 @@ export function ProjectRow(p: {
       <View class="w-[110px] items-center">
         <ProjectMenu
           project={p.item}
+          activeMenu={p.activeMenu}
           disabled={p.disabled || pending()}
           editing={p.editing}
           editor={p.page.editor}

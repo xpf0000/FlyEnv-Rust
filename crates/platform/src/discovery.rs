@@ -155,6 +155,7 @@ fn legacy_roots() -> Vec<PathBuf> {
 fn existing_aliases(
     roots: &[PathBuf],
     executable_name: &str,
+    versioned: Option<fn(&str) -> bool>,
     batch: &DirectoryBatch,
     permit: &ScanPermit<'_>,
 ) -> io::Result<BTreeMap<PathBuf, Vec<String>>> {
@@ -191,7 +192,7 @@ fn existing_aliases(
                     if cfg!(windows) {
                         n.eq_ignore_ascii_case(executable_name)
                     } else {
-                        n == executable_name
+                        n == executable_name || versioned.is_some_and(|accept| accept(n))
                     }
                 })
             {
@@ -256,6 +257,19 @@ pub fn discover_with_layout(
     environment: &DiscoveryEnvironment,
     batch: &DirectoryBatch,
 ) -> io::Result<Vec<Candidate>> {
+    discover_with_port_binaries(layout, managed, custom, permit, environment, batch, None)
+}
+
+/// Some MacPorts interpreters share a bin directory without an unversioned link.
+pub fn discover_with_port_binaries(
+    layout: DiscoveryLayout<'_>,
+    managed: Option<&Path>,
+    custom: &[PathBuf],
+    permit: &ScanPermit<'_>,
+    environment: &DiscoveryEnvironment,
+    batch: &DirectoryBatch,
+    versioned: Option<fn(&str) -> bool>,
+) -> io::Result<Vec<Candidate>> {
     let DiscoveryLayout {
         name: binary_name,
         formula,
@@ -319,6 +333,22 @@ pub fn discover_with_layout(
             search.walk(root, source, 1)?;
         }
         search.walk(Path::new("/opt/local"), "MacPorts", 1)?;
+        if let Some(accept) = versioned
+            && let Some(entries) = listing(batch, Path::new("/opt/local/bin"), permit)?
+        {
+            for path in entries.files_and_links() {
+                permit.check()?;
+                if path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(accept)
+                    && let Some(real) = executable(path)
+                    && trusted_system_path(&real)
+                {
+                    search.bins.entry(real).or_insert("MacPorts");
+                }
+            }
+        }
         for dir in ["/", "/opt", "/usr", "/usr/local"] {
             search.walk(Path::new(dir), "System", 1)?;
         }
@@ -334,7 +364,7 @@ pub fn discover_with_layout(
     for dir in custom {
         search.walk(dir, "Custom", 1)?;
     }
-    let mut aliases = existing_aliases(&roots, &name, batch, permit)?;
+    let mut aliases = existing_aliases(&roots, &name, versioned, batch, permit)?;
     Ok(search
         .bins
         .into_iter()

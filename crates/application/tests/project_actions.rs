@@ -214,7 +214,9 @@ fn project_environment_is_one_existing_file_for_each_language() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().canonicalize().unwrap();
     let app = AppContext::open(root.join("data")).unwrap();
-    for module in ["node", "bun", "deno", "python", "java", "golang"] {
+    for module in [
+        "node", "bun", "deno", "python", "java", "golang", "ruby", "perl",
+    ] {
         let work = root.join(format!("{module} 项目"));
         fs::create_dir(&work).unwrap();
         let path = work.join(".flyenv");

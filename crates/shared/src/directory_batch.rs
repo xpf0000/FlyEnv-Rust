@@ -21,6 +21,13 @@ impl DirectoryListing {
         })
     }
 
+    /// Match names before resolving links, including versioned package executables.
+    pub fn files_and_links(&self) -> impl Iterator<Item = &Path> {
+        self.0.iter().filter_map(|(path, kind)| {
+            (kind.is_file() || kind.is_symlink()).then_some(path.as_path())
+        })
+    }
+
     pub fn files(&self) -> impl Iterator<Item = &Path> {
         self.0
             .iter()

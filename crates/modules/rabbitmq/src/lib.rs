@@ -122,7 +122,7 @@ impl SoftwareModule for RabbitMQModule {
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         Some(flyenv_module_api::package_catalog::CatalogSpec {
             package: "rabbitmq",
-            port_package: Some("rabbitmq-server"),
+            port_package: Some("rabbitmq-server".into()),
             brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
             row_actions: false,
             official_brew: None,

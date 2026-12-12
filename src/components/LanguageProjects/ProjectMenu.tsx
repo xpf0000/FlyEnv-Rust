@@ -1,4 +1,4 @@
-import { cleanup, Clipboard, Image, Overlay, signal, Text, View, type Bounds, type ViewRef } from "nsh"
+import { cleanup, Clipboard, Image, Overlay, signal, Text, View, type Bounds, type Signal, type ViewRef } from "nsh"
 import { Button, Popover, Slider } from "nsh/base"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
@@ -25,6 +25,7 @@ async function copy(path: string) {
 
 export function ProjectMenu(p: {
   project: LanguageProject
+  activeMenu: Signal<string>
   disabled: boolean
   editing: boolean
   editor?: ProjectOpenTarget
@@ -43,7 +44,8 @@ export function ProjectMenu(p: {
   preview: (index: number) => void
   finish: () => void
 }) {
-  const visible = signal(false),
+  const id = p.project.id
+  const visible = () => p.activeMenu() === id,
     sorting = signal<Bounds | undefined>(undefined)
   let sortRow!: ViewRef
   let leave: ReturnType<typeof setTimeout> | undefined
@@ -52,7 +54,10 @@ export function ProjectMenu(p: {
     clearTimeout(leave)
     clearTimeout(enter)
   }
-  cleanup(clear)
+  cleanup(() => {
+    clear()
+    if (visible()) p.activeMenu.set("")
+  })
   const sort = async () => {
     const row = await sortRow?.measure()
     if (row && visible()) sorting.set({ origin: row.pagePosition, size: row.bounds.size })
@@ -65,7 +70,8 @@ export function ProjectMenu(p: {
   }
   const show = (next: boolean) => {
     clear()
-    visible.set(next && !p.editing)
+    if (next && !p.editing) p.activeMenu.set(id)
+    else if (visible()) p.activeMenu.set("")
   }
   const hideLater = () => {
     clear()
@@ -75,7 +81,7 @@ export function ProjectMenu(p: {
     <Button
       testID={"project-" + key + "-" + p.project.id}
       accessibilityLabel={title}
-      class="h-[35.6px] flex-row items-center gap-3 px-[15px] hover:bg-[#466c99]/50 focus-visible:bg-[#466c99]/50 disabled:opacity-60"
+      class="h-[35.6px] flex-row items-center gap-3 px-[15px] hover:bg-[#466c99]/50 dark:hover:bg-[#4f5269] focus-visible:bg-[#466c99]/50 disabled:opacity-60"
       disabled={disabled}
       onPress={() => {
         if (key !== "sort") show(false)
@@ -95,8 +101,7 @@ export function ProjectMenu(p: {
         align="start"
         offset={12}
         margin={10}
-        popupClass="rounded shadow-md bg-[#466c99]/60"
-        popupStyle={{ backdropFilter: "blur(5px)" }}
+        popupClass="rounded shadow-md bg-[#91a8c4] dark:bg-[#3f4358]"
         trigger={
           <Button
             disabled={p.editing}
@@ -104,7 +109,11 @@ export function ProjectMenu(p: {
             accessibilityLabel={label("operation")}
             onMouseEnter={() => {
               clear()
-              enter = setTimeout(() => show(true), 180)
+              // A delayed hover must not replace a menu opened by a later click.
+              const previous = p.activeMenu()
+              enter = setTimeout(() => {
+                if (p.activeMenu() === previous || !p.activeMenu()) show(true)
+              }, 180)
             }}
             onMouseLeave={hideLater}
             class="size-7 items-center justify-center rounded focus-visible:outline"
@@ -151,8 +160,7 @@ export function ProjectMenu(p: {
           margin={10}
           onPressOutside={finish}
           onCancel={finish}
-          class="rounded shadow-md bg-[#466c99]/60"
-          style={{ backdropFilter: "blur(5px)" }}
+          class="rounded shadow-md bg-[#91a8c4] dark:bg-[#3f4358]"
         >
           <View class="h-[265px] w-[98px] items-center pt-[35px]">
             <Slider

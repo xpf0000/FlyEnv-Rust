@@ -573,6 +573,28 @@ pub(crate) fn register(
             })?;
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        use flyenv_interpreters::{InterpreterModule, Runtime, perl, ruby};
+        for (runtime, manifest) in [
+            (Runtime::Ruby, ruby::MANIFEST),
+            (Runtime::Perl, perl::MANIFEST),
+        ] {
+            let directory = root.to_owned();
+            let cache = cache.clone();
+            let environment = environment.clone();
+            let entitlement = Arc::clone(&project_entitlement);
+            registry.register(manifest, move || {
+                Ok(Arc::new(InterpreterModule::new(
+                    runtime,
+                    &directory,
+                    cache.clone(),
+                    environment.clone(),
+                    Arc::clone(&entitlement),
+                )?))
+            })?;
+        }
+    }
     let python_entitlement = Arc::clone(&project_entitlement);
     let python_root = root.to_owned();
     let python_cache = cache.clone();

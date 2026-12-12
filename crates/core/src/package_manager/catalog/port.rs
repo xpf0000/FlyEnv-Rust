@@ -1,17 +1,40 @@
 use super::*;
-use flyenv_module_api::package_catalog::PackageRow;
+use flyenv_module_api::package_catalog::{PackageRow, PortQuery};
+
+fn matches_name(query: PortQuery, name: &str) -> bool {
+    let Some(suffix) = name.strip_prefix(query.name) else {
+        return false;
+    };
+    if query.dotted_version {
+        suffix
+            .split('.')
+            .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+    } else {
+        suffix.bytes().all(|b| b.is_ascii_digit())
+    }
+}
+
+fn matches_category(required: &[&str], categories: &str) -> bool {
+    required.is_empty()
+        || categories
+            .split_ascii_whitespace()
+            .collect::<Vec<_>>()
+            .windows(required.len())
+            .any(|group| group == required)
+}
 
 pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<PackageCatalog> {
-    let package = spec.port_package.unwrap_or(spec.package);
+    let query = spec.port_package.unwrap_or_else(|| spec.package.into());
+    let suffix = if query.dotted_version {
+        "[0-9.]+"
+    } else {
+        "[0-9]*"
+    };
+    let pattern = format!("^{}{suffix}$", query.name);
+    let category: Vec<_> = query.category.split_ascii_whitespace().collect();
     let mut result = PackageCatalog::default();
-    let search = reader.read(&[
-        "search",
-        "--name",
-        "--line",
-        "--regex",
-        &format!("^{}[0-9]*$", package),
-    ])?;
-    if search.trim() == format!("No match for ^{}[0-9]*$ found", package) {
+    let search = reader.read(&["search", "--name", "--line", "--regex", &pattern])?;
+    if search.trim() == format!("No match for {pattern} found") {
         return Ok(result);
     }
     for line in search.lines().filter(|s| !s.trim().is_empty()) {
@@ -20,14 +43,11 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
             partial(malformed("Invalid MacPorts catalog row"), &mut result)?;
             continue;
         }
-        if !fields[0]
-            .strip_prefix(package)
-            .is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit()))
-        {
+        if !matches_name(query, fields[0]) {
             partial(malformed("Unexpected MacPorts package name"), &mut result)?;
             continue;
         }
-        if !fields[3].contains(spec.port_description) {
+        if !matches_category(&category, fields[2]) || !fields[3].contains(spec.port_description) {
             continue;
         }
         let companions = spec

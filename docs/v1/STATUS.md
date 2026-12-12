@@ -2,7 +2,7 @@
 
 本次 V1 只实现并验收 macOS，以固定原版在 macOS 的实际行为为准。第三方系统软件构建由原版已集成的包管理器处理。Windows 和 Linux 的既有证据保留为历史记录。[任务边界](GOAL.md)
 
-固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 33 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
+固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 35 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
@@ -36,6 +36,7 @@
 | Elasticsearch | 真实 8.19.19、9.4.4 和附带 JDK 在普通窗口验证索引持久、安装切换、文档和回收。独立正式后端复跑同时验证候选失败恢复和两个真实 JVM 监听。固定原版同数据截图已入库。原版受保护配置已复跑 8.19.19 与 9.4.4 的认证、TLS 和索引重开。新版受保护模式、版本库和外部集群待验。[实测与对照](evidence/macos/elasticsearch-service.md) |
 | MinIO | 两个真实发行的正常窗口已验证私有目录、S3 签名对象、分版本日志、可选 Console 和重开。独立后端复跑验证失败恢复及当前代次凭据。原生复制按钮已接入，实际剪贴板、浏览器和软件源待验。[运行证据](evidence/macos/minio-service.md) |
 | 语言项目 | [公共表单后审](reviews/project-edit-post.md)已复核命令键入、滚动和分段。六个模块共用[项目许可检查](evidence/macos/project-license-authority.md)，已验证前三个项目、激活和失效。真实窗口验证[搜索和跳转](evidence/macos/project-license-window.md)。[许可后审](reviews/project-license-post.md)关闭及重载后关闭均通过。[项目环境](evidence/macos/project-environment.md)验证新增文件、手写行、共用目录、逐次启动及终端变量。已复跑四窗，核实完整表单恢复文件时进程未重启，见[运行环境后审](reviews/project-runtime-env-post.md)。[跨模块授权后审](reviews/project-shell-post.md)修复了换路径失败时的旧授权。临时 HOME 在正常窗口通过取消、确认和删除。可用 python3 tests/ui/verify-project-shell.py 重验。下一项先查原版 Ruby、Perl 的版本源和同态窗口。 |
+| Ruby 和 Perl | [实测](evidence/macos/ruby-perl.md)四个真实解释器通过项目 HTTP、重开、日志和独立回收。冷启动组与列表刷新同时触发的扫描互相取消已修复并独立复跑。包目录只做隔离查询，公共环境操作另核。 |
 | Bun 和 Deno | [四窗口](evidence/macos/bun-deno-window.md)分别实测双项目、双版本 HTTP、独立停止、日志、跨页和重开。已修复仅改备注换 PID 和原路径换版无法重选。[Static](evidence/macos/bun-deno-static.md)已核对真实目录、摘要和取消，Homebrew 仅 Deno。[公共项目表](evidence/macos/project-rows.md)已恢复七列、悬停、快编、排序和操作菜单，接入现有 .flyenv 编辑与普通无 PID 的一次性终端派发。[新增和编辑](evidence/macos/project-editor.md)已实测右抽屉、损坏端口修复和命令原文保存。两个官方 ZIP 的窗口安装和确认卸载分别通过。继续核对授权跳转、目录环境合并、系统选择器与双击。真实用户环境、外部消费者与旧数据待验。 |
 | Qdrant | [普通窗口](evidence/macos/qdrant-window.md)通过 1.17.1 与 1.18.3 独立向量读写、真实仪表盘与切换重开，修复了首次绑定失败后的重试。[Static](evidence/macos/qdrant-static.md)已验证官方缓存、安装及确认删除。[独立后审](reviews/qdrant-post.md)和[九组对照](evidence/macos/original/qdrant/README.md)已完成。公共悬停差异、旧数据接管、系统浏览器、完整在线传输与公共消费者待验。 |
 | R-Nacos | [普通窗口](evidence/macos/rnacos-window.md)实测 0.8.6 读写、三监听和重开。0.8.9 已复验首启失败恢复、日志段改名及截短保护。[Static](evidence/macos/rnacos-static.md) 与隔离 Homebrew 的安装和卸载通过，[后审](reviews/rnacos-post.md)与[九组视觉对照](evidence/macos/original/rnacos/README.md)已复核。旧版通配监听、跨版本库、完整网络传输及系统包写入未验。 |

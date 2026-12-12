@@ -1,0 +1,234 @@
+use super::*;
+use flyenv_module_api::service::{Installation, InstallationScan};
+use flyenv_platform::{
+    discovery::{DiscoveryLayout, discover_with_port_binaries, version_components},
+    scan,
+};
+use flyenv_shared::directory_batch::DirectoryBatch;
+use std::{
+    process::{Command, Output},
+    time::Duration,
+};
+
+impl Runtime {
+    fn version_arg(self) -> &'static str {
+        match self {
+            Self::Ruby => "-v",
+            Self::Perl => "--version",
+        }
+    }
+
+    fn banner(self, line: &str) -> Option<String> {
+        let marker = match self {
+            Self::Ruby => "ruby ",
+            Self::Perl => "v",
+        };
+        line.match_indices(marker).find_map(|(at, _)| {
+            let digits = line[at + marker.len()..]
+                .split(|c: char| !c.is_ascii_digit() && c != '.')
+                .next()?;
+            let parts = digits
+                .split('.')
+                .take(5)
+                .take_while(|n| !n.is_empty())
+                .collect::<Vec<_>>();
+            let version = version_components(&parts.join("."))?;
+            Some(
+                version
+                    .iter()
+                    .map(u32::to_string)
+                    .collect::<Vec<_>>()
+                    .join("."),
+            )
+        })
+    }
+
+    fn parse(self, output: Output) -> Result<String> {
+        let out = String::from_utf8_lossy(&output.stdout);
+        let err = String::from_utf8_lossy(&output.stderr);
+        if !output.status.success() {
+            let reason = err
+                .lines()
+                .chain(out.lines())
+                .find(|s| !s.trim().is_empty())
+                .unwrap_or("");
+            return Err(Error::new(
+                "probe",
+                format!(
+                    "{} {} ({}): {}",
+                    self.id(),
+                    self.version_arg(),
+                    output.status,
+                    reason.chars().take(256).collect::<String>()
+                ),
+            ));
+        }
+        out.lines()
+            .chain(err.lines())
+            .find_map(|line| self.banner(line))
+            .ok_or_else(|| {
+                Error::new(
+                    "version",
+                    format!("Executable did not report a {} version", self.id()),
+                )
+            })
+    }
+}
+
+fn ruby_bin(name: &str) -> bool {
+    name.strip_prefix("ruby")
+        .and_then(version_components)
+        .is_some_and(|v| v.len() == 2)
+}
+fn perl_bin(name: &str) -> bool {
+    name == "perl5"
+        || name
+            .strip_prefix("perl")
+            .and_then(version_components)
+            .is_some_and(|v| v[0] == 5)
+}
+
+impl InstallationProvider for InterpreterModule {
+    fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
+        scan::with_deadline(scan::deadline(), || {
+            self.environment.generation();
+            self.scan_in_batch(dirs, &Default::default())
+        })
+    }
+    fn scan_in_batch(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<Vec<Installation>> {
+        self.scan_report_in_batch(dirs, batch)?.verified()
+    }
+    fn scan_report_in_batch(
+        &self,
+        dirs: &[PathBuf],
+        batch: &DirectoryBatch,
+    ) -> Result<InstallationScan> {
+        self.with_scan_owner(|| self.discover(dirs, batch))
+    }
+}
+
+impl InterpreterModule {
+    // Group starts and list refreshes must not supersede each other's scan permits.
+    // Wait outside the global scan slots and keep the caller's cancellation and deadline.
+    fn with_scan_owner<T>(&self, run: impl FnOnce() -> Result<T>) -> Result<T> {
+        let limit = scan::deadline();
+        scan::with_deadline(limit, || {
+            loop {
+                scan::check_deadline(limit)?;
+                match self.scan_owner.try_lock() {
+                    Ok(_guard) => return run(),
+                    Err(std::sync::TryLockError::WouldBlock) => {
+                        std::thread::sleep(Duration::from_millis(20))
+                    }
+                    Err(std::sync::TryLockError::Poisoned(_)) => {
+                        return Err(Error::new("lock", "Interpreter scan unavailable"));
+                    }
+                }
+            }
+        })
+    }
+
+    pub(super) fn discover_binding(&self, bin: &Path) -> Result<()> {
+        self.with_scan_owner(|| {
+            if !lock(&self.verified)?.contains_key(bin) {
+                self.environment.generation();
+                self.discover(&self.get_preferences()?.dirs, &Default::default())?
+                    .verified()?;
+            }
+            Ok(())
+        })
+    }
+
+    fn discover(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<InstallationScan> {
+        let permit = self.scans.start()?;
+        let name = self.runtime.id();
+        let ruby_roots = [(Path::new("/opt/local/lib"), "MacPorts")];
+        let layout = DiscoveryLayout {
+            name,
+            formula: name,
+            alternatives: &[],
+            system_roots: if self.runtime == Runtime::Ruby {
+                &ruby_roots
+            } else {
+                &[]
+            },
+        };
+        let rows = discover_with_port_binaries(
+            layout,
+            None,
+            dirs,
+            &permit,
+            &self.environment,
+            batch,
+            Some(match self.runtime {
+                Runtime::Ruby => ruby_bin,
+                Runtime::Perl => perl_bin,
+            }),
+        )?;
+        let mut verified = BTreeMap::new();
+        let mut report = InstallationScan::default();
+        let rule = match self.runtime {
+            Runtime::Ruby => "ruby/-v/1",
+            Runtime::Perl => "perl/--version/1",
+        };
+        let home = self.projects.root().join("probe-home");
+        if home.canonicalize()? != home {
+            return Err(Error::new("ownership", "Invalid runtime probe directory"));
+        }
+        for row in rows {
+            let version = self
+                .cache
+                .probe_with_fingerprint(
+                    &row.bin,
+                    rule,
+                    || permit.check(),
+                    |v: &String| version_components(v).is_some(),
+                    |bin| {
+                        let out = permit.command_output(
+                            Command::new(bin)
+                                .arg(self.runtime.version_arg())
+                                .env_clear()
+                                .current_dir(bin.parent().unwrap_or(&home))
+                                .env("HOME", &home)
+                                .env("TMPDIR", &home)
+                                .env("PATH", "/usr/bin:/bin"),
+                            Duration::from_secs(5),
+                        )?;
+                        self.runtime.parse(out)
+                    },
+                )
+                .map(|(version, identity)| {
+                    verified.insert(
+                        row.bin.clone(),
+                        Installed {
+                            version: version.clone(),
+                            dir: row.install_dir.clone(),
+                            identity,
+                        },
+                    );
+                    version
+                });
+            report.record(
+                Installation {
+                    components: Default::default(),
+                    install_dir: row.install_dir,
+                    bin: row.bin,
+                    version: String::new(),
+                    in_path: row.in_path,
+                    in_environment: row.in_environment,
+                    source: row.source.into(),
+                    aliases: row.aliases,
+                    paths: Default::default(),
+                },
+                version,
+            );
+        }
+        report
+            .items
+            .sort_by_key(|r| std::cmp::Reverse(version_components(&r.version)));
+        let mut current = lock(&self.verified)?;
+        permit.check()?;
+        *current = verified;
+        Ok(report)
+    }
+}

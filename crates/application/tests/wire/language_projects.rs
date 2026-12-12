@@ -175,6 +175,17 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
             JsRuntimeModule::new(runtime, other.path(), cache, Default::default(), inactive)
                 .unwrap(),
         )
+    } else if matches!(module, "ruby" | "perl") {
+        use flyenv_interpreters::{InterpreterModule, Runtime};
+        let runtime = if module == "ruby" {
+            Runtime::Ruby
+        } else {
+            Runtime::Perl
+        };
+        Box::new(
+            InterpreterModule::new(runtime, other.path(), cache, Default::default(), inactive)
+                .unwrap(),
+        )
     } else if module == "java" {
         Box::new(
             flyenv_java::JavaModule::new(other.path(), cache, Default::default(), inactive)

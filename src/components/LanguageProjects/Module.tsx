@@ -32,6 +32,7 @@ type Options = {
   catalogSessions?: TerminalSessions
   managers?: readonly Manager[]
   archiveHomepage?: string
+  catalogHomepage?: string
   staticSource?: (refreshInstalled: () => Promise<boolean>) => StaticController
   additional?: (refreshInstalled: () => Promise<boolean>, current: () => boolean) => {
     tabs: ModuleTab[]
@@ -59,9 +60,10 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
           installed: list.refreshAfterChange,
         })
       : undefined
+    const homepage = options.archiveHomepage ?? options.catalogHomepage
     const versions = staticSource || (catalogs && operations) ? {
       catalogs, operations, static: staticSource,
-      homepage: options.archiveHomepage ? { label: metadata.label.en, url: options.archiveHomepage } : undefined,
+      homepage: homepage ? { label: metadata.label.en, url: homepage } : undefined,
     } : undefined
     const additional = options.additional?.(list.refreshAfterChange, current)
     const files = new ProjectDocuments({

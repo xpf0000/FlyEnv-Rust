@@ -260,7 +260,7 @@ esac"#,
     );
     let spec = CatalogSpec {
         package: "rabbitmq",
-        port_package: Some("rabbitmq-server"),
+        port_package: Some("rabbitmq-server".into()),
         port_description: "The RabbitMQ AMQP Server",
         ..SPEC
     };
@@ -383,4 +383,72 @@ esac"#
         ));
         assert!(brew::catalog(&spec, &reader(&bin)).is_err(), "{name} {tap}");
     }
+}
+
+#[test]
+fn macports_integer_ports_match_category_and_description_before_checking_installation() {
+    let spec = CatalogSpec {
+        package: "ruby",
+        port_package: Some(flyenv_module_api::package_catalog::PortQuery {
+            category: "lang ruby",
+            .."ruby".into()
+        }),
+        port_description: "Powerful and clean object-oriented scripting language",
+        ..SPEC
+    };
+    let (_temp, bin) = fake(&format!(
+        r#"
+case "$*" in
+ 'search --name --line --regex ^ruby[0-9]*$')
+    printf 'ruby\t1.8.7\tlang ruby\t{desc}\nruby33\t3.3.5\tlang ruby devel\t{desc}\n'
+    printf 'ruby34\t3.4.0\tlang rubyish\t{desc}\nruby3.5\t3.5.0\tlang ruby\t{desc}\n'
+    printf 'ruby31\t3.1.0\tlang ruby\tunrelated\nruby32\t3.2.0\tlang\tlang ruby {desc}\n';;
+ 'installed ruby ruby33') printf 'The following ports are currently installed:\n  ruby33 @3.3.5_0 (active)\n';;
+ *) exit 8;;
+esac"#,
+        desc = spec.port_description
+    ));
+    let result = port::catalog(&spec, &reader(&bin)).unwrap();
+    assert_eq!(result.rows.len(), 2);
+    assert_eq!(result.rows[0].name, "ruby33");
+    assert_eq!(result.rows[0].active.as_deref(), Some("3.3.5_0"));
+    assert_eq!(result.rows[1].name, "ruby");
+    assert!(result.rows[1].installation_known && result.rows[1].installed.is_empty());
+    assert_eq!(result.warnings.len(), 1);
+}
+
+#[test]
+fn macports_dotted_ports_require_nonempty_digits_in_each_component() {
+    let spec = CatalogSpec {
+        package: "perl",
+        port_package: Some(flyenv_module_api::package_catalog::PortQuery {
+            name: "perl",
+            category: "lang",
+            dotted_version: true,
+        }),
+        port_description: "Practical Extraction and Report Language",
+        ..SPEC
+    };
+    let (_temp, bin) = fake(&format!(
+        r#"
+case "$*" in
+ 'search --name --line --regex ^perl[0-9.]+$')
+    for name in perl perl5..1 perl5. perl.5 perl5.38x perl5.38 perl5.34; do
+        printf '%s\t%s.0\tlang perl\t{desc}\n' "$name" "${{name#perl}}"
+    done
+    printf 'perl5\t5.38\tlang\twrapper\nperl5.40\t5.40.0\totherlang\t{desc}\n';;
+ 'installed perl5.38 perl5.34') printf 'None of the specified ports are installed.\n';;
+ *) exit 8;;
+esac"#,
+        desc = spec.port_description
+    ));
+    let result = port::catalog(&spec, &reader(&bin)).unwrap();
+    assert_eq!(
+        result.rows.iter().map(|r| &*r.name).collect::<Vec<_>>(),
+        ["perl5.38", "perl5.34"]
+    );
+    assert!(result.rows.iter().all(|row| row.installation_known));
+    assert_eq!(result.warnings.len(), 1);
+    let (_temp, bin) = fake("echo 'No match for ^perl[0-9.]+$ found'");
+    assert!(port::catalog(&spec, &reader(&bin)).unwrap().rows.is_empty());
 }

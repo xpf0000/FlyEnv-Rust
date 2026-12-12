@@ -6,7 +6,9 @@ use serde_json::{Value, json};
 use std::{fs, path::Path, sync::Arc};
 
 const PROOF: &str = include_str!("../../tests/fixtures/license/synthetic-code.txt");
-const MODULES: [&str; 6] = ["node", "python", "golang", "java", "bun", "deno"];
+const MODULES: [&str; 8] = [
+    "node", "python", "golang", "java", "bun", "deno", "ruby", "perl",
+];
 
 fn open(root: &Path) -> Result<AppContext> {
     let authority =

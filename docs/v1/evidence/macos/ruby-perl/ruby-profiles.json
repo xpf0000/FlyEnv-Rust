@@ -1,0 +1,91 @@
+{
+  "module": "ruby",
+  "rows": [
+    {
+      "version": "3.3.5",
+      "path": "/opt/local",
+      "bin": "/opt/local/bin/ruby3.3",
+      "enable": true
+    },
+    {
+      "version": "2.6.10",
+      "path": "/usr",
+      "bin": "/usr/bin/ruby",
+      "enable": true
+    }
+  ],
+  "projects": [
+    {
+      "additionalProjectPorts": [],
+      "binBin": "/usr/bin/ruby",
+      "binPath": "/usr",
+      "binVersion": "2.6.10",
+      "commandType": "command",
+      "comment": "Private Ruby HTTP 2",
+      "configPath": [],
+      "envFile": "fixture.env",
+      "envVar": "",
+      "envVarType": "file",
+      "id": "6b6d90ffba73bc221a06bebae8a5ea6d",
+      "isService": true,
+      "isSudo": false,
+      "logPath": [],
+      "path": "/private/tmp/flyenv-ruby-perl-2e7cypd6/ruby/Ruby project 2",
+      "pidPath": "",
+      "projectPort": 53428,
+      "runCommand": "exec ruby server.rb",
+      "runFile": "",
+      "runInTerminal": false
+    },
+    {
+      "additionalProjectPorts": [],
+      "binBin": "/opt/local/bin/ruby3.3",
+      "binPath": "/opt/local",
+      "binVersion": "3.3.5",
+      "commandType": "command",
+      "comment": "Private Ruby HTTP 1",
+      "configPath": [],
+      "envFile": "fixture.env",
+      "envVar": "",
+      "envVarType": "file",
+      "id": "70764ac6b93b8107627498f432661cdd",
+      "isService": true,
+      "isSudo": false,
+      "logPath": [],
+      "path": "/private/tmp/flyenv-ruby-perl-2e7cypd6/ruby/Ruby project 1",
+      "pidPath": "",
+      "projectPort": 53427,
+      "runCommand": "exec ruby server.rb",
+      "runFile": "",
+      "runInTerminal": false
+    }
+  ],
+  "path": [
+    "/opt/local/bin",
+    "/usr/bin"
+  ],
+  "brew": [
+    {
+      "name": "ruby",
+      "version": "3.4.1",
+      "installed": false
+    },
+    {
+      "name": "ruby@3.3",
+      "version": "3.3.5",
+      "installed": false
+    }
+  ],
+  "port": [
+    {
+      "name": "ruby33",
+      "version": "3.3.5",
+      "installed": false
+    },
+    {
+      "name": "ruby26",
+      "version": "2.6.10",
+      "installed": false
+    }
+  ]
+}

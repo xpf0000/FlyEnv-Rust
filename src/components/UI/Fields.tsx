@@ -52,11 +52,12 @@ export interface Choice {
 }
 export function Segments(p: {
   items: Choice[]
-  joined?: boolean
+  joined?: boolean | "small"
   value: string
   onChange: (v: string) => void
   id?: string
 }) {
+  const small = () => p.joined === "small"
   return (
     <Tabs
       testID={p.id}
@@ -72,14 +73,14 @@ export function Segments(p: {
             selected={p.value === item().value}
             onPress={() => p.onChange(item().value)}
             class={
-              (p.joined ? "h-[30px] border-r border-input px-[15px] " : "h-7 rounded-lg px-3 ") +
+              (small() ? "h-5 px-[11px] " : p.joined ? "h-[30px] border-r border-input px-[15px] " : "h-7 rounded-lg px-3 ") +
               "justify-center active:opacity-75 focus-visible:ring-2 focus-visible:ring-ring " +
               (p.value === item().value ? "bg-primary hover:bg-primary" : "hover:bg-accent")
             }
           >
             <Text
               class={
-                (p.joined ? "text-sm " : "text-xs ") +
+                (small() ? "text-xs font-medium " : p.joined ? "text-sm " : "text-xs ") +
                 (p.value === item().value ? "text-primary-foreground" : p.joined ? "text-foreground" : "text-muted-foreground")
               }
             >

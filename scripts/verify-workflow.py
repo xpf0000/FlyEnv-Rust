@@ -112,7 +112,10 @@ await app.screenshot("docs/screenshots/v1-common-dark-zh.png")''', env, "compare
         assert draft == config.read_text(), "Saved Nginx configuration differs from editor input"
         assert "/flyenv-ui-proof" in (home / "nginx/common/logs/access.log").read_text()
         saved = json.loads((home / "settings.json").read_text())
-        assert saved == {"locale": "zh-CN", "theme": "dark", "accent": "#07855c"}, saved
+        assert saved == {
+            "locale": "zh-CN", "theme": "dark", "accent": "#07855c",
+            "editorConfig": {"theme": "vs-dark", "fontSize": 16, "lineHeight": 2},
+        }, saved
         print("Verified HTTP 200 and body, saved configuration, access log and preference JSON.", flush=True)
         selected = json.loads((home / "nginx-preferences.json").read_text())["selected"]
         assert Path(selected).is_file() and Path(selected).is_relative_to(home.resolve())
