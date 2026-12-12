@@ -102,7 +102,7 @@ def verify(program, bins, base):
         drive(child, 'absent', 'service-stop-' + quote(str(releases[1][1]), safe=''))
         assert check_owner(child, binary, version) == pid
         assert read_values() == [version]
-        drive(child, 'press-title', 'Stop')
+        drive(child, 'press-label', 'Stop')
         print(f'The stale row refused Stop. The standalone Stop targeted the original PID {pid}.', flush=True)
 
     with socket.socket() as client, socket.socket() as peer:
@@ -115,7 +115,8 @@ def verify(program, bins, base):
             drive(child, 'press', 'nav-etcd')
             if not reopen:
                 drive(child, 'selected', 'tab-versions')
-                drive(child, 'press-title', 'Manage installed versions')
+                drive(child, 'press', 'tab-service')
+            drive(child, 'selected', 'tab-service')
             for version, binary in (reversed(releases) if reopen else releases):
                 suffix = quote(str(binary), safe='')
                 select, start, stop = [action + '-' + suffix for action in ('select', 'service-start', 'service-stop')]
