@@ -19,3 +19,7 @@
 ### language.project-editor
 
 PE1–PE5 的[固定原版交互和尺寸](../reviews/project-edit-pre.md)与[真实窗口验证](../evidence/macos/project-editor.md)覆盖普通项目表单。运行中编辑仍遵循登记修订与停止失败不覆盖。仅改变备注保留受管进程。另验外部 PID、sudo、目录环境与用户授权。
+
+### 项目新增的许可边界
+
+L1–L4 见[前审](../reviews/project-license-pre.md)。逐语言区分三项和第四项，搜索不改变限制，锁打开许可证，返回可继续编辑。失活保留所有记录，移除至两条恢复新增。许可存储故障不得默认为有效，也不得影响普通编辑。核对[六个模块的 Rust 结果](../evidence/macos/project-license-authority.md)和[AppKit 交互](../evidence/macos/project-license-window.md)。

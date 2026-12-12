@@ -8,7 +8,7 @@ registerMessages("deno", {
   bind: ["Deno version", "Deno 版本"],
 })
 
-export function createDenoModule(sessions: TerminalSessions) {
+export function createDenoModule(sessions: TerminalSessions, openLicense: () => void) {
   return languageProjectModule({
     typeFlag: "deno",
     moduleType: "language",
@@ -21,6 +21,7 @@ export function createDenoModule(sessions: TerminalSessions) {
     platforms: ["macOS"],
     capabilities: ["installations", "versions", "packageCatalog", "projectServices", "config", "logs", "terminal"],
   }, {
+    openLicense,
     title: () => t("deno.title"),
     runtimeLabel: () => t("deno.bind"),
     catalogSessions: sessions,

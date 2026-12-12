@@ -8,7 +8,7 @@ registerMessages("nodeProjects", {
   bind: ["Node version", "Node 版本"],
 })
 
-export function createNodeModule(sessions: TerminalSessions) {
+export function createNodeModule(sessions: TerminalSessions, openLicense: () => void) {
   return languageProjectModule({
     typeFlag: "node",
     moduleType: "language",
@@ -19,6 +19,7 @@ export function createNodeModule(sessions: TerminalSessions) {
     isTray: true,
     capabilities: ["installations", "projectServices", "config", "logs", "terminal"],
   }, {
+    openLicense,
     title: () => t("nodeProjects.title"),
     runtimeLabel: () => t("nodeProjects.bind"),
     rowAction: {

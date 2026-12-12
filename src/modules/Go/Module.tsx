@@ -10,7 +10,7 @@ registerMessages("goProjects", {
   bind: ["Go version", "Go 版本"],
 })
 
-export function createGoModule(sessions: TerminalSessions) {
+export function createGoModule(sessions: TerminalSessions, openLicense: () => void) {
   return languageProjectModule({
     typeFlag: "golang",
     moduleType: "language",
@@ -21,6 +21,7 @@ export function createGoModule(sessions: TerminalSessions) {
     isTray: true,
     capabilities: ["installations", "versions", "packageCatalog", "projectServices", "config", "logs", "terminal"],
   }, {
+    openLicense,
     title: () => t("goProjects.title"),
     editor: "GoLand",
     runtimeLabel: () => t("goProjects.bind"),

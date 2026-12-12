@@ -52,6 +52,7 @@ export const sessions: TerminalSessions = new TerminalSessions(() => {
 })
 const startup = createStartupGroups((): AppModules => modules)
 export const groupPower = startup.power
+const openLicense = () => modules.openSettings("licenses")
 const siteVersions = async () => {
   if (platform.os === "windows") return []
   const preferences = await request<VersionPreferences>("phpPreferences.get")
@@ -68,7 +69,7 @@ export const modules: AppModules = new AppModules(
     refresh: () => {
       for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
     },
-  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions), createPythonModule(sessions), createGoModule(sessions), createBunModule(), createDenoModule(sessions), createJavaModule((refreshJava, current) => {
+  }), ...createPhpModules(), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions, openLicense), createPythonModule(sessions, openLicense), createGoModule(sessions, openLicense), createBunModule(openLicense), createDenoModule(sessions, openLicense), createJavaModule((refreshJava, current) => {
     if (platform.os === "windows") return createMavenTab(sessions, current)
     const java = createSdkmanPage("java", current, sessions, refreshJava)
     const maven = createMavenTab(sessions, current, refreshMaven =>
@@ -79,7 +80,7 @@ export const modules: AppModules = new AppModules(
       pending: () => java.pending() || maven.pending(),
       dispose: () => { java.dispose(); maven.dispose() },
     }
-  }), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }, openLicense), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

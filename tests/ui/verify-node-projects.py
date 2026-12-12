@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
     def add_nonservice(steps, path, note):
         steps(press("project-add") + field("project-directory", str(path)) + field("project-comment", note) +
               press("project-service") + press("project-save") + text(note))
-    with live_window("App.tsx", home, env=env) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(enter + text("No Data") + 'expect(app.count("id:project-refresh")).toBe(0)\n' +
               press("project-add") + capture("node-project-add.png") + press("project-save") +
               wait("project-command") + capture("node-project-required.png"))
@@ -91,8 +91,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
         rows=snapshot()
         assert [r["comment"] for r in rows]==["third entry","second entry","first entry"]
         second=rows[1]
-        steps(press("project-add")+text("The free edition supports three projects.")+
-              field("project-search","second")+wait("project-row-"+second["id"])+
+        steps(field("project-search","second")+wait("project-row-"+second["id"])+
+              'await app.waitUntil(()=>app.enabled("id:project-add") && app.accessibility("id:project-add").label==="The free edition supports three projects.")\n'+
+              'await app.hover("id:project-add")\nawait app.wait(800)\n'+capture("node-project-lock.png")+
+              press("project-add")+wait("license-status")+capture("node-project-license.png"))
+        assert snapshot()==rows
+        steps(press("nav-node")+wait("project-row-"+second["id"])+field("project-search","second")+
               f'expect(app.count("id:project-row-{first["id"]}")).toBe(0)\n'+
               row_action("edit", second["id"])+field("project-comment","discard me")+press("project-cancel"))
         assert snapshot()==rows

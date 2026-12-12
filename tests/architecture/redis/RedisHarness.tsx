@@ -37,7 +37,7 @@ const sessions = new RecordedSessions(() => {
 const osName = platform.os === "macos" ? "macOS" : platform.os === "windows" ? "Windows" : "Linux"
 const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([createNginxModule(sessions), createRedisModule(sessions, "validation"), createNodeModule(sessions), createSetupModule(() => modules)]),
+  buildNavigation([createNginxModule(sessions), createRedisModule(sessions, "validation"), createNodeModule(sessions, () => modules.openSettings("licenses")), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("redis")

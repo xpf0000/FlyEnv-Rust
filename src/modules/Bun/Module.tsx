@@ -7,7 +7,7 @@ registerMessages("bun", {
   bind: ["Bun version", "Bun 版本"],
 })
 
-export function createBunModule() {
+export function createBunModule(openLicense: () => void) {
   return languageProjectModule({
     typeFlag: "bun",
     moduleType: "language",
@@ -20,6 +20,7 @@ export function createBunModule() {
     platforms: ["macOS"],
     capabilities: ["installations", "versions", "projectServices", "config", "logs", "terminal"],
   }, {
+    openLicense,
     title: () => t("bun.title"),
     runtimeLabel: () => t("bun.bind"),
     archiveHomepage: "https://github.com/oven-sh/bun/releases/",

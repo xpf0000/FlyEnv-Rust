@@ -23,6 +23,7 @@ import { type Manager, PackageSources } from "../VersionManager/PackageSources"
 import VersionManager from "../VersionManager/Index"
 
 type Options = {
+  openLicense: () => void
   title: () => string
   runtimeLabel: () => string
   rowAction?: RowAction
@@ -107,6 +108,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         page: () => (
           <Projects
             store={projects}
+            openLicense={options.openLicense}
             files={files}
             client={client}
             runs={runs}

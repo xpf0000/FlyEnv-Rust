@@ -8,7 +8,7 @@ registerMessages("javaProjects", {
 
 type Additional = NonNullable<Parameters<typeof languageProjectModule>[1]["additional"]>
 
-export function createJavaModule(additional: Additional) {
+export function createJavaModule(additional: Additional, openLicense: () => void) {
   return languageProjectModule({
     typeFlag: "java",
     moduleType: "language",
@@ -19,6 +19,7 @@ export function createJavaModule(additional: Additional) {
     isTray: true,
     capabilities: ["installations", "projectServices", "config", "logs"],
   }, {
+    openLicense,
     title: () => t("javaProjects.title"),
     editor: "IntelliJ",
     runtimeLabel: () => t("javaProjects.bind"),

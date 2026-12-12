@@ -1,8 +1,9 @@
-import { cleanup, computed, Scroll, signal, Text, View, type JSX } from "nsh"
-import { Button, Input } from "nsh/base"
+import { cleanup, computed, effect, Scroll, signal, Text, View, type JSX } from "nsh"
+import { Button, Input, Tooltip } from "nsh/base"
 import { fail, notify } from "../../core/Notification"
 import { Action, confirm, Glyph, IconButton, panel } from "../UI/index"
 import type { Installation } from "../../bridge"
+import { hasActiveLicense } from "../../store/License"
 import { t } from "../../lang/index"
 import { newProject, ProjectStore } from "./ProjectStore"
 import { ProjectFileDrawer, type ProjectFileClient } from "./ProjectFiles"
@@ -23,6 +24,7 @@ export type RowAction = {
 }
 
 export type ProjectsProps = {
+  openLicense: () => void
   editor?: ProjectOpenTarget
   open: (revision: string, id: string, target: ProjectOpenTarget) => Promise<boolean>
   store: ProjectStore
@@ -56,6 +58,24 @@ export function Projects(p: ProjectsProps) {
     p.dirty(false)
   })
   void p.store.load()
+  // Search and drag previews do not change the number of registered projects.
+  const atLimit = computed(() => (p.store.snapshot()?.items.length ?? 0) >= 3)
+  const licensed = signal<boolean | undefined>(undefined)
+  const locked = () => atLimit() && licensed() === false
+  effect(() => {
+    licensed.set(undefined)
+    if (!atLimit()) return
+    let current = true
+    void hasActiveLicense().then(
+      (value) => { if (current) licensed.set(value) },
+      (error) => {
+        if (!current) return
+        licensed.set(false)
+        fail(error)
+      },
+    )
+    return () => { current = false }
+  })
   const rows = computed(() => {
     const saved = p.store.snapshot()
     const items = saved?.items ?? []
@@ -109,8 +129,8 @@ export function Projects(p: ProjectsProps) {
     const saved = p.store.snapshot()
     if (!saved || p.store.busy() || pendingRemove()) return
     notice.set("")
-    if (!item && saved.items.length >= 3) {
-      notice.set(label("limit"))
+    if (!item && saved.items.length >= 3 && !licensed()) {
+      if (locked()) p.openLicense()
       return
     }
     p.store.error.set("")
@@ -169,14 +189,20 @@ export function Projects(p: ProjectsProps) {
             }}
           />
         </If>
-        <IconButton
-          id="project-add"
-          name={rows().length >= 3 ? "lock" : "folder-add"}
-          size={24}
-          label={label(rows().length >= 3 ? "limit" : "add")}
+        <Button
+          testID="project-add"
+          accessibilityLabel={label(locked() ? "limit" : "add")}
+          disabled={disabled() || (atLimit() && licensed() === undefined)}
+          class="size-[30px] items-center justify-center rounded hover:opacity-70 disabled:opacity-50 focus-visible:outline"
           onPress={() => edit()}
-          disabled={disabled()}
-        />
+          tooltip={
+            <Tooltip placement="right" offset={12} class="rounded bg-foreground px-3 py-1">
+              <Text class="text-base text-card">{label(locked() ? "limit" : "add")}</Text>
+            </Tooltip>
+          }
+        >
+          <Glyph name={locked() ? "lock" : "folder-add"} size={locked() ? 20 : 24} />
+        </Button>
       </View>
       <If when={!!notice() || (!!p.store.error() && !draft())}>
         <Text accessibilityLiveRegion="assertive" class="select-text p-3 text-sm text-destructive">

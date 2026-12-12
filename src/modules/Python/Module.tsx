@@ -7,7 +7,7 @@ registerMessages("pythonProjects", {
   bind: ["Python version", "Python 版本"],
 })
 
-export function createPythonModule(sessions: TerminalSessions) {
+export function createPythonModule(sessions: TerminalSessions, openLicense: () => void) {
   return languageProjectModule({
     typeFlag: "python",
     moduleType: "language",
@@ -18,6 +18,7 @@ export function createPythonModule(sessions: TerminalSessions) {
     isTray: true,
     capabilities: ["installations", "packageCatalog", "projectServices", "config", "logs"],
   }, {
+    openLicense,
     title: () => t("pythonProjects.title"),
     editor: "PyCharm",
     runtimeLabel: () => t("pythonProjects.bind"),
