@@ -19,3 +19,19 @@ python3 scripts/check-wire.py --write --self-test
 原版 `c39c72d` 的 Classic 菜单为默认组、具名组与服务共用 `static/run.png` 和 `static/stop.png`。新版采用同一对位图，并保留 Modern 面板自己的模块图标。后审先从 AppKit 宿主发现了旧版菜单把模块名当作图像来源的警告。更新后重跑的两次普通窗口没有该警告。隐藏首窗后，真实 Redis 8.6.0 的 PID 12016 仍在 57988 返回 PONG，退出回收端口，重开保留 Classic。正式 Modern 面板也在单独的 AppKit 窗口恢复了 270 × 435 点布局。真实系统状态栏点击仍待解锁验证。
 
 `python3 tests/ui/verify-tray-lifecycle.py --redis /opt/homebrew/bin/redis-server --panel-screenshot OUTPUT` 退出 0。两次早期构建遇到本地磁盘不足，回收可重建的旧编译产物后完整通过。
+
+## 签名包内的真实系统状态栏
+
+2026-12-12 在解锁的 macOS arm64 会话运行签名包 `eae1a62`。测试使用该应用 PID 所属的 AppKit 状态栏项和原生关闭按钮。主窗关闭后从屏幕消失，Redis 保持原 PID 且返回 `PONG`。Classic 的系统菜单与 Modern 面板各自完成隐藏主窗时的停止和重启，核对旧进程及监听已经消失、新进程使用同一私有目录并读回原数据。两者均从托盘恢复主窗，Modern 面板随之关闭。[包的身份与签名](release-preflight-eae1a62.md)
+
+- Classic 回环端口 55533、55534。实际 `Redis` 和 `Show Main Window` 菜单操作通过，退出 0。
+- Modern 回环端口 55231、55232。点击状态栏项打开 270 × 435 点 AppKit 面板，实际 Redis 开关与恢复主窗操作通过，退出 0。
+
+两轮均使用 MacPorts 归档已有的 Redis 7.2.1 二进制和 Homebrew Redis 8.6.0。运行结束后，私有测试进程和监听均已回收。签名包内的具名组、系统 VoiceOver 和多显示器交互继续验收。
+
+```sh
+python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" \
+  /opt/homebrew/bin/redis-server --redis-cli /opt/homebrew/bin/redis-cli --check-tray classic
+python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" \
+  /opt/homebrew/bin/redis-server --redis-cli /opt/homebrew/bin/redis-cli --check-tray modern
+```

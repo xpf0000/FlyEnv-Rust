@@ -1429,7 +1429,7 @@
       "evidence": ["docs/v1/evidence/macos/tray.md"],
       "platformRuns": {
         "macos": {
-          "command": "python3 tests/ui/verify-tray-lifecycle.py --redis /opt/homebrew/bin/redis-server --panel-screenshot OUTPUT",
+          "command": "python3 tests/ui/verify-packaged-redis.py --app APP --redis-server REDIS7 REDIS8 --redis-cli REDIS_CLI --check-tray classic",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/tray.md"
         }

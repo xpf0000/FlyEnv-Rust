@@ -4,4 +4,4 @@
 
 Classic 使用系统菜单，保留 15 个第一层控制及 More，显示和退出放在第一层。Modern 使用 270 × 435 点的 NSH 窗口，按图标所在显示器工作区定位。图标坐标缺失时用原生菜单；NSH 的 Linux 后端不提供图标坐标。默认样式在 macOS/Windows 为 Modern，在 Linux 为 Classic。旧 `settings.json` 无需迁移即可使用默认样式，旧客户端修改外观时保留已保存样式。
 
-[固定原版前审](../reviews/tray-pre.md) · [正常窗口和面板实测](../evidence/macos/tray.md)
+[固定原版前审](../reviews/tray-pre.md) · [主窗口、原生状态栏和面板实测](../evidence/macos/tray.md)

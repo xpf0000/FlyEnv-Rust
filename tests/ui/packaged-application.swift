@@ -583,6 +583,114 @@ func verifyTabKeyboard() -> Int32 {
     return 0
 }
 
+func hasVisibleMainWindow() -> Bool {
+    let details = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        as? [[String: Any]] ?? []
+    return details.contains { window in
+        guard window[kCGWindowOwnerPID as String] as? Int32 == pid,
+              window[kCGWindowLayer as String] as? Int == 0,
+              let bounds = window[kCGWindowBounds as String] as? [String: CGFloat]
+        else { return false }
+        return (bounds["Width"] ?? 0) >= 600
+    }
+}
+
+func hidePrivateMainWindow() -> Int32 {
+    let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+    guard identifier == "main", hasVisibleMainWindow(), let window = windows.first,
+          let button = attribute(window, "AXCloseButton"), CFGetTypeID(button) == AXUIElementGetTypeID()
+    else { return 6 }
+    let close = unsafeBitCast(button, to: AXUIElement.self)
+    _ = AXUIElementPerformAction(close, "AXPress" as CFString)
+    guard waitFor({ !hasVisibleMainWindow() }) else { return 7 }
+    print("The native close control hid the private main window")
+    return 0
+}
+
+func trayMenuBar() -> AXUIElement? {
+    guard let menu = attribute(app, "AXExtrasMenuBar"), CFGetTypeID(menu) == AXUIElementGetTypeID()
+    else { return nil }
+    return unsafeBitCast(menu, to: AXUIElement.self)
+}
+
+func flyEnvStatusItem() -> AXUIElement? {
+    var item: AXUIElement?
+    guard waitFor({
+        guard let menuBar = trayMenuBar() else { return false }
+        item = findElement(in: [menuBar]) {
+            let role = attribute($0, "AXRole") as? String
+            return ["AXMenuBarItem", "AXButton"].contains(role ?? "") && matchesLabel($0, "FlyEnv")
+        }
+        return item != nil
+    }) else { return nil }
+    return item
+}
+
+func chooseClassicTrayCommand() -> Int32 {
+    guard ["Show Main Window", "Redis"].contains(identifier), !hasVisibleMainWindow() else { return 6 }
+    guard let item = flyEnvStatusItem() else {
+        fputs("FlyEnv's status item was absent from the private app's AX extras menu bar.\n", stderr)
+        return 7
+    }
+    _ = AXUIElementPerformAction(item, "AXPress" as CFString)
+    var command: AXUIElement?
+    guard waitFor({
+        guard let menuBar = trayMenuBar() else { return false }
+        command = findElement(in: [menuBar]) {
+            attribute($0, "AXRole") as? String == "AXMenuItem" && matchesLabel($0, identifier)
+                && attribute($0, "AXEnabled") as? Bool != false
+        }
+        return command != nil
+    }), let command else {
+        fputs("The native FlyEnv status menu did not expose \(identifier).\n", stderr)
+        return 8
+    }
+    _ = AXUIElementPerformAction(command, "AXPress" as CFString)
+    if identifier == "Show Main Window" {
+        guard waitFor({ hasVisibleMainWindow() }) else { return 9 }
+        print("The native FlyEnv status menu restored its private main window")
+    } else {
+        guard !hasVisibleMainWindow() else { return 9 }
+        print("Selected Redis in the native FlyEnv status menu while its window was hidden")
+    }
+    return 0
+}
+
+func openModernTray() -> Int32 {
+    guard identifier == "FlyEnv", !hasVisibleMainWindow(), let item = flyEnvStatusItem() else { return 6 }
+    _ = AXUIElementPerformAction(item, "AXPress" as CFString)
+    var measured = CGSize.zero
+    guard waitFor({
+        let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+        guard let popup = windows.first(where: { window in
+            findElement(in: [window]) { attribute($0, "AXIdentifier") as? String == "tray-show" } != nil
+        }), let size = attribute(popup, "AXSize"), CFGetTypeID(size) == AXValueGetTypeID(),
+        AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &measured)
+        else { return false }
+        return abs(measured.width - 270) < 1 && abs(measured.height - 435) < 1
+    }), !hasVisibleMainWindow() else {
+        fputs("The FlyEnv status item did not open the Modern panel at its expected size.\n", stderr)
+        return 7
+    }
+    print("The real status item opened the \(measured.width) by \(measured.height) point Modern panel")
+    return 0
+}
+
+func verifyModernTrayRestore() -> Int32 {
+    guard identifier == "main", waitFor({
+        let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+        return hasVisibleMainWindow() && findElement(in: windows) {
+            attribute($0, "AXIdentifier") as? String == "tray-show"
+        } == nil
+    }) else { return 6 }
+    print("The Modern panel closed and restored the private main window")
+    return 0
+}
+
+if action == "hide-private-main" { exit(hidePrivateMainWindow()) }
+if action == "choose-classic-tray-command" { exit(chooseClassicTrayCommand()) }
+if action == "open-modern-tray" { exit(openModernTray()) }
+if action == "verify-modern-tray-restore" { exit(verifyModernTrayRestore()) }
 if action == "drag-private-window" { exit(dragPrivateWindow()) }
 if action == "verify-tab-keyboard" { exit(verifyTabKeyboard()) }
 if action == "verify-finder-selection" { exit(verifyFinderReveal()) }

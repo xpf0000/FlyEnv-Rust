@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 KEY = 'flyenv-packaged-major'
 
 
-def verify(program, binaries, cli, base):
+def verify(program, binaries, cli, base, *, tray_style):
     versions = []
     for binary in binaries:
         banner = subprocess.check_output([binary, '--version'], text=True)
@@ -39,7 +39,10 @@ def verify(program, binaries, cli, base):
     settings = json.loads(visibility.read_text())
     settings['showItem'].update({'nginx': False, 'node': False, 'redis': True})
     visibility.write_text(json.dumps(settings))
-    (home / 'settings.json').write_text('{"locale":"en","theme":"system","accent":"#07855c"}')
+    appearance = {'locale': 'en', 'theme': 'system', 'accent': '#07855c'}
+    if tray_style:
+        appearance['trayStyle'] = tray_style
+    (home / 'settings.json').write_text(json.dumps(appearance))
     path_dirs = [binary.parent for binary in binaries]
 
     helper = base / 'packaged-controls'
@@ -75,9 +78,12 @@ def verify(program, binaries, cli, base):
         return pid
 
     def assert_stopped(pid, port):
-        assert subprocess.run(['/bin/ps', '-p', str(pid), '-o', 'pid='], capture_output=True).returncode == 1
-        with socket.socket() as probe:
-            assert probe.connect_ex(('127.0.0.1', port)) != 0
+        def stopped():
+            with socket.socket() as probe:
+                return (subprocess.run(['/bin/ps', '-p', str(pid), '-o', 'pid='], capture_output=True).returncode == 1
+                        and probe.connect_ex(('127.0.0.1', port)) != 0)
+
+        await_result(stopped, f'The private Redis PID {pid} or its port {port} was still active')
 
     def exit_app(child):
         drive(child, 'press', 'sidebar-exit')
@@ -130,6 +136,39 @@ def verify(program, binaries, cli, base):
                 drive(child, 'selected', 'select-' + suffixes[0])
                 current = active(0, ports[0])
                 assert request(ports[0], 'GET', KEY) == majors[0]
+                if tray_style == 'classic':
+                    drive(child, 'hide-private-main', 'main')
+                    assert active(0, ports[0]) == current
+                    drive(child, 'choose-classic-tray-command', 'Show Main Window')
+                    assert active(0, ports[0]) == current
+                    assert request(ports[0], 'GET', KEY) == majors[0]
+                    drive(child, 'hide-private-main', 'main')
+                    drive(child, 'choose-classic-tray-command', 'Redis')
+                    assert_stopped(current, ports[0])
+                    await_result(lambda: not pidfile.exists(), 'Tray stop did not clear the private PID file')
+                    drive(child, 'choose-classic-tray-command', 'Redis')
+                    drive(child, 'choose-classic-tray-command', 'Show Main Window')
+                    drive(child, 'enabled', 'service-stop-' + suffixes[0])
+                    restarted = active(0, ports[0])
+                    assert restarted != current and request(ports[0], 'GET', KEY) == majors[0]
+                    current = restarted
+                    print('The native Classic menu stopped and restarted Redis while the main window stayed hidden.', flush=True)
+                if tray_style == 'modern':
+                    drive(child, 'hide-private-main', 'main')
+                    assert active(0, ports[0]) == current
+                    drive(child, 'open-modern-tray', 'FlyEnv')
+                    drive(child, 'press', 'tray-service-redis')
+                    assert_stopped(current, ports[0])
+                    await_result(lambda: not pidfile.exists(), 'Tray stop did not clear the private PID file')
+                    drive(child, 'enabled', 'tray-service-redis')
+                    drive(child, 'press', 'tray-service-redis')
+                    drive(child, 'press', 'tray-show')
+                    drive(child, 'verify-modern-tray-restore', 'main')
+                    drive(child, 'enabled', 'service-stop-' + suffixes[0])
+                    restarted = active(0, ports[0])
+                    assert restarted != current and request(ports[0], 'GET', KEY) == majors[0]
+                    current = restarted
+                    print('The native Modern panel stopped and restarted Redis while the main window stayed hidden.', flush=True)
                 exit_app(child)
                 assert_stopped(current, ports[0])
             assert not pidfile.exists()
@@ -153,12 +192,13 @@ def main():
     parser.add_argument('--app', required=True, type=Path)
     parser.add_argument('--redis-server', required=True, nargs=2, type=Path)
     parser.add_argument('--redis-cli', required=True, type=Path)
+    parser.add_argument('--check-tray', choices=('classic', 'modern'), help='Also verify native close and the requested tray style')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
     with tempfile.TemporaryDirectory(prefix='flyenv-release-redis-', dir='/tmp') as tmp:
         verify(app / 'Contents/MacOS/FlyEnvNativePoC', [path.resolve(strict=True) for path in args.redis_server],
-               args.redis_cli.resolve(strict=True), Path(tmp).resolve())
+               args.redis_cli.resolve(strict=True), Path(tmp).resolve(), tray_style=args.check_tray)
 
 
 if __name__ == '__main__':

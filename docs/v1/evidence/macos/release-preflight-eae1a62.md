@@ -39,4 +39,6 @@ python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" 
 
 当前命令列出的八项附加检查均已合跑，应用 PID 47133、Nginx PID 47157、回环端口 54767，退出 0。增加的系统左右方向键断言覆盖两个日志标签的选择与焦点。[壳层实测](shell.md)
 
+Redis 包内脚本分别以 `--check-tray classic` 和 `--check-tray modern` 通过真实系统状态栏测试，两轮均退出 0。确认隐藏主窗时 Redis 持续运行，托盘可以停止、重启 Redis 并恢复主窗。[托盘实测](tray.md)
+
 构建和复验的临时目录已回收。ZIP 保留供 macOS 本地集成预检。[V1 候选验收](../../RELEASE-CHECKLIST.md)
