@@ -13,6 +13,7 @@ const apacheHosts = process.env.FLYENV_CAPTURE_VIEWS === "apache-hosts"
 const tools = process.env.FLYENV_CAPTURE_VIEWS === "tools"
 const franken = process.env.FLYENV_CAPTURE_VIEWS === "frankenphp"
 const apache = process.env.FLYENV_CAPTURE_VIEWS === "apache"
+const etcdSources = process.env.FLYENV_CAPTURE_VIEWS === "etcd-sources"
 const etcd = process.env.FLYENV_CAPTURE_VIEWS === "etcd"
 const serviceFixture = franken || apache || etcd
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
@@ -60,7 +61,18 @@ const unusedSetupViews = {
 await build({
   configFile: false,
   base: "./",
-  plugins: [tools && {
+  plugins: [etcdSources && {
+    name: "etcd-static-boundaries", enforce: "pre",
+    resolveId(id, from = "") {
+      if ((from.includes("/Etcd/Index.vue") && ["./Config.vue", "./Logs.vue", "../ServiceManager/index.vue"].includes(id))
+          || (from.includes("/VersionManager/index.vue") && ["./brew/index.vue", "./port/index.vue", "./sdkman/index.vue"].includes(id)))
+        return "\0etcd-closed-tab"
+      if ((from.includes("/VersionManager/setup.ts") && id === "./brew/Controller")
+          || (from.includes("/ServiceManager/delDialog.vue") && id === "./VersionDeleteController"))
+        return installedAdapters
+    },
+    load(id) { if (id === "\0etcd-closed-tab") return "export default {}" },
+  }, tools && {
     name: "tools-closed-custom-form", enforce: "pre",
     resolveId(id,from="") {if (id === "./add.vue" && from.includes("/Tools/Index.vue")) return "\0closed-custom-tool"},
     load(id) {if (id === "\0closed-custom-tool") return "export default {}"},
@@ -138,6 +150,11 @@ await build({
   }, projects && projectViews, (settings || about || settingsUI) && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
+      ...(etcdSources ? [
+        {find: "@proof/service-page", replacement: resolve("src/render/components/Etcd/Index.vue")},
+        {find: "@/util/Version", replacement: resolve("src/render/util/Version.ts")},
+        {find: /^@\/(?:store\/brew|core\/(?:Module|VueExtend)|util\/InstalledVersionNote|components\/VersionManager\/(?:brew|port|sdkman)\/setup)$/, replacement: installedAdapters},
+      ] : []),
       ...(tools ? [{
         find: /^@\/(?:core\/(?:AppTool|Base)|util\/(?:Index|AsyncComponent|Element))$/,
         replacement: resolve("tools-adapters.mjs"),
