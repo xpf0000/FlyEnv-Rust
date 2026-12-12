@@ -18,6 +18,8 @@ from packaged_window import await_result, launch_packaged
 
 ROOT = Path(__file__).resolve().parents[2]
 KEY = 'flyenv-packaged-major'
+GROUP_ID = 'release-redis-archive'
+GROUP_NAME = 'Release Redis Archive Group'
 
 
 def verify(program, binaries, cli, base, *, tray_style):
@@ -38,6 +40,8 @@ def verify(program, binaries, cli, base, *, tray_style):
     visibility = home / 'module-visibility.json'
     settings = json.loads(visibility.read_text())
     settings['showItem'].update({'nginx': False, 'node': False, 'redis': True})
+    if tray_style:
+        settings['showItem']['startup-group'] = True
     visibility.write_text(json.dumps(settings))
     appearance = {'locale': 'en', 'theme': 'system', 'accent': '#07855c'}
     if tray_style:
@@ -50,6 +54,7 @@ def verify(program, binaries, cli, base, *, tray_style):
     suffixes = [quote(str(binary), safe='') for binary in binaries]
     client_env = {'HOME': str(base / 'user'), 'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'}
     pidfile = redis / 'redis.pid'
+    preferences = redis / 'preferences.json'
 
     def drive(child, action, name):
         subprocess.run([helper, str(child.pid), 'com.flyenv.native.poc', action, name], check=True, timeout=18)
@@ -84,6 +89,55 @@ def verify(program, binaries, cli, base, *, tray_style):
                         and probe.connect_ex(('127.0.0.1', port)) != 0)
 
         await_result(stopped, f'The private Redis PID {pid} or its port {port} was still active')
+
+    def listening(port):
+        with socket.socket() as probe:
+            return probe.connect_ex(('127.0.0.1', port)) == 0
+
+    def seed_saved_group():
+        group_file = home / 'startup-group' / 'flyenv-startup-groups.json'
+        assert json.loads(group_file.read_text()) == {'groups': []}
+        binary = binaries[1]
+        version_path = next((path.parent for path in binary.parents if path.name in {'bin', 'sbin'}),
+                            binary.parent)
+        group_file.write_text(json.dumps({'groups': [{
+            'id': GROUP_ID, 'name': GROUP_NAME, 'createdAt': 1, 'updatedAt': 1,
+            'items': [{'id': 'archive-member', 'module': 'redis', 'type': 'service-version',
+                       'versionBin': str(binary), 'versionPath': str(version_path)}],
+        }]}))
+
+    def exercise_named_group(child, current, ports):
+        def toggle():
+            if tray_style == 'classic':
+                drive(child, 'choose-classic-tray-command', GROUP_NAME)
+            else:
+                drive(child, 'enabled', 'tray-group-' + GROUP_ID)
+                drive(child, 'press', 'tray-group-' + GROUP_ID)
+
+        control(child, 0, False)
+        assert_stopped(current, ports[0])
+        await_result(lambda: not pidfile.exists(), 'Service stop did not clear the private PID file')
+        assert json.loads(preferences.read_text())['selected'] == str(binaries[0])
+        drive(child, 'hide-private-main', 'main')
+        if tray_style == 'modern':
+            drive(child, 'open-modern-tray', 'FlyEnv')
+        toggle()
+        await_result(lambda: pidfile.is_file() and listening(ports[1]), 'The group Redis did not start')
+        group_pid = active(1, ports[1])
+        assert request(ports[1], 'GET', KEY) == majors[1]
+        assert not listening(ports[0])
+        assert json.loads(preferences.read_text())['selected'] == str(binaries[0])
+        toggle()
+        assert_stopped(group_pid, ports[1])
+        await_result(lambda: not pidfile.exists(), 'Group stop did not clear the private PID file')
+        if tray_style == 'classic':
+            drive(child, 'choose-classic-tray-command', 'Show Main Window')
+        else:
+            drive(child, 'press', 'tray-show')
+            drive(child, 'verify-modern-tray-restore', 'main')
+        drive(child, 'selected', 'select-' + suffixes[0])
+        print(f'The named {tray_style} tray group started and stopped Redis {versions[1]} '
+              f'without changing the selected Redis {versions[0]}.', flush=True)
 
     def exit_app(child):
         drive(child, 'press', 'sidebar-exit')
@@ -121,8 +175,13 @@ def verify(program, binaries, cli, base, *, tray_style):
                     control(child, index, False)
                     assert_stopped(pid, port)
                     print(f'Release Redis {versions[index]} saved its private RDB on port {port}.', flush=True)
+                if tray_style:
+                    drive(child, 'press', 'nav-startup-group')
+                    drive(child, 'enabled', 'group-add')
                 exit_app(child)
-            assert json.loads((redis / 'preferences.json').read_text())['selected'] == str(binaries[1])
+            assert json.loads(preferences.read_text())['selected'] == str(binaries[1])
+            if tray_style:
+                seed_saved_group()
             with launch_packaged(program, base, home, path_dirs=path_dirs) as child:
                 open_service(child)
                 drive(child, 'selected', 'select-' + suffixes[1])
@@ -169,6 +228,10 @@ def verify(program, binaries, cli, base, *, tray_style):
                     assert restarted != current and request(ports[0], 'GET', KEY) == majors[0]
                     current = restarted
                     print('The native Modern panel stopped and restarted Redis while the main window stayed hidden.', flush=True)
+                if tray_style:
+                    exercise_named_group(child, current, ports)
+                    control(child, 0, True)
+                    current = active(0, ports[0])
                 exit_app(child)
                 assert_stopped(current, ports[0])
             assert not pidfile.exists()
@@ -192,7 +255,8 @@ def main():
     parser.add_argument('--app', required=True, type=Path)
     parser.add_argument('--redis-server', required=True, nargs=2, type=Path)
     parser.add_argument('--redis-cli', required=True, type=Path)
-    parser.add_argument('--check-tray', choices=('classic', 'modern'), help='Also verify native close and the requested tray style')
+    parser.add_argument('--check-tray', choices=('classic', 'modern'),
+                        help='Also verify native close, tray service control and a named startup group')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)

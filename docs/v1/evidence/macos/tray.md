@@ -27,7 +27,9 @@ python3 scripts/check-wire.py --write --self-test
 - Classic 回环端口 55533、55534。实际 `Redis` 和 `Show Main Window` 菜单操作通过，退出 0。
 - Modern 回环端口 55231、55232。点击状态栏项打开 270 × 435 点 AppKit 面板，实际 Redis 开关与恢复主窗操作通过，退出 0。
 
-两轮均使用 MacPorts 归档已有的 Redis 7.2.1 二进制和 Homebrew Redis 8.6.0。运行结束后，私有测试进程和监听均已回收。签名包内的具名组、系统 VoiceOver 和多显示器交互继续验收。
+两轮均使用 MacPorts 归档已有的 Redis 7.2.1 二进制和 Homebrew Redis 8.6.0。运行结束后，私有测试进程和监听均已回收。系统 VoiceOver 和多显示器交互继续验收。
+
+随后同一包在回环端口 55849、55850（Classic）和 55941、55942（Modern）完成具名组复验，两轮退出 0。主窗隐藏后，从实际托盘点选 `Release Redis Archive Group` 启动组指定的 Redis 8.6.0，读回其 RDB，再点同一项回收服务。主窗口及持久化偏好继续选择 Redis 7.2.1。组存储和实例身份记录见[启动组实测](startup-groups.md)。
 
 ```sh
 python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" \
