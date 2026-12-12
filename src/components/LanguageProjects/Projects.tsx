@@ -124,7 +124,7 @@ export function Projects(p: ProjectsProps) {
   }
   const close = () => {
     // The entitlement may have changed between opening the form and submitting it.
-    if (draft()?.project.id === "" && p.store.error() && atLimit()) refreshLicense()
+    if (draft()?.project.id === "" && licensed() === true && atLimit()) refreshLicense()
     draft.set(undefined)
     void p.runs.refresh()
     p.dirty(false)

@@ -70,7 +70,7 @@ try {
     const items = Array.from({ length: count }, (_, i) =>
       ({ ...newProject(), id: String(i), comment: "row " + i, isService: i % 2 === 0 }))
     const snapshot = { items, revision: "saved" }
-    const storage = new ProjectStore({ save: async () => { throw Error("license revoked") } }, () => true)
+    const storage = new ProjectStore({ read: async () => structuredClone(snapshot), save: async () => { throw Error("license revoked") } }, () => true)
     storage.snapshot.set(snapshot)
     const callbacks = Projects({store:storage, openLicense:()=>routes++, dirty:()=>{}, scan:()=>{}, runs:{refresh(){}}})
     return { ...callbacks, snapshot, storage, leave() { cleanup.splice(0).forEach(fn => fn()) } }
@@ -100,26 +100,29 @@ try {
     page.leave()
   }
   assert.deepEqual(errors, ["read failed"])
-  const authorized = mount(3, () => "active")
-  await flush()
-  assert(!authorized.locked())
-  authorized.edit()
-  const draft = authorized.draft()
-  assert.equal(draft.project.id, "")
-  assert.equal(await authorized.storage.save(draft.revision, draft.project), false)
-  assert.equal(authorized.storage.error(), "license revoked")
-  assert.equal(authorized.storage.snapshot(), authorized.snapshot)
-  assert.equal(authorized.draft(), draft)
-  status = () => "inactive"
-  authorized.close()
-  authorized.edit()
-  assert.equal(authorized.draft(), undefined)
-  await flush()
-  assert(authorized.locked())
-  const before = routes
-  authorized.edit()
-  assert.equal(routes, before + 1)
-  authorized.leave()
+  for (const reload of [false, true]) {
+    const authorized = mount(3, () => "active")
+    await flush()
+    assert(!authorized.locked())
+    authorized.edit()
+    const draft = authorized.draft()
+    assert.equal(draft.project.id, "")
+    assert.equal(await authorized.storage.save(draft.revision, draft.project), false)
+    assert.equal(authorized.storage.error(), "license revoked")
+    assert.equal(authorized.storage.snapshot(), authorized.snapshot)
+    assert.equal(authorized.draft(), draft)
+    status = () => "inactive"
+    if (reload) assert(await authorized.storage.load(true))
+    authorized.close()
+    authorized.edit()
+    assert.equal(authorized.draft(), undefined)
+    await flush()
+    assert(authorized.locked())
+    const before = routes
+    authorized.edit()
+    assert.equal(routes, before + 1)
+    authorized.leave()
+  }
   for (const late of ["resolve", "reject"]) {
     const reply = Promise.withResolvers()
     const old = mount(4, () => reply.promise)
@@ -134,7 +137,7 @@ try {
     current.leave()
   }
   assert.deepEqual(errors, ["read failed"])
-  assert.equal(reads, 10)
+  assert.equal(reads, 12)
   console.log("PASS full count, pending, active/inactive remount, errors, edit, draft preservation and late results")
 } finally {
   hooks.deregister()
