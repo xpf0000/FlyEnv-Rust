@@ -13,6 +13,7 @@ const apacheHosts = process.env.FLYENV_CAPTURE_VIEWS === "apache-hosts"
 const tools = process.env.FLYENV_CAPTURE_VIEWS === "tools"
 const franken = process.env.FLYENV_CAPTURE_VIEWS === "frankenphp"
 const apache = process.env.FLYENV_CAPTURE_VIEWS === "apache"
+const consulSources = process.env.FLYENV_CAPTURE_VIEWS === "consul-sources"
 const etcdSources = process.env.FLYENV_CAPTURE_VIEWS === "etcd-sources"
 const etcd = process.env.FLYENV_CAPTURE_VIEWS === "etcd"
 const consul = process.env.FLYENV_CAPTURE_VIEWS === "consul"
@@ -62,7 +63,20 @@ const unusedSetupViews = {
 await build({
   configFile: false,
   base: "./",
-  plugins: [etcdSources && {
+  plugins: [consulSources && {
+    name: "consul-version-snapshots", enforce: "pre",
+    resolveId(id, from = "") {
+      if ((from.includes("/Consul/Index.vue") && ["./Config.vue", "./Logs.vue", "../ServiceManager/index.vue"].includes(id))
+          || (from.includes("/VersionManager/index.vue") && id === "./sdkman/index.vue")
+          || (from.includes("/VersionManager/brew/index.vue") && id === "./PackageTerminal.vue"))
+        return "\0consul-closed-tab"
+      if ((from.includes("/VersionManager/setup.ts") && id === "./brew/Controller")
+          || (from.includes("/VersionManager/brew/") && id === "./Controller")
+          || (from.includes("/ServiceManager/delDialog.vue") && id === "./VersionDeleteController"))
+        return installedAdapters
+    },
+    load(id) { if (id === "\0consul-closed-tab") return "export default {}" },
+  }, etcdSources && {
     name: "etcd-static-boundaries", enforce: "pre",
     resolveId(id, from = "") {
       if ((from.includes("/Etcd/Index.vue") && ["./Config.vue", "./Logs.vue", "../ServiceManager/index.vue"].includes(id))
@@ -151,6 +165,11 @@ await build({
   }, projects && projectViews, (settings || about || settingsUI) && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
+      ...(consulSources ? [
+        {find: "@proof/service-page", replacement: resolve("src/render/components/Consul/Index.vue")},
+        {find: "@/util/Version", replacement: resolve("src/render/util/Version.ts")},
+        {find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Module|VueExtend)|util\/(?:InstalledVersionNote|NodeFn|XTerm)|components\/VersionManager\/sdkman\/setup))$/, replacement: installedAdapters},
+      ] : []),
       ...(etcdSources ? [
         {find: "@proof/service-page", replacement: resolve("src/render/components/Etcd/Index.vue")},
         {find: "@/util/Version", replacement: resolve("src/render/util/Version.ts")},
