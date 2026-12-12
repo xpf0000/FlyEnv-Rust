@@ -6,7 +6,7 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
-| 常用配置 | 九项与源码共享草稿。隔离文件逐字比对，仅目标指令改变。已实跑默认/导入等操作相关的 AppKit fixture、实际重开恢复模式及默认模板，已拍四列、两列与中文深色。macOS 已验证导入及另存面板取消、Finder 选中配置文件和实际另存的文件名与字节。正向导入与覆盖继续。配置写后重启已集成到 main（6f6e71d）。实测 Nginx 新 PID 返回更新后的 HTTP 内容，Redis 新 PID 返回新的 timeout；关闭或手动停止可以撤销在途重启，见 [独立后审](reviews/conf-restart-post.md)；原版真实组件和新版的同数据对照见 evidence/macos/original/README.md。 |
+| 常用配置 | 九项与源码共享草稿。隔离文件逐字比对，仅目标指令改变。已实跑默认/导入等操作相关的 AppKit fixture、实际重开恢复模式及默认模板，已拍四列、两列与中文深色。macOS 已验证导入及另存面板取消、Finder 选中配置文件及实际另存的文件名和字节。原生覆盖提示的取消与替换通过，正向导入继续。配置写后重启已集成到 main（6f6e71d）。实测 Nginx 新 PID 返回更新后的 HTTP 内容，Redis 新 PID 返回新的 timeout；关闭或手动停止可以撤销在途重启，见 [独立后审](reviews/conf-restart-post.md)；原版真实组件和新版的同数据对照见 evidence/macos/original/README.md。 |
 | 静态版本 | 默认 Nginx 入口安装 1.28.0 与 1.27.4，确认 SHA 和两个实际可执行版本；取消/重试、重启、取消与确认卸载均已跑通。Homebrew/MacPorts 只读目录已合入 main（22001fa），Nginx/Redis 各两种来源在真实 macOS 窗口与系统剪贴板核对。失效回退、Homebrew 别名及环境复用均已修复。四次跨模块选择新增子进程 0 个，见[平台来源后审](reviews/version-sources-post.md)。 |
 | 日志 | 两种实际文件、原生阅读器、轮转、缺失/空文件、清空确认及失败身份已核实。Nginx 完整实测 HTTP 200、配置、日志与偏好重开；与 Redis 双进程实测 RESP PONG、CONFIG GET、独立停止与三 PTY。缺失、零字节及非空的颜色、字号、行高已按原版实际 Monaco 回归，见 [视觉后审](reviews/log-parity-post.md)。包内 Finder 已核对访问日志实际选中项，系统错误日志定位及 Windows/Linux 待验。[包内验收](evidence/macos/release-preflight-1044e6e.md) |
 | 壳层及服务表 | 壳层首段在两类选中状态与 959/960/961 点宽度上通过 AppKit 验证，独立前后审见 reviews/shell-post.md。新增的 Settings→Module 已验证真实窗口、磁盘锁失败和重开。普通 Nginx 隐藏前后仍响应 HTTP，退出确认后原 PID 及端口回收。后审发现并修正初次加载可能提前构造隐藏模块，独立复验冷启动无 Nginx 页面或数据目录。首启八组预设、落盘失败重试及重开已在 AppKit 实测。修复读错重试的导航后，独立审查验证九个正常窗口，Apply/All 返回业务页，Custom 打开模块设置，见[首启后审](reviews/onboarding-post.md)。系统拖动仍待实机验收。安装表已接入模块目录操作及失败行，两个同版本独立路径的选择、备注、移除扫描目录和重开通过。macOS 发行包通过实际扫描目录面板取消、增加、替换与重开。安装行打开目录在 Finder 中的最终位置继续验收。[系统目录面板](evidence/macos/service-table.md#系统目录面板取消) |

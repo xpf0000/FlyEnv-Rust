@@ -233,10 +233,26 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
             assert exported.is_file(), sorted(path.name for path in destination.iterdir())
             assert exported.read_bytes() == template.encode()
             assert conf.read_bytes() == original
+
+            existing = b'# Existing configuration in the private fixture\n'
+            exported.write_bytes(existing)
+            drive_pid(pid, 'press', 'config-export')
+            drive_pid(pid, 'export-private-config', str(destination))
+            drive_pid(pid, 'decide-config-overwrite', 'Cancel')
+            drive_pid(pid, 'cancel-save-panel', 'Cancel')
+            drive_pid(pid, 'enabled', 'config-export')
+            assert exported.read_bytes() == existing
+
+            drive_pid(pid, 'press', 'config-export')
+            drive_pid(pid, 'export-private-config', str(destination))
+            drive_pid(pid, 'decide-config-overwrite', 'Replace')
+            drive_pid(pid, 'enabled', 'config-export')
+            assert exported.read_bytes() == template.encode()
+            assert conf.read_bytes() == original
             drive_pid(pid, 'disabled', 'config-check')
             drive_pid(pid, 'press', 'config-save')
             await_result(lambda: conf.read_bytes() == template.encode(), 'Explicit Save did not commit the draft')
-        print('Exported exact private bytes using the native Save panel and saved the draft explicitly.', flush=True)
+        print('Verified native export, both overwrite decisions and explicit draft save.', flush=True)
 
 
 def main():

@@ -144,14 +144,15 @@ func postKeyToPrivateWindow(_ code: CGKeyCode, flags: CGEventFlags = [], text: S
 }
 
 func navigatePanel(to requested: URL, accepting titles: [String]) -> Int32 {
-    guard waitFor({ filePanel(accepting: titles) != nil }),
-          postKeyToPrivateWindow(5, flags: [.maskCommand, .maskShift])
-    else { return 10 }
+    guard waitFor({ filePanel(accepting: titles) != nil }) else { return 10 }
+    let previousFocus = attribute(app, "AXFocusedUIElement")
+    guard postKeyToPrivateWindow(5, flags: [.maskCommand, .maskShift]) else { return 10 }
 
     var input: AXUIElement?
     let isFocusedInput: (AXUIElement) -> Bool = { node in
         ["AXTextField", "AXComboBox"].contains(attribute(node, "AXRole") as? String ?? "")
             && attribute(node, "AXSubrole") as? String != "AXSearchField"
+            && (previousFocus.map { !CFEqual(node, $0) } ?? true)
             && attribute(node, "AXFocused") as? Bool == true
     }
     guard waitFor({
@@ -241,12 +242,60 @@ func exportPrivateConfig() -> Int32 {
           (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
     let titles = ["Save"]
-    let navigation = navigatePanel(to: folder, accepting: titles)
-    guard navigation == 0 else { return navigation }
-    guard confirmPanel(accepting: titles, matching: { panel in
-        findElement(in: [panel]) { matchesLabel($0, folder.lastPathComponent) } != nil
-    }) else { return 13 }
+    func atDestination(_ panel: AXUIElement) -> Bool {
+        findElement(in: [panel]) {
+            attribute($0, "AXRole") as? String == "AXPopUpButton"
+                && matchesLabel($0, folder.lastPathComponent)
+        } != nil
+    }
+    var panel: AXUIElement?
+    guard waitFor({ panel = filePanel(accepting: titles); return panel != nil }), let panel else { return 10 }
+    if !atDestination(panel) {
+        let navigation = navigatePanel(to: folder, accepting: titles)
+        guard navigation == 0 else { return navigation }
+    }
+    if !confirmPanel(accepting: titles, matching: atDestination) {
+        if filePanel(accepting: ["Replace"]) != nil { return 0 }
+        if let current = filePanel(accepting: titles) {
+            let knownFolder = findElement(in: [current]) { matchesLabel($0, folder.lastPathComponent) } != nil
+            let save = findElement(in: [current]) {
+                attribute($0, "AXRole") as? String == "AXButton" && matchesLabel($0, "Save")
+            }
+            let enabled = save.flatMap { attribute($0, "AXEnabled") as? Bool }
+            fputs("Save panel reached private folder: \(knownFolder), active Save button: \(String(describing: enabled)).\n", stderr)
+        } else {
+            fputs("The native Save panel was no longer visible after leaving Go to Folder.\n", stderr)
+        }
+        return 13
+    }
     print("Confirmed the private destination in the native Save panel")
+    return 0
+}
+
+func decideConfigOverwrite() -> Int32 {
+    guard ["Cancel", "Replace"].contains(identifier) else { return 6 }
+    let confirmed = waitFor {
+        guard let panel = filePanel(accepting: ["Replace"]),
+              findElement(in: [panel], matching: { node in
+                  ["AXTitle", "AXValue", "AXDescription"].contains {
+                      (attribute(node, $0) as? String)?.contains("nginx-custom.conf") == true
+                  }
+              }) != nil,
+              let replace = findElement(in: [panel], matching: {
+                  attribute($0, "AXRole") as? String == "AXButton" && matchesLabel($0, "Replace")
+              }), let parent = attribute(replace, "AXParent"),
+              CFGetTypeID(parent) == AXUIElementGetTypeID()
+        else { return false }
+        let controls = unsafeBitCast(parent, to: AXUIElement.self)
+        let decision = identifier == "Replace" ? replace : cancelButton(in: controls)
+        guard let decision else { return false }
+        return AXUIElementPerformAction(decision, "AXPress" as CFString) == .success
+    }
+    guard confirmed else {
+        fputs("Unable to resolve the native overwrite prompt for nginx-custom.conf.\n", stderr)
+        return 14
+    }
+    print("Selected \(identifier) in the native overwrite prompt for nginx-custom.conf")
     return 0
 }
 
@@ -305,6 +354,7 @@ func verifyFinderReveal() -> Int32 {
 if action == "verify-finder-selection" { exit(verifyFinderReveal()) }
 if action == "choose-private-folder" { exit(choosePrivateFolder()) }
 if action == "export-private-config" { exit(exportPrivateConfig()) }
+if action == "decide-config-overwrite" { exit(decideConfigOverwrite()) }
 
 let deadline = Date().addingTimeInterval(14)
 while Date() < deadline && !application.isTerminated {
