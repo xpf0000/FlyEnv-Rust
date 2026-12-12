@@ -16,7 +16,7 @@ NODE_PROFILE = {'startup-group', 'hosts', 'tools', 'node', 'nginx', 'mysql',
                 'postgresql', 'mongodb', 'redis'}
 
 
-def verify(app, root, *, check_language_write_rejection, check_appearance_load_recovery):
+def verify(app, root, *, check_language_write_rejection, check_appearance_load_recovery, check_about):
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     program = app / 'Contents/MacOS' / info['CFBundleExecutable']
     helper = root / 'onboarding-controls'
@@ -172,6 +172,16 @@ def verify(app, root, *, check_language_write_rejection, check_appearance_load_r
         drive(child, 'wait-label', '语言')
         drive(child, 'selected', 'accent-green')
         assert json.loads(settings.read_bytes()) == expected
+        if check_about:
+            drive(child, 'press', 'tab-about')
+            drive(child, 'selected', 'tab-about')
+            drive(child, 'wait-label', 'FlyEnv')
+            drive(child, 'wait-label', 'Version ' + info['CFBundleShortVersionString'])
+            for control in ('about-home', 'about-repository', 'about-support'):
+                drive(child, 'wait', control)
+            assert json.loads(settings.read_bytes()) == expected
+            print(f"About shows the running package version {info['CFBundleShortVersionString']} and three links.",
+                  flush=True)
         quit_app(child, '确定')
     print('Show All and existing settings took their normal startup paths; Chinese, dark, and green settings persisted.',
           flush=True)
@@ -215,9 +225,11 @@ if __name__ == '__main__':
                         help='Require the current language to survive a rejected settings write')
     parser.add_argument('--check-appearance-load-recovery', action='store_true',
                         help='Check that edits wait for a readable settings baseline and preserve restored fields')
+    parser.add_argument('--check-about', action='store_true',
+                        help='Check the visible About version against Info.plist without opening links')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
     with TemporaryDirectory(prefix='flyenv-release-onboarding-', dir='/tmp') as folder:
         verify(app, Path(folder).resolve(), check_language_write_rejection=args.check_language_write_rejection,
-               check_appearance_load_recovery=args.check_appearance_load_recovery)
+               check_appearance_load_recovery=args.check_appearance_load_recovery, check_about=args.check_about)

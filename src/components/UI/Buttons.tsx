@@ -1,5 +1,5 @@
 import { Image, Text } from "nsh"
-import { Button, Tooltip } from "nsh/base"
+import { Button, Link, Tooltip } from "nsh/base"
 import { icon } from "./icons"
 import { button } from "./styles"
 
@@ -63,5 +63,18 @@ export function Action(p: {
         {p.label}
       </Text>
     </Button>
+  )
+}
+
+export function ExternalLink(p: { id: string; label: string; href: string }) {
+  return (
+    <Link
+      testID={p.id}
+      href={p.href}
+      accessibilityLabel={p.label}
+      class="min-w-0 rounded px-1 py-1 hover:bg-accent active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Text class="text-sm text-primary underline">{p.label}</Text>
+    </Link>
   )
 }

@@ -46,6 +46,17 @@ registerMessages("setup", {
   invalid: ["This license code is invalid for this machine.", "此许可证代码对此设备无效。"],
   identityUnavailable: ["Could not verify this device.", "无法验证此设备。"],
   plugins: ["Plugins", "插件"],
+  about: ["About", "关于我们"],
+  aboutVersionUnavailable: ["Version unavailable", "版本信息不可用"],
+  aboutThanks: [
+    "Thanks for using FlyEnv. Join the community to discuss questions and suggestions, or report them on GitHub.",
+    "感谢使用 FlyEnv。欢迎在社区讨论使用问题和建议，也可以通过 GitHub 提交反馈。",
+  ],
+  aboutSupport: [
+    "If FlyEnv is helpful to you, you can star the project on GitHub or support its development.",
+    "如果 FlyEnv 对你有帮助，欢迎在 GitHub 为项目加星或赞助开发。",
+  ],
+  aboutSponsor: ["Sponsor", "赞助"],
   trayStyle: ["Tray Popup Style", "托盘弹窗样式"],
   classic: ["Classic", "经典"],
   modern: ["Modern", "现代"],

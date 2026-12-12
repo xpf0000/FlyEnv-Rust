@@ -11,7 +11,11 @@ export function createSetupModule(registry: () => AppModules): ModuleDefinition 
     icon: "setup",
     asideIndex: 0,
     isService: false,
-    selectSection: section => { if (section === "base" || section === "module" || section === "licenses" || section === "plugins") tab.set(section) },
+    selectSection: section => {
+      if (section === "base" || section === "module" || section === "licenses" || section === "about" || section === "plugins") {
+        tab.set(section)
+      }
+    },
     page: () => Setup({ modules: registry(), tab }),
   }
 }

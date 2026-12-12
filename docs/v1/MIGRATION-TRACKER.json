@@ -573,14 +573,14 @@
         "src/render/components/Setup/About/index.vue",
         "src/render/components/About/index.vue"
       ],
-      "implementation": [],
+      "implementation": ["src/modules/Setup/About.tsx", "src/modules/Setup/Index.tsx", "src/components/UI/Buttons.tsx"],
       "acceptance": "docs/v1/modules/settings-ui-about.md",
       "depends": ["bundled app version", "native URL opener"],
       "strategy": "ADAPT",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
       "reviews": {"pre": "docs/v1/reviews/settings-ui-about-pre.md"},
-      "evidence": []
+      "evidence": ["docs/v1/evidence/macos/settings-about-local.md"]
     },
     {
       "id": "startup.module-onboarding",
