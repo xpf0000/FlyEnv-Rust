@@ -111,7 +111,7 @@ impl HomebrewCoordinator {
         options: SessionOptions,
         operation: PackageRequest<'_>,
         cwd: Option<PathBuf>,
-    ) -> Result<Opened, String> {
+    ) -> flyenv_shared::Result<Opened> {
         let owner = format!(
             "homebrew:{}:{}",
             operation.action.verb(),
@@ -138,7 +138,6 @@ impl HomebrewCoordinator {
                     .map_err(|s| Error::new("terminal", s))
             },
         )
-        .map_err(|e| e.message)
     }
 
     pub(super) fn admit(
@@ -199,16 +198,20 @@ impl HomebrewCoordinator {
         } else {
             None
         };
-        let open = TerminalManager::open;
-        #[cfg(target_os = "macos")]
-        let open = if gate.is_some() {
-            TerminalManager::open_managed
-        } else {
-            open
-        };
-        // Closing can start while the catalog, launch gate or services are being checked.
+        // A service can finish launching while we inspect the catalog. Closing may
+        // also begin while another terminal holds the session lifecycle lock.
         flyenv_platform::command::check_active()?;
-        let opened = open(terminals, options, owner, spec).map_err(terminal_error)?;
+        #[cfg(target_os = "macos")]
+        let opened = if gate.is_some() {
+            terminals.open_managed(options, owner, spec, || {
+                flyenv_platform::command::check_active().map_err(|e| e.to_string())
+            })
+        } else {
+            terminals.open(options, owner, spec)
+        };
+        #[cfg(not(target_os = "macos"))]
+        let opened = terminals.open(options, owner, spec);
+        let opened = opened.map_err(terminal_error)?;
         #[cfg(target_os = "macos")]
         if let Some((mut guard, installation)) = gate {
             *guard = Some((opened.id, installation));
@@ -329,14 +332,16 @@ esac
             assert_eq!(
                 coordinator
                     .open(&terminals, options.clone(), operation(), None)
-                    .unwrap_err(),
+                    .unwrap_err()
+                    .message,
                 "terminal.confirmation_required"
             );
             options.mode = OpenMode::ResumeOnly;
             assert_eq!(
                 coordinator
                     .open(&terminals, options, operation(), None)
-                    .unwrap_err(),
+                    .unwrap_err()
+                    .message,
                 "terminal.session_missing"
             );
         }
@@ -364,14 +369,16 @@ esac
         assert_eq!(
             coordinator
                 .open(&terminals, SessionOptions::new("other"), operation(), None)
-                .unwrap_err(),
+                .unwrap_err()
+                .message,
             "terminal.brew_busy"
         );
         terminals.close(blocker.id).unwrap();
         assert_eq!(
             coordinator
                 .open(&terminals, SessionOptions::new("other"), operation(), None)
-                .unwrap_err(),
+                .unwrap_err()
+                .message,
             "terminal.confirmation_required"
         );
     }

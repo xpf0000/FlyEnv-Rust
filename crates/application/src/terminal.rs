@@ -207,8 +207,7 @@ impl TerminalRuntime {
         };
         encode(
             self.packages
-                .open(&self.terminals, options, request, req.cwd)
-                .map_err(terminal_error)?,
+                .open(&self.terminals, options, request, req.cwd)?,
         )
     }
 

@@ -16,3 +16,5 @@ macOS arm64。原版 c39c72d 的[前审](../../reviews/homebrew-mutation-pre.md)
 - 真实 PTY 红测复现同组残留、已观察到的分离子进程残留和过早解除占用。仅对 macOS 受管 Homebrew 变更加生命周期跟踪。观察到的后代要同时核对父子关系或私有进程组和出生时间，退出未知不得放行。未在首次采样前观察到且已脱离父进程和进程组的后代无法追溯。普通 shell 保持原路径。Ctrl+C 和结束保留实际退出码，独立 canceled 信号贯穿桥、显示和隐藏会话。
 - 两项管理器身份查询按原版并发执行，各限时 120 秒，关闭取消传入查询线程。提交 PTY 前最后一次检查应用状态。关机测试在读取登记时触发取消，未提交变更。
 - `cargo test --locked -p flyenv-terminal` 13 项、`cargo test --locked -p flyenv-core package_manager`、application 的 ownership_snapshot_waits、etcd_sources、server_package_rows、mongodb_packages、package_catalog 常规项、架构 runtime 与自测、四 crate Clippy 通过。wire --write --self-test 匹配 43 个 DTO 和枚举、102 个模块方法。homebrew_admission 的 PID 4198 复跑通过，覆盖取消后返回 0、继续占用、项目与包双向拦截和停止重试。夹具写入局限于测试前缀。
+
+第二轮复核发现关机时若 terminal 生命周期锁正由另一关闭操作占用，锁前的取消检查仍可能过早。增加受管 PTY 持锁后、创建会话前的检查。draining_while_waiting_for_lifecycle_cannot_open_a_package_session 在持锁期间发出关闭，释放后拒绝建立会话，活动表为空。旧客户端收到 serviceInUse 结构化错误，沿用同一中英文提示。terminal、core 包管理器、wire 自测、server_package_rows 和真实服务 PID 21023 复跑通过。NSH 的 Homebrew、TerminalProviders、PackageCatalog 和 StaticController 共 8 项通过，nsh check 退出 0。

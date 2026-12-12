@@ -92,7 +92,7 @@ fn package_changes_and_service_starts_guard_the_same_cellar() {
             json!({"module":module,"action":"uninstall","key":"legacy-check","confirmed":true}),
         )
         .unwrap_err();
-        assert_eq!(err.code, "terminal");
+        assert_eq!(err.code, "serviceInUse");
         assert!(err.message.contains("Stop running services"), "{err}");
     }
     assert!(

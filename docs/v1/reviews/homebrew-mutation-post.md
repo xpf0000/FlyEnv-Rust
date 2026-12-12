@@ -18,3 +18,16 @@
 - BA4、BA6 版本表显示可复制的短命令，确认对话框使用管理器路径和实际参数，取消确认不调度。重新读取目录并核对目标、版本、安装状态及调用者提供的管理器路径。旧 Nginx 按钮仍显示短命令，具名和无模块参数旧客户端均进入同一互斥。相同会话优先恢复，未确认不能新建。完成后分别刷新目录和已装列表，失败分开记录。新增拒绝原因仍为英文原文。审查提交尚未包含 Etcd 版本页行操作。中英文主题、实拍、跨页和重开应在整合后复核。
 - 查阅原版历史 `325e4fbf`、`a9c8714d` 及前审对应脚本。macOS arm64、Node 24.14.0，临时 HOME 和 TMPDIR 下独立执行 `node_modules/.bin/tsx scripts/homebrew-upgrade-admission-test.ts` 与 `node_modules/.bin/tsx scripts/homebrew-upgrade-controller-test.ts`，均退出 0。另以 tsx 直接调用固定原版的 serviceLifecycleAction 和 HomebrewOperationCoordinator，构造无 bin 且含 binBin、id、pid 的 language-project 项目。install 和 uninstall 两次都在运行项目存在时拒绝，在途反向启动被拒，清空登记后两次重试各调用一次模拟执行函数。
 - 独立查阅本机 `dist/.v1-work/brew-mac-{red,green,legacy,regression}.log`。初次错误放行，修正后真实 etcd PID 83356 和 90651 对应测试退出 0。覆盖已运行服务、同一 PTY 重入、四条标准服务路由、独立相似目录及终态后再次启动。受控管理器记录包命令，真实系统包写入未验。后审未启动 GUI、Cargo 或任何包变更。静态发现和前述原版实测分别列出，新版修正后需补录复跑结论。
+
+## 返修复审 206baf1..ea9d42d
+
+复审人 `/root/brew_post`。原版仍为 `c39c72d`，本轮只核对 macOS 普通 Homebrew 公式操作。复核 `2cbbfb0`、`ea9d42d` 与其间集成的实际源码、测试和运行日志。**CHANGES_REQUESTED**。前次四项中的前三项已有对应修订，第四项仍有一处等待窗口需要处理。
+
+1. **项目服务已接入。** `routes.rs::invoke` 对声明 projectServices 的模块将 projectStart 作为未知 bin 交给同一准入检查，允许 projectStop。saveProject 和 removeProject 经 with_restart 持有到提交或恢复完成。`registry.rs::owned_services` 覆盖已激活的 Node、Java、Go、Python，`LanguageProjects::owned_statuses` 枚举每个项目，不把启动器 shell 误认作独立安装。与原版缺少 bin 的保守策略一致。前测的临时包 PTY 1874 被错误放行，复跑中真实受管进程与包两侧都拒绝冲突，停止后可重试。项目用例经 Node 模块运行 `exec /bin/sleep 60`，四语言入口均验证包在途拒绝。其他三种语言未各自运行项目，编辑和回滚核对限于源码。
+2. **站点重启已接入。** `composition.rs` 对 Nginx、Apache、Caddy 和 FrankenPHP 各自的 apply_sites 使用同一 with_restart。重启只有运行中的实例可以发起。状态快照的写锁等待其读锁结算，正常启动另受 HomebrewCoordinator 的启动锁约束。后续引擎和已保存站点独立保留。ownership_snapshot_waits_through_a_restart_gap 核对真实锁等待，使用没有实例的注册表。四种引擎的慢重启窗口仍待实机并发验证。
+3. **受管包终端回收已修正。** 仅 macOS 普通 Homebrew 公式变更走 open_managed。用 waitid WNOWAIT 保留根 PID，核对私有组或父子关系并记录出生时间，取消时重新核实身份，退出或回收未知时不释放占用。普通终端保持既有路径。关闭、Ctrl+C、直接进程先退出、同组和已观测的脱离子进程、应用退出以及自然结束后再关闭均有对应测试。canceled 独立传递给可见和隐藏会话，退出码 0 的取消仍显示为取消，已知结果刷新各来源一次。实际子进程消失由测试查询 PID 断言。首次观测前已脱离且失去父子关系的进程仍无法追溯，此限制已在实测记录披露。
+4. **关机检查仍待收口。** 身份查询改为并行、各限时 120 秒，取消状态传入子线程。admit 在快照返回后检查关闭状态，shutdown_during_ownership_check_prevents_pty_submission 已覆盖在登记回调内取消。但检查之后，`crates/terminal/src/lib.rs::open_with` 仍会等待 lifecycle 锁，同一把锁由 close 或 close_all 持有到回收结束。若管理器查询完成时恰有另一会话正在结束，在排队取得该锁期间进入关机，原请求在获锁后仍直接执行 Session::start。对应原版 `ForkManager.ts:189–199` 在终端初始化完成、命令提交前再次检查。应在此等待后和启动前重新检查。可用受控锁等待触发取消，断言执行次数为 0 且无新会话。此窗口依据静态时序发现，尚未实机复现。
+
+另核对到版本表和标准服务拒绝原因已连接中英文词典。旧 Nginx 直达 `terminal.open` 将服务占用错误映射为通用 terminal，`src/bridge/index.ts` 对 serviceInUse 的翻译不会生效。需要保持旧请求兼容并核对中文提示。
+
+复审只读现有运行材料，包括 `/tmp/flyenv-brew-pty-{red,final}.log`、`dist/.v1-work/brew-mac-project-{red,green}.log`、`guarded-combined.log`、`Homebrew.test.tsx.log` 与 `TerminalProviders.test.tsx.log`。可见终端红测三项失败，返修后终端 4 个单元测试、5 个受管用例及 4 个普通终端用例通过，集成实测记录中私有 Cellar 的 etcd PID 为 4198。复审人未启动 GUI、Cargo 或系统包变更。上述测试通过范围不包含实际系统软件写入。

@@ -101,7 +101,7 @@ impl TerminalManager {
         owner: &str,
         command: CommandSpec,
     ) -> Result<Opened, String> {
-        self.open_with(options, owner, command, Lifetime::Interactive)
+        self.open_with(options, owner, command, Lifetime::Interactive, || Ok(()))
     }
 
     /// Await the complete command tree even when its PTY leader exits first.
@@ -111,8 +111,9 @@ impl TerminalManager {
         options: SessionOptions,
         owner: &str,
         command: CommandSpec,
+        before_start: impl FnOnce() -> Result<(), String>,
     ) -> Result<Opened, String> {
-        self.open_with(options, owner, command, Lifetime::Managed)
+        self.open_with(options, owner, command, Lifetime::Managed, before_start)
     }
 
     fn open_with(
@@ -121,6 +122,7 @@ impl TerminalManager {
         owner: &str,
         command: CommandSpec,
         lifetime: Lifetime,
+        before_start: impl FnOnce() -> Result<(), String>,
     ) -> Result<Opened, String> {
         let _lifecycle = lock(&self.lifecycle);
         let id = {
@@ -141,6 +143,7 @@ impl TerminalManager {
                 .ok_or("terminal.id_exhausted")?;
             state.next
         };
+        before_start()?;
         let session = Session::start(id, options, owner, command, lifetime)?;
         let result = Opened {
             id: session.id,
@@ -211,6 +214,39 @@ impl Drop for TerminalManager {
 mod tests {
     use super::*;
     use std::{sync::mpsc, thread, time::Duration};
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn draining_while_waiting_for_lifecycle_cannot_open_a_package_session() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let manager = TerminalManager::default();
+        let draining = AtomicBool::new(false);
+        let lifecycle = lock(&manager.lifecycle);
+        let (send, recv) = mpsc::channel();
+        thread::scope(|threads| {
+            let worker = threads.spawn(|| {
+                send.send(()).unwrap();
+                manager.open_managed(
+                    SessionOptions::new("draining"),
+                    "test",
+                    CommandSpec::default(),
+                    || {
+                        assert!(manager.lifecycle.try_lock().is_err());
+                        if draining.load(Ordering::Acquire) {
+                            Err("closing".into())
+                        } else {
+                            Ok(())
+                        }
+                    },
+                )
+            });
+            recv.recv_timeout(Duration::from_secs(2)).unwrap();
+            draining.store(true, Ordering::Release);
+            drop(lifecycle);
+            assert_eq!(worker.join().unwrap().unwrap_err(), "closing");
+        });
+        assert!(lock(&manager.state).sessions.is_empty());
+    }
 
     #[test]
     fn terminal_io_remains_available_while_lifecycle_changes_are_serialized() {

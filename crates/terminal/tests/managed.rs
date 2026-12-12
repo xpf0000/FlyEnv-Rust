@@ -56,7 +56,7 @@ fn start(manager: &TerminalManager, mode: &str) -> (u64, Pid) {
         ..Default::default()
     };
     let opened = manager
-        .open_managed(options, "isolated-formula", spec)
+        .open_managed(options, "isolated-formula", spec, || Ok(()))
         .unwrap();
     let pid = eventually(|| {
         manager
@@ -133,7 +133,12 @@ fn fast_natural_exit_is_not_canceled_on_later_close() {
             ..Default::default()
         };
         let id = manager
-            .open_managed(SessionOptions::new("fast"), "isolated-formula", command)
+            .open_managed(
+                SessionOptions::new("fast"),
+                "isolated-formula",
+                command,
+                || Ok(()),
+            )
             .unwrap()
             .id;
         let status = finish(&manager, id);
