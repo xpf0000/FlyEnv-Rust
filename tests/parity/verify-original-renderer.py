@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 RESOURCES = Path(__file__).with_name("original-renderer")
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--views", choices=("rnacos", "consul", "consul-sources", "etcd", "etcd-sources", "nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools", "about", "settings-ui"), default="nginx")
+parser.add_argument("--views", choices=("qdrant", "rnacos", "consul", "consul-sources", "etcd", "etcd-sources", "nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools", "about", "settings-ui"), default="nginx")
 parser.add_argument("--redis-fixtures", type=Path, help="Fixture output of verify-redis-major.py --original-fixtures")
 parser.add_argument("--startup-fixture", type=Path, help="Saved native group snapshot to open in the original editor")
 parser.add_argument("--node-fixtures", type=Path, help="Directory with wide.json and narrow.json project rows")
@@ -21,6 +21,7 @@ parser.add_argument("--postgresql-fixtures", type=Path, help="profiles.json and 
 parser.add_argument("--elasticsearch-fixtures", type=Path, help="Rows and exact private config/log snapshots from verify-elasticsearch.py")
 parser.add_argument("--mailpit-fixture", type=Path, help="Two verified installation rows, first currently selected and running")
 parser.add_argument("--minio-binaries", type=Path, nargs=2, help="Two local binaries used to get genuine MinIO release identities")
+parser.add_argument("--qdrant-fixtures", type=Path, help="Private qdrant-profiles.json, current and default YAML and both versioned startup logs")
 parser.add_argument("--rnacos-fixtures", type=Path, help="Private rnacos-profiles.json, rnacos.env and both versioned startup logs")
 parser.add_argument("--consul-fixtures", type=Path, help="Directory with private consul-profiles.json, main/default config and log snapshots")
 parser.add_argument("--etcd-fixtures", type=Path, help="Private directory captured by verify-etcd.py")
@@ -60,7 +61,7 @@ def install_rows(tmp):
 
 
 def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=None,
-        app_log_fixtures=None, postgresql_fixtures=None, memcached_fixture=None, mysql_family_fixtures=None, apache_fixtures=None, apache_host_fixture=None, frankenphp_fixtures=None, mailpit_fixture=None, elasticsearch_fixtures=None, minio_binaries=None, etcd_fixtures=None, consul_fixtures=None, rnacos_fixtures=None):
+        app_log_fixtures=None, postgresql_fixtures=None, memcached_fixture=None, mysql_family_fixtures=None, apache_fixtures=None, apache_host_fixture=None, frankenphp_fixtures=None, mailpit_fixture=None, elasticsearch_fixtures=None, minio_binaries=None, etcd_fixtures=None, consul_fixtures=None, rnacos_fixtures=None, qdrant_fixtures=None):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-original-renderer-") as workspace:
         tmp = Path(workspace)
@@ -129,6 +130,25 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
             (tmp / "minio.conf").write_text('MINIO_CONSOLE_ADDRESS="127.0.0.1:62826"\n')
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", "/minio-renderer.mjs"))
+        elif views == "qdrant":
+            if not qdrant_fixtures:
+                parser.error("--views qdrant requires --qdrant-fixtures")
+            profiles = json.loads((qdrant_fixtures / "qdrant-profiles.json").read_text())
+            profiles["module"] = "qdrant"
+            profiles.setdefault("path", [])
+            profiles.setdefault("baseDir", "/service-proof")
+            profiles.setdefault("staticInstalled", [])
+            selected = profiles.setdefault("selected", 0)
+            if type(selected) is not int or not 0 <= selected < len(profiles["rows"]):
+                parser.error("Invalid selected Qdrant row")
+            version = profiles["rows"][selected]["version"]
+            if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,4}", version):
+                parser.error("Invalid Qdrant version")
+            for name in ("config.yaml", "config.default.yaml", f"qdrant-{version}-start-out.log", f"qdrant-{version}-start-error.log"):
+                shutil.copyfile(qdrant_fixtures / name, tmp / name)
+            (tmp / "qdrant-profiles.json").write_text(json.dumps(profiles))
+            index = tmp / "index.html"
+            index.write_text(index.read_text().replace("/renderer.mjs", "/service-renderer.mjs"))
         elif views == "rnacos":
             if not rnacos_fixtures:
                 parser.error("--views rnacos requires --rnacos-fixtures")
@@ -274,4 +294,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     run(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.views,
         args.redis_fixtures, args.node_fixtures, args.startup_fixture, args.app_log_fixtures,
-        args.postgresql_fixtures, args.memcached_fixture, args.mysql_family_fixtures, args.apache_fixtures, args.apache_host_fixture, args.frankenphp_fixtures, args.mailpit_fixture, args.elasticsearch_fixtures, args.minio_binaries, args.etcd_fixtures, args.consul_fixtures, args.rnacos_fixtures)
+        args.postgresql_fixtures, args.memcached_fixture, args.mysql_family_fixtures, args.apache_fixtures, args.apache_host_fixture, args.frankenphp_fixtures, args.mailpit_fixture, args.elasticsearch_fixtures, args.minio_binaries, args.etcd_fixtures, args.consul_fixtures, args.rnacos_fixtures, args.qdrant_fixtures)

@@ -70,6 +70,17 @@ app
           names["/redis-fixture/" + name] = name
         }
     }
+    if (process.env.FLYENV_CAPTURE_VIEWS === "qdrant") {
+      const { baseDir, rows, selected } = JSON.parse(fs.readFileSync(path.join(root, "qdrant-profiles.json"), "utf8"))
+      const current = rows[selected]
+      for (const file of ["config.yaml", "config.default.yaml"]) {
+        names[path.join(path.dirname(current.bin), "config", file)] = file
+      }
+      for (const stream of ["out", "error"]) {
+        const file = "qdrant-" + current.version + "-start-" + stream + ".log"
+        names[path.join(baseDir, "qdrant", file)] = file
+      }
+    }
     if (process.env.FLYENV_CAPTURE_VIEWS === "rnacos") {
       const { baseDir, rows } = JSON.parse(fs.readFileSync(path.join(root, "rnacos-profiles.json"), "utf8"))
       const prefix = "rnacos-" + rows[0].version + "-start-"
@@ -112,6 +123,13 @@ app
             if (name === path.join(sqlProfiles[family].base, relative)) target = family + "-" + series + "-" + suffix + ".txt"
           }
         }
+      }
+      if (process.env.FLYENV_CAPTURE_VIEWS === "qdrant" && ["config.yaml", "config.default.yaml"].includes(target)
+          && new URL(evt.senderFrame.url).searchParams.get("missing") === "1") {
+        // AppNodeFn.fs_readFile returns an empty string on a missing file in non-strict mode.
+        if (method === "exists") return false
+        if (method === "read") return ""
+        throw Error("Read only")
       }
       if (!target) throw Error("File outside fixture")
       const f = path.join(root, target)
@@ -156,7 +174,7 @@ app
       throw Error("UI timed out " + test + " " + (await js("document.body.innerText.slice(0,200)")))
     }
     const view = process.env.FLYENV_CAPTURE_VIEWS
-    if (["rnacos", "consul", "consul-sources", "etcd", "etcd-sources", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools", "about", "settings-ui"].includes(view)) {
+    if (["qdrant", "rnacos", "consul", "consul-sources", "etcd", "etcd-sources", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools", "about", "settings-ui"].includes(view)) {
       const capture = require("./" + view + "-captures.cjs")
       await capture({ root, w, until, js, wait })
       watcher.close()
