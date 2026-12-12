@@ -14,3 +14,5 @@
 固定原版读取安装目录同级的 `plugins.json`，支持 `plugins/<directory>/plugin.json` 与下面一层的版本目录，跳过隐藏目录与待清理的版本。旧宿主按 activeVersion 选择，普通拷入的包不能取得安装资格。新接口也列出其他候选的原因，既有 enabled:false 单独显示。原版 API 支持 1、2；清单没有额外的应用 semver 范围。源市场下载、开发者目录覆盖、解密或签发安装凭据、打开声明的 JS/CSS、执行 fork、注入额外工具、更新及卸载需要独立授权与实现。[原版前审](../reviews/plugin-metadata-pre.md)
 
 Unix 实现通过持有的目录描述符发现和只读校验。包入口只核对文件元数据。路径不接受软链、多硬链的清单或入口和包装目录之外的跳转。刷新期间复核所读文件，应用数据根及已发现的 plugins 目录发生替换会报错。每次最多枚举 4096 个可见名称，单份清单上限 1 MiB，整次清单输入上限 32 MiB。当前 Windows 返回明确的平台诊断；Linux 使用 Unix 实现，尚待真机验证。[macOS 证据](../evidence/macos/plugin-catalog.md)
+
+官方 Command Shortcuts 0.1.3 已复跑固定原版的 29 项用例与实际构建、解包契约。正式接入需核对插件身份、原版存储、独立目录动作和显式终端交接，待独立前审。[原版官方插件调查](../reviews/plugin-command-shortcuts-pre.md)

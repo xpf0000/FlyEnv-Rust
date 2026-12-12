@@ -1306,6 +1306,20 @@
       }
     },
     {
+      "id": "plugins.command-shortcuts",
+      "owner": "Official Command Shortcuts plugin and consented terminal handoff",
+      "source": ["plugins/command-shortcuts/plugin.json", "plugins/command-shortcuts/render/controller.ts", "plugins/command-shortcuts/render/manager.ts", "plugins/command-shortcuts/fork/launch.ts"],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/plugin-catalog.md",
+      "depends": ["verified plugin installation", "private plugin storage", "explicit terminal capability"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/plugin-command-shortcuts-pre.md"},
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
       "id": "mcp.transport-and-approval",
       "owner": "Private HTTP listener, settings and typed capability approvals",
       "source": [
