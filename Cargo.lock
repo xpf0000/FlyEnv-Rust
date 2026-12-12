@@ -1012,6 +1012,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "flyenv-qdrant"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2 0.10.9",
+ "tempfile",
+]
+
+[[package]]
 name = "flyenv-rabbitmq"
 version = "0.1.0"
 dependencies = [
