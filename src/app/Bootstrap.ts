@@ -1,7 +1,6 @@
 import { cleanup, effect, untracked } from "nsh"
 import type { AppModules } from "../core/AppModules"
-import { request } from "../bridge"
-import { applySettings, type Preferences } from "../store/Preferences"
+import { loadSettings } from "../store/Preferences"
 import { fail } from "../core/Notification"
 import type { TerminalSessions } from "../components/Terminal/Sessions"
 
@@ -10,11 +9,7 @@ export function bootstrap(modules: AppModules, sessions: TerminalSessions) {
   let sessionsActive = false
   const ready = () => !modules.visibility || modules.visibility.state() === "ready"
   void modules.visibility?.load()
-  void request<Preferences>("settings.get")
-    .then((value) => {
-      if (alive) applySettings(value)
-    })
-    .catch(fail)
+  void loadSettings(() => alive).catch(fail)
   effect(() => {
     if (!ready()) return
     if (!sessionsActive) {

@@ -48,9 +48,12 @@ globalThis.fixture = {
   },
 }
 const fixtures = {
-  nsh: "export const {signal, effect, cleanup, untracked} = globalThis.fixture",
-  "../bridge": "export const request = async () => ({})",
-  "../store/Preferences": "export const applySettings = () => {}",
+  nsh: "export const {signal, effect, cleanup, untracked} = globalThis.fixture; export const platform = { os: 'macos' }",
+  "nsh/i18n": "export const setLocale = (value) => globalThis.fixture.locales.push(value)",
+  "../lang/index": "export const locale = globalThis.fixture.signal('en')",
+  "../theme/index": "export const accents = {blue:'#409eff'}; export const applyAppearance = (_, accent) => accent",
+  "../bridge": "export const request = async (...args) => globalThis.fixture.request?.(...args) ?? {}",
+  "../store/Preferences": "export const loadSettings = async () => {}",
   "../core/Notification": "export const fail = (error) => {throw error}",
 }
 registerHooks({ resolve(name, context, next) {
@@ -287,3 +290,93 @@ await ack
 await settle()
 assert.deepEqual([starts, activations, inspections], [1, 1, 1])
 console.log("PASS eight first-run presets, platform membership and post-acknowledgement activation")
+
+const preferences = await import("../../src/store/Preferences.ts")
+const { settings, saveSettings } = preferences
+const callsToSettings = []
+fixture.locales = []
+fixture.request = (route, args) => new Promise((resolve, reject) => {
+  callsToSettings.push({ route, args, resolve, reject })
+})
+
+const initial = { locale: "en", theme: "system", accent: "#409eff" }
+const initialized = preferences.loadSettings(() => true)
+await settle()
+callsToSettings.shift().resolve(initial)
+await initialized
+fixture.locales = []
+const failedLanguage = assert.rejects(saveSettings({ locale: "zh-CN" }), /locked/)
+const dark = saveSettings({ theme: "dark" })
+await settle()
+assert.deepEqual(settings(), initial, "Pending appearance changes must not replace committed values")
+assert.deepEqual(fixture.locales, [])
+const rejected = callsToSettings.shift()
+assert.deepEqual(rejected.args, { ...initial, locale: "zh-CN" })
+rejected.reject(Error("settings locked"))
+await failedLanguage
+await settle()
+const darkWrite = callsToSettings.shift()
+assert.deepEqual(darkWrite.args, { ...initial, theme: "dark" })
+darkWrite.resolve(darkWrite.args)
+await dark
+assert.deepEqual(settings(), darkWrite.args)
+
+const chinese = saveSettings({ locale: "zh-CN" })
+const tray = saveSettings({ trayStyle: "classic" })
+await settle()
+const chineseWrite = callsToSettings.shift()
+assert.deepEqual(chineseWrite.args, { ...darkWrite.args, locale: "zh-CN" })
+assert.deepEqual(settings(), darkWrite.args)
+chineseWrite.resolve(chineseWrite.args)
+await chinese
+await settle()
+const trayWrite = callsToSettings.shift()
+assert.deepEqual(trayWrite.args, { ...chineseWrite.args, trayStyle: "classic" })
+trayWrite.resolve(trayWrite.args)
+await tray
+assert.deepEqual(fixture.locales, ["en", "zh-CN", "zh-CN"])
+
+let current = true
+const loading = preferences.loadSettings(() => current)
+const green = saveSettings({ accent: "#07855c" })
+await settle()
+assert.equal(callsToSettings.length, 1)
+const priorRead = callsToSettings.shift()
+assert.equal(priorRead.route, "settings.get")
+current = false
+priorRead.resolve(initial)
+await loading
+await settle()
+const accentWrite = callsToSettings.shift()
+assert.deepEqual(accentWrite.args, { ...trayWrite.args, accent: "#07855c" })
+accentWrite.resolve(accentWrite.args)
+await green
+assert.deepEqual(settings(), accentWrite.args)
+console.log("PASS appearance transactions merge only committed settings and release the queue after failure")
+
+const recovering = await import("../../src/store/Preferences.ts?recover-load")
+const readFailure = assert.rejects(recovering.loadSettings(() => true), /unreadable/)
+const refusedEdit = assert.rejects(recovering.saveSettings({ accent: "#07855c" }), /unreadable/)
+await settle()
+callsToSettings.shift().reject(Error("settings unreadable"))
+await readFailure
+await settle()
+const failedRead = callsToSettings.shift()
+assert.equal(failedRead.route, "settings.get", "A failed startup read must not permit a blind settings write")
+failedRead.reject(Error("settings unreadable"))
+await refusedEdit
+assert.deepEqual(recovering.settings(), initial)
+
+const restored = { locale: "zh-CN", theme: "dark", accent: "#aa6520", trayStyle: "classic" }
+const recoveredEdit = recovering.saveSettings({ accent: "#07855c" })
+await settle()
+const recoveryRead = callsToSettings.shift()
+assert.equal(recoveryRead.route, "settings.get")
+recoveryRead.resolve(restored)
+await settle()
+const recoveryWrite = callsToSettings.shift()
+assert.deepEqual(recoveryWrite.args, { ...restored, accent: "#07855c" })
+recoveryWrite.resolve(recoveryWrite.args)
+await recoveredEdit
+assert.deepEqual(recovering.settings(), recoveryWrite.args)
+console.log("PASS failed startup settings read blocks blind writes and recovers the disk baseline")

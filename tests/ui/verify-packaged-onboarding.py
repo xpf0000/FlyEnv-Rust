@@ -15,7 +15,7 @@ NODE_PROFILE = {'startup-group', 'hosts', 'tools', 'node', 'nginx', 'mysql',
                 'postgresql', 'mongodb', 'redis'}
 
 
-def verify(app, root, *, check_language_write_rejection):
+def verify(app, root, *, check_language_write_rejection, check_appearance_load_recovery):
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     program = app / 'Contents/MacOS' / info['CFBundleExecutable']
     helper = root / 'onboarding-controls'
@@ -173,14 +173,48 @@ def verify(app, root, *, check_language_write_rejection):
     print('Show All and existing settings took their normal startup paths; Chinese, dark, and green settings persisted.',
           flush=True)
 
+    if check_appearance_load_recovery:
+        base, home = isolated_paths('recover-appearance')
+        (home / PREFERENCES).write_text('{"showItem":{},"onboardingVersion":1}')
+        settings = home / 'settings.json'
+        malformed = b'{incomplete'
+        settings.write_bytes(malformed)
+        with launch_packaged(program, base, home) as child:
+            drive(child, 'wait', 'nginx-tabs')
+            drive(child, 'press', 'notice-close')
+            drive(child, 'press', 'nav-settings')
+            drive(child, 'press', 'tab-base')
+            drive(child, 'press', 'accent-green')
+            drive(child, 'wait', 'notice-close')
+            assert settings.read_bytes() == malformed
+            drive(child, 'press', 'notice-close')
+            restored = {'locale': 'zh-CN', 'theme': 'dark', 'accent': '#aa6520', 'trayStyle': 'classic'}
+            settings.write_text(json.dumps(restored))
+            drive(child, 'press', 'accent-green')
+            drive(child, 'wait-label', '语言')
+            expected = {**restored, 'accent': '#07855c'}
+            assert json.loads(settings.read_bytes()) == expected
+            quit_app(child, '确定')
+        with launch_packaged(program, base, home) as child:
+            drive(child, 'wait', 'nginx-tabs')
+            drive(child, 'press', 'nav-settings')
+            drive(child, 'wait-label', '语言')
+            assert json.loads(settings.read_bytes()) == expected
+            quit_app(child, '确定')
+        print('Cold-load rejection preserved malformed bytes, then recovered language, theme, and tray style.',
+              flush=True)
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--app', type=Path, required=True)
     parser.add_argument('--check-language-write-rejection', action='store_true',
                         help='Require the current language to survive a rejected settings write')
+    parser.add_argument('--check-appearance-load-recovery', action='store_true',
+                        help='Check that edits wait for a readable settings baseline and preserve restored fields')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
     with TemporaryDirectory(prefix='flyenv-release-onboarding-', dir='/tmp') as folder:
-        verify(app, Path(folder).resolve(), check_language_write_rejection=args.check_language_write_rejection)
+        verify(app, Path(folder).resolve(), check_language_write_rejection=args.check_language_write_rejection,
+               check_appearance_load_recovery=args.check_appearance_load_recovery)

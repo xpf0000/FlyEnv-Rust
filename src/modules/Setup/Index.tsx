@@ -26,7 +26,7 @@ export default function Settings(p: { modules: AppModules; tab: { (): string; se
 }
 function Appearance() {
   const update = (changes: Partial<Preferences>) =>
-    void saveSettings({ ...settings(), ...changes }).catch(fail)
+    void saveSettings(changes).catch(fail)
   return (
     <View class={panel}>
       <Scroll class="flex-1">
