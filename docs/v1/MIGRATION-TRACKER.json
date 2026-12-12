@@ -465,7 +465,8 @@
         "post": "docs/v1/reviews/module-visibility-post.md"
       },
       "evidence": [
-        "docs/v1/evidence/macos/module-visibility.md"
+        "docs/v1/evidence/macos/module-visibility.md",
+        "docs/v1/evidence/macos/packaged-onboarding-9fcd5da.md"
       ],
       "platformRuns": {
         "macos": {
@@ -490,6 +491,30 @@
           "resolution": "冷启动隐藏项在显隐读取前不挂载；读取失败时导航只提供设置与重试。"
         }
       ]
+    },
+    {
+      "id": "settings.language-selection",
+      "owner": "application preferences / Settings",
+      "source": [
+        "src/render/components/Setup/LangSet/index.vue",
+        "src/render/core/LanguageService.ts",
+        "src/main/core/LanguageCoordinator.ts",
+        "src/main/core/LanguageRepository.ts",
+        "src/lang/catalog.ts"
+      ],
+      "implementation": [
+        "src/modules/Setup/Index.tsx",
+        "src/lang/index.ts",
+        "src/store/Preferences.ts",
+        "crates/application/src/settings.rs"
+      ],
+      "acceptance": "docs/v1/modules/settings-language.md",
+      "depends": ["persisted preferences", "translated renderer and native controls", "language pack repository"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/settings-language-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/packaged-onboarding-9fcd5da.md"]
     },
     {
       "id": "startup.module-onboarding",
@@ -523,6 +548,7 @@
       },
       "evidence": [
         "docs/v1/evidence/macos/module-onboarding.md",
+        "docs/v1/evidence/macos/packaged-onboarding-9fcd5da.md",
         "docs/v1/evidence/linux/release-preflight-e89b50c.md"
       ],
       "platformRuns": {

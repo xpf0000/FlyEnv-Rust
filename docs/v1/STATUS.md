@@ -52,6 +52,8 @@ macOS arm64 集成预检 `eae1a62` 的 ZIP 保留在 `dist/v1-preflight-macos-ea
 
 更新的定向预检包 `9fcd5da` 用真实 Nginx 和 Redis 验证清空确认绑定原文件。轮转后确认保留替换日志，重新查看后 Nginx 可正常清空，原服务继续响应。Redis 两版数据重开和 Modern 托盘再次通过。ZIP 保留在 `dist/v1-preflight-macos-9fcd5da`。本次修复的独立后审及最终 macOS V1 全范围验收待进行。[定向回归](evidence/macos/release-preflight-9fcd5da.md)
 
+同一签名包从八个正常进程窗口复验首次启动、锁失败重试、坏偏好恢复、自定义显隐与重开，也通过英中、深色和强调色的正常保存。另已复现写入失败时界面先切换语言、重开恢复原偏好。原版 34 个内置键及自定义目录已登记，独立前审继续。[包内设置](evidence/macos/packaged-onboarding-9fcd5da.md) · [原版语言](reviews/settings-language-pre.md)
+
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 
 macOS arm64 主线 `fd793df` 修复 Unix Cron 的锁作用域，锁定工作区复跑 228 项通过、60 项按前置条件跳过。架构运行时、wire 和迁移清单通过。同一轮的 Nginx 与 Redis 7.2.12、8.6.0 后端实装共 9 项通过。[集成复跑](evidence/macos/integration-fd793df.md)

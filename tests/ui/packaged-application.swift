@@ -92,6 +92,12 @@ func findControl() -> AXUIElement? {
         if action == "press-combo", attribute(node, "AXRole") as? String == "AXComboBox" {
             return matchesLabel(node, identifier)
         }
+        if action == "press-choice", attribute(node, "AXRole") as? String == "AXStaticText",
+           matchesLabel(node, identifier) {
+            var actions: CFArray?
+            return AXUIElementCopyActionNames(node, &actions) == .success
+                && (actions as? [String])?.contains("AXPress") == true
+        }
         if action == "press-label", attribute(node, "AXRole") as? String == "AXButton" {
             return matchesLabel(node, identifier)
         }
@@ -792,7 +798,7 @@ while Date() < deadline && !application.isTerminated {
         if action == "selected", attribute(node, "AXSelected") as? Bool == true { exit(0) }
         if action == "enabled", attribute(node, "AXEnabled") as? Bool == true { exit(0) }
         if action == "disabled", attribute(node, "AXEnabled") as? Bool == false { exit(0) }
-        if ["press", "press-label", "press-title", "press-combo"].contains(action),
+        if ["press", "press-label", "press-title", "press-combo", "press-choice"].contains(action),
            attribute(node, "AXEnabled") as? Bool != false {
             let result = AXUIElementPerformAction(node, "AXPress" as CFString)
             if result == .success { exit(0) }
