@@ -34,6 +34,10 @@
 
 在仓库根运行以下命令。macOS 原生测试需要图形登录会话；运行桌面用例前可执行 `export FLYENV_POC_HOME="$(mktemp -d)"`。每个并行应用实例使用独立目录，重启持久化测试则复用同一目录。完整 E2E 脚本自行创建目录和临时回环端口。
 
+macOS arm64 可从签名校验后的解包应用运行 `python3 tests/ui/verify-packaged-nginx.py --app "$app" --nginx "$nginx" --check-folder-cancel --check-scan-folders --check-config-panels`，以及 `python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl "$pg17_ctl" "$pg18_ctl"`。文件面板用例需要已解锁的图形会话和辅助功能授权，原生目录选择通过 LaunchServices 启动本次的测试应用并使用独立数据根。[包内实际运行记录](v1/evidence/macos/release-preflight-1044e6e.md)
+
+独立发行预检可把源码解包、构建目录和测试数据根放在一次性工作目录，完成后回收。旧预检被新包替换时，可在同一轮记录 SHA-256 和实际回执后删除重复归档。性能对照所需的基线、仍待比较的产物和用户数据按各自用途保留。
+
 Linux arm64 的 Rust 工作区使用普通用户运行 `cargo check --workspace --locked` 与 `cargo test --workspace --locked --no-fail-fast -j 1`。在容器中用具备子进程回收能力的 init，才能验证服务退出后后代确实消失。运行 Redis 的 `instance` 实装用例时将测试版 `redis-server` 加入测试进程 PATH；双 major 用例另读取两个明确的二进制路径。[Linux 环境、命令及证据](v1/evidence/linux/arm64-workspace.md)
 
 Ubuntu arm64 的原生发行预检使用 GTK 4.14+、NSH v0.8.1、`nsh check` 及 `nsh package --target linux`。从已校验的归档解包启动 `FlyEnvNativePoC`，可在隔离 Xvfb 会话验证实际窗口与服务。测试中的内存、回环服务、资源清理及截图见[Ubuntu 原生预检](v1/evidence/linux/release-preflight-e89b50c.md)。

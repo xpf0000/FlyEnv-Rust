@@ -255,10 +255,12 @@ func verifyFinderReveal() -> Int32 {
     let folder = file.deletingLastPathComponent()
     let fixture = folder.deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
-    guard isPrivateFixture(fixture),
-          file.path == fixture.appendingPathComponent("app/nginx/common/conf/nginx.conf").path,
+    let configuration = fixture.appendingPathComponent("app/nginx/common/conf/nginx.conf").path
+    let accessLog = fixture.appendingPathComponent("app/nginx/common/logs/access.log").path
+    guard isPrivateFixture(fixture), [configuration, accessLog].contains(file.path),
           let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
     else { return 6 }
+    let revealLabel = file.path == configuration ? "Show configuration in folder" : "Show log file in folder"
     let finderApp = AXUIElementCreateApplication(finder.processIdentifier)
     AXUIElementSetMessagingTimeout(finderApp, 0.6)
     let previous = Set(attribute(finderApp, "AXWindows") as? [AXUIElement] ?? [])
@@ -270,7 +272,7 @@ func verifyFinderReveal() -> Int32 {
             let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
             if let reveal = findElement(in: windows, matching: {
                 attribute($0, "AXRole") as? String == "AXButton"
-                    && matchesLabel($0, "Show configuration in folder")
+                    && matchesLabel($0, revealLabel)
                     && attribute($0, "AXEnabled") as? Bool != false
             }) {
                 pressed = AXUIElementPerformAction(reveal, "AXPress" as CFString) == .success
@@ -282,8 +284,8 @@ func verifyFinderReveal() -> Int32 {
                 let isNew = !previous.contains(window)
                 let privateMarker = isNew && findElement(in: [window]) { matchesLabel($0, marker) } != nil
                 guard (exactFolder || privateMarker) && fileSelected(file, in: window) else { continue }
-                print(exactFolder ? "Finder folder URL and selected nginx.conf confirmed"
-                      : "Finder private folder marker and selected nginx.conf confirmed")
+                let witness = exactFolder ? "folder URL" : "private folder marker"
+                print("Finder \(witness) and selected \(file.lastPathComponent) confirmed")
                 if isNew, let closeButton = attribute(window, "AXCloseButton"),
                    CFGetTypeID(closeButton) == AXUIElementGetTypeID() {
                     let button = unsafeBitCast(closeButton, to: AXUIElement.self)
@@ -296,7 +298,7 @@ func verifyFinderReveal() -> Int32 {
         }
         Thread.sleep(forTimeInterval: 0.15)
     }
-    fputs("Unable to confirm Finder's selection of the private nginx.conf.\n", stderr)
+    fputs("Unable to confirm Finder's selection of the private \(file.lastPathComponent).\n", stderr)
     return 8
 }
 

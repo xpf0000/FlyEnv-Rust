@@ -187,8 +187,11 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         print('Native folder addition and replacement updated discovery and survived reopening.', flush=True)
     if check_config_panels:
         original = conf.read_bytes()
-        marker = conf.parent / ('FlyEnv-Finder-Witness-' + base.name)
-        marker.write_text('Private Finder verification folder.\n')
+        access = prefix / 'logs/access.log'
+        original_log = access.read_bytes()
+        for folder in (conf.parent, access.parent):
+            marker = folder / ('FlyEnv-Finder-Witness-' + base.name)
+            marker.write_text('Private Finder verification folder.\n')
         with launch_for_file_panels(helper, program, base) as pid:
             drive_pid(pid, 'press', 'nav-nginx')
             drive_pid(pid, 'press', 'tab-config')
@@ -206,7 +209,11 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
             drive_pid(pid, 'disabled', 'config-check')
             assert conf.read_bytes() == original
             drive_pid(pid, 'verify-finder-selection', str(conf))
+            drive_pid(pid, 'press', 'tab-accessLog')
+            drive_pid(pid, 'enabled', 'log-reveal')
+            drive_pid(pid, 'verify-finder-selection', str(access))
         assert conf.read_bytes() == original
+        assert access.read_bytes() == original_log
         print('Native configuration cancellation preserved the draft state and managed file.', flush=True)
     if check_config_export:
         original = conf.read_bytes()
