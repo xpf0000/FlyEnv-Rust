@@ -2,6 +2,9 @@
 import { createApp, reactive } from "vue"
 import ElementPlus from "element-plus"
 import profile from "@proof/service-profiles"
+import Icon from "./src/render/components/VueSvgIcon/use.vue"
+import PoperFix from "./src/render/core/directive/PoperFix"
+import nodejs from "./src/lang/en/nodejs.json"
 import host from "./src/lang/en/host.json"
 import versions from "./src/lang/en/versionmanager.json"
 import { ModuleStaticItem } from "./src/render/core/Module/ModuleStaticItem"
@@ -10,12 +13,18 @@ export { AppModuleSetup } from "./service-adapters.mjs"
 import { fs as readOnly } from "./fixture-adapters.mjs"
 export { dialog, nativeTheme } from "./fixture-adapters.mjs"
 
-// Only serve the test project's virtual stdout to the original LogViewer.
+// Read-only test project files. The selected binary lives in its version root.
+const first = profile.projectActions && profile.projects[0]
+const envPath = first && first.path + "/.flyenv"
 const logPath = profile.log && "/service-proof/module-customer/" + profile.log.id + "-out.log"
 export const fs = {
   ...readOnly,
-  existsSync: file => file === logPath || readOnly.existsSync(file),
+  existsSync: file => file === envPath || file === logPath || readOnly.existsSync(file),
   async readFile(file) {
+    if (file === envPath) {
+      window.envRead = file
+      return '#!/bin/zsh\nexport PATH="' + first.binPath + ':$PATH" #FlyEnv-ID-' + first.id
+    }
     if (file !== logPath) return readOnly.readFile(file)
     window.logRead = file
     return profile.log.text
@@ -31,13 +40,14 @@ const bun = runtime === "bun"
 const title = bun ? "Bun" : "Deno"
 export function I18nT(key) {
   const [group, name] = key.split(".")
+  if (group === "nodejs") return nodejs[name] ?? key
   if (group === "host") return host[name] ?? key
   if (group === "versionmanager") return versions[name] ?? key
   return commonTranslation(key)
 }
 export const AppStore = () => {
   const store = baseStore()
-  if (profile.log) store.editorConfig.init({ theme: "vs-dark", fontSize: 16, lineHeight: 2 })
+  if (profile.log || profile.projectActions) store.editorConfig.init({ theme: "vs-dark", fontSize: 16, lineHeight: 2 })
   return { ...store, envIndex: 1 }
 }
 export const SetupStore = () => ({ isActive: false })
@@ -50,6 +60,7 @@ export const Setup = flag => ({
 })
 const projects = reactive({
   search: "", fetching: false,
+  saveProject() { window.sortedPaths = this.project.map(row => row.path) },
   project: profile.projects.map(row => ({
     ...row,
     state: { isRun: false, running: false, ...row.state },
@@ -86,5 +97,5 @@ export const SdkmanSetup = {}
 export const homebrewUpgrade = { busy: false, catalogs: {}, async loadCatalog() {} }
 export const installedVersionNote = () => ""
 function unavailable() { throw Error("Outside the read-only runtime capture") }
-export const VueExtend = (component, data) => createApp(component, data).use(ElementPlus)
+export const VueExtend = (component, data) => createApp(component, data).use(ElementPlus).use(PoperFix).component("YbIcon", Icon)
 export default { push: unavailable, inspect: unavailable, remove: unavailable }

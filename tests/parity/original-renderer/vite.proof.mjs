@@ -33,9 +33,10 @@ const projectViews = {
   enforce: "pre",
   resolveId(id, importer) {
     const page = importer?.split("?")[0]
+    if (languagePair && page?.endsWith("/LanguageProjects/sort.vue") && id === "./setup") return installedAdapters
     if (page?.endsWith("/LanguageProjects/index.vue")) {
       if (id === "./setup") return languagePair ? installedAdapters : resolve("project-adapters.mjs")
-      if (id === "./config.vue" || id === "./sort.vue") return "\0unused-project-page"
+      if (!languagePair && (id === "./config.vue" || id === "./sort.vue")) return "\0unused-project-page"
     }
     if (page?.endsWith("/Nodejs/projects/index.vue") && id === "./package.vue") return "\0unused-project-page"
   },

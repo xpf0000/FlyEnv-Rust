@@ -42,3 +42,5 @@ python3 tests/parity/verify-original-renderer.py --original-checkout ../FlyEnv \
 停止组沿用导出的 projects。运行组对两项设 `state={"isRun":true,"running":false}`，含义为进程在运行、无在途操作。顶层可选 `log` 对象传入列表末项的 `id` 和合成 `text`，分别为 `Started Bun 0`、`Started Deno 0` 加一个换行。第二次带 `--bun-deno-fixtures` 执行同一探针。探针核对每组启停与重启控件数量，直接挂载原版 `LanguageProjects/LogViewer.vue`，断言请求的项目输出文件、双标签、编辑器内容及底部三控件。文件读取和监听由内存夹具隔离。此步骤未从操作菜单进入，也未测试实时文件变更。
 
 具体差异见[独立复核](../../../../reviews/bun-deno-visual.md)。
+
+更多项目操作见[原版悬停、双击快编、菜单、排序和项目环境](project-actions/README.md)。
