@@ -155,7 +155,7 @@ impl LanguageProjects {
     fn stored_project(&self, id: &str) -> Result<LanguageProject> {
         let doc = self.project_snapshot(&self.project_file()?)?;
         let index = doc.position(id)?;
-        serde_json::from_value(doc.rows[index].clone()).map_err(|e| Error::new("projects", e))
+        LanguageProject::from_stored(doc.rows[index].clone())
     }
 
     fn describe(

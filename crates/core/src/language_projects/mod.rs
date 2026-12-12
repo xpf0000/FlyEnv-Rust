@@ -4,6 +4,8 @@ pub use actions::ProjectEditor;
 mod documents;
 use documents::PickedBinding;
 mod run;
+#[cfg(test)]
+mod stored_ports_tests;
 use crate::files;
 use flyenv_module_api::module::ModuleOperation;
 use flyenv_shared::{Error, Result, lock};
@@ -121,6 +123,29 @@ fn project_id() -> Result<String> {
 }
 
 impl LanguageProject {
+    // Decode a view of stored data only. Zero is never a link or a valid service
+    // port. Keep the original JSON in Snapshot and the Save request type strict.
+    fn from_stored(mut row: serde_json::Value) -> Result<Self> {
+        use serde_json::Value;
+        fn inspect(port: &mut Value) {
+            if !matches!(port.as_u64(), Some(1..=65535)) {
+                *port = Value::from(0);
+            }
+        }
+        if let Some(fields) = row.as_object_mut() {
+            inspect(fields.entry("projectPort").or_insert(Value::Null));
+            // An absent list predates support for extra ports. An explicitly
+            // malformed list must remain visible until the user corrects it.
+            if let Some(extra) = fields.get_mut("additionalProjectPorts") {
+                match extra {
+                    Value::Array(ports) => ports.iter_mut().for_each(inspect),
+                    _ => *extra = Value::Array(vec![Value::from(0)]),
+                }
+            }
+        }
+        serde_json::from_value(row).map_err(|e| Error::new("projects", e))
+    }
+
     fn validate(&mut self) -> Result<()> {
         if !self.path.is_absolute() || !self.path.is_dir() {
             return Err(Error::new(
@@ -166,9 +191,8 @@ impl Snapshot {
         let items: Vec<LanguageProject> = self
             .rows
             .into_iter()
-            .map(serde_json::from_value)
-            .collect::<serde_json::Result<_>>()
-            .map_err(|e| Error::new("projects", e))?;
+            .map(LanguageProject::from_stored)
+            .collect::<Result<_>>()?;
         let mut ids = BTreeSet::new();
         if items.iter().any(|p| p.id.is_empty() || !ids.insert(&p.id)) {
             return Err(Error::new(
@@ -359,13 +383,18 @@ impl LanguageProjects {
                     project.id = project_id()?;
                 }
                 let mut row =
-                    serde_json::to_value(project).map_err(|e| Error::new("projects", e))?;
+                    serde_json::to_value(&project).map_err(|e| Error::new("projects", e))?;
                 self.grant_picked_files(&mut row, pos.map(|i| &s.rows[i]))?;
                 if let Some(i) = pos {
                     let current = s.rows[i]
                         .as_object_mut()
                         .ok_or_else(|| Error::new("projects", "Invalid stored record"))?;
                     if let serde_json::Value::Object(mut fields) = row {
+                        // Hidden controls cannot repair or replace stored port values.
+                        if !project.is_service {
+                            fields.remove("projectPort");
+                            fields.remove("additionalProjectPorts");
+                        }
                         for key in ["configPath", "logPath"] {
                             if let (Some(old), Some(new)) = (
                                 current.get(key).and_then(serde_json::Value::as_array),
