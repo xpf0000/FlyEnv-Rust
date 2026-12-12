@@ -3,8 +3,8 @@ import { expect, open, test } from "nsh/test"
 test("static table uses the selected release URL, disk status and transfer phase", async () => {
   const app = await open("./StaticVersionsProbe.tsx", {
     platform: "macos",
-    width: 600,
-    height: 540,
+    width: 800,
+    height: 600,
   })
   await app.waitFor("text:Library")
   await app.waitFor("label:Installed External")

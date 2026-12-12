@@ -12,6 +12,10 @@
 
 ## 窗口、侧栏和模块骨架
 
+用户明确要求不处理或测试小于原版有效最小宽度的界面。主窗口常规默认 1200 × 800，最小 800 × 600。原版 src/main/configs/page.ts、ui/WindowManager.ts 和 ui/PageOptions.ts 按主屏工作区独立计算两个系数。宽度不足 1280 时宽度乘 0.875，最小宽度 700。高度不足 800 时高度乘 0.875。App.tsx 已对应。托盘、弹层及内容区按各自原版尺寸，不能把剩余内容宽度当成主窗口宽度。后文窄窗只指可达到的窗口尺寸。历史更窄的探针不作为验收要求。
+
+macOS arm64 在隔离临时目录用 node --import tsx 运行 043533fa 的 scripts/window-page-options-test.ts 对 c39c72d 通过（693e9a97 防止重复缩放），现行 scripts/window-presentation-test.ts 36/36。原生窗口测试 ServiceTable、InstalledAlias、StaticVersions、ToolsQueryCopy 改用至少 800 宽，3、8、2、1 项通过。保留中文输入法、深色、同版本 CLI 选择、路径、复制、卸载和失败重试。
+
 原版 `src/render/components/Aside/{Index,ServiceSwitch}.vue` 区分退出、查看应用日志、组服务、折叠侧栏四个顶部动作。设置固定在侧栏底部，模块组可滚动，分组横线、模块图标、当前页底色和服务开关分别传达结构、位置与运行状态。点名称导航、点开关改变服务状态应分别断言。原版 `src/render/style/{index,light,dark}.scss` 给出侧栏展开 280、折叠 45；主区边距 8/14/0，主内容内边距 20/8/20/0；顶部分段外框圆角 8、内边距 4、间隙 2、按钮高 28、字号 12，含悬停、选中、禁用、按下与键盘焦点态。深浅主题有独立表面、边框和阴影。折叠态顶部动作转为纵排，分组标题隐藏。
 
 `Nginx/Index.vue` 的顺序是 Service、Version、Configuration、Error Log、Log。顶部分段固定在内容区之外，文档卡片填满剩余高度，正文独立滚动、工具条固定于卡片底部。新版由 `src/app/layout/`、`src/components/ModulePage/`、`src/components/UI/`、`src/theme/` 负责布局、控件与主题。业务画面只声明 Tab、字段、源与动作。验收固定同一组显隐和侧栏滚动位置，切换服务与页面分别记录结果。

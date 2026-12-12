@@ -25,6 +25,7 @@ function Probe() {
   const binding = signal("")
   const interpreters = {
     title: () => locale() === "en" ? "PHP Version" : "PHP版本",
+    column: () => locale() === "en" ? "PHP Version" : "php版本",
     system: () => locale() === "en" ? "Use default PHP version" : "使用默认PHP版本",
     versionLabel: (version: string) => "php-" + version,
     options,

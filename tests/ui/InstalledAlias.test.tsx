@@ -73,14 +73,14 @@ test("alias draft survives failed authorization and cannot close while saving", 
   await app.waitFor("id:alias-edit-2")
 })
 
-test("alias table adapts to a narrow dark window, Chinese and recycled rows", async () => {
-  const app = await open("./InstalledAliasProbe.tsx", { platform: "macos", width: 400, height: 480, colorScheme: "dark", reducedMotion: true })
+test("alias table adapts to the minimum dark window, Chinese and recycled rows", async () => {
+  const app = await open("./InstalledAliasProbe.tsx", { platform: "macos", width: 800, height: 600, colorScheme: "dark", reducedMotion: true })
   await app.press("id:alias-close")
   await app.press("text:Chinese")
   await app.waitFor("text:ruby-3.3.5 别名")
   await app.press("id:alias-add")
   await app.waitFor("text:添加")
-  expect(app.layout("id:alias-name")?.width).toBe(276)
+  expect(app.layout("id:alias-name")?.width).toBe(508)
   await app.compose("id:alias-name", "bie")
   await app.compose("id:alias-name", "")
   await app.type("id:alias-name", "别名")
@@ -167,11 +167,11 @@ test("Composer alias filters CLI paths, binds the installation and restores syst
   await app.waitFor("text:binding system")
 })
 
-test("Composer narrow dark selector distinguishes identical versions by CLI path", async () => {
-  const app = await open("./InstalledAliasProbe.tsx", { platform: "macos", width: 400, height: 480, colorScheme: "dark", reducedMotion: true })
+test("Composer dark selector at minimum width distinguishes identical versions by CLI path", async () => {
+  const app = await open("./InstalledAliasProbe.tsx", { platform: "macos", width: 800, height: 600, colorScheme: "dark", reducedMotion: true })
   await app.press("id:alias-close")
   await app.press("text:Same version")
-  await app.waitFor("text:PHP版本")
+  await app.waitFor("text:php版本")
   await app.press("id:alias-add")
   await app.type("id:alias-name", "same")
   expect(app.layout("id:alias-interpreter")?.clipped).toBe(false)
