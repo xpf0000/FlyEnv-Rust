@@ -37,7 +37,7 @@ def shot(name):
     return f'await app.screenshot({json.dumps(str(file))})\n'
 
 
-with tempfile.TemporaryDirectory(prefix="flyenv-etcd-static-window-") as tmp:
+with tempfile.TemporaryDirectory(prefix="flyenv-etcd-static-window-", dir="/tmp") as tmp:
     base = Path(tmp).resolve()
     home = base / "app"
     home.mkdir()
@@ -71,8 +71,16 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-static-window-") as tmp:
         steps(click("tab-brew") + 'expect(app.count("id:tab-port")).toBe(0)\n'
               + click("tab-service") + click("tab-versions")
               + 'expect(app.accessibility("id:tab-brew").selected).toBe(true)\n')
+    preferences = root / "preferences.json"
+    profile = json.loads(preferences.read_text())
+    assert profile["selected"] == str(binary), profile
+    other = str(base / "outside" / "etcd")
+    profile["notes"] = {str(binary): "Release test", other: "Unrelated version"}
+    preferences.write_text(json.dumps(profile))
     with live_window("App.tsx", home, env=env, startup_timeout=1200) as steps:
-        steps(enter + action("Uninstall") + click(package) + click("version-delete-force")
+        steps(enter + action("Uninstall") + click(package)
+              + 'await app.waitUntil(()=>app.texts().some(t=>t.includes("Release test")))\n'
+              + click("version-delete-force")
               + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
               + 'expect(app.enabled("id:version-delete-confirm")).toBe(true)\n'
               + shot("confirmed") + click("version-delete-confirm") + action("Install"))
@@ -80,5 +88,5 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-static-window-") as tmp:
         assert hashlib.sha256(cached.read_bytes()).digest() == hashlib.sha256(archive.read_bytes()).digest()
         assert (root / "etcd.yaml").read_bytes() == config
         prefs = json.loads((root / "preferences.json").read_text())
-        assert prefs["selected"] == "" and str(binary) not in prefs["notes"], prefs
+        assert prefs["selected"] == "" and prefs["notes"] == {other: "Unrelated version"}, prefs
     print("Etcd", version, "verified ZIP, scanned tools, two sources, cancellation, reopen, removal and cache retention")

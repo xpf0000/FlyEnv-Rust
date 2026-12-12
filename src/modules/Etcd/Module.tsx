@@ -44,6 +44,7 @@ export function createEtcdModule() {
     const navigation = versionTabs(true)
     const catalogs = new PackageSources(platform.os, true, client, ["brew"])
     const removal = managedRemoval(client.openInstallation)
+    const RemovalPrompt = removal.view
     const managed = (version: string) => list.installations().find(item =>
       item.source === "PoC" && item.version === version && item.bin === item.installDir + "/etcd" &&
       item.installDir.endsWith("/etcd/packages/etcd-" + version))
@@ -93,7 +94,7 @@ export function createEtcdModule() {
       {id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider}
         onVersions={() => navigation.choose("versions")} />},
       {id: "versions", title: () => t("versions"), page: () =>
-        <><VersionManager provider={versions} />{removal.view()}</>},
+        <><VersionManager provider={versions} /><RemovalPrompt /></>},
       {id: "config", title: () => t("config"), page: () =>
         <Configuration editorId="etcd-config-editor" language="ini" document={document}
           tools={client.configTools} check={{disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check")}} />},

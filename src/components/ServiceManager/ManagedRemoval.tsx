@@ -24,6 +24,8 @@ const phrase = "Force Delete"
 
 export function managedRemoval(reveal: (bin: string) => Promise<void>) {
   const target = signal<{ item: Installation; note: string } | null>(null)
+  const force = signal(false)
+  const text = signal("")
   let resolve: ((answer: string | false) => void) | undefined
   const finish = (answer: string | false = false) => {
     const done = resolve
@@ -33,13 +35,13 @@ export function managedRemoval(reveal: (bin: string) => Promise<void>) {
   }
   const ask = (item: Installation, note: string) => new Promise<string | false>(done => {
     if (resolve) return done(false)
+    force.set(false)
+    text.set("")
     resolve = done
     target.set({ item, note })
   })
 
   function Prompt() {
-    const force = signal(false)
-    const text = signal("")
     cleanup(() => finish())
     const open = () => {
       const dir = target()
@@ -50,10 +52,11 @@ export function managedRemoval(reveal: (bin: string) => Promise<void>) {
       if (force() && text() === phrase) finish(text())
     }
     return (
-      <Dialog testID="version-delete" role="alertdialog" animation="fade"
-        accessibilityLabel={t("versionDelete.attention")} onOpenChange={value => { if (!value) finish() }}
-        backdropClass="bg-overlay" class="rounded-lg border border-border bg-card p-5">
-        <View class="gap-4" style={{ width: Math.min(560, windowSize().width - 70) }}>
+      <Dialog open={!!target()} testID="version-delete" role="alertdialog" animation="fade"
+        accessibilityLabel={t("versionDelete.attention")} onOpenChange={({ open }) => { if (!open) finish() }}
+        backdropClass="bg-overlay" class="m-auto rounded-lg border border-border bg-card p-5"
+        style={{ width: Math.min(600, windowSize().width - 36) }}>
+        <View class="gap-4">
           <Text class="text-base font-semibold text-foreground">{t("versionDelete.attention")}</Text>
           <Text class={font}>{t(force() ? "versionDelete.warning" : "versionDelete.manual")}</Text>
           <If when={!!target()?.note}>
@@ -77,5 +80,5 @@ export function managedRemoval(reveal: (bin: string) => Promise<void>) {
       </Dialog>
     )
   }
-  return { ask, close: () => finish(), view: () => <If when={!!target()}><Prompt /></If> }
+  return { ask, close: () => finish(), view: Prompt }
 }
