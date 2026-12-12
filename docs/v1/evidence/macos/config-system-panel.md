@@ -4,6 +4,8 @@
 
 首次正向另存使用原生 Go to Folder 打开夹具目标，保存并等应用完成操作后，磁盘实际生成 `nginx-custom.conf.conf`，预期文件名断言失败。固定原版的 `Conf/setup.ts` 把建议路径和模块扩展过滤交给系统，原版共享建议名为 `apache-custom.conf`。当前实现按模块文档名派生建议名。`eae1a62` 把此 macOS AppKit 字段改为只传 stem，让同一系统过滤器补扩展。Linux 和 Windows 继续提交完整建议名。正向导入、覆盖与隐藏文件继续验收。[固定原版前审](../../reviews/conf-tools-pre.md)
 
+在同日签名的 `eae1a62` 应用复跑实际 Save 面板，通过建议名写出 `nginx-custom.conf` 并逐字节核对草稿、受管文件及显式保存结果。完整包内测试退出 0。[修复包和复跑命令](release-preflight-eae1a62.md)
+
 2026-12-11，macOS arm64，Darwin 24.0.0。系统桌面当时处于锁定状态，有辅助功能授权的测试进程只能观察到面板等待状态。
 
 ## 权限和窗口观测

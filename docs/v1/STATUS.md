@@ -1,10 +1,12 @@
 # IN_PROGRESS
 
+本次 V1 只实现并验收 macOS，以固定原版在 macOS 的实际行为为准。第三方系统软件构建由原版已集成的包管理器处理。Windows 和 Linux 的既有证据保留为历史记录。[任务边界](GOAL.md)
+
 固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 27 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
-| 常用配置 | 九项与源码共享草稿。隔离文件逐字比对，仅目标指令改变。已实跑默认/导入等操作相关的 AppKit fixture、实际重开恢复模式及默认模板，已拍四列、两列与中文深色。macOS 已验证导入及另存面板取消和 Finder 选中配置文件，正向导入、另存和覆盖继续。配置写后重启已集成到 main（6f6e71d）。实测 Nginx 新 PID 返回更新后的 HTTP 内容，Redis 新 PID 返回新的 timeout；关闭或手动停止可以撤销在途重启，见 [独立后审](reviews/conf-restart-post.md)；原版真实组件和新版的同数据对照见 evidence/macos/original/README.md。 |
+| 常用配置 | 九项与源码共享草稿。隔离文件逐字比对，仅目标指令改变。已实跑默认/导入等操作相关的 AppKit fixture、实际重开恢复模式及默认模板，已拍四列、两列与中文深色。macOS 已验证导入及另存面板取消、Finder 选中配置文件和实际另存的文件名与字节。正向导入与覆盖继续。配置写后重启已集成到 main（6f6e71d）。实测 Nginx 新 PID 返回更新后的 HTTP 内容，Redis 新 PID 返回新的 timeout；关闭或手动停止可以撤销在途重启，见 [独立后审](reviews/conf-restart-post.md)；原版真实组件和新版的同数据对照见 evidence/macos/original/README.md。 |
 | 静态版本 | 默认 Nginx 入口安装 1.28.0 与 1.27.4，确认 SHA 和两个实际可执行版本；取消/重试、重启、取消与确认卸载均已跑通。Homebrew/MacPorts 只读目录已合入 main（22001fa），Nginx/Redis 各两种来源在真实 macOS 窗口与系统剪贴板核对。失效回退、Homebrew 别名及环境复用均已修复。四次跨模块选择新增子进程 0 个，见[平台来源后审](reviews/version-sources-post.md)。 |
 | 日志 | 两种实际文件、原生阅读器、轮转、缺失/空文件、清空确认及失败身份已核实。Nginx 完整实测 HTTP 200、配置、日志与偏好重开；与 Redis 双进程实测 RESP PONG、CONFIG GET、独立停止与三 PTY。缺失、零字节及非空的颜色、字号、行高已按原版实际 Monaco 回归，见 [视觉后审](reviews/log-parity-post.md)。包内 Finder 已核对访问日志实际选中项，系统错误日志定位及 Windows/Linux 待验。[包内验收](evidence/macos/release-preflight-1044e6e.md) |
 | 壳层及服务表 | 壳层首段在两类选中状态与 959/960/961 点宽度上通过 AppKit 验证，独立前后审见 reviews/shell-post.md。新增的 Settings→Module 已验证真实窗口、磁盘锁失败和重开。普通 Nginx 隐藏前后仍响应 HTTP，退出确认后原 PID 及端口回收。后审发现并修正初次加载可能提前构造隐藏模块，独立复验冷启动无 Nginx 页面或数据目录。首启八组预设、落盘失败重试及重开已在 AppKit 实测。修复读错重试的导航后，独立审查验证九个正常窗口，Apply/All 返回业务页，Custom 打开模块设置，见[首启后审](reviews/onboarding-post.md)。系统拖动仍待实机验收。安装表已接入模块目录操作及失败行，两个同版本独立路径的选择、备注、移除扫描目录和重开通过。macOS 发行包通过实际扫描目录面板取消、增加、替换与重开。安装行打开目录在 Finder 中的最终位置继续验收。[系统目录面板](evidence/macos/service-table.md#系统目录面板取消) |
@@ -46,7 +48,7 @@
 
 上一集成点实测 fmt、locked workspace check/test、Clippy、NSH、架构运行时和负例、wire、调度及完整性检查通过。ohmyrust strict 退出 2，42 条警告均来自生成的 .nsh runner；其 fmt、Clippy、test、deny 和 machete 分项通过。新增的目录探测计数回归已通过。首启引导的落盘、竞争提交与旧数据兼容已通过公开路由测试；首启显式释放文件锁后连续 100 轮 onboarding 路由测试通过，独立复跑 30 轮通过。正式 Redis 集成后 workspace test、Clippy、架构与 wire 门禁通过。
 
-macOS arm64 最新本地集成预检 `1044e6e` 的 ZIP 保留在 `dist/v1-preflight-macos-1044e6e`。干净源码构建、哈希、许可证、解包签名均通过。包内真实 Nginx HTTP、配置和选择重开、正向扫描目录及替换、配置面板取消和 Finder 选中文件通过。PostgreSQL 17.10 和 18.4 实际建库写入、重开读取、直接切换和回收通过。V1 候选继续按全范围验收。[新包验证](evidence/macos/release-preflight-1044e6e.md)
+macOS arm64 最新本地集成预检 `eae1a62` 的 ZIP 保留在 `dist/v1-preflight-macos-eae1a62`。干净源码构建、校验、许可证和解包签名通过。包内通过真实 Nginx、原生目录选择与替换、配置面板取消及另存、Finder 选中配置和访问日志。PostgreSQL 17.10 与 18.4 的实际写入、重开读取、切换和回收通过。V1 候选继续按 macOS 范围验收。[新包验证](evidence/macos/release-preflight-eae1a62.md)
 
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 
@@ -54,12 +56,12 @@ macOS arm64 主线 `fd793df` 修复 Unix Cron 的锁作用域，锁定工作区�
 
 主线 `81ecbdd` 与 A8.6 后端版本发现完成 60 个独立进程的同机对照。Nginx、Redis 的安装身份相同，冷根各执行一次实际版本命令，同根重开零探测，批量目录计数完全一致。300 候选缓存容量和 64 入口调度在当前主线复验通过。较新包与 A8.6 的五轮配对测试显示首窗差异随重复运行波动，Nginx 版本行配对中位多用约 29–35 ms，其中约 21–24 ms 位于触发 Service 后等待下一轮辅助功能轮询。同一路线的 Rust 偏好读取与安装列表查询在 `fd793df` 配对实测中保持缓存行为，版本行差异仍需在原生窗口路径定位。全产品性能仍待验收。[后端探测](evidence/macos/version-discovery-81ecbdd/README.md) · [实际安装列表入口](evidence/macos/nginx-installed-fd793df/README.md) · [原生发行窗口](evidence/macos/window-fd793df/README.md)
 
-Linux arm64 的锁定 Rust 工作区检查及测试通过，212 项通过，58 项按前置条件跳过。真实 Nginx 1.22.1 经正式后端请求完成 HTTP、日志、端口冲突及异常退出回收；Redis 7.2.12 与 8.6.0 通过认证、口令轮换、RDB/AOF 重开及回收。Ubuntu arm64 预检 `e89b50c` 已通过实际打包、校验、原生 GTK 首启、Nginx 1.24.0、配置写后重启、日志、两次退出和配置重开。本地归档位于 `dist/v1-preflight-linux-e89b50c`。全模块与系统集成验收、Windows 实测、独立视觉补审和远端 CI 仍待完成。[Linux 后端](evidence/linux/arm64-workspace.md) · [Ubuntu 原生预检](evidence/linux/release-preflight-e89b50c.md)
+Linux arm64 的锁定 Rust 工作区检查及测试通过，212 项通过，58 项按前置条件跳过。真实 Nginx 1.22.1 经正式后端请求完成 HTTP、日志、端口冲突及异常退出回收；Redis 7.2.12 与 8.6.0 通过认证、口令轮换、RDB/AOF 重开及回收。Ubuntu arm64 预检 `e89b50c` 已通过实际打包、校验、原生 GTK 首启、Nginx 1.24.0、配置写后重启、日志、两次退出和配置重开。此段为历史验证。已按本次 macOS 范围清理 Linux 本地归档。[Linux 后端](evidence/linux/arm64-workspace.md) · [Ubuntu 原生预检](evidence/linux/release-preflight-e89b50c.md)
 
 macOS 与 Linux arm64 都已从正式后端验证 Nginx、Redis 和两个 PTY 共存、终端独立关闭及应用退出回收。macOS 持续运行五分钟，60 次探测均通过。Linux `ae259a8` 同时通过含新锁回归的 11 项 Cron 私有用例。该批为定向实测，使用完毕的临时容器和构建目录已清理。[macOS 并行回收](evidence/macos/mixed-runtime.md) · [Linux 并行回收及 Cron](evidence/linux/mixed-runtime-ae259a8.md)
 
 Windows x64 与 arm64 的 GNU LLVM 目标通过锁定 Rust 工作区全目标交叉检查，并链接为各自架构的 PE 工作流测试程序。MSVC 交叉试验缺少 Windows SDK 的 C 头文件。Windows 实机执行、NSH 打包及平台工作流仍为 NOT_RUN。临时标准库、编译器和目标目录已清理。[Windows 交叉预检](evidence/windows/cross-check-5ebbbed.md)
 
-PostgreSQL 修复了旧状态查询在新实例启动后错误清掉当前目录和监听归属的问题。macOS 17.10 与 18.4 已实测修复前后的真实并发重启。正常 AppKit 窗口 24 段操作通过，含两库数据、端口冲突保留当前实例和释放后直接切换。锁定 Rust 工作区 229 项通过。Linux arm64 固定构建镜像拉取超时，定向测试保持 NOT_RUN。新增修订的独立复核待进行。[并发重启与正常窗口证据](evidence/macos/postgresql-status-retirement.md)
+PostgreSQL 修复了旧状态查询在新实例启动后错误清掉当前目录和监听归属的问题。macOS 17.10 与 18.4 已实测修复前后的真实并发重启。正常 AppKit 窗口 24 段操作通过，含两库数据、端口冲突保留当前实例和释放后直接切换。锁定 Rust 工作区 229 项通过。本轮独立复核待进行。[并发重启与正常窗口证据](evidence/macos/postgresql-status-retirement.md)
 
 从当前 Git 状态和 MIGRATION-TRACKER.json 恢复。先按 README 将 rustup 放在 PATH 前部。本机系统 rustc 1.86 无法构建 NSH，rustup stable 为 1.100.1。运行 `python3 scripts/check-migration.py --self-test`，按各条 purpose 读原版、评审、证据与最近失败。离线配置复测用 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images`。Nginx 完整流程去掉 --common-fields-only，使用本机既有网络代理及回环 NO_PROXY。所有脚本均使用隔离数据目录。

@@ -26,4 +26,4 @@ python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl \
 - **访问日志定位**。追加复跑中的 Nginx 通过实际 HTTP 200 写入 `access.log`。从日志页操作后，Finder 新窗口显示本次私有日志目录的唯一标记，并选中 `access.log`。只关闭该目标窗口。配置和日志文件均逐字一致。此次用 `--check-config-panels`，实际应用 PID 31146、服务 PID 31179、回环端口 49324，退出 0。[日志工作流](../../modules/log-reader.md)
 - **PostgreSQL**。实际窗口启动、建表写入并停止 17.10 和 18.4。重开后恢复 18.4 选择并读到原行，在安装表直接切换到 17.10 后读到另一库原行。夹具在初始化后为两库分别写入空闲回环端口配置。正常退出后核对测试 PID 和监听全部消失。持久测试脚本独立执行退出 0。
 
-构建目录、测试解包和各自数据根均已回收。本 ZIP 用于本地集成预检。最终 V1 的平台覆盖、独立审查和发行条件见交付清单。[V1 交付清单](../../RELEASE-CHECKLIST.md)
+构建目录、测试解包和各自数据根均已回收。`eae1a62` 通过实际包内复测后，清理本地 ZIP 及校验副本。最终 macOS V1 的独立审查和发行条件见交付清单。[当前预检包](release-preflight-eae1a62.md) · [V1 交付清单](../../RELEASE-CHECKLIST.md)

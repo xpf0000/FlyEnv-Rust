@@ -1,0 +1,26 @@
+# macOS arm64 集成包预检 eae1a62
+
+2026-12-12 从干净 Git 归档 `eae1a6273ed530942ee39d649012b35c1d2027d0` 构建。环境为 macOS 15.0.1 arm64、NSH 0.8.1（98b97b1）和 Rust 1.100.1。锁文件与 `1044e6e` 预检逐字一致，构建器记录三个已知的 `@font-face` 跳过警告。[前一轮锁文件与构建记录](release-preflight-1044e6e.md)
+
+| 项目 | 实测 |
+| --- | --- |
+| ZIP | `dist/v1-preflight-macos-eae1a62/FlyEnv-Native-PoC-macOS-arm64.zip`，21,739,585 字节，SHA-256 `92cbd22a3a490e602512f28e64db6383e2c4a21ceab83d7aeb36b01dcaf55d0b`，CRC 校验通过。 |
+| 应用 | `com.flyenv.native.poc`，`0.1.0` build 1，arm64 可执行文件 SHA-256 `bf59b45024f772e4da56d9e566c3b78914a0459986dc058e78dc941c67e38e98`，44,328,176 字节。解包后本地 ad hoc 签名通过 `codesign --verify --deep --strict`。 |
+| 发行声明 | 归档顶层 `Licenses/` 含 621 个文件。构建包装脚本首次按子目录匹配而将数量错计为零。对同一次生成、同一文件的归档复核根路径、全部 CRC 和解包签名后执行实际工作流。 |
+
+```sh
+nsh package --target macos --arch arm64 -o "$package_dir"
+python3 scripts/archive-macos.py --dist "$package_dir"
+unzip -tq "$package_dir/FlyEnv-Native-PoC-macOS-arm64.zip"
+codesign --verify --deep --strict "$app"
+python3 tests/ui/verify-packaged-nginx.py --app "$app" --nginx /opt/homebrew/bin/nginx \
+  --check-folder-cancel --check-scan-folders --check-config-panels --check-config-export
+python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl \
+  /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl
+```
+
+- **配置另存**。真实 AppKit Save 面板选中私有目录并确认。磁盘生成 `nginx-custom.conf`，输出与草稿逐字节相等。受管文件和已修改状态保留到显式 Save，之后独立读取确认新内容。旧包真实面板曾产生 `nginx-custom.conf.conf`。正向导入和覆盖确认仍待验收。[系统面板证据](config-system-panel.md)
+- **Nginx**。实际 HTTP 200、访问日志、配置与选择重开和正常退出全通过。应用 PID 40228、Nginx PID 40285、回环端口 51591。实际系统选择器取消两次、增加与替换扫描目录并重开通过。配置 Open/Save 取消、两次 Finder 实际选中 `nginx.conf` 和 `access.log` 通过。测试读取本机已有的 Homebrew Nginx。
+- **PostgreSQL**。现有的两版 Homebrew `pg_ctl` 用于各自的隔离数据目录。17.10 与 18.4 实际建库写入、重开读取、直接切换和退出后回收通过。该项与 Nginx 同一归档，验证进程退出 0。
+
+构建和复验的临时目录已回收。ZIP 保留供 macOS 本地集成预检。[V1 候选验收](../../RELEASE-CHECKLIST.md)

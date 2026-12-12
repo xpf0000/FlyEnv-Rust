@@ -30,4 +30,4 @@ python3 tests/ui/verify-postgresql.py \
 
 Linux arm64 准备包含该修订的 `service.rs`，SHA-256 `c72a4891e414fa89d1a2a216a060cc68e0c2ba742776e819a9d88fce0df2b5db`。从 PostgreSQL 官方核对 17.10 和 18.4 源码，启动隔离 CoreOS 虚拟机并传入源码与锁定依赖。固定 Debian Rust 镜像拉取 490 秒仍未完成，测试未开始。该项保持 NOT_RUN，虚拟机与其资料已回收。[PostgreSQL 17.10 下载](https://www.postgresql.org/ftp/source/v17.10/) · [PostgreSQL 18.4 下载](https://www.postgresql.org/ftp/source/v18.4/)
 
-后续改用已核验的 Debian bookworm-slim arm64 与 Rust 1.100.1 分发文件。补齐 Perl 后，两版官方源码均成功构建并打印出 `pg_ctl` 版本。Rust 启动时把相对 vendor 路径解析到了隔离工程的上一级，退出 101，尚未执行 PostgreSQL 测试。已回收这次的隔离机器，下一次把 Cargo 配置载入隔离工作区并先验证锁定离线解析。
+后续改用已核验的 Debian bookworm-slim arm64 与 Rust 1.100.1 分发文件。补齐 Perl 后，两版官方源码均成功构建并打印出 `pg_ctl` 版本。Rust 启动时把相对 vendor 路径解析到了隔离工程的上一级，退出 101，尚未执行 PostgreSQL 测试。用户随后确认本次只验收 macOS，停止 Linux 复测并回收隔离机器和临时输入。此段为历史记录。[任务边界](../../GOAL.md)

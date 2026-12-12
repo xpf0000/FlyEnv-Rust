@@ -51,3 +51,5 @@ gzip -t /path/to/private/release/FlyEnv-Native-PoC-Linux-arm64.tar.gz
 | 重开 | 同一资料目录重开得到 PID 334，首启完成状态和常用配置模式恢复，已保存的 137 同时显示在真实窗口和配置文件。重开时端口未启动，第二次正常退出为 0。 [重开配置](desktop-e89b50c/config-reopened.png) |
 
 范围为 Ubuntu arm64 的英语浅色真实 GTK 窗口、Nginx 基础路径和归档预检。Linux 桌面安装器、系统托盘、文件管理器、窗口性能与完整模块矩阵仍待验。独立视觉审查和 Windows 继续按迁移清单跟踪。Linux Rust 工作区及双版 Redis 有单独实测。[后端证据](arm64-workspace.md)
+
+2026-12-12，用户确认 V1 仅覆盖 macOS，清理上表 Linux 本地归档及校验副本，保留历史实测证据。[本次任务边界](../../GOAL.md)

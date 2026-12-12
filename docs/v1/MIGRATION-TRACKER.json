@@ -226,7 +226,8 @@
         "docs/v1/evidence/macos/config-exchange.log",
         "docs/v1/evidence/macos/config-views.log",
         "docs/v1/evidence/macos/config-system-panel.md",
-        "docs/v1/evidence/macos/release-preflight-1044e6e.md"
+        "docs/v1/evidence/macos/release-preflight-1044e6e.md",
+        "docs/v1/evidence/macos/release-preflight-eae1a62.md"
       ],
       "platformRuns": {
         "macos": {
