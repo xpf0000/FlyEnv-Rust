@@ -36,6 +36,10 @@ module.exports = async ({ root, w, js, until, wait }) => {
     assert.equal(await js("document.querySelectorAll('.el-table__row .status.start').length"), services.length - active.length)
     assert.equal(await js("document.querySelectorAll('.el-table__row .status.running').length"), active.length)
     assert.equal(await js("document.querySelectorAll('.el-table__row .status.refresh').length"), active.length)
+    if (snapshots[module].projectEdit) {
+      await require("./project-edit-captures.cjs")({ w, js, wait, until, capture, click, buttonLabels, profile: snapshots[module] })
+      continue
+    }
     if (snapshots[module].projectActions) {
       await require("./project-row-captures.cjs")({ w, js, wait, until, capture, click, buttonLabels, profile: snapshots[module] })
       continue

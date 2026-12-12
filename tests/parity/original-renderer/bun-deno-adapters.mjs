@@ -5,13 +5,23 @@ import profile from "@proof/service-profiles"
 import Icon from "./src/render/components/VueSvgIcon/use.vue"
 import PoperFix from "./src/render/core/directive/PoperFix"
 import nodejs from "./src/lang/en/nodejs.json"
+import setup from "./src/lang/en/setup.json"
 import host from "./src/lang/en/host.json"
 import versions from "./src/lang/en/versionmanager.json"
 import { ModuleStaticItem } from "./src/render/core/Module/ModuleStaticItem"
 import { AppStore as baseStore, Setup as serviceSetup, I18nT as commonTranslation } from "./service-adapters.mjs"
 export { AppModuleSetup } from "./service-adapters.mjs"
 import { fs as readOnly } from "./fixture-adapters.mjs"
-export { dialog, nativeTheme } from "./fixture-adapters.mjs"
+export { nativeTheme } from "./fixture-adapters.mjs"
+export const dialog = {
+  async showOpenDialog({ properties }) {
+    if (!profile.projectEdit || !window.pickFile) unavailable()
+    window.pickerOptions = properties
+    const file = window.pickFile
+    delete window.pickFile
+    return { canceled: false, filePaths: [file] }
+  },
+}
 
 // Read-only test project files. The selected binary lives in its version root.
 const first = profile.projectActions && profile.projects[0]
@@ -41,6 +51,7 @@ const title = bun ? "Bun" : "Deno"
 export function I18nT(key) {
   const [group, name] = key.split(".")
   if (group === "nodejs") return nodejs[name] ?? key
+  if (group === "setup") return key.split(".").slice(1).reduce((v, k) => v?.[k], setup) ?? key
   if (group === "host") return host[name] ?? key
   if (group === "versionmanager") return versions[name] ?? key
   return commonTranslation(key)
@@ -66,6 +77,14 @@ const projects = reactive({
     state: { isRun: false, running: false, ...row.state },
   })),
 })
+// Project.ts normally consumes the result and runs service and file operations.
+if (profile.projectEdit) {
+  projects.addProject = () => window.openForm(false, {})
+  projects.action = (row, index, action) => {
+    if (action !== "edit") unavailable()
+    window.openForm(true, row)
+  }
+}
 export const ProjectSetup = () => projects
 export const Project = {}
 export const ProjectItem = {}
