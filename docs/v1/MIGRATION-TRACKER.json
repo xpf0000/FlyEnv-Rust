@@ -2900,7 +2900,8 @@
         "src/fork/module/Postgresql/startupDiagnosis.ts",
         "src/render/components/PostgreSql/Index.vue",
         "src/render/components/PostgreSql/Config.vue",
-        "src/render/components/PostgreSql/Logs.vue"
+        "src/render/components/PostgreSql/Logs.vue",
+        "src/render/core/Module/Module.ts"
       ],
       "implementation": [
         "crates/modules/postgresql/src/lib.rs",
@@ -2928,7 +2929,8 @@
       "evidence": [
         "docs/v1/evidence/macos/postgresql-service.md",
         "docs/v1/evidence/macos/postgresql-window.md",
-        "docs/v1/evidence/macos/postgresql-package-sources.md"
+        "docs/v1/evidence/macos/postgresql-package-sources.md",
+        "docs/v1/evidence/macos/postgresql-status-retirement.md"
       ],
       "platformRuns": {
         "macos": {

@@ -6,4 +6,6 @@
 
 版本页接入 Homebrew 和 MacPorts。macOS 系统目录只读，受控终端核对安装和卸载，已创建的数据库文件保留。[软件源实测](../evidence/macos/postgresql-package-sources.md)
 
+旧状态查询晚于一个新实例启动返回时，由已持有服务操作锁的流程收尾。两份真实测试数据库复现过新实例仍能执行 SQL、Restart 却报 `inUse` 的竞态。修复后重启和读回均通过，新增修订待独立复核。[并发回归](../evidence/macos/postgresql-status-retirement.md)
+
 剩余原版范围包括 pgAdmin、扩展、外部数据目录、Windows 静态包和服务。Linux 的入口与 Unix 共享，尚待实机验收。当前没有执行跨 major 自动转换；原版真实 `pg_upgrade --copy` 的结果及前提列于前审。

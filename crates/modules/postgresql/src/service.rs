@@ -12,6 +12,7 @@ use std::{
     io::{ErrorKind, Read, Seek, SeekFrom},
     net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener},
     process::Command,
+    sync::{TryLockError, atomic::Ordering},
     thread,
     time::{Duration, Instant},
 };
@@ -145,6 +146,25 @@ impl Network {
     }
 }
 impl PostgresModule {
+    fn observe_runtime(&self) -> Result<(ServiceStatus, bool)> {
+        let mut service = lock(&self.service)?;
+        let state = service.observe("PostgreSQL")?;
+        let needs_retirement = !service.has_child() && lock(&self.active_profile)?.is_some();
+        Ok((state, needs_retirement))
+    }
+
+    // The lifecycle operation guard prevents retiring a profile that was started
+    // after the status observation. Release the process lock before stopping pgAdmin.
+    fn status_during_operation(&self) -> Result<ServiceStatus> {
+        let (state, needs_retirement) = self.observe_runtime()?;
+        if needs_retirement {
+            self.panel.available.store(false, Ordering::Release);
+            self.panel.stop()?;
+            lock(&self.active_profile)?.take();
+        }
+        Ok(state)
+    }
+
     pub(super) fn stop(&self, action: ServiceAction) -> Result<ServiceStatus> {
         self.request_stop(action)?;
         self.wait_stopped()
@@ -175,9 +195,7 @@ impl PostgresModule {
     }
     fn request_stop(&self, action: ServiceAction) -> Result<()> {
         lock(&self.service)?.check_before_stop(action)?;
-        self.panel
-            .available
-            .store(false, std::sync::atomic::Ordering::Release);
+        self.panel.available.store(false, Ordering::Release);
         self.panel.stop()?;
         lock(&self.service)?.request_stop(|_| {
             Err(Error::new(
@@ -189,7 +207,7 @@ impl PostgresModule {
     fn wait_stopped(&self) -> Result<ServiceStatus> {
         let until = Instant::now() + Duration::from_secs(15);
         loop {
-            let state = self.status()?;
+            let state = self.status_during_operation()?;
             if state.state != Phase::Stopping {
                 return Ok(state);
             }
@@ -366,7 +384,7 @@ impl PostgresModule {
         let until = Instant::now() + Duration::from_secs(15);
         loop {
             check_active()?;
-            if self.status()?.state == Phase::Error {
+            if self.status_during_operation()?.state == Phase::Error {
                 let mut reader = File::open(&log)?;
                 let size = reader.metadata()?.len();
                 reader.seek(SeekFrom::Start(offset.max(size.saturating_sub(8192))))?;
@@ -413,9 +431,7 @@ impl PostgresModule {
                         )
                     {
                         lock(&self.service)?.ready(pid);
-                        self.panel
-                            .available
-                            .store(true, std::sync::atomic::Ordering::Release);
+                        self.panel.available.store(true, Ordering::Release);
                         return Ok(());
                     }
                 }
@@ -429,22 +445,22 @@ impl PostgresModule {
 }
 impl ServiceProvider for PostgresModule {
     fn status(&self) -> Result<ServiceStatus> {
-        let mut owner = lock(&self.service)?;
-        let state = owner.observe("PostgreSQL")?;
-        let ended = !owner.has_child();
-        drop(owner);
-        if ended && lock(&self.active_profile)?.take().is_some() {
-            self.panel
-                .available
-                .store(false, std::sync::atomic::Ordering::Release);
-            self.panel.stop()?;
+        let (state, needs_retirement) = self.observe_runtime()?;
+        if !needs_retirement {
+            return Ok(state);
         }
-        Ok(state)
+        match self.operation.try_lock() {
+            Ok(_operation) => self.status_during_operation(),
+            Err(TryLockError::WouldBlock) => Ok(state),
+            Err(TryLockError::Poisoned(_)) => {
+                Err(Error::new("internal", "PostgreSQL operation lock poisoned"))
+            }
+        }
     }
     fn control(&self, action: ServiceAction, bin: Option<&Path>) -> Result<ServiceStatus> {
         let owner = &self.service;
         let _op = OwnedService::operation(owner, &self.operation, action, bin)?;
-        let state = self.status()?;
+        let state = self.status_during_operation()?;
         let active = lock(owner)?.has_child();
         if action == ServiceAction::Stop {
             if active && bin.is_some_and(|p| state.bin.as_deref() != Some(p)) {
@@ -511,7 +527,7 @@ impl ServiceProvider for PostgresModule {
             }
             return Err(e);
         }
-        self.status()
+        self.status_during_operation()
     }
 }
 impl CheckProvider for PostgresModule {
@@ -529,7 +545,37 @@ impl CheckProvider for PostgresModule {
 
 #[cfg(test)]
 mod tests {
-    use super::settings;
+    use super::{
+        ActiveProfile, Phase, PostgresModule, ServiceProvider, VersionCache, lock, settings,
+    };
+    use std::sync::{Arc, atomic::Ordering};
+
+    #[test]
+    fn status_leaves_retirement_to_the_in_flight_service_operation() {
+        let root = tempfile::tempdir().unwrap();
+        let module = PostgresModule::new(
+            root.path(),
+            Arc::new(VersionCache::new(root.path().to_owned())),
+            Default::default(),
+        )
+        .unwrap();
+        let operation = module.operation.lock().unwrap();
+        // The operation observed an exited child and still owns the old profile's retirement.
+        *lock(&module.active_profile).unwrap() = Some(ActiveProfile {
+            directory: root.path().join("old-profile"),
+            network: settings("listen_addresses = '127.0.0.1'\nport = 15432").unwrap(),
+        });
+        module.panel.available.store(true, Ordering::Release);
+        assert_eq!(module.status().unwrap().state, Phase::Stopped);
+        assert!(lock(&module.active_profile).unwrap().is_some());
+        assert!(module.panel.available.load(Ordering::Acquire));
+        drop(operation);
+
+        assert_eq!(module.status().unwrap().state, Phase::Stopped);
+        assert!(lock(&module.active_profile).unwrap().is_none());
+        assert!(!module.panel.available.load(Ordering::Acquire));
+    }
+
     #[test]
     fn private_tuning_allows_loopback_and_rejects_unowned_configuration() {
         let network = settings("listen_addresses = 'localhost, ::1'\nport = 12345 # selected port\nshared_buffers = 128MB").unwrap();
