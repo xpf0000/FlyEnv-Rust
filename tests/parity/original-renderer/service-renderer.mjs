@@ -15,6 +15,9 @@ document.documentElement.className = "light"
 document.documentElement.lang = "en"
 window.Server = { isWindows: false, isMacOS: true, ApacheDir: "/apache-proof", BaseDir: "/service-proof" }
 window.readModel = () => editor.getModels().map((model) => model.getValue())
+window.visibleEditorValues = () => editor.getEditors()
+  .filter(view => view.getDomNode()?.isConnected && view.getDomNode().getClientRects().length)
+  .map(view => view.getValue())
 const compact = innerWidth < 960
 const inset = compact ? 45 : 280
 const app = createApp({

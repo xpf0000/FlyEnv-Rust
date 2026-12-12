@@ -182,7 +182,6 @@ export const modules: ModuleEntry[] = [
     icon: "consul",
     service: true,
   },
-  { id: "etcd", en: "Etcd", zh: "Etcd", group: "serviceGovernance", icon: "etcd", service: true },
   {
     id: "rnacos",
     en: "R-Nacos",

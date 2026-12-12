@@ -13,7 +13,8 @@ const apacheHosts = process.env.FLYENV_CAPTURE_VIEWS === "apache-hosts"
 const tools = process.env.FLYENV_CAPTURE_VIEWS === "tools"
 const franken = process.env.FLYENV_CAPTURE_VIEWS === "frankenphp"
 const apache = process.env.FLYENV_CAPTURE_VIEWS === "apache"
-const serviceFixture = franken || apache
+const etcd = process.env.FLYENV_CAPTURE_VIEWS === "etcd"
+const serviceFixture = franken || apache || etcd
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
 const about = process.env.FLYENV_CAPTURE_VIEWS === "about"
@@ -101,7 +102,7 @@ await build({
       if ((from.includes("/ServiceManager/index.vue") && id === "./setup") ||
           (from.includes("/ServiceManager/EXT/index.vue") && id === "./store"))
         return resolve("service-adapters.mjs")
-      if ((from.includes("/Apache/Index.vue") || from.includes("/FrankenPHP/Index.vue")) && id === "../VersionManager/index.vue")
+      if ((from.includes("/Apache/Index.vue") || from.includes("/FrankenPHP/Index.vue") || from.includes("/Etcd/Index.vue")) && id === "../VersionManager/index.vue")
         return "\0service-closed-versions"
     },
     load(id) {
@@ -155,8 +156,8 @@ await build({
         find: /^(?:@\/util\/AsyncComponent|@\/components\/PHP\/Config\.vue)$/,
         replacement: resolve("service-adapters.mjs"),
       }] : []),
-      ...(serviceFixture ? [{find: "@proof/service-page", replacement: resolve("src/render/components/" + (franken ? "FrankenPHP" : "Apache") + "/Index.vue")},
-      {find: "@proof/service-profiles", replacement: resolve((franken ? "frankenphp" : "apache") + "-profiles.json")}, {
+      ...(serviceFixture ? [{find: "@proof/service-page", replacement: resolve("src/render/components/" + (etcd ? "Etcd" : franken ? "FrankenPHP" : "Apache") + "/Index.vue")},
+      {find: "@proof/service-profiles", replacement: resolve(process.env.FLYENV_CAPTURE_VIEWS + "-profiles.json")}, {
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/ServiceManager\/(?:EXT\/store|Pgsql\/extension.vue)))$/,
         replacement: resolve("service-adapters.mjs"),
       }] : []),
