@@ -1,6 +1,6 @@
 # Consul 原版 macOS 视觉基线
 
-独立采集 `consul.server-lifecycle` 的 [C1、C2、C4、C5、C8](../../../../reviews/consul-pre.md)。固定 FlyEnv `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`，探针基线 `2fe5b9022f8531777ced69969ab3d6594a291a57`。macOS arm64，英文浅色，窗口 1200 × 800，PNG 2400 × 1600，坐标为逻辑点。左侧预留 280 点，不评估侧栏。原版离屏 Electron 只加载本地归档的 Vue 页面和样式，ServiceManager 的安装状态来自只读夹具，Config、Logs 通过白名单读取独立文件。版本页只核对标签与顺序。
+独立采集 `consul.server-lifecycle` 的 [C1、C2、C4、C5、C8](../../../../reviews/consul-pre.md)。固定 FlyEnv `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`，探针基线 `2fe5b9022f8531777ced69969ab3d6594a291a57`。macOS arm64，英文浅色，窗口 1200 × 800，PNG 2400 × 1600，坐标为逻辑点。左侧预留 280 点，不评估侧栏。原版离屏 Electron 只加载本地归档的 Vue 页面和样式。四态图来自新版实际 2.0.3 窗口导出的同一份私有快照。ServiceManager 由第一行的真实安装路径与指定运行标志驱动，Config、Logs 通过白名单读取快照文件。版本页只核对标签与顺序。
 
 | 原版同窗状态 | 行为和画面 |
 | --- | --- |
@@ -15,7 +15,15 @@
 
 ## 输入与边界
 
-第一次采集使用 2.0.3 静态安装行，`/service-proof/app/consul/2.0.3`，`baseDir` 默认为 `/service-proof`，JSON 按原版 macOS `Consul.initConfig` 的四个字段生成，未指定端口，Web 请求回退 8500。日志仅为明确标有 visual fixture 的两行长短样文。两次探针退出 0，未启动 Consul 或执行软件变更。状态输入、只读目录和 Web 请求记录仅供界面对照，不能证明服务、文件写入、版本扫描、目录选择或浏览器已在系统上执行。
+最终四态图来自 `verify-consul.py`，私有节点名称固定为 `flyenv-consul-ui`。主窗口启动和重开使用的服务 PID 分别为 29597、30031。新版的服务图取重开窗口，配置与日志取首次窗口。原版按相同版本、目录、配置与日志重放，点击 Web 图标后记录 `http://127.0.0.1:65446/ui/`，目录点击请求以 `app/consul/consul-2-data` 结尾。配置 358 字节，SHA256 为 `4f17eb7bd6f81f9b846b2cc250c852e48f1c23d938a1158869ba88a38fbf799e`，日志 6260 字节，SHA256 为 `d153927d653223dd3069108022080d56cff07376c0621328f9ba219daa4f7617`。原版使用 `src/main/core/ConfigManager.ts` 的首次启动值 vs-dark、16、2，与新版同为浅色窗口和深色编辑器。原版探针断言两个编辑器均应用 vs-dark，精确比较完整模型，退出 0。
+
+同轮原生窗口的停止与运行工具显隐、Web 和暂停图标颜色、安装路径、主版本目录及两组文件工具顺序与原版对应。仍有以下差异。
+
+- 新版顶部三个标签，原版四个，待接入 Version 后复核。新版服务卡片顶边更靠上，保留状态和 PID 页脚。原版空备注留白，新版显示短横线。
+- 原版配置页首屏到第 19 行，右侧显示缩略图。新版首屏到第 20 行，左侧有折叠标记，未见缩略图，右下另有搜索、校验及刷新。两版日志均显示缩略图和软换行，断行位置与着色有差异，新版底部另有更多按钮。
+- 这一轮不含原生长路径、版本页、中文深色窗口及键鼠全流程复验。
+
+早期独立探针使用 2.0.3 静态安装行，`/service-proof/app/consul/2.0.3`，`baseDir` 默认为 `/service-proof`，JSON 按原版 macOS `Consul.initConfig` 的四个字段生成，未指定端口，Web 请求回退 8500。早期日志为明确标有 visual fixture 的两行长短样文。旧截图保留在 `b2e674b`。首次同数据试采时原生日志出现本机名，改用固定节点重新采图。早期编辑器默认 auto 跟随窗口，最终四态图已按首次启动值重采。本对照探针未启动 Consul 或执行软件变更，不对服务、文件写入、版本扫描、目录选择和真实浏览器作系统验收。
 
 使用新版窗口脚本导出的私有快照重跑。快照目录包含 `consul-profiles.json`（首项为所选版本，rows 提供 version、path、bin、enable，baseDir 提供配置根）、对应主版本的 JSON 和 default、共享日志。探针只复制这四个文件。
 

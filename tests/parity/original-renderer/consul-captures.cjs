@@ -45,7 +45,9 @@ module.exports = async ({ root, w, js, until, wait }) => {
     const content = read(name)
     assert.ok(content.trim())
     await js("document.querySelectorAll('.el-radio-button')[" + index + "].click()")
-    await until("window.visibleEditorValues().length === 1 && window.visibleEditorValues()[0] === " + JSON.stringify(content))
+    await until("window.visibleEditorValues().length === 1 && window.visibleEditorValues()[0].length === " + content.length)
+    assert.ok(await js("window.visibleEditorValues()[0] === " + JSON.stringify(content)), "Editor must match " + name)
+    assert.ok(await js("document.querySelector('.monaco-editor.vs-dark') !== null"))
     assert.equal(await js("document.querySelectorAll('.el-card__footer button').length"), index === 2 ? 5 : 3)
     await capture(view)
   }
