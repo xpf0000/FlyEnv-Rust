@@ -1,0 +1,63 @@
+// Compiled in the pinned original checkout by verify-original-command-shortcuts.py.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import PluginManager from '../src/main/plugins/PluginManager'
+
+const [root, packagePath] = process.argv.slice(2)
+const id = 'command-shortcuts'
+const directory = join(root, "work's $literal folder")
+const userData = join(root, 'plugin-data', id)
+await mkdir(directory, { recursive: true })
+await mkdir(userData, { recursive: true })
+await writeFile(join(userData, 'kept'), 'private fixture data')
+global.Server = { BaseDir: root, Cache: root, AppDir: root, Static: join(process.cwd(), 'static') }
+
+const artifact = await readFile(packagePath)
+const url = 'https://example.test/command-shortcuts-0.1.3.flyenv-plugin'
+const input = {
+  id, url, apiVersion: 1, version: '0.1.3', source: 'official',
+  sha256: createHash('sha256').update(artifact).digest('hex')
+}
+const stops: string[] = []
+const open = () => new PluginManager({
+  pluginsRoot: join(root, 'installed'), statePath: join(root, 'plugins.json'),
+  licenseCheck: async () => true,
+  fetchImpl: async request => {
+    assert.equal(request, url)
+    return new Response(artifact)
+  },
+  stopPluginServices: async module => {
+    stops.push(module)
+    return { stopped: true }
+  }
+})
+
+const manager = open()
+await assert.rejects(manager.install({ ...input, sha256: '0'.repeat(64) }), /checksum verification failed/)
+assert.deepEqual(manager.listInstalled(), [])
+const installed = await manager.install(input)
+assert.equal(installed?.version, input.version)
+const [renderer] = await manager.getRendererPlugins()
+assert.equal(renderer.id, id)
+assert.equal(typeof renderer.css, 'string')
+assert.deepEqual(manager.getMCPRegistrations(), [])
+const fork = await import(pathToFileURL(manager.getForkSnapshot()[id].entry).href)
+assert.equal(await fork.default.validateDirectory(directory), directory)
+await assert.rejects(fork.default.validateDirectory(join(directory, 'missing')))
+
+await manager.setEnabled(id, false)
+const reopened = open()
+await reopened.refresh()
+assert.equal(reopened.listInstalled()[0].enabled, false)
+assert.deepEqual(await reopened.getRendererPlugins(), [])
+assert.deepEqual(reopened.getForkSnapshot(), {})
+await reopened.setEnabled(id, true)
+assert.ok(reopened.getForkSnapshot()[id].entry)
+await reopened.uninstall(id)
+assert.deepEqual(reopened.listInstalled(), [])
+assert.deepEqual(stops, [id, id])
+assert.equal(await readFile(join(userData, 'kept'), 'utf8'), 'private fixture data')
+console.log('Official API 1 archive installed, persisted disabled, re-enabled and uninstalled through the original manager.')

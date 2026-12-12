@@ -4,6 +4,7 @@ from hashlib import file_digest
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -56,7 +57,11 @@ def verify(original, root):
         assert (unpacked_manifest.parent / file.relative_to(output)).read_bytes() == file.read_bytes()
     entries = manifest["entry"]
     assert all((unpacked_manifest.parent / entries[kind]).is_file() for kind in ("render", "fork"))
-    print(f"Verified {len(files)} original plugin files, API {manifest['apiVersion']}, SHA-256 {digest}.")
+    print(f"Verified {len(files)} original plugin files, API {manifest['apiVersion']}, SHA-256 {digest}.", flush=True)
+    harness = root / "scripts/command-shortcuts-install.ts"
+    shutil.copyfile(Path(__file__).with_name(f"{harness.name}.in"), harness)
+    subprocess.run([*sandbox, "node", "--import", "tsx", harness, root / "install-fixture", package],
+                   cwd=root, env=env, check=True)
 
 
 def main():
