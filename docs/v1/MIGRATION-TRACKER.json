@@ -2445,11 +2445,11 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
-      "reviews": {"pre": "docs/v1/reviews/etcd-sources-pre.md"},
+      "reviews": {"pre": "docs/v1/reviews/etcd-sources-pre.md", "post": "docs/v1/reviews/etcd-sources-post.md"},
       "evidence": ["docs/v1/evidence/macos/etcd-sources.md"],
       "platformRuns": {"macos": {"command": "python3 tests/ui/verify-etcd-sources.py --archive <etcd-3.7.4.zip> --screenshots-dir <private-dir>", "exitCode": 0, "artifact": "docs/v1/evidence/macos/etcd-sources.md"}},
-      "reviewDecisions": {"pre": {"reviewer": "etcd_sources_pre", "result": "APPROVED"}},
-      "findings": [{"stage": "pre", "resolution": "限定原版 Static 与 Homebrew。仅发布校验有效的预编译包。删除前核对受管身份并要求精确短语，目录以外的数据保留。"}]
+      "reviewDecisions": {"pre": {"reviewer": "etcd_sources_pre", "result": "APPROVED"}, "post": {"reviewer": "etcd_sources_post", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "限定原版 Static 与 Homebrew。仅发布校验有效的预编译包。删除前核对受管身份并要求精确短语，目录以外的数据保留。"}, {"stage": "post", "resolution": "确认绑定根、安装目录、程序和收据。过期确认保留 PID。缺程序时禁止强删，已移走的目录清理失败单独报告。已通过双版回退和空列表重入。"}]
     },
     {
       "id": "etcd.server-lifecycle",
