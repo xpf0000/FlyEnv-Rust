@@ -81,9 +81,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-window-") as temp:
                 steps('await app.paste("id:etcd-config-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n' +
                       f'await app.paste("id:etcd-config-editor",{{text:{json.dumps(text)}}})\n' +
                       'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")))\n' +
-                      press("id:notice-close") + shot("config") + tab("service"))
+                      press("id:notice-close") + tab("service"))
                 assert config.read_text() == text
             steps(press(start) + f'await app.waitFor({json.dumps(stop)},{{timeout:20000}})\n' + (shot("service") if i == 0 else ""))
+            if i == 0 and args.screenshots_dir:
+                # The reference renderer loads the running row. Match that state on every tab.
+                steps(tab("config") + 'await app.waitFor("id:etcd-config-editor")\n' +
+                      shot("config") + tab("service") + f'await app.waitFor({json.dumps(stop)})')
             assert ctl(client, "get", "/native", "--print-value-only") == ""
             assert ctl(client, "put", "/native", version) == "OK"
             status = json.loads(ctl(client, "endpoint", "status", "-w", "json"))[0]["Status"]
