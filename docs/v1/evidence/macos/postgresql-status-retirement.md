@@ -26,6 +26,8 @@ python3 tests/ui/verify-postgresql.py \
   --pg-ctl /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl
 ```
 
-前两次 AppKit 运行在冷编译期间超过等待窗口的上限，尚未启动窗口。复用已完成的临时宿主编译后，生产窗口脚本通过，随后清理 Rust 与 NSH 临时输出。同步点仅用于隔离副本的可重复调度，产品路径与已提交的模块用例直接检验操作作用域。本次新增修订的独立复核仍待代理服务可用。既有 macOS 预检包构建于此前的源码，需要在候选构建中包含此修订。
+前两次 AppKit 运行在冷编译期间超过等待窗口的上限，尚未启动窗口。复用已完成的临时宿主编译后，生产窗口脚本通过，随后清理 Rust 与 NSH 临时输出。同步点仅用于隔离副本的可重复调度，产品路径与已提交的模块用例直接检验操作作用域。本次新增修订的独立复核仍待代理服务可用。随后使用含该修订的签名集成包复验两版持久化、重开、切换及正常回收。[macOS 集成包](release-preflight-1044e6e.md)
 
 Linux arm64 准备包含该修订的 `service.rs`，SHA-256 `c72a4891e414fa89d1a2a216a060cc68e0c2ba742776e819a9d88fce0df2b5db`。从 PostgreSQL 官方核对 17.10 和 18.4 源码，启动隔离 CoreOS 虚拟机并传入源码与锁定依赖。固定 Debian Rust 镜像拉取 490 秒仍未完成，测试未开始。该项保持 NOT_RUN，虚拟机与其资料已回收。[PostgreSQL 17.10 下载](https://www.postgresql.org/ftp/source/v17.10/) · [PostgreSQL 18.4 下载](https://www.postgresql.org/ftp/source/v18.4/)
+
+后续改用已核验的 Debian bookworm-slim arm64 与 Rust 1.100.1 分发文件。补齐 Perl 后，两版官方源码均成功构建并打印出 `pg_ctl` 版本。Rust 启动时把相对 vendor 路径解析到了隔离工程的上一级，退出 101，尚未执行 PostgreSQL 测试。已回收这次的隔离机器，下一次把 Cargo 配置载入隔离工作区并先验证锁定离线解析。

@@ -1,6 +1,8 @@
 # macOS 配置系统面板交互复测
 
-2026-12-12，从已解包的 macOS arm64 `1044e6e` 通过 LaunchServices 启动独立测试实例。点击配置工具栏并操作真实 AppKit Open 和 Save 面板的 Cancel。Open 取消后仍是干净草稿，Save 取消后仍有未保存的修改，受管文件两次均逐字一致。定位操作打开 Finder，在含唯一夹具标记的窗口中确认选中的 `nginx.conf`，随后只关闭该新窗口。完整流程退出 0。正向导入、另存、建议文件名、覆盖和隐藏文件继续核验。[包内复跑命令与结果](release-preflight-1044e6e.md)
+2026-12-12，从已解包的 macOS arm64 `1044e6e` 通过 LaunchServices 启动独立测试实例。点击配置工具栏并操作真实 AppKit Open 和 Save 面板的 Cancel。Open 取消后仍是干净草稿，Save 取消后仍有未保存的修改，受管文件两次均逐字一致。定位操作打开 Finder，在含唯一夹具标记的窗口中确认选中的 `nginx.conf`，随后只关闭该新窗口。完整流程退出 0。[包内复跑命令与结果](release-preflight-1044e6e.md)
+
+首次正向另存使用原生 Go to Folder 打开夹具目标，保存并等应用完成操作后，磁盘实际生成 `nginx-custom.conf.conf`，预期文件名断言失败。固定原版的 `Conf/setup.ts` 把建议路径和模块扩展过滤交给系统，原版共享建议名为 `apache-custom.conf`。当前实现按模块文档名派生建议名。`eae1a62` 把此 macOS AppKit 字段改为只传 stem，让同一系统过滤器补扩展。Linux 和 Windows 继续提交完整建议名。正向导入、覆盖与隐藏文件继续验收。[固定原版前审](../../reviews/conf-tools-pre.md)
 
 2026-12-11，macOS arm64，Darwin 24.0.0。系统桌面当时处于锁定状态，有辅助功能授权的测试进程只能观察到面板等待状态。
 
