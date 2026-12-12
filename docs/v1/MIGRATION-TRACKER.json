@@ -2486,6 +2486,21 @@
       ]
     },
     {
+      "id": "rnacos.server-lifecycle",
+      "owner": "R-Nacos managed service, shared environment and release logs",
+      "source": ["src/render/components/Rnacos/Index.vue", "src/render/components/Rnacos/Config.vue", "src/render/components/Rnacos/Logs.vue", "src/fork/module/Rnacos/index.ts", "src/shared/ServiceWebAddress.ts"],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/rnacos.md",
+      "depends": ["private listeners", "verified server executable", "registered data directory"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/rnacos-pre.md"},
+      "reviewDecisions": {"pre": {"reviewer": "rnacos_pre", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "原版实际配置文件为 rnacos.env。兼容 b303f14f 规定的 rnacos.conf 端口解析，核对真实运行目标。"}],
+      "evidence": []
+    },
+    {
       "id": "consul.sources",
       "owner": "ConsulModule, ManagedZipSource and CatalogOperations",
       "source": ["src/render/components/Consul/Index.vue", "src/fork/module/Consul/index.ts", "src/render/components/VersionManager/static/index.vue", "src/render/components/VersionManager/brew/setup.ts", "src/render/components/VersionManager/port/setup.ts"],
@@ -2519,11 +2534,11 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
-      "reviews": {"pre": "docs/v1/reviews/consul-pre.md"},
+      "reviews": {"pre": "docs/v1/reviews/consul-pre.md", "post": "docs/v1/reviews/consul-post.md"},
       "evidence": ["docs/v1/evidence/macos/consul-backend.md", "docs/v1/evidence/macos/consul-window.md"],
       "platformRuns": {"macos": {"command": "python3 tests/ui/verify-consul.py --bin <2.0.3/consul> --screenshots-dir <private-dir>", "exitCode": 0, "artifact": "docs/v1/evidence/macos/consul-window.md"}},
-      "reviewDecisions": {"pre": {"reviewer": "consul_pre", "result": "APPROVED"}},
-      "findings": [{"stage": "pre", "resolution": "按 bin 保存目录，主版配置和共享日志，启动和切换前核对实际安装。已验私有回环，停服等待上限 60 秒。"}]
+      "reviewDecisions": {"pre": {"reviewer": "consul_pre", "result": "APPROVED"}, "post": {"reviewer": "consul_post", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "按 bin 保存目录，主版配置和共享日志，启动和切换前核对实际安装。已验私有回环，停服等待上限 60 秒。"}, {"stage": "post", "resolution": "确认已登记的 WAL 后再启动。候选失效恢复旧成员，明确停止或关闭禁止恢复。核对运行目标、外部移除后的回退和无安装时共享日志。"}]
     },
     {
       "id": "sdkman.java-maven-catalog",

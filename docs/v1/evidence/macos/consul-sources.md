@@ -15,3 +15,5 @@ python3 tests/ui/verify-consul-sources.py --archive /private/path/consul-2.1.1.z
 5. 初次后审发现已载入的 Static 行不随外部变动更新。两个受管 ZIP 来源现在每次重入都复检，目录在一小时内命中磁盘缓存。另修复单公式 tap 错走版本化搜索。桥 43 个类型和 104 个方法，架构 runtime、自测、调度、三个 crate 常规测试与 Clippy、nsh check、四组 NSH 测试 9 项通过。临时日志见 dist/.v1-work 的 consul-regression、consul-style 和 consul-catalog-ui。
 
 当前 tap 确认展示短命令，提交时按可信声明核对 tap 并重新定位管理器。普通公式操作另外核对确认时的管理器路径。Intel Mac、应用代理、升级清理、缺管理器引导、系统包写入与 MCP 消费者仍待验。
+
+[独立视觉复核](../../reviews/consul-sources-visual.md)覆盖七组同状态版本页截图。共享回归在 6GcWycy9 用私有 PTY 验证 etcd 的 Homebrew 行、Nginx、Redis、PostgreSQL 的 Homebrew 与 MacPorts 行。sFNIS71i 验证 MongoDB 的带 tap 版本族。A3kZp1Or 验证 etcd 3.7.4 实际预编译 ZIP 和 3.6.14 的两次删除、版本回退与重开。均通过。
