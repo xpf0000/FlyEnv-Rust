@@ -71,6 +71,8 @@ Windows x64 与 arm64 的 GNU LLVM 目标通过锁定 Rust 工作区全目标交
 
 PostgreSQL 修复了旧状态查询在新实例启动后错误清掉当前目录和监听归属的问题。macOS 17.10 与 18.4 已实测修复前后的真实并发重启。正常 AppKit 窗口 24 段操作通过，含两库数据、端口冲突保留当前实例和释放后直接切换。锁定 Rust 工作区 229 项通过。本轮独立复核待进行。[并发重启与正常窗口证据](evidence/macos/postgresql-status-retirement.md)
 
-集成源码 `6319a55` 的 macOS arm64 预检构建日志在 `dist/.v1-work/macos-6319a55-clean-build.log`。签名包解压后执行 `python3 tests/ui/verify-packaged-onboarding.py --app "$app" --check-about --check-language-write-rejection --check-appearance-load-recovery` 和 `python3 tests/ui/verify-packaged-etcd.py --app "$app" --bins "$ETCD36" "$ETCD37"`。设置 UI 开发暂存于 `impl/mac-editor-settings`。
+集成源码 `6319a55` 首次打包和解压验签成功，脚本误把可执行文件放在 lipo -verify_arch 后面，临时包已清理。修正为 `lipo "$exe" -verify_arch arm64`，重建日志在 `dist/.v1-work/macos-6319a55-clean-rebuild.log`。签名包解压后执行 `python3 tests/ui/verify-packaged-onboarding.py --app "$app" --check-about --check-language-write-rejection --check-appearance-load-recovery` 和 `python3 tests/ui/verify-packaged-etcd.py --app "$app" --bins "$ETCD36" "$ETCD37"`。此包尚不含设置 UI。
+
+设置 UI 已合入 f8539a1。[原生窗口](evidence/macos/settings-ui.md)完成重开、拒写、跨页配置和日志、运行期间切换字体并恢复同一 PTY。独立后审和签名包待验。etcd 版本库的预编译 ZIP 与 Homebrew 分别依据[来源前审](reviews/etcd-sources-pre.md)和[普通包变更前审](reviews/homebrew-mutation-pre.md)推进。分支 impl/etcd-static-macos 和 impl/mac-etcd-sources 尚未合入。
 
 从当前 Git 状态和 MIGRATION-TRACKER.json 恢复。先按 README 将 rustup 放在 PATH 前部。本机系统 rustc 1.86 无法构建 NSH，rustup stable 为 1.100.1。运行 `python3 scripts/check-migration.py --self-test`，按各条 purpose 读原版、评审、证据与最近失败。离线配置复测用 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images`。Nginx 完整流程去掉 --common-fields-only，使用本机既有网络代理及回环 NO_PROXY。所有脚本均使用隔离数据目录。

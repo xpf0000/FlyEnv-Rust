@@ -557,14 +557,23 @@
         "src/render/components/Setup/CodeFont/index.vue",
         "src/render/components/Setup/EditorConfig/index.vue"
       ],
-      "implementation": [],
+      "implementation": ["src/modules/Setup/EditorSettings.tsx", "src/store/Preferences.ts", "src/store/Editor.ts", "crates/platform/src/fonts.rs", "crates/application/src/settings.rs"],
       "acceptance": "docs/v1/modules/settings-ui-about.md",
       "depends": ["native font families", "persisted editor preferences", "normal configuration and terminal consumers"],
       "strategy": "ADAPT",
-      "status": "MISSING",
-      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
       "reviews": {"pre": "docs/v1/reviews/settings-ui-about-pre.md"},
-      "evidence": []
+      "evidence": ["docs/v1/evidence/macos/settings-ui.md", "docs/v1/evidence/macos/original/settings-ui.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-editor-settings.py --screenshots-dir <private-dir>",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/settings-ui.md"
+        }
+      },
+      "reviewDecisions": {"pre": {"reviewer": "ui_pre", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "按实际文字、终端与初始偏好分别处理回退。保留既有失败写入顺序和 PTY 会话。"}]
     },
     {
       "id": "settings.about-local",
