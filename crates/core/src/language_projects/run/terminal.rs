@@ -1,10 +1,10 @@
 //! A one-shot macOS Terminal request has no managed process, PID, or captured output.
 use super::super::{
-    CommandType, EnvironmentType, LanguageProject, LanguageProjects, ProjectRuntime,
-    RegisteredProject, valid_project_id,
+    CommandType, LanguageProject, LanguageProjects, ProjectRuntime, RegisteredProject,
+    valid_project_id,
 };
 use flyenv_shared::{Error, Result, lock};
-use std::{collections::BTreeMap, io::Write, path::Path, process::Command};
+use std::{io::Write, path::Path, process::Command};
 
 impl LanguageProjects {
     pub(in crate::language_projects) fn project_terminal(
@@ -89,16 +89,12 @@ fn terminal_script(project: &LanguageProject, runtime: &dyn ProjectRuntime) -> R
         "cd {} || exit $?",
         quoted(&project.path.to_string_lossy())
     )];
-    let vars = match project.env_var_type {
-        EnvironmentType::None => String::new(),
-        EnvironmentType::Specify => project.env_var.clone(),
-        // The original terminal launch treats an unreadable optional env file as absent.
-        EnvironmentType::File => {
-            crate::files::import_config(&project.path.join(&project.env_file)).unwrap_or_default()
+    for (name, value) in super::variables::read(project)? {
+        // A leading digit is valid in an environment block but not a shell export.
+        if name.as_bytes()[0].is_ascii_digit() {
+            return Err(Error::new("argument", "Invalid environment name"));
         }
-    };
-    for (name, value) in environment(&vars)? {
-        lines.push(format!("export {name}={}", quoted(value)));
+        lines.push(format!("export {name}={}", quoted(&value)));
     }
     if let Some(bin) = project.verified_runtime(runtime)? {
         let dir = bin
@@ -122,31 +118,6 @@ fn terminal_script(project: &LanguageProject, runtime: &dyn ProjectRuntime) -> R
     Ok(format!(
         "tell application \"Terminal\"\n  activate\n  do script \"{literal}\"\nend tell"
     ))
-}
-
-fn environment(text: &str) -> Result<BTreeMap<&str, &str>> {
-    let mut vars = BTreeMap::new();
-    for line in text.lines() {
-        let line = match line.trim_start().split_once(char::is_whitespace) {
-            Some((word, rest)) if word.eq_ignore_ascii_case("export") => rest.trim_start(),
-            _ => line,
-        };
-        let Some((name, value)) = line.split_once('=') else {
-            continue;
-        };
-        if value.is_empty()
-            || name.is_empty()
-            || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
-        {
-            continue;
-        }
-        if name.as_bytes()[0].is_ascii_digit() {
-            return Err(Error::new("argument", "Invalid environment name"));
-        }
-        let value = value.strip_prefix(['"', '\'']).unwrap_or(value);
-        vars.insert(name, value.strip_suffix(['"', '\'']).unwrap_or(value));
-    }
-    Ok(vars)
 }
 
 #[cfg(all(test, target_os = "macos"))]

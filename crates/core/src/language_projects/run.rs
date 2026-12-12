@@ -1,9 +1,10 @@
 //! One foreground service per project ID. A project operation never waits on another
 //! project's child. The shared registry owns the children when pages are unmounted.
 mod terminal;
-use super::LanguageProject;
+mod variables;
 #[cfg(unix)]
-use super::{CommandType, EnvironmentType};
+use super::CommandType;
+use super::LanguageProject;
 use super::{LanguageProjects, ProjectRuntime};
 use crate::service::{OwnedService, Phase, ServiceStatus};
 use flyenv_shared::{Error, Result, lock};
@@ -381,31 +382,12 @@ impl LanguageProjects {
             }
         };
         let mut env: BTreeMap<_, _> = env::vars_os().collect();
-        let vars = match project.env_var_type {
-            EnvironmentType::None => String::new(),
-            EnvironmentType::Specify => project.env_var.clone(),
-            EnvironmentType::File => {
-                crate::files::import_config(&project.path.join(&project.env_file))?
-            }
-        };
-        for line in vars.lines() {
-            let line = line
-                .trim()
-                .strip_prefix("export ")
-                .unwrap_or(line.trim())
-                .trim_start();
-            if let Some((key, value)) = line.split_once('=')
-                && !key.is_empty()
-                && key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
-                && !value.contains('\0')
-            {
-                let value = value
-                    .strip_prefix('"')
-                    .and_then(|v| v.strip_suffix('"'))
-                    .or_else(|| value.strip_prefix('\'').and_then(|v| v.strip_suffix('\'')))
-                    .unwrap_or(value);
-                env.insert(key.into(), value.into());
-            }
+        for (name, value) in variables::read(project)? {
+            env.insert(name.into(), value.into());
+        }
+        #[cfg(target_os = "macos")]
+        for key in ["LC_ALL", "LANG"] {
+            env.insert(key.into(), "en_US.UTF-8".into());
         }
         let mut aliases = None;
         if let Some(bin) = bin {
@@ -654,4 +636,93 @@ fn removal_tracks_the_launched_runtime_even_when_the_saved_binding_changes() {
         .control_project(&Fixture, "test", false, None)
         .unwrap();
     module.with_runtime_idle(&bin, || Ok(())).unwrap();
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn managed_environment_uses_original_values_and_reads_only_the_current_source() {
+    use std::{ffi::OsStr, fs};
+    let temp = tempfile::tempdir().unwrap();
+    let work = temp.path().canonicalize().unwrap();
+    let module = LanguageProjects::new(
+        flyenv_shared::managed::ManagedDirectory::open(&work, "app").unwrap(),
+    );
+    let mut item = serde_json::json!({"id":"sample","path":work,"comment":"","binVersion":"","binBin":"","binPath":"",
+        "isService":true,"runCommand":"print -rn -- \"$E7_NOTE|$E7_S|$LC_ALL|$LANG\"","runFile":"","commandType":"command","projectPort":3401,
+        "configPath":[],"logPath":[],"pidPath":"","envVarType":"none","envVar":"E7_UNUSED=yes","envFile":"values","runInTerminal":false,"isSudo":false});
+    fs::write(work.join(".flyenv"), "E7_SHELL=not-loaded").unwrap();
+    fs::write(work.join(".env"), "E7_AUTO=not-loaded").unwrap();
+    let build = |item: &serde_json::Value| {
+        module
+            .project_command(&Fixture, &serde_json::from_value(item.clone()).unwrap())
+            .unwrap()
+            .0
+    };
+    let variables = |item: &serde_json::Value| {
+        build(item)
+            .get_envs()
+            .filter_map(|(k, v)| {
+                let k = k.to_str()?;
+                if k.starts_with("E7_") || k == "1K" || k == "PATH" {
+                    Some((k.to_owned(), v.unwrap().to_str().unwrap().to_owned()))
+                } else {
+                    None
+                }
+            })
+            .filter(|(k, _)| k != "PATH" || item["envVarType"] == "specify")
+            .collect::<BTreeMap<_, _>>()
+    };
+    assert!(variables(&item).is_empty());
+    item["envVarType"] = serde_json::json!("file");
+    assert!(variables(&item).is_empty());
+    let file = work.join("values");
+    fs::write(
+        &file,
+        "E7_NOTE=before\nE7_NOTE=after\nE7_NOTE=\nE7_CR=bad\r\n",
+    )
+    .unwrap();
+    assert_eq!(
+        variables(&item),
+        BTreeMap::from([("E7_NOTE".into(), "after".into())])
+    );
+    fs::write(&file, "E7_NEW=changed").unwrap();
+    assert_eq!(
+        variables(&item),
+        BTreeMap::from([("E7_NEW".into(), "changed".into())])
+    );
+    item["envVarType"] = serde_json::json!("specify");
+    item["envVar"] = serde_json::json!(
+        "  ExPoRt\tE7_NOTE='literal $HOME = # value'\n E7_BARE=x\nE7_S=  spaced  \nE7_EMPTY=\"\"\nE7_LEFT='start\nE7_RIGHT=end\"\nE7_LS=a\u{2028}b\nE7_PS=a\u{2029}b\n\u{feff}export E7_BOM=x\n1K=yes\nPATH=/chosen/path\nLANG=user"
+    );
+    let expected = [
+        ("E7_NOTE", "literal $HOME = # value"),
+        ("E7_S", "  spaced  "),
+        ("E7_EMPTY", ""),
+        ("E7_LEFT", "start"),
+        ("E7_RIGHT", "end"),
+        ("E7_BOM", "x"),
+        ("1K", "yes"),
+        ("PATH", "/chosen/path"),
+    ];
+    assert_eq!(
+        variables(&item),
+        expected
+            .into_iter()
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .collect()
+    );
+    let mut command = build(&item);
+    assert_eq!(
+        command
+            .get_envs()
+            .find(|(k, _)| *k == OsStr::new("HOME"))
+            .and_then(|(_, v)| v),
+        std::env::var_os("HOME").as_deref()
+    );
+    let result = command.output().unwrap();
+    assert!(result.status.success(), "{result:?}");
+    assert_eq!(
+        result.stdout,
+        b"literal $HOME = # value|  spaced  |en_US.UTF-8|en_US.UTF-8"
+    );
 }
