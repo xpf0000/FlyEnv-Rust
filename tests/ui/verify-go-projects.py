@@ -144,10 +144,11 @@ def main():
                                                     '-sTCP:LISTEN'], text=True).strip()) == worker
                 owner = int(subprocess.check_output(['/bin/ps', '-o', 'ppid=', '-p', str(worker)], text=True))
                 assert owner != worker and os.getpgid(owner) == os.getpgid(worker)
-                steps(text(f'PID {owner}'))
+                steps(wait('project-restart-' + id))
                 addresses.append(state)
 
-            steps(shot('go-projects-running') + press('project-logs-' + records[0]['id']) +
+            steps(shot('go-projects-running') + press('project-more-' + records[0]['id']) +
+                  press('project-logs-' + records[0]['id']) +
                   wait('project-log-editor') + shot('go-project-log') + press('project-file-close'))
             assert 'Go start 1' in (home / 'golang/project-logs' / f'{records[0]["id"]}.out.log').read_text()
             steps(press('project-run-' + records[1]['id']) + run_state(records[1]['id'], 'Start'))

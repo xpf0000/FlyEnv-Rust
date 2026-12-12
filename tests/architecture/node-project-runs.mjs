@@ -50,3 +50,70 @@ assert.ok(runs.owned("a")&&runs.owned("b")&&runs.rowError("bad").includes("faile
 assert.equal(reports.length,1)
 active=false;assert.equal(await runs.run("a","stop"),false)
 console.log("PASS coalesced per-project action, independent siblings, late status, duplicate ports, partial group failure and disposed owner")
+
+const projectPath = "/private/project a"
+for (const [result, reason] of [
+  [new Error("stop rejected"), "stop rejected"],
+  [{...state("a", 2, null), error: "stop failed"}, "stop failed"],
+  [{...state("a", 2, 3010), state: "stopped"}, "Project did not stop"],
+  [{...state("a", 2, null), state: "stopping"}, "Project did not stop"],
+]) {
+  const calls = []
+  const failed = new ProjectRuns({
+    statuses: async () => [state("a", 1, 3010)],
+    stop: async (id, path) => {
+      calls.push(["stop", id, path])
+      if (result instanceof Error) throw result
+      return result
+    },
+    start: async (id, path) => {
+      calls.push(["start", id, path])
+      return state(id, 3, 3011)
+    },
+  }, () => true, assert.fail)
+  await failed.refresh()
+  assert.equal(await failed.run("a", "restart", projectPath), false)
+  assert.deepEqual(calls, [["stop", "a", projectPath]])
+  assert.equal(failed.rowError("a"), reason)
+  assert.equal(failed.pending("a"), undefined)
+}
+
+const stopGate = Promise.withResolvers()
+const startGate = Promise.withResolvers()
+const calls = []
+let latest = state("a", 1, 3010)
+const restarting = new ProjectRuns({
+  statuses: async () => [latest],
+  stop: async (id, path) => {
+    calls.push(["stop", id, path])
+    await stopGate.promise
+    latest = state(id, 2, null)
+    return latest
+  },
+  start: async (id, path) => {
+    calls.push(["start", id, path])
+    await startGate.promise
+    latest = state(id, 3, 3011)
+    return latest
+  },
+}, () => true, assert.fail)
+await restarting.refresh()
+const restart = restarting.run("a", "restart", projectPath)
+async function assertBusy() {
+  assert.equal(restarting.pending("a"), "restart")
+  for (const action of ["restart", "start", "stop"])
+    assert.equal(await restarting.run("a", action, projectPath), false)
+  assert.equal(await restarting.toggleGroup(projects), false)
+}
+await assertBusy()
+assert.deepEqual(calls, [["stop", "a", projectPath]])
+stopGate.resolve()
+await turn()
+await assertBusy()
+assert.deepEqual(calls, [["stop", "a", projectPath], ["start", "a", projectPath]])
+startGate.resolve()
+assert.equal(await restart, true)
+assert.equal(restarting.state("a").pid, 3011)
+assert.equal(restarting.pending("a"), undefined)
+assert.equal(restarting.groupBusy(), false)
+console.log("PASS restart requires a clean stop, retains the project path and blocks reentry through both phases")

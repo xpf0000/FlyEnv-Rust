@@ -20,6 +20,10 @@ def press(id):
 def wait(id):
     return f'await app.waitFor("id:{id}",{{timeout:14000}})\n'
 
+def row_action(action, id):
+    target = "project-" + action + "-" + id
+    return press("project-more-" + id) + wait(target) + press(target)
+
 def field(id, value):
     return f'await app.clear("id:{id}")\nawait app.type("id:{id}",{json.dumps(value)})\n'
 
@@ -49,7 +53,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
         steps(press("project-add") + field("project-directory", str(path)) + field("project-comment", note) +
               press("project-service") + press("project-save") + text(note))
     with live_window("App.tsx", home, env=env) as steps:
-        steps(enter + text("No projects") + press("project-add") + press("project-save") + text("Choose a project directory."))
+        steps(enter + text("No Data") + 'expect(app.count("id:project-refresh")).toBe(0)\n' +
+              press("project-add") + press("project-save") + text("Choose a project directory."))
         steps(field("project-directory",str(paths[0])) + field("project-comment","first entry") +
               press("project-save") + text("Enter the start command or file.") +
               field("project-command","node server.js") + field("project-port","3001") +
@@ -61,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
         # The project binding is separate from the application-wide selection.
         assert not first["binBin"] and first["runCommand"]=="node server.js" and first["isService"]
         # Bind the project to a real scanned runtime using the original version-plus-path choice.
-        steps(press("project-edit-"+first["id"]) + press("project-runtime") +
+        steps(row_action("edit", first["id"]) + press("project-runtime") +
               'await app.waitUntil(()=>app.texts().some(v=>v.includes("/opt/local/bin/node")))\n'
               'const option=app.texts().find(v=>v.includes("/opt/local/bin/node"))\n'
               'await app.press("text:"+option)\n' + press("project-save") + wait("project-row-"+first["id"]))
@@ -81,11 +86,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
         steps(press("project-add")+text("The free edition supports three projects.")+
               field("project-search","second")+wait("project-row-"+second["id"])+
               f'expect(app.count("id:project-row-{first["id"]}")).toBe(0)\n'+
-              press("project-edit-"+second["id"])+field("project-comment","discard me")+press("project-cancel"))
+              row_action("edit", second["id"])+field("project-comment","discard me")+press("project-cancel"))
         assert snapshot()==rows
         steps('await app.clear("id:project-search")\n'+capture("node-projects-wide.png"))
     with live_window("App.tsx", home, env=env) as steps:
-        steps(enter+text("first entry")+press("project-edit-"+first["id"])+field("project-comment","my unsaved edit"))
+        steps(enter+text("first entry")+row_action("edit", first["id"])+field("project-comment","my unsaved edit"))
         # An independent writer changes the stored record while this window's draft stays open.
         external=snapshot()
         next(row for row in external if row["id"]==first["id"])["comment"]="external edit"
@@ -97,16 +102,16 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
               field("project-comment","accepted edit")+press("project-save")+text("accepted edit"))
         updated=next(row for row in snapshot() if row["id"]==first["id"])
         assert updated=={**first,"comment":"accepted edit"}
-        steps(field("project-search","second")+'app.onDialog(()=>"Cancel")\n'+press("project-remove-"+second["id"])+wait("project-row-"+second["id"]))
+        steps(field("project-search","second")+'app.onDialog(()=>"Cancel")\n'+row_action("remove", second["id"])+wait("project-row-"+second["id"]))
         assert any(r["id"]==second["id"] for r in snapshot())
-        steps('app.onDialog(()=>"Confirm")\n'+press("project-remove-"+second["id"])+text("No matching projects")+
+        steps('app.onDialog(()=>"Confirm")\n'+row_action("remove", second["id"])+text("No matching projects")+
               'await app.clear("id:project-search")\nawait app.setViewport(860,640)\n'+text("accepted edit")+
               capture("node-projects-narrow.png"))
         assert len(snapshot())==2 and all(r["id"]!=second["id"] for r in snapshot())
     before = doc.read_text()
     doc.write_text("{")
     with live_window("App.tsx", home, env=env) as steps:
-        steps(enter+'await app.waitUntil(()=>!app.enabled("id:project-add") && app.enabled("id:project-refresh"))\n'
+        steps(enter+wait("project-refresh")+'await app.waitUntil(()=>!app.enabled("id:project-add") && app.enabled("id:project-refresh"))\n'
               +'expect(app.count("id:project-row-'+first["id"]+'")).toBe(0)')
         assert doc.read_text()=="{"
         doc.write_text(before)

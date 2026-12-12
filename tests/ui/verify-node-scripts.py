@@ -28,7 +28,9 @@ def wait(id):
     return f'await app.waitFor("id:{id}")\n'
 
 def row(project, manager):
-    return press("project-package-" + project["id"]) + wait("script-" + manager + "-named%20check")
+    package = "project-package-" + project["id"]
+    return (press("project-more-" + project["id"]) + wait(package) + press(package)
+            + wait("script-" + manager + "-named%20check"))
 
 def launch(project, manager):
     return row(project, manager) + press("script-" + manager + "-named%20check") + wait("terminal-surface")
@@ -88,10 +90,10 @@ const timer = setInterval(() => {
             configPath=[],logPath=[],pidPath="",isSudo=False,envVarType="none",envVar="",envFile="",runInTerminal=False))
     a, b = projects
     ap, bp = Path(a["path"]), Path(b["path"])
+    (home/"node").mkdir(exist_ok=True)
+    (home/"node/projects.json").write_text(json.dumps(projects))
     with live_window("App.tsx",home,env=env) as steps:
-        steps(press("nav-node") + 'await app.waitFor("text:No projects")')
-        (home/"node/projects.json").write_text(json.dumps(projects))
-        steps(press("project-refresh")+wait("project-package-"+a["id"]))
+        steps(press("nav-node") + wait("project-more-"+a["id"]))
         if args.screenshots_dir:
             dest = args.screenshots_dir.resolve()
             dest.mkdir(parents=True,exist_ok=True)

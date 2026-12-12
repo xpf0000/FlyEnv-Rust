@@ -32,8 +32,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-package-") as tmp:
               + 'await app.press("id:project-service")\nawait app.press("id:project-save")\n'
                 'await app.waitUntil(()=>!app.shows("id:project-save"))')
         saved = json.loads((home/"node/projects.json").read_text())[0]
+        more = "id:project-more-" + saved["id"]
         button = "id:project-package-" + saved["id"]
-        steps(f'await app.press("{button}")\nawait app.waitFor("text:@example/pkg")\n'
+        steps(f'await app.press("{more}")\nawait app.waitFor("{button}")\n'
+              f'await app.press("{button}")\nawait app.waitFor("text:@example/pkg")\n'
               'expect(app.texts()).toContain("example-dev")\nawait app.press("id:package-copy-test")\n'
               'await app.waitFor("text:Copied")\n'
               + ('await app.screenshot('+json.dumps(str(screens/"node-package.png"))+')' if screens else ''))
@@ -46,5 +48,5 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-package-") as tmp:
         steps('await app.press("id:package-reload")\nawait app.waitFor("text:No package.json in this project.")')
         package.write_text(json.dumps(manifest))
         steps('await app.press("id:package-reload")\nawait app.waitFor("id:package-copy-build")\n'
-              'await app.press("id:package-back")\n' + f'await app.waitFor("{button}")')
+              'await app.press("id:package-back")\n' + f'await app.waitFor("{more}")')
     print("Node package drawer, system clipboard, malformed/missing manifest and retry passed",flush=True)

@@ -109,10 +109,11 @@ def main():
                 worker = result[-1]
                 assert subprocess.check_output(['/usr/sbin/lsof','-anP',f'-tiTCP:{ports[i]}',
                                                 '-sTCP:LISTEN'], text=True).strip() == worker
-                steps(text(f'PID {worker}'))
+                steps(wait('project-restart-' + id))
                 replies.append(result)
             id = records[0]['id']
-            steps(shot('java-projects-running') + press('project-logs-' + id) +
+            steps(shot('java-projects-running') + press('project-more-' + id) +
+                  press('project-logs-' + id) +
                   wait('project-log-editor') + shot('java-project-log') + press('project-file-close'))
             assert 'Java start 1' in (home / 'java/project-logs' / f'{id}.out.log').read_text()
             steps(press('project-run-' + records[1]['id']) + run_state(records[1]['id'], 'Start'))

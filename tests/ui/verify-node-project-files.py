@@ -18,6 +18,10 @@ if screens:
 def click(id):
     return f'await app.press("id:{id}")\n'
 
+def row_action(action, id):
+    target = "project-" + action + "-" + id
+    return click("project-more-" + id) + f'await app.waitFor("id:{target}")\n' + click(target)
+
 def label(name):
     return f'await app.press("label:{name}")\n'
 
@@ -56,14 +60,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-project-files-") as tmp:
     records[0]["configPath"].append({"name":"External","path":str(outside)})
     first,second=[r["id"] for r in records]
     a,b=[Path(r["path"]) for r in records]
+    logs.mkdir(parents=True, exist_ok=True)
+    for i,row in enumerate(records):
+        (logs/(row["id"]+".err.log")).write_text(f"stderr for {i}\n")
+    (owned/"projects.json").write_text(json.dumps(records))
     with live_window("App.tsx",data,env=env) as steps:
-        steps('await app.setViewport(1200,800)\n'+click("nav-node")+displayed("No projects"))
-        logs.mkdir(exist_ok=True)
-        for i,row in enumerate(records):
-            (logs/(row["id"]+".err.log")).write_text(f"stderr for {i}\n")
-        (owned/"projects.json").write_text(json.dumps(records))
-        steps(click("project-refresh")+displayed("Private project 0")+
-              click("project-configs-"+first)+displayed("project 0 first.ini")+
+        steps('await app.setViewport(1200,800)\n'+click("nav-node")+displayed("Private project 0")+
+              row_action("configs", first)+displayed("project 0 first.ini")+
               label("Second")+displayed("project 0 second.ini")+
               fill("active=1\n")+'app.onDialog(()=>"Cancel")\n'+label("First")+
               displayed("active=1")+click("config-save")+displayed("Saved"))
@@ -76,8 +79,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-project-files-") as tmp:
               label("External")+displayed("Choose this external file")+
               'expect(app.count("id:project-config-editor")).toBe(0)\n')
         assert outside.read_text()=="external unchanged\n" and (a/"second.ini").read_text()=="external update\n"
-        steps(click("project-file-close")+click("project-configs-"+second)+displayed("project 1 first.ini")+
-              click("project-file-close")+click("project-logs-"+first)+displayed("No Logs")+
+        steps(click("project-file-close")+row_action("configs", second)+displayed("project 1 first.ini")+
+              click("project-file-close")+row_action("logs", first)+displayed("No Logs")+
               'expect(app.enabled("id:log-clear")).toBe(false)\n'+label("Error Log")+displayed("stderr for 0")+
               label("Audit")+displayed("project 0 audit.log")+
               'await app.setViewport(860,640)\n'+shot("node-project-log.png")+
@@ -87,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-project-files-") as tmp:
         assert (a/"audit.log").read_bytes()==b""
         with (a/"audit.log").open("a") as file: file.write("added after truncation\n")
         steps(click("log-refresh")+displayed("added after truncation")+click("project-file-close")+
-              click("project-logs-"+second)+label("Audit")+displayed("project 1 audit.log"))
+              row_action("logs", second)+label("Audit")+displayed("project 1 audit.log"))
         assert (b/"audit.log").read_text()=="project 1 audit.log\n"
         assert (logs/(first+".err.log")).read_text()=="stderr for 0\n"
     print("Normal AppKit project config and log drawers preserved project and document identities.")
