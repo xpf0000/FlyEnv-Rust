@@ -808,6 +808,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "flyenv-js-runtime"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "flyenv-mailpit"
 version = "0.1.0"
 dependencies = [

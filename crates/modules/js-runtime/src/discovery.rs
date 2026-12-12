@@ -1,0 +1,154 @@
+use super::*;
+use flyenv_module_api::service::{Installation, InstallationScan};
+use flyenv_platform::{
+    discovery::{DiscoveryLayout, discover_with_layout, version_components},
+    scan,
+};
+use flyenv_shared::directory_batch::DirectoryBatch;
+use std::{
+    process::{Command, Output},
+    time::Duration,
+};
+
+pub(crate) fn probe_command(bin: &Path, home: &Path) -> Command {
+    let mut cmd = Command::new(bin);
+    cmd.env_clear()
+        .current_dir(bin.parent().unwrap_or(home))
+        .arg("--version")
+        .env("HOME", home)
+        .env("TMPDIR", home)
+        .env("PATH", "/usr/bin:/bin")
+        .env("DENO_NO_UPDATE_CHECK", "1")
+        .env("DO_NOT_TRACK", "1");
+    cmd
+}
+
+fn release(runtime: Runtime, version: &str) -> Option<Vec<u32>> {
+    let numbers = match runtime {
+        Runtime::Bun => version,
+        Runtime::Deno => version.split(['-', '+']).next()?,
+    };
+    if !version
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b".-+".contains(&b))
+    {
+        return None;
+    }
+    version_components(numbers)
+}
+pub(crate) fn parse(runtime: Runtime, output: Output) -> Result<String> {
+    let error = || {
+        Error::new(
+            "version",
+            format!("Executable did not report a {} version", runtime.id()),
+        )
+    };
+    if !output.status.success() {
+        return Err(error());
+    }
+    let out = String::from_utf8_lossy(&output.stdout);
+    let err = String::from_utf8_lossy(&output.stderr);
+    let value = out
+        .lines()
+        .chain(err.lines())
+        .find_map(|line| match runtime {
+            Runtime::Bun => line
+                .split(|c: char| !c.is_ascii_digit() && c != '.')
+                .map(|s| s.trim_matches('.'))
+                .find(|s| version_components(s).is_some()),
+            // The following lines carry the V8 and TypeScript versions, not the runtime.
+            Runtime::Deno => line
+                .trim_start()
+                .strip_prefix("deno ")?
+                .split_whitespace()
+                .next()
+                .filter(|s| release(runtime, s).is_some()),
+        });
+    value.map(str::to_owned).ok_or_else(error)
+}
+
+impl InstallationProvider for JsRuntimeModule {
+    fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
+        scan::with_deadline(scan::deadline(), || {
+            self.environment.generation();
+            self.scan_in_batch(dirs, &Default::default())
+        })
+    }
+    fn scan_in_batch(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<Vec<Installation>> {
+        self.scan_report_in_batch(dirs, batch)?.verified()
+    }
+    fn scan_report_in_batch(
+        &self,
+        dirs: &[PathBuf],
+        batch: &DirectoryBatch,
+    ) -> Result<InstallationScan> {
+        let permit = self.scans.start()?;
+        let name = self.runtime.id();
+        let layout = DiscoveryLayout {
+            name,
+            formula: name,
+            alternatives: &[],
+            system_roots: &[],
+        };
+        let rows = discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)?;
+        let mut verified = BTreeMap::new();
+        let mut report = InstallationScan::default();
+        let rule = match self.runtime {
+            Runtime::Bun => "bun/--version/1",
+            Runtime::Deno => "deno/--version/1",
+        };
+        let home = self.projects.root().join("probe-home");
+        if home.canonicalize()? != home {
+            return Err(Error::new("ownership", "Invalid runtime probe directory"));
+        }
+        for row in rows {
+            let version = self
+                .cache
+                .probe_with_fingerprint(
+                    &row.bin,
+                    rule,
+                    || permit.check(),
+                    |v: &String| release(self.runtime, v).is_some(),
+                    |bin| {
+                        let out = permit.command_output(
+                            &mut probe_command(bin, &home),
+                            Duration::from_secs(5),
+                        )?;
+                        parse(self.runtime, out)
+                    },
+                )
+                .map(|(version, identity)| {
+                    verified.insert(
+                        row.bin.clone(),
+                        Installed {
+                            version: version.clone(),
+                            dir: row.install_dir.clone(),
+                            identity,
+                        },
+                    );
+                    version
+                });
+            report.record(
+                Installation {
+                    components: Default::default(),
+                    install_dir: row.install_dir,
+                    bin: row.bin,
+                    version: String::new(),
+                    in_path: row.in_path,
+                    in_environment: row.in_environment,
+                    source: row.source.into(),
+                    aliases: row.aliases,
+                    paths: Default::default(),
+                },
+                version,
+            );
+        }
+        report
+            .items
+            .sort_by_key(|r| std::cmp::Reverse(release(self.runtime, &r.version)));
+        let mut current = lock(&self.verified)?;
+        permit.check()?;
+        *current = verified;
+        Ok(report)
+    }
+}
