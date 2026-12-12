@@ -77,7 +77,7 @@ def serve(port):
         return False
 
 
-def verify(program, bundle_id, nginx, base):
+def verify(program, bundle_id, nginx, base, check_folder_cancel):
     helper = base / 'packaged-application'
     subprocess.run(['/usr/bin/swiftc', ROOT / 'tests/ui/packaged-application.swift', '-o', helper], check=True)
 
@@ -129,19 +129,42 @@ def verify(program, bundle_id, nginx, base):
         assert conf.read_text() == draft
         quit_app(second)
     print('Reopened with the exact Nginx selection and configuration, then exited normally.', flush=True)
+    if check_folder_cancel:
+        directory = base / 'Previously selected scan folder'
+        directory.mkdir()
+        prefs = json.loads(selected.read_text())
+        prefs['dirs'] = [str(directory)]
+        selected.write_text(json.dumps(prefs))
+        original = selected.read_bytes()
+        with launch(program, nginx, base, home) as third:
+            drive(third, 'press', 'nav-nginx')
+            drive(third, 'press', 'tab-service')
+            drive(third, 'press', 'service-directories')
+            drive(third, 'disabled', 'save-scan-directories')
+            for _ in range(2):
+                drive(third, 'press', 'add-scan-directory')
+                drive(third, 'cancel-folder-panel', 'Cancel')
+                drive(third, 'enabled', 'add-scan-directory')
+                drive(third, 'disabled', 'save-scan-directories')
+                assert selected.read_bytes() == original
+        assert selected.read_bytes() == original
+        print('Two native folder cancellations preserved the existing scan settings.', flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--app', required=True, type=Path)
     parser.add_argument('--nginx', required=True, type=Path)
+    parser.add_argument('--check-folder-cancel', action='store_true',
+                        help='Also cancel the real AppKit scan folder chooser twice')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     exe = app / 'Contents/MacOS' / info['CFBundleExecutable']
     with tempfile.TemporaryDirectory(prefix='flyenv-release-nginx-', dir='/tmp') as tmp:
-        verify(exe, info['CFBundleIdentifier'], args.nginx.resolve(strict=True), Path(tmp).resolve())
+        verify(exe, info['CFBundleIdentifier'], args.nginx.resolve(strict=True),
+               Path(tmp).resolve(), args.check_folder_cancel)
 
 
 if __name__ == '__main__':

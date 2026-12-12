@@ -281,7 +281,8 @@
         "src/render/components/ServiceManager/setup.ts"
       ],
       "implementation": [
-        "src/components/ServiceManager/Index.tsx"
+        "src/components/ServiceManager/Index.tsx",
+        "src/components/ServiceManager/Directories.tsx"
       ],
       "acceptance": "docs/v1/modules/service-table.md",
       "depends": [

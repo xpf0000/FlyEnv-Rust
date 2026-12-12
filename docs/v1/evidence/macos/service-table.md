@@ -23,3 +23,11 @@
 用较长的隔离根复跑正常 Nginx 服务表时，详情里的安装、配置和日志路径使 860×640 点窗口的关闭按钮越界。将详情内容放入有高度上限的滚动区，关闭按钮留在窗口内。相同根目录长度、二份真实 nginx 1.27.5 和同一窄窗口的复测通过。两次打开正常应用均可关闭详情，选择及独立备注跨重开保留，移除扫描目录后测试文件仍在。AppKit 的三个服务表夹具再次通过。
 
 公共表更新后再次执行 `python3 tests/ui/verify-redis-major.py --redis7 REDIS_7_2_1 --redis8 REDIS_8_6_0 --screenshots-dir OUTPUT`，退出 0。正常窗口分别操作 MacPorts Redis 7.2.1 提取出的测试程序和 Homebrew Redis 8.6.0。两版分别留存独立 RDB，与开窗时恢复的精确选择及业务值一起验收。私有监听 61524 和 61543 以及本次 PID 10417 和 10502 均已回收。[Redis 完整用户流程](redis-product.md)
+
+## 系统目录面板取消
+
+2026-12-12，解包运行签名已校验的 macOS arm64 `fd793df`。先用标准流程通过真实 Nginx HTTP 200、日志、配置和选择重开及正常退出。测试脚本随后在同一私有设置中预置一条扫描目录并启动第三次，从原生目录面板的真实 Cancel 按钮连续取消两次。每次重新启用 Add，Save 保持禁用，已有扫描设置逐字一致。脚本退出 0，由夹具回收第三次的受测进程。正向选择和替换及 Finder 选中项继续验收。[包签名和工作流](release-preflight-fd793df.md)
+
+```sh
+python3 tests/ui/verify-packaged-nginx.py --app UNPACKED_APP --nginx NGINX_BIN --check-folder-cancel
+```

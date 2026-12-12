@@ -22,24 +22,57 @@ func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
     return value
 }
 
-func findControl() -> AXUIElement? {
-    var pending = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+func findElement(in candidates: [AXUIElement], matching: (AXUIElement) -> Bool) -> AXUIElement? {
+    var pending = candidates
     var visited = Set<AXUIElement>()
     while let node = pending.popLast() {
         guard visited.insert(node).inserted else { continue }
-        if attribute(node, "AXIdentifier") as? String == identifier { return node }
-        if action == "press-title", attribute(node, "AXRole") as? String == "AXButton",
-           attribute(node, "AXTitle") as? String == identifier { return node }
+        if matching(node) { return node }
         pending.append(contentsOf: ((attribute(node, "AXChildren") as? [AXUIElement]) ?? []).reversed())
+        pending.append(contentsOf: (attribute(node, "AXSheets") as? [AXUIElement]) ?? [])
     }
     return nil
 }
 
+func findControl() -> AXUIElement? {
+    let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+    return findElement(in: windows) { node in
+        if attribute(node, "AXIdentifier") as? String == identifier { return true }
+        return action == "press-title"
+            && attribute(node, "AXRole") as? String == "AXButton"
+            && attribute(node, "AXTitle") as? String == identifier
+    }
+}
+
+func folderPanelCancel() -> AXUIElement? {
+    let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+    guard let panel = findElement(in: windows, matching: { node in
+        let role = attribute(node, "AXRole") as? String
+        let subrole = attribute(node, "AXSubrole") as? String
+        guard role == "AXSheet" || subrole == "AXDialog" || subrole == "AXSystemDialog" else { return false }
+        return findElement(in: [node]) {
+            attribute($0, "AXRole") as? String == "AXButton"
+                && ["Open", "Choose", "Select"].contains(attribute($0, "AXTitle") as? String ?? "")
+        } != nil
+    }) else { return nil }
+    return findElement(in: [panel]) {
+        attribute($0, "AXRole") as? String == "AXButton"
+            && attribute($0, "AXTitle") as? String == "Cancel"
+    }
+}
+
 let deadline = Date().addingTimeInterval(14)
 while Date() < deadline && !application.isTerminated {
+    if action == "cancel-folder-panel", let cancel = folderPanelCancel() {
+        guard AXUIElementPerformAction(cancel, "AXPress" as CFString) == .success else { exit(4) }
+        print("Cancelled a native AppKit folder sheet")
+        exit(0)
+    }
     if let node = findControl() {
         if action == "wait" { exit(0) }
         if action == "selected", attribute(node, "AXSelected") as? Bool == true { exit(0) }
+        if action == "enabled", attribute(node, "AXEnabled") as? Bool == true { exit(0) }
+        if action == "disabled", attribute(node, "AXEnabled") as? Bool == false { exit(0) }
         if ["press", "press-title"].contains(action), attribute(node, "AXEnabled") as? Bool != false {
             let result = AXUIElementPerformAction(node, "AXPress" as CFString)
             if result == .success { exit(0) }
