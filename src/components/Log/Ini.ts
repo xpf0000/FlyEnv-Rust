@@ -5,7 +5,7 @@ import type { EditorDecoration, EditorRange } from "nsh/base"
 const bracketColors = ["text-log-bracket", "text-log-bracket-2", "text-log-bracket-3"]
 const opening: Record<string, string> = { "[": "]", "(": ")", "{": "}" }
 
-export function logDecorations(lines: string[], range: EditorRange): EditorDecoration[] {
+export function logDecorations(lines: string[], range: EditorRange, singleLineRecords = true): EditorDecoration[] {
   const decorations: EditorDecoration[] = []
   for (let line = range.start.line; line <= range.end.line && line < lines.length; line++) {
     const source = lines[line]
@@ -41,7 +41,8 @@ export function logDecorations(lines: string[], range: EditorRange): EditorDecor
           stack.pop()
           add(start, stop, bracketColors[stack.length % bracketColors.length])
         } else {
-          add(start, stop, "text-log-unmatched")
+          // A configuration block can start above the viewport.
+          add(start, stop, singleLineRecords ? "text-log-unmatched" : bracketColors[0])
         }
       } else if (start >= (section?.length ?? key?.length ?? 0)) {
         add(start, stop, /^\d/.test(word) ? "text-log-number" : "text-log-string")

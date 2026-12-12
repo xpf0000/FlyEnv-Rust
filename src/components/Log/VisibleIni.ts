@@ -4,10 +4,11 @@ import { logDecorations } from "./Ini"
 
 // The original shared configuration, hosts and log readers use Monaco INI.
 // Keep NSH's editing commands, but color visible rows in the editor's theme.
-export function visibleIni(value: () => string, ref: () => EditorRef | undefined) {
+export function visibleIni(value: () => string, ref: () => EditorRef | undefined,
+  decorate: (lines: string[], range: EditorRange) => ReturnType<typeof logDecorations> = logDecorations) {
   const lines = computed(() => value().split("\n"))
   const visible = signal<EditorRange>({ start: { line: 0, column: 0 }, end: { line: 0, column: 0 } })
-  const colors = computed(() => logDecorations(lines(), visible()))
+  const colors = computed(() => decorate(lines(), visible()))
   let generation = 0
   let mounted = true
   cleanup(() => { mounted = false })

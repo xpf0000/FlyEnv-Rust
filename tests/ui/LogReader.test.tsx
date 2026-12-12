@@ -1,3 +1,4 @@
+import { configColors, configSyntax } from "../../src/components/Conf/Highlight"
 import { expect, open, test } from "nsh/test"
 import { logDecorations } from "../../src/components/Log/Ini"
 
@@ -54,4 +55,20 @@ test("visible INI decorations use logical lines and UTF-16 columns", () => {
     ["section", "text-log-section"], ["[", "text-log-bracket"], ["]", "text-log-bracket"],
     ["port", "text-log-key"], ["8000", "text-log-number"],
   ])
+})
+
+
+test("configuration preserves language tokens and nested blocks across editor themes", () => {
+  const range = { start: { line: 0, column: 0 }, end: { line: 1, column: 80 } }
+  for (const language of ["yaml", "xml", "toml"]) {
+    expect(configSyntax(language, "auto", "dark")).toBe("native")
+    expect(configSyntax(language, "hc-light", "light")).toBe("native")
+    expect(configSyntax(language, "vs-dark", "light")).toBe(language)
+    expect(configSyntax(language, "vs-light", "dark")).toBe(language)
+  }
+  const marks = (mode: string, ...lines: string[]) => configColors(lines, range, mode).map(m => m.class)
+  expect(marks("ini", "events {", "}")).toEqual(["text-log-bracket", "text-log-bracket"])
+  expect(marks("xml", '<Server port="8080">')).toEqual(["text-log-section", "text-log-key", "text-log-string"])
+  expect(marks("yaml", "[a,b]", "enabled: true")).toEqual(["text-log-key", "text-log-number"])
+  expect(marks("toml", 'path = "file#1" # test')).toEqual(["text-log-key", "text-log-string", "text-log-comment"])
 })

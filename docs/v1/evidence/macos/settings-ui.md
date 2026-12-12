@@ -24,3 +24,5 @@ done
 ```
 
 PRIVATE_BIN 为含 pnpm 可执行入口的临时 bin。Rust 新增的旧版本红测曾返回 unknown_operation 和缺失首次 editorConfig，现两组各 2/2，通过 Core Text 查询到 180 个字族，含 Menlo。调度测试验证拒写之后的字段合并和 Monaco 边界，四个 NSH 用例文件共 5 项通过。另通过 cargo fmt、TS 7.0.2、架构负例、迁移门禁及定向 Clippy。以上窗口是开发构建。独立后审、签名包、系统 Hosts、AppLog 和其他独立工具的消费范围仍分别追踪。
+
+独立后审发现配置区使用单行日志规则会把跨行闭括号标红，同时覆盖专属语言。已保留原有文档的语言和同色系原生语法，反转时根据配置格式使用可见行配色。修订后的截图来自两次启动的 AppKit 复跑。LogReader 增加一项 XML、YAML、TOML、跨行及双向主题回归。Base64 和 URL 的普通输入及结果只跟随应用字族。

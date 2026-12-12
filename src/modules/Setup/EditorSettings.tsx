@@ -38,8 +38,8 @@ function FontPicker(p: { field: keyof typeof defaults; items: { value: string; t
       <View class={card + " py-[30px]"}>
         <Combobox testID={"settings-" + p.field} inputTestID={"settings-" + p.field + "-filter"}
           accessibilityLabel={name()} items={p.items} value={selected() ? [selected()] : []}
-          placeholder={defaults[p.field]} cleanable clearButtonAccessibilityLabel={t("clear")}
-          class="h-8 flex-row items-center rounded border border-input bg-onboarding-card px-3"
+          placeholder={p.field === "appFont" ? '-apple-system, BlinkMacSystemFont, "Segoe UI", …' : defaults.codeFont} cleanable clearButtonAccessibilityLabel={t("clear")}
+          class="h-8 flex-row items-center gap-2 rounded border border-input bg-onboarding-card px-3"
           empty={<Text class="p-3 text-sm text-muted-foreground">{t("noResults")}</Text>}
           inputClass="flex-1 min-w-0 text-sm text-foreground" listClass="max-h-[320px]"
           popupClass="rounded-md border border-border bg-popover p-1"

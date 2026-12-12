@@ -4,6 +4,7 @@ import base64Icon from "../../../assets/icons/tools/base64.svg"
 import urlIcon from "../../../assets/icons/tools/url.svg"
 import { Action, button, Empty, font, outline, row, Toggle } from "../../components/UI"
 import { t } from "../../lang"
+import { settings } from "../../store/Preferences"
 import { copyValue, queryTool, type ToolClient } from "./Client"
 import { toolText as tr } from "./lang"
 import type { Direction, Parameter, UrlParts } from "./Wire"
@@ -47,12 +48,12 @@ function createTextConverter(client: ToolClient, uri: boolean) {
       </If>
       <Text class={font}>{inputLabel()}</Text>
       <View class="h-[128px] overflow-hidden rounded border border-input">
-        <Editor testID={prefix + "-" + dir + "-input"} accessibilityLabel={inputLabel()} value={state.text()}
+        <Editor fontFamily={settings().appFont || "system-ui"} testID={prefix + "-" + dir + "-input"} accessibilityLabel={inputLabel()} value={state.text()}
           class="flex-1" onChange={({ value }) => state.text.set(value)} softWrap />
       </View>
       <Text class={font}>{resultLabel()}</Text>
       <View class="h-[128px] overflow-hidden rounded border border-input">
-        <Editor testID={prefix + "-" + dir + "-result"} accessibilityLabel={resultLabel()}
+        <Editor fontFamily={settings().appFont || "system-ui"} testID={prefix + "-" + dir + "-result"} accessibilityLabel={resultLabel()}
           value={state.result()} class="flex-1" readOnly softWrap />
       </View>
       <If when={state.error()}><Text class="text-sm text-destructive">{tr(uri ? "invalidUri" : "invalidBase64")}</Text></If>
