@@ -32,6 +32,8 @@
 
 从签名 `eae1a62` 复跑目录替换后，实际 AppKit 表中返回与新夹具绝对路径和二进制对应的 Open installation directory 按钮，按钮可用且声明 AXPress。后续包内探针未能可靠触发并独立确认 Finder 目标，定位仍为待验。目录面板、日志和配置的已通过流程单独记录。[当前 macOS 预检](release-preflight-eae1a62.md)
 
+同包随后完整复跑通过。先为新扫描目录建立唯一标记并确认 Finder 还未显示它，再对安装表中该可执行文件对应的原生控件发送 AXPress。独立观察器确认实际显示该目录，依据动作前的 Finder 窗口快照只关闭新开的目标窗口。目录替换、重开与两个可执行文件保留也同时通过。应用 PID 45605、Nginx PID 45630、回环端口 53862，退出 0。[当前 macOS 预检](release-preflight-eae1a62.md)
+
 ```sh
-python3 tests/ui/verify-packaged-nginx.py --app UNPACKED_APP --nginx NGINX_BIN --check-folder-cancel
+python3 tests/ui/verify-packaged-nginx.py --app UNPACKED_APP --nginx NGINX_BIN --check-folder-cancel --check-scan-folders
 ```

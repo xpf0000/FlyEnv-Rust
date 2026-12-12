@@ -28,4 +28,6 @@ python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl \
 
 当前文档中的六项 Nginx 桌面附加检查已合跑，在应用 PID 43746、Nginx PID 43771、回环端口 52945 上全部通过，退出 0。
 
+追加复跑 `--check-scan-folders` 时，在实际安装行打开新扫描目录，独立观察器确认 Finder 显示该目标并只关闭新窗口。Nginx HTTP 与应用重开同时通过，退出 0。[安装表证据](service-table.md)
+
 构建和复验的临时目录已回收。ZIP 保留供 macOS 本地集成预检。[V1 候选验收](../../RELEASE-CHECKLIST.md)

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import select
 import shutil
 import signal
 import socket
@@ -168,7 +169,8 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         prefs = json.loads(selected.read_text())
         prefs['dirs'] = []
         selected.write_text(json.dumps(prefs))
-        first_folder, next_folder = (base / f'FlyEnv-Positive-{suffix}' for suffix in ('first', 'replacement'))
+        first_folder = base / 'FlyEnv-Positive-first'
+        next_folder = base / ('FlyEnv-Positive-replacement-' + base.name)
         for folder in (first_folder, next_folder):
             folder.mkdir()
             shutil.copy2(nginx, folder / 'nginx')
@@ -190,6 +192,20 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
             drive_pid(pid, 'wait', next_row)
             drive_pid(pid, 'absent', first_row)
             assert json.loads(selected.read_text())['dirs'] == [str(next_folder)]
+            marker = next_folder / ('FlyEnv-Finder-Witness-' + base.name)
+            marker.write_text('Private installation folder.\n')
+            with subprocess.Popen([helper, str(pid), bundle_id, 'watch-finder-installation', next_folder],
+                                  stdout=subprocess.PIPE, text=True) as observer:
+                try:
+                    assert select.select([observer.stdout], [], [], 10)[0], 'Finder snapshot timed out'
+                    assert observer.stdout.readline().strip() == 'Ready to observe Finder'
+                    drive_pid(pid, 'press', 'open-installation-' + quote(str(next_folder / 'nginx'), safe=''))
+                    output, _ = observer.communicate(timeout=21)
+                    print(output, end='', flush=True)
+                    assert observer.returncode == 0, 'Finder did not show the opened installation directory'
+                finally:
+                    if observer.poll() is None:
+                        observer.terminate()
         with launch(program, nginx, base, home) as reopened:
             drive(reopened, 'press', 'nav-nginx')
             drive(reopened, 'press', 'tab-service')

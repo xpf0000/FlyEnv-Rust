@@ -80,7 +80,9 @@ func findElement(in candidates: [AXUIElement], children: [String] = ["AXChildren
 
 func findControl() -> AXUIElement? {
     let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
-    return findElement(in: windows) { node in
+    let children = identifier.hasPrefix("open-installation-")
+        ? ["AXChildren", "AXSheets", "AXContents", "AXRows", "AXVisibleChildren"] : ["AXChildren", "AXSheets"]
+    return findElement(in: windows, children: children) { node in
         if attribute(node, "AXIdentifier") as? String == identifier { return true }
         if action == "press-label", attribute(node, "AXRole") as? String == "AXButton" {
             return matchesLabel(node, identifier)
@@ -89,6 +91,44 @@ func findControl() -> AXUIElement? {
             && attribute(node, "AXRole") as? String == "AXButton"
             && attribute(node, "AXTitle") as? String == identifier
     }
+}
+
+func watchFinderInstallation() -> Int32 {
+    let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
+    let fixture = folder.deletingLastPathComponent()
+    guard isPrivateFixture(fixture), folder.lastPathComponent == "FlyEnv-Positive-replacement-" + fixture.lastPathComponent,
+          let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+    else { return 6 }
+    let finderApp = AXUIElementCreateApplication(finder.processIdentifier)
+    AXUIElementSetMessagingTimeout(finderApp, 0.6)
+    let marker = "FlyEnv-Finder-Witness-" + fixture.lastPathComponent
+    func matchesFolder(_ window: AXUIElement) -> Bool {
+        ["AXDocument", "AXURL"].contains { fileURL(window, $0) == folder }
+            || matchesLabel(window, folder.lastPathComponent)
+            || findElement(in: [window], children: ["AXChildren", "AXContents", "AXRows", "AXVisibleChildren"]) {
+                matchesLabel($0, marker)
+            } != nil
+    }
+    let previous = Set(attribute(finderApp, "AXWindows") as? [AXUIElement] ?? [])
+    guard !previous.contains(where: matchesFolder) else { return 7 }
+    print("Ready to observe Finder")
+    fflush(stdout)
+    let deadline = Date().addingTimeInterval(20)
+    while Date() < deadline && !application.isTerminated {
+        let windows = attribute(finderApp, "AXWindows") as? [AXUIElement] ?? []
+        if let window = windows.first(where: matchesFolder) {
+            print("Finder opened the exact private installation directory")
+            if !previous.contains(window), let button = attribute(window, "AXCloseButton"),
+               CFGetTypeID(button) == AXUIElementGetTypeID(),
+               AXUIElementPerformAction(unsafeBitCast(button, to: AXUIElement.self), "AXPress" as CFString) == .success {
+                print("Closed the new private installation window")
+            }
+            return 0
+        }
+        Thread.sleep(forTimeInterval: 0.15)
+    }
+    fputs("Finder did not expose the newly opened private installation folder.\n", stderr)
+    return 8
 }
 
 func matchesLabel(_ node: AXUIElement, _ expected: String) -> Bool {
@@ -451,6 +491,7 @@ func verifyFinderReveal() -> Int32 {
 }
 
 if action == "verify-finder-selection" { exit(verifyFinderReveal()) }
+if action == "watch-finder-installation" { exit(watchFinderInstallation()) }
 if action == "choose-private-folder" { exit(choosePrivateFolder()) }
 if ["export-private-config", "export-to-new-private-folder"].contains(action) { exit(exportPrivateConfig()) }
 if action == "decide-config-overwrite" { exit(decideConfigOverwrite()) }
