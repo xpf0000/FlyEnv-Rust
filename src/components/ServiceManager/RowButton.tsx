@@ -1,0 +1,46 @@
+import { Image } from "nsh"
+import { Button } from "nsh/base"
+import { Tip } from "../UI/index"
+import { icon } from "../UI/icons"
+
+export function RowButton(p: {
+  id?: string
+  name: "play" | "stop2" | "icon_refresh" | "more1"
+  label: string
+  size?: number
+  onPress?: () => void
+  revealOnHover?: boolean
+  disabled?: boolean
+  spinning?: boolean
+}) {
+  return (
+    <Button
+      testID={p.id}
+      accessibilityLabel={p.label}
+      tooltip={<Tip text={p.label} />}
+      disabled={p.disabled}
+      busy={p.spinning}
+      onPress={p.onPress}
+      class={
+        "group size-8 items-center justify-center rounded active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring" +
+        (p.revealOnHover
+          ? " opacity-0 group-hover/installed:opacity-100 focus-visible:opacity-100 transition-opacity"
+          : "")
+      }
+    >
+      <Image
+        src={icon(p.name)}
+        style={{ width: p.size ?? 22, height: p.size ?? 22 }}
+        class={
+          p.spinning
+            ? "animate-spin tint-muted-foreground"
+            : p.disabled
+              ? "tint-disabled"
+              : p.name === "stop2"
+                ? "tint-success"
+                : "tint-foreground group-hover:tint-warning"
+        }
+      />
+    </Button>
+  )
+}

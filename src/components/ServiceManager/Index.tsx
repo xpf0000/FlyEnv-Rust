@@ -8,6 +8,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Tooltip,
 } from "nsh/base"
 import { registerMessages, t } from "../../lang/index"
 import {
@@ -25,6 +26,7 @@ import {
 } from "../UI/index"
 import type { InstalledVersion, ServiceManagerProvider } from "./Provider"
 
+import { RowButton } from "./RowButton"
 import { Note } from "./Note"
 import { Directories } from "./Directories"
 
@@ -40,6 +42,8 @@ registerMessages("serviceTable", {
   selected: ["Selected", "已选择"],
   pathDirectory: ["Directory in PATH", "目录已在 PATH 中"],
   firstInPath: ["First match", "优先命令"],
+  envTips: ["Whether the directory is in PATH", "路径是否已添加到环境变量中"],
+  aliasTips: ["Alias used in the terminal", "在终端中使用的别名"],
   select: ["Select version", "选择版本"],
 })
 
@@ -67,6 +71,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const running = () => service()?.state === "running"
   const busy = () => p.provider.service?.busy() ?? false
   const detail = signal<Item | null>(null)
+  const target = signal("")
   const width = signal(900)
   const componentWidth = 90 * (p.provider.componentColumns?.length ?? 0)
   const wide = () => width() >= 830 + componentWidth
@@ -98,13 +103,22 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
     detail.set(v)
   }
   const saveNote = async () => {
-    const bin = detail()?.bin
-    if (!bin || noteBusy() || !p.provider.notes) return
+    const item = detail()
+    if (!item || noteBusy() || !p.provider.notes) return
+    const bin = item.bin
+    if (
+      !p.provider
+        .installations()
+        .some((v) => v.bin === bin && v.version === item.version && v.installDir === item.installDir)
+    ) {
+      noteError.set(t("serviceTable.stale"))
+      return
+    }
     const session = detailSession
     noteBusy.set(true)
     noteError.set("")
     try {
-      await p.provider.notes.save(bin, note())
+      await p.provider.notes.save(bin, note().trim())
       if (detailSession === session) closeDetail()
     } catch (cause) {
       if (detailSession === session) noteError.set(String(cause))
@@ -115,12 +129,23 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const versionStyle = () => ({ width: compact() ? 100 : 140, paddingLeft: compact() ? 12 : 36 })
   const serviceStyle = () => ({ width: compact() ? 78 : 110 })
   const actionsStyle = () => ({ width: compact() ? 65 : 100 })
+  const optionalWidth = () =>
+    (showComponents() ? componentWidth : 0) +
+    (wide()
+      ? (p.provider.notes ? 140 : 0) +
+        (p.provider.environment ? 100 : 0) +
+        (p.provider.aliases ? 120 : 0)
+      : 0)
+  const tableHeading = "text-sm font-semibold text-muted-foreground"
+  const installedRow = "group/installed min-h-[53px] items-center border-b border-border hover:bg-accent"
+
   return (
     <View class={panel} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <Header
-        label={p.provider.name}
         right={
-          <IconButton
+          <RowButton
+            size={24}
+            spinning={p.provider.fetching()}
             id="service-refresh"
             label={t("refresh")}
             name="icon_refresh"
@@ -129,14 +154,18 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
           />
         }
       >
-        <If when={!!p.provider.directories}>
-          <IconButton
-            name="folder"
-            id="service-directories"
-            label={t("customDirs")}
-            onPress={() => dirsOpen.set(true)}
-          />
-        </If>
+        <View class="flex-row items-center">
+          <Text class="text-base text-foreground">{p.provider.name}</Text>
+          <If when={!!p.provider.directories}>
+            <IconButton
+              name="folder-add"
+              size={20}
+              id="service-directories"
+              label={t("customDirs")}
+              onPress={() => dirsOpen.set(true)}
+            />
+          </If>
+        </View>
         {p.tools?.()}
       </Header>
       <Scroll class="flex-1">
@@ -147,53 +176,69 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         </If>
         <Table accessibilityLabel={t("installedDir")}>
           <TableHeader>
-            <TableRow class="h-[58px] items-center border-b border-border">
+            <TableRow class="h-[53px] items-center border-b border-border">
               <TableHead style={versionStyle()}>
-                <Text class="text-sm text-muted-foreground">{t("version")}</Text>
+                <Text class={tableHeading}>{t("version")}</Text>
               </TableHead>
               <TableHead class="flex-1 px-3">
-                <Text class="text-sm text-muted-foreground">{t("path")}</Text>
+                <Text class={tableHeading}>{t("path")}</Text>
               </TableHead>
+              <If when={wide() && !!p.provider.notes}>
+                <TableHead class="w-[140px] px-3">
+                  <Text class={tableHeading}>{t("note")}</Text>
+                </TableHead>
+              </If>
               <If when={showComponents()}>
-                <Each of={p.provider.componentColumns ?? []}>{column =>
-                  <TableHead class="w-[90px] items-center"><Text class="text-sm text-muted-foreground">{column().label}</Text></TableHead>
-                }</Each>
+                <Each of={p.provider.componentColumns ?? []}>
+                  {(column) => (
+                    <TableHead class="w-[90px] items-center">
+                      <Text class={tableHeading}>{column().label}</Text>
+                    </TableHead>
+                  )}
+                </Each>
               </If>
               <If when={wide()}>
-                <If when={!!p.provider.notes}>
-                  <TableHead class="w-[140px] px-3">
-                    <Text class="text-sm text-muted-foreground">{t("note")}</Text>
-                  </TableHead>
-                </If>
                 <If when={!!p.provider.environment}>
                   <TableHead class="w-[100px] items-center">
-                    <Text class="text-sm text-muted-foreground">{t("env")}</Text>
+                    <Text
+                      class={tableHeading}
+                      tooltip={<Tip text={t("serviceTable.envTips")} fileTool />}
+                    >
+                      {t("env")}
+                    </Text>
                   </TableHead>
                 </If>
                 <If when={!!p.provider.aliases}>
                   <TableHead class="w-[120px] px-3">
-                    <Text class="text-sm text-muted-foreground">{t("alias")}</Text>
+                    <Text
+                      class={tableHeading}
+                      tooltip={<Tip text={t("serviceTable.aliasTips")} fileTool />}
+                    >
+                      {t("alias")}
+                    </Text>
                   </TableHead>
                 </If>
               </If>
               <If when={!!p.provider.service}>
-                <TableHead style={serviceStyle()} class="pl-2">
-                  <Text class="text-sm text-muted-foreground">{t("service")}</Text>
+                <TableHead style={serviceStyle()} class="pl-3">
+                  <Text class={tableHeading}>{t("service")}</Text>
                 </TableHead>
               </If>
               <TableHead style={actionsStyle()} class="items-center">
-                <Text class="text-sm text-muted-foreground">{t("action")}</Text>
+                <Text class={tableHeading}>{t("action")}</Text>
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            <Each of={p.provider.installations()} key={(v) => v.bin}>
+            <Each
+              of={p.provider.installations()}
+              key={(v) => JSON.stringify([v.bin, v.installDir, v.version])}
+            >
               {(item) => {
-                const versionClass = () =>
-                  p.provider.selected() === item().bin ? "text-sm text-primary" : font
-                const rowStatus = () => p.provider.service?.rowStatus
-                  ? p.provider.service.rowStatus(item().bin)
-                  : service()
+                const selected = () => p.provider.selected() === item().bin
+                const versionClass = () => (selected() ? "text-sm text-primary" : font)
+                const rowStatus = () =>
+                  p.provider.service?.rowStatus ? p.provider.service.rowStatus(item().bin) : service()
                 const rowBusy = () => p.provider.service?.busy(item().bin) ?? false
                 const rowRunning = () => rowStatus()?.state === "running"
                 const live = () => rowRunning() && rowStatus()?.bin === item().bin
@@ -202,36 +247,65 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                     ? "poc-" + item().version
                     : encodeURIComponent(item().bin)
                 const versionIdentity = () => item().version + " · " + item().bin
+                const aliases = () => item().aliases?.join(",") ?? ""
                 const pick = () => p.provider.selectVersion(item().bin)
-                const act = (action: "start" | "stop" | "restart") => {
-                  void p.provider.service?.run(action, item().bin)
+                const transitioning = () =>
+                  rowStatus()?.state === "starting" || rowStatus()?.state === "stopping"
+                const disabled = () =>
+                  !item().version ||
+                  !item().installDir ||
+                  !rowStatus() ||
+                  rowBusy() ||
+                  transitioning() ||
+                  (!live() && rowRunning() && !p.provider.service?.canSwitchVersion)
+                // One exclusive service can lock every row. Show progress only on its target.
+                const working = () =>
+                  (rowBusy() || transitioning()) &&
+                  (!!p.provider.service?.rowStatus ||
+                    item().bin === (target() || rowStatus()?.bin || p.provider.selected()))
+                const act = async (action: "start" | "stop" | "restart") => {
+                  const service = p.provider.service
+                  if (!service || disabled()) return
+                  const bin = item().bin
+                  if (!service.rowStatus) target.set(bin)
+                  try {
+                    await service.run(action, bin)
+                  } finally {
+                    if (!service.rowStatus && target() === bin) target.set("")
+                  }
                 }
                 return (
-                  <TableRow class="min-h-[59px] items-center border-b border-border hover:bg-accent">
+                  <TableRow class={installedRow}>
                     <TableCell style={versionStyle()}>
                       <Button
                         testID={"select-" + testSuffix()}
                         disabled={p.provider.versionLabelOnly}
                         onPress={pick}
-                        accessibilityState={{ selected: p.provider.selected() === item().bin }}
-                        accessibilityLabel={p.provider.versionLabelOnly ? versionIdentity() : t("serviceTable.select") + " " + versionIdentity()}
+                        accessibilityState={{ selected: selected() }}
+                        accessibilityLabel={
+                          p.provider.versionLabelOnly
+                            ? versionIdentity()
+                            : t("serviceTable.select") + " " + versionIdentity()
+                        }
                         tooltip={
                           <Tip
                             text={
-                              p.provider.versionLabelOnly ? versionIdentity() : (p.provider.selected() === item().bin
-                                ? t("serviceTable.selected")
-                                : t("serviceTable.select")) +
-                              " · " +
-                              versionIdentity()
+                              p.provider.versionLabelOnly
+                                ? versionIdentity()
+                                : (selected()
+                                    ? t("serviceTable.selected")
+                                    : t("serviceTable.select")) +
+                                  " · " +
+                                  versionIdentity()
                             }
                           />
                         }
-                        class="h-10 justify-center rounded focus-visible:outline"
+                        class="h-10 justify-center rounded active:opacity-70 focus-visible:outline"
                       >
                         <Text
                           testID={"service-version-" + testSuffix()}
                           class={versionClass()}
-                          style={{ numberOfLines: 1, textOverflow: "ellipsis-start" }}
+                          style={{ numberOfLines: 1, textOverflow: "ellipsis" }}
                         >
                           {item().version}
                         </Text>
@@ -244,9 +318,12 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         disabled={!p.provider.openInstallation}
                         onPress={() => void openPath(item().bin)}
                         tooltip={<Tip text={item().installDir} />}
-                        class="h-10 justify-center rounded focus-visible:outline"
+                        class="group h-10 justify-center rounded active:opacity-70 focus-visible:outline"
                       >
-                        <Text class={versionClass()} style={{ numberOfLines: 1 }}>
+                        <Text
+                          class={versionClass() + " group-hover:text-warning"}
+                          style={{ numberOfLines: 1 }}
+                        >
                           {item().installDir}
                         </Text>
                       </Button>
@@ -254,55 +331,62 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         <Text class="text-xs text-destructive">{pathError()?.message}</Text>
                       </If>
                     </TableCell>
+                    <If when={wide() && !!p.provider.notes}>
+                      <TableCell class="w-[140px] px-3">
+                        <Note bin={item().bin} notes={p.provider.notes!} />
+                      </TableCell>
+                    </If>
                     <If when={showComponents()}>
-                      <Each of={p.provider.componentColumns ?? []}>{column =>
-                        <TableCell class="w-[90px] items-center"><Text class={versionClass()}>{column().value(item())}</Text></TableCell>
-                      }</Each>
+                      <Each of={p.provider.componentColumns ?? []}>
+                        {(column) => (
+                          <TableCell class="w-[90px] items-center">
+                            <Text class={versionClass()}>{column().value(item())}</Text>
+                          </TableCell>
+                        )}
+                      </Each>
                     </If>
                     <If when={wide()}>
-                      <If when={!!p.provider.notes}>
-                        <TableCell class="w-[140px] px-3">
-                          <Note bin={item().bin} notes={p.provider.notes!} />
-                        </TableCell>
-                      </If>
                       <If when={!!p.provider.environment}>
                         <TableCell class="w-[100px] items-center">
-                          <Text testID={"environment-" + testSuffix()} class="text-sm text-success" accessibilityLabel={pathSummary(item())}>
+                          <Text
+                            testID={"environment-" + testSuffix()}
+                            class="text-sm text-success"
+                            accessibilityLabel={pathSummary(item())}
+                          >
                             {pathSummary(item(), true)}
                           </Text>
                         </TableCell>
                       </If>
                       <If when={!!p.provider.aliases}>
                         <TableCell class="w-[120px] px-3">
-                          <Text class={faint} style={{ numberOfLines: 1 }}>
-                            {item().aliases?.join(", ")}
+                          <Text
+                            class={font}
+                            style={{ numberOfLines: 1 }}
+                            tooltip={aliases() ? <Tip text={aliases()} /> : undefined}
+                          >
+                            {aliases()}
                           </Text>
                         </TableCell>
                       </If>
                     </If>
                     <If when={!!p.provider.service}>
-                      <TableCell style={serviceStyle()} class="pl-2">
+                      <TableCell style={serviceStyle()} class={compact() ? "pl-1" : "pl-[10px]"}>
                         <View class={row}>
-                          <IconButton
-                            name={live() ? "stop2" : "play"}
-                            success={live()}
+                          <RowButton
+                            name={working() ? "icon_refresh" : live() ? "stop2" : "play"}
+                            revealOnHover={!working() && !live() && !selected()}
                             id={"service-" + (live() ? "stop" : "start") + "-" + testSuffix()}
-                            disabled={
-                              rowBusy() ||
-                              !rowStatus() ||
-                              rowStatus()?.state === "starting" ||
-                              rowStatus()?.state === "stopping" ||
-                              (!live() && rowRunning() && !p.provider.service?.canSwitchVersion)
-                            }
-                            label={live() ? t("stop") : t("start")}
-                            onPress={() => act(live() ? "stop" : "start")}
+                            disabled={disabled()}
+                            spinning={working()}
+                            label={working() ? t("loading") : live() ? t("stop") : t("start")}
+                            onPress={() => void act(live() ? "stop" : "start")}
                           />
-                          <If when={live()}>
-                            <IconButton
+                          <If when={live() && !working()}>
+                            <RowButton
                               name="icon_refresh"
                               label={t("restart")}
-                              disabled={rowBusy()}
-                              onPress={() => act("restart")}
+                              disabled={disabled()}
+                              onPress={() => void act("restart")}
                             />
                           </If>
                         </View>
@@ -314,7 +398,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                       </TableCell>
                     </If>
                     <TableCell style={actionsStyle()} class="items-center">
-                      <IconButton
+                      <RowButton
                         id={"details-" + testSuffix()}
                         name="more1"
                         label={t("details")}
@@ -326,41 +410,59 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               }}
             </Each>
             <Each of={p.provider.issues?.() ?? []} key={(issue) => issue.bin}>
-              {(issue) => (
-                <TableRow class="min-h-[59px] items-center border-b border-border">
-                  <TableCell style={versionStyle()}>
-                    <Text class="text-sm text-destructive">{t("serviceTable.invalid")}</Text>
-                  </TableCell>
-                  <TableCell class="min-w-0 flex-1 px-3 py-1">
-                    <Button
-                      testID={"open-invalid-" + encodeURIComponent(issue().bin)}
-                      accessibilityLabel={t("serviceTable.open") + " · " + issue().installDir}
-                      disabled={!p.provider.openInstallation}
-                      onPress={() => void openPath(issue().bin)}
-                      tooltip={<Tip text={issue().installDir} />}
-                      class="h-8 justify-center rounded focus-visible:outline"
-                    >
-                      <Text class="text-sm text-destructive" style={{ numberOfLines: 1 }}>
-                        {issue().installDir}
-                      </Text>
-                    </Button>
-                    <Text
-                      class="select-text text-xs text-muted-foreground"
-                      style={{ numberOfLines: 2 }}
-                      tooltip={<Tip text={issue().error.message} />}
-                    >
-                      {issue().error.message || issue().error.code}
-                    </Text>
-                    <If when={pathError()?.bin === issue().bin}>
-                      <Text class="text-xs text-destructive">{pathError()?.message}</Text>
+              {(issue, index) => {
+                const message = () =>
+                  issue().error.message || issue().error.code || t("serviceTable.invalid")
+                return (
+                  <TableRow class={installedRow}>
+                    <TableCell style={versionStyle()} />
+                    <TableCell class="min-w-0 flex-1 px-3">
+                      <Button
+                        testID={"open-invalid-" + encodeURIComponent(issue().bin)}
+                        accessibilityLabel={t("serviceTable.open") + " · " + issue().installDir}
+                        accessibilityDescription={message()}
+                        disabled={!p.provider.openInstallation}
+                        onPress={() => void openPath(issue().bin)}
+                        tooltip={
+                          <Tooltip
+                            delay={600}
+                            placement={
+                              p.provider.installations().length + index() < 3 ? "bottom" : "top"
+                            }
+                            class="max-w-[420px] rounded-md border border-border bg-popover px-3 py-2"
+                          >
+                            <Text class="select-text text-sm text-popover-foreground">{message()}</Text>
+                          </Tooltip>
+                        }
+                        class="h-10 justify-center rounded active:opacity-70 focus-visible:outline"
+                      >
+                        <Text class="text-sm text-destructive" style={{ numberOfLines: 1 }}>
+                          {issue().installDir}
+                        </Text>
+                      </Button>
+                      <If when={pathError()?.bin === issue().bin}>
+                        <Text class="text-xs text-destructive">{pathError()?.message}</Text>
+                      </If>
+                    </TableCell>
+                    <TableCell style={{ width: optionalWidth() }} />
+                    <If when={!!p.provider.service}>
+                      <TableCell style={serviceStyle()} class={compact() ? "pl-1" : "pl-[10px]"}>
+                        <RowButton
+                          name="play"
+                          label={t("serviceTable.invalid")}
+                          disabled
+                          revealOnHover
+                        />
+                      </TableCell>
                     </If>
-                  </TableCell>
-                </TableRow>
-              )}
+                    <TableCell style={actionsStyle()} />
+                  </TableRow>
+                )
+              }}
             </Each>
             <Each of={p.provider.staleInstallations?.() ?? []} key={(v) => v.bin}>
               {(item) => (
-                <TableRow class="min-h-[59px] items-center border-b border-border">
+                <TableRow class={installedRow}>
                   <TableCell style={versionStyle()}>
                     <Text class={faint}>{item().version}</Text>
                   </TableCell>
@@ -399,6 +501,16 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
           />
         </If>
       </Scroll>
+      <If when={p.provider.fetching() && !!p.provider.installations().length}>
+        <View
+          class="absolute inset-x-0 top-[58px] bottom-0 items-center justify-center bg-card/75"
+          style={{ pointerEvents: "box-only" }}
+          accessibilityState={{ busy: true }}
+          accessibilityLabel={t("loading")}
+        >
+          <RowButton name="icon_refresh" label={t("loading")} disabled spinning />
+        </View>
+      </If>
       <If when={service()?.error}>
         <Text class="select-text px-3 py-2 text-sm text-destructive">{service()?.error}</Text>
       </If>
@@ -406,9 +518,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         <View class="h-10 flex-row items-center gap-2 border-t border-border px-3">
           <Badge label={t(service()?.state ?? "unknown")} ok={running()} />
           <If
-            when={
-              running() && !p.provider.installations().some((item) => item.bin === service()?.bin)
-            }
+            when={running() && !p.provider.installations().some((item) => item.bin === service()?.bin)}
           >
             <Action
               label={t("stop")}
@@ -454,11 +564,16 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                   </View>
                 )}
               </Each>
-              <Each of={p.provider.componentColumns ?? []}>{column =>
-                <View class="gap-1"><Text class={faint}>{column().label}</Text>
-                  <Text class={"select-text " + font}>{detail() ? column().value(detail()!) : ""}</Text>
-                </View>
-              }</Each>
+              <Each of={p.provider.componentColumns ?? []}>
+                {(column) => (
+                  <View class="gap-1">
+                    <Text class={faint}>{column().label}</Text>
+                    <Text class={"select-text " + font}>
+                      {detail() ? column().value(detail()!) : ""}
+                    </Text>
+                  </View>
+                )}
+              </Each>
               <If when={!!p.provider.notes}>
                 <View class="flex-row items-center gap-2">
                   <Field
@@ -474,9 +589,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               <If when={!!noteError()}>
                 <Text class="text-sm text-destructive">{noteError()}</Text>
               </If>
-              <If when={!!detail() && !!p.detailActions}>
-                {p.detailActions?.(detail()!, closeDetail)}
-              </If>
+              <If when={!!detail() && !!p.detailActions}>{p.detailActions?.(detail()!, closeDetail)}</If>
             </View>
           </Scroll>
           <View class="flex-row justify-end">
