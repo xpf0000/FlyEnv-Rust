@@ -20,9 +20,10 @@ impl TestClient {
         Ok(client)
     }
     fn dispatch(&self, method: &str, args: Value) -> Result<Value> {
-        let body = self
-            .0
-            .request(&format!("nginx.{method}"), &args.to_string())?;
+        self.route(&format!("nginx.{method}"), args)
+    }
+    fn route(&self, method: &str, args: Value) -> Result<Value> {
+        let body = self.0.request(method, &args.to_string())?;
         serde_json::from_str(&body).map_err(|e| Error::new("response", e))
     }
 }
@@ -53,6 +54,116 @@ fn request(port: u16) -> String {
     let mut reply = String::new();
     s.read_to_string(&mut reply).unwrap();
     reply
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "requires FLYENV_TEST_NGINX and FLYENV_TEST_REDIS_8 pointing to real installed binaries"]
+fn services_and_terminal_sessions_stay_independent_and_close_on_shutdown() {
+    let binary = |variable| {
+        PathBuf::from(std::env::var_os(variable).expect(variable))
+            .canonicalize()
+            .unwrap()
+    };
+    let nginx = binary("FLYENV_TEST_NGINX");
+    let redis = binary("FLYENV_TEST_REDIS_8");
+    let root = tempdir().unwrap();
+    let client = TestClient::open(root.path().join("app")).unwrap();
+    let route = |method, args| {
+        client
+            .route(method, args)
+            .unwrap_or_else(|error| panic!("{method}: {error}"))
+    };
+    let nginx_socket = TcpListener::bind("127.0.0.1:0").unwrap();
+    let redis_socket = TcpListener::bind("127.0.0.1:0").unwrap();
+    let nginx_port = nginx_socket.local_addr().unwrap().port();
+    let redis_port = redis_socket.local_addr().unwrap().port();
+
+    route("nginx.scan", json!({"dirs":[nginx.parent().unwrap()]}));
+    with_port(&client, nginx_port);
+    let redis_dirs = [redis.parent().unwrap()];
+    route("redis.scan", json!({"dirs":redis_dirs}));
+    route(
+        "redisPreferences.save",
+        json!({"dirs":redis_dirs,"selected":redis,"notes":{}}),
+    );
+    let conf = route("redis.configRead", json!({}));
+    route(
+        "redis.configSave",
+        json!({"revision":conf["revision"],"text":format!("bind 127.0.0.1\nport {redis_port}\n")}),
+    );
+    drop(nginx_socket);
+    let web = route("nginx.start", json!({"bin":nginx}));
+    drop(redis_socket);
+    let database = route("redis.start", json!({"bin":redis}));
+    assert_eq!(web["state"], "running");
+    assert_eq!(database["state"], "running");
+
+    let check_services = || {
+        assert!(request(nginx_port).contains("200 OK"));
+        let mut connection = TcpStream::connect(("127.0.0.1", redis_port)).unwrap();
+        connection
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        connection.write_all(b"*1\r\n$4\r\nPING\r\n").unwrap();
+        let mut reply = [0; 7];
+        connection.read_exact(&mut reply).unwrap();
+        assert_eq!(&reply, b"+PONG\r\n");
+    };
+    let open = |module| {
+        route(
+            "terminal.open",
+            json!({"module":module,"key":"interactive","cwd":root.path(),"env":{"HOME":root.path()}}),
+        )
+    };
+    let first = open("nginx");
+    let second = open("redis");
+    assert_ne!(first["id"], second["id"]);
+    assert_ne!(first["pid"], second["pid"]);
+    let expect_output = |session: &Value, prefix, suffix| {
+        let tag = format!("{prefix}{suffix}");
+        route(
+            "terminal.write",
+            json!({"id":session["id"],"data":format!("printf '%s%s\\n' '{prefix}' '{suffix}'\r")}),
+        );
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let batch = route("terminal.read", json!({"id":session["id"],"after":0}));
+            let data = batch["data"].as_str().unwrap();
+            if data.contains(&tag) {
+                break;
+            }
+            assert!(Instant::now() < deadline, "{tag} missing from {data:?}");
+            thread::sleep(Duration::from_millis(20));
+        }
+    };
+    let running = |reply: &Value| {
+        std::process::Command::new("/bin/ps")
+            .args(["-p", &reply["pid"].as_u64().unwrap().to_string()])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    };
+    check_services();
+    expect_output(&first, "first-", "pty-ready");
+    expect_output(&second, "second-", "pty-ready");
+    assert!(running(&first) && running(&second));
+    route("terminal.close", json!({"id":first["id"]}));
+    assert!(!running(&first));
+    let resumed = route(
+        "terminal.open",
+        json!({"module":"redis","key":"interactive","resumeOnly":true}),
+    );
+    assert_eq!(resumed["id"], second["id"]);
+    assert_eq!(resumed["pid"], second["pid"]);
+    expect_output(&resumed, "retained-", "pty-ready");
+    check_services();
+    client.0.shutdown().unwrap();
+    assert!(!running(&web) && !running(&database) && !running(&second));
+    for port in [nginx_port, redis_port] {
+        assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    }
 }
 
 #[test]
