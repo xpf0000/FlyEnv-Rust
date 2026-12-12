@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 RESOURCES = Path(__file__).with_name("original-renderer")
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools"), default="nginx")
+parser.add_argument("--views", choices=("nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools", "about"), default="nginx")
 parser.add_argument("--redis-fixtures", type=Path, help="Fixture output of verify-redis-major.py --original-fixtures")
 parser.add_argument("--startup-fixture", type=Path, help="Saved native group snapshot to open in the original editor")
 parser.add_argument("--node-fixtures", type=Path, help="Directory with wide.json and narrow.json project rows")
@@ -148,9 +148,9 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
             (tmp / "mysql-family-profiles.json").write_text(json.dumps(profiles))
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", "/mysql-family-renderer.mjs"))
-        elif views == "tools":
+        elif views in ("tools", "about"):
             index = tmp / "index.html"
-            index.write_text(index.read_text().replace("/renderer.mjs", "/tools-renderer.mjs"))
+            index.write_text(index.read_text().replace("/renderer.mjs", f"/{views}-renderer.mjs"))
         elif views == "frankenphp":
             if frankenphp_fixtures is None:
                 parser.error("--views frankenphp requires --frankenphp-fixtures")

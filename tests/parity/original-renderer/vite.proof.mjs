@@ -16,6 +16,7 @@ const apache = process.env.FLYENV_CAPTURE_VIEWS === "apache"
 const serviceFixture = franken || apache
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
+const about = process.env.FLYENV_CAPTURE_VIEWS === "about"
 const settings = process.env.FLYENV_CAPTURE_VIEWS === "settings"
 const projects = process.env.FLYENV_CAPTURE_VIEWS === "node-projects"
 const projectViews = {
@@ -38,6 +39,11 @@ const unusedSetupViews = {
   enforce: "pre",
   resolveId(id, importer) {
     const otherTab = importer?.split("?")[0].endsWith("/Setup/Index.vue") && /^\.\/(?:Common\.vue|(?:UIConfig|Licenses|About|Plugins)\/index\.vue)$/.test(id)
+    if (about) {
+      const inactiveTab = importer?.split("?")[0].endsWith("/Setup/Index.vue") && /^\.\/(?:Common\.vue|(?:UIConfig|Licenses|Module|Plugins)\/index\.vue)$/.test(id)
+      if (inactiveTab || id.endsWith("/components/Feedback/index.vue")) return "\0unused-settings-page"
+      return
+    }
     if (otherTab || id === "./module/moduleAdd.vue") return "\0unused-settings-page"
   },
   load(id) {
@@ -122,7 +128,7 @@ await build({
     resolveId(id, importer) {
       if (importer?.includes("/StartupGroup/GroupEditor.vue") && id === "./class/StartupGroupManager") return resolve("startup-adapters.mjs")
     },
-  }, projects && projectViews, settings && unusedSetupViews, vue(), jsx()],
+  }, projects && projectViews, (settings || about) && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
       ...(tools ? [{
@@ -172,6 +178,10 @@ await build({
       ...(projects ? [{
         find: /^(?:@\/(?:util\/(?:NodeFn|Element|AsyncComponent|Project)|components\/(?:Setup\/store|LanguageProjects\/ProjectItem)|router|store\/(?:app|brew))|@lang\/index)$/,
         replacement: resolve("project-adapters.mjs"),
+      }] : []),
+      ...(about ? [{
+        find: /^(?:@lang\/index|@\/(?:components\/Setup\/store|store\/app|util\/(?:AsyncComponent|IPC|NodeFn)))$/,
+        replacement: resolve("about-adapters.mjs"),
       }] : []),
       ...(settings ? [{
         find: /^(?:@\/(?:util\/(?:NodeFn|Element|AsyncComponent|Index)|core\/(?:Module|ModuleCustomer|App|Base)|components\/Setup\/store|router|store\/app)|@lang\/index)$/,

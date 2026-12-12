@@ -1,0 +1,23 @@
+import { mount, setColorScheme, View } from "nsh"
+import { Window } from "nsh/desktop"
+import About from "./src/modules/Setup/About"
+import { Segments } from "./src/components/UI/index"
+import { locale, t } from "./src/lang/index"
+
+const dark = REVIEW_DARK
+setColorScheme(dark ? "dark" : "light")
+locale.set(dark ? "zh-CN" : "en")
+mount(() => (
+  <Window id="main" title="FlyEnv" titleBar={{style:"hidden", height:30}}
+    defaultSize={{width:dark ? 860 : 1200,height:dark ? 640 : 800}}>
+    <View class="flex-1 min-w-0 flex-row bg-background">
+      <View style={{width:dark ? 45 : 280}} />
+      <View class="flex-1 min-w-0 gap-3" style={{paddingLeft:14,paddingRight:22,paddingTop:20,paddingBottom:20}}>
+        <Segments id="setup-tabs" value="about" onChange={()=>{}} items={
+          ["base","module","licenses","about","plugins"].map(value=>({value,title:t("setup."+value)}))
+        }/>
+        <About/>
+      </View>
+    </View>
+  </Window>
+))
