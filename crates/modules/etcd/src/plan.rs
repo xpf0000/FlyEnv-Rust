@@ -38,12 +38,13 @@ impl Plan {
         plan.paths(&module.owner, ProfileAccess::Check)?;
         Ok(plan)
     }
+    pub fn matches(&self, install: &super::discovery::Install) -> bool {
+        self.version == install.version && self.identity == install.identity
+    }
     pub fn require_current(&self, module: &EtcdModule) -> Result<()> {
         if module
             .verified_installation(&self.bin)
-            .is_ok_and(|install| {
-                install.version == self.version && install.identity == self.identity
-            })
+            .is_ok_and(|install| self.matches(&install))
         {
             return Ok(());
         }

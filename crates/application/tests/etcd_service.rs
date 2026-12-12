@@ -504,6 +504,15 @@ fn real_members_with_private_ports_and_reopen() {
     fs::rename(&bins[0], &saved_bin).unwrap();
     fs::copy(&bins[1], &bins[0]).unwrap();
     call(&app, "application.installed", query.clone());
+    let detached = call(&app, "etcd.status", json!({}));
+    for field in ["state", "pid", "bin", "generation"] {
+        assert_eq!(detached[field], live[field]);
+    }
+    assert!(
+        detached["error"]
+            .as_str()
+            .is_some_and(|message| message.contains(&versions[0]))
+    );
     for route in [
         "etcd.startVersion",
         "etcd.stopVersion",
@@ -522,7 +531,7 @@ fn real_members_with_private_ports_and_reopen() {
             "{route}: {}",
             error.message
         );
-        assert_eq!(call(&app, "etcd.status", json!({})), live);
+        assert_eq!(call(&app, "etcd.status", json!({})), detached);
     }
     assert_eq!(
         ctl(

@@ -153,9 +153,21 @@ impl CheckProvider for EtcdModule {
 impl ServiceProvider for EtcdModule {
     fn status(&self) -> Result<ServiceStatus> {
         let mut owner = lock(&self.service)?;
-        let state = owner.observe("Etcd")?;
+        let mut state = owner.observe("Etcd")?;
+        let mut runtime = lock(&self.runtime)?;
         if !owner.has_child() {
-            lock(&self.runtime)?.take();
+            runtime.take();
+        } else if state.state == Phase::Running
+            && let Some(plan) = runtime.as_ref()
+            && !lock(&self.verified)?
+                .get(&plan.bin)
+                .is_some_and(|installed| plan.matches(installed))
+        {
+            state.error = Some(format!(
+                "The running etcd {} member no longer matches the installation at {}. Stop its owned process before starting another version.",
+                plan.version,
+                plan.bin.display()
+            ));
         }
         Ok(state)
     }
