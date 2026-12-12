@@ -2,7 +2,7 @@
 
 本次 V1 只实现并验收 macOS，以固定原版在 macOS 的实际行为为准。第三方系统软件构建由原版已集成的包管理器处理。Windows 和 Linux 的既有证据保留为历史记录。[任务边界](GOAL.md)
 
-固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 27 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
+固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 28 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
@@ -36,7 +36,7 @@
 | MinIO | 两个真实发行的正常窗口已验证私有目录、S3 签名对象、分版本日志、可选 Console 和重开。独立后端复跑验证失败恢复及当前代次凭据。原生复制按钮已接入，实际剪贴板、浏览器和软件源待验。[运行证据](evidence/macos/minio-service.md) |
 | Consul | 固定原版用真实 1.22.7、2.1.1 验证按主版本配置、Web UI、DNS、KV、重启和端口释放。原版历史测试核对 16 秒退出与超时保留登记。正式接入和原版同状态视觉对照待独立前审。[原版复跑](reviews/consul-pre.md) |
 | 关于页 | 普通设置已接本地构建版本、主页、仓库及支持链接。签名组件夹具两次实拍和独立复核已完成，完整集成包导航与版本比对待验。[实测](evidence/macos/settings-about-local.md) · [独立后审](reviews/settings-about-post.md) |
-| etcd | macOS 已安装服务通过独立前审。固定原版 3.6.14 与 3.7.1 共八次真实启动。独立核对默认及相对数据路径均以所选安装目录为基准，双监听、SIGTERM 和 KV 重开通过。原生私有数据和服务入口正在独立工作树接入。[原版实测与裁决](reviews/etcd-pre.md) |
+| etcd | macOS 已安装服务通过独立前审。固定原版 3.6.14 与 3.7.1 共八次真实启动。独立核对默认及相对数据路径均以所选安装目录为基准，双监听、SIGTERM 和 KV 重开通过。原生正常窗口已通过双版切换、配置、日志和 KV 重开。修复了旧安装被替换时的误停、重启前未识别数据库移走、回滚误入空库。独立复跑通过。版本来源、旧库导入及签名窗口继续验收。[实测](evidence/macos/etcd-service.md) · [独立后审](reviews/etcd-service-post.md) · [原版实测与裁决](reviews/etcd-pre.md) |
 | Tomcat | 9.0.120 与 10.1.63 已在四个普通窗口用 Java 21、25 完成编辑、真实 JSP、日志、停止和重开。正式 Rust provider 实测晚失败恢复旧 JVM，端口冲突保留服务。独立原版截图、Homebrew 实际写入、站点与外部目录待验。[窗口及后端](evidence/macos/tomcat.md) · [原版前审](reviews/tomcat-service-pre.md) |
 | Memcached | 1.6.42 的正常窗口、配置检查、真实 TCP SET/GET、诊断日志与退出重开通过。外部占用候选端口时原缓存还可读取。已完成固定原版服务表的同状态对照，原版适用的 macOS 软件源继续迁移。[实测](evidence/macos/memcached-service.md) |
 | Cron | 正常窗口创建、执行、重开及删除私有任务。真实退出码 7 的输出和错误均可查回，实际工作目录有回执。原版日历规则和表达式兼容已复验。Unix 调度从正常页面确认启用、停用和恢复刷新，使用私有 crontab 进程验证旧包装脚本、工作目录、失败回滚及回执丢失。真实 macOS crontab 和定时触发待验。[实测](evidence/macos/cron.md) · [调度夹具](evidence/macos/cron-unix-scheduler.md) |
@@ -57,7 +57,7 @@ macOS arm64 集成预检 `eae1a62` 的 ZIP 保留在 `dist/v1-preflight-macos-ea
 
 macOS 签名预检包 `a9130f5` 的设置提交与恢复通过原生回归和独立后审。语言拒写时窗口和 Modern 托盘保持英文，成功后 Modern 和 Classic 原生托盘使用中文。坏设置文件在拒写时保留，恢复后只保存本次改动。ZIP 位于 `dist/v1-preflight-macos-a9130f5`。原版 34 个内置键、自定义目录和更多消费者仍独立跟踪。[包内证据](evidence/macos/release-preflight-a9130f5.md) · [独立后审](reviews/appearance-commit-post.md)
 
-主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
+主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。该轮独立代理曾暂不可用，现已恢复。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 
 macOS arm64 主线 `fd793df` 修复 Unix Cron 的锁作用域，锁定工作区复跑 228 项通过、60 项按前置条件跳过。架构运行时、wire 和迁移清单通过。同一轮的 Nginx 与 Redis 7.2.12、8.6.0 后端实装共 9 项通过。[集成复跑](evidence/macos/integration-fd793df.md)
 
@@ -70,5 +70,7 @@ macOS 与 Linux arm64 都已从正式后端验证 Nginx、Redis 和两个 PTY �
 Windows x64 与 arm64 的 GNU LLVM 目标通过锁定 Rust 工作区全目标交叉检查，并链接为各自架构的 PE 工作流测试程序。MSVC 交叉试验缺少 Windows SDK 的 C 头文件。Windows 实机执行、NSH 打包及平台工作流仍为 NOT_RUN。临时标准库、编译器和目标目录已清理。[Windows 交叉预检](evidence/windows/cross-check-5ebbbed.md)
 
 PostgreSQL 修复了旧状态查询在新实例启动后错误清掉当前目录和监听归属的问题。macOS 17.10 与 18.4 已实测修复前后的真实并发重启。正常 AppKit 窗口 24 段操作通过，含两库数据、端口冲突保留当前实例和释放后直接切换。锁定 Rust 工作区 229 项通过。本轮独立复核待进行。[并发重启与正常窗口证据](evidence/macos/postgresql-status-retirement.md)
+
+集成源码 `6319a55` 的 macOS arm64 预检构建日志在 `dist/.v1-work/macos-6319a55-clean-build.log`。签名包解压后执行 `python3 tests/ui/verify-packaged-onboarding.py --app "$app" --check-about --check-language-write-rejection --check-appearance-load-recovery` 和 `python3 tests/ui/verify-packaged-etcd.py --app "$app" --bins "$ETCD36" "$ETCD37"`。设置 UI 开发暂存于 `impl/mac-editor-settings`。
 
 从当前 Git 状态和 MIGRATION-TRACKER.json 恢复。先按 README 将 rustup 放在 PATH 前部。本机系统 rustc 1.86 无法构建 NSH，rustup stable 为 1.100.1。运行 `python3 scripts/check-migration.py --self-test`，按各条 purpose 读原版、评审、证据与最近失败。离线配置复测用 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images`。Nginx 完整流程去掉 --common-fields-only，使用本机既有网络代理及回环 NO_PROXY。所有脚本均使用隔离数据目录。

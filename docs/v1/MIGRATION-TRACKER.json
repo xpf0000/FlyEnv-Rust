@@ -2420,14 +2420,29 @@
         "src/render/components/Etcd/Logs.vue",
         "src/render/components/Etcd/aside.vue"
       ],
-      "implementation": [],
+      "implementation": ["crates/modules/etcd/src/lib.rs", "crates/modules/etcd/src/service.rs", "crates/modules/etcd/src/plan.rs", "crates/modules/etcd/src/storage.rs", "src/modules/Etcd/Module.tsx"],
       "acceptance": "docs/v1/modules/etcd.md",
       "depends": ["verified etcd release", "client and peer owner", "protected prior data and configuration"],
       "strategy": "ADAPT",
-      "status": "MISSING",
-      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
-      "reviews": {"pre": "docs/v1/reviews/etcd-pre.md"},
-      "evidence": []
+      "status": "VERIFIED",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/etcd-pre.md", "post": "docs/v1/reviews/etcd-service-post.md"},
+      "evidence": ["docs/v1/evidence/macos/etcd-service.md"],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 tests/ui/verify-etcd.py --bins <3.6.14/etcd> <3.7.1/etcd> --screenshots-dir <private-dir>",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/etcd-service.md"
+        }
+      },
+      "reviewDecisions": {
+        "pre": {"reviewer": "audit/etcd-service-macos", "result": "APPROVED"},
+        "post": {"reviewer": "etcd_post", "result": "APPROVED"}
+      },
+      "findings": [
+        {"stage": "pre", "resolution": "按运行 bin 所在目录解释原版相对路径，保留旧库并独立存放新成员。"},
+        {"stage": "post", "resolution": "先核对成员文件和安装身份再切换或回滚。换包后旧 PID 可单独停止，原生同运行态窗口重拍通过。"}
+      ]
     },
     {
       "id": "consul.server-lifecycle",

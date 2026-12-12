@@ -1,5 +1,7 @@
 # etcd 的原版调查
 
+etcd.server-lifecycle · 独立前审 audit/etcd-service-macos（a24d97a），限已安装的 macOS 单成员服务。
+
 固定原版 `c39c72d` 把 etcd 登记在服务治理分类。页面顺序为服务、版本管理、设置文件、日志、错误日志。原版版本库开放 Static，隐藏 MacPorts，Homebrew 的公式是 `etcd`。Unix 探测 `etcd --version`、Windows 探测 `etcd.exe`。静态安装提平发行归档，须保留实际服务器和发行一同提供的 `etcdctl`、`etcdutl`。
 
 `fork/module/ETCD/index.ts` 生成共享 `etcd.yaml` 及对应 `.default`。默认 etcd 名称为 `etcd-flyenv-test`，原版不写数据路径。模块传给公共 spawn 的 baseDir 用来放配置、PID 和日志；实际子进程工作目录由 `param.cwd ?? dirname(bin)` 决定。Etcd 没有传 cwd，数据落在所选安装目录的 `etcd-flyenv-test.etcd`。启动为 `--config-file` 的结构化参数，`4ce79270` 将 Unix 改成与 Windows 同样的启动契约。原版在 2379/2380 对所有网卡监听，公布地址为回环。原生默认应明确限制本地监听，读取现有资料时保留原配置和版本归属，专门验证原数据路径、换版或不可兼容状态。外部集群、TLS 与认证另按真实原版入口核查。

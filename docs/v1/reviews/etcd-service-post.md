@@ -1,5 +1,7 @@
 # macOS 已安装 etcd 单成员服务后审
 
+etcd.server-lifecycle · 初审 ui_pre，最终复审 etcd_post。
+
 对照固定原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`、已批准的[已安装首段](etcd-pre.md)与后端 `7cc7eda`、`560a038`。两份真实 darwin/arm64 发行版为 3.6.14 与 3.7.1。所有成员、配置文件、端口及被替换的可执行程序副本均属本次临时目录。
 
 ## 后端已核实的行为
