@@ -706,7 +706,7 @@ func flyEnvStatusItem() -> AXUIElement? {
 }
 
 func chooseClassicTrayCommand() -> Int32 {
-    guard ["Show Main Window", "Redis", "Release Redis Archive Group"].contains(identifier),
+    guard ["Show Main Window", "显示主界面", "Redis", "Release Redis Archive Group"].contains(identifier),
           !hasVisibleMainWindow() else { return 6 }
     guard let item = flyEnvStatusItem() else {
         fputs("FlyEnv's status item was absent from the private app's AX extras menu bar.\n", stderr)
@@ -726,7 +726,7 @@ func chooseClassicTrayCommand() -> Int32 {
         return 8
     }
     _ = AXUIElementPerformAction(command, "AXPress" as CFString)
-    if identifier == "Show Main Window" {
+    if identifier == "Show Main Window" || identifier == "显示主界面" {
         guard waitFor({ hasVisibleMainWindow() }) else { return 9 }
         print("The native FlyEnv status menu restored its private main window")
     } else {
