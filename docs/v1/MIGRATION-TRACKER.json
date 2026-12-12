@@ -1320,6 +1320,20 @@
       "platformRuns": {}
     },
     {
+      "id": "plugins.ai-memory",
+      "owner": "Official AI Memory worker, scoped data and renderer/MCP adapters",
+      "source": ["plugins/ai-memory/plugin.json", "plugins/ai-memory/fork/MemoryEngine.ts", "plugins/ai-memory/fork/Deletion.ts", "plugins/ai-memory/fork/ProjectRegistry.ts", "scripts/ai-memory-acceptance.ts"],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/plugin-catalog.md",
+      "depends": ["verified plugin installation", "mcp.plugin-workflow", "exclusive private data root", "shared scoped store and approvals"],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/plugin-ai-memory-pre.md"},
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
       "id": "mcp.transport-and-approval",
       "owner": "Private HTTP listener, settings and typed capability approvals",
       "source": [

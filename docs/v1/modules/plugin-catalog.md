@@ -16,3 +16,5 @@
 Unix 实现通过持有的目录描述符发现和只读校验。包入口只核对文件元数据。路径不接受软链、多硬链的清单或入口和包装目录之外的跳转。刷新期间复核所读文件，应用数据根及已发现的 plugins 目录发生替换会报错。每次最多枚举 4096 个可见名称，单份清单上限 1 MiB，整次清单输入上限 32 MiB。当前 Windows 返回明确的平台诊断；Linux 使用 Unix 实现，尚待真机验证。[macOS 证据](../evidence/macos/plugin-catalog.md)
 
 官方 Command Shortcuts 0.1.3 已复跑固定原版的 29 项用例与实际构建、解包契约。正式接入需核对插件身份、原版存储、独立目录动作和显式终端交接，待独立前审。[原版官方插件调查](../reviews/plugin-command-shortcuts-pre.md)
+
+官方 AI Memory 0.1.5 已复跑固定原版的本地引擎、API 2 构建契约和真实回环 MCP/renderer IPC。正式接入需验证排他资料根、作用域、回执重放及内容恢复，待独立前审。[原版 AI Memory 调查](../reviews/plugin-ai-memory-pre.md)
