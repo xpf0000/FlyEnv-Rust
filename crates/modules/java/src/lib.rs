@@ -1,6 +1,6 @@
 //! Installed Java toolchains and projects bound to an exact JVM.
 use flyenv_core::{
-    language_projects::{LanguageProject, LanguageProjects, ProjectRuntime},
+    language_projects::{LanguageProject, LanguageProjects, ProjectEntitlement, ProjectRuntime},
     version_preferences,
 };
 use flyenv_module_api::{
@@ -49,11 +49,12 @@ impl JavaModule {
         root: &Path,
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
+        entitlement: ProjectEntitlement,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "java")?;
         owner.mark_initialized()?;
         Ok(Self {
-            projects: LanguageProjects::new(owner),
+            projects: LanguageProjects::with_entitlement(owner, entitlement),
             cache,
             environment,
             scans: Default::default(),

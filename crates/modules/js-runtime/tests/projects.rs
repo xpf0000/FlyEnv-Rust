@@ -20,6 +20,7 @@ fn module(root: &Path, runtime: Runtime) -> JsRuntimeModule {
         root,
         Arc::new(VersionCache::new(root.into())),
         Arc::default(),
+        std::sync::Arc::new(|| Ok(false)),
     )
     .unwrap()
 }

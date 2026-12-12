@@ -5,7 +5,7 @@ mod releases;
 mod static_packages;
 
 use flyenv_core::{
-    language_projects::{LanguageProject, LanguageProjects, ProjectRuntime},
+    language_projects::{LanguageProject, LanguageProjects, ProjectEntitlement, ProjectRuntime},
     version_preferences,
 };
 use flyenv_module_api::{
@@ -94,12 +94,13 @@ impl JsRuntimeModule {
         root: &Path,
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
+        entitlement: ProjectEntitlement,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, runtime.id())?;
         owner.create_subdirectory(Path::new("probe-home"))?;
         owner.mark_initialized()?;
         let packages = static_packages::Packages::new(runtime, &owner);
-        let projects = Arc::new(LanguageProjects::new(owner));
+        let projects = Arc::new(LanguageProjects::with_entitlement(owner, entitlement));
         Ok(Self {
             runtime,
             packages: packages.with_projects(projects.clone()),

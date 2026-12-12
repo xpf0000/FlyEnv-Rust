@@ -17,6 +17,9 @@ pub(crate) fn register(
     let node_registry = shared.clone();
     let environment = Arc::new(flyenv_platform::discovery_env::DiscoveryEnvironment::default());
     let mut registry = ModuleRegistry::with_environment(Arc::clone(&environment));
+    let project_license = Arc::clone(&license);
+    let project_entitlement: flyenv_core::language_projects::ProjectEntitlement =
+        Arc::new(move || project_license.active());
     let groups_root = root.to_owned();
     let groups_license = Arc::clone(&license);
     registry.register(flyenv_startup_group::MANIFEST, move || {
@@ -247,6 +250,7 @@ pub(crate) fn register(
     let directory = root.to_owned();
     let go_terminals = Arc::clone(&terminals);
     let sdkman_terminals = Arc::clone(&terminals);
+    let node_entitlement = Arc::clone(&project_entitlement);
     let node_cache = Arc::clone(&cache);
     let node_environment = Arc::clone(&environment);
     registry.register_with_scan_environment(
@@ -258,6 +262,7 @@ pub(crate) fn register(
                 Arc::clone(&node_cache),
                 Arc::clone(&node_environment),
                 Arc::clone(&terminals),
+                Arc::clone(&node_entitlement),
             )?))
         },
     )?;
@@ -556,16 +561,19 @@ pub(crate) fn register(
             let directory = root.to_owned();
             let cache = cache.clone();
             let environment = environment.clone();
+            let js_entitlement = Arc::clone(&project_entitlement);
             registry.register(manifest, move || {
                 Ok(Arc::new(JsRuntimeModule::new(
                     runtime,
                     &directory,
                     cache.clone(),
                     environment.clone(),
+                    Arc::clone(&js_entitlement),
                 )?))
             })?;
         }
     }
+    let python_entitlement = Arc::clone(&project_entitlement);
     let python_root = root.to_owned();
     let python_cache = cache.clone();
     let python_env = environment.clone();
@@ -574,18 +582,21 @@ pub(crate) fn register(
             &python_root,
             python_cache.clone(),
             python_env.clone(),
+            Arc::clone(&python_entitlement),
         )?))
     })?;
     {
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        let go_entitlement = Arc::clone(&project_entitlement);
         registry.register(flyenv_golang::MANIFEST, move || {
             Ok(Arc::new(flyenv_golang::GoModule::new(
                 &directory,
                 cache.clone(),
                 environment.clone(),
                 go_terminals.clone(),
+                Arc::clone(&go_entitlement),
             )?))
         })?;
     }
@@ -598,6 +609,7 @@ pub(crate) fn register(
                 &directory,
                 cache.clone(),
                 environment.clone(),
+                Arc::clone(&project_entitlement),
             )?))
         })?;
     }

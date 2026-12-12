@@ -2,6 +2,8 @@
 #[cfg(unix)]
 mod legacy;
 mod machine;
+#[cfg(all(test, target_os = "macos"))]
+mod project_tests;
 #[cfg(unix)]
 mod storage;
 mod verify;

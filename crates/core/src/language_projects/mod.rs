@@ -300,7 +300,12 @@ pub trait ProjectRuntime {
         Ok(None)
     }
 }
+
+/// Check the application's current entitlement without storing credentials in a project.
+pub type ProjectEntitlement = std::sync::Arc<dyn Fn() -> Result<bool> + Send + Sync>;
+
 pub struct LanguageProjects {
+    active_license: ProjectEntitlement,
     owner: flyenv_shared::managed::ManagedDirectory,
     project_lock: std::sync::Mutex<()>,
     picked_files: std::sync::Mutex<std::collections::VecDeque<PickedBinding>>,
@@ -308,8 +313,15 @@ pub struct LanguageProjects {
 }
 impl LanguageProjects {
     pub fn new(owner: flyenv_shared::managed::ManagedDirectory) -> Self {
+        Self::with_entitlement(owner, std::sync::Arc::new(|| Ok(false)))
+    }
+    pub fn with_entitlement(
+        owner: flyenv_shared::managed::ManagedDirectory,
+        active_license: ProjectEntitlement,
+    ) -> Self {
         Self {
             owner,
+            active_license,
             project_lock: Default::default(),
             picked_files: Default::default(),
             runs: Default::default(),
@@ -431,7 +443,7 @@ impl LanguageProjects {
                     project.bin_path.clear();
                 }
                 if new {
-                    if s.rows.len() >= 3 {
+                    if s.rows.len() >= 3 && !(self.active_license)()? {
                         return Err(Error::new(
                             "license",
                             "A license is required for more than three projects",

@@ -1,6 +1,6 @@
 //! Installed Python interpreters, including framework and keg layouts.
 use flyenv_core::{
-    language_projects::{LanguageProject, LanguageProjects, ProjectRuntime},
+    language_projects::{LanguageProject, LanguageProjects, ProjectEntitlement, ProjectRuntime},
     version_preferences,
 };
 use flyenv_module_api::{
@@ -51,11 +51,12 @@ impl PythonModule {
         root: &Path,
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
+        entitlement: ProjectEntitlement,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "python")?;
         owner.mark_initialized()?;
         Ok(Self {
-            projects: LanguageProjects::new(owner),
+            projects: LanguageProjects::with_entitlement(owner, entitlement),
             cache,
             environment,
             scans: Default::default(),

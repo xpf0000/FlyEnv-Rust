@@ -3,7 +3,9 @@
 mod managers;
 mod package;
 mod scripts;
-use flyenv_core::language_projects::{LanguageProject, LanguageProjects, ProjectRuntime};
+use flyenv_core::language_projects::{
+    LanguageProject, LanguageProjects, ProjectEntitlement, ProjectRuntime,
+};
 
 use flyenv_core::version_preferences;
 use flyenv_module_api::{
@@ -77,13 +79,14 @@ impl NodeModule {
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
         terminals: Arc<flyenv_terminal::TerminalManager>,
+        entitlement: ProjectEntitlement,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "node")?;
         if !owner.initialized()? {
             owner.mark_initialized()?;
         }
         Ok(Self {
-            projects: LanguageProjects::new(owner),
+            projects: LanguageProjects::with_entitlement(owner, entitlement),
             scans: Default::default(),
             cache,
             environment,

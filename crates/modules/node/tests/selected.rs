@@ -16,6 +16,7 @@ fn dependencies_use_the_confirmed_path_after_rescanning_user_directories() {
         )),
         Default::default(),
         Default::default(),
+        std::sync::Arc::new(|| Ok(false)),
     )
     .unwrap();
     let selected_after_scan = || {

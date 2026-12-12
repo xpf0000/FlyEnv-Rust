@@ -5,7 +5,7 @@ mod releases;
 mod static_packages;
 
 use flyenv_core::{
-    language_projects::{LanguageProject, LanguageProjects, ProjectRuntime},
+    language_projects::{LanguageProject, LanguageProjects, ProjectEntitlement, ProjectRuntime},
     version_preferences,
 };
 use flyenv_module_api::{
@@ -67,6 +67,7 @@ impl GoModule {
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
         terminals: Arc<flyenv_terminal::TerminalManager>,
+        entitlement: ProjectEntitlement,
     ) -> Result<Self> {
         #[cfg(not(unix))]
         let _ = terminals;
@@ -74,7 +75,7 @@ impl GoModule {
         let packages = static_packages::Packages::new(&owner)?;
         owner.mark_initialized()?;
         Ok(Self {
-            projects: LanguageProjects::new(owner),
+            projects: LanguageProjects::with_entitlement(owner, entitlement),
             packages,
             cache,
             environment,

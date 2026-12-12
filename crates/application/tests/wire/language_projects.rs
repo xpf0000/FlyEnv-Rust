@@ -114,6 +114,8 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
     let cache = std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
         other.path().into(),
     ));
+    let inactive: flyenv_core::language_projects::ProjectEntitlement =
+        std::sync::Arc::new(|| Ok(false));
     let provider: Box<dyn SoftwareModule> = if let Some(package) = package {
         let (args, opened) = script_sample(app, root, save["project"].clone());
         operations["runScript"] = json!({"args":args,"result":opened});
@@ -124,6 +126,7 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
                 cache,
                 Default::default(),
                 Default::default(),
+                inactive,
             )
             .unwrap(),
         )
@@ -151,6 +154,7 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
                 cache,
                 Default::default(),
                 Default::default(),
+                inactive,
             )
             .unwrap(),
         )
@@ -161,11 +165,20 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         } else {
             Runtime::Deno
         };
-        Box::new(JsRuntimeModule::new(runtime, other.path(), cache, Default::default()).unwrap())
+        Box::new(
+            JsRuntimeModule::new(runtime, other.path(), cache, Default::default(), inactive)
+                .unwrap(),
+        )
     } else if module == "java" {
-        Box::new(flyenv_java::JavaModule::new(other.path(), cache, Default::default()).unwrap())
+        Box::new(
+            flyenv_java::JavaModule::new(other.path(), cache, Default::default(), inactive)
+                .unwrap(),
+        )
     } else {
-        Box::new(flyenv_python::PythonModule::new(other.path(), cache, Default::default()).unwrap())
+        Box::new(
+            flyenv_python::PythonModule::new(other.path(), cache, Default::default(), inactive)
+                .unwrap(),
+        )
     };
     let mut names = provider
         .operations()
