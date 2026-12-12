@@ -19,7 +19,8 @@ const etcd = process.env.FLYENV_CAPTURE_VIEWS === "etcd"
 const consul = process.env.FLYENV_CAPTURE_VIEWS === "consul"
 const rnacos = process.env.FLYENV_CAPTURE_VIEWS === "rnacos"
 const qdrant = process.env.FLYENV_CAPTURE_VIEWS === "qdrant"
-const serviceFixture = franken || apache || etcd || consul || rnacos || qdrant
+const languagePair = process.env.FLYENV_CAPTURE_VIEWS === "bun-deno"
+const serviceFixture = languagePair || franken || apache || etcd || consul || rnacos || qdrant
 const versionPage = qdrant ? "Qdrant" : rnacos ? "Rnacos" : consulSources ? "Consul" : null
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
@@ -33,7 +34,7 @@ const projectViews = {
   resolveId(id, importer) {
     const page = importer?.split("?")[0]
     if (page?.endsWith("/LanguageProjects/index.vue")) {
-      if (id === "./setup") return resolve("project-adapters.mjs")
+      if (id === "./setup") return languagePair ? installedAdapters : resolve("project-adapters.mjs")
       if (id === "./config.vue" || id === "./sort.vue") return "\0unused-project-page"
     }
     if (page?.endsWith("/Nodejs/projects/index.vue") && id === "./package.vue") return "\0unused-project-page"
@@ -66,7 +67,7 @@ const unusedSetupViews = {
 await build({
   configFile: false,
   base: "./",
-  plugins: [versionPage && {
+  plugins: [(versionPage || languagePair) && {
     name: "service-version-snapshots", enforce: "pre",
     resolveId(id, from = "") {
       if ((consulSources && from.includes("/Consul/Index.vue") && ["./Config.vue", "./Logs.vue", "../ServiceManager/index.vue"].includes(id))
@@ -165,11 +166,15 @@ await build({
     resolveId(id, importer) {
       if (importer?.includes("/StartupGroup/GroupEditor.vue") && id === "./class/StartupGroupManager") return resolve("startup-adapters.mjs")
     },
-  }, projects && projectViews, (settings || about || settingsUI) && unusedSetupViews, vue(), jsx()],
+  }, (projects || languagePair) && projectViews, (settings || about || settingsUI) && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
-      ...(versionPage ? [
-        {find: "@proof/service-page", replacement: resolve("src/render/components/" + versionPage + "/Index.vue")},
+      ...(languagePair ? [
+        {find: "@proof/service-profiles", replacement: resolve("bun-deno-profiles.mjs")},
+        {find: /^@\/(?:util\/Project|components\/(?:LanguageProjects\/ProjectItem|ServiceManager\/setup|Setup\/store)|router)$/, replacement: installedAdapters},
+      ] : []),
+      ...(versionPage || languagePair ? [
+        {find: "@proof/service-page", replacement: resolve(languagePair ? "bun-deno-page.mjs" : "src/render/components/" + versionPage + "/Index.vue")},
         {find: "@/util/Version", replacement: resolve("src/render/util/Version.ts")},
         {find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Module|VueExtend)|util\/(?:InstalledVersionNote|NodeFn|XTerm)|components\/VersionManager\/sdkman\/setup))$/, replacement: installedAdapters},
       ] : []),
