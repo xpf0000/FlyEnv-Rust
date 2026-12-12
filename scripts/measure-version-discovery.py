@@ -87,7 +87,8 @@ def build(revision, directory, target_parent):
     return sha, exe
 
 
-def session(exe, root, custom=(), path=None, crash=False, batch=False, wait_environment=False):
+def session(exe, root, custom=(), path=None, crash=False, batch=False, wait_environment=False,
+            nginx_installed_load=False):
     root.mkdir(exist_ok=True)
     commands = root.parent / "commands.tsv"
     commands.write_bytes(b"")
@@ -101,6 +102,8 @@ def session(exe, root, custom=(), path=None, crash=False, batch=False, wait_envi
         env["FLYENV_MEASURE_WAIT_ENVIRONMENT"] = "1"
     if batch:
         env["FLYENV_MEASURE_BATCH"] = "1"
+    if nginx_installed_load:
+        env["FLYENV_MEASURE_NGINX_INSTALLED_LOAD"] = "1"
     if crash:
         env["FLYENV_MEASURE_PAUSE_BEFORE_SHUTDOWN"] = "1"
     start = time.monotonic_ns()
@@ -320,6 +323,8 @@ def main():
                         help="Wait for initial environment detection, then measure each module")
     parser.add_argument("--batch-output", type=Path,
                         help="Measure both modules in one batch after initial detection")
+    parser.add_argument("--nginx-installed-load-output", type=Path,
+                        help="Measure the preference and installation requests used by Nginx Service")
     parser.add_argument("--compare-items", action="store_true",
                         help="Require equal binary paths, versions and discovery annotations across builds")
     args = parser.parse_args()
@@ -339,14 +344,15 @@ def main():
                                              cwd=REPO, text=True).strip()
             if verify not in dict(exes):
                 parser.error("--verify-revision must also be included in --revision")
-        def measure_pairs(out, *, wait_environment=False, batch=False):
+        def measure_pairs(out, *, wait_environment=False, batch=False, nginx_installed_load=False):
             for i in range(args.rounds):
                 items_by_phase = {}
                 for sha, exe in (list(reversed(exes)) if i % 2 else exes):
                     with tempfile.TemporaryDirectory(dir=lab) as tmp:
                         cold = None
                         for phase in ("cold", "restart"):
-                            record = session(exe, Path(tmp) / "data", wait_environment=wait_environment, batch=batch)
+                            record = session(exe, Path(tmp) / "data", wait_environment=wait_environment,
+                                             batch=batch, nginx_installed_load=nginx_installed_load)
                             print(json.dumps(dict(revision=sha, round=i + 1, phase=phase, **record)),
                                   file=out, flush=True)
                             if args.compare_items:
@@ -367,6 +373,9 @@ def main():
         if args.batch_output:
             with args.batch_output.open("w") as out:
                 measure_pairs(out, wait_environment=True, batch=True)
+        if args.nginx_installed_load_output:
+            with args.nginx_installed_load_output.open("w") as out:
+                measure_pairs(out, nginx_installed_load=True)
         if args.cache_control_output:
             with args.cache_control_output.open("w") as out:
                 cache_control(verify, dict(exes)[verify], lab / "paired", args.rounds, out)

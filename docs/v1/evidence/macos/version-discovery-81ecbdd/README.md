@@ -21,4 +21,4 @@ cargo test --locked --offline -p flyenv-platform --test cache_capacity -- --noca
 node --experimental-transform-types tests/architecture/scheduling.mjs
 ```
 
-冷指应用数据根为空，操作系统文件页缓存保留。本轮覆盖后端版本发现的两个真实模块与同机子进程。发行版可选行、完整产品与原版的对照、空闲资源和长时间运行仍有各自验收。[A8.6 测量口径](../../../architecture/a8/A8.6-PERFORMANCE.md) · [发行包窗口测量](../release-preflight-0a0ffb2.md)
+冷指应用数据根为空，操作系统文件页缓存保留。本轮覆盖后端版本发现的两个真实模块与同机子进程。另有从发行包观察 Nginx 可选版本行的对照。完整产品与原版的对照、空闲资源和长时间运行有各自验收。[A8.6 测量口径](../../../architecture/a8/A8.6-PERFORMANCE.md) · [发行包窗口测量](../window-fd793df/README.md)

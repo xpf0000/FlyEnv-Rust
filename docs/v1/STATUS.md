@@ -52,7 +52,7 @@ macOS arm64 最新本地集成预检 `fd793df` 的 ZIP 保留在 `dist/v1-prefli
 
 macOS arm64 主线 `fd793df` 修复 Unix Cron 的锁作用域，锁定工作区复跑 228 项通过、60 项按前置条件跳过。架构运行时、wire 和迁移清单通过。同一轮的 Nginx 与 Redis 7.2.12、8.6.0 后端实装共 9 项通过。[集成复跑](evidence/macos/integration-fd793df.md)
 
-主线 `81ecbdd` 与 A8.6 后端版本发现完成 60 个独立进程的同机对照。Nginx、Redis 的安装身份相同，冷根各执行一次实际版本命令，同根重开零探测，批量目录计数完全一致。300 候选缓存容量和 64 入口调度在当前主线复验通过。较新包与 A8.6 的五轮配对测试显示首窗差异随重复运行波动，Nginx 版本行配对中位多用约 29–35 ms，其中约 21–24 ms 位于触发 Service 后等待下一轮辅助功能轮询。全产品性能仍待验收。[后端探测](evidence/macos/version-discovery-81ecbdd/README.md) · [原生发行窗口](evidence/macos/window-fd793df/README.md)
+主线 `81ecbdd` 与 A8.6 后端版本发现完成 60 个独立进程的同机对照。Nginx、Redis 的安装身份相同，冷根各执行一次实际版本命令，同根重开零探测，批量目录计数完全一致。300 候选缓存容量和 64 入口调度在当前主线复验通过。较新包与 A8.6 的五轮配对测试显示首窗差异随重复运行波动，Nginx 版本行配对中位多用约 29–35 ms，其中约 21–24 ms 位于触发 Service 后等待下一轮辅助功能轮询。同一路线的 Rust 偏好读取与安装列表查询在 `fd793df` 配对实测中保持缓存行为，版本行差异仍需在原生窗口路径定位。全产品性能仍待验收。[后端探测](evidence/macos/version-discovery-81ecbdd/README.md) · [实际安装列表入口](evidence/macos/nginx-installed-fd793df/README.md) · [原生发行窗口](evidence/macos/window-fd793df/README.md)
 
 Linux arm64 的锁定 Rust 工作区检查及测试通过，212 项通过，58 项按前置条件跳过。真实 Nginx 1.22.1 经正式后端请求完成 HTTP、日志、端口冲突及异常退出回收；Redis 7.2.12 与 8.6.0 通过认证、口令轮换、RDB/AOF 重开及回收。Ubuntu arm64 预检 `e89b50c` 已通过实际打包、校验、原生 GTK 首启、Nginx 1.24.0、配置写后重启、日志、两次退出和配置重开。本地归档位于 `dist/v1-preflight-linux-e89b50c`。全模块与系统集成验收、Windows 实测、独立视觉补审和远端 CI 仍待完成。[Linux 后端](evidence/linux/arm64-workspace.md) · [Ubuntu 原生预检](evidence/linux/release-preflight-e89b50c.md)
 

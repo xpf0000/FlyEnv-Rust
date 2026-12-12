@@ -25,6 +25,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dirs: Vec<_> = std::env::args().skip(1).collect();
     let args = json!({"dirs": dirs}).to_string();
     let batch = std::env::var_os("FLYENV_MEASURE_BATCH").is_some();
+    let nginx_installed_load = std::env::var_os("FLYENV_MEASURE_NGINX_INSTALLED_LOAD").is_some();
     for pass in 0..2 {
         if batch {
             phase(&format!("batch-{pass}"))?;
@@ -49,13 +50,29 @@ fn main() -> Result<(), Box<dyn Error>> {
         for module in ["nginx", "redis"] {
             phase(&format!("{module}-{pass}"))?;
             let before = Instant::now();
-            let result: Value =
-                serde_json::from_str(&context.request(&format!("{module}.scan"), &args)?)?;
-            println!(
-                "{}",
-                json!({"module": module, "pass":pass, "items":result,
-                "scan_us": before.elapsed().as_micros(), "ready_us": started.elapsed().as_micros()})
-            );
+            let mut prefs_us = None;
+            let result: Value = if nginx_installed_load && module == "nginx" {
+                let profile: Value =
+                    serde_json::from_str(&context.request("nginxPreferences.get", "{}")?)?;
+                prefs_us = Some(before.elapsed().as_micros());
+                let query =
+                    json!({"targets":[{"module":"nginx", "dirs":profile["dirs"]}], "mode":"load"});
+                let [list]: [Value; 1] = serde_json::from_str(
+                    &context.request("application.installed", &query.to_string())?,
+                )?;
+                if list["state"] != "ready" {
+                    return Err(format!("Installed lookup: {list}").into());
+                }
+                list["items"].clone()
+            } else {
+                serde_json::from_str(&context.request(&format!("{module}.scan"), &args)?)?
+            };
+            let mut row = json!({"module": module, "pass":pass, "items":result,
+                "scan_us": before.elapsed().as_micros(), "ready_us": started.elapsed().as_micros()});
+            if let Some(prefs_us) = prefs_us {
+                row["prefs_us"] = json!(prefs_us);
+            }
+            println!("{row}");
             io::stdout().flush()?;
         }
     }
