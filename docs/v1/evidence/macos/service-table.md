@@ -30,6 +30,8 @@
 
 同日从签名校验后的 `1044e6e` 复跑。通过原生面板增加夹具目录并发现其 Nginx，再从同一行更换到另一实际目录。核对旧行消失、新行出现、两份可执行文件均保留。应用正常退出并重开后仍显示新目录及其安装行。取消两次和正向两次都在此包退出 0。配置文件的 Finder 选中项已另验，安装行打开目录在 Finder 中的最终位置继续验收。[新包工作流](release-preflight-1044e6e.md) · [配置系统面板](config-system-panel.md)
 
+从签名 `eae1a62` 复跑目录替换后，实际 AppKit 表中返回与新夹具绝对路径和二进制对应的 Open installation directory 按钮，按钮可用且声明 AXPress。后续包内探针未能可靠触发并独立确认 Finder 目标，定位仍为待验。目录面板、日志和配置的已通过流程单独记录。[当前 macOS 预检](release-preflight-eae1a62.md)
+
 ```sh
 python3 tests/ui/verify-packaged-nginx.py --app UNPACKED_APP --nginx NGINX_BIN --check-folder-cancel
 ```

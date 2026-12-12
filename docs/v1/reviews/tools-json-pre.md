@@ -15,6 +15,8 @@ FLYENV_JSON_PROBE_HOME="$probe_home" "$electron_bin" --user-data-dir="$probe_hom
   "$PWD/tests/parity/verify-original-json-tool.cjs"
 ```
 
-macOS arm64 上，隔离的 Chromium renderer 执行固定版 `JSONStoreTab`、真实解析与排序实现。用记录输出的对象代替编辑器端口，用真实主进程 TOML 解析函数代替传输端口，语言生成器在此探针之外。断言通过 JSON5 键引号和注释、Unicode、JSON 压缩、JavaScript 输出、嵌套升序、PHP 数组、PList、XML 属性、YAML 布尔数组、TOML 字符串及 URL 查询。运行退出 0。
+macOS arm64 上，隔离的 Chromium renderer 执行固定版 `JSONStoreTab`、真实解析与排序实现。用记录输出的对象代替编辑器端口，用真实主进程 TOML 解析函数代替传输端口。断言通过 JSON5 键引号和注释、Unicode、JSON 压缩、JavaScript 输出、嵌套升序、PHP 数组、PList、XML 属性、YAML 布尔数组、TOML 字符串及 URL 查询。运行退出 0。
 
-原版三个边界有独立断言。清空已有输入时类型显示失败，仍把上一次 PHP 对象写回输出。`0` 和 `false` 已识别成 JSON，却被输出层按空数据处理。TOML 普通整数经原主进程解析实现返回 BigInt，输出层 JSON 深拷贝抛出序列化错误。后续验收应明确空输入的结果状态及整数表示，再与独立审查者核对。GUI 实际标签切换、各生成器和正式 NSH 接入继续验收。
+补测加载原版已安装的 `json_typegen_wasm` 0.7.0 包装与实际 WASM（SHA-256 `e935387b396d44c54923a92a4bce36b628849eac24e8826ff561964dd130479f`），在隔离 Chromium 中执行原版八种输出分支。断言了 TypeScript 的数组类型、Go 的 JSON 标签及 BSON 文字、Java 和 Kotlin 的列表及数值字段、Rust 的 Serde 属性、MySQL 的关联表和 JSDoc 的嵌套属性。观察到同一小数 `1.5` 在 Go、Java、Kotlin、Rust 和 JSDoc 有相应数值类型，MySQL 声明为 `score INT`。此证据来自生成文本及编辑器语言设置。
+
+其余三个边界有实际断言。清空已有输入时类型显示失败，仍把上一次 PHP 对象写回输出。`0` 和 `false` 已识别成 JSON，却被输出层按空数据处理。TOML 普通整数经原主进程解析实现返回 BigInt，输出层 JSON 深拷贝抛出序列化错误。后续独立前审须核对这些行为的保留和修正。GUI 实际标签切换和正式 NSH 接入继续验收。

@@ -12,6 +12,8 @@
 
 再从同一应用展开系统 Save 面板，点击 New Folder，输入专用的新目录名并确认 Create。先从文件系统确认该目录由面板创建，再选中它写出 `nginx-custom.conf` 并核对字节。受管配置在显式保存前仍逐字一致。独立运行退出 0，实际 Nginx 使用回环端口 52644。默认显示隐藏文件继续验收。[完整包内流程](release-preflight-eae1a62.md)
 
+隐藏文件探针在同一包先成功导入普通的 `FlyEnv-Input.conf`，再向同一个原生 Open 面板提交同目录的 `.FlyEnv-Input.conf` 绝对路径。面板无法确认该隐藏条目，探针退出 1。固定原版 `Conf/setup.ts::loadCustom` 显式请求 `showHiddenFiles`，当前 NSH 0.8.1 的 `OpenDialog` 缺少该设置。保留失败记录及普通导入回归，默认显示隐藏文件仍待解决。
+
 2026-12-11，macOS arm64，Darwin 24.0.0。系统桌面当时处于锁定状态，有辅助功能授权的测试进程只能观察到面板等待状态。
 
 ## 权限和窗口观测
