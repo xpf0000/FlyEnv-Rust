@@ -23,3 +23,7 @@ PE1–PE5 的[固定原版交互和尺寸](../reviews/project-edit-pre.md)与[�
 ### 项目新增的许可边界
 
 L1–L4 见[前审](../reviews/project-license-pre.md)。逐语言区分三项和第四项，搜索不改变限制，锁打开许可证，返回可继续编辑。失活保留所有记录，移除至两条恢复新增。许可存储故障不得默认为有效，也不得影响普通编辑。核对[六个模块的 Rust 结果](../evidence/macos/project-license-authority.md)和[AppKit 交互](../evidence/macos/project-license-window.md)。
+
+### 项目环境
+
+E5 与 E7 分别验[项目文件与运行环境](../evidence/macos/project-environment.md)。完整编辑可恢复已删除的 .flyenv，快编只在绑定变化时处理，项目列表不可写时不生成孤立行。启动器只读取项目所选的输入模式。E6 按[目录和 zsh 前审](../reviews/project-shell-pre.md)另验，不得由目录登记直接推断 shell 授权。
