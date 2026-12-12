@@ -9,6 +9,12 @@
 | [Redis Homebrew](catalog-redis-brew.png) | 8.12.1 | 8.6.0 | `brew uninstall redis` |
 | [Redis MacPorts](catalog-redis-port.png) | 7.4.2 | 7.2.1_0，Inactive | 两行：`sudo port clean -v redis`，`sudo port uninstall --follow-dependents -v redis` |
 
+## 签名包的系统包管理器确认
+
+2026-12-12 在 macOS arm64 签名包 `eae1a62` 从 Nginx 的 Versions 进入 Homebrew 与 MacPorts。两种原生表格均能刷新。Homebrew 显示可用 1.31.11，本机安装 1.27.5。点选卸载显示 `/opt/homebrew/bin/brew uninstall nginx`。MacPorts 显示可用 1.28.0，本机无该 port。点选安装显示 `/usr/bin/sudo /opt/local/bin/port clean -v nginx` 和 `/usr/bin/sudo /opt/local/bin/port install -v nginx`。分别通过原生 Cancel 取消，复查两套管理器的安装记录、Nginx 所选程序和私有配置。Nginx 工作流验证实际 HTTP 200，退出 0。[签名包记录](release-preflight-eae1a62.md)
+
+`--check-package-sources` 需要 PATH 中已有 Homebrew、MacPorts 和 Homebrew 已下载的 API 索引。测试把索引复制到私有缓存，并使用真实管理器查询。最初空缓存通过普通 Homebrew 读取也超过 30 秒，包内原生表格在测试等待期内仍显示加载中。改用临时索引副本后完成验证，退出后回收副本。
+
 两套模块各自刷新两个来源。Nginx 四个既有终端操作仍可见，Redis 只显示目录。逐项把 CLI 的稳定版本、keg/port 安装版本、inactive 状态与窗口的行核对。MacPorts 如实显示本机定义较旧。初轮 Redis Homebrew 将 redis@8.12 别名误报为缺项。真实 `brew search -q --formula '/^redis@[0-9.]+$/'` 返回三个版本名，`brew info --json --formula redis redis@8.12 redis@6.2 redis@8.2` 返回三条 canonical 记录，其中 redis 声明 aliases=[redis@8.12]。修复后按同一 tap 的 aliases 识别该匹配，基础包只出现一次。独立重跑两模块四个来源，最终 Redis Homebrew 图中可见三行，没有缺项告警。
 
 普通 `nsh test --target macos` 的 app.clipboard 记录测试环境中的命令。首次只靠它通过后，退出测试的 pbpaste 无法读到命令。实机脚本改用独立端口的 `nsh run --background` 加 `nsh test --attach=<port>` 定向点击；每次先放入临时标记，点击后用 /usr/bin/pbpaste 比较完整文本，四次相等。未执行复制的包管理命令。锁屏环境截图使用窗口自己的 AppKit 渲染。

@@ -84,6 +84,7 @@ func findControl() -> AXUIElement? {
         ? ["AXChildren", "AXSheets", "AXContents", "AXRows", "AXVisibleChildren"] : ["AXChildren", "AXSheets"]
     return findElement(in: windows, children: children) { node in
         if attribute(node, "AXIdentifier") as? String == identifier { return true }
+        if action == "wait-label" { return matchesLabel(node, identifier) }
         if action == "press-label", attribute(node, "AXRole") as? String == "AXButton" {
             return matchesLabel(node, identifier)
         }
@@ -713,7 +714,7 @@ while Date() < deadline && !application.isTerminated {
     let node = findControl()
     if action == "absent" && node == nil { exit(0) }
     if let node {
-        if action == "wait" { exit(0) }
+        if ["wait", "wait-label"].contains(action) { exit(0) }
         if action == "selected", attribute(node, "AXSelected") as? Bool == true { exit(0) }
         if action == "enabled", attribute(node, "AXEnabled") as? Bool == true { exit(0) }
         if action == "disabled", attribute(node, "AXEnabled") as? Bool == false { exit(0) }

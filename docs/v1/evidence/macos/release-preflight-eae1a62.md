@@ -15,7 +15,8 @@ unzip -tq "$package_dir/FlyEnv-Native-PoC-macOS-arm64.zip"
 codesign --verify --deep --strict "$app"
 python3 tests/ui/verify-packaged-nginx.py --app "$app" --nginx /opt/homebrew/bin/nginx \
   --check-folder-cancel --check-scan-folders --check-config-panels --check-config-export \
-  --check-config-import --check-app-log-reveal --check-window-drag --check-tab-keyboard
+  --check-config-import --check-app-log-reveal --check-window-drag --check-tab-keyboard \
+  --check-package-sources
 python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl \
   /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl
 python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" \
@@ -37,7 +38,11 @@ python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" 
 
 再次合跑七项附加检查，回环端口 54572，应用 PID 46608、Nginx PID 46633，退出 0。新增系统鼠标拖动后，AppKit 窗口原点实际移动 40.0 × 28.0 点。[壳层实测](shell.md)
 
-当前命令列出的八项附加检查均已合跑，应用 PID 47133、Nginx PID 47157、回环端口 54767，退出 0。增加的系统左右方向键断言覆盖两个日志标签的选择与焦点。[壳层实测](shell.md)
+前八项附加检查已合跑，应用 PID 47133、Nginx PID 47157、回环端口 54767，退出 0。增加的系统左右方向键断言覆盖两个日志标签的选择与焦点。[壳层实测](shell.md)
+
+`--check-package-sources` 在同一签名包通过 Homebrew 和 MacPorts 的真实目录、刷新及原生操作确认。取消后两套管理器的安装记录一致。应用 PID 50347、Nginx PID 50372、回环端口 56303，退出 0。[系统包管理器实测](package-catalog-ui.md#签名包的系统包管理器确认)
+
+当前命令中的九项 Nginx 附加检查已合跑，应用 PID 50625、Nginx PID 50650、实际 HTTP 回环端口 56341，退出 0。
 
 Redis 包内脚本分别以 `--check-tray classic` 和 `--check-tray modern` 通过真实系统状态栏测试，两轮均退出 0。确认隐藏主窗时 Redis 持续运行，托盘可以停止、重启 Redis 并恢复主窗。[托盘实测](tray.md)
 

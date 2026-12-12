@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import plistlib
 import select
+import shlex
 import shutil
 import signal
 import socket
@@ -75,9 +76,37 @@ def serve(port):
         return False
 
 
+def nginx_package_sources():
+    env = {**os.environ, 'LC_ALL': 'C'}
+
+    def read(*args):
+        return subprocess.check_output(args, text=True, env=env, timeout=45)
+
+    brew, port = shutil.which('brew'), shutil.which('port')
+    assert brew and port, 'The package source check requires Homebrew and MacPorts on PATH'
+    formula = json.loads(read(brew, 'info', '--json=v2', '--formula', 'nginx'))['formulae'][0]
+    brew_name = formula['full_name']
+    brew_installed = tuple(sorted(item['version'] for item in formula['installed']))
+    brew_action = 'uninstall' if brew_installed else 'install'
+    brew_command = f'{shlex.quote(brew)} {brew_action} {brew_name}'
+
+    entries = read(port, 'search', '--name', '--line', '--regex', '^nginx[0-9]*$')
+    port_name, port_version, *_ = next(line.split('\t') for line in entries.splitlines()
+                                        if line.startswith('nginx\t'))
+    port_installed = tuple(sorted(line.strip() for line in read(port, 'installed', port_name).splitlines()
+                                  if line.strip().startswith(port_name + ' @')))
+    port_action = 'uninstall --follow-dependents' if port_installed else 'install'
+    port_command = ('/usr/bin/sudo ' if port == '/opt/local/bin/port' else '') + shlex.quote(port)
+    return {
+        'brew': (brew_name, formula['versions']['stable'], brew_installed, brew_command),
+        'port': (port_name, port_version, port_installed,
+                 f'{port_command} clean -v {port_name}\n{port_command} {port_action} -v {port_name}'),
+    }
+
+
 def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_folders,
            check_config_panels, check_config_export, check_config_import, check_app_log_reveal,
-           check_window_drag, check_tab_keyboard):
+           check_window_drag, check_tab_keyboard, check_package_sources):
     helper = base / 'packaged-application'
     subprocess.run(['/usr/bin/swiftc', ROOT / 'tests/ui/packaged-application.swift', '-o', helper], check=True)
 
@@ -130,6 +159,31 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         drive(second, 'press', 'tab-service')
         drive(second, 'selected', 'select-' + row)
         assert conf.read_text() == draft
+        if check_package_sources:
+            expected = nginx_package_sources()
+            prefs = selected.read_bytes()
+            drive(second, 'press', 'tab-versions')
+            for manager, (name, version, _, command) in expected.items():
+                drive(second, 'press', 'tab-' + manager)
+                drive(second, 'selected', 'tab-' + manager)
+                identity = quote(name, safe='')
+                library = f'copy-catalog-{manager}-{identity}-{quote(version, safe="")}'
+                drive(second, 'enabled', library)
+                drive(second, 'press', 'catalog-refresh')
+                drive(second, 'enabled', 'catalog-refresh')
+                drive(second, 'enabled', library)
+                drive(second, 'press', f'change-{manager}-{identity}')
+                drive(second, 'wait-label', 'Run this package operation?\n' + command)
+                drive(second, 'press-title', 'Cancel')
+                drive(second, 'enabled', f'change-{manager}-{identity}')
+                print(f'The {manager} catalog reported {name} {version} and cancelled its native operation.',
+                      flush=True)
+            assert {key: value[2] for key, value in nginx_package_sources().items()} == {
+                key: value[2] for key, value in expected.items()
+            }
+            drive(second, 'press', 'tab-service')
+            drive(second, 'selected', 'select-' + row)
+            assert selected.read_bytes() == prefs and conf.read_text() == draft
         quit_app(second)
     print('Reopened with the exact Nginx selection and configuration, then exited normally.', flush=True)
     if check_window_drag:
@@ -352,12 +406,20 @@ def main():
                         help='Also drag the private macOS app window by its title strip')
     parser.add_argument('--check-tab-keyboard', action='store_true',
                         help='Also drive log tab focus and selection with native arrow keys')
+    parser.add_argument('--check-package-sources', action='store_true',
+                        help='Also verify the real Homebrew and MacPorts catalogs and cancel their operations')
     args = parser.parse_args()
     app = args.app.resolve(strict=True)
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     exe = app / 'Contents/MacOS' / info['CFBundleExecutable']
     with tempfile.TemporaryDirectory(prefix='flyenv-release-nginx-', dir='/tmp') as tmp:
+        if args.check_package_sources:
+            os.environ.update(HOMEBREW_NO_AUTO_UPDATE='1', HOMEBREW_NO_ANALYTICS='1')
+            brew_cache = Path(subprocess.check_output(['brew', '--cache'], text=True, timeout=10).strip())
+            private_cache = Path(tmp) / 'brew-cache'
+            shutil.copytree(brew_cache / 'api', private_cache / 'api')
+            os.environ['HOMEBREW_CACHE'] = str(private_cache)
         verify(exe, info['CFBundleIdentifier'], args.nginx.resolve(strict=True),
                Path(tmp).resolve(), check_folder_cancel=args.check_folder_cancel,
                check_scan_folders=args.check_scan_folders,
@@ -366,7 +428,8 @@ def main():
                check_config_import=args.check_config_import,
                check_app_log_reveal=args.check_app_log_reveal,
                check_window_drag=args.check_window_drag,
-               check_tab_keyboard=args.check_tab_keyboard)
+               check_tab_keyboard=args.check_tab_keyboard,
+               check_package_sources=args.check_package_sources)
 
 
 if __name__ == '__main__':

@@ -36,6 +36,8 @@
 
 macOS arm64 可从签名校验后的解包应用运行 `python3 tests/ui/verify-packaged-nginx.py --app "$app" --nginx "$nginx" --check-folder-cancel --check-scan-folders --check-config-panels --check-config-export --check-config-import --check-app-log-reveal`，以及 `python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl "$pg17_ctl" "$pg18_ctl"`。文件面板用例需要已解锁的图形会话和辅助功能授权，原生目录选择通过 LaunchServices 启动本次的测试应用并使用独立数据根。[包内实际运行记录](v1/evidence/macos/release-preflight-eae1a62.md)
 
+为 Nginx 包内检查加上 `--check-package-sources`，可用现有 Homebrew、MacPorts 和 Homebrew 已下载的 API 索引验证两个版本目录以及原生确认面板的取消流程。运行期间使用 Homebrew 索引的临时副本。[系统包管理器实测](v1/evidence/macos/package-catalog-ui.md#签名包的系统包管理器确认)
+
 独立发行预检可把源码解包、构建目录和测试数据根放在一次性工作目录，完成后回收。旧预检被新包替换时，可在同一轮记录 SHA-256 和实际回执后删除重复归档。性能对照所需的基线、仍待比较的产物和用户数据按各自用途保留。
 
 V1 只执行 macOS 的实现和验收。Linux 早期工作区和发行包的命令与结果保存在历史证据中。[V1 任务边界](v1/GOAL.md) · [Linux 工作区记录](v1/evidence/linux/arm64-workspace.md) · [Ubuntu 发行记录](v1/evidence/linux/release-preflight-e89b50c.md)
