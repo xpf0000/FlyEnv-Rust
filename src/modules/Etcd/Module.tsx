@@ -21,6 +21,7 @@ import { registerMessages, t } from "../../lang"
 
 registerMessages("etcd", {
   out: ["Log", "日志"], error: ["Error log", "错误日志"],
+  cleanup: ["Etcd was removed. Some files remain.", "已移除 Etcd，仍有部分文件需要清理。"],
   reload: ["Reload this log before clearing it.", "请重新加载此日志后再清空。"],
 })
 
@@ -53,18 +54,20 @@ export function createEtcdModule(sessions: TerminalSessions) {
     const source = new StaticController({
       catalog: async () => (await client.catalog()).map(row => ({ ...row, name: "etcd-" + row.version })),
       watch: client.watchDownload, download: client.download, cancel: client.cancel,
-      confirmUninstall: async version => {
+      confirmUninstall: async (version, identity) => {
         const item = managed(version)
         if (!item) throw new Error(t("versionDelete.changed"))
-        return removal.ask(item, provider.notes!.get(item.bin))
+        return removal.ask(item, provider.notes!.get(item.bin), async () => {
+          const row = (await client.catalog()).find(candidate => candidate.version === version)
+          return !!identity && row?.removalIdentity === identity
+        })
       },
       uninstall: async args => {
         const item = managed(args.version)
-        if (!item || list.serviceBusy() || !(await list.refreshStatus())) throw new Error(t("versionDelete.changed"))
-        if (list.service()?.bin === item.bin && list.service()?.pid) {
-          if (!(await list.serviceAction("stop", item.bin, true))) throw new Error(t("operationFailed"))
-        }
-        await client.uninstall(args)
+        if (!item || list.serviceBusy() || !args.removalIdentity) throw new Error(t("versionDelete.changed"))
+        // Rust verifies the confirmation snapshot before stopping and again before removal.
+        const result = await client.uninstall(args).finally(() => list.refreshStatus())
+        if (result.warning) notify("etcd.cleanup", result.warning, true)
         await forgetRemoved(item.bin).catch(fail)
       },
       refreshInstalled: list.refreshAfterChange,

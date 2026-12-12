@@ -29,6 +29,7 @@ const phrase = "Force Delete"
 export function managedRemoval(reveal: (bin: string) => Promise<void>) {
   const target = signal<{ item: Installation; note: string } | null>(null)
   const force = signal(false)
+  const verified = signal(false)
   const text = signal("")
   let resolve: ((answer: string | false) => void) | undefined
   const finish = (answer: string | false = false) => {
@@ -39,12 +40,16 @@ export function managedRemoval(reveal: (bin: string) => Promise<void>) {
     target.set(null)
     done?.(answer)
   }
-  const ask = (item: Installation, note: string) => new Promise<string | false>(done => {
+  const ask = (item: Installation, note: string, inspect: () => Promise<boolean>) => new Promise<string | false>(done => {
     if (resolve) return done(false)
     force.set(false)
     text.set("")
     resolve = done
+    verified.set(false)
     target.set({ item, note })
+    void inspect().then(valid => {
+      if (resolve === done) verified.set(valid)
+    }).catch(error => { if (resolve === done) fail(error) })
   })
 
   function Prompt() {
@@ -55,7 +60,7 @@ export function managedRemoval(reveal: (bin: string) => Promise<void>) {
       if (dir) void reveal(dir.item.bin).catch(fail)
     }
     const accept = () => {
-      if (force() && text() === phrase) finish(text())
+      if (verified() && force() && text() === phrase) finish(text())
     }
     const back = () => {
       text.set("")
@@ -78,7 +83,9 @@ export function managedRemoval(reveal: (bin: string) => Promise<void>) {
               <Text class={font + " select-text"}>{t("note")}　{target()?.note}</Text>
             </If>
             <View class="flex-row items-center justify-end gap-2">
-              <Action tone="warning" id="version-delete-force" label={t("versionDelete.force")} onPress={() => force.set(true)} />
+              <If when={verified()}>
+                <Action tone="warning" id="version-delete-force" label={t("versionDelete.force")} onPress={() => force.set(true)} />
+              </If>
               <Action id="version-delete-cancel" label={t("cancel")} onPress={() => finish()} />
               <Action primary id="version-delete-reveal" label={t("versionDelete.ok")} onPress={open} />
             </View>

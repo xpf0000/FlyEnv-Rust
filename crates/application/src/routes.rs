@@ -185,8 +185,13 @@ pub(crate) fn invoke(
                 return Err(Error::new("confirmation", "Type Force Delete to confirm"));
             }
             let version = removal.version;
-            provider.uninstall(&version)?;
-            encode(serde_json::json!({ "removed": version }))
+            let warning =
+                provider.uninstall_confirmed(&version, removal.removal_identity.as_deref())?;
+            let mut result = serde_json::json!({ "removed": version });
+            if let Some(message) = warning {
+                result["warning"] = message.into();
+            }
+            encode(result)
         }
         "configDefault" => {
             let provider = config()?;

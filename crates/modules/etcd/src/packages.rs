@@ -27,10 +27,19 @@ pub(super) struct Packages {
     publisher: Arc<releases::Publisher>,
 }
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 struct Snapshot {
+    root: (u64, u64),
+    directory: (u64, u64),
     receipt: Fingerprint,
-    bin: Option<Fingerprint>,
+    bin: Fingerprint,
+}
+
+impl Snapshot {
+    fn identity(&self) -> Result<String> {
+        let bytes = serde_json::to_vec(self).map_err(|e| Error::new("ownership", e))?;
+        Ok(format!("{:x}", Sha256::digest(bytes)))
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -49,9 +58,10 @@ fn directory_id(dir: &Path) -> Result<(u64, u64)> {
     Ok((meta.dev(), meta.ino()))
 }
 
-fn snapshot(dir: &Path, version: &str) -> Result<Snapshot> {
+fn snapshot(root: &Path, dir: &Path, version: &str) -> Result<Snapshot> {
     let directory = directory_id(dir)?;
     let receipt = checked_private_file(&dir.join(RECEIPT), dir)?;
+    let before = Fingerprint::read(&receipt)?;
     let data: Receipt =
         serde_json::from_str(&import_config(&receipt)?).map_err(|e| Error::new("ownership", e))?;
     if data.url != releases::url(version)
@@ -61,18 +71,24 @@ fn snapshot(dir: &Path, version: &str) -> Result<Snapshot> {
         return Err(Error::new("ownership", "Etcd installation receipt changed"));
     }
     let bin = dir.join("etcd");
-    let bin = if !bin.try_exists()? && !bin.is_symlink() {
-        None
-    } else {
-        checked_private_file(&bin, dir)?;
-        if Fingerprint::read(&bin)? != data.executable || bin.metadata()?.mode() & 0o111 == 0 {
-            return Err(Error::new("ownership", "Etcd executable changed"));
-        }
-        Some(data.executable)
-    };
+    if !bin.try_exists()? {
+        return Err(Error::new("ownership", "Etcd executable is missing"));
+    }
+    checked_private_file(&bin, dir)?;
+    if Fingerprint::read(&bin)? != data.executable
+        || bin.metadata()?.mode() & 0o111 == 0
+        || Fingerprint::read(&receipt)? != before
+    {
+        return Err(Error::new(
+            "ownership",
+            "Etcd executable or receipt changed",
+        ));
+    }
     Ok(Snapshot {
-        receipt: Fingerprint::read(&receipt)?,
-        bin,
+        root: directory_id(root)?,
+        directory,
+        receipt: before,
+        bin: data.executable,
     })
 }
 
@@ -90,7 +106,7 @@ pub(super) fn owned_bin(packages: &Path, bin: &Path) -> bool {
     dir.parent() == Some(packages)
         && releases::valid(version)
         && bin == dir.join("etcd")
-        && snapshot(dir, version).is_ok_and(|s| s.bin.is_some())
+        && snapshot(packages, dir, version).is_ok()
 }
 
 impl VersionProvider for EtcdModule {
@@ -105,19 +121,23 @@ impl VersionProvider for EtcdModule {
         let mut rows = Vec::new();
         for version in versions {
             let dir = root.join(format!("etcd-{version}"));
-            let state = match snapshot(&dir, &version) {
-                Ok(current) => Some(current),
+            let (state, removal_identity) = match snapshot(&root, &dir, &version) {
+                Ok(current) => {
+                    let identity = current.identity()?;
+                    (Some(current), Some(identity))
+                }
                 // Temporary I/O failure is not evidence of uninstallation. Never
                 // reuse this snapshot for deletion without a fresh identity check.
                 Err(e) if matches!(e.code, "permission" | "io") => {
-                    catalog.get(&version).cloned().flatten()
+                    (catalog.get(&version).cloned().flatten(), None)
                 }
-                Err(_) => None,
+                Err(_) => (None, None),
             };
             rows.push(ReleaseInfo {
                 url: releases::url(&version),
                 version: version.clone(),
-                installed: state.as_ref().is_some_and(|s| s.bin.is_some()),
+                installed: state.is_some(),
+                removal_identity,
                 managed: state.is_some(),
             });
             entries.insert(version, state);
@@ -172,44 +192,88 @@ impl VersionProvider for EtcdModule {
         true
     }
     fn uninstall(&self, version: &str) -> Result<()> {
+        if let Some(warning) = self.remove_package(version, None)? {
+            return Err(Error::new("cleanup", warning));
+        }
+        Ok(())
+    }
+    fn uninstall_confirmed(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
+        let identity = identity
+            .ok_or_else(|| Error::new("ownership", "Refresh the Etcd version before removal"))?;
+        self.remove_package(version, Some(identity))
+    }
+}
+
+impl EtcdModule {
+    fn remove_package(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
+        use flyenv_module_api::service::ServiceAction;
         let mut catalog = lock(&self.packages.catalog)?;
         let _op = lock(&self.operation)?;
         let expected = catalog
             .get(version)
             .and_then(Option::as_ref)
             .ok_or_else(|| Error::new("ownership", "Select a managed Etcd version"))?;
-        self.packages.transfer.while_idle(|| {
+        let changed = || Error::new("ownership", "Etcd installation changed since confirmation");
+        if let Some(token) = identity
+            && token != expected.identity()?
+        {
+            return Err(changed());
+        }
+        let warning = self.packages.transfer.while_idle(|| {
             let root = self.owner.path.join("packages");
             let dir = root.join(format!("etcd-{version}"));
+            let verify = || -> Result<()> {
+                check_active()?;
+                if snapshot(&root, &dir, version)? != *expected {
+                    return Err(changed());
+                }
+                Ok(())
+            };
+            verify()?;
             let status = self.status()?;
             let active = matches!(
                 status.state,
                 Phase::Starting | Phase::Running | Phase::Stopping
             ) || lock(&self.service)?.has_child();
             if active && status.bin.as_ref().is_none_or(|b| b.starts_with(&dir)) {
-                return Err(Error::new(
-                    "running",
-                    "Stop this Etcd member before uninstalling",
-                ));
+                let bin = dir.join("etcd");
+                if identity.is_none()
+                    || status.bin.as_ref() != Some(&bin)
+                    || status.state != Phase::Running
+                {
+                    return Err(Error::new(
+                        "running",
+                        "Stop this Etcd member before uninstalling",
+                    ));
+                }
+                self.verify_active_owner(ServiceAction::Stop, Some(&bin))?;
+                verify()?;
+                self.stop(ServiceAction::Stop)?;
+                if lock(&self.service)?.has_child() {
+                    return Err(Error::new("running", "Etcd is still running"));
+                }
             }
-            directory_id(&root)?;
             let trash = tempfile::Builder::new()
                 .prefix(".uninstall-")
                 .tempdir_in(&root)?;
-            if snapshot(&dir, version)? != *expected {
-                return Err(Error::new(
-                    "ownership",
-                    "Etcd installation changed since refresh",
-                ));
-            }
-            check_active()?;
-            fs::rename(&dir, trash.path().join("package"))?;
+            verify()?;
+            let moved = trash.path().join("package");
+            fs::rename(&dir, &moved)?;
+            // Never let TempDir drop delete a replacement raced into the source path.
+            let recovery = trash.keep();
             self.packages.revision.fetch_add(1, Ordering::Release);
-            trash.close()?;
-            Ok(())
+            if !snapshot(&root, &moved, version).is_ok_and(|actual| actual == *expected) {
+                return Ok(Some(format!(
+                    "Installation changed. Preserved files at {}",
+                    moved.display()
+                )));
+            }
+            Ok(fs::remove_dir_all(&recovery)
+                .err()
+                .map(|e| format!("{}: {e}", recovery.display())))
         })?;
         catalog.insert(version.to_owned(), None);
-        Ok(())
+        Ok(warning)
     }
 }
 
@@ -344,7 +408,7 @@ mod tests {
         )
         .unwrap();
         let cache = app.owner.create_subdirectory(Path::new("cache")).unwrap();
-        fs::write(cache.join("versions.json"), br#"["3.7.1"]"#).unwrap();
+        fs::write(cache.join(releases::CACHE), br#"["3.7.1"]"#).unwrap();
         let dir = app
             .owner
             .create_subdirectory(Path::new("packages/etcd-3.7.1"))
@@ -411,7 +475,7 @@ mod tests {
         let second = dir.with_file_name("etcd-3.7.2");
         fs::create_dir(&second).unwrap();
         fs::write(
-            app.owner.path.join("cache/versions.json"),
+            app.owner.path.join("cache").join(releases::CACHE),
             br#"["3.7.2","3.7.1"]"#,
         )
         .unwrap();
@@ -422,6 +486,7 @@ mod tests {
         assert!(removal.is_err());
         let rows = result.unwrap();
         assert!(!rows[0].installed && rows[1].installed);
+        assert!(rows[1].removal_identity.is_none());
         assert!(dir.join("etcd").exists());
     }
 
@@ -439,11 +504,82 @@ mod tests {
         fs::remove_file(dir.join("etcd")).unwrap();
         assert!(app.uninstall("3.7.1").is_err());
         let row = app.catalog().unwrap().pop().unwrap();
-        assert!(!row.installed && row.managed);
-        app.uninstall("3.7.1").unwrap();
-        assert_eq!(app.installation_revision(), 1);
+        assert!(!row.installed && !row.managed && row.removal_identity.is_none());
+        assert!(app.uninstall("3.7.1").is_err());
+        assert_eq!(app.installation_revision(), 0);
         assert_eq!(fs::read(profile.join("member-data")).unwrap(), b"saved");
+        assert!(dir.is_dir());
+    }
+
+    #[test]
+    fn replacing_only_the_root_invalidates_the_confirmation() {
+        let temp = tempfile::tempdir().unwrap();
+        let (app, dir) = fixture(temp.path());
+        write_receipt(&dir);
+        let token = app.catalog().unwrap().remove(0).removal_identity.unwrap();
+        let root = dir.parent().unwrap();
+        let former = temp.path().join("former");
+        fs::rename(root, &former).unwrap();
+        fs::create_dir(root).unwrap();
+        fs::rename(former.join("etcd-3.7.1"), &dir).unwrap();
+        assert!(app.uninstall_confirmed("3.7.1", Some(&token)).is_err());
+        assert!(app.catalog().unwrap()[0].installed);
+        assert!(app.uninstall_confirmed("3.7.1", Some(&token)).is_err());
+        assert!(dir.join("etcd").exists());
+    }
+
+    #[test]
+    fn refreshed_replacement_does_not_inherit_the_open_confirmation() {
+        let temp = tempfile::tempdir().unwrap();
+        let (app, dir) = fixture(temp.path());
+        write_receipt(&dir);
+        let original = app.catalog().unwrap().remove(0).removal_identity.unwrap();
+        fs::rename(&dir, temp.path().join("original")).unwrap();
+        fs::create_dir(&dir).unwrap();
+        write_receipt(&dir);
+        let next = app.catalog().unwrap().remove(0).removal_identity.unwrap();
+        assert_ne!(original, next);
+        for stale in [None, Some(original.as_str())] {
+            assert_eq!(
+                app.uninstall_confirmed("3.7.1", stale).unwrap_err().code,
+                "ownership"
+            );
+            assert!(dir.join("etcd").exists());
+        }
+        assert_eq!(app.uninstall_confirmed("3.7.1", Some(&next)).unwrap(), None);
         assert!(!dir.exists());
+        assert!(temp.path().join("original/etcd").exists());
+    }
+
+    #[test]
+    fn failed_cleanup_reports_the_remaining_directory_without_replaying_delete() {
+        let temp = tempfile::tempdir().unwrap();
+        let (app, dir) = fixture(temp.path());
+        write_receipt(&dir);
+        let token = app.catalog().unwrap().remove(0).removal_identity.unwrap();
+        let locked = dir.join("locked");
+        fs::create_dir(&locked).unwrap();
+        fs::write(locked.join("file"), "data").unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o500)).unwrap();
+        let warning = app
+            .uninstall_confirmed("3.7.1", Some(&token))
+            .unwrap()
+            .unwrap();
+        let recovery = fs::read_dir(dir.parent().unwrap())
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .find(|p| p.join("package/locked").exists())
+            .unwrap();
+        fs::set_permissions(
+            recovery.join("package/locked"),
+            fs::Permissions::from_mode(0o700),
+        )
+        .unwrap();
+        assert!(warning.contains(recovery.to_str().unwrap()));
+        assert!(!dir.exists());
+        assert_eq!(app.installation_revision(), 1);
+        assert!(!app.catalog().unwrap()[0].installed);
+        assert!(app.uninstall_confirmed("3.7.1", Some(&token)).is_err());
     }
 
     #[test]

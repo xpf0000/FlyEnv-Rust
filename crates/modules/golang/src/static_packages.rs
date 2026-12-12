@@ -196,6 +196,7 @@ impl VersionProvider for Packages {
                 url: release.url(),
                 installed,
                 managed,
+                removal_identity: None,
             });
         }
         rows.sort_by_cached_key(|row| std::cmp::Reverse(release(&row.version)));

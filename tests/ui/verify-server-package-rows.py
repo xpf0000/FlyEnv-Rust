@@ -144,9 +144,12 @@ def run(mode):
                           + 'app.onDialog(()=>"Cancel")\n' + press(identity) + inspect(command(installed)))
                     if module == "etcd":
                         steps('expect(app.count("id:tab-port")).toBe(0)\n'
-                              + press("copy-catalog-brew-etcd-" + version)
-                              + 'await app.waitUntil(()=>app.clipboard()==='
-                              + json.dumps("brew " + ("uninstall" if installed else "install") + " etcd") + ')\n')
+                              + press("copy-catalog-brew-etcd-" + version))
+                        expected_copy = "brew " + ("uninstall" if installed else "install") + " etcd"
+                        deadline = time.monotonic() + 5
+                        while subprocess.check_output(["/usr/bin/pbpaste"], text=True) != expected_copy:
+                            assert time.monotonic() < deadline, "Etcd command not found on macOS pasteboard"
+                            time.sleep(0.05)
                     if module == "nginx" and source == "brew":
                         steps(wait("brew-shell") + wait("brew-install") + wait("tab-static"))
                     if mode == "system":

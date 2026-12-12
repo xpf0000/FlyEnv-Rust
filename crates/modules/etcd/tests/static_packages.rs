@@ -201,6 +201,21 @@ fn cached_zip_must_match_publisher_and_active_member_cannot_be_removed() {
         .unwrap();
     assert_eq!(live.state, Phase::Running);
     assert_eq!(versions.uninstall(version).unwrap_err().code, "running");
+    let token = versions
+        .catalog()
+        .unwrap()
+        .into_iter()
+        .find(|row| row.version == version)
+        .unwrap()
+        .removal_identity
+        .unwrap();
+    let receipt = bin.with_file_name(".flyenv-install.json");
+    let before = fs::read(&receipt).unwrap();
+    fs::rename(&receipt, receipt.with_extension("old")).unwrap();
+    fs::write(&receipt, before).unwrap();
+    assert!(versions.uninstall_confirmed(version, Some(&token)).is_err());
+    versions.catalog().unwrap();
+    assert!(versions.uninstall_confirmed(version, Some(&token)).is_err());
     assert_eq!(service.status().unwrap().pid, live.pid);
     assert!(bin.is_file());
     assert_eq!(

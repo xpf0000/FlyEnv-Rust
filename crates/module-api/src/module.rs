@@ -88,6 +88,15 @@ pub trait VersionProvider: Send + Sync {
         false
     }
     fn uninstall(&self, version: &str) -> Result<()>;
+    /// Return a warning only when the removal committed but some cleanup failed.
+    fn uninstall_confirmed(
+        &self,
+        version: &str,
+        _identity: Option<&str>,
+    ) -> Result<Option<String>> {
+        self.uninstall(version)?;
+        Ok(None)
+    }
 }
 
 type OperationHandler<'a> = dyn Fn(&str) -> Result<String> + 'a;

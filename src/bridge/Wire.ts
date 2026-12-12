@@ -137,12 +137,14 @@ export interface VersionRemoval {
   version: string
   confirmed: boolean
   confirmation?: string
+  removalIdentity?: string
 }
 export interface Version {
   version: string
   url: string
   installed: boolean
   managed: boolean
+  removalIdentity?: string
 }
 export interface Download {
   state: TransferState

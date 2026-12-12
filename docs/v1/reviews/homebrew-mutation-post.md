@@ -31,3 +31,11 @@
 另核对到版本表和标准服务拒绝原因已连接中英文词典。旧 Nginx 直达 `terminal.open` 将服务占用错误映射为通用 terminal，`src/bridge/index.ts` 对 serviceInUse 的翻译不会生效。需要保持旧请求兼容并核对中文提示。
 
 复审只读现有运行材料，包括 `/tmp/flyenv-brew-pty-{red,final}.log`、`dist/.v1-work/brew-mac-project-{red,green}.log`、`guarded-combined.log`、`Homebrew.test.tsx.log` 与 `TerminalProviders.test.tsx.log`。可见终端红测三项失败，返修后终端 4 个单元测试、5 个受管用例及 4 个普通终端用例通过，集成实测记录中私有 Cellar 的 etcd PID 为 4198。复审人未启动 GUI、Cargo 或系统包变更。上述测试通过范围不包含实际系统软件写入。
+
+## 最终返修复核 2fe5b90
+
+复审人 `/root/brew_post`。**APPROVED**，范围为 macOS 普通 Homebrew 公式 install、uninstall 的准入、受管终端回收与旧客户端占用错误传递。前两轮提出的四项问题和旧入口错误码问题均已修正。
+
+- **关机与锁等待。** 原版 `ForkManager.ts:189–199` 在终端准备完成后再次检查关机。新版 `HomebrewCoordinator::admit` 在读取服务登记后先检查，再将同一请求的 check_active 传入 open_managed。`crates/terminal/src/lib.rs:127–155` 持有 lifecycle 锁后，确认需要新会话才调 before_start，成功后方可调用 Session::start。拒绝时不会建立会话或登记新包操作，恢复已有会话不会重发命令。普通终端保持原有行为。测试 draining_while_waiting_for_lifecycle_cannot_open_a_package_session 在控制锁期间设置关闭标志，断言回调持锁、返回关闭错误且会话表为空。另有 shutdown_during_ownership_check_prevents_pty_submission 使用实际请求取消令牌并核对无变更标记。
+- **旧客户端。** `HomebrewCoordinator::open` 和 `TerminalRuntime::open` 保留原始结构化错误。已核对 `terminal.open` 带 nginx、无模块两种旧请求与 `terminal.catalogOpen` 在同一 Cellar 服务运行时均返回 serviceInUse。原进程 PID 不变，夹具的 install 和 uninstall 均未调用。`src/bridge/index.ts` 据此选择 `src/lang/common.ts` 的中英文提示。旧入口对 terminal.brew_busy 的处理仍保留。
+- **证据范围。** 独立查阅 `dist/.v1-work/brew-lifecycle.log`，终端 5 个单元测试、5 个受管用例、4 个普通终端用例、12 个包管理器用例和服务目录行测试通过。`dist/.v1-work/brew-mac-settled.log` 记录真实 etcd PID 21023 与私有包管理器的集成测试通过。复审未运行 Cargo、GUI 或真实系统包变更。中文窗口提示、真实系统前缀写入和各引擎的慢重启实机并发仍按对应工作流另验。首次采样前已完全脱离的子进程限制仍如上所述。

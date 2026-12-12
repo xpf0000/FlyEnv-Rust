@@ -10,7 +10,11 @@ use std::time::{Duration, Instant, SystemTime};
 
 const CATALOG: &str = "https://api.one-env.com/api/version/fetch";
 const METADATA: &str = "https://api.github.com/repos/etcd-io/etcd/releases";
-const CACHE: &str = "versions.json";
+pub(super) const CACHE: &str = if cfg!(target_arch = "aarch64") {
+    "versions-mac-arm64.json"
+} else {
+    "versions-mac-amd64.json"
+};
 const LIMIT: usize = 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(30);
 const CACHE_AGE: Duration = Duration::from_secs(3600);

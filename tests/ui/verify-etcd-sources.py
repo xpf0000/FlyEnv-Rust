@@ -7,12 +7,14 @@ import shutil
 import socket
 import subprocess
 import tempfile
+from urllib.parse import quote
 
 from native_window import live_window
 from node_window import application_environment, show_node_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--archive", type=Path, required=True, help="An official etcd-<version>.zip cache entry")
+parser.add_argument("--other-bin", type=Path, help="Copy another real etcd server to check selection after removal")
 parser.add_argument("--screenshots-dir", type=Path)
 args = parser.parse_args()
 archive = args.archive.resolve(strict=True)
@@ -70,7 +72,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-static-window-", dir="/tmp"
             assert (destination / name).is_file() and not (destination / name).is_symlink()
         assert f"etcd Version: {version}" in subprocess.check_output([binary, "--version"], text=True)
         steps(click("tab-service") + click(select) + click("tab-versions") + action("Uninstall")
-              + click(package) + shot("manual") + click("version-delete-force")
+              + click(package) + 'await app.waitFor("id:version-delete-force")\n' + shot("manual") + click("version-delete-force")
               + 'await app.paste("id:version-delete-input",{text:"force delete"})\n'
               + 'expect(app.enabled("id:version-delete-confirm")).toBe(false)\n'
               + 'expect(app.texts().some(t=>t.includes("It does not just remove a link"))).toBe(true)\n'
@@ -93,6 +95,17 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-static-window-", dir="/tmp"
     profile = json.loads(preferences.read_text())
     assert profile["selected"] == str(binary), profile
     other = str(base / "outside" / "etcd")
+    if args.other_bin:
+        original = args.other_bin.resolve(strict=True)
+        banner = subprocess.check_output([original, "--version"], text=True, env={"HOME": str(base)})
+        release = next(line.split(": ")[1] for line in banner.splitlines() if line.startswith("etcd Version: "))
+        assert release != version and all(x.isdigit() for x in release.split("."))
+        sibling = base / "legacy" / "app" / "etcd" / release / "etcd"
+        sibling.parent.mkdir(parents=True)
+        shutil.copy2(original, sibling)
+        other = str(sibling)
+        selected = (f'await app.waitUntil(()=>app.accessibility("id:select-{quote(other, safe="")}")?.selected===true,'
+                    '{timeout:20000})\n')
     profile["notes"] = {str(binary): "Release test", other: "Unrelated version"}
     preferences.write_text(json.dumps(profile))
     with live_window("App.tsx", home, env=env, startup_timeout=1200) as steps:
@@ -114,5 +127,27 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-static-window-", dir="/tmp"
         assert hashlib.sha256(cached.read_bytes()).digest() == hashlib.sha256(archive.read_bytes()).digest()
         assert (root / "etcd.yaml").read_bytes() == config
         prefs = json.loads((root / "preferences.json").read_text())
-        assert prefs["selected"] == "" and prefs["notes"] == {other: "Unrelated version"}, prefs
+        assert prefs["selected"] == (other if args.other_bin else "") and prefs["notes"] == {other: "Unrelated version"}, prefs
+        if args.other_bin:
+            steps(click("tab-service") + selected)
+    if args.other_bin:
+        # Reopen on the surviving version. Reinstalling the package makes it a
+        # non-current removal target, even when it sorts ahead of the selection.
+        with live_window("App.tsx", home, env=env, startup_timeout=1200) as steps:
+            steps(click("nav-etcd") + selected + click("tab-versions") + action("Install")
+                  + click(package) + action("Uninstall") + click("tab-service") + selected)
+        assert binary.is_file()
+        assert json.loads(preferences.read_text()) == prefs
+        preferences.write_text(json.dumps({**prefs, "notes": {**prefs["notes"], str(binary): "Non-current"}}))
+        with live_window("App.tsx", home, env=env, startup_timeout=1200) as steps:
+            steps(click("nav-etcd") + selected + click("tab-versions") + action("Uninstall") + click(package)
+                  + 'await app.waitUntil(()=>app.texts().some(t=>t.includes("Non-current")))\n'
+                  + click("version-delete-force")
+                  + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
+                  + click("version-delete-confirm") + action("Install") + click("tab-service") + selected)
+        assert not destination.exists() and sibling.is_file()
+        assert json.loads(preferences.read_text()) == prefs
+        with live_window("App.tsx", home, env=env, startup_timeout=1200) as steps:
+            steps(click("nav-etcd") + selected)
+        print("Etcd", release, "retained as the selected server after both removals and reopen")
     print("Etcd", version, "verified ZIP, scanned tools, two sources, cancellation, reopen, removal and cache retention")

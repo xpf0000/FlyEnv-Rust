@@ -18,3 +18,5 @@ macOS arm64。原版 c39c72d 的[前审](../../reviews/homebrew-mutation-pre.md)
 - `cargo test --locked -p flyenv-terminal` 13 项、`cargo test --locked -p flyenv-core package_manager`、application 的 ownership_snapshot_waits、etcd_sources、server_package_rows、mongodb_packages、package_catalog 常规项、架构 runtime 与自测、四 crate Clippy 通过。wire --write --self-test 匹配 43 个 DTO 和枚举、102 个模块方法。homebrew_admission 的 PID 4198 复跑通过，覆盖取消后返回 0、继续占用、项目与包双向拦截和停止重试。夹具写入局限于测试前缀。
 
 第二轮复核发现关机时若 terminal 生命周期锁正由另一关闭操作占用，锁前的取消检查仍可能过早。增加受管 PTY 持锁后、创建会话前的检查。draining_while_waiting_for_lifecycle_cannot_open_a_package_session 在持锁期间发出关闭，释放后拒绝建立会话，活动表为空。旧客户端收到 serviceInUse 结构化错误，沿用同一中英文提示。terminal、core 包管理器、wire 自测、server_package_rows 和真实服务 PID 21023 复跑通过。NSH 的 Homebrew、TerminalProviders、PackageCatalog 和 StaticController 共 8 项通过，nsh check 退出 0。
+
+普通窗口用私有程序验证 Etcd、Nginx、Redis 和 PostgreSQL 的完整行操作，包括显式取消、确认中的实际参数、终端隐藏后的刷新和选择保留。[命令与实测](etcd-sources.md)

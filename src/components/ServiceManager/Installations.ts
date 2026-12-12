@@ -17,12 +17,36 @@ function discovery(module: string, client: TableClient, current: () => boolean) 
     },
     current,
   )
+  let removed: { bin: string } | undefined
   return {
     preferences,
+    forgetRemoved: async (bin: string) => {
+      try {
+        await preferences.forgetRemoved(bin)
+      } finally {
+        // The deletion already committed. Even a failed note write must not
+        // prevent the independent refresh of surviving installations.
+        if (current()) removed = { bin }
+      }
+    },
     scan: async (force = true) => {
+      const pending = removed
       await preferences.load()
       if (!current()) return []
-      return client.scanReport(preferences.directories(), force)
+      const report = await client.scanReport(preferences.directories(), force)
+      if (pending && pending === removed && current() && !report.error) {
+        const remaining = report.items.filter(item => item.bin !== pending.bin && item.version)
+        const first = remaining[0]
+        try {
+          // Recheck in the serialized save so a newer user choice wins.
+          if (first) await preferences.choose(first.bin, () =>
+            pending === removed && !remaining.some(item => item.bin === preferences.confirmed()))
+          if (pending === removed) removed = undefined
+        } catch (error) {
+          if (current()) fail(error)
+        }
+      }
+      return report
     },
     confirmedSelection: preferences.confirmed,
     fail
@@ -101,5 +125,5 @@ export function serviceInstallationTable(module: string, name: string, client: S
   const { select, provider } = bindings(name, client, current, source.preferences, list)
   provider.service = { status: list.service, busy: list.serviceBusy, run: list.serviceAction,
     canSwitchVersion: !!options?.switchVersion }
-  return { list, provider, forgetRemoved: source.preferences.forgetRemoved }
+  return { list, provider, forgetRemoved: source.forgetRemoved }
 }

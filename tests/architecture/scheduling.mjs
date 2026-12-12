@@ -58,7 +58,9 @@ const fixtures = {
 }
 registerHooks({ resolve(name, context, next) {
   if (Object.hasOwn(fixtures, name)) return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(fixtures[name]) }
-  if (["../navigation", "./ModuleVisibility", "./ConfigRestarts"].includes(name)) return next(name + ".ts", context)
+  if (["../navigation", "./ModuleVisibility", "./ConfigRestarts",
+    "../../core/Module/ModuleInstalledItem", "../../core/Module/VersionPreferences"].includes(name))
+    return next(name + ".ts", context)
   return next(name, context)
 } })
 const { lazyService } = await import("../../src/core/Module/LazyService.ts")
@@ -408,3 +410,75 @@ for (const [fontSize, lineHeight, size, height] of [
   [14, 8, 14, 8], [3, 0.1, 6, 8], [114, 180, 100, 150], [15, -1, 15, 23],
 ]) assert.deepEqual(editorMetrics({fontSize, lineHeight}), {fontSize:size, lineHeight:height})
 console.log("PASS macOS Monaco defaults, fractions, clamps and multiplier boundary")
+
+// Exercise the normal installation table and ordered preference queue. The
+// bridge fixture outlives the table so a fresh owner must recover the choice.
+fixtures["../../bridge"] = fixtures["../bridge"]
+fixtures["../../lang/index"] = 'export const t = key => key'
+fixtures["../../core/Notification"] = 'export const fail = error => globalThis.fixture.errors.push(error.message); export const notify = () => {}'
+const { serviceInstallationTable } = await import("../../src/components/ServiceManager/Installations.ts")
+async function deletionCase(selected, survivors, expected, scenario) {
+  const deleted = "/managed/etcd"
+  const notes = { [deleted]: "remove", "/a": "A", "/b": "B" }
+  let disk = { selected, dirs: ["/custom"], notes }
+  fixture.errors = []
+  let resumeChoice, rejectChoice = scenario === "write failure"
+  fixture.request = async (route, values) => {
+    if (route === "etcdPreferences.save") {
+      if (values.selected === "/b" && scenario === "new choice")
+        await new Promise(resolve => { resumeChoice = resolve })
+      if (values.selected === "/a" && rejectChoice) {
+        rejectChoice = false
+        throw Error("write failure")
+      }
+      disk = structuredClone(values)
+    } else assert.equal(route, "etcdPreferences.get")
+    return structuredClone(disk)
+  }
+  const rows = bins => ({items: bins.map(bin => ({bin, version: "3.7.4"})), issues: [], error: null})
+  const client = { scanReport: async () => rows([deleted, ...survivors]) }
+  const open = () => serviceInstallationTable("etcd", "Etcd", client, () => true)
+  const { list, provider, forgetRemoved } = open()
+  assert(await list.scan())
+  assert.equal(list.selected(), selected)
+  let complete
+  client.scanReport = () => new Promise(resolve => { complete = resolve })
+  const prior = list.scan()
+  await settle()
+  await forgetRemoved(deleted)
+  if (scenario === "new choice") provider.selectVersion("/b")
+  const refresh = list.refreshAfterChange()
+  const fresh = rows(survivors)
+  if (scenario === "scan failure") fresh.error = Error("scan failure")
+  client.scanReport = async () => fresh
+  complete(rows([deleted, ...survivors]))
+  await prior
+  if (scenario === "new choice") {
+    await settle()
+    resumeChoice()
+  }
+  assert.equal(await refresh, scenario !== "scan failure")
+  if (scenario === "scan failure" || scenario === "write failure") {
+    assert.equal(fixture.errors.shift(), scenario)
+    assert.equal(disk.selected, "")
+    assert.equal(list.selected(), "")
+    if (scenario === "write failure") assert.equal(list.installations().length, survivors.length)
+    fresh.error = null
+    assert(await list.scan())
+  }
+  assert.equal(list.selected(), expected)
+  assert.deepEqual(disk, {selected: expected, dirs: ["/custom"], notes: {"/a": "A", "/b": "B"}})
+  const reopened = open()
+  assert(await reopened.list.scan(false))
+  assert.equal(reopened.list.selected(), expected)
+  assert.equal(reopened.provider.notes.get("/b"), "B")
+  assert.equal(reopened.provider.notes.get(deleted), "")
+  assert.deepEqual(fixture.errors, [])
+}
+await deletionCase("/managed/etcd", ["/a", "/b"], "/a")
+await deletionCase("/b", ["/a", "/b"], "/b")
+await deletionCase("/managed/etcd", [], "")
+await deletionCase("/managed/etcd", ["/a", "/b"], "/b", "new choice")
+await deletionCase("/managed/etcd", ["/a"], "/a", "scan failure")
+await deletionCase("/managed/etcd", ["/a"], "/a", "write failure")
+console.log("PASS deletion reselects the first surviving installation after a fresh scan and preserves other notes across reopen")

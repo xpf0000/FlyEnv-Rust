@@ -61,7 +61,7 @@ export class ModuleClient<
   download = (args: Readonly<{ version: string }>) => this.call<Download>("download", args)
   cancel = () => this.call<Download>("cancel")
   uninstall = (args: Readonly<VersionRemoval & { confirmed: true }>) =>
-    this.call<{ removed: string }>("uninstall", args)
+    this.call<{ removed: string; warning?: string }>("uninstall", args)
   private modeWrite = Promise.resolve()
   configTools = {
     reveal: () => FlyEnv.revealConfig(this.moduleId),

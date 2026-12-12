@@ -7,6 +7,12 @@ pub struct VersionRemoval {
     pub confirmed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirmation: Option<String>,
+    #[serde(
+        default,
+        rename = "removalIdentity",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub removal_identity: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
@@ -45,4 +51,6 @@ pub struct ReleaseInfo {
     pub url: String,
     pub installed: bool,
     pub managed: bool,
+    #[serde(rename = "removalIdentity", skip_serializing_if = "Option::is_none")]
+    pub removal_identity: Option<String>,
 }

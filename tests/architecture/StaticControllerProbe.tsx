@@ -47,14 +47,16 @@ function source(version: string) {
     confirms: 0,
     cancel: 0,
     deleted: "",
+    removedIdentity: "",
     started: "",
   }
+  let empty = false
   let catalogOK = true
   const controller = new StaticController({
     catalog: async () => {
       counts.read++
       if (!catalogOK) throw Error("catalog offline")
-      return [item(version)]
+      return empty ? [] : [item(version)]
     },
     download: (request) => {
       counts.started += request.version
@@ -70,6 +72,7 @@ function source(version: string) {
     },
     uninstall: async (request) => {
       counts.deleted += request.version
+      counts.removedIdentity = request.removalIdentity ?? ""
     },
     refreshInstalled: async () => {
       counts.scan++
@@ -101,6 +104,7 @@ function source(version: string) {
     nextConfirm: () => {
       confirm = deferred<boolean>()
     },
+    setEmpty: (value: boolean) => { empty = value },
     setCatalog: (ok: boolean) => {
       catalogOK = ok
     },
@@ -112,6 +116,17 @@ async function verify() {
   function check(ok: boolean, what: string) {
     if (!ok) throw Error(what)
   }
+  const blank = source("recovered")
+  blank.setEmpty(true)
+  const detach = blank.controller.enter()
+  await blank.controller.refresh()
+  detach()
+  blank.setEmpty(false)
+  const returned = blank.controller.enter()
+  await pause()
+  check(blank.counts.read === 2 && blank.controller.catalog()[0]?.version === "recovered", "reload on empty")
+  returned()
+  blank.controller.dispose()
   const a = source("one"),
     b = source("two")
   const leave = a.controller.enter(),
@@ -180,12 +195,14 @@ async function verify() {
   await remove
   check(a.counts.confirms === 1 && !a.counts.deleted, "cancelled confirmation")
   a.nextConfirm()
+  installed.removalIdentity = "before"
   const again = a.controller.uninstall(installed)
+  installed.removalIdentity = "replaced"
   installed.version = "next selection"
   a.confirm().resolve(true)
   await again
   check(
-    a.counts.deleted === "changed selection" && a.counts.scan === 2,
+    a.counts.deleted === "changed selection" && a.counts.removedIdentity === "before" && a.counts.scan === 2,
     "immutable target",
   )
   const reenter = a.controller.enter()

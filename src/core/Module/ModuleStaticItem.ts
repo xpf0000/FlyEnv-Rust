@@ -15,7 +15,7 @@ export interface StaticOperations {
   download(request: Readonly<{ version: string }>): Promise<Transfer>
   cancel(): Promise<Transfer>
   uninstall(request: Readonly<VersionRemoval & { confirmed: true }>): Promise<unknown>
-  confirmUninstall(version: string): Promise<boolean | string>
+  confirmUninstall(version: string, identity?: string): Promise<boolean | string>
   refreshInstalled(): Promise<boolean>
   partial(version: string): void
   fail(error: unknown): void
@@ -53,7 +53,7 @@ export class StaticController {
       .then((items) => {
         if (this.disposed) return false
         this.catalog.set(items)
-        this.loaded = true
+        this.loaded = items.length > 0
         return true
       })
       .catch((error) => {
@@ -183,12 +183,13 @@ export class StaticController {
   }
   async uninstall(item: ModuleStaticItem) {
     if (this.active() || item.disabled || !(item.managed ?? item.installed)) return
-    const version = item.version
+    const { version, removalIdentity } = item
     await this.change(async () => {
-      const choice = await this.provider.confirmUninstall(version)
+      const choice = await this.provider.confirmUninstall(version, removalIdentity)
       if (!choice || this.disposed) return
       const request = Object.freeze({
         version, confirmed: true as const,
+        ...(removalIdentity ? { removalIdentity } : {}),
         ...(typeof choice === "string" ? { confirmation: choice } : {}),
       })
       await this.provider.uninstall(request)

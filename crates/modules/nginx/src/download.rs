@@ -120,6 +120,7 @@ fn catalog_rows(packages: &Path, releases: &[Release]) -> Result<Vec<ReleaseInfo
             url: r.url.clone(),
             installed: package_executable(&dir),
             managed,
+            removal_identity: None,
         });
     }
     result.sort_by_cached_key(|r| {

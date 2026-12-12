@@ -334,6 +334,7 @@ fn serialize_bridge_contracts() {
             version: "1".into(),
             confirmed: true,
             confirmation: Some("Force Delete".into()),
+            removal_identity: Some("snapshot".into()),
         }]),
     );
     common.insert(
@@ -342,7 +343,8 @@ fn serialize_bridge_contracts() {
             version: "1".into(),
             url: "fixture".into(),
             installed: false,
-            managed: false
+            managed: false,
+            removal_identity: Some("snapshot".into()),
         }]),
     );
     common.insert(
