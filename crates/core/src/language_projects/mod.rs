@@ -10,6 +10,7 @@ use crate::files;
 use flyenv_module_api::module::ModuleOperation;
 use flyenv_shared::{Error, Result, lock};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::{
     collections::BTreeSet,
     io::Write,
@@ -69,9 +70,46 @@ pub struct LanguageProject {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectPortInputs {
+    id: String,
+    primary: String,
+    additional: Option<Vec<String>>,
+    quick_primary: String,
+}
+
+// The full editor uses JSON literals. Inline editing starts with String(value ?? '').
+// Both are read-only projections of this revision, never fields of a Save request.
+impl ProjectPortInputs {
+    fn new(id: &str, primary: Option<&Value>, additional: Option<&Value>) -> Self {
+        fn quick(value: &Value) -> String {
+            match value {
+                Value::Null => String::new(),
+                Value::String(s) => s.clone(),
+                Value::Object(_) => "[object Object]".into(),
+                Value::Array(items) => items.iter().map(quick).collect::<Vec<_>>().join(","),
+                _ => value.to_string(),
+            }
+        }
+        Self {
+            id: id.to_owned(),
+            primary: primary.map(Value::to_string).unwrap_or_default(),
+            quick_primary: primary.map(quick).unwrap_or_default(),
+            additional: match additional {
+                None => Some(Vec::new()),
+                Some(Value::Array(items)) => Some(items.iter().map(Value::to_string).collect()),
+                Some(_) => None,
+            },
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct ProjectList {
     revision: String,
     items: Vec<LanguageProject>,
+    port_inputs: Vec<ProjectPortInputs>,
 }
 
 #[derive(Deserialize)]
@@ -125,25 +163,36 @@ fn project_id() -> Result<String> {
 impl LanguageProject {
     // Decode a view of stored data only. Zero is never a link or a valid service
     // port. Keep the original JSON in Snapshot and the Save request type strict.
-    fn from_stored(mut row: serde_json::Value) -> Result<Self> {
-        use serde_json::Value;
-        fn inspect(port: &mut Value) {
-            if !matches!(port.as_u64(), Some(1..=65535)) {
-                *port = Value::from(0);
+    fn from_stored(mut row: Value) -> Result<(Self, Option<ProjectPortInputs>)> {
+        fn port(value: &Value) -> u32 {
+            match value.as_u64() {
+                Some(n @ 1..=65535) => n as u32,
+                _ => 0,
             }
         }
-        if let Some(fields) = row.as_object_mut() {
-            inspect(fields.entry("projectPort").or_insert(Value::Null));
-            // An absent list predates support for extra ports. An explicitly
-            // malformed list must remain visible until the user corrects it.
-            if let Some(extra) = fields.get_mut("additionalProjectPorts") {
-                match extra {
-                    Value::Array(ports) => ports.iter_mut().for_each(inspect),
-                    _ => *extra = Value::Array(vec![Value::from(0)]),
-                }
-            }
-        }
-        serde_json::from_value(row).map_err(|e| Error::new("projects", e))
+        let fields = row
+            .as_object_mut()
+            .ok_or_else(|| Error::new("projects", "Invalid stored record"))?;
+        let primary = fields.insert("projectPort".into(), Value::from(0));
+        let additional = fields.remove("additionalProjectPorts");
+        let mut project: Self =
+            serde_json::from_value(row).map_err(|e| Error::new("projects", e))?;
+        project.project_port = primary.as_ref().map_or(0, port);
+        project.additional_project_ports = match &additional {
+            None => Vec::new(),
+            Some(Value::Array(ports)) => ports.iter().map(port).collect(),
+            Some(_) => vec![0],
+        };
+        let inputs = (!project.valid_ports())
+            .then(|| ProjectPortInputs::new(&project.id, primary.as_ref(), additional.as_ref()));
+        Ok((project, inputs))
+    }
+
+    fn valid_ports(&self) -> bool {
+        let mut ports = BTreeSet::new();
+        std::iter::once(&self.project_port)
+            .chain(&self.additional_project_ports)
+            .all(|p| (1..=65535).contains(p) && ports.insert(*p))
     }
 
     fn validate(&mut self) -> Result<()> {
@@ -167,14 +216,11 @@ impl LanguageProject {
                 "A service project needs a command or a run file",
             ));
         }
-        let mut ports = BTreeSet::new();
-        for port in std::iter::once(&self.project_port).chain(&self.additional_project_ports) {
-            if !(1..=65535).contains(port) || !ports.insert(*port) {
-                return Err(Error::new(
-                    "argument",
-                    "Project ports must be unique and between 1 and 65535",
-                ));
-            }
+        if !self.valid_ports() {
+            return Err(Error::new(
+                "argument",
+                "Project ports must be unique and between 1 and 65535",
+            ));
         }
         Ok(())
     }
@@ -188,11 +234,13 @@ struct Snapshot {
 
 impl Snapshot {
     fn result(self) -> Result<ProjectList> {
-        let items: Vec<LanguageProject> = self
-            .rows
-            .into_iter()
-            .map(LanguageProject::from_stored)
-            .collect::<Result<_>>()?;
+        let mut items = Vec::with_capacity(self.rows.len());
+        let mut port_inputs = Vec::new();
+        for row in self.rows {
+            let (project, inputs) = LanguageProject::from_stored(row)?;
+            items.push(project);
+            port_inputs.extend(inputs);
+        }
         let mut ids = BTreeSet::new();
         if items.iter().any(|p| p.id.is_empty() || !ids.insert(&p.id)) {
             return Err(Error::new(
@@ -203,6 +251,7 @@ impl Snapshot {
         Ok(ProjectList {
             revision: self.revision,
             items,
+            port_inputs,
         })
     }
 
@@ -393,6 +442,12 @@ impl LanguageProjects {
                         // Hidden controls cannot repair or replace stored port values.
                         if !project.is_service {
                             fields.remove("projectPort");
+                            fields.remove("additionalProjectPorts");
+                        } else if project.additional_project_ports.is_empty()
+                            && !current.contains_key("additionalProjectPorts")
+                        {
+                            // Old projects did not have this field. An existing array
+                            // explicitly cleared by the user must still be written as [].
                             fields.remove("additionalProjectPorts");
                         }
                         for key in ["configPath", "logPath"] {

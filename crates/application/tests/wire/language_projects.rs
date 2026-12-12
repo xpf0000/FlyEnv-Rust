@@ -66,6 +66,26 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
     )
     .unwrap();
     assert_eq!(terminal, true);
+    // Feed the bridge both malformed container and malformed element cases.
+    // Only the private recorder is seeded with legacy data.
+    let mut mixed = saved["items"][0].clone();
+    mixed["projectPort"] = json!("3000");
+    mixed["additionalProjectPorts"] = json!([4000, "5000"]);
+    let mut malformed = mixed.clone();
+    malformed["id"] = json!("malformed");
+    malformed["additionalProjectPorts"] = Value::Null;
+    std::fs::write(
+        home.path().join("fixture/projects.json"),
+        json!([mixed, malformed]).to_string(),
+    )
+    .unwrap();
+    let legacy: Value =
+        serde_json::from_str(&recorder.request("fixture.ext.projects", "{}").unwrap()).unwrap();
+    assert_eq!(
+        legacy["portInputs"][0]["additional"],
+        json!(["4000", "\"5000\""])
+    );
+    assert_eq!(legacy["portInputs"][1]["additional"], Value::Null);
     let documents = call("projectFiles", id.clone());
     let members = call("groupProjects", json!({}));
     let package = (module == "node").then(|| call("package", id.clone()));
@@ -84,7 +104,7 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         "projectStart":{"args":id,"result":started},
         "projectStop":{"args":id,"result":stopped},
         "projectStatuses":{"args":{},"result":statuses},
-        "projects":{"args":{},"result":empty},
+        "projects":{"args":{},"result":legacy},
         "saveProject":{"args":save,"result":saved},
         "moveProject":{"args":movement,"result":ordered},
         "openProject":{"args":open,"result":opened},

@@ -70,6 +70,47 @@ fn invalid_stored_numbers_have_no_port_and_do_not_relax_request_types() {
 }
 
 #[test]
+fn damaged_ports_retain_the_full_editor_and_quick_edit_text_only_in_the_view() {
+    let row = |id: &str, primary: Value, extra: Value| {
+        let mut item = project(Path::new("/"), id);
+        item["projectPort"] = primary;
+        item["additionalProjectPorts"] = extra;
+        item
+    };
+    let list = Snapshot {
+        revision: "r".into(),
+        rows: vec![
+            project(Path::new("/"), "valid"),
+            row(
+                "mixed",
+                json!("3000"),
+                json!([4000, "5000", -1, 1.5, null, {"k":1}]),
+            ),
+            row("invalidContainer", Value::Null, json!("4000")),
+            row("duplicate", json!(3000), json!([3000])),
+            row("object", json!({"a":true}), json!([])),
+            row("array", json!([3000, null, "abc"]), json!([])),
+        ],
+    }
+    .result()
+    .unwrap();
+    let encoded = serde_json::to_value(list).unwrap();
+    assert_eq!(
+        encoded["portInputs"],
+        json!([
+            {"id":"mixed","primary":"\"3000\"","quickPrimary":"3000",
+             "additional":["4000","\"5000\"","-1","1.5","null","{\"k\":1}"]},
+            {"id":"invalidContainer","primary":"null","quickPrimary":"","additional":null},
+            {"id":"duplicate","primary":"3000","quickPrimary":"3000","additional":["3000"]},
+            {"id":"object","primary":"{\"a\":true}","quickPrimary":"[object Object]","additional":[]},
+            {"id":"array","primary":"[3000,null,\"abc\"]","quickPrimary":"3000,,abc","additional":[]}
+        ])
+    );
+    assert_eq!(encoded["items"][1]["projectPort"], 0);
+    assert!(encoded["items"][1].get("portInputs").is_none());
+}
+
+#[test]
 fn only_explicit_service_port_repair_changes_the_stored_values() {
     let temp = tempfile::tempdir().unwrap();
     let module = LanguageProjects::new(ManagedDirectory::open(temp.path(), "fixture").unwrap());
@@ -99,6 +140,10 @@ fn only_explicit_service_port_repair_changes_the_stored_values() {
     assert_eq!(first["items"][0]["projectPort"], 3000);
     assert_eq!(first["items"][1]["projectPort"], 0);
     assert_eq!(
+        first["portInputs"][1],
+        json!({"id":"hidden","primary":"","quickPrimary":"","additional":null})
+    );
+    assert_eq!(
         first["items"][1]["additionalProjectPorts"],
         json!([4000, 0])
     );
@@ -123,10 +168,20 @@ fn only_explicit_service_port_repair_changes_the_stored_values() {
         list = save(&list, &row).unwrap();
     }
     assert_eq!(disk()[0], bad);
+    assert!(disk()[1].get("additionalProjectPorts").is_none());
     assert!(disk()[2].get("projectPort").is_none());
     assert_eq!(disk()[2].get("additionalProjectPorts"), Some(&Value::Null));
     let mut edit = list["items"][0].clone();
     edit["comment"] = json!("repair");
+    assert_eq!(
+        call(
+            "saveProject",
+            json!({"revision":list["revision"], "project":good,"portInputs":[]})
+        )
+        .unwrap_err()
+        .code,
+        "argument"
+    );
     for (key, value) in [
         ("projectPort", json!("3000")),
         ("additionalProjectPorts", json!([4000, "5000"])),
@@ -143,8 +198,26 @@ fn only_explicit_service_port_repair_changes_the_stored_values() {
     assert_eq!(save(&first, &edit).unwrap_err().code, "conflict");
     let saved = save(&list, &edit).unwrap();
     assert_eq!(saved["items"][0], edit);
+    assert_eq!(saved["portInputs"].as_array().unwrap().len(), 1);
+    assert_eq!(saved["portInputs"][0]["id"], "hidden");
     assert_eq!(disk()[0]["future"], bad["future"]);
     assert_eq!(disk()[0]["projectPort"], 3000);
     assert_eq!(disk()[0]["additionalProjectPorts"], json!([4000, 5000]));
     assert_eq!(call("projects", json!({})).unwrap(), saved);
+    let mut older = saved["items"][1].clone();
+    older["additionalProjectPorts"] = json!([4040]);
+    let added = save(&saved, &older).unwrap();
+    assert_eq!(disk()[1]["additionalProjectPorts"], json!([4040]));
+    older["additionalProjectPorts"] = json!([]);
+    let cleared = save(&added, &older).unwrap();
+    assert_eq!(disk()[1]["additionalProjectPorts"], json!([]));
+    let mut repair = cleared["items"][2].clone();
+    repair["isService"] = json!(true);
+    repair["projectPort"] = json!(6060);
+    assert_eq!(save(&cleared, &repair).unwrap_err().code, "argument");
+    assert_eq!(disk()[2].get("additionalProjectPorts"), Some(&Value::Null));
+    repair["additionalProjectPorts"] = json!([]);
+    let healthy = save(&cleared, &repair).unwrap();
+    assert_eq!(healthy["portInputs"], json!([]));
+    assert_eq!(disk()[2]["additionalProjectPorts"], json!([]));
 }

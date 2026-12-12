@@ -155,7 +155,8 @@ impl LanguageProjects {
     fn stored_project(&self, id: &str) -> Result<LanguageProject> {
         let doc = self.project_snapshot(&self.project_file()?)?;
         let index = doc.position(id)?;
-        LanguageProject::from_stored(doc.rows[index].clone())
+        let (project, _) = LanguageProject::from_stored(doc.rows[index].clone())?;
+        Ok(project)
     }
 
     fn describe(

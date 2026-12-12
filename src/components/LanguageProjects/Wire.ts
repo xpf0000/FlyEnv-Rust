@@ -29,9 +29,16 @@ export interface LanguageProject {
   envFile: string
   runInTerminal: boolean
 }
+export interface ProjectPortInputs {
+  id: string
+  primary: string
+  additional: string[] | null
+  quickPrimary: string
+}
 export interface ProjectList {
   revision: string
   items: LanguageProject[]
+  portInputs: ProjectPortInputs[]
 }
 export interface SaveProject {
   revision: string
