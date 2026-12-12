@@ -39,7 +39,7 @@ def expected_row(module, manager):
         installed = [fields[1].lstrip("@") for fields in local]
         inactive = bool(installed) and all("(active)" not in fields for fields in local)
         program = shutil.which("port", path=env["PATH"])
-        prefix = ("/usr/bin/sudo " if program == "/opt/local/bin/port" else "") + shlex.quote(program)
+        prefix = "sudo port" if program == "/opt/local/bin/port" else shlex.quote(program)
         command = f"{prefix} clean -v {name}\n{prefix} {'uninstall --follow-dependents' if installed else 'install'} -v {name}"
     identity = "id:copy-catalog-" + manager + "-" + quote(name, safe="") + "-" + quote(version, safe="")
     print(module, manager, name, version, "installed", installed, "inactive", inactive, flush=True)

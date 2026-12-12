@@ -124,6 +124,7 @@ impl SoftwareModule for EtcdModule {
             row_actions: true,
             official_brew: None,
             port_description: "",
+            port_version: None,
             port_companions: None,
         })
     }

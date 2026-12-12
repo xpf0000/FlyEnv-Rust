@@ -138,6 +138,7 @@ export function StaticTable(p: { source: StaticSource }) {
       >
         <View class="flex-1 min-w-0 pr-2" style={{ paddingLeft: compact() ? 8 : 24 }}>
           <Button
+            testID={"copy-" + id()}
             onPress={() => void copy(item())}
             accessibilityLabel={t("copy") + " " + title(item())}
             tooltip={<RowTip text={command(item())} />}

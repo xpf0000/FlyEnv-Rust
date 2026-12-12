@@ -5,13 +5,12 @@ import { LogView } from "../../components/Log"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { managedRemoval } from "../../components/ServiceManager/ManagedRemoval"
+import { managedZipSource } from "../../components/VersionManager/ManagedZipSource"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import { Empty, confirm } from "../../components/UI"
 import VersionManager from "../../components/VersionManager/Index"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
-import { StaticController } from "../../core/Module/ModuleStaticItem"
 import { versionTabs } from "../../components/VersionManager/Navigation"
 import { DocumentController } from "../../core/Module/DocumentController"
 import { lazyService } from "../../core/Module/LazyService"
@@ -37,33 +36,8 @@ export function createEtcdModule(sessions: TerminalSessions) {
     })
     const navigation = versionTabs(true)
     const catalogs = new PackageSources(platform.os, true, client, ["brew"])
-    const removal = managedRemoval(client.openInstallation)
+    const {source, removal} = managedZipSource("etcd", "etcd", client, {list, provider, forgetRemoved})
     const RemovalPrompt = removal.view
-    const managed = (version: string) => list.installations().find(item =>
-      item.source === "PoC" && item.version === version && item.bin === item.installDir + "/etcd" &&
-      item.installDir.endsWith("/etcd/packages/etcd-" + version))
-    const source = new StaticController({
-      catalog: async () => (await client.catalog()).map(row => ({ ...row, name: "etcd-" + row.version })),
-      watch: client.watchDownload, download: client.download, cancel: client.cancel,
-      confirmUninstall: async (version, identity) => {
-        const item = managed(version)
-        if (!item) throw new Error(t("versionDelete.changed"))
-        return removal.ask(item, provider.notes!.get(item.bin), async () => {
-          const row = (await client.catalog()).find(candidate => candidate.version === version)
-          return !!identity && row?.removalIdentity === identity
-        })
-      },
-      uninstall: async args => {
-        const item = managed(args.version)
-        if (!item || list.serviceBusy() || !args.removalIdentity) throw new Error(t("versionDelete.changed"))
-        // Rust verifies the confirmation snapshot before stopping and again before removal.
-        const result = await client.uninstall(args).finally(() => list.refreshStatus())
-        if (result.warning) notify("etcd.cleanup", result.warning, true)
-        await forgetRemoved(item.bin).catch(fail)
-      },
-      refreshInstalled: list.refreshAfterChange,
-      partial: version => notify("refreshIncomplete", undefined, true, { version }), fail,
-    })
     const operations = new CatalogOperations(sessions, catalogs, {
       module: "etcd", label: "Etcd", installed: list.refreshAfterChange,
     })

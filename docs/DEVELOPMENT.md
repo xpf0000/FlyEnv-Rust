@@ -70,6 +70,8 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 
 ### 验证 Unix 定时任务
 
+Consul 在 macOS 的普通入口使用 `python3 tests/ui/verify-consul.py --bin <consul> --screenshots-dir <临时目录>`。先复制二进制到私有目录，再运行 Web、DNS 和 KV 回归。版本页使用[官方 ZIP 与隔离管理器](v1/evidence/macos/consul-sources.md)，测试不会替换原版安装目录或系统命令。数据目录按程序选择，共享日志独立于版本选择。
+
 Cron 的系统调度回归使用 `cargo test --locked -p flyenv-cron --lib`。它注入私有 crontab 命令并实际执行任务 wrapper；正式按钮和取消恢复使用 `nsh test tests/ui/CronSystem.test.tsx --target macos`。[系统任务边界与许可范围](v1/modules/cron-unix-scheduler.md)
 
 ### 验证系统 hosts 只读预览

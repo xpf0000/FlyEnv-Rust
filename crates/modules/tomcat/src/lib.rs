@@ -115,6 +115,7 @@ impl SoftwareModule for TomcatModule {
             row_actions: true,
             official_brew: None,
             port_description: "",
+            port_version: None,
             port_companions: None,
         })
     }

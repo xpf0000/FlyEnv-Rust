@@ -186,6 +186,7 @@ impl SoftwareModule for MongoModule {
                 families: &["mongodb-community", "mongodb-enterprise"],
             }),
             port_description: "high-performance, schema-free, document-oriented",
+            port_version: None,
             port_companions: None,
         })
     }

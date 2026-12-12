@@ -1,4 +1,4 @@
-import { cleanup, openUrl, signal, Text, View } from "nsh"
+import { cleanup, openUrl, platform, signal, Text, View } from "nsh"
 import { Button } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
@@ -7,6 +7,12 @@ import ModulePage from "../../components/ModulePage/Index"
 import { VersionDocuments } from "../../components/ModulePage/VersionDocuments"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
+import VersionManager from "../../components/VersionManager/Index"
+import { managedZipSource } from "../../components/VersionManager/ManagedZipSource"
+import { versionTabs } from "../../components/VersionManager/Navigation"
+import { PackageSources } from "../../components/VersionManager/PackageSources"
 import { IconButton, Tip, confirm, font } from "../../components/UI"
 import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
@@ -15,6 +21,7 @@ import { registerMessages, t } from "../../lang"
 import type { Operations } from "./Wire"
 
 registerMessages("consul", {
+  cleanup: ["Consul was removed. Some files remain.", "已移除 Consul，仍有部分文件需要清理。"],
   open: ["Open Consul UI", "打开 Consul 界面"],
   directory: ["Data Directory", "数据目录"],
   choose: ["Choose data directory", "选择数据目录"],
@@ -63,23 +70,33 @@ function RunningTools(p: { client: Client; bin: string }) {
   )
 }
 
-export function createConsulModule() {
+export function createConsulModule(sessions: TerminalSessions) {
   return lazyService({
     typeFlag: "consul", moduleType: "serviceGovernance", label: { en: "Consul", zh: "Consul" },
     icon: "consul", asideIndex: 3, isService: true, isTray: true, platforms: ["macOS"],
-    capabilities: ["installations", "service", "check", "config", "logs"],
+    capabilities: ["installations", "service", "check", "config", "logs", "versions", "packageCatalog"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("consul")
-    const { list, provider } = serviceInstallationTable("consul", "Consul", client, current, {
-      switchVersion: bin => client.control("start", bin), bindRowStop: true,
+    const table = serviceInstallationTable("consul", "Consul", client, current, {
+      switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
     })
-    const tab = signal("service")
+    const { list, provider } = table
+    const navigation = versionTabs(true)
+    const catalogs = new PackageSources(platform.os, true, client)
+    const { source, removal } = managedZipSource("consul", "Consul", client, table)
+    const RemovalPrompt = removal.view
+    const operations = new CatalogOperations(sessions, catalogs, {
+      module: "consul", label: "Consul", tap: "hashicorp/tap", installed: list.refreshAfterChange,
+    })
+    const versions = { catalogs, operations, static: source, homepage: {
+      label: "Consul", url: "https://developer.hashicorp.com/consul/install",
+    } }
     const documents = new VersionDocuments({
       current: list.current,
       target: async bin => {
         const row = list.current()
         if (!row || row.bin !== bin) throw new Error(t("notSelected"))
-        return { kind: row.version.split(".")[0], logs: { agent: "consul" } }
+        return { kind: row.version.split(".")[0] }
       },
       read: client.readConfig,
       save: list.saveWithRestart(client.saveConfig),
@@ -92,21 +109,32 @@ export function createConsulModule() {
       check: { disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check") },
     }, {
       configId: "consul-config-editor", language: "json",
-      logId: "consul-log", logName: "agent", logLabel: () => t("consul.log"),
+      logId: "consul-log", sharedLog: "consul", logLabel: () => t("consul.log"),
     })
-    const selected = () => list.running() && list.current() ? [list.current()!.bin] : []
+    provider.versionLabelOnly = true
+    const runningMember = () => {
+      const owner = list.service()
+      return owner?.state === "running" && !owner.error && owner.bin &&
+        list.installations().some(row => row.bin === owner.bin) ? [owner.bin] : []
+    }
     const tabs = [
       { id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} tools={() =>
-          <Each of={selected()} key={bin => bin}>
+        <ServiceManager provider={provider} onVersions={() => navigation.choose("versions")} tools={() =>
+          <Each of={runningMember()} key={bin => bin}>
             {bin => <RunningTools client={client} bin={bin()} />}
           </Each>} /> },
+      { id: "versions", title: () => t("versions"), page: () =>
+        <><VersionManager provider={versions} /><RemovalPrompt /></> },
       { id: "config", title: () => t("config"), page: documents.config },
       { id: "logs", title: () => t("consul.log"), page: documents.log },
     ]
-    const scan = () => list.scan(false)
+    const scan = async () => {
+      const ok = await list.scan(false)
+      if (ok && current()) navigation.scanned(list.selected())
+      return ok
+    }
     return {
-      page: () => <ModulePage id="consul-tabs" tabs={tabs} selected={tab()} onChange={value => tab.set(value)} />,
+      page: () => <ModulePage id="consul-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
       service: {
         running: list.running,
         disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
@@ -115,9 +143,10 @@ export function createConsulModule() {
       },
       groupControl: list.groupControl, startupTargets: serviceTargets(list, scan),
       initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
-      monitor: list.serviceInUse, inUse: () => list.serviceInUse() || documents.busy(), dirty: documents.dirty,
+      monitor: list.serviceInUse, inUse: () => list.serviceInUse() || documents.busy() ||
+        source.busy() || source.active() || operations.pending() || sessions.owns("consul"), dirty: documents.dirty,
       tick: () => { void list.refreshStatus() }, refreshInstalled: () => { void list.refreshAfterChange() },
-      dispose: () => list.invalidate(),
+      dispose: () => { removal.close(); source.dispose(); operations.dispose(); catalogs.dispose(); list.invalidate() },
     }
   })
 }

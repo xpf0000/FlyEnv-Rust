@@ -80,9 +80,10 @@ with tempfile.TemporaryDirectory(prefix="consul-window-", dir="/tmp") as tmp:
     for reopen in [False, True]:
         with live_window("App.tsx", home, env=env, startup_timeout=1200) as steps:
             steps(press("nav-consul") + press("tab-service") + wait(select)
-                  + ("" if reopen else press(select))
-                  + f'await app.waitUntil(()=>app.accessibility("id:{select}")?.selected===true)\n'
+                  + f'expect(app.enabled("id:{select}")).toBe(false)\n'
                   + 'expect(app.count("id:consul-web")).toBe(0)\n' + shot("stopped"))
+            prefs = root / "preferences.json"
+            assert json.loads(prefs.read_text())["selected"] == str(binary), prefs.read_text()
             if not reopen:
                 steps(press("tab-config") + wait("consul-config-editor"))
                 assert live.read_bytes() == default.read_bytes()
@@ -109,6 +110,8 @@ with tempfile.TemporaryDirectory(prefix="consul-window-", dir="/tmp") as tmp:
             assert http("/v1/kv/private/ui?raw") == "retained"
             print("Consul", version, "PID", pid, ports, "reopen", reopen, flush=True)
             assert log.stat().st_size > 0
+            prefs = root / "preferences.json"
+            assert json.loads(prefs.read_text())["selected"] == str(binary), prefs.read_text()
             if not reopen:
                 steps(press("tab-config") + wait("consul-config-editor") + shot("config")
                       + press("tab-logs") + wait("consul-log") + shot("logs") + press("tab-service"))
@@ -126,6 +129,7 @@ with tempfile.TemporaryDirectory(prefix="consul-window-", dir="/tmp") as tmp:
                 assert http("/v1/kv/private/ui?raw") == "retained"
                 steps(press("service-refresh") + wait(start)
                       + 'await app.waitUntil(()=>app.texts().join("").includes("member no longer matches"))\n'
+                      + 'expect(app.count("id:consul-web")).toBe(0)\n'
                       + shot("replaced-owner") + 'await app.press("text:Stop")\n')
                 print("Replaced program preserves the prior member until explicit owner Stop", flush=True)
             else:
@@ -137,3 +141,19 @@ with tempfile.TemporaryDirectory(prefix="consul-window-", dir="/tmp") as tmp:
                 with socket.socket() as probe:
                     assert probe.connect_ex(("127.0.0.1", port)) != 0
             assert live.read_text() == doc
+
+            if reopen:
+                # The shared log survives losing the selected installation and then the last one.
+                other = directory.parent / "other" / "consul"
+                other.parent.mkdir()
+                binary.rename(other)
+                binary.with_name("previous-consul").unlink()
+                fallback = "select-" + quote(str(other), safe="")
+                steps(press("service-refresh") + wait(fallback))
+                assert json.loads((root / "preferences.json").read_text())["selected"] == str(other)
+                other.unlink()
+                steps(press("service-refresh")
+                      + f'await app.waitUntil(()=>app.count("id:{fallback}")===0)\n'
+                      + press("tab-logs") + wait("consul-log") + shot("uninstalled-log"))
+                assert log.stat().st_size > 0
+                print("External replacement fallback and shared log without installations passed", flush=True)

@@ -33,9 +33,11 @@ fn allowed(name: &str, spec: &CatalogSpec) -> bool {
                     }))
     };
     if let Some(official) = spec.official_brew {
-        name.rsplit_once('/')
-            .is_some_and(|(tap, _)| tap == official.tap)
-            && official.families.iter().any(|family| matches(family))
+        (!spec.brew_versioned && name == spec.package)
+            || name
+                .rsplit_once('/')
+                .is_some_and(|(tap, _)| tap == official.tap)
+                && official.families.iter().any(|family| matches(family))
     } else {
         matches(spec.package)
     }
@@ -63,6 +65,16 @@ fn parse_row(value: &Value, spec: &CatalogSpec) -> Result<PackageRow> {
         .as_str()
         .filter(|s| allowed(s, spec))
         .ok_or_else(|| malformed("Unexpected formula identity"))?;
+    if spec.official_brew.is_some()
+        && !spec.brew_versioned
+        && let Some(tap) = value["tap"].as_str()
+        && name
+            .rsplit_once('/')
+            .map_or("homebrew/core", |(prefix, _)| prefix)
+            != tap
+    {
+        return Err(malformed("Unexpected formula tap"));
+    }
     let version = value["versions"]["stable"]
         .as_str()
         .filter(|s| !s.is_empty())
@@ -137,14 +149,15 @@ fn info<'a>(
 pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<PackageCatalog> {
     let mut result = PackageCatalog::default();
     let mut names = BTreeSet::new();
-    if let Some(official) = spec.official_brew {
-        if !reader
+    if let Some(official) = spec.official_brew
+        && !reader
             .read(&["tap"])?
             .lines()
             .any(|tap| tap.trim() == official.tap)
-        {
-            return Err(Error::new("tapMissing", official.tap));
-        }
+    {
+        return Err(Error::new("tapMissing", official.tap));
+    }
+    if let Some(official) = spec.official_brew.filter(|_| spec.brew_versioned) {
         let pattern = format!("/({})(@[0-9.]+)?$/", official.families.join("|"));
         let search = reader.read(&["search", "-q", "--formula", &pattern])?;
         names.extend(

@@ -24,6 +24,7 @@ const SPEC: CatalogSpec = CatalogSpec {
     row_actions: false,
     official_brew: None,
     port_description: "Example port",
+    port_version: None,
     port_companions: None,
 };
 
@@ -214,6 +215,7 @@ fn official_tap_only_queries_registered_family_and_keeps_trust_errors() {
             families: &["mongodb-community", "mongodb-enterprise"],
         }),
         port_description: "document-oriented",
+        port_version: None,
         port_companions: None,
     };
     let (_tmp, bin) = fake(
@@ -265,4 +267,70 @@ esac"#,
     let catalog = port::catalog(&spec, &reader(&bin)).unwrap();
     assert_eq!(catalog.rows[0].name, "rabbitmq-server");
     assert!(catalog.warnings.is_empty());
+}
+
+#[test]
+fn single_formula_with_required_tap_queries_a_bare_name_without_search() {
+    let spec = CatalogSpec {
+        official_brew: Some(OfficialBrew {
+            tap: "acme/tap",
+            families: &["sample"],
+        }),
+        brew_versioned: false,
+        ..SPEC
+    };
+    let (_dir, missing) = fake("test \"$*\" = tap || exit 8");
+    assert_eq!(
+        brew::catalog(&spec, &reader(&missing)).unwrap_err().code,
+        "tapMissing"
+    );
+    for (name, tap, allowed) in [
+        ("acme/tap/sample", "acme/tap", true),
+        ("sample", "homebrew/core", true),
+        ("other/tap/sample", "other/tap", false),
+        ("sample", "other/tap", false),
+        ("acme/tap/sample@1", "acme/tap", false),
+    ] {
+        let (_dir, bin) = fake(&format!(
+            r#"
+case "$*" in
+ tap) echo acme/tap;;
+ 'info --json --formula sample') echo '[{{"full_name":"{name}","tap":"{tap}","versions":{{"stable":"2.1"}},"installed":[{{"version":"2.0"}}]}}]';;
+ *) exit 8;;
+esac"#
+        ));
+        let result = brew::catalog(&spec, &reader(&bin));
+        assert_eq!(result.is_ok(), allowed, "{name}: {result:?}");
+        if let Ok(result) = result {
+            assert_eq!(result.rows[0].name, name);
+            assert_eq!(result.rows[0].installed, ["2.0"]);
+        }
+    }
+}
+
+#[test]
+fn executable_probe_matches_the_exact_port_version_and_isolates_failures() {
+    let spec = CatalogSpec {
+        port_version: Some(|name, remaining| {
+            assert!(!remaining.is_zero());
+            match name {
+                "sample" => Ok(Some("1.2".into())),
+                "sample2" => Err(Error::new("version", "invalid banner")),
+                _ => panic!("unexpected port probe"),
+            }
+        }),
+        ..SPEC
+    };
+    let (_dir, bin) = fake(
+        r#"
+test "$*" = 'search --name --line --regex ^sample[0-9]*$' || exit 9
+printf 'sample\t1.2\tnet\tExample port\nsample\t1.11\tnet\tExample port\nsample2\t2.0\tnet\tExample port\nsample3\t2.0\tnet\tunrelated\nsample-other\t3\tnet\tExample port\n'
+"#,
+    );
+    let result = port::catalog(&spec, &reader(&bin)).unwrap();
+    assert_eq!(result.rows.len(), 3);
+    assert!(!result.rows[0].installation_known);
+    assert!(result.rows[1].installation_known && result.rows[1].installed.is_empty());
+    assert_eq!(result.rows[2].installed, ["1.2"]);
+    assert_eq!(result.warnings.len(), 2);
 }

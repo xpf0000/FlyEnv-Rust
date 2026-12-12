@@ -186,6 +186,7 @@ impl SoftwareModule for CaddyModule {
             row_actions: true,
             official_brew: None,
             port_description: "Fast, multi-platform web server with automatic HTTPS",
+            port_version: None,
             port_companions: None,
         })
     }

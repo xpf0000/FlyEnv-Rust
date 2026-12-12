@@ -1,5 +1,6 @@
 //! A supervised single-server Consul agent for installed macOS releases.
 #![cfg(target_os = "macos")]
+mod catalog;
 mod discovery;
 mod document;
 mod packages;
@@ -39,6 +40,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
         "config",
         "logs",
         "versions",
+        "packageCatalog",
     ],
 };
 pub struct ConsulModule {
@@ -112,6 +114,9 @@ impl SoftwareModule for ConsulModule {
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
+    }
+    fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
+        Some(catalog::SPEC)
     }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)

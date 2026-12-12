@@ -115,6 +115,7 @@ impl SoftwareModule for NginxModule {
             row_actions: true,
             official_brew: None,
             port_description: "High-performance HTTP(S) server",
+            port_version: None,
             port_companions: None,
         })
     }

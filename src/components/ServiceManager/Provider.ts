@@ -27,6 +27,7 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   environment?: boolean
   aliases?: boolean
   selected(): string
+  versionLabelOnly?: boolean
   selectVersion(bin: string): void
   fetching(): boolean
   scan(): Promise<unknown>

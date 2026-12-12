@@ -331,6 +331,7 @@ impl SoftwareModule for GoModule {
             row_actions: true,
             official_brew: None,
             port_description: "compiled, garbage-collected, concurrent programming language",
+            port_version: None,
             port_companions: None,
         })
     }

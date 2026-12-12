@@ -10,6 +10,7 @@ export interface ModuleStaticItem extends Omit<Version, "managed"> {
 }
 
 export interface StaticOperations {
+  refreshOnEnter?: boolean
   catalog(): Promise<ModuleStaticItem[]>
   watch(update: (next: Transfer) => void): () => void
   download(request: Readonly<{ version: string }>): Promise<Transfer>
@@ -70,7 +71,7 @@ export class StaticController {
   enter(): () => void {
     if (this.disposed) return () => {}
     this.views++
-    if (!this.loaded) void this.refresh()
+    if (!this.loaded || this.provider.refreshOnEnter) void this.refresh()
     if (!this.starting) this.watch()
     let left = false
     return () => {

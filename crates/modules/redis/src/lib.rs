@@ -597,6 +597,7 @@ impl SoftwareModule for RedisModule {
             row_actions: true,
             official_brew: None,
             port_description: "Redis is an open source, advanced key-value store.",
+            port_version: None,
             port_companions: None,
         })
     }

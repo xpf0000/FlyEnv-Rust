@@ -33,6 +33,7 @@ export class VersionDocuments {
     logId: string
     logLabel(): string
     logName?: string
+    sharedLog?: string
     language?: string
     common?(document: DocumentController, setValid: (valid: boolean) => void): JSX.Element
   }) {}
@@ -60,7 +61,15 @@ export class VersionDocuments {
     return <FilePage files={files} owner={owner} log={log} />
   }
   config = () => this.page()
-  log = () => this.logPage(this.display.logId, this.display.logLabel, this.display.logName)
+  log = () => {
+    const { logId, logLabel, logName, sharedLog } = this.display
+    if (!sharedLog) return this.logPage(logId, logLabel, logName)
+    const owner = this.owner
+    return <LogView editorId={logId} label={logLabel()}
+      read={cursor => owner.log(sharedLog, cursor)}
+      reveal={() => owner.reveal(sharedLog)}
+      clear={cursor => owner.clearConfirmed ? owner.clearConfirmed(sharedLog, cursor) : owner.clear(sharedLog)} fail={fail} />
+  }
   logPage = (id: string, label: () => string, name?: string) => this.page({ id, label, name })
 }
 

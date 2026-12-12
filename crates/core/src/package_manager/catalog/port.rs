@@ -51,18 +51,49 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
     if result.rows.len() > 64 {
         return Err(malformed("Too many ports for this module"));
     }
-    let mut args = vec!["installed"];
-    args.extend(result.rows.iter().map(|r| r.name.as_str()));
-    match reader.read(&args) {
-        Ok(list) => match installed(&list, &mut result.rows) {
-            Ok(()) => {
-                for row in &mut result.rows {
+    if let Some(probe) = spec.port_version {
+        let mut checked = std::collections::BTreeMap::new();
+        for row in &mut result.rows {
+            let version = checked.entry(row.name.clone()).or_insert_with(|| {
+                let remaining = reader.deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    return Err(Error::new("managerTimeout", "Port version check timed out"));
+                }
+                probe(&row.name, remaining)
+            });
+            match version {
+                Ok(value) => {
                     row.installation_known = true;
+                    if value.as_deref() == Some(row.version.as_str()) {
+                        row.installed.push(row.version.clone());
+                        row.active = value.clone();
+                    }
+                }
+                Err(error) if error.code == "closing" => {
+                    return Err(Error::new("closing", &error.message));
+                }
+                Err(error) => {
+                    let warning = format!("{}: {error}", row.name);
+                    if !result.warnings.contains(&warning) {
+                        result.warnings.push(warning);
+                    }
                 }
             }
+        }
+    } else {
+        let mut args = vec!["installed"];
+        args.extend(result.rows.iter().map(|r| r.name.as_str()));
+        match reader.read(&args) {
+            Ok(list) => match installed(&list, &mut result.rows) {
+                Ok(()) => {
+                    for row in &mut result.rows {
+                        row.installation_known = true;
+                    }
+                }
+                Err(e) => partial(e, &mut result)?,
+            },
             Err(e) => partial(e, &mut result)?,
-        },
-        Err(e) => partial(e, &mut result)?,
+        }
     }
     result.rows.sort_by_cached_key(|r| {
         std::cmp::Reverse(flyenv_platform::discovery::version_components(&r.version))

@@ -3,13 +3,12 @@ import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow }
 import { registerMessages, t } from "../../lang/index"
 import { fail, notify } from "../../core/Notification"
 import type { VersionManagerProvider } from "./Provider"
-import { Action, Empty, faint, font, Tip } from "../UI/index"
+import { Action, button, Empty, faint, font, Tip } from "../UI/index"
 import { packageCommand, type Manager, type ManagerCatalog } from "./PackageSources"
 
 registerMessages("managerCatalog", {
   library: ["Library", "库"],
   available: ["Available version", "可用版本"],
-  installed: ["Installed versions", "已安装版本"],
   exited: ["Package command exited with code {code}.", "包管理器命令已退出，返回码为 {code}。"],
   unknown: ["Unknown", "未知"],
   inactive: ["Inactive", "未激活"],
@@ -43,8 +42,12 @@ export function ManagerTable(p: {
   operations?: VersionManagerProvider["operations"]
 }) {
   const width = signal(640)
-  const versionWidth = () => Math.min(150, width() * 0.25)
-  const installedWidth = () => Math.min(170, width() * 0.32)
+  const port = () => p.manager === "port"
+  const versionWidth = () => Math.min(port() ? 200 : 150, width() * 0.24)
+  const installedWidth = () => Math.min(port() ? 120 : 170, width() * 0.24)
+  // The original Homebrew table gives its flexible columns minimum widths of 80 and 210.
+  const actionWidth = () => port() ? Math.min(120, width() * 0.23)
+    : Math.min(width() * 0.46, (width() - versionWidth() - installedWidth()) * 210 / 290)
   const name = () => (p.manager === "brew" ? "Homebrew" : "MacPorts")
   const failureKey = (code: string) =>
     (
@@ -91,18 +94,18 @@ export function ManagerTable(p: {
       <Scroll class="flex-1">
         <Table accessibilityLabel={name()}>
           <TableHeader>
-            <TableRow class="h-[58px] items-center border-b border-border">
+            <TableRow class="h-[49px] items-center border-b border-border">
               <TableHead class="min-w-0 flex-1 pl-6">
                 <Text class={faint}>{t("managerCatalog.library")}</Text>
               </TableHead>
               <TableHead style={{ width: versionWidth() }} class="px-2">
-                <Text class={faint}>{t("managerCatalog.available")}</Text>
+                <Text class={faint}>{t(port() ? "version" : "managerCatalog.available")}</Text>
               </TableHead>
-              <TableHead style={{ width: installedWidth() }} class="px-2">
-                <Text class={faint}>{t("managerCatalog.installed")}</Text>
+              <TableHead style={{ width: installedWidth() }} class="items-center px-2">
+                <Text class={faint}>{t("installed")}</Text>
               </TableHead>
               <If when={!!p.operations}>
-                <TableHead class="w-[104px] px-2">
+                <TableHead style={{ width: actionWidth() }} class="items-center px-2">
                   <Text class={faint}>{t("action")}</Text>
                 </TableHead>
               </If>
@@ -116,9 +119,12 @@ export function ManagerTable(p: {
               {(row) => {
                 // The library copies the original short command. Confirmation shows
                 // the pinned manager path and exact arguments used by the PTY.
-                const command = () => packageCommand(p.manager, row(), p.manager === "brew" ? undefined : p.catalog.data()?.program)
+                const command = () => {
+                  const program = p.catalog.data()?.program
+                  return packageCommand(p.manager, row(), port() && !program?.elevated ? program : undefined)
+                }
                 return (
-                  <TableRow class="min-h-[59px] items-center border-b border-border hover:bg-accent">
+                  <TableRow class="min-h-[49px] items-center border-b border-border hover:bg-accent">
                     <TableCell class="min-w-0 flex-1 pl-6 pr-2">
                       <Button
                         testID={
@@ -135,7 +141,7 @@ export function ManagerTable(p: {
                         tooltip={<Tip fileTool text={command() || row().name} />}
                         class="min-w-0 min-h-8 justify-center rounded focus-visible:outline"
                       >
-                        <Text class={font} style={{ numberOfLines: 1 }}>
+                        <Text class={font + " hover:text-warning"} style={{ numberOfLines: 1 }}>
                           {row().name}
                         </Text>
                       </Button>
@@ -149,11 +155,11 @@ export function ManagerTable(p: {
                         {row().version}
                       </Text>
                     </TableCell>
-                    <TableCell style={{ width: installedWidth() }} class="gap-1 px-2">
+                    <TableCell style={{ width: installedWidth() }} class="items-center gap-1 px-2">
                       <Text class={font}>
                         {!row().installationKnown
                           ? t("managerCatalog.unknown")
-                          : row().installed.join(", ") || "—"}
+                          : row().installed.join(", ")}
                       </Text>
                       <If
                         when={
@@ -170,15 +176,18 @@ export function ManagerTable(p: {
                       </If>
                     </TableCell>
                     <If when={!!p.operations}>
-                      <TableCell class="w-[104px] px-2">
-                        <Action
-                          id={"change-" + p.manager + "-" + encodeURIComponent(row().name)}
-                          label={t(row().installed.length ? "uninstall" : "install")}
+                      <TableCell style={{ width: actionWidth() }} class="items-center px-2">
+                        <Button
+                          testID={"change-" + p.manager + "-" + encodeURIComponent(row().name)}
+                          accessibilityLabel={t(row().installed.length ? "uninstall" : "install")}
+                          class={button + " h-8 px-2"}
                           disabled={
                             !row().installationKnown || !!p.catalog.error() || p.catalog.loading()
                           }
                           onPress={() => p.operations?.run(p.manager, row())}
-                        />
+                        >
+                          <Text class="text-sm text-primary">{t(row().installed.length ? "uninstall" : "install")}</Text>
+                        </Button>
                       </TableCell>
                     </If>
                   </TableRow>

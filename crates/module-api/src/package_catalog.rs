@@ -7,6 +7,8 @@ pub struct OfficialBrew {
     pub families: &'static [&'static str],
 }
 
+pub type PortVersionProbe = fn(&str, std::time::Duration) -> flyenv_shared::Result<Option<String>>;
+
 #[derive(Clone, Copy)]
 pub struct CatalogSpec {
     pub package: &'static str,
@@ -16,6 +18,8 @@ pub struct CatalogSpec {
     pub official_brew: Option<OfficialBrew>,
     /// An empty description disables MacPorts for modules with a Homebrew-only catalog.
     pub port_description: &'static str,
+    /// Some ports report installation by matching the live executable to the catalog row.
+    pub port_version: Option<PortVersionProbe>,
     pub port_companions: Option<fn(&str) -> Vec<String>>,
 }
 

@@ -211,13 +211,14 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                     <TableCell style={versionStyle()}>
                       <Button
                         testID={"select-" + testSuffix()}
+                        disabled={p.provider.versionLabelOnly}
                         onPress={pick}
                         accessibilityState={{ selected: p.provider.selected() === item().bin }}
-                        accessibilityLabel={t("serviceTable.select") + " " + versionIdentity()}
+                        accessibilityLabel={p.provider.versionLabelOnly ? versionIdentity() : t("serviceTable.select") + " " + versionIdentity()}
                         tooltip={
                           <Tip
                             text={
-                              (p.provider.selected() === item().bin
+                              p.provider.versionLabelOnly ? versionIdentity() : (p.provider.selected() === item().bin
                                 ? t("serviceTable.selected")
                                 : t("serviceTable.select")) +
                               " · " +

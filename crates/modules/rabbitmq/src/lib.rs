@@ -127,6 +127,7 @@ impl SoftwareModule for RabbitMQModule {
             row_actions: false,
             official_brew: None,
             port_description: "The RabbitMQ AMQP Server",
+            port_version: None,
             port_companions: None,
         })
     }

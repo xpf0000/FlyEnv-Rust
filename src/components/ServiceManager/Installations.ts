@@ -8,7 +8,7 @@ import type { ServiceManagerProvider } from "./Provider"
 
 type TableClient = Pick<ModuleClient, "scanReport" | "chooseScanDirectory" | "openInstallation">
 
-function discovery(module: string, client: TableClient, current: () => boolean) {
+function discovery(module: string, client: TableClient, current: () => boolean, selectFirst = false) {
   const preferences = new VersionPreferencesStore(
     module,
     {
@@ -34,8 +34,8 @@ function discovery(module: string, client: TableClient, current: () => boolean) 
       await preferences.load()
       if (!current()) return []
       const report = await client.scanReport(preferences.directories(), force)
-      if (pending && pending === removed && current() && !report.error) {
-        const remaining = report.items.filter(item => item.bin !== pending.bin && item.version)
+      if ((pending || selectFirst) && pending === removed && current() && !report.error) {
+        const remaining = report.items.filter(item => item.bin !== pending?.bin && item.version)
         const first = remaining[0]
         try {
           // Recheck in the serialized save so a newer user choice wins.
@@ -94,8 +94,8 @@ export function installationTable(module: string, name: string, client: TableCli
 
 type ServiceClient = TableClient & Pick<ModuleClient, "control" | "status" | "startVersion" | "stopVersion" | "restartSaved" | "check">
 export function serviceInstallationTable(module: string, name: string, client: ServiceClient, current: () => boolean,
-  options?: { switchVersion?: (bin: string) => Promise<Service>; bindRowStop?: boolean }) {
-  const source = discovery(module, client, current)
+  options?: { switchVersion?: (bin: string) => Promise<Service>; bindRowStop?: boolean; selectFirst?: boolean }) {
+  const source = discovery(module, client, current, options?.selectFirst)
   const list = new InstalledController<Installation>({
     ...source,
     status: client.status,

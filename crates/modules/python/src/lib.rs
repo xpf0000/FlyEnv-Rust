@@ -275,6 +275,7 @@ impl SoftwareModule for PythonModule {
             row_actions: true,
             official_brew: None,
             port_description: "An interpreted, object-oriented programming language",
+            port_version: None,
             port_companions: Some(|name| {
                 name.strip_prefix("python")
                     .filter(|suffix| !suffix.is_empty())

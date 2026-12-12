@@ -114,6 +114,7 @@ impl SoftwareModule for PostgresModule {
             row_actions: true,
             official_brew: None,
             port_description: "The most advanced open-source database available anywhere",
+            port_version: None,
             port_companions: None,
         })
     }

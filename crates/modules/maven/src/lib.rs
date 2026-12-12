@@ -218,6 +218,7 @@ impl SoftwareModule for MavenModule {
             row_actions: true,
             official_brew: None,
             port_description: "build and project management environment.",
+            port_version: None,
             port_companions: None,
         })
     }
