@@ -380,3 +380,31 @@ recoveryWrite.resolve(recoveryWrite.args)
 await recoveredEdit
 assert.deepEqual(recovering.settings(), recoveryWrite.args)
 console.log("PASS failed startup settings read blocks blind writes and recovers the disk baseline")
+
+const themeWrite = saveSettings({ editorConfig: { theme: "hc-black" } })
+const badSize = assert.rejects(saveSettings({ editorConfig: { fontSize: 25 } }), /locked/)
+const lineWrite = saveSettings({ editorConfig: { lineHeight: 1.75 } })
+await settle()
+const themeRequest = callsToSettings.shift()
+assert.deepEqual(themeRequest.args.editorConfig, {theme:"hc-black", fontSize:16, lineHeight:2})
+themeRequest.resolve(themeRequest.args)
+await themeWrite
+await settle()
+const sizeRequest = callsToSettings.shift()
+assert.deepEqual(sizeRequest.args.editorConfig, {theme:"hc-black", fontSize:25, lineHeight:2})
+sizeRequest.reject(Error("locked"))
+await badSize
+await settle()
+const lineRequest = callsToSettings.shift()
+assert.deepEqual(lineRequest.args.editorConfig, {theme:"hc-black", fontSize:16, lineHeight:1.75})
+lineRequest.resolve(lineRequest.args)
+await lineWrite
+assert.deepEqual(settings().editorConfig, lineRequest.args.editorConfig)
+console.log("PASS editor changes merge field by field and ignore rejected saves")
+
+const { editorMetrics } = await import("../../src/theme/EditorMetrics.ts")
+for (const [fontSize, lineHeight, size, height] of [
+  [16, 2, 16, 32], [18, 1.5, 18, 27], [0, 0, 12, 18], [14, 7.99, 14, 112],
+  [14, 8, 14, 8], [3, 0.1, 6, 8], [114, 180, 100, 150], [15, -1, 15, 23],
+]) assert.deepEqual(editorMetrics({fontSize, lineHeight}), {fontSize:size, lineHeight:height})
+console.log("PASS macOS Monaco defaults, fractions, clamps and multiplier boundary")

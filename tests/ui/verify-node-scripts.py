@@ -99,6 +99,11 @@ const timer = setInterval(() => {
         (ap/"hold").touch()
         steps(launch(a,"npm"))
         running = record(a,1,"npm")
+        steps(press("nav-settings") + press("tab-editor") + press("settings-codeFont-filter")
+              + 'await app.paste("id:settings-codeFont-filter", {text:"Monaco"})\n'
+              + 'await app.waitFor("text:AaBbCc")\nawait app.press("text:Monaco")\n')
+        assert json.loads((home / "settings.json").read_text())["codeFont"] == "Monaco"
+        os.kill(running, 0)
         steps(press("nav-nginx") + wait("nginx-tabs") + press("nav-node") + launch(b,"yarn") + exited(0))
         record(b,1,"yarn")
         steps(press("terminal-hide") + launch(a,"npm"))

@@ -1,7 +1,8 @@
-import { cleanup, Clipboard, computed, keymap, signal, Text, View } from "nsh"
-import { Editor, type EditorRange, type EditorRef } from "nsh/base"
+import { editorFamily, editorSize } from "../../store/Editor"
+import { cleanup, Clipboard, keymap, signal, Text, View } from "nsh"
+import { Editor, type EditorRef } from "nsh/base"
 import type { LogChunk, LogCursor } from "../../bridge"
-import { logDecorations } from "./Ini"
+import { visibleIni } from "./VisibleIni"
 import { LogOverview } from "./Overview"
 import { notify } from "../../core/Notification"
 import { t } from "../../lang/index"
@@ -45,20 +46,7 @@ export function LogView(p: {
   const readError = signal("")
   const available = () => loaded() && exists() && !readError() && !clearing()
   const display = () => exists() || application ? text() : t("missingLog")
-  const lines = computed(() => display().split("\n"))
-  const visible = signal<EditorRange>({ start: { line: 0, column: 0 }, end: { line: 0, column: 0 } })
-  const colors = computed(() => logDecorations(lines(), visible()))
-  let scrollGeneration = 0
-  const onScroll = async () => {
-    const current = ++scrollGeneration
-    const range = await editor?.visibleRange()
-    if (alive && current === scrollGeneration && range) {
-      const old = visible()
-      if (range.start.line !== old.start.line || range.start.column !== old.start.column ||
-          range.end.line !== old.end.line || range.end.column !== old.end.column)
-        visible.set(range)
-    }
-  }
+  const { lines, visible, colors, update: onScroll } = visibleIni(display, () => editor)
   const end = () => {
     const lines = text().split("\n")
     editor?.revealPosition(
@@ -194,8 +182,7 @@ export function LogView(p: {
                   }}
                   accessibilityLabel={p.label}
                   {...editorLook}
-                  fontFamily="system-ui"
-                  class={editorLook.class + " text-log-text"}
+                  fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
                 />
                 <LogOverview
                   lines={lines()}

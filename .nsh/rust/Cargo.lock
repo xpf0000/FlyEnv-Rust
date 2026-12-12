@@ -1587,6 +1587,7 @@ dependencies = [
 name = "flyenv-platform"
 version = "0.1.0"
 dependencies = [
+ "core-foundation",
  "flyenv-shared",
  "libc",
  "serde",

@@ -1,7 +1,7 @@
 import { platform, signal } from "nsh"
 import { setLocale } from "nsh/i18n"
 import { locale } from "../lang/index"
-import { request, type AppPreferences } from "../bridge"
+import { request, type AppPreferences, type EditorConfig } from "../bridge"
 import { accents, applyAppearance } from "../theme/index"
 
 export type Preferences = AppPreferences
@@ -12,7 +12,7 @@ let baselineKnown = false
 function applySettings(p: Preferences) {
   locale.set(p.locale)
   setLocale(p.locale)
-  const accent = applyAppearance(p.theme, p.accent)
+  const accent = applyAppearance(p.theme, p.accent, p.appFont, p.editorConfig?.theme)
   settings.set({ ...p, accent })
   baselineKnown = true
 }
@@ -36,10 +36,17 @@ export function loadSettings(isCurrent: () => boolean): Promise<void> {
   })
 }
 
-export function saveSettings(changes: Partial<Preferences>): Promise<void> {
+export const defaultEditor: EditorConfig = { theme: "auto", fontSize: 16, lineHeight: 2 }
+export const editorConfig = () => settings().editorConfig ?? defaultEditor
+type Changes = Partial<Omit<Preferences, "editorConfig">> & { editorConfig?: Partial<EditorConfig> }
+
+export function saveSettings(changes: Changes): Promise<void> {
   return queue(async () => {
     const baseline = baselineKnown ? settings() : await request<Preferences>("settings.get")
-    const saved = await request<Preferences>("settings.save", { ...baseline, ...changes })
+    const { editorConfig: editor, ...rest } = changes
+    const next = { ...baseline, ...rest }
+    if (editor) next.editorConfig = { ...(baseline.editorConfig ?? defaultEditor), ...editor }
+    const saved = await request<Preferences>("settings.save", next)
     applySettings(saved)
   })
 }

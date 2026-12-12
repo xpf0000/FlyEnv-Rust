@@ -41,7 +41,8 @@ export function LogOverview(p: {
         const first = Math.min(p.first, p.lines.length - 1)
         const last = Math.min(p.last + 1, p.lines.length)
         const top = Math.floor(offsets[first] / stride) * rowHeight
-        ctx.fillStyle = token("accent")
+        ctx.fillStyle = token("log-text")
+        ctx.globalAlpha = 0.12
         ctx.fillRect(0, top, size.width, Math.ceil(offsets[last] / stride) * rowHeight - top)
         ctx.font = "2px monospace"
         ctx.textBaseline = "top"

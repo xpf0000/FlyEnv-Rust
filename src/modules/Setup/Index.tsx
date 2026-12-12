@@ -12,14 +12,16 @@ import { License } from "./License"
 import { PluginCatalog } from "./PluginCatalog"
 import { Visibility } from "./Visibility"
 import About from "./About"
+import EditorSettings from "./EditorSettings"
 
 export default function Settings(p: { modules: AppModules; tab: { (): string; set(v: string): void } }) {
   return (
     <View class="flex-1 min-w-0 gap-3">
       <Segments id="setup-tabs" value={p.tab()} onChange={v => p.tab.set(v)}
-        items={["base", "module", "licenses", "about", "plugins"].map(value => ({ value, title: t("setup." + value) }))} />
+        items={["base", "module", "editor", "licenses", "about", "plugins"].map(value => ({ value, title: t("setup." + value) }))} />
       <If when={p.tab() === "base"}><Appearance /></If>
       <If when={p.tab() === "module"}><Visibility modules={p.modules} /></If>
+      <If when={p.tab() === "editor"}><EditorSettings /></If>
       <If when={p.tab() === "licenses"}><License /></If>
       <If when={p.tab() === "about"}><About /></If>
       <If when={p.tab() === "plugins"}><PluginCatalog /></If>

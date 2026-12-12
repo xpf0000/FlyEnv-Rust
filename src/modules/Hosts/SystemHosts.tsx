@@ -1,5 +1,7 @@
+import { visibleIni } from "../../components/Log/VisibleIni"
+import { editorFamily, editorSize } from "../../store/Editor"
 import { cleanup, effect, signal, Text, View, windowSize } from "nsh"
-import { Editor, Sheet } from "nsh/base"
+import { Editor, Sheet, type EditorRef } from "nsh/base"
 import { Action, confirm, editorLook, Empty, IconButton } from "../../components/UI"
 import { t } from "../../lang"
 import { siteText as text } from "./lang"
@@ -104,6 +106,8 @@ export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; writer?: H
     if (tab() === "currentFile") return draft()
     return (tab() === "plannedEntries" ? result.entries : result.merged) ?? ""
   }
+  let editor!: EditorRef
+  const ini = visibleIni(value, () => editor)
   const available = () => {
     const result = data()
     if (!result) return false
@@ -147,7 +151,10 @@ export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; writer?: H
         <If when={value().length > 0 || (tab() === "currentFile" && status()?.available)} else={<Empty label={text(tab() === "plannedEntries" ? "noHostEntries" : "emptyHostsFile")} />}>
           <Editor testID="hosts-content" value={value()} readOnly={tab() !== "currentFile" || !status()?.available}
             onChange={({value}) => { if (tab() === "currentFile" && status()?.available) draft.set(value) }}
-            lineNumbers softWrap {...editorLook}/>
+            lineNumbers softWrap {...editorLook} language="ini" ref={editor}
+            highlighting={false} decorations={ini.colors()}
+            onLayout={() => void ini.update()} onScroll={() => void ini.update()}
+            fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}/>
         </If>
       </If>}>
         <Empty label={t("loading")} />

@@ -132,6 +132,34 @@ fn serialize_bridge_contracts() {
         ]),
     );
     common.insert("AppPreferences", json!(app_preferences));
+    let mut configs = Vec::new();
+    for theme in ["vs-dark", "vs-light", "hc-black", "hc-light", "auto"] {
+        let saved = call(
+            "settings.save",
+            json!({
+                "locale":"en","theme":"system","accent":"#409eff",
+                "appFont":"Avenir","codeFont":"Menlo",
+                "editorConfig":{"theme":theme,"fontSize":16.0,"lineHeight":1.5}
+            }),
+        );
+        configs.push(saved["editorConfig"].clone());
+        common
+            .get_mut("AppPreferences")
+            .unwrap()
+            .as_array_mut()
+            .unwrap()
+            .push(saved);
+    }
+    common.insert(
+        "EditorTheme",
+        json!(configs.iter().map(|c| &c["theme"]).collect::<Vec<_>>()),
+    );
+    common.insert("EditorConfig", json!(configs));
+    #[cfg(target_os = "macos")]
+    common.insert(
+        "FontFamilies",
+        json!([call("settings.fontFamilies", json!({}))]),
+    );
     #[cfg(unix)]
     {
         let report = plugin_samples(root.path(), &call);

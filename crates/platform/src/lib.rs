@@ -1,6 +1,8 @@
 pub mod command;
 pub mod discovery;
 pub mod discovery_env;
+#[cfg(target_os = "macos")]
+pub mod fonts;
 pub mod java;
 pub mod paths;
 pub mod process;

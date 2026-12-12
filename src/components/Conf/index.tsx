@@ -1,3 +1,5 @@
+import { visibleIni } from "../Log/VisibleIni"
+import { editorFamily, editorSize } from "../../store/Editor"
 import { cleanup, effect, keymap, platform, signal, Text, View, type JSX } from "nsh"
 import { Editor, Tab, Tabs, type EditorRef } from "nsh/base"
 import { fail, notify } from "../../core/Notification"
@@ -37,6 +39,7 @@ export function Configuration(p: {
   const canSave = () => mode() === "code" || commonValid()
   const saveFile = () => !unavailable() && canSave() && p.document.save()
   let editor!: EditorRef
+  const ini = visibleIni(draft, () => editor)
   const find = signal(false),
     query = signal(""),
     replacement = signal(""),
@@ -163,10 +166,13 @@ export function Configuration(p: {
             testID={p.editorId}
             ref={editor}
             {...editorLook}
+            fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
             value={draft()}
             onChange={({ value }) => draft.set(value)}
             readOnly={loading()}
-            language={p.language}
+            language={p.language ?? "ini"}
+            highlighting={false} decorations={ini.colors()}
+            onLayout={() => void ini.update()} onScroll={() => void ini.update()}
             tabSize={4}
             lineNumbers
             activeLine

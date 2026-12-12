@@ -1,3 +1,4 @@
+import { terminalFamily } from "../../store/Editor"
 import { cleanup, Text, View } from "nsh"
 import { Terminal, type TerminalRef } from "nsh/base"
 import { t } from "../../lang/index"
@@ -61,6 +62,7 @@ export default function TerminalPanel(props: Props) {
         scrollback={3000}
         class="flex-1 min-h-0 bg-card px-2 py-1"
         cursorClass="bg-foreground/60"
+        fontFamily={terminalFamily()}
         fontSize={14}
         lineHeight={17}
         ref={(r) => {

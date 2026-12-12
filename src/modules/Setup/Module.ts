@@ -12,7 +12,7 @@ export function createSetupModule(registry: () => AppModules): ModuleDefinition 
     asideIndex: 0,
     isService: false,
     selectSection: section => {
-      if (section === "base" || section === "module" || section === "licenses" || section === "about" || section === "plugins") {
+      if (section === "base" || section === "module" || section === "editor" || section === "licenses" || section === "about" || section === "plugins") {
         tab.set(section)
       }
     },

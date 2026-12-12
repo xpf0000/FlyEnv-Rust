@@ -223,6 +223,13 @@ impl AppContext {
                 .map_err(|e| Error::new("preferences", e))?;
                 routes::encode(value)
             }
+            #[cfg(target_os = "macos")]
+            ("settings", "fontFamilies") => {
+                routes::parse::<settings::FontQuery>(body)?;
+                let families =
+                    flyenv_platform::fonts::families().map_err(|e| Error::new("fonts", e))?;
+                routes::encode(settings::FontFamilies { families })
+            }
             ("settings", "get") => {
                 routes::encode(settings::get(&self.root).map_err(|e| Error::new("settings", e))?)
             }

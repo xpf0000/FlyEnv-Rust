@@ -48,11 +48,23 @@ export type AppLocale = "en" | "zh-CN"
 export type AppTheme = "system" | "light" | "dark"
 export type TrayStyle = "classic" | "modern"
 export type LicenseStatus = "inactive" | "active" | "invalid" | "identityUnavailable"
+export type EditorTheme = "vs-dark" | "vs-light" | "hc-black" | "hc-light" | "auto"
+export interface EditorConfig {
+  theme: EditorTheme
+  fontSize: number
+  lineHeight: number
+}
+export interface FontFamilies {
+  families: string[]
+}
 export interface AppPreferences {
   locale: AppLocale
   theme: AppTheme
   accent: string
   trayStyle?: TrayStyle
+  appFont?: string
+  codeFont?: string
+  editorConfig?: EditorConfig
 }
 export interface VisibilityItem {
   module: string
