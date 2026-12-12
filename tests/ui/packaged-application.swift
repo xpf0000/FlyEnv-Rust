@@ -2,17 +2,17 @@ import AppKit
 import ApplicationServices
 import Foundation
 
-func isPrivateFixture(_ directory: URL) -> Bool {
+func isPrivateFixture(_ directory: URL, prefix: String = "flyenv-release-nginx-") -> Bool {
     let parent = URL(fileURLWithPath: "/tmp", isDirectory: true).resolvingSymlinksInPath()
     return directory.deletingLastPathComponent().path == parent.path
-        && directory.lastPathComponent.hasPrefix("flyenv-release-nginx-")
+        && directory.lastPathComponent.hasPrefix(prefix)
 }
 
 // File panels require the usual application activation through LaunchServices.
 if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--launch" {
     let bundle = URL(fileURLWithPath: CommandLine.arguments[2]).resolvingSymlinksInPath()
     let fixture = URL(fileURLWithPath: CommandLine.arguments[3]).resolvingSymlinksInPath()
-    guard isPrivateFixture(fixture),
+    guard isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-site-tls-"),
           let id = Bundle(url: bundle)?.bundleIdentifier, id == "com.flyenv.native.poc"
     else { exit(2) }
     let existing = Set(NSRunningApplication.runningApplications(withBundleIdentifier: id).map(\.processIdentifier))
@@ -45,9 +45,12 @@ if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--launch" {
 }
 
 guard CommandLine.arguments.count == 5,
-      let pid = Int32(CommandLine.arguments[1]),
-      let application = NSRunningApplication(processIdentifier: pid),
-      application.bundleIdentifier == CommandLine.arguments[2] else { exit(2) }
+      let pid = Int32(CommandLine.arguments[1]) else { exit(2) }
+guard let application = NSRunningApplication(processIdentifier: pid),
+      application.bundleIdentifier == CommandLine.arguments[2] else {
+    fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
+    exit(2)
+}
 guard AXIsProcessTrusted() else {
     fputs("macOS Accessibility permission is required for packaged window verification.\n", stderr)
     exit(3)
@@ -223,6 +226,34 @@ func postKeyToPrivateWindow(_ code: CGKeyCode, flags: CGEventFlags = [], text: S
     down.post(tap: .cghidEventTap)
     up.post(tap: .cghidEventTap)
     return true
+}
+
+func typeNewSiteAlias() -> Int32 {
+    guard identifier.range(of: #"^[a-z]+(?:-[a-z]+)*\.test$"#, options: .regularExpression) != nil else { return 6 }
+    var input: AXUIElement?
+    guard waitFor({
+        let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+        input = findElement(in: windows, children: ["AXChildren", "AXSheets", "AXContents", "AXVisibleChildren"]) {
+            attribute($0, "AXIdentifier") as? String == "site-alias"
+                || (attribute($0, "AXRole") as? String == "AXTextField" && matchesLabel($0, "Aliases"))
+        }
+        return input != nil && NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+    }), let input, (attribute(input, "AXValue") as? String ?? "").isEmpty else { return 6 }
+    func focused() -> Bool {
+        if attribute(input, "AXFocused") as? Bool == true { return true }
+        guard let focused = attribute(app, "AXFocusedUIElement"), CFGetTypeID(focused) == AXUIElementGetTypeID()
+        else { return false }
+        let field = unsafeBitCast(focused, to: AXUIElement.self)
+        return CFEqual(field, input) || (attribute(field, "AXRole") as? String == "AXTextField" && matchesLabel(field, "Aliases"))
+    }
+    let focus = AXUIElementSetAttributeValue(input, "AXFocused" as CFString, kCFBooleanTrue)
+    guard focus == .success, waitFor(focused) else {
+        fputs("The private Aliases input did not take keyboard focus (\(focus.rawValue)).\n", stderr)
+        return 7
+    }
+    guard postKeyToPrivateWindow(0, text: identifier),
+          waitFor({ attribute(input, "AXValue") as? String == identifier }) else { return 8 }
+    return 0
 }
 
 func navigatePanel(to requested: URL, accepting titles: [String]) -> Int32 {
@@ -733,6 +764,7 @@ if action == "choose-classic-tray-command" { exit(chooseClassicTrayCommand()) }
 if action == "open-modern-tray" { exit(openModernTray()) }
 if action == "verify-modern-tray-restore" { exit(verifyModernTrayRestore()) }
 if action == "click-visible-choice" { exit(clickVisibleChoice()) }
+if action == "type-new-site-alias" { exit(typeNewSiteAlias()) }
 if action == "drag-private-window" { exit(dragPrivateWindow()) }
 if action == "verify-tab-keyboard" { exit(verifyTabKeyboard()) }
 if action == "verify-finder-selection" { exit(verifyFinderReveal()) }

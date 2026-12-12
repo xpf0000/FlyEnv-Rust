@@ -30,3 +30,16 @@ python3 tests/ui/verify-host-sites.py --generate-certificate \
 macOS 本机信任状态查询已以正式 AppContext 与真实 Nginx 1.27.5 回归。独立新数据根显示未生成，签发后系统证书验证器返回未受信。将根证书换成指向外部文件的符号链接时请求拒绝，外部字节保留。测试只用公开 DER 快照执行 `security verify-cert`，未写入信任设置。[实现边界](../../modules/site-certificates.md)
 
 合并后的正常窗口复跑同一命令。签发前点击「检查 macOS 信任」显示先保存站点，签发后显示 macOS 尚未信任此根证书。实际 Nginx HTTPS 63640 与 Apache HTTPS 63643 仍能用显式 CA 校验、执行别名切换并回收。窗口 9 段操作均通过。实际系统授权、已受信结果、正向默认浏览器校验仍待验。[信任检查窗口](site-auto-ssl-trust.png)
+
+## 签名包的 Nginx 与 Caddy HTTPS
+
+2026-12-12，macOS arm64 签名预检 `eae1a62`。在私有站点记录中设置回环高端口，打开真实 Site 编辑器，点击自动证书和「检查 macOS 信任」。首次保存前显示先保存站点。保存后确认生成根 CA 和站点叶证书，根私钥和叶私钥均为 `0600`。
+
+Nginx 1.27.5 与 Caddy 2.8.4 分别在 59026、59028 返回实际 HTTPS 200。客户端用应用公开根证书校验域名与证书链，并逐字节比较两次握手返回的 DER 与站点登记的叶证书。无改动保存时两处继续使用同一叶证书。通过 LaunchServices 打开测试实例，用真实 AppKit 键盘向编辑器输入 `alias-certificate.test`。保存后站点 ID 和根证书保持，旧叶文件保留。两个 HTTPS 入口对原域名和新别名均返回新证书及实际正文。
+
+系统部分通过原生界面执行只读信任查询，签发后和重开后均报告该根未受信。重开读回相同的证书登记。退出回收两个引擎的全部私有监听，脚本退出 0。[预检包身份与签名](release-preflight-eae1a62.md)
+
+```sh
+python3 tests/ui/verify-packaged-site-tls.py --app "$app" \
+  --nginx /opt/homebrew/bin/nginx --caddy /opt/homebrew/bin/caddy
+```

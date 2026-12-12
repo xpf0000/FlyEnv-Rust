@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 import os
+import signal
 import subprocess
 import time
 
@@ -31,6 +32,8 @@ def launch_packaged(program, base, home, *, path_dirs=()):
             time.sleep(1)
             yield child
         except Exception:
+            if (status := child.poll()) is not None:
+                print(f'Private application PID {child.pid} exited with status {status}.', flush=True)
             print(log.read_text(errors='replace')[-3000:], flush=True)
             raise
         finally:
@@ -41,3 +44,30 @@ def launch_packaged(program, base, home, *, path_dirs=()):
                 except subprocess.TimeoutExpired:
                     child.kill()
                     child.wait(5)
+
+
+@contextmanager
+def launch_workspace_app(helper, program, base, *, path_dirs=()):
+    """Open a new packaged instance with LaunchServices for real foreground input."""
+    env = dict(os.environ)
+    if path_dirs:
+        env['PATH'] = os.pathsep.join([*map(str, path_dirs), env.get('PATH', os.defpath)])
+    pid = int(subprocess.check_output([helper, '--launch', program.parents[2], base], text=True,
+                                      env=env, timeout=16))
+
+    def owns_process():
+        result = subprocess.run(['/bin/ps', '-p', str(pid), '-o', 'command='],
+                                capture_output=True, text=True)
+        command = result.stdout.strip()
+        return command.startswith(str(program) + ' ') and '-ApplePersistenceIgnoreState YES' in command
+
+    try:
+        assert owns_process(), 'LaunchServices did not start the private test executable'
+        yield pid
+    finally:
+        if owns_process():
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            await_result(lambda: not owns_process(), 'Private test process did not exit', timeout=10)

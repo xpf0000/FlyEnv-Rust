@@ -16,7 +16,7 @@ import tempfile
 from urllib.parse import quote
 from urllib.request import urlopen
 
-from packaged_window import await_result, launch_packaged
+from packaged_window import await_result, launch_packaged, launch_workspace_app as launch_for_file_panels
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUEST = '/release-proof'
@@ -43,29 +43,6 @@ def launch(program, nginx, base, home):
             yield child
     finally:
         stop_leftover(home, nginx)
-
-
-@contextmanager
-def launch_for_file_panels(helper, program, base):
-    app = program.parents[2]
-    pid = int(subprocess.check_output([helper, '--launch', app, base], text=True, timeout=16))
-
-    def owns_process():
-        result = subprocess.run(['/bin/ps', '-p', str(pid), '-o', 'command='],
-                                capture_output=True, text=True)
-        command = result.stdout.strip()
-        return command.startswith(str(program) + ' ') and '-ApplePersistenceIgnoreState YES' in command
-
-    try:
-        assert owns_process(), 'LaunchServices did not start the private test executable'
-        yield pid
-    finally:
-        if owns_process():
-            try:
-                os.kill(pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            await_result(lambda: not owns_process(), 'Private panel test process did not exit', timeout=10)
 
 
 def serve(port):

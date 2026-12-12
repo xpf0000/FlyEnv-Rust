@@ -22,6 +22,8 @@ python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl \
 python3 tests/ui/verify-php-fpm.py --app "$app" --fpm "$php83_fpm" "$php84_fpm"
 python3 tests/ui/verify-packaged-legacy-site.py --app "$app" --nginx /opt/homebrew/bin/nginx \
   --caddy /opt/homebrew/bin/caddy --fpm "$php83_fpm" --switch-fpm "$php84_fpm"
+python3 tests/ui/verify-packaged-site-tls.py --app "$app" \
+  --nginx /opt/homebrew/bin/nginx --caddy /opt/homebrew/bin/caddy
 python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" \
   /opt/homebrew/bin/redis-server --redis-cli /opt/homebrew/bin/redis-cli
 ```
@@ -33,6 +35,7 @@ python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" 
 - **PostgreSQL**。现有的两版 Homebrew `pg_ctl` 用于各自的隔离数据目录。17.10 与 18.4 实际建库写入、重开读取、直接切换和退出后回收通过。该项与 Nginx 同一归档，验证进程退出 0。
 - **PHP-FPM**。已有原版静态发行 8.3.32 与 8.4.23 在同一签名包的 PHP 和 PHP-FPM 页面同时通过私有 FastCGI。单行停止保留另一实例，应用退出回收、重开恢复选择通过，退出 0。[PHP-FPM 包内实测](php-fpm-window.md#签名包内的两个-php-fpm-版本)
 - **Site**。旧格式 PHP 站点经两个引擎返回真实动态响应。从原生编辑器更换为 PHP-FPM 8.4.23 后，Nginx 和 Caddy 都改用明确选择的实例。确认移除仅关闭所删站点的监听。同根静态站继续提供普通文档，PHP 请求返回 404。正常退出回收服务和所有私有监听，两种运行均退出 0。[Site 包内实测](host-sites.md#签名包读取旧站点并由两个引擎执行-php)
+- **站点证书**。同一包签发私有根和叶证书，在 Nginx 和 Caddy 的真实 HTTPS 上核对链、域名和实际握手证书。原生编辑器添加别名后两个引擎均使用新叶证书。macOS 只读信任查询、重开和退出回收通过，退出 0。[HTTPS 包内实测](site-auto-ssl.md#签名包的-nginx-与-caddy-https)
 - **Redis**。使用已有 MacPorts 7.2.1 包中的单个隔离可执行文件及已安装的 Homebrew 8.6.0。回环端口 54158、54159 各自通过 PING、进程及目录身份、RDB 写入和实际日志断言。重开按上一选择启动，核对另一行在实例运行时禁用。停止后切换并读回另一份 RDB。正常退出回收受测进程和监听，验证脚本退出 0。[Redis 包内证据](redis-product.md)
 
 当前文档中的六项 Nginx 桌面附加检查已合跑，在应用 PID 43746、Nginx PID 43771、回环端口 52945 上全部通过，退出 0。
@@ -50,5 +53,7 @@ python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" 
 当前命令中的九项 Nginx 附加检查已合跑，应用 PID 50625、Nginx PID 50650、实际 HTTP 回环端口 56341，退出 0。
 
 Redis 包内脚本分别以 `--check-tray classic` 和 `--check-tray modern` 通过真实系统状态栏测试，两轮均退出 0。确认隐藏主窗时 Redis 持续运行，托盘可以停止、重启 Redis 并恢复主窗。[托盘实测](tray.md)
+
+共享 LaunchServices 测试启动入口后，Nginx 九项附加检查与 Modern 托盘具名组再次合跑，均退出 0。Nginx 进程为 58337，HTTP 回环端口 59133，Redis 使用 59212、59213。前一次复跑在 MacPorts 目录阶段丢失测试进程的辅助功能句柄，当次记录未能确定原因。
 
 构建和复验的临时目录已回收。ZIP 保留供 macOS 本地集成预检。[V1 候选验收](../../RELEASE-CHECKLIST.md)
