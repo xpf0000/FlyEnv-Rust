@@ -35,7 +35,7 @@
 | Elasticsearch | 真实 8.19.19、9.4.4 和附带 JDK 在普通窗口验证索引持久、安装切换、文档和回收。独立正式后端复跑同时验证候选失败恢复和两个真实 JVM 监听。固定原版同数据截图已入库。原版受保护配置已复跑 8.19.19 与 9.4.4 的认证、TLS 和索引重开。新版受保护模式、版本库和外部集群待验。[实测与对照](evidence/macos/elasticsearch-service.md) |
 | MinIO | 两个真实发行的正常窗口已验证私有目录、S3 签名对象、分版本日志、可选 Console 和重开。独立后端复跑验证失败恢复及当前代次凭据。原生复制按钮已接入，实际剪贴板、浏览器和软件源待验。[运行证据](evidence/macos/minio-service.md) |
 | Consul | 固定原版用真实 1.22.7、2.1.1 验证按主版本配置、Web UI、DNS、KV、重启和端口释放。原版历史测试核对 16 秒退出与超时保留登记。正式接入和原版同状态视觉对照待独立前审。[原版复跑](reviews/consul-pre.md) |
-| etcd | 固定原版在 3.6.14 与 3.7.1 产生配置并通过真实 `etcdctl` 写入、重开读回、双监听和 SIGTERM 回收验证。正常入口接入等待独立前审。[原版复跑](reviews/etcd-pre.md) |
+| etcd | macOS 已安装服务通过独立前审。固定原版 3.6.14 与 3.7.1 共八次真实启动。独立核对默认及相对数据路径均以所选安装目录为基准，双监听、SIGTERM 和 KV 重开通过。原生私有数据和服务入口正在独立工作树接入。[原版实测与裁决](reviews/etcd-pre.md) |
 | Tomcat | 9.0.120 与 10.1.63 已在四个普通窗口用 Java 21、25 完成编辑、真实 JSP、日志、停止和重开。正式 Rust provider 实测晚失败恢复旧 JVM，端口冲突保留服务。独立原版截图、Homebrew 实际写入、站点与外部目录待验。[窗口及后端](evidence/macos/tomcat.md) · [原版前审](reviews/tomcat-service-pre.md) |
 | Memcached | 1.6.42 的正常窗口、配置检查、真实 TCP SET/GET、诊断日志与退出重开通过。外部占用候选端口时原缓存还可读取。已完成固定原版服务表的同状态对照，原版适用的 macOS 软件源继续迁移。[实测](evidence/macos/memcached-service.md) |
 | Cron | 正常窗口创建、执行、重开及删除私有任务。真实退出码 7 的输出和错误均可查回，实际工作目录有回执。原版日历规则和表达式兼容已复验。Unix 调度从正常页面确认启用、停用和恢复刷新，使用私有 crontab 进程验证旧包装脚本、工作目录、失败回滚及回执丢失。真实 macOS crontab 和定时触发待验。[实测](evidence/macos/cron.md) · [调度夹具](evidence/macos/cron-unix-scheduler.md) |
@@ -52,7 +52,9 @@ macOS arm64 集成预检 `eae1a62` 的 ZIP 保留在 `dist/v1-preflight-macos-ea
 
 更新的定向预检包 `9fcd5da` 用真实 Nginx 和 Redis 验证清空确认绑定原文件。轮转后确认保留替换日志，重新查看后 Nginx 可正常清空，原服务继续响应。Redis 两版数据重开和 Modern 托盘再次通过。ZIP 保留在 `dist/v1-preflight-macos-9fcd5da`。本次修复的独立后审及最终 macOS V1 全范围验收待进行。[定向回归](evidence/macos/release-preflight-9fcd5da.md)
 
-同一签名包从八个正常进程窗口复验首次启动、锁失败重试、坏偏好恢复、自定义显隐与重开，也通过英中、深色和强调色的正常保存。另已复现写入失败时界面先切换语言、重开恢复原偏好。原版 34 个内置键及自定义目录已登记，独立前审继续。[包内设置](evidence/macos/packaged-onboarding-9fcd5da.md) · [原版语言](reviews/settings-language-pre.md)
+同一签名包从八个正常进程窗口复验首次启动、锁失败重试、坏偏好恢复、自定义显隐与重开，也通过英中、深色和强调色的正常保存。显示全部与固定原版 macOS 的 71 个模块键逐项一致。独立实拍完成两个尺寸和主题的四图对照，记录 Settings 页签、卡片尺寸与自定义入口差异。[包内设置](evidence/macos/packaged-onboarding-9fcd5da.md) · [独立视觉对照](reviews/signed-onboarding-9fcd5da-post.md)
+
+旧签名包复现设置写入失败时界面先切换语言。独立前审批准现有英中入口的提交修正。`a9130f5` 的确定性回归验证失败后保留已提交值、串行合并独立操作，以及启动读取失败后从权威文件恢复。macOS 签名预检包及实机独立复核正在进行。原版 34 个内置键、自定义目录和更多消费者仍独立跟踪。[原版语言](reviews/settings-language-pre.md)
 
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 
