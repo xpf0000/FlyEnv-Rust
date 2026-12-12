@@ -8,7 +8,7 @@
 | 应用身份与签名 | `com.flyenv.native.poc`，`0.1.0` build 1。本地 ad hoc 签名通过 `codesign --verify --deep --strict`，Mach-O 为 arm64。 |
 | 发行声明 | `Licenses/` 中 621 个文件，声明与原版 FlyEnv 文本逐字一致。索引涵盖实际 macOS runner 的 372 项 Rust 依赖。 |
 | 解包启动 | 三个子 PID 在私有根目录均显示原生首窗，样本为 693.8、219.1、220.0 ms，仅作启动冒烟。测试辅助程序随后回收各进程。 |
-| 包内 Nginx | 本机在锁屏。原生控件脚本未取得 `nav-nginx`，辅助功能工具退出 5，整体命令退出 1。没有到达服务启动。受测应用 PID 79721 已回收。 |
+| 包内 Nginx | 解锁后对同一 ZIP 重复两次完整流程，均退出 0。用原生控件选择 Homebrew Nginx 1.27.5，隔离服务实际返回 HTTP 200、测试正文并写入访问日志。应用退出后服务 PID 和监听已回收。两次均重开同一私有根，恢复确切选择和配置字节，再次正常退出。 |
 
 ```sh
 nsh package --target macos --arch arm64 -o /path/to/private/release
@@ -19,4 +19,8 @@ swiftc scripts/measure-launch.swift -o /path/to/private/measure-launch
 python3 tests/ui/verify-packaged-nginx.py --app UNPACKED_APP --nginx NGINX_BIN
 ```
 
-清理了本轮生成的源码副本、编译目录、重复解包，以及已被替换的 `4109eaa` ZIP。保留本包和此前完整实测包 `0a0ffb2`。在可访问的桌面会话中后者已实测真实 Nginx、配置重开和正常退出。Linux arm64 预检另有归档和实装记录。[上一份完整 macOS 包内验收](release-preflight-0a0ffb2.md) · [Linux 原生预检](../linux/release-preflight-e89b50c.md)
+首次锁屏运行停在导航 `nav-nginx`，辅助功能工具退出 5，整体退出 1，受测 PID 79721 已回收。之后两次解锁运行使用同一归档，应用 PID 分别为 83638、85398，Nginx PID 分别为 83680、85423，回环端口为 57054、57675。
+
+包内标准脚本在应用初始化后的私有文件写入测试配置，以验证它确实在同一份配置上启服和重开。额外尝试通过外部辅助功能赋值触发表单保存，原生字段赋值未触发应用写回。GUI 写后重启已在 macOS 正常开发窗口和 Linux 包内另行验证。[macOS 配置窗口](config-restart.md) · [Linux 原生预检](../linux/release-preflight-e89b50c.md)
+
+保留本 ZIP，并再次验证归档完整性及 SHA-256。清理已使用的编译目录、重复解包、被替换的 `4109eaa` 和 `0a0ffb2` ZIP 以及仅剩校验收据的 `78029b1` 目录。A7、A8.5、A8.6 性能基线及 Linux arm64 预检归档均保留。[上一份 macOS 验收](release-preflight-0a0ffb2.md) · [同机发行窗口对照](window-fd793df/README.md)

@@ -46,13 +46,13 @@
 
 上一集成点实测 fmt、locked workspace check/test、Clippy、NSH、架构运行时和负例、wire、调度及完整性检查通过。ohmyrust strict 退出 2，42 条警告均来自生成的 .nsh runner；其 fmt、Clippy、test、deny 和 machete 分项通过。新增的目录探测计数回归已通过。首启引导的落盘、竞争提交与旧数据兼容已通过公开路由测试；首启显式释放文件锁后连续 100 轮 onboarding 路由测试通过，独立复跑 30 轮通过。正式 Redis 集成后 workspace test、Clippy、架构与 wire 门禁通过。
 
-macOS arm64 最新本地集成预检 `fd793df` 的 ZIP 保留在 `dist/v1-preflight-macos-fd793df`。清洁源码打包、哈希、许可证、解包签名和三次开窗通过。锁屏会话中的包内 Nginx 自动操作停在导航控件。`0a0ffb2` 保留了在可访问桌面会话中通过真实 Nginx、配置重开及正常退出的实测归档。已清理中间的 `4109eaa` 和 `78029b1` 副本。V1 候选继续按全范围验收。[新包启动证据](evidence/macos/release-preflight-fd793df.md) · [包内实装](evidence/macos/release-preflight-0a0ffb2.md)
+macOS arm64 最新本地集成预检 `fd793df` 的 ZIP 保留在 `dist/v1-preflight-macos-fd793df`。清洁源码打包、哈希、许可证、解包签名和三次开窗通过。可访问桌面会话中的两次包内 Nginx 均验证真实 HTTP、配置及选择重开和正常退出。已清理被替换的 `0a0ffb2`、`4109eaa` 和 `78029b1` 副本。V1 候选继续按全范围验收。[新包启动和 Nginx 实装](evidence/macos/release-preflight-fd793df.md)
 
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。独立代理服务返回额度耗尽，可于 2026-12-18 07:43 重试。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 
 macOS arm64 主线 `fd793df` 修复 Unix Cron 的锁作用域，锁定工作区复跑 228 项通过、60 项按前置条件跳过。架构运行时、wire 和迁移清单通过。同一轮的 Nginx 与 Redis 7.2.12、8.6.0 后端实装共 9 项通过。[集成复跑](evidence/macos/integration-fd793df.md)
 
-主线 `81ecbdd` 与 A8.6 后端版本发现完成 60 个独立进程的同机对照。Nginx、Redis 的安装身份相同，冷根各执行一次实际版本命令，同根重开零探测，批量目录计数完全一致。300 候选缓存容量和 64 入口调度在当前主线复验通过。发行窗口及全产品性能仍待验收。[对照样本](evidence/macos/version-discovery-81ecbdd/README.md)
+主线 `81ecbdd` 与 A8.6 后端版本发现完成 60 个独立进程的同机对照。Nginx、Redis 的安装身份相同，冷根各执行一次实际版本命令，同根重开零探测，批量目录计数完全一致。300 候选缓存容量和 64 入口调度在当前主线复验通过。较新包与 A8.6 的五轮配对测试显示首窗差异随重复运行波动，Nginx 版本行配对中位多用约 29–35 ms，其中约 21–24 ms 位于触发 Service 后等待下一轮辅助功能轮询。全产品性能仍待验收。[后端探测](evidence/macos/version-discovery-81ecbdd/README.md) · [原生发行窗口](evidence/macos/window-fd793df/README.md)
 
 Linux arm64 的锁定 Rust 工作区检查及测试通过，212 项通过，58 项按前置条件跳过。真实 Nginx 1.22.1 经正式后端请求完成 HTTP、日志、端口冲突及异常退出回收；Redis 7.2.12 与 8.6.0 通过认证、口令轮换、RDB/AOF 重开及回收。Ubuntu arm64 预检 `e89b50c` 已通过实际打包、校验、原生 GTK 首启、Nginx 1.24.0、配置写后重启、日志、两次退出和配置重开。本地归档位于 `dist/v1-preflight-linux-e89b50c`。全模块与系统集成验收、Windows 实测、独立视觉补审和远端 CI 仍待完成。[Linux 后端](evidence/linux/arm64-workspace.md) · [Ubuntu 原生预检](evidence/linux/release-preflight-e89b50c.md)
 

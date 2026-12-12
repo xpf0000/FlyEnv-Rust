@@ -34,7 +34,16 @@ func hasWindow(_ pid: Int32) -> Bool {
     }
 }
 
-guard CommandLine.arguments.count == 5 else { exit(2) }
+func press(_ root: AXUIElement, _ id: String) -> Bool {
+    guard let control = find(root, { attribute($0, "AXIdentifier") as? String == id }),
+          attribute(control, "AXEnabled") as? Bool != false else { return false }
+    return AXUIElementPerformAction(control, "AXPress" as CFString) == .success
+}
+
+let arguments = CommandLine.arguments
+let openNginxService = arguments.count == 6 && arguments.last == "--open-nginx-service"
+guard arguments.count == 5 || openNginxService else { exit(2) }
+let rowIDs = Set(arguments[3...4])
 guard AXIsProcessTrusted() else { fputs("Accessibility unavailable\n", stderr); exit(3) }
 let executable = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL
 guard executable.path.contains("FlyEnv Native PoC.app/Contents/MacOS/") else { exit(2) }
@@ -57,21 +66,42 @@ let pid = child.processIdentifier
 let ax = AXUIElementCreateApplication(pid)
 var window: Double?
 var list: Double?
+var nginxOpened: Double?
+var serviceOpened: Double?
+var rowProbes = 0
+var matchingProbe = 0.0
 while child.isRunning && milliseconds() < 15000 {
     if window == nil && hasWindow(pid) { window = milliseconds() }
-    if window != nil && find(ax, { element in
-        guard let id = attribute(element, "AXIdentifier") as? String else { return false }
-        return CommandLine.arguments[3...4].contains(id)
-    }) != nil {
-        list = milliseconds()
-        break
+    if window != nil && openNginxService && serviceOpened == nil {
+        if nginxOpened != nil {
+            if press(ax, "tab-service") { serviceOpened = milliseconds() }
+        } else if press(ax, "nav-nginx") {
+            nginxOpened = milliseconds()
+        }
+    }
+    if window != nil && (!openNginxService || serviceOpened != nil) {
+        let probeStart = milliseconds()
+        rowProbes += 1
+        if find(ax, { element in
+            guard let id = attribute(element, "AXIdentifier") as? String else { return false }
+            return rowIDs.contains(id)
+        }) != nil {
+            let observed = milliseconds()
+            matchingProbe = observed - probeStart
+            list = observed
+            break
+        }
     }
     Thread.sleep(forTimeInterval: 0.01)
 }
-let requestedQuit = NSRunningApplication(processIdentifier: pid)?.terminate() ?? false
+var requestedQuit = !openNginxService && (NSRunningApplication(processIdentifier: pid)?.terminate() ?? false)
 let end = Date().addingTimeInterval(5)
 var pressed = false
 while child.isRunning && Date() < end {
+    if openNginxService && !requestedQuit {
+        requestedQuit = press(ax, "sidebar-exit")
+            || (NSRunningApplication(processIdentifier: pid)?.terminate() ?? false)
+    }
     if !pressed, let button = find(ax, { element in
         attribute(element, "AXRole") as? String == "AXButton"
         && attribute(element, "AXTitle") as? String == "Confirm"
@@ -83,8 +113,16 @@ while child.isRunning && Date() < end {
 let forced = child.isRunning
 if forced { child.terminate() }
 child.waitUntilExit()
-guard let window = window, let list = list, requestedQuit, !forced else {
-    fputs("window_ms \(String(describing: window)) list_ms \(String(describing: list)) app_quit \(requestedQuit) forced \(forced)\n", stderr)
+let exitedNormally = child.terminationReason == .exit && child.terminationStatus == 0
+guard let window = window, let list = list, requestedQuit, !forced, (!openNginxService || exitedNormally) else {
+    fputs("window_ms \(String(describing: window)) list_ms \(String(describing: list)) "
+          + "nav_nginx \(String(describing: nginxOpened)) tab_service \(String(describing: serviceOpened)) "
+          + "app_quit \(requestedQuit) forced \(forced) exit_status \(child.terminationStatus)\n", stderr)
     exit(1)
 }
-print(String(format: "%d,%.1f,%.1f", pid, window, list))
+if let nginxOpened, let serviceOpened {
+    print(String(format: "%d,%.1f,%.1f,%.1f,%.1f,%d,%.1f", pid, window, list, nginxOpened, serviceOpened,
+                 rowProbes, matchingProbe))
+} else {
+    print(String(format: "%d,%.1f,%.1f", pid, window, list))
+}
