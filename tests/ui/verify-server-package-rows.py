@@ -16,8 +16,9 @@ from node_window import application_environment, show_node_navigation
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--screenshots-dir", required=True, type=Path)
 parser.add_argument("--mode", choices=["system", "controlled", "both"], default="both")
-parser.add_argument("--modules", nargs="+", choices=["nginx", "redis", "postgresql"], default=["nginx", "redis"])
+parser.add_argument("--modules", nargs="+", choices=["nginx", "redis", "postgresql", "etcd"], default=["nginx", "redis"])
 parser.add_argument("--pg-ctl", type=Path, default=Path("/opt/homebrew/opt/postgresql@17/bin/pg_ctl"))
+parser.add_argument("--etcd", type=Path, help="Private copy source for the controlled Etcd selection test")
 opts = parser.parse_args()
 images = opts.screenshots_dir.resolve()
 images.mkdir(parents=True, exist_ok=True)
@@ -53,7 +54,7 @@ def run(mode):
         show_node_navigation(home)
         visible = home / "module-visibility.json"
         settings = json.loads(visible.read_text())
-        settings["showItem"].update({module: module in opts.modules for module in ("nginx", "redis", "postgresql")})
+        settings["showItem"].update({module: module in opts.modules for module in ("nginx", "redis", "postgresql", "etcd")})
         settings["showItem"]["node"] = False
         visible.write_text(json.dumps(settings))
         env = application_environment(base, base/"fnm", base/"nvm")
@@ -62,6 +63,12 @@ def run(mode):
                    HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1", HOMEBREW_NO_ENV_HINTS="1", LC_ALL="C")
         if "postgresql" in opts.modules and mode == "controlled":
             env["PATH"] = str(opts.pg_ctl.resolve(strict=True).parent) + os.pathsep + env["PATH"]
+        if "etcd" in opts.modules and mode == "controlled":
+            assert opts.etcd, "Provide --etcd to test preservation of an installed Etcd server"
+            directory = base / "legacy/app/etcd/local"
+            directory.mkdir(parents=True)
+            shutil.copy2(opts.etcd.resolve(strict=True), directory / "etcd")
+            env["PATH"] = str(directory) + os.pathsep + env["PATH"]
         managers = base / "manager tools"
         if mode == "controlled":
             managers.mkdir()
@@ -78,7 +85,7 @@ def run(mode):
             for module in opts.modules:
                 steps(wait("nav-" + module) + press("nav-" + module) + wait(module + "-tabs"))
                 if mode == "controlled":
-                    tools = {"nginx": "nginx", "redis": "redis-server", "postgresql": "pg_ctl"}
+                    tools = {"nginx": "nginx", "redis": "redis-server", "postgresql": "pg_ctl", "etcd": "etcd"}
                     exe = shutil.which(tools[module], path=env["PATH"])
                     assert exe, "A real installed service is required to check selection preservation"
                     ids = ["id:select-" + quote(str(path), safe="") for path in [exe, Path(exe).resolve()]]
@@ -105,9 +112,11 @@ def run(mode):
                         for path in [directory / "PG_VERSION", directory / "postgresql.conf", directory / "global" / "pg_control"]:
                             documents[path] = path.read_bytes()
                 steps(press("tab-versions"))
-                for source in ["brew", "port"]:
+                for source in (["brew"] if module == "etcd" else ["brew", "port"]):
                     if mode == "system":
                         name, version, installed = system_row(module, source, env)
+                    elif module == "etcd":
+                        name, version, installed = module, "3.7.4", False
                     elif module == "nginx":
                         name, version, installed = module, "1.28.0", False
                     elif module == "postgresql":
@@ -133,6 +142,11 @@ def run(mode):
                                 'typeof value==="string" && value.includes('+json.dumps(command)+')))).toBe(true)\n')
                     steps(press("tab-" + source) + wait(identity) + wait("copy-catalog-" + source + "-" + quote(name, safe="") + "-" + version)
                           + 'app.onDialog(()=>"Cancel")\n' + press(identity) + inspect(command(installed)))
+                    if module == "etcd":
+                        steps('expect(app.count("id:tab-port")).toBe(0)\n'
+                              + press("copy-catalog-brew-etcd-" + version)
+                              + 'await app.waitUntil(()=>app.clipboard()==='
+                              + json.dumps("brew " + ("uninstall" if installed else "install") + " etcd") + ')\n')
                     if module == "nginx" and source == "brew":
                         steps(wait("brew-shell") + wait("brew-install") + wait("tab-static"))
                     if mode == "system":
@@ -151,7 +165,9 @@ def run(mode):
         if mode == "controlled":
             calls = (managers/"calls").read_text().splitlines()
             assert all(not line.startswith("brew tap") for line in calls)
-            expected = {"nginx": ["brew install --formula --verbose homebrew/core/nginx", "port uninstall --follow-dependents -v nginx"],
+            expected = {"etcd": ["brew install --formula --verbose homebrew/core/etcd",
+                                 "brew uninstall --formula --verbose homebrew/core/etcd"],
+                        "nginx": ["brew install --formula --verbose homebrew/core/nginx", "port uninstall --follow-dependents -v nginx"],
                         "redis": ["brew uninstall --formula --verbose fixture/cache/redis@7", "port install -v redis7"],
                         "postgresql": ["brew install --formula --verbose homebrew/core/postgresql@17", "brew uninstall --formula --verbose homebrew/core/postgresql@17",
                                        "port clean -v postgresql17", "port install -v postgresql17",

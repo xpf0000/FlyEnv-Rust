@@ -6,6 +6,8 @@ import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
 import { managedRemoval } from "../../components/ServiceManager/ManagedRemoval"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import { Empty, confirm } from "../../components/UI"
 import VersionManager from "../../components/VersionManager/Index"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
@@ -22,7 +24,7 @@ registerMessages("etcd", {
   reload: ["Reload this log before clearing it.", "请重新加载此日志后再清空。"],
 })
 
-export function createEtcdModule() {
+export function createEtcdModule(sessions: TerminalSessions) {
   return lazyService({
     typeFlag: "etcd", moduleType: "serviceGovernance", label: { en: "Etcd", zh: "Etcd" },
     icon: "etcd", asideIndex: 3, isService: true, isTray: true, platforms: ["macOS"],
@@ -68,7 +70,10 @@ export function createEtcdModule() {
       refreshInstalled: list.refreshAfterChange,
       partial: version => notify("refreshIncomplete", undefined, true, { version }), fail,
     })
-    const versions = { catalogs, static: source, homepage: {
+    const operations = new CatalogOperations(sessions, catalogs, {
+      module: "etcd", label: "Etcd", installed: list.refreshAfterChange,
+    })
+    const versions = { catalogs, operations, static: source, homepage: {
       label: "etcd", url: "https://github.com/etcd-io/etcd/releases",
     } }
     const document = new DocumentController({
@@ -113,8 +118,9 @@ export function createEtcdModule() {
       groupControl: list.groupControl, startupTargets: serviceTargets(list, scan),
       initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
       monitor: list.serviceInUse, tick: () => { void list.refreshStatus() },
-      inUse: () => list.serviceInUse() || document.saving() || source.busy() || source.active(), dirty: document.dirty,
-      refreshInstalled: () => { void list.refreshAfterChange() }, dispose: () => { removal.close(); source.dispose(); catalogs.dispose(); list.invalidate() },
+      inUse: () => list.serviceInUse() || document.saving() || source.busy() || source.active() ||
+        operations.pending() || sessions.owns("etcd"), dirty: document.dirty,
+      refreshInstalled: () => { void list.refreshAfterChange() }, dispose: () => { removal.close(); source.dispose(); operations.dispose(); catalogs.dispose(); list.invalidate() },
     }
   })
 }

@@ -81,6 +81,7 @@ fn nginx_and_redis_package_rows_share_the_mutation_gate_and_keep_exact_targets()
         ("nginx", "port", "nginx", "1.28.0"),
         ("redis", "brew", "fixture/cache/redis@7", "7.4.7"),
         ("redis", "port", "redis7", "7.4.7"),
+        ("etcd", "brew", "etcd", "3.7.4"),
     ] {
         assert_eq!(
             catalog(module, source)["program"]["path"],
@@ -139,6 +140,10 @@ fn nginx_and_redis_package_rows_share_the_mutation_gate_and_keep_exact_targets()
         );
     }
     let calls = fs::read_to_string(root.join("calls")).unwrap();
+    for verb in ["install", "uninstall"] {
+        let command = format!("brew {verb} --formula --verbose homebrew/core/etcd");
+        assert_eq!(calls.lines().filter(|line| *line == command).count(), 1);
+    }
     assert!(calls.contains("brew uninstall --formula --verbose fixture/cache/redis@7"));
     assert!(calls.contains("port clean -v redis7\nport uninstall --follow-dependents -v redis7"));
     assert!(!calls.lines().any(|line| line.starts_with("brew tap")));

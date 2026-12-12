@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import tempfile
 
@@ -57,7 +58,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-static-window-", dir="/tmp"
         steps(enter + action("Install") + 'expect(app.count("id:tab-port")).toBe(0)\n'
               + 'expect(app.accessibility("id:tab-static").selected).toBe(true)\n' + shot("catalog"))
         shutil.copy2(archive, cached)
-        config = (root / "etcd.yaml").read_bytes()
+        document = root / "etcd.yaml"
+        with socket.socket() as client, socket.socket() as peer:
+            client.bind(("127.0.0.1", 0))
+            peer.bind(("127.0.0.1", 0))
+            api_port, peer_port = client.getsockname()[1], peer.getsockname()[1]
+        document.write_text(document.read_text().replace("2379", str(api_port)).replace("2380", str(peer_port)))
+        config = document.read_bytes()
         steps(click(package) + action("Uninstall") + shot("installed"))
         for name in ("etcd", "etcdctl", "etcdutl"):
             assert (destination / name).is_file() and not (destination / name).is_symlink()
@@ -66,7 +73,18 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-static-window-", dir="/tmp"
               + click(package) + shot("manual") + click("version-delete-force")
               + 'await app.paste("id:version-delete-input",{text:"force delete"})\n'
               + 'expect(app.enabled("id:version-delete-confirm")).toBe(false)\n'
-              + shot("wrong-phrase") + click("version-delete-cancel"))
+              + 'expect(app.texts().some(t=>t.includes("It does not just remove a link"))).toBe(true)\n'
+              + shot("wrong-phrase") + 'await app.keyboard.press("enter")\n'
+              + click("version-delete-back") + click("version-delete-force")
+              + 'expect(app.value("id:version-delete-input")).toBe("")\n'
+              + 'await app.paste("id:version-delete-input",{text:"Force Delete "})\n'
+              + 'expect(app.enabled("id:version-delete-confirm")).toBe(false)\n'
+              + click("version-delete-back") + click("version-delete-force")
+              + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
+              + 'expect(app.enabled("id:version-delete-confirm")).toBe(true)\n'
+              + click("version-delete-back") + click("version-delete-force")
+              + 'expect(app.value("id:version-delete-input")).toBe("")\n'
+              + click("version-delete-back") + click("version-delete-cancel"))
         assert binary.is_file()
         steps(click("tab-brew") + 'expect(app.count("id:tab-port")).toBe(0)\n'
               + click("tab-service") + click("tab-versions")
@@ -78,13 +96,21 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-static-window-", dir="/tmp"
     profile["notes"] = {str(binary): "Release test", other: "Unrelated version"}
     preferences.write_text(json.dumps(profile))
     with live_window("App.tsx", home, env=env, startup_timeout=1200) as steps:
-        steps(enter + action("Uninstall") + click(package)
+        steps(enter + action("Uninstall") + click("tab-service") + click("service-start-poc-" + version)
+              + f'await app.waitFor("id:service-stop-poc-{version}",{{timeout:20000}})\n')
+        ctl = [destination / "etcdctl", f"--endpoints=http://127.0.0.1:{api_port}", "--command-timeout=4s"]
+        assert subprocess.check_output([*ctl, "put", "/delete", "retain"], text=True).strip() == "OK"
+        steps(click("tab-versions") + action("Uninstall") + click(package)
               + 'await app.waitUntil(()=>app.texts().some(t=>t.includes("Release test")))\n'
               + click("version-delete-force")
               + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
               + 'expect(app.enabled("id:version-delete-confirm")).toBe(true)\n'
               + shot("confirmed") + click("version-delete-confirm") + action("Install"))
         assert not destination.exists()
+        assert (root / "profiles" / version / "data/member/snap/db").is_file()
+        for port in [api_port, peer_port]:
+            with socket.socket() as probe:
+                assert probe.connect_ex(("127.0.0.1", port)) != 0
         assert hashlib.sha256(cached.read_bytes()).digest() == hashlib.sha256(archive.read_bytes()).digest()
         assert (root / "etcd.yaml").read_bytes() == config
         prefs = json.loads((root / "preferences.json").read_text())

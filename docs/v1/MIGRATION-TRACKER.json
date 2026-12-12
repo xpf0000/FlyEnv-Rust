@@ -2436,6 +2436,22 @@
       "findings": [{"stage": "pre", "resolution": "原版影响范围按 Cellar 判定，旧客户端和版本表共享，绑定实际管理器入口。已测真实服务和隔离管理器，系统变更未验。"}]
     },
     {
+      "id": "etcd.sources",
+      "owner": "EtcdModule, StaticController and CatalogOperations",
+      "source": ["src/render/components/Etcd/Index.vue", "src/fork/module/ETCD/index.ts", "src/render/components/VersionManager/static/index.vue", "src/render/components/ServiceManager/delDialog.vue", "src/render/components/VersionManager/brew/index.vue"],
+      "implementation": ["crates/modules/etcd/src/packages.rs", "crates/modules/etcd/src/releases.rs", "src/modules/Etcd/Module.tsx", "src/components/ServiceManager/ManagedRemoval.tsx"],
+      "acceptance": "docs/v1/modules/etcd.md",
+      "depends": ["verified published macOS archive", "registered package manager", "etcd.server-lifecycle"],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/etcd-sources-pre.md"},
+      "evidence": ["docs/v1/evidence/macos/etcd-sources.md"],
+      "platformRuns": {"macos": {"command": "python3 tests/ui/verify-etcd-sources.py --archive <etcd-3.7.4.zip> --screenshots-dir <private-dir>", "exitCode": 0, "artifact": "docs/v1/evidence/macos/etcd-sources.md"}},
+      "reviewDecisions": {"pre": {"reviewer": "etcd_sources_pre", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "限定原版 Static 与 Homebrew。仅发布校验有效的预编译包。删除前核对受管身份并要求精确短语，目录以外的数据保留。"}]
+    },
+    {
       "id": "etcd.server-lifecycle",
       "owner": "etcd owned server, version-bound data and both listeners",
       "source": [

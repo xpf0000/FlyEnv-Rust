@@ -45,6 +45,7 @@ export function Action(p: {
   onPress: () => void
   disabled?: boolean
   primary?: boolean
+  tone?: "warning" | "destructive"
   id?: string
 }) {
   return (
@@ -56,10 +57,12 @@ export function Action(p: {
       class={
         button +
         " px-3 h-8 border " +
-        (p.primary ? "border-primary bg-primary hover:bg-primary-hover" : "border-border bg-card")
+        (p.tone === "warning" ? "border-warning bg-warning hover:bg-warning" :
+         p.tone === "destructive" ? "border-destructive bg-destructive hover:bg-destructive" :
+         p.primary ? "border-primary bg-primary hover:bg-primary-hover" : "border-border bg-card")
       }
     >
-      <Text class={p.primary ? "text-xs text-primary-foreground" : "text-xs text-foreground"}>
+      <Text class={p.tone ? "text-xs text-card" : p.primary ? "text-xs text-primary-foreground" : "text-xs text-foreground"}>
         {p.label}
       </Text>
     </Button>

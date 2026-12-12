@@ -121,7 +121,7 @@ impl SoftwareModule for EtcdModule {
             package: "etcd",
             port_package: None,
             brew_versioned: false,
-            row_actions: false,
+            row_actions: true,
             official_brew: None,
             port_description: "",
             port_companions: None,
