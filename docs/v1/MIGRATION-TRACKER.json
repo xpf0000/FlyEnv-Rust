@@ -563,7 +563,7 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
-      "reviews": {"pre": "docs/v1/reviews/settings-ui-about-pre.md"},
+      "reviews": {"pre": "docs/v1/reviews/settings-ui-about-pre.md", "post": "docs/v1/reviews/settings-editor-post.md"},
       "evidence": ["docs/v1/evidence/macos/settings-ui.md", "docs/v1/evidence/macos/original/settings-ui.md"],
       "platformRuns": {
         "macos": {
@@ -572,8 +572,8 @@
           "artifact": "docs/v1/evidence/macos/settings-ui.md"
         }
       },
-      "reviewDecisions": {"pre": {"reviewer": "ui_pre", "result": "APPROVED"}},
-      "findings": [{"stage": "pre", "resolution": "按实际文字、终端与初始偏好分别处理回退。保留既有失败写入顺序和 PTY 会话。"}]
+      "reviewDecisions": {"pre": {"reviewer": "ui_pre", "result": "APPROVED"}, "post": {"reviewer": "editor_post", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "按实际文字、终端与初始偏好分别处理回退。保留既有失败写入顺序和 PTY 会话。"}, {"stage": "post", "resolution": "保留专用语言高亮，区分日志与跨行配置。普通转换输入使用应用字族。"}]
     },
     {
       "id": "settings.about-local",
@@ -586,15 +586,15 @@
       "acceptance": "docs/v1/modules/settings-ui-about.md",
       "depends": ["bundled app version", "native URL opener"],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
-      "platforms": {"macos": "FIXTURE_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "status": "VERIFIED",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
       "reviews": {"pre": "docs/v1/reviews/settings-ui-about-pre.md", "post": "docs/v1/reviews/settings-about-post.md"},
-      "evidence": ["docs/v1/evidence/macos/settings-about-local.md"],
+      "evidence": ["docs/v1/evidence/macos/settings-about-local.md", "docs/v1/evidence/macos/release-preflight-6319a55.md"],
       "platformRuns": {
         "macos": {
-          "command": "nsh test tests/ui/About.test.tsx",
+          "command": "python3 tests/ui/verify-packaged-onboarding.py --app <unpacked-signed-app> --check-about --check-language-write-rejection --check-appearance-load-recovery",
           "exitCode": 0,
-          "artifact": "docs/v1/evidence/macos/settings-about-local.md"
+          "artifact": "docs/v1/evidence/macos/release-preflight-6319a55.md"
         }
       },
       "reviewDecisions": {

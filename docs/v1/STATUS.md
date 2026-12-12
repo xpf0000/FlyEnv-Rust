@@ -35,7 +35,7 @@
 | Elasticsearch | 真实 8.19.19、9.4.4 和附带 JDK 在普通窗口验证索引持久、安装切换、文档和回收。独立正式后端复跑同时验证候选失败恢复和两个真实 JVM 监听。固定原版同数据截图已入库。原版受保护配置已复跑 8.19.19 与 9.4.4 的认证、TLS 和索引重开。新版受保护模式、版本库和外部集群待验。[实测与对照](evidence/macos/elasticsearch-service.md) |
 | MinIO | 两个真实发行的正常窗口已验证私有目录、S3 签名对象、分版本日志、可选 Console 和重开。独立后端复跑验证失败恢复及当前代次凭据。原生复制按钮已接入，实际剪贴板、浏览器和软件源待验。[运行证据](evidence/macos/minio-service.md) |
 | Consul | 固定原版用真实 1.22.7、2.1.1 验证按主版本配置、Web UI、DNS、KV、重启和端口释放。原版历史测试核对 16 秒退出与超时保留登记。正式接入和原版同状态视觉对照待独立前审。[原版复跑](reviews/consul-pre.md) |
-| 关于页 | 普通设置已接本地构建版本、主页、仓库及支持链接。签名组件夹具两次实拍和独立复核已完成，完整集成包导航与版本比对待验。[实测](evidence/macos/settings-about-local.md) · [独立后审](reviews/settings-about-post.md) |
+| 关于页 | 普通设置已接本地构建版本、主页、仓库及支持链接。签名组件夹具两次实拍和独立复核已完成，[集成签名包](evidence/macos/release-preflight-6319a55.md)导航、三条链接及版本比对通过。更新和反馈能力另计。[实测](evidence/macos/settings-about-local.md) · [独立后审](reviews/settings-about-post.md) |
 | etcd | macOS 已安装服务通过独立前审。固定原版 3.6.14 与 3.7.1 共八次真实启动。独立核对默认及相对数据路径均以所选安装目录为基准，双监听、SIGTERM 和 KV 重开通过。原生正常窗口已通过双版切换、配置、日志和 KV 重开。修复了旧安装被替换时的误停、重启前未识别数据库移走、回滚误入空库。独立复跑通过。版本来源、旧库导入及签名窗口继续验收。[实测](evidence/macos/etcd-service.md) · [独立后审](reviews/etcd-service-post.md) · [原版实测与裁决](reviews/etcd-pre.md) |
 | Tomcat | 9.0.120 与 10.1.63 已在四个普通窗口用 Java 21、25 完成编辑、真实 JSP、日志、停止和重开。正式 Rust provider 实测晚失败恢复旧 JVM，端口冲突保留服务。独立原版截图、Homebrew 实际写入、站点与外部目录待验。[窗口及后端](evidence/macos/tomcat.md) · [原版前审](reviews/tomcat-service-pre.md) |
 | Memcached | 1.6.42 的正常窗口、配置检查、真实 TCP SET/GET、诊断日志与退出重开通过。外部占用候选端口时原缓存还可读取。已完成固定原版服务表的同状态对照，原版适用的 macOS 软件源继续迁移。[实测](evidence/macos/memcached-service.md) |
@@ -71,8 +71,8 @@ Windows x64 与 arm64 的 GNU LLVM 目标通过锁定 Rust 工作区全目标交
 
 PostgreSQL 修复了旧状态查询在新实例启动后错误清掉当前目录和监听归属的问题。macOS 17.10 与 18.4 已实测修复前后的真实并发重启。正常 AppKit 窗口 24 段操作通过，含两库数据、端口冲突保留当前实例和释放后直接切换。锁定 Rust 工作区 229 项通过。本轮独立复核待进行。[并发重启与正常窗口证据](evidence/macos/postgresql-status-retirement.md)
 
-集成源码 `6319a55` 首次打包和解压验签成功，脚本误把可执行文件放在 lipo -verify_arch 后面，临时包已清理。修正为 `lipo "$exe" -verify_arch arm64`，重建日志在 `dist/.v1-work/macos-6319a55-clean-rebuild.log`。签名包解压后执行 `python3 tests/ui/verify-packaged-onboarding.py --app "$app" --check-about --check-language-write-rejection --check-appearance-load-recovery` 和 `python3 tests/ui/verify-packaged-etcd.py --app "$app" --bins "$ETCD36" "$ETCD37"`。此包尚不含设置 UI。
+[集成预检 6319a55](evidence/macos/release-preflight-6319a55.md) 已从干净源码重建，解包签名、架构、关于页、设置拒写恢复及重开通过。此包尚不含设置 UI。
 
-设置 UI 已合入 f8539a1。[原生窗口](evidence/macos/settings-ui.md)完成重开、拒写、跨页配置和日志、运行期间切换字体并恢复同一 PTY。独立后审和签名包待验。etcd 版本库的预编译 ZIP 与 Homebrew 分别依据[来源前审](reviews/etcd-sources-pre.md)和[普通包变更前审](reviews/homebrew-mutation-pre.md)推进。分支 impl/etcd-static-macos 和 impl/mac-etcd-sources 尚未合入。
+设置 UI 已合入 f8539a1。[原生窗口](evidence/macos/settings-ui.md)完成重开、拒写、跨页配置和日志、运行期间切换字体并恢复同一 PTY。[独立后审](reviews/settings-editor-post.md)复核 c56a340 的语言配色修订通过。设置 UI 签名包待验。etcd 版本库的预编译 ZIP 与 Homebrew 分别依据[来源前审](reviews/etcd-sources-pre.md)和[普通包变更前审](reviews/homebrew-mutation-pre.md)推进。分支 impl/etcd-static-macos 和 impl/mac-etcd-sources 尚未合入。
 
 从当前 Git 状态和 MIGRATION-TRACKER.json 恢复。先按 README 将 rustup 放在 PATH 前部。本机系统 rustc 1.86 无法构建 NSH，rustup stable 为 1.100.1。运行 `python3 scripts/check-migration.py --self-test`，按各条 purpose 读原版、评审、证据与最近失败。离线配置复测用 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images`。Nginx 完整流程去掉 --common-fields-only，使用本机既有网络代理及回环 NO_PROXY。所有脚本均使用隔离数据目录。
