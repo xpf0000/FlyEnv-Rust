@@ -48,9 +48,8 @@ export function Projects(p: ProjectsProps) {
   const quick = signal<{ id: string; revision: string } | undefined>(undefined)
   const extra = signal("")
   const order = signal<{ id: string; index: number; revision: string } | undefined>(undefined)
-  const grid = computed(() => Math.max(860, width() - 2))
-  const linksWidth = computed(() => Math.min(300, grid() - 640))
-  const pathWidth = computed(() => (grid() - linksWidth() - 480) / 2)
+  const grid = computed(() => Math.max(940, width() - 2))
+  const pathWidth = computed(() => Math.ceil((grid() - 780) / 2))
   let active = true
   cleanup(() => {
     active = false
@@ -195,9 +194,9 @@ export function Projects(p: ProjectsProps) {
           />
         </View>
       </If>
-      <Scroll horizontal class="min-h-0 flex-1">
+      <Scroll testID="project-scroll" horizontal class="min-h-0 flex-1">
         <View style={{ width: grid() }} class="h-full">
-          <ProjectHeader linksWidth={linksWidth()} pathWidth={pathWidth()} />
+          <ProjectHeader linksWidth={300} pathWidth={pathWidth()} />
           <If when={!items().length && !p.store.error()}>
             <View class="h-[60px] items-center justify-center">
               <Text class="text-sm text-muted-foreground">
@@ -213,7 +212,7 @@ export function Projects(p: ProjectsProps) {
                     page={p}
                     item={item()}
                     pathWidth={pathWidth()}
-                    linksWidth={linksWidth()}
+                    linksWidth={300}
                     index={rows().findIndex((row) => row.id === item().id)}
                     count={rows().length}
                     disabled={disabled()}

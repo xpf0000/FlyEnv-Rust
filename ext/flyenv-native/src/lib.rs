@@ -142,6 +142,14 @@ impl FlyEnv {
             .map(|path| path.to_string_lossy().into_owned()))
     }
 
+    /// A launch setting needs a path, never a config or log editing grant.
+    pub async fn choose_project_launch_file() -> Result<Option<String>, String> {
+        Ok(pick_paths(nsh_core::file_dialog::OpenDialog::files())
+            .await?
+            .and_then(|paths| paths.into_iter().next())
+            .map(|path| path.to_string_lossy().into_owned()))
+    }
+
     /// Bind only the actual path returned by the operating system picker.
     pub async fn choose_project_file(
         module_id: String,

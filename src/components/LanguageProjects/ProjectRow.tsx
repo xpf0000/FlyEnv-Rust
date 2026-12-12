@@ -114,7 +114,7 @@ export function ProjectRow(p: {
               </If>
             </View>
             <Text class={font + " w-[100px] px-3"} style={clip}>
-              {p.item.isService ? String(p.item.projectPort) : ""}
+              {p.item.isService ? (p.page.store.snapshot()?.portInputs.find((raw) => raw.id === p.item.id)?.quickPrimary ?? String(p.item.projectPort)) : ""}
             </Text>
             <Text class={font + " w-[160px] px-3"} style={clip}>
               {p.item.binVersion}
@@ -193,6 +193,7 @@ export function ProjectRow(p: {
         }
       >
         <QuickProject
+          savedPort={p.page.store.snapshot()?.portInputs.find((raw) => raw.id === p.item.id)?.quickPrimary}
           project={p.item}
           linksWidth={p.linksWidth}
           runtimeLabel={p.page.runtimeLabel}

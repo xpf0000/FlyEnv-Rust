@@ -117,17 +117,17 @@ def main():
             steps(enter + press('tab-service') + ''.join(wait('select-' + quote(str(bin), safe='')) for bin in bins)
                   + shot('go-installed') + press('tab-projects'))
             for i, bin in enumerate(bins):
-                option = versions[i][2:] + ' · ' + str(bin)
+                option = versions[i][2:] + '-' + str(bin)
                 note = f'Private Go HTTP {i + 1}'
                 command = f'printf "%s\\n" "Go start {i + 1}"; exec go run main.go'
                 steps(press('project-add') + field('project-directory', str(folders[i])) +
                       field('project-comment', note) + press('project-runtime') + text(option) +
                       f'await app.press({json.dumps("text:" + option)})\n' +
-                      field('project-command', command) + field('project-port', str(ports[i])) +
-                      'await app.press("text:Advanced")\nawait app.press("text:None")\n'
-                      'await app.press("text:Environment file")\n' +
+                      field('project-command', command) + 'await app.scroll("id:project-editor-fields",730)\n' + field('project-port', str(ports[i])) +
+                      press('project-env-mode-file') +
                       field('project-env-file', 'fixture.env') + press('project-save') + text(note))
                 record = next(row for row in json.loads(project_doc.read_text()) if row['comment'] == note)
+                assert record["runCommand"] == command, record["runCommand"]
                 assert record['binBin'] == str(bin) and record['binVersion'] == versions[i][2:]
                 assert record['envVarType'] == 'file' and record['projectPort'] == ports[i]
                 records.append(record)
@@ -147,7 +147,7 @@ def main():
                 steps(wait('project-restart-' + id))
                 addresses.append(state)
 
-            steps(shot('go-projects-running') + press('project-more-' + records[0]['id']) +
+            steps(shot('go-projects-running') + 'await app.scroll("id:project-scroll",940)\n' + press('project-more-' + records[0]['id']) +
                   press('project-logs-' + records[0]['id']) +
                   wait('project-log-editor') + shot('go-project-log') + press('project-file-close'))
             assert 'Go start 1' in (home / 'golang/project-logs' / f'{records[0]["id"]}.out.log').read_text()

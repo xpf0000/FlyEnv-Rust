@@ -15,3 +15,7 @@
 ## 服务表与项目列表补审
 
 [公共行前审](../reviews/project-and-service-rows-pre.md)同时覆盖 service.installed-table 与 language.project-rows。服务表按真实运行状态和整行悬停显示图标，保留键盘聚焦和按真实路径选中。项目列表按路径、链接、端口、版本、备注、服务和操作七列对照，空态保留表头。快编草稿按项目 ID 和 revision 保存，提交失败保留草稿，停止失败不续启。排序按完整集合与项目 ID，过滤后的索引不作身份。外部动作只允许原版已有目标。首轮差异和实测见[普通窗口](../evidence/macos/bun-deno-window.md)。
+
+### language.project-editor
+
+PE1–PE5 的[固定原版交互和尺寸](../reviews/project-edit-pre.md)与[真实窗口验证](../evidence/macos/project-editor.md)覆盖普通项目表单。运行中编辑仍遵循登记修订与停止失败不覆盖。仅改变备注保留受管进程。另验外部 PID、sudo、目录环境与用户授权。

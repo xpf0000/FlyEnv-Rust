@@ -22,7 +22,7 @@ def wait(id):
 
 def row_action(action, id):
     target = "project-" + action + "-" + id
-    return press("project-more-" + id) + wait(target) + press(target)
+    return 'await app.scroll("id:project-scroll",940)\n' + press("project-more-" + id) + wait(target) + press(target)
 
 def field(id, value):
     return f'await app.clear("id:{id}")\nawait app.type("id:{id}",{json.dumps(value)})\n'
@@ -54,13 +54,21 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
               press("project-service") + press("project-save") + text(note))
     with live_window("App.tsx", home, env=env) as steps:
         steps(enter + text("No Data") + 'expect(app.count("id:project-refresh")).toBe(0)\n' +
-              press("project-add") + press("project-save") + text("Choose a project directory."))
+              press("project-add") + capture("node-project-add.png") + press("project-save") +
+              wait("project-command") + capture("node-project-required.png"))
+        assert not doc.exists() or snapshot() == []
         steps(field("project-directory",str(paths[0])) + field("project-comment","first entry") +
-              press("project-save") + text("Enter the start command or file.") +
-              field("project-command","node server.js") + field("project-port","3001") +
-              field("project-more-ports","3001,3100") + press("project-save") +
-              text("Enter distinct whole-number ports from 1 to 65535.") +
-              field("project-more-ports","3100,3200") + press("project-save") + text("first entry"))
+              press("project-save") + wait("project-command") +
+              field("project-command","node server.js") + press("project-service") +
+              'expect(app.count("id:project-command")).toBe(0)\n' + capture("node-project-nonservice.png") +
+              press("project-service") + 'expect(app.value("id:project-command")).toBe("node server.js")\n' +
+              'await app.scroll("id:project-editor-fields",730)\n' +
+              field("project-port","3001") + press("project-port-add") + field("project-port-0","3001") +
+              press("project-port-add") + field("project-port-1","3200") + press("project-save") +
+              text("Use decimal integers from 1 to 65535, with no duplicates or matches with the primary port.") +
+              capture("node-project-port-error.png"))
+        assert not doc.exists() or snapshot() == []
+        steps(field("project-port-0","03100") + press("project-save") + text("first entry"))
         first = snapshot()[0]
         assert first["path"]==str(paths[0]) and first["projectPort"]==3001 and first["additionalProjectPorts"]==[3100,3200]
         # The project binding is separate from the application-wide selection.
@@ -109,6 +117,21 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
               capture("node-projects-narrow.png"))
         assert len(snapshot())==2 and all(r["id"]!=second["id"] for r in snapshot())
     before = doc.read_text()
+    damaged = snapshot()
+    record = next(r for r in damaged if r["id"] == first["id"])
+    record.update(projectPort="3001", additionalProjectPorts={"bad": True})
+    doc.write_text(json.dumps(damaged))
+    with live_window("App.tsx", home, env=env) as steps:
+        steps(enter + text("accepted edit") + row_action("edit", first["id"]) +
+              'await app.scroll("id:project-editor-fields",730)\n' +
+              'expect(app.value("id:project-port")).toBe(' + json.dumps('"3001"') + ')\n' +
+              'expect(app.enabled("id:project-port-add")).toBe(false)\n' + press("project-save") +
+              wait("project-ports-reset") + capture("node-project-damaged.png"))
+        assert snapshot() == damaged
+        steps(press("project-ports-reset") + field("project-port","3001") + press("project-save") +
+              'await app.waitUntil(()=>!app.count("id:project-save"))\n')
+        record.update(projectPort=3001, additionalProjectPorts=[])
+        assert snapshot() == damaged
     doc.write_text("{")
     with live_window("App.tsx", home, env=env) as steps:
         steps(enter+wait("project-refresh")+'await app.waitUntil(()=>!app.enabled("id:project-add") && app.enabled("id:project-refresh"))\n'

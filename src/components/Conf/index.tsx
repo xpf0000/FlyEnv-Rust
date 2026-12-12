@@ -191,7 +191,7 @@ export function Configuration(p: {
           />
         </If>
       </If>
-      <View class={p.fileOnly ? "h-[60px] flex-row items-center gap-3 border-t border-border px-5" : footer}>
+      <View class={p.fileOnly ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" : footer}>
         <If when={!!p.common}>
           <Tabs class="flex-row items-center">
             <Each of={["code", "common"]}>
@@ -220,6 +220,7 @@ export function Configuration(p: {
         <View class={p.fileOnly ? "flex-row gap-3" : "flex-row"}>
           <IconButton
             fileTool
+            toolWidth={p.fileOnly ? 52 : undefined}
             name="FolderOpened"
             label={t("configReveal")}
             disabled={unavailable()}
@@ -228,6 +229,7 @@ export function Configuration(p: {
           <View>
             <IconButton
               fileTool
+              toolWidth={p.fileOnly ? 52 : undefined}
               id="config-save"
               name="Save"
               label={t("save")}
@@ -255,6 +257,7 @@ export function Configuration(p: {
         <View class="flex-row">
           <IconButton
             fileTool
+            toolWidth={p.fileOnly ? 52 : undefined}
             id="config-import"
             name="custom"
             label={t("configImport")}
@@ -263,6 +266,7 @@ export function Configuration(p: {
           />
           <IconButton
             fileTool
+            toolWidth={p.fileOnly ? 52 : undefined}
             id="config-export"
             name="SaveAs"
             label={t("configExport")}

@@ -24,6 +24,7 @@ export function IconButton(p: {
   success?: boolean
   size?: number
   fileTool?: boolean
+  toolWidth?: number
   label: string
   onPress: () => void
   disabled?: boolean
@@ -36,6 +37,7 @@ export function IconButton(p: {
       tooltip={<Tip text={p.label} fileTool={p.fileTool} />}
       onPress={p.onPress}
       disabled={p.disabled}
+      style={p.toolWidth ? { width: p.toolWidth } : undefined}
       class={button + (p.fileTool ? " w-12 h-8 border border-border bg-card" : " size-8")}
     >
       <Glyph name={p.name} success={p.success} size={p.size} />

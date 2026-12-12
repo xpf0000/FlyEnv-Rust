@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-package-") as tmp:
         saved = json.loads((home/"node/projects.json").read_text())[0]
         more = "id:project-more-" + saved["id"]
         button = "id:project-package-" + saved["id"]
-        steps(f'await app.press("{more}")\nawait app.waitFor("{button}")\n'
+        steps('await app.scroll("id:project-scroll",940)\n' + f'await app.press("{more}")\nawait app.waitFor("{button}")\n'
               f'await app.press("{button}")\nawait app.waitFor("text:@example/pkg")\n'
               'expect(app.texts()).toContain("example-dev")\nawait app.press("id:package-copy-test")\n'
               'await app.waitFor("text:Copied")\n'

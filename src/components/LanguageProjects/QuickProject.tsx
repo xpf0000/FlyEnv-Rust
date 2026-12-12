@@ -11,6 +11,7 @@ const label = (key: string) => t("languageProjects." + key)
 const input =
   "h-8 rounded border border-input bg-card px-[10px] text-sm text-foreground focus:border-primary"
 export function QuickProject(p: {
+  savedPort?: string
   project: LanguageProject
   linksWidth: number
   installations: () => Installation[]
@@ -24,8 +25,10 @@ export function QuickProject(p: {
   let rowView!: ViewRef
   const original = p.project
   const draft = signal(original)
-  const port = signal(String(original.projectPort))
-  const primary = computed(() => projectPort(port()))
+  const port = signal(p.savedPort ?? String(original.projectPort))
+  const portEdited = signal(false)
+  const invalidPort = signal(false)
+  const primary = computed(() => portEdited() ? projectPort(port()) : original.projectPort)
   const options = computed(() => [
     { value: "default", title: label("system") },
     ...p
@@ -55,6 +58,7 @@ export function QuickProject(p: {
   })
   const update = (patch: Partial<LanguageProject>) => {
     warned = false
+    invalidPort.set(false)
     p.change()
     draft.update((row) => ({ ...row, ...patch }))
   }
@@ -63,7 +67,7 @@ export function QuickProject(p: {
     const next = draft()
     const number = original.isService ? primary() : original.projectPort
     if (
-      (port() === String(original.projectPort) || number === original.projectPort) &&
+      (!portEdited() || number === original.projectPort) &&
       next.binBin === original.binBin &&
       next.binVersion === original.binVersion &&
       next.binPath === original.binPath &&
@@ -79,6 +83,7 @@ export function QuickProject(p: {
         all.some((n) => !Number.isInteger(n) || !n || n < 1 || n > 65535) ||
         new Set(all).size !== all.length)
     ) {
+      invalidPort.set(true)
       if (!warned) p.invalid()
       warned = true
       return
@@ -109,9 +114,10 @@ export function QuickProject(p: {
             autoFocus
             accessibilityLabel={label("columnPort")}
             disabled={p.disabled}
-            class={input}
+            class={invalidPort() ? input + " border-form-error" : input}
             value={port()}
             onChange={({ value }) => {
+              portEdited.set(true)
               port.set(value)
               update({})
             }}
@@ -134,9 +140,10 @@ export function QuickProject(p: {
           }}
           cover={false}
           placement="left"
-          align="start"
-          popupClass="w-[512px] rounded border border-border bg-popover py-[6px] shadow-md"
-          itemClass="h-[34px] justify-center px-3 text-sm text-foreground focus:bg-accent"
+          align="center"
+          offset={12}
+          popupClass="w-[509px] rounded border border-border bg-popover py-[6px] shadow-md"
+          itemClass="h-[34px] justify-center px-5 text-sm text-foreground focus:bg-accent selected:text-primary selected:font-semibold"
           trigger={
             <View class="h-8 flex-row items-center gap-2 rounded border border-input bg-card px-[10px]">
               <Text class={font + " min-w-0 flex-1"} style={{ numberOfLines: 1 }}>
@@ -159,6 +166,8 @@ export function QuickProject(p: {
       <View class="min-w-0 flex-1 px-[13px]">
         <Input
           testID={"project-quick-comment-" + original.id}
+          autoCorrect={false}
+          autoCapitalize="none"
           autoFocus={!original.isService}
           accessibilityLabel={label("comment")}
           disabled={p.disabled}

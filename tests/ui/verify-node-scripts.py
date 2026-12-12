@@ -29,7 +29,7 @@ def wait(id):
 
 def row(project, manager):
     package = "project-package-" + project["id"]
-    return (press("project-more-" + project["id"]) + wait(package) + press(package)
+    return ('await app.scroll("id:project-scroll",940)\n' + press("project-more-" + project["id"]) + wait(package) + press(package)
             + wait("script-" + manager + "-named%20check"))
 
 def launch(project, manager):
@@ -91,6 +91,7 @@ const timer = setInterval(() => {
     a, b = projects
     ap, bp = Path(a["path"]), Path(b["path"])
     (home/"node").mkdir(exist_ok=True)
+    (home/"node"/"initialized").touch()
     (home/"node/projects.json").write_text(json.dumps(projects))
     with live_window("App.tsx",home,env=env) as steps:
         steps(press("nav-node") + wait("project-more-"+a["id"]))

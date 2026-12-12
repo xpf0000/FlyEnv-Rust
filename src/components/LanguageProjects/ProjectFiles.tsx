@@ -36,10 +36,10 @@ export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectF
       accessibilityLabel={title()}
       popupStyle={{ width: Math.round(windowSize().width * 0.75) }}
       popupClass="bg-card"
-      backdropClass="bg-overlay"
+      backdropClass={environment() ? "bg-black/50" : "bg-overlay"}
     >
       <View class="min-h-0 flex-1">
-        <View class={environment() ? "h-[55px] flex-row items-center gap-2 border-b border-border pl-2 pr-5" :
+        <View class={environment() ? "h-[55px] flex-row items-center gap-2 bg-form-nav pl-2 pr-5" :
           "flex-row items-center gap-3 border-b border-border p-3"}>
           <IconButton
             id="project-file-close"
@@ -48,7 +48,7 @@ export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectF
             disabled={state.saving()}
             onPress={() => void state.close()}
           />
-          <Text class={"min-w-0 flex-1 select-text " + font} style={{ numberOfLines: 1 }}>
+          <Text class={"min-w-0 flex-1 select-text " + (environment() ? "text-base text-foreground" : font)} style={{ numberOfLines: 1 }}>
             {state.selected()?.path || title()}
           </Text>
         </View>

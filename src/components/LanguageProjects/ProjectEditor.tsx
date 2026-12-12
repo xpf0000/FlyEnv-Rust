@@ -1,99 +1,15 @@
-import { cleanup, Scroll, signal, Text, View, windowSize } from "nsh"
-import { Dialog } from "nsh/base"
+import { cleanup, computed, effect, keymap, Scroll, signal, Text, View, windowSize } from "nsh"
+import { Button, Select, Sheet } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
-import { Action, ChoiceField, confirm, Field, font, Segments, Toggle } from "../UI/index"
-import { fail } from "../../core/Notification"
-import { t } from "../../lang/index"
-import type { LanguageProject, ProjectFile } from "./Wire"
+import { Action, confirm, Glyph } from "../UI"
+import { t } from "../../lang"
+import type { LanguageProject, ProjectList } from "./Wire"
 import { runtimeSelection } from "./RuntimeSelection"
 import type { ProjectStore } from "./ProjectStore"
-
-const translated = (name: string) => t("languageProjects." + name)
-
-function TextEntry(p: {
-  label: string
-  id: string
-  value: string
-  change: (text: string) => void
-  disabled: boolean
-}) {
-  return (
-    <View class="gap-1">
-      <Text class={font}>{p.label}</Text>
-      <Field id={p.id} value={p.value} onChange={p.change} placeholder={p.label} disabled={p.disabled} />
-    </View>
-  )
-}
-
-function FileEntries(p: {
-  label: string
-  id: string
-  root: string
-  moduleId: string
-  kind: "configPath" | "logPath"
-  files: ProjectFile[]
-  set: (items: ProjectFile[]) => void
-  disabled: boolean
-}) {
-  const replace = (index: number, patch: Partial<ProjectFile>) =>
-    p.set(p.files.map((file, i) => (i === index ? { ...file, ...patch } : file)))
-  let active = true
-  const choosing = signal(false)
-  cleanup(() => { active = false })
-  const pick = async (index: number) => {
-    const before = p.files[index], project = p.root
-    if (!project || !before || choosing() || p.disabled) return
-    choosing.set(true)
-    try {
-      const file = await FlyEnv.chooseProjectFile(p.moduleId, project, p.kind)
-      if (active && file && !p.disabled && p.root === project && p.files[index] === before) {
-        replace(index, { ...file, name: before.name || file.path.split(/[\\/]/).pop() || "" })
-      }
-    } catch (error) {
-      if (active) fail(error)
-    } finally {
-      if (active) choosing.set(false)
-    }
-  }
-  return (
-    <View class="gap-2">
-      <Text class={font}>{p.label}</Text>
-      <Each of={p.files}>
-        {(file, index) => (
-          <View class="gap-1">
-            <Field
-              id={p.id + "-name-" + index()}
-              placeholder={translated("name")}
-              value={file().name}
-              disabled={p.disabled}
-              onChange={(name) => replace(index(), { name })}
-            />
-            <Field
-              id={p.id + "-path-" + index()}
-              placeholder={translated("filePath")}
-              value={file().path}
-              disabled={p.disabled}
-              onChange={(path) => replace(index(), { path, selection: undefined })}
-            />
-            <Action id={p.id + "-choose-" + index()} label={translated("chooseFile")}
-              disabled={p.disabled || choosing() || !p.root} onPress={() => void pick(index())} />
-            <Action
-              label={t("remove")}
-              disabled={p.disabled}
-              onPress={() => p.set(p.files.filter((_, i) => i !== index()))}
-            />
-          </View>
-        )}
-      </Each>
-      <Action
-        label={translated("addFile")}
-        disabled={p.disabled}
-        onPress={() => p.set([...p.files, { name: "", path: "" }])}
-      />
-    </View>
-  )
-}
+import { portInputs, prepareProject, startFile } from "./ProjectDraft"
+import { Block, Browse, CheckLine, FormInput, label, Mode, outlined } from "./ProjectFields"
+import { FileEntries } from "./ProjectFileEntries"
 
 export function ProjectEditor(p: {
   moduleId: string
@@ -107,341 +23,247 @@ export function ProjectEditor(p: {
   close: () => void
   touched: () => void
 }) {
-  const draft = signal({ ...p.project }),
-    revision = signal(p.revision),
-    advanced = signal(false),
-    message = signal("")
-  const primary = signal(String(p.project.projectPort)),
-    additional = signal(p.project.additionalProjectPorts.join(", "))
+  const read = (item: LanguageProject, saved?: ProjectList) =>
+    portInputs(item, saved?.portInputs.find((raw) => raw.id === item.id))
+  const draft = signal({ ...p.project })
+  const revision = signal(p.revision)
+  const ports = signal(read(p.project, p.store.snapshot()))
+  const errors = signal({ path: false, launch: false, primary: false, additional: false })
   const choosing = signal(false)
-  let active = true,
-    pathGeneration = 0
-  cleanup(() => {
-    active = false
+  const message = signal("")
+  let active = true
+  cleanup(() => { active = false })
+  const busy = () => p.store.busy() || choosing()
+  const composing = signal(false)
+  const selecting = signal(false)
+  effect(() => {
+    if (!busy() && !composing() && !selecting())
+      return keymap.bind("escape", p.close, { when: "always" })
   })
   const update = (change: Partial<LanguageProject>) => {
     if (p.store.busy()) return
     p.touched()
     message.set("")
+    errors.set({ path: false, launch: false, primary: false, additional: false })
     draft.update((item) => ({ ...item, ...change }))
   }
-  const pathChanged = (path: string) => {
-    pathGeneration++
-    update({ path })
+  const setPorts = (patch: Partial<ReturnType<typeof portInputs>>) => {
+    if (busy()) return
+    p.touched()
+    ports.update((value) => ({ ...value, ...patch }))
+    errors.update((value) => ({ ...value, primary: false, additional: false }))
   }
-  const choose = async () => {
-    if (choosing() || p.store.busy()) return
+  const choose = async (key: "path" | "runFile" | "pidPath" | "envFile") => {
+    if (busy()) return
+    const before = draft()
     choosing.set(true)
-    const generation = pathGeneration
     try {
-      const path = await FlyEnv.chooseProjectDirectory()
-      if (active && path && generation === pathGeneration) pathChanged(path)
+      const value = await (key === "path" ? FlyEnv.chooseProjectDirectory() : FlyEnv.chooseProjectLaunchFile())
+      if (active && value && draft() === before)
+        update(key === "runFile" ? startFile(before, value, true) : { [key]: value })
     } catch (error) {
       if (active) message.set(String(error))
     } finally {
       if (active) choosing.set(false)
     }
   }
+  const choices = computed(() => [
+    { value: "default", title: label("system") },
+    ...p.installations().filter((row) => row.version && row.bin)
+      .map((row) => ({ value: row.bin, title: row.version + "-" + row.bin })),
+  ])
+  const selected = () => runtimeSelection(draft(), p.installations())
+  const title = () => label(draft().id ? "editAction" : "addAction")
   const bind = (path: string) => {
-    const item = p.installations().find((item) => item.bin === path)
-    if (!path || item)
-      update({
-        binBin: item?.bin ?? "",
-        binVersion: item?.version ?? "",
-        binPath: item?.installDir ?? "",
-      })
+    const item = p.installations().find((row) => row.bin === path)
+    if (path === "default" || item)
+      update({ binBin: item?.bin ?? "", binVersion: item?.version ?? "", binPath: item?.installDir ?? "" })
   }
   const save = async () => {
-    let item = draft()
-    if (!item.path.trim()) {
-      message.set(translated("required"))
-      return
-    }
-    if (item.isService) {
-      if (!(item.commandType === "command" ? item.runCommand : item.runFile).trim()) {
-        message.set(translated("commandRequired"))
-        return
-      }
-      const more = additional().trim()
-        ? additional()
-            .split(/[,，]/)
-            .map((v) => v.trim())
-        : []
-      const values = [primary().trim(), ...more]
-      const ports = values.map(Number)
-      if (
-        values.some((v) => !/^\d+$/.test(v)) ||
-        ports.some((v) => v < 1 || v > 65535) ||
-        new Set(ports).size !== ports.length
-      ) {
-        message.set(translated("invalidPorts"))
-        return
-      }
-      item = { ...item, projectPort: ports[0]!, additionalProjectPorts: ports.slice(1) }
-    }
-    message.set("")
-    if ((await p.store.save(revision(), item)) && active) p.close()
+    if (busy()) return
+    const result = prepareProject(draft(), ports().primary, ports().additional)
+    errors.set(result.errors)
+    if (result.item && await p.store.save(revision(), result.item) && active) p.close()
   }
   const reload = async () => {
-    if (!(await confirm(translated("reload"), translated("replace"))) || !active) return
+    if (!(await confirm(label("reload"), label("replace"))) || !active) return
     if (!(await p.store.load(true)) || !active) return
     const saved = p.store.snapshot()!
     const fresh = saved.items.find((item) => item.id === draft().id)
-    if (draft().id && !fresh) {
-      p.close()
-      return
-    }
+    if (draft().id && !fresh) return p.close()
     if (fresh) {
-      pathGeneration++
       draft.set({ ...fresh })
-      primary.set(String(fresh.projectPort))
-      additional.set(fresh.additionalProjectPorts.join(", "))
+      ports.set(read(fresh, saved))
     }
     message.set("")
+    errors.set({ path: false, launch: false, primary: false, additional: false })
     revision.set(saved.revision)
   }
-  const busy = () => p.store.busy()
-  const label = () => translated(draft().id ? "edit" : "add")
   return (
-    <Dialog
-      open
-      onOpenChange={(value) => {
-        if (!value && !busy()) p.close()
-      }}
-      accessibilityLabel={label()}
-      backdropClass="bg-overlay"
-      class="m-auto rounded-lg border border-border bg-card p-4"
-      style={{
-        width: Math.min(590, windowSize().width - 32),
-        height: Math.min(710, windowSize().height - 48),
-      }}
-    >
-      <View class="flex-1 min-h-0 gap-3">
-        <Text class="text-lg font-semibold text-foreground">{label()}</Text>
-        <Segments
-          items={[
-            { value: "basic", title: translated("basic") },
-            { value: "advanced", title: translated("advanced") },
-          ]}
-          value={advanced() ? "advanced" : "basic"}
-          onChange={(v) => advanced.set(v === "advanced")}
-        />
+    <Sheet open side="right" accessibilityLabel={title()} closeOnBackdropPress={false}
+      onOpenChange={({ open }) => { if (!open && !busy()) p.close() }}
+      popupStyle={{ width: Math.min(550, windowSize().width) }} popupClass="bg-form-surface" backdropClass="bg-black/50">
+      <View class="flex-1 min-h-0">
+        <View class="h-[55px] flex-row items-center justify-between bg-form-nav pl-3 pr-5">
+          <Button testID="project-cancel" accessibilityLabel={t("close")} disabled={busy()}
+            class="h-9 flex-row items-center gap-3" onPress={p.close}>
+            <View class="size-6 items-center justify-center"><Glyph name="close" size={18} /></View>
+            <Text class="text-base text-foreground">{title()}</Text>
+          </Button>
+          <Button testID="project-save" accessibilityLabel={t("save")} class={outlined}
+            onPress={() => void save()} disabled={busy()}>
+            <Text class="text-sm font-medium text-foreground">{t("save")}</Text>
+          </Button>
+        </View>
+        <If when={!!message() || !!p.store.error()}>
+          <View class="flex-row items-center gap-2 px-3 py-2">
+            <Text accessibilityLiveRegion="assertive" class="flex-1 text-sm text-destructive">
+              {message() || p.store.error()}
+            </Text>
+            <If when={!!p.store.error()}>
+              <Action id="project-reload" label={label("reload")} onPress={() => void reload()} disabled={busy()} />
+            </If>
+          </View>
+        </If>
         <Scroll testID="project-editor-fields" class="flex-1 min-h-0">
-          <If
-            when={!advanced()}
-            else={
-              <View class="gap-3">
-                <TextEntry
-                  label={translated("pid")}
-                  id="project-pid"
-                  value={draft().pidPath}
-                  change={(pidPath) => update({ pidPath })}
-                  disabled={busy()}
-                />
-                <ChoiceField
-                  label={translated("environment")}
-                  value={draft().envVarType}
-                  items={[
-                    { value: "none", title: translated("none") },
-                    { value: "specify", title: translated("values") },
-                    { value: "file", title: translated("envFile") },
-                  ]}
-                  onChange={(v) => {
-                    if (v === "none" || v === "specify" || v === "file") update({ envVarType: v })
-                  }}
-                  disabled={busy()}
-                />
-                <If when={draft().envVarType === "specify"}>
-                  <TextEntry
-                    label={translated("environment")}
-                    id="project-env"
-                    value={draft().envVar}
-                    change={(envVar) => update({ envVar })}
-                    disabled={busy()}
-                  />
-                </If>
-                <If when={draft().envVarType === "file"}>
-                  <TextEntry
-                    label={translated("envFile")}
-                    id="project-env-file"
-                    value={draft().envFile}
-                    change={(envFile) => update({ envFile })}
-                    disabled={busy()}
-                  />
-                </If>
-                <View class="flex-row items-center gap-2">
-                  <Toggle
-                    label={translated("sudo")}
-                    checked={draft().isSudo}
-                    disabled={busy()}
-                    onChange={() => update({ isSudo: !draft().isSudo })}
-                  />
-                  <Text class={font}>{translated("sudo")}</Text>
+          <View class="px-3 pt-3 pb-[52px]">
+            <Block first title={label("basic")}>
+              <FormInput composition={composing.set} id="project-comment" placeholder={label("comment")} value={draft().comment}
+                change={(comment) => update({ comment })} disabled={busy()} />
+              <View class="mt-4 mb-4 flex-row items-end">
+                <View class="flex-1 min-w-0">
+                  <FormInput composition={composing.set} id="project-directory" placeholder={label("directory")} value={draft().path}
+                    change={(path) => update({ path })} disabled={busy()} error={errors().path} />
                 </View>
-                <FileEntries
-                  id="project-config"
-                  root={draft().path} moduleId={p.moduleId} kind="configPath"
-                  label={translated("config")}
-                  files={draft().configPath}
-                  set={(configPath) => update({ configPath })}
-                  disabled={busy()}
-                />
-                <FileEntries
-                  id="project-log"
-                  root={draft().path} moduleId={p.moduleId} kind="logPath"
-                  label={translated("log")}
-                  files={draft().logPath}
-                  set={(logPath) => update({ logPath })}
-                  disabled={busy()}
-                />
+                <Browse directory id="project-choose" disabled={busy()} choose={() => void choose("path")} />
               </View>
-            }
-          >
-            <View class="gap-3">
-              <View class="flex-row items-end gap-2">
-                <View class="min-w-0 flex-1">
-                  <TextEntry
-                    label={translated("directory")}
-                    id="project-directory"
-                    value={draft().path}
-                    change={pathChanged}
-                    disabled={busy()}
-                  />
-                </View>
-                <Action
-                  label={translated("choose")}
-                  id="project-choose"
-                  disabled={busy() || choosing()}
-                  onPress={() => void choose()}
-                />
-              </View>
-              <TextEntry
-                label={translated("comment")}
-                id="project-comment"
-                value={draft().comment}
-                change={(comment) => update({ comment })}
-                disabled={busy()}
-              />
-              <Text class={font}>{p.runtimeLabel}</Text>
+              <CheckLine id="project-service" title={label("service")} value={draft().isService}
+                disabled={busy()} change={() => update({ isService: !draft().isService })} />
+            </Block>
+            <Block title={label("version")}>
               <If when={!!p.scanError()}>
                 <View class="flex-row items-center gap-2">
                   <Text class="flex-1 text-sm text-destructive">{p.scanError()}</Text>
                   <Action label={t("retry")} onPress={() => void p.retryScan()} disabled={busy()} />
                 </View>
               </If>
-              <ChoiceField
-                id="project-runtime"
-                fill
-                label={p.runtimeLabel}
-                value={runtimeSelection(draft(), p.installations())}
-                disabled={busy()}
-                items={[
-                  { value: "default", title: translated("unbound") },
-                  ...p
-                    .installations()
-                    .map((item) => ({ value: item.bin, title: item.version + " · " + item.bin })),
-                ]}
-                onChange={(value) => bind(value === "default" ? "" : value)}
-              />
-              <View class="flex-row items-center gap-2">
-                <Toggle
-                  id="project-service"
-                  label={translated("service")}
-                  checked={draft().isService}
-                  disabled={busy()}
-                  onChange={() => update({ isService: !draft().isService })}
-                />
-                <Text class={font}>{translated("service")}</Text>
-              </View>
-              <If when={draft().isService}>
-                <View class="gap-3">
-                  <ChoiceField
-                    label={translated("mode")}
-                    value={draft().commandType}
-                    disabled={busy()}
-                    items={[
-                      { value: "command", title: translated("command") },
-                      { value: "file", title: translated("file") },
-                    ]}
-                    onChange={(v) => {
-                      if (v === "command" || v === "file") update({ commandType: v })
-                    }}
-                  />
-                  <If
-                    when={draft().commandType === "file"}
-                    else={
-                      <TextEntry
-                        label={translated("runCommand")}
-                        id="project-command"
-                        value={draft().runCommand}
-                        change={(runCommand) => update({ runCommand })}
-                        disabled={busy()}
-                      />
-                    }
-                  >
-                    <TextEntry
-                      label={translated("runFile")}
-                      id="project-file"
-                      value={draft().runFile}
-                      change={(runFile) => update({ runFile })}
-                      disabled={busy()}
-                    />
-                  </If>
-                  <View class="flex-row gap-3">
-                    <View class="w-28">
-                      <TextEntry
-                        label={translated("port")}
-                        id="project-port"
-                        value={primary()}
-                        change={(v) => {
-                          p.touched()
-                          primary.set(v)
-                        }}
-                        disabled={busy()}
-                      />
-                    </View>
+              <Select testID="project-runtime" accessibilityLabel={p.runtimeLabel}
+                onOpenChange={({ open }) => selecting.set(open)} items={choices()} value={selected()} onChange={({ value }) => { if (value) bind(value) }}
+                disabled={busy()} cover={false} offset={12} popupClass="rounded border border-border bg-popover py-[6px]"
+                itemClass="h-[34px] justify-center px-5 text-sm text-foreground focus:bg-accent selected:text-primary selected:font-semibold"
+                trigger={
+                  <View class="h-8 w-full flex-row items-center gap-2 rounded border border-border bg-card px-3 hover:border-primary">
+                    <Text class={"flex-1 text-sm " + (draft().binBin ? "text-foreground" : "text-disabled")}
+                      style={{ numberOfLines: 1 }}>
+                      {draft().binBin ? choices().find((choice) => choice.value === selected())?.title ?? selected()
+                        : label("selectVersion")}
+                    </Text>
+                    <Text class="text-disabled">⌄</Text>
+                  </View>
+                } />
+            </Block>
+            <If when={draft().isService}>
+              <Block title={label("runSetting")}>
+                <View class="mb-4 h-[22.5px] flex-row items-center justify-between">
+                  <Text class="text-[15px] font-semibold text-foreground">{label("mode")}</Text>
+                  <Mode id="project-mode" compact value={draft().commandType} items={["command", "file"]}
+                    disabled={busy()} change={(v) => { if (v === "command" || v === "file") update({ commandType: v }) }} />
+                </View>
+                <If when={draft().commandType === "command"} else={
+                  <View class="flex-row items-end">
                     <View class="flex-1 min-w-0">
-                      <TextEntry
-                        label={translated("morePorts")}
-                        id="project-more-ports"
-                        value={additional()}
-                        change={(v) => {
-                          p.touched()
-                          additional.set(v)
-                        }}
-                        disabled={busy()}
-                      />
+                      <FormInput composition={composing.set} id="project-file" placeholder={label("runFile")} value={draft().runFile} error={errors().launch}
+                        change={(value) => update(startFile(draft(), value, false))} disabled={busy()} />
                     </View>
+                    <Browse id="project-file-choose" disabled={busy()} choose={() => void choose("runFile")} />
+                  </View>
+                }>
+                  <View class="pb-[6px]"><FormInput composition={composing.set} multiline id="project-command" placeholder={label("runCommand")}
+                    value={draft().runCommand} change={(runCommand) => update({ runCommand })}
+                    error={errors().launch} disabled={busy()} /></View>
+                </If>
+                <CheckLine id="project-sudo" title={label("sudo")} value={draft().isSudo} disabled={busy()}
+                  change={() => update({ isSudo: !draft().isSudo })} />
+              </Block>
+              <Block title={label("portSetting")}>
+                <View class="mb-4 flex-row items-end gap-10">
+                  <Text class="w-[100px] text-base leading-6 text-foreground">{label("port")}</Text>
+                  <View class="min-w-0 flex-1">
+                    <FormInput composition={composing.set} id="project-port" numeric placeholder={label("tcpPort")} disabled={busy()}
+                      value={ports().primary} error={errors().primary} change={(primary) => setPorts({ primary })} />
                   </View>
                 </View>
-              </If>
-            </View>
-          </If>
+                <If when={ports().warning}>
+                  <Text class="mb-4 rounded bg-warning/10 p-3 text-sm text-warning">{label("storedPorts")}</Text>
+                </If>
+                <Text class="mb-2 text-base leading-6 text-foreground">{label("morePorts")}</Text>
+                <If when={ports().additional === null}>
+                  <Button testID="project-ports-reset" disabled={busy()} onPress={() => setPorts({ additional: [] })}
+                    class={outlined + " mb-2 self-start"}>
+                    <Text class="text-sm text-foreground">{label("removePort")}</Text>
+                  </Button>
+                </If>
+                <Each of={(ports().additional ?? []).map((_, i) => i)} key={(i) => i}>
+                  {(index) => (
+                    <View class="mb-2 flex-row items-center gap-2">
+                      <View class="w-[177px]">
+                        <FormInput composition={composing.set} id={"project-port-" + index()} numeric placeholder={label("morePorts")} disabled={busy()}
+                          value={ports().additional?.[index()] ?? ""} error={errors().additional}
+                          change={(text) => setPorts({ additional: ports().additional!.map((old, i) => i === index() ? text : old) })} />
+                      </View>
+                      <Button testID={"project-port-remove-" + index()} accessibilityLabel={label("removePort")}
+                        class={outlined} disabled={busy()} onPress={() =>
+                          setPorts({ additional: ports().additional!.filter((_, i) => i !== index()) })}>
+                        <Glyph name="trash" size={14} />
+                      </Button>
+                    </View>
+                  )}
+                </Each>
+                <Button testID="project-port-add" class={outlined} disabled={busy() || ports().additional === null}
+                  onPress={() => setPorts({ additional: [...ports().additional!, ""] })}>
+                  <Text class="text-sm font-medium text-foreground">＋ {label("addPort")}</Text>
+                </Button>
+                <Text class="mt-3 text-xs leading-4 text-foreground opacity-70">{label("additionalHint")}</Text>
+                <If when={errors().primary || errors().additional}>
+                  <Text accessibilityLiveRegion="assertive" class="mt-2 text-base leading-6 text-red-500">{label("invalidPorts")}</Text>
+                </If>
+              </Block>
+              <Block title={label("environment")}>
+                <Mode id="project-env-mode" items={["none", "specify", "file"]} value={draft().envVarType} disabled={busy()}
+                  change={(v) => { if (v === "none" || v === "specify" || v === "file") update({ envVarType: v }) }} />
+                <If when={draft().envVarType === "specify"}>
+                  <View class="mt-4 pb-[6px]">
+                    <FormInput composition={composing.set} multiline id="project-env" placeholder={label("envTips")} value={draft().envVar}
+                      change={(envVar) => update({ envVar })} disabled={busy()} />
+                  </View>
+                </If>
+                <If when={draft().envVarType === "file"}>
+                  <View class="mt-4 flex-row items-end">
+                    <View class="min-w-0 flex-1">
+                      <FormInput composition={composing.set} id="project-env-file" placeholder={label("fileTips")} value={draft().envFile}
+                        change={(envFile) => update({ envFile })} disabled={busy()} />
+                    </View>
+                    <Browse id="project-env-choose" disabled={busy()} choose={() => void choose("envFile")} />
+                  </View>
+                </If>
+              </Block>
+              <FileEntries composition={composing.set} id="project-config" moduleId={p.moduleId} root={draft().path.trim()} kind="configPath"
+                files={draft().configPath} set={(configPath) => update({ configPath })} disabled={busy()} />
+              <FileEntries composition={composing.set} id="project-log" moduleId={p.moduleId} root={draft().path.trim()} kind="logPath"
+                files={draft().logPath} set={(logPath) => update({ logPath })} disabled={busy()} />
+              <Block title={label("pid")}>
+                <View class="flex-row items-end">
+                  <View class="min-w-0 flex-1">
+                    <FormInput composition={composing.set} id="project-pid" placeholder={label("pid")} value={draft().pidPath}
+                      change={(pidPath) => update({ pidPath })} disabled={busy()} />
+                  </View>
+                  <Browse id="project-pid-choose" disabled={busy()} choose={() => void choose("pidPath")} />
+                </View>
+              </Block>
+            </If>
+          </View>
         </Scroll>
-        <If when={!!message() || !!p.store.error()}>
-          <Text accessibilityLiveRegion="assertive" class="text-sm text-destructive">
-            {message() || p.store.error()}
-          </Text>
-        </If>
-        <View class="flex-row flex-wrap justify-end gap-2">
-          <If when={!!p.store.error()}>
-            <Action
-              id="project-reload"
-              label={translated("reload")}
-              onPress={() => void reload()}
-              disabled={busy()}
-            />
-          </If>
-          <Action id="project-cancel" label={t("cancel")} onPress={p.close} disabled={busy()} />
-          <Action
-            id="project-save"
-            label={t("save")}
-            primary
-            onPress={() => void save()}
-            disabled={busy() || choosing()}
-          />
-        </View>
       </View>
-    </Dialog>
+    </Sheet>
   )
 }

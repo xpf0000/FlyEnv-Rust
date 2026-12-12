@@ -111,6 +111,7 @@ http.createServer((req,res)=>res.end(JSON.stringify({
         return value["pid"]
     screenshots=args.screenshots_dir
     (home/module).mkdir(exist_ok=True)
+    (home/module/"initialized").touch()
     (home/module/"projects.json").write_text(json.dumps(projects))
     with live_window("App.tsx",home,env=env) as steps:
         steps('await app.setViewport(1519,934)\n'+press("nav-"+module)+checked(ids[0],"Start"))

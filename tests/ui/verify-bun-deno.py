@@ -20,6 +20,8 @@ def wait(name):
 
 
 def press(name):
+    if name.startswith("project-more-"):
+        return 'await app.scroll("id:project-scroll",940)\n' + wait(name) + f'await app.press("id:{name}")\n'
     for prefix in ("project-logs-", "project-edit-", "project-environment-"):
         if name.startswith(prefix):
             return press("project-more-" + name[len(prefix):]) + wait(name) + f'await app.press("id:{name}")\n'
@@ -126,17 +128,17 @@ def workflow(base, mod, bins, versions, archive, shots):
               + "".join(wait("select-" + quote(r["bin"], safe="")) for r in rows)
               + shot("service") + press("tab-projects"))
         for i, row in enumerate(rows):
-            option = versions[i] + " · " + row["bin"]
+            option = versions[i] + "-" + row["bin"]
             note = f"Private {name} HTTP {i + 1}"
             command = ("exec bun run server.js" if mod == "bun" else
                        f"exec deno run --no-config --no-prompt --cached-only --allow-env=TEST_LABEL --allow-net=127.0.0.1:{ports[i]} server.js")
-            steps(press("project-add") + field("project-directory", folders[i]) + field("project-comment", note)
+            steps(press("project-add") + (shot("add") if not i else "") + field("project-directory", folders[i]) + field("project-comment", note)
                   + press("project-runtime") + label(option) + f'await app.press({json.dumps("text:" + option)})\n'
-                  + field("project-command", command) + field("project-port", ports[i])
-                  + 'await app.press("text:Advanced")\nawait app.press("text:None")\n'
-                  + 'await app.press("text:Environment file")\n'
+                  + field("project-command", command) + 'await app.scroll("id:project-editor-fields",730)\n' + field("project-port", ports[i])
+                  + press('project-env-mode-file')
                   + field("project-env-file", "fixture.env") + press("project-save") + label(note))
             entry = next(e for e in json.loads(doc.read_text()) if e["comment"] == note)
+            assert entry["runCommand"] == command, entry["runCommand"]
             assert entry["binBin"] == row["bin"] and entry["binVersion"] == row["version"]
             assert entry["projectPort"] == ports[i] and entry["envVarType"] == "file"
             projects.append(entry)
@@ -161,11 +163,11 @@ def workflow(base, mod, bins, versions, archive, shots):
         steps(shot("projects") + f'await app.hover("id:project-row-{top}")\n' + shot("hover"))
         move_down(top, other, True)
         move_down(other, top)
-        steps(quick() + shot("quick") + press("project-quick-version-" + top) + shot("versions")
+        steps('await app.scroll("id:project-scroll",-940)\n' + quick() + shot("quick") + press("project-quick-version-" + top) + shot("versions")
               + 'await app.keyboard.press("escape")\n'
               + field("project-quick-port-" + top, "65536")
               + f'await app.submit("id:project-quick-port-{top}")\n'
-              + label("Enter distinct whole-number ports from 1 to 65535.") + shot("invalid")
+              + label("Use decimal integers from 1 to 65535, with no duplicates or matches with the primary port.") + shot("invalid")
               + 'await app.keyboard.press("escape")\n' + wait("project-run-" + top)
               + 'await app.clear("id:project-search")\n')
         assert json.loads(doc.read_text()) == projects[::-1]
@@ -206,7 +208,7 @@ def workflow(base, mod, bins, versions, archive, shots):
         projects[1]["comment"] = quick_note
         assert json.loads(doc.read_text()) == projects[::-1] and ready(ports[1]) == active[1]
         note = "Edited label"
-        steps(press("project-edit-" + projects[0]["id"]) + field("project-comment", note)
+        steps(press("project-edit-" + projects[0]["id"]) + shot("edit") + field("project-comment", note)
               + press("project-save") + label(note))
         projects[0]["comment"] = note
         assert ready(ports[0]) == active[0]
@@ -248,9 +250,9 @@ def workflow(base, mod, bins, versions, archive, shots):
             steps(press("tab-versions") + install + press(package) + uninstall + shot("installed"))
             assert installed.is_file()
             steps(press("tab-service") + wait("select-poc-" + first)
-                  + wait("select-" + quote(rows[0]["bin"], safe="")) + press("tab-versions")
-                  + uninstall + press(package) + press("version-delete-force") + wait("version-delete-input")
-                  + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
+                  + wait("select-" + quote(rows[0]["bin"], safe="")) + press("tab-versions") + uninstall)
+            steps(press(package) + wait("version-delete-force") + shot("prompt") + press("version-delete-force") + wait("version-delete-input"))
+            steps('await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
                   + shot("confirmed") + press("version-delete-confirm") + install)
             assert not installed.parent.exists() and cache.is_file()
             assert json.loads(doc.read_text()) == projects[::-1] and Path(rows[0]["bin"]).is_file()
@@ -266,8 +268,8 @@ def workflow(base, mod, bins, versions, archive, shots):
               + 'await app.waitUntil(()=>app.accessibility("id:select-' + suffix
               + '")?.label?.includes("' + first + '"),{timeout:35000})\n' + press("tab-projects")
               + press("project-edit-" + projects[1]["id"]) + label(versions[1] + " · " + str(binary))
-              + press("project-runtime") + label(first + " · " + str(binary))
-              + f'await app.press({json.dumps("text:" + first + " · " + str(binary))})\n'
+              + press("project-runtime") + label(first + "-" + str(binary))
+              + f'await app.press({json.dumps("text:" + first + "-" + str(binary))})\n'
               + press("project-save") + 'await app.waitUntil(()=>!app.count("id:project-save"))\n')
         assert json.loads(doc.read_text())[0]["binVersion"] == first
         versions[1] = first

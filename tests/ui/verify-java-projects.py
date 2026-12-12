@@ -86,17 +86,17 @@ def main():
             steps(enter + press('tab-service') + ''.join(wait('select-' + quote(str(bin), safe='')) for bin in bins)
                   + shot('java-installed') + press('tab-projects'))
             for i, bin in enumerate(bins):
-                option = versions[i] + ' · ' + str(bin)
+                option = versions[i] + '-' + str(bin)
                 note = f'Private Java HTTP {i + 1}'
                 command = f'printf "%s\\n" "Java start {i + 1}"; exec java --add-modules jdk.httpserver Main.java'
                 steps(press('project-add') + field('project-directory', str(folders[i])) +
                       field('project-comment', note) + press('project-runtime') + text(option) +
                       f'await app.press({json.dumps("text:" + option)})\n' +
-                      field('project-command', command) + field('project-port', str(ports[i])) +
-                      'await app.press("text:Advanced")\nawait app.press("text:None")\n'
-                      'await app.press("text:Environment file")\n' +
+                      field('project-command', command) + 'await app.scroll("id:project-editor-fields",730)\n' + field('project-port', str(ports[i])) +
+                      press('project-env-mode-file') +
                       field('project-env-file', 'fixture.env') + press('project-save') + text(note))
                 record = next(row for row in json.loads(project_doc.read_text()) if row['comment'] == note)
+                assert record["runCommand"] == command, record["runCommand"]
                 assert record['binBin'] == str(bin) and record['binVersion'] == versions[i]
                 assert record['envVarType'] == 'file' and record['projectPort'] == ports[i]
                 records.append(record)
@@ -112,7 +112,7 @@ def main():
                 steps(wait('project-restart-' + id))
                 replies.append(result)
             id = records[0]['id']
-            steps(shot('java-projects-running') + press('project-more-' + id) +
+            steps(shot('java-projects-running') + 'await app.scroll("id:project-scroll",940)\n' + press('project-more-' + id) +
                   press('project-logs-' + id) +
                   wait('project-log-editor') + shot('java-project-log') + press('project-file-close'))
             assert 'Java start 1' in (home / 'java/project-logs' / f'{id}.out.log').read_text()

@@ -20,7 +20,7 @@ def click(id):
 
 def row_action(action, id):
     target = "project-" + action + "-" + id
-    return click("project-more-" + id) + f'await app.waitFor("id:{target}")\n' + click(target)
+    return 'await app.scroll("id:project-scroll",940)\n' + click("project-more-" + id) + f'await app.waitFor("id:{target}")\n' + click(target)
 
 def label(name):
     return f'await app.press("label:{name}")\n'
@@ -63,6 +63,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-project-files-") as tmp:
     logs.mkdir(parents=True, exist_ok=True)
     for i,row in enumerate(records):
         (logs/(row["id"]+".err.log")).write_text(f"stderr for {i}\n")
+    (owned/"initialized").touch()
     (owned/"projects.json").write_text(json.dumps(records))
     with live_window("App.tsx",data,env=env) as steps:
         steps('await app.setViewport(1200,800)\n'+click("nav-node")+displayed("Private project 0")+
