@@ -141,6 +141,23 @@ fn select_major_reject_stale_revision_and_preserve_missing_default() {
     assert!(m.set_storage(&bins[1], &volumes.join("second")).is_err());
 }
 #[test]
+fn incomplete_first_registration_does_not_permit_a_partial_raft_store() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let m = instance(&root);
+    let bin = fixture(&root, "2.0.3");
+    m.scan(&[bin.parent().unwrap().to_path_buf()]).unwrap();
+    let data = root.join("data");
+    fs::create_dir(&data).unwrap();
+    m.set_storage(&bin, &data).unwrap();
+    // The first process wrote its identity but launch ended before readiness.
+    fs::write(data.join(".flyenv-release"), "consul-2\n").unwrap();
+    fs::write(data.join("node-id"), "11111111-1111-1111-1111-111111111111").unwrap();
+    fs::create_dir_all(data.join("raft/snapshots")).unwrap();
+    assert!(m.check(&bin).is_err());
+}
+
+#[test]
 fn shared_log_follows_only_the_live_file_and_never_truncates_a_rotation() {
     let tmp = tempfile::tempdir().unwrap();
     let m = instance(tmp.path());
@@ -353,4 +370,157 @@ fn private_server_preserves_data_across_reopen() {
         fs::rename(&moved, &raft).unwrap();
         m.shutdown().unwrap();
     }
+}
+
+#[test]
+#[ignore = "requires an installed macOS Consul with its default WAL store"]
+fn missing_raft_storage_never_bootstraps_an_empty_replacement() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let dir = root.join("program");
+    fs::create_dir(&dir).unwrap();
+    let bin = dir.join("consul");
+    fs::copy(env::var_os("FLYENV_CONSUL_BIN").unwrap(), &bin).unwrap();
+    let listeners: Vec<_> = (0..5)
+        .map(|_| TcpListener::bind("127.0.0.1:0").unwrap())
+        .collect();
+    let ports: Vec<_> = listeners
+        .iter()
+        .map(|l| l.local_addr().unwrap().port())
+        .collect();
+    let open = || {
+        let m = instance(&root);
+        m.scan(std::slice::from_ref(&dir)).unwrap();
+        select(&m, &bin);
+        m
+    };
+    let m = open();
+    let doc = m.read().unwrap();
+    let mut config: Value = serde_json::from_str(&doc.text).unwrap();
+    config["ports"] = json!({"http":ports[0],"server":ports[1],"serf_lan":ports[2],"serf_wan":ports[3],"dns":ports[4],"https":-1,"grpc":-1,"grpc_tls":-1});
+    config["disable_update_check"] = json!(true);
+    m.save(&config.to_string(), &doc.revision).unwrap();
+    let original = m.service_data_directory(&bin).unwrap();
+    let raft = original.join("raft");
+    let wal = raft.join("wal");
+    let meta = wal.join("wal-meta.db");
+    drop(listeners);
+    let first = m.control(ServiceAction::Start, Some(&bin)).unwrap();
+    let url = format!("http://127.0.0.1:{}/v1/kv/private/item", ports[0]);
+    let put = Command::new("/usr/bin/curl")
+        .args([
+            "-q",
+            "--noproxy",
+            "*",
+            "-sf",
+            "--max-time",
+            "4",
+            "-X",
+            "PUT",
+            "--data",
+            "retained",
+            &url,
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(put.stdout, b"true");
+    assert_eq!(http(ports[0], "GET"), "retained");
+    m.control(ServiceAction::Stop, Some(&bin)).unwrap();
+    m.shutdown().unwrap();
+    drop(m);
+    let m = open();
+    let hold = root.join("held");
+    fs::rename(&raft, &hold).unwrap();
+    fs::create_dir_all(raft.join("snapshots")).unwrap();
+    if let Ok(state) = m.control(ServiceAction::Start, Some(&bin)) {
+        let code = Command::new("/usr/bin/curl")
+            .args([
+                "-q",
+                "--noproxy",
+                "*",
+                "-s",
+                "--max-time",
+                "4",
+                "-o",
+                "/dev/null",
+                "-w",
+                "%{http_code}",
+                &url,
+            ])
+            .output()
+            .unwrap();
+        m.control(ServiceAction::Stop, Some(&bin)).unwrap();
+        panic!(
+            "PID {:?} replaced {:?} with a fresh Raft store. KV HTTP {}",
+            state.pid,
+            first.pid,
+            String::from_utf8_lossy(&code.stdout)
+        );
+    }
+    assert!(!wal.exists());
+    fs::remove_dir(raft.join("snapshots")).unwrap();
+    fs::copy(hold.join("peers.info"), raft.join("peers.info")).unwrap();
+    assert!(m.check(&bin).is_err());
+    fs::remove_file(raft.join("peers.info")).unwrap();
+    fs::remove_dir(&raft).unwrap();
+    fs::rename(&hold, &raft).unwrap();
+    let segment = fs::read_dir(&wal)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.extension().is_some_and(|v| v == "wal"))
+        .unwrap();
+    for entry in [&meta, &segment] {
+        fs::rename(entry, &hold).unwrap();
+        assert!(m.check(&bin).is_err());
+        let replacement = fs::File::create(entry).unwrap();
+        assert!(m.check(&bin).is_err());
+        replacement.set_len(hold.metadata().unwrap().len()).unwrap();
+        drop(replacement);
+        assert!(m.check(&bin).is_err());
+        if entry == &meta {
+            fs::copy(&hold, entry).unwrap();
+            assert!(
+                m.check(&bin).is_err(),
+                "a different metadata inode was admitted"
+            );
+        }
+        fs::remove_file(entry).unwrap();
+        symlink(&hold, entry).unwrap();
+        assert!(m.check(&bin).is_err());
+        fs::remove_file(entry).unwrap();
+        fs::rename(&hold, entry).unwrap();
+    }
+    // Simulate a database registered before the additional file identities.
+    let registry = root.join("consul/storage.json");
+    let mut old: Value = serde_json::from_slice(&fs::read(&registry).unwrap()).unwrap();
+    let key = original.to_str().unwrap();
+    assert!(
+        old["records"][key]
+            .as_object_mut()
+            .unwrap()
+            .remove("wal")
+            .is_some()
+    );
+    fs::write(&registry, old.to_string()).unwrap();
+    m.check(&bin).unwrap();
+    let other = root.join("other");
+    fs::create_dir(&other).unwrap();
+    m.set_storage(&bin, &other).unwrap();
+    let prior = m.control(ServiceAction::Start, Some(&bin)).unwrap();
+    m.set_storage(&bin, &original).unwrap();
+    fs::rename(&wal, &hold).unwrap();
+    assert!(m.control(ServiceAction::Restart, Some(&bin)).is_err());
+    assert_eq!(m.status().unwrap().pid, prior.pid);
+    assert!(!wal.exists());
+    fs::rename(&hold, &wal).unwrap();
+    let restored = m.control(ServiceAction::Restart, Some(&bin)).unwrap();
+    assert_eq!(http(ports[0], "GET"), "retained");
+    let migrated: Value = serde_json::from_slice(&fs::read(&registry).unwrap()).unwrap();
+    assert!(migrated["records"][key]["wal"].is_object());
+    eprintln!(
+        "HTTP {}, first {:?}, preserved {:?}, recovered {:?}",
+        ports[0], first.pid, prior.pid, restored.pid
+    );
+    m.control(ServiceAction::Stop, Some(&bin)).unwrap();
+    m.shutdown().unwrap();
 }

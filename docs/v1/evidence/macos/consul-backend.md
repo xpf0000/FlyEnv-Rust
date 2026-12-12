@@ -34,3 +34,20 @@ ohmyrust audit --cwd crates/modules/consul
 ## 最终模块复跑
 
 加入已登记目录被替换和移走 Raft 目录的拒绝断言后，5 项测试通过，含隔离 2.0.3 服务、时间预算和真实重开。PID 11919、12395、12827、13438、13956，TCP 60546–60550，UDP 60548–60550。延迟用例 16.19 秒，服务集成组 45.49 秒。模块 Clippy 无告警，ohmyrust audit 为 100/100。doctor 无 blocking，部分可选工具 degraded。deps 检出工作区 16 组重复依赖，锁文件仅增加 Consul 工作区条目。工作区 ohmyrust gate 未通过，静态检查涉及原有 service.rs 和测试文件，fmt 与 clippy 通过，工作区测试超过 120 秒，deny 失败。独立后端工作树的 check-architecture.py 发现 Rust 新能力未配对 TSX，主线接入后应复验。此记录未将生产界面、完整模块或工作区判为通过。
+
+## C3 后审修复，拒绝残缺的已有 Raft 数据
+
+基线 0df0c28。固定原版在 macOS 使用 Consul 的默认 Raft WAL，服务启动以目标版本设置的数据目录为准。用本机 2.0.3 的临时副本和[已核验的 2.1.1 官方归档](consul-static.md)各自创建私有单节点。每次都向本机随机 HTTP 端口写入 KV、发出 SIGINT 并重开。两版的 `raft` 目录都有 `peers.info`、空 `snapshots` 和 `wal`。重开同一节点后，`wal/wal-meta.db` 与 `wal` 的设备号和 inode 保持。两版均产生 131072 字节元数据库与 67108864 字节的 `00000000000000000001-0000000000000000.wal`。文件尺寸只记录实测值。
+
+复现时保留数据根、标记与 node-id，移走 raft 并重建空的 raft/snapshots。原检查放行了两个空成员。2.0.3 从 PID 39318 换到 39785，2.1.1 从 PID 39821 换到 40657，原 KV 均返回 HTTP 404。中断首启仅有部分成员文件、尚未完成登记的用例也复现了误放行。
+
+修复在服务启动、候选切换及旧成员恢复共用的记录检查中生效。已有成员须保留真实的 `raft/wal` 目录、专属元数据库和至少一个编号段文件。拒绝链接、空文件或只有零字节的前缀。元数据库与 WAL 目录持久化设备号和 inode，段文件允许轮换。早期登记缺少 WAL 身份时先验证结构与原节点身份，在服务就绪后再补写。仅读取文件前缀，未实现 WAL 内容校验、任意日志损伤检测或修复。此处只实测两版的默认 WAL，其他后端布局仍需单独验证。
+
+复跑时在独立 HOME、FLYENV_DATA_ROOT 和 Cargo 目标中，分别令 FLYENV_CONSUL_BIN 指向两个 macOS 发行版。运行 `cargo test --locked -p flyenv-consul --test server -- --include-ignored --nocapture`。测试覆盖仅有 snapshots、仅有 peers.info、移走整个 WAL、移走元数据库或段文件、以空文件或零填充文件替换、符号链接、不同元数据 inode、旧登记升级和恢复后读回原值。受损候选必须在停止旧成员前被拒绝。
+
+| 版本 | HTTP | 写入 PID | 切换失败保留 PID | 恢复后读回原 KV 的 PID | server 套件 |
+| --- | --- | --- | --- | --- | --- |
+| 2.0.3 | 55034 | 49241 | 50670 | 52793 | 5/5，41.75 秒 |
+| 2.1.1 | 55181 | 50037 | 51947 | 53495 | 5/5，46.29 秒 |
+
+模块 fmt、Clippy 与迁移检查含七项自测通过。模块 ohmyrust audit 为 95/100，现有 lib.rs:164 的析构输出有一条警告。独立工作树架构检查仍报告基线 Consul TSX 尚未声明 Rust 的 versions 能力，交由主线集成复验。

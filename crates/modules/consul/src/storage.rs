@@ -4,7 +4,10 @@ use flyenv_core::{
     release_claim::{MARKER, ReleaseClaim},
 };
 use serde::{Deserialize, Serialize};
-use std::{io::Write, os::unix::fs::MetadataExt};
+use std::{
+    io::{Read, Write},
+    os::unix::fs::MetadataExt,
+};
 
 #[derive(Default, Serialize, Deserialize)]
 struct Registry {
@@ -17,6 +20,15 @@ struct Record {
     dev: u64,
     ino: u64,
     node_id: Option<String>,
+    // Earlier records have only the node ID. Bind them after a verified reopen.
+    #[serde(default)]
+    wal: Option<WalIdentity>,
+}
+
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
+struct WalIdentity {
+    directory: (u64, u64),
+    metadata: (u64, u64),
 }
 #[derive(Serialize)]
 pub(super) struct Storage {
@@ -79,20 +91,88 @@ impl Registry {
         } else if record.node_id.is_some() || fs::read_dir(path)?.next().is_some() {
             return Err(ownership());
         }
-        if let Some(identity) = &record.node_id
-            && &node_id(path)? != identity
+        // The agent can create its node ID and Raft files before readiness
+        // publishes their identities. Treat a partial first launch as existing data.
+        if record.node_id.is_some()
+            || record.wal.is_some()
+            || path.join("node-id").try_exists()?
+            || path.join("raft").try_exists()?
         {
-            return Err(ownership());
+            let id = node_id(path)?;
+            if record
+                .node_id
+                .as_ref()
+                .is_some_and(|identity| &id != identity)
+            {
+                return Err(ownership());
+            }
+            let wal = WalIdentity::read(path)?;
+            if record.wal.as_ref().is_some_and(|prior| prior != &wal) {
+                return Err(ownership());
+            }
         }
         Ok(())
     }
 }
-fn node_id(path: &Path) -> Result<String> {
-    // Consul will bootstrap an empty server if the Raft files were moved.
-    let raft = path.join("raft");
-    if raft.is_symlink() || !raft.is_dir() || fs::read_dir(&raft)?.next().is_none() {
+// A populated snapshots directory or peers.info alone permits Consul to
+// bootstrap a new server. Check the active store before retiring any member.
+// WAL segments rotate, so only the directory and metadata file are pinned.
+impl WalIdentity {
+    fn read(data: &Path) -> Result<Self> {
+        let wal = data.join("raft/wal");
+        if wal.canonicalize().ok().as_ref() != Some(&wal) || !wal.is_dir() {
+            return Err(ownership());
+        }
+        let directory = wal.metadata()?;
+        let metadata = wal_file(&wal.join("wal-meta.db"), &wal)?;
+        let mut found = false;
+        for entry in fs::read_dir(&wal)? {
+            flyenv_platform::command::check_active()?;
+            let path = entry?.path();
+            if !path.extension().is_some_and(|ext| ext == "wal") {
+                continue;
+            }
+            let numbered = path
+                .file_stem()
+                .and_then(|name| name.to_str())
+                .and_then(|stem| stem.split_once('-'))
+                .is_some_and(|(index, id)| {
+                    index.len() == 20
+                        && index.bytes().all(|c| c.is_ascii_digit())
+                        && id.len() == 16
+                        && id.bytes().all(|c| c.is_ascii_hexdigit())
+                });
+            if !numbered {
+                return Err(ownership());
+            }
+            wal_file(&path, &wal)?;
+            found = true;
+        }
+        if !found {
+            return Err(ownership());
+        }
+        Ok(Self {
+            directory: (directory.dev(), directory.ino()),
+            metadata,
+        })
+    }
+}
+
+// Consul preallocates segment space. A nonzero file size alone cannot
+// distinguish the initialized log from an empty preallocated file.
+fn wal_file(path: &Path, wal: &Path) -> Result<(u64, u64)> {
+    files::checked_private_file(path, wal).map_err(|_| ownership())?;
+    let mut file = fs::File::open(path)?;
+    let meta = file.metadata()?;
+    let mut prefix = [0; 32];
+    file.read_exact(&mut prefix).map_err(|_| ownership())?;
+    if prefix == [0; 32] || meta.nlink() != 1 {
         return Err(ownership());
     }
+    Ok((meta.dev(), meta.ino()))
+}
+
+fn node_id(path: &Path) -> Result<String> {
     let id = files::checked_private_file(&path.join("node-id"), path)?;
     let id = files::read_config(&id, path)?.text;
     if id.len() != 36 || !id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
@@ -176,6 +256,7 @@ impl ConsulModule {
                     ino: meta.ino(),
                     major: major.into(),
                     node_id: None,
+                    wal: None,
                 },
             );
             changed = true;
@@ -212,8 +293,9 @@ impl ConsulModule {
         let mut db = Registry::read(&self.owner.path)?;
         db.check(path, major)?;
         let record = db.records.get_mut(path).ok_or_else(ownership)?;
-        if record.node_id.is_none() {
+        if record.node_id.is_none() || record.wal.is_none() {
             record.node_id = Some(node_id(path)?);
+            record.wal = Some(WalIdentity::read(path)?);
             db.save(&self.owner.path)?;
         }
         Ok(())
