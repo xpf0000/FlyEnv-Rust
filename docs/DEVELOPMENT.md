@@ -147,3 +147,7 @@ python3 scripts/measure-architecture.py \
 ### 验证 Mailpit 本地收件
 
 将两套已有 Mailpit 的绝对二进制路径用冒号分隔写入 FLYENV_TEST_MAILPIT_BINS，运行 `cargo test --locked -p flyenv-application --test mailpit_service -- --include-ignored --nocapture --test-threads=1`。原生窗口使用 `python3 tests/ui/verify-mailpit.py --mailpit /path/to/first/mailpit /path/to/second/mailpit`，可附加 `--screenshots-dir`。测试通过临时回环端口只向夹具的 Mailpit 发送 .invalid 地址的样本邮件。[实测与适配范围](v1/evidence/macos/mailpit-service.md)
+
+### macOS 项目目录验证
+
+普通调试使用独立的绝对 FLYENV_POC_HOME，禁止指向默认根或旧版目录。项目目录也用独立临时目录。新增会建立 .flyenv，完整编辑可恢复该文件，手写命令只在已授权的 zsh 中执行。测试 shell 授权使用 `python3 tests/ui/verify-project-shell.py` 和 `cargo test --locked -p flyenv-application --test project_shell`。脚本为原生宿主单独创建临时 HOME 及 ZDOTDIR，验证取消、确认和删除，不要用个人 profile 替代。授权登记和重开回归见[项目环境](v1/evidence/macos/project-environment.md)。

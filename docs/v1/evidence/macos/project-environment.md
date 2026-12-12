@@ -13,3 +13,15 @@
 按照[独立前审](../../reviews/project-runtime-env-pre.md)先运行原版函数探针。原生首个新增用例因可选变量文件缺失而失败。修复后复用同一个按行解析器，普通命令和可见终端分别验证环境名称和语言环境。保留原生文件约束、绑定目录校验和前台进程监管。直接执行用户指定命令时不加载用户 shell 配置。没有接入真实终端交互或 sudo。
 
 macOS arm64 隔离目录 Ruv9VHc1。Rust 1.100.1，`cargo test --locked --offline -p flyenv-core --lib` 41 项通过。以当前安装中的 Node 22.14.0 和 22.21.0、Bun 1.1.45 和 1.3.14、Deno 2.4.5 和 2.9.9 准备测试来源，按 [Node](node-foreground.md) 和 [Bun/Deno](bun-deno-backend.md) 的环境变量设置私有 HOME。执行 `cargo test --locked --offline -p flyenv-application --test node_running --test project_terminal -p flyenv-js-runtime --test projects -- --include-ignored --nocapture`，1、4、4 项分别通过。项目启动和 HTTP 使用真实进程，终端使用受控派发。命令实测保留字面变量、空格和等号，LC_ALL 与 LANG 均为 en_US.UTF-8。文件不存在时不读取隐藏的指定值，下一次启动重新读文件。core Clippy 通过。
+
+## E6 目录授权及 zsh
+
+[固定版本前审和隔离探针](../../reviews/project-shell-pre.md)先复现读失败丢旧记录、两个模块的新授权互相覆盖和删除一个项目时错误撤销另一个引用。原生使用数据根下的 project-shell 子目录保存授权记录、名单和脚本，按规范化的完整路径、模块和项目 ID 管理。新增登记前同步，编辑停止成功才发布，删除或改路径撤销对应引用。同步失败不推断授权，项目文件写失败不新增授权。清单发布失败回滚本次名单，已完成的独立文件步骤可保留。进程被强制杀死时的跨文件恢复尚未验证。
+
+原版自动修改 .zshrc 并清理旧引用。依据任务书 7.1，默认根首次授权前提示会执行 .flyenv，确认只适用于提示中的目录。保留原版旧安装引用，不接管旧名单。路径指向其他数据根时只维护隔离名单及脚本，不改用户配置。显式覆盖指向默认根拒绝授权。脚本只读取对应根，限制精确目录、常规文件及链接数；使用独立函数名避免覆盖旧版。已授权目录内手写命令会在 zsh 进入时执行，用户应只授权可信目录。未使用真实账户的 .zshrc。
+
+- `python3 tests/ui/verify-project-shell.py` 在 848c7e2 的 AppKit 批次 9qWPh3TO 使用独立 HOME、ZDOTDIR 和默认根选择。取消保留输入，无登记或文件写入。确认建立精确名单和一行 source，删除最后一项后名单清空，.flyenv 和公共脚本仍在。
+- `cargo test --offline --locked -p flyenv-application --test project_shell` 真实私有 zsh 进入目标两次，子目录、兄弟目录、硬链接替换和撤销后均不进入。并发登记、重开重建名单、坏账本不清空、旧授权保留、混合行尾及 profile 写入失败回退通过。原生后审初次发现改目录失败仍保留原引用，以及确认目标在提交前变化未被拒绝。新增测试先 2 过 2 败，7ba2722 后 4 过。[独立复核](../../reviews/project-shell-post.md)
+- 主线 7ba2722 在 macOS arm64 的 application 与 core 单测分别 18、41 过，node_projects、project_actions、project_shell 分别 6、5、4 过。cargo fmt、三个相关 crate 的 Clippy、架构运行时与负例通过。协议用例最初用临时目录别名充当确认目标，重验按规范路径拒绝。改传真实规范路径后 check-wire --write --self-test 通过。原生窗口未覆盖确认期间换目录。
+
+原生 profile.rs 通过 include_str! 内嵌[项目 zsh 加载脚本](../../../../crates/core/src/language_projects/shell/loader.zsh)，该资源沿用原版 macOS 脚本并将名单限定为当前根。
