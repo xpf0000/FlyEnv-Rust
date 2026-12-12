@@ -51,7 +51,11 @@ def stopped(port):
     except (OSError,http.client.HTTPException): return True
     return False
 def checked(id,state):
-    return f'await app.waitUntil(()=>app.accessibility("id:project-run-{id}")?.label==="{state}",{{timeout:15000}})\n'
+    run = "id:project-run-" + id
+    restart = "id:project-restart-" + id
+    return (f'await app.waitUntil(()=>app.count("{run}") > 0 && app.enabled("{run}")'
+            f' && app.accessibility("{run}")?.label==="{state}"'
+            f' && app.count("{restart}")==={int(state == "Stop")},{{timeout:15000}})\n')
 def press(id):
     return f'await app.press("id:{id}")\n'
 with tempfile.TemporaryDirectory(prefix=f"flyenv-ui-two-{module}-") as tmp:
@@ -106,12 +110,12 @@ http.createServer((req,res)=>res.end(JSON.stringify({
         assert (value["version"],Path(value["bin"]).resolve(),value["cwd"],value["label"])==(versions[i],bins[i],projects[i]["path"],f"project-{i}"), value
         return value["pid"]
     screenshots=args.screenshots_dir
+    (home/module).mkdir(exist_ok=True)
+    (home/module/"projects.json").write_text(json.dumps(projects))
     with live_window("App.tsx",home,env=env) as steps:
-        steps('await app.setViewport(1519,934)\n'+press("nav-"+module)+'await app.waitFor("text:No projects")')
-        profile=home/module/"projects.json"
-        profile.write_text(json.dumps(projects))
+        steps('await app.setViewport(1519,934)\n'+press("nav-"+module)+checked(ids[0],"Start"))
         steps(press("tab-service") + 'await app.waitUntil(() => app.texts().some(x => x.includes(' + json.dumps(versions[0]) + ')), {timeout: 15000})\n' + press("tab-projects"))
-        steps(press("project-refresh")+checked(ids[0],"Start")+checked(ids[1],"Start")+
+        steps(checked(ids[0],"Start")+checked(ids[1],"Start")+
               press("project-run-"+ids[0])+checked(ids[0],"Stop")+press("project-run-"+ids[1])+checked(ids[1],"Stop"))
         first=[response(0),response(1)]
         assert first[0]!=first[1]
