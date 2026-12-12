@@ -1,9 +1,10 @@
-"""Start two PHP-FPM installations from App.tsx and verify real private FastCGI responses."""
+"""Start two PHP-FPM installations in a development window or an unpacked macOS app."""
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
+import plistlib
 import socket
 import struct
 import subprocess
@@ -13,10 +14,13 @@ from urllib.parse import quote
 
 from native_window import live_window
 from node_window import application_environment, show_node_navigation
+from packaged_window import await_result, launch_packaged
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--fpm", type=Path, nargs=2, required=True)
-parser.add_argument("--screenshots-dir", type=Path)
+entry = parser.add_mutually_exclusive_group()
+entry.add_argument("--screenshots-dir", type=Path, help="Capture the development window")
+entry.add_argument("--app", type=Path, help="Verify both module entries in the signed macOS bundle")
 args = parser.parse_args()
 bins = [path.resolve(strict=True) for path in args.fpm]
 versions = [subprocess.check_output([bin, "-n", "-v"], text=True).splitlines()[0].split()[1] for bin in bins]
@@ -69,6 +73,72 @@ def run_script(path, script):
         return json.loads(output.split(b"\r\n\r\n", 1)[1])
 
 
+def verify_packaged(app, base, home, script, data):
+    subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], check=True)
+    info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+    program = app / 'Contents/MacOS' / info['CFBundleExecutable']
+    helper = base / 'packaged-php-controls'
+    swift = Path(__file__).with_name('packaged-application.swift')
+    subprocess.run(['/usr/bin/swiftc', swift, '-o', helper], check=True)
+    (base / 'legacy').mkdir()
+    (home / 'settings.json').write_text('{"locale":"en","theme":"system","accent":"#07855c"}')
+    path_dirs = [binary.parent for binary in bins]
+
+    def drive(app_child, verb, target):
+        subprocess.run([helper, str(app_child.pid), info['CFBundleIdentifier'], verb, target],
+                       check=True, timeout=18)
+
+    def quit_app(app_child):
+        drive(app_child, 'press', 'sidebar-exit')
+        drive(app_child, 'press-title', 'Confirm')
+        assert app_child.wait(20) == 0
+
+    def check_response(index, path):
+        assert run_script(path, script)[:4] == [versions[index], 'fpm-fcgi', str(data[index] / 'php.ini'), 'proof']
+
+    def check_released(process, path):
+        def stopped():
+            return (not path.exists() and subprocess.run(['/bin/ps', '-p', str(process)],
+                                                          capture_output=True).returncode == 1)
+
+        await_result(stopped, f'PHP-FPM still owns private PID {process} or its socket')
+
+    with launch_packaged(program, base, home, path_dirs=path_dirs) as child:
+        drive(child, 'press', 'nav-php')
+        drive(child, 'press', 'tab-service')
+        drive(child, 'press', 'select-' + ids[0])
+        drive(child, 'selected', 'select-' + ids[0])
+        for identity in ids:
+            drive(child, 'press', 'service-start-' + identity)
+            drive(child, 'enabled', 'service-stop-' + identity)
+        processes = [pid(directory) for directory in data]
+        assert processes[0] != processes[1]
+        sockets = [endpoint(process) for process in processes]
+        assert sockets[0] != sockets[1]
+        for index, path in enumerate(sockets):
+            check_response(index, path)
+        drive(child, 'press', 'nav-php-fpm')
+        for identity in ids:
+            drive(child, 'enabled', 'service-stop-' + identity)
+        drive(child, 'selected', 'select-' + ids[0])
+        drive(child, 'press', 'service-stop-' + ids[0])
+        check_released(processes[0], sockets[0])
+        assert pid(data[1]) == processes[1]
+        check_response(1, sockets[1])
+        print(f'App PID {child.pid}. PHP-FPM {versions} replied via private FastCGI on PIDs {processes}.', flush=True)
+        quit_app(child)
+    check_released(processes[1], sockets[1])
+
+    with launch_packaged(program, base, home, path_dirs=path_dirs) as reopened:
+        drive(reopened, 'press', 'nav-php')
+        drive(reopened, 'press', 'tab-service')
+        drive(reopened, 'selected', 'select-' + ids[0])
+        for identity in ids:
+            drive(reopened, 'enabled', 'service-start-' + identity)
+        quit_app(reopened)
+    print('The packaged PHP and PHP-FPM entries shared both owners, reaped them, and restored selection.', flush=True)
+
+
 with tempfile.TemporaryDirectory(prefix="flyenv-php-ui-") as tmp:
     base = Path(tmp).resolve()
     home = base / "data"
@@ -86,6 +156,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-php-ui-") as tmp:
     script = base / "test.php"
     script.write_text('<?php echo json_encode([PHP_VERSION, PHP_SAPI, php_ini_loaded_file(), $_GET["x"], ini_get("memory_limit")]);')
     data = [home / "php" / ("php-" + hashlib.sha256(os.fsencode(path)).hexdigest()[:16]) for path in bins]
+    if args.app:
+        verify_packaged(args.app.resolve(strict=True), base, home, script, data)
+        raise SystemExit(0)
     enter = wait("nav-php") + click("nav-php") + wait("php-tabs")
     with live_window("App.tsx", home, env=env, startup_timeout=420) as steps:
         steps(enter + wait("select-" + ids[0]) + wait("select-" + ids[1]) + click("select-" + ids[0])

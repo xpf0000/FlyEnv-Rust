@@ -19,6 +19,7 @@ python3 tests/ui/verify-packaged-nginx.py --app "$app" --nginx /opt/homebrew/bin
   --check-package-sources
 python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl \
   /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl
+python3 tests/ui/verify-php-fpm.py --app "$app" --fpm "$php83_fpm" "$php84_fpm"
 python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" \
   /opt/homebrew/bin/redis-server --redis-cli /opt/homebrew/bin/redis-cli
 ```
@@ -28,6 +29,7 @@ python3 tests/ui/verify-packaged-redis.py --app "$app" --redis-server "$redis7" 
 - **新建导出目录和应用日志**。原生 Save 面板提供 New Folder，创建后向该目录写出的文件与草稿逐字一致。应用日志抽屉的定位操作另行验证 Finder 选中含实际 Nginx PID 的 `app.log`，并核对日志字节保持。[系统面板证据](config-system-panel.md) · [应用日志证据](app-log.md)
 - **Nginx**。实际 HTTP 200、访问日志、配置与选择重开和正常退出全通过。应用 PID 40228、Nginx PID 40285、回环端口 51591。实际系统选择器取消两次、增加与替换扫描目录并重开通过。配置 Open/Save 取消、两次 Finder 实际选中 `nginx.conf` 和 `access.log` 通过。测试读取本机已有的 Homebrew Nginx。
 - **PostgreSQL**。现有的两版 Homebrew `pg_ctl` 用于各自的隔离数据目录。17.10 与 18.4 实际建库写入、重开读取、直接切换和退出后回收通过。该项与 Nginx 同一归档，验证进程退出 0。
+- **PHP-FPM**。已有原版静态发行 8.3.32 与 8.4.23 在同一签名包的 PHP 和 PHP-FPM 页面同时通过私有 FastCGI。单行停止保留另一实例，应用退出回收、重开恢复选择通过，退出 0。[PHP-FPM 包内实测](php-fpm-window.md#签名包内的两个-php-fpm-版本)
 - **Redis**。使用已有 MacPorts 7.2.1 包中的单个隔离可执行文件及已安装的 Homebrew 8.6.0。回环端口 54158、54159 各自通过 PING、进程及目录身份、RDB 写入和实际日志断言。重开按上一选择启动，核对另一行在实例运行时禁用。停止后切换并读回另一份 RDB。正常退出回收受测进程和监听，验证脚本退出 0。[Redis 包内证据](redis-product.md)
 
 当前文档中的六项 Nginx 桌面附加检查已合跑，在应用 PID 43746、Nginx PID 43771、回环端口 52945 上全部通过，退出 0。
