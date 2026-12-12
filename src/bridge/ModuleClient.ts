@@ -13,6 +13,7 @@ import {
   type LogCursor,
   type Service,
   type Version,
+  type VersionRemoval,
 } from "./index"
 
 type Operation = { args: object; result: unknown }
@@ -59,7 +60,7 @@ export class ModuleClient<
   catalog = () => this.call<Version[]>("catalog")
   download = (args: Readonly<{ version: string }>) => this.call<Download>("download", args)
   cancel = () => this.call<Download>("cancel")
-  uninstall = (args: Readonly<{ version: string; confirmed: true }>) =>
+  uninstall = (args: Readonly<VersionRemoval & { confirmed: true }>) =>
     this.call<{ removed: string }>("uninstall", args)
   private modeWrite = Promise.resolve()
   configTools = {

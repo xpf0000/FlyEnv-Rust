@@ -1,6 +1,6 @@
 import { signal } from "nsh"
 
-import type { Version, Download } from "../../bridge"
+import type { Version, VersionRemoval, Download } from "../../bridge"
 export type Transfer = Download & { url?: string }
 export interface ModuleStaticItem extends Omit<Version, "managed"> {
   managed?: boolean
@@ -14,8 +14,8 @@ export interface StaticOperations {
   watch(update: (next: Transfer) => void): () => void
   download(request: Readonly<{ version: string }>): Promise<Transfer>
   cancel(): Promise<Transfer>
-  uninstall(request: Readonly<{ version: string; confirmed: true }>): Promise<unknown>
-  confirmUninstall(version: string): Promise<boolean>
+  uninstall(request: Readonly<VersionRemoval & { confirmed: true }>): Promise<unknown>
+  confirmUninstall(version: string): Promise<boolean | string>
   refreshInstalled(): Promise<boolean>
   partial(version: string): void
   fail(error: unknown): void
@@ -183,12 +183,14 @@ export class StaticController {
   }
   async uninstall(item: ModuleStaticItem) {
     if (this.active() || item.disabled || !(item.managed ?? item.installed)) return
-    const request = Object.freeze({
-      version: item.version,
-      confirmed: true as const,
-    })
+    const version = item.version
     await this.change(async () => {
-      if (!(await this.provider.confirmUninstall(request.version)) || this.disposed) return
+      const choice = await this.provider.confirmUninstall(version)
+      if (!choice || this.disposed) return
+      const request = Object.freeze({
+        version, confirmed: true as const,
+        ...(typeof choice === "string" ? { confirmation: choice } : {}),
+      })
       await this.provider.uninstall(request)
       if (!this.disposed) await this.refreshAfterChange(request.version, false)
     })

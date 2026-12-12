@@ -1,0 +1,92 @@
+"""Verify the regular macOS etcd sources, cached official ZIP and managed deletion."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from native_window import live_window
+from node_window import application_environment, show_node_navigation
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--archive", type=Path, required=True, help="An official etcd-<version>.zip cache entry")
+parser.add_argument("--screenshots-dir", type=Path)
+args = parser.parse_args()
+archive = args.archive.resolve(strict=True)
+version = archive.stem.removeprefix("etcd-")
+assert archive.name == f"etcd-{version}.zip" and all(x.isdigit() for x in version.split("."))
+package = "package-" + version
+
+
+def click(name):
+    return f'await app.waitFor("id:{name}")\nawait app.press("id:{name}")\n'
+
+
+def action(verb):
+    return (f'await app.waitUntil(()=>app.count("id:{package}")>0 && app.enabled("id:{package}") && '
+            f'app.accessibility("id:{package}")?.label==="{verb} etcd-{version}",{{timeout:80000}})\n')
+
+
+def shot(name):
+    if not args.screenshots_dir:
+        return ""
+    args.screenshots_dir.mkdir(parents=True, exist_ok=True)
+    file = (args.screenshots_dir / f"etcd-versions-{name}.png").resolve()
+    return f'await app.screenshot({json.dumps(str(file))})\n'
+
+
+with tempfile.TemporaryDirectory(prefix="flyenv-etcd-static-window-", dir="/tmp") as tmp:
+    base = Path(tmp).resolve()
+    home = base / "app"
+    home.mkdir()
+    show_node_navigation(home)
+    visibility = home / "module-visibility.json"
+    settings = json.loads(visibility.read_text())
+    settings["showItem"].update(etcd=True, node=False)
+    visibility.write_text(json.dumps(settings))
+    env = application_environment(base, base / "fnm", base / "nvm")
+    root = home / "etcd"
+    destination = root / "packages" / f"etcd-{version}"
+    binary = destination / "etcd"
+    select = "select-poc-" + version
+    cached = root / "cache" / archive.name
+    enter = click("nav-etcd") + click("tab-versions")
+    with live_window("App.tsx", home, env=env, startup_timeout=1200) as steps:
+        steps(enter + action("Install") + 'expect(app.count("id:tab-port")).toBe(0)\n'
+              + 'expect(app.accessibility("id:tab-static").selected).toBe(true)\n' + shot("catalog"))
+        shutil.copy2(archive, cached)
+        config = (root / "etcd.yaml").read_bytes()
+        steps(click(package) + action("Uninstall") + shot("installed"))
+        for name in ("etcd", "etcdctl", "etcdutl"):
+            assert (destination / name).is_file() and not (destination / name).is_symlink()
+        assert f"etcd Version: {version}" in subprocess.check_output([binary, "--version"], text=True)
+        steps(click("tab-service") + click(select) + click("tab-versions") + action("Uninstall")
+              + click(package) + shot("manual") + click("version-delete-force")
+              + 'await app.paste("id:version-delete-input",{text:"force delete"})\n'
+              + 'expect(app.enabled("id:version-delete-confirm")).toBe(false)\n'
+              + shot("wrong-phrase") + click("version-delete-cancel"))
+        assert binary.is_file()
+        steps(click("tab-brew") + 'expect(app.count("id:tab-port")).toBe(0)\n'
+              + click("tab-service") + click("tab-versions")
+              + 'expect(app.accessibility("id:tab-brew").selected).toBe(true)\n')
+    preferences = root / "preferences.json"
+    profile = json.loads(preferences.read_text())
+    assert profile["selected"] == str(binary), profile
+    other = str(base / "outside" / "etcd")
+    profile["notes"] = {str(binary): "Release test", other: "Unrelated version"}
+    preferences.write_text(json.dumps(profile))
+    with live_window("App.tsx", home, env=env, startup_timeout=1200) as steps:
+        steps(enter + action("Uninstall") + click(package)
+              + 'await app.waitUntil(()=>app.texts().some(t=>t.includes("Release test")))\n'
+              + click("version-delete-force")
+              + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
+              + 'expect(app.enabled("id:version-delete-confirm")).toBe(true)\n'
+              + shot("confirmed") + click("version-delete-confirm") + action("Install"))
+        assert not destination.exists()
+        assert hashlib.sha256(cached.read_bytes()).digest() == hashlib.sha256(archive.read_bytes()).digest()
+        assert (root / "etcd.yaml").read_bytes() == config
+        prefs = json.loads((root / "preferences.json").read_text())
+        assert prefs["selected"] == "" and prefs["notes"] == {other: "Unrelated version"}, prefs
+    print("Etcd", version, "verified ZIP, scanned tools, two sources, cancellation, reopen, removal and cache retention")

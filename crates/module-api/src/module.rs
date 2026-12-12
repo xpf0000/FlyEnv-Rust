@@ -83,6 +83,10 @@ pub trait VersionProvider: Send + Sync {
     fn install(&self, version: &str) -> Result<Progress>;
     fn progress(&self) -> Result<Progress>;
     fn cancel(&self) -> Result<Progress>;
+    /// A managed directory removal needs the user's exact text on both sides of the bridge.
+    fn requires_delete_phrase(&self) -> bool {
+        false
+    }
     fn uninstall(&self, version: &str) -> Result<()>;
 }
 

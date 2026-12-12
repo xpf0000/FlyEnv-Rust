@@ -133,6 +133,11 @@ export interface PackageCatalog {
   rows: PackageRow[]
   warnings: string[]
 }
+export interface VersionRemoval {
+  version: string
+  confirmed: boolean
+  confirmation?: string
+}
 export interface Version {
   version: string
   url: string

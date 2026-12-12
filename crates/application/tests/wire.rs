@@ -328,6 +328,14 @@ fn serialize_bridge_contracts() {
         }]),
     );
     common.insert(
+        "VersionRemoval",
+        json!([flyenv_module_api::download::VersionRemoval {
+            version: "1".into(),
+            confirmed: true,
+            confirmation: Some("Force Delete".into()),
+        }]),
+    );
+    common.insert(
         "Version",
         json!([ReleaseInfo {
             version: "1".into(),

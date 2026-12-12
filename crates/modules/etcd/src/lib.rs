@@ -2,7 +2,9 @@
 #![cfg(target_os = "macos")]
 mod discovery;
 mod document;
+mod packages;
 mod plan;
+mod releases;
 mod service;
 mod settings;
 mod storage;
@@ -11,7 +13,7 @@ use flyenv_core::{service::OwnedService, version_preferences};
 use flyenv_module_api::{
     module::{
         CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
-        ServiceProvider, SoftwareModule,
+        ServiceProvider, SoftwareModule, VersionProvider,
     },
     preferences::{VersionPreferences, VersionPreferencesProvider},
 };
@@ -31,13 +33,22 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "etcd",
-    capabilities: &["installations", "service", "check", "config", "logs"],
+    capabilities: &[
+        "installations",
+        "service",
+        "check",
+        "config",
+        "logs",
+        "versions",
+        "packageCatalog",
+    ],
 };
 pub struct EtcdModule {
     owner: ManagedDirectory,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
+    packages: packages::Packages,
     verified: Mutex<BTreeMap<PathBuf, discovery::Install>>,
     files: Mutex<()>,
     operation: Mutex<()>,
@@ -63,6 +74,7 @@ impl EtcdModule {
             cache,
             environment,
             scans: Default::default(),
+            packages: Default::default(),
             verified: Default::default(),
             files: Default::default(),
             operation: Default::default(),
@@ -104,6 +116,17 @@ impl SoftwareModule for EtcdModule {
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
     }
+    fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
+        Some(flyenv_module_api::package_catalog::CatalogSpec {
+            package: "etcd",
+            port_package: None,
+            brew_versioned: false,
+            row_actions: false,
+            official_brew: None,
+            port_description: "",
+            port_companions: None,
+        })
+    }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)
     }
@@ -119,10 +142,17 @@ impl SoftwareModule for EtcdModule {
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }
+    fn versions(&self) -> Option<&dyn VersionProvider> {
+        Some(self)
+    }
     fn shutdown(&self) -> Result<()> {
+        let transfer = self
+            .packages
+            .transfer
+            .shutdown(std::time::Duration::from_secs(5));
         let _guard = lock(&self.operation)?;
         self.stop(flyenv_module_api::service::ServiceAction::Stop)
-            .map(|_| ())
+            .and(transfer)
     }
 }
 impl Drop for EtcdModule {
