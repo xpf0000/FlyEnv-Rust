@@ -47,8 +47,9 @@ enum Target {
 
 impl LanguageProjects {
     // Caller holds the project lock. The revision belongs to the full, unfiltered list.
-    fn current_snapshot(&self, revision: &str) -> Result<(PathBuf, Snapshot)> {
-        let path = self.project_file()?;
+    pub(super) fn current_snapshot(&self, revision: &str) -> Result<(PathBuf, Snapshot)> {
+        // An action on an existing registration may not initialize a missing list.
+        let path = files::checked_private_file(&self.root().join("projects.json"), self.root())?;
         let snapshot = self.project_snapshot(&path)?;
         if revision != snapshot.revision {
             return Err(Error::new(
@@ -155,9 +156,17 @@ pub(super) fn launch(mut command: Command) -> Result<()> {
     if !cfg!(target_os = "macos") {
         return Err(Error::new("platform", "Project opening requires macOS"));
     }
-    let output =
-        flyenv_platform::command::command_output(&mut command, std::time::Duration::from_secs(10))?;
+    let terminal = command.get_program() == "/usr/bin/osascript";
+    let timeout = std::time::Duration::from_secs(if terminal { 360 } else { 10 });
+    let output = flyenv_platform::command::command_output(&mut command, timeout)?;
     if !output.status.success() {
+        if terminal {
+            // osascript diagnostics may echo the command or environment values.
+            return Err(Error::new(
+                "terminal",
+                format!("Terminal dispatch failed ({})", output.status),
+            ));
+        }
         let detail = String::from_utf8_lossy(&output.stderr);
         return Err(Error::new(
             "open",

@@ -1,5 +1,6 @@
 //! One foreground service per project ID. A project operation never waits on another
 //! project's child. The shared registry owns the children when pages are unmounted.
+mod terminal;
 use super::LanguageProject;
 #[cfg(unix)]
 use super::{CommandType, EnvironmentType};
@@ -295,6 +296,34 @@ impl LanguageProjects {
     }
 }
 
+impl LanguageProject {
+    fn check_launch(&self) -> Result<()> {
+        if !self.is_service {
+            return Err(Error::new(
+                "argument",
+                "Enable service mode for this project",
+            ));
+        }
+        if self.is_sudo || !self.pid_path.is_empty() {
+            return Err(Error::new(
+                "unsupported_config",
+                "This runner supports ordinary projects without an external PID file",
+            ));
+        }
+        if !self.path.is_absolute() || self.path.canonicalize()? != self.path || !self.path.is_dir()
+        {
+            return Err(Error::new("ownership", "Project directory changed"));
+        }
+        Ok(())
+    }
+
+    fn verified_runtime(&self, runtime: &dyn ProjectRuntime) -> Result<Option<&std::path::Path>> {
+        (!self.bin_bin.is_empty())
+            .then(|| runtime.verify(self))
+            .transpose()
+    }
+}
+
 #[cfg(unix)]
 impl LanguageProjects {
     fn project_command(
@@ -312,24 +341,8 @@ impl LanguageProjects {
             path::PathBuf,
             process::Command,
         };
-        if !project.is_service {
-            return Err(Error::new(
-                "argument",
-                "Enable service mode for this project",
-            ));
-        }
-        if project.is_sudo || project.run_in_terminal || !project.pid_path.is_empty() {
-            return Err(Error::new(
-                "unsupported_config",
-                "This runner supports ordinary foreground projects without an external PID file or terminal",
-            ));
-        }
-        if project.path.canonicalize()? != project.path || !project.path.is_dir() {
-            return Err(Error::new("ownership", "Project directory changed"));
-        }
-        let bin = (!project.bin_bin.is_empty())
-            .then(|| runtime.verify(project))
-            .transpose()?;
+        project.check_launch()?;
+        let bin = project.verified_runtime(runtime)?;
         let mut command = match project.command_type {
             CommandType::Command => {
                 // Keep the configured command literal. Never interpolate a directory or env value into it.

@@ -179,9 +179,13 @@ fn package_changes_and_service_starts_guard_the_same_cellar() {
     let session = install().unwrap();
     wait_for("waiting");
     assert_eq!(install().unwrap()["id"], session["id"]);
-    for language in ["node", "java", "golang", "python"] {
+    for language in ["node", "java", "golang", "python", "bun", "deno"] {
         let path = format!("{language}.ext.projectStart");
         assert_eq!(call(&path, id.clone()).unwrap_err().code, "packageInUse");
+        // Keep this request undispatchable even if the package admission check regresses.
+        let terminal = format!("{language}.ext.projectTerminal");
+        let stale = json!({"id":id["id"],"revision":"stale"});
+        assert_eq!(call(&terminal, stale).unwrap_err().code, "packageInUse");
     }
     for op in ["start", "startVersion", "restart", "restartSaved"] {
         let err = call(&format!("etcd.{op}"), json!({"bin":bin,"generation":0})).unwrap_err();

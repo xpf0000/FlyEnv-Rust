@@ -80,7 +80,7 @@ pub(crate) fn invoke(
             .ok_or_else(|| Error::new("method", operation))?;
         if module.manifest().capabilities.contains(&"projectServices") {
             match name {
-                "projectStart" => {
+                "projectStart" | "projectTerminal" => {
                     return runtime
                         .packages
                         .start(&runtime.terminals, None, || method.invoke(body));

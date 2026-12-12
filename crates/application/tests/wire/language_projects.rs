@@ -23,7 +23,7 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
     }});
     let saved = call("saveProject", save.clone());
     assert!(!saved["items"][0]["id"].as_str().unwrap().is_empty());
-    let remove = json!({"id":saved["items"][0]["id"],"revision":saved["revision"]});
+    let registered = json!({"id":saved["items"][0]["id"],"revision":saved["revision"]});
     let id = json!({"id":saved["items"][0]["id"]});
     let movement = json!({"revision":saved["revision"],"id":id["id"],"index":0});
     let ordered = call("moveProject", movement.clone());
@@ -39,8 +39,13 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
     let home = tempfile::tempdir().unwrap();
     let expected = root.canonicalize().unwrap();
     let recorder = project_opener::app(home.path(), None, move |cmd| {
-        assert_eq!(cmd.get_program(), "/usr/bin/open");
-        assert_eq!(cmd.get_args().last(), Some(expected.as_os_str()));
+        if cmd.get_program() == "/usr/bin/osascript" {
+            assert_eq!(cmd.get_args().len(), 1);
+            assert!(Path::new(cmd.get_args().next().unwrap()).is_file());
+        } else {
+            assert_eq!(cmd.get_program(), "/usr/bin/open");
+            assert_eq!(cmd.get_args().last(), Some(expected.as_os_str()));
+        }
         Ok(())
     });
     std::fs::write(
@@ -54,6 +59,13 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
             .unwrap(),
     )
     .unwrap();
+    let terminal: Value = serde_json::from_str(
+        &recorder
+            .request("fixture.ext.projectTerminal", &registered.to_string())
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(terminal, true);
     let documents = call("projectFiles", id.clone());
     let members = call("groupProjects", json!({}));
     let package = (module == "node").then(|| call("package", id.clone()));
@@ -63,11 +75,12 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
     let started = call("projectStop", id.clone());
     let statuses = call("projectStatuses", json!({}));
     let stopped = call("projectStop", id.clone());
-    let removed = call("removeProject", remove.clone());
+    let removed = call("removeProject", registered.clone());
     assert_eq!(removed["items"], json!([]));
     let mut operations = json!({
         "groupProjects":{"args":{},"result":members},
         "projectFiles":{"args":id,"result":documents},
+        "projectTerminal":{"args":registered,"result":terminal},
         "projectStart":{"args":id,"result":started},
         "projectStop":{"args":id,"result":stopped},
         "projectStatuses":{"args":{},"result":statuses},
@@ -75,7 +88,7 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         "saveProject":{"args":save,"result":saved},
         "moveProject":{"args":movement,"result":ordered},
         "openProject":{"args":open,"result":opened},
-        "removeProject":{"args":remove,"result":removed}
+        "removeProject":{"args":registered,"result":removed}
     });
     let other = tempfile::tempdir().unwrap();
     let cache = std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(

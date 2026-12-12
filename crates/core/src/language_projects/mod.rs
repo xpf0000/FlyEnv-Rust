@@ -61,6 +61,8 @@ pub struct LanguageProject {
     env_var_type: EnvironmentType,
     env_var: String,
     env_file: String,
+    // Terminal intent is per click. Legacy true values must not affect later launches.
+    #[serde(skip_deserializing)]
     run_in_terminal: bool,
 }
 
@@ -99,7 +101,7 @@ struct Save {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Remove {
+struct RegisteredProject {
     revision: String,
     id: String,
 }
@@ -410,7 +412,13 @@ impl LanguageProjects {
         runtime: &'a dyn ProjectRuntime,
         open: impl Fn(std::process::Command) -> Result<()> + 'a,
     ) -> Vec<ModuleOperation<'a>> {
+        let open = std::rc::Rc::new(open);
+        let dispatch = open.clone();
         vec![
+            ModuleOperation::new("projectTerminal", move |request: RegisteredProject| {
+                self.project_terminal(runtime, request, &*dispatch)?;
+                Ok(true)
+            }),
             ModuleOperation::new("moveProject", |request| self.move_project(request)),
             ModuleOperation::new("openProject", move |request| {
                 open(self.open_command(runtime, request)?)?;
@@ -448,7 +456,7 @@ impl LanguageProjects {
             ModuleOperation::new("saveProject", move |request: Save| {
                 self.save_project(runtime, request)
             }),
-            ModuleOperation::new("removeProject", move |request: Remove| {
+            ModuleOperation::new("removeProject", move |request: RegisteredProject| {
                 self.update_projects(runtime, request.revision, &request.id, |s| {
                     let i = s.position(&request.id)?;
                     s.rows.remove(i);
