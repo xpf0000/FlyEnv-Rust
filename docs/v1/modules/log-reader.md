@@ -41,4 +41,4 @@
 
 Nginx 和 Redis 的原生清空确认现在沿现有 `expectedId` 契约提交打开确认时的日志身份。模块在自己的受管路径打开文件，重用现有 `clear_module_log` 在截断前比较已打开的文件身份。轮转后，同一路径的新文件需经过重新查看和确认。没有 `expectedId` 的既有调用仍按原模块路径执行。
 
-从 `9fcd5da` 干净源码构建的 macOS arm64 签名包复跑通过。两种服务发生轮转后均保留新旧文件的原字节，Nginx 的相邻日志也保持原样。重新查看和确认后，Nginx 仅清空当前文件，原 PID 继续响应。Redis 保留原进程和已有数据，双版本 RDB 恢复与 Modern 托盘控制同时通过。本次改动待独立复核。[包内操作和校验](../evidence/macos/release-preflight-9fcd5da.md)
+从 `9fcd5da` 干净源码构建的 macOS arm64 签名包复跑通过。两种服务发生轮转后均保留新旧文件的原字节，Nginx 的相邻日志也保持原样。重新查看和确认后，Nginx 仅清空当前文件，原 PID 继续响应。Redis 保留原进程和已有数据，双版本 RDB 恢复与 Modern 托盘控制同时通过。独立后审已核对改动、实机红绿证据与签名包，并记录同一 inode 原地改写的行为和尚待复跑的消费者。[包内操作和校验](../evidence/macos/release-preflight-9fcd5da.md) · [定向独立后审](../reviews/log-file-actions-9fcd5da-post.md)

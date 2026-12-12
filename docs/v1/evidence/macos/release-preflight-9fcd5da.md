@@ -30,4 +30,4 @@ python3 tests/ui/verify-packaged-redis.py --app "$app" \
 
 干净归档的 release `cargo test --release --locked -p flyenv-application --test wire` 通过。工作区 `cargo test --locked --workspace` 退出 0，含默认的日志轮转、文件身份、UTF-8 和大日志回归。`scripts/check-wire.py --self-test` 通过 39 个类型、102 个模块方法和协议漂移负例，`scripts/check-architecture.py --runtime`、架构自检与迁移清单自检均通过。已清理本轮生成的约 4.1 GiB Cargo 缓存，保留 ZIP 和复跑证据。
 
-锁定工作区 `ohmyrust audit` 在两个干净 Git 输入上均报告 89 个错误和 23 个警告，300 个文件中的发现逐项一致。这一包覆盖上述定向验收。最新改动的独立后审及最终 V1 全范围验收仍待完成。[较广的包内预检](release-preflight-eae1a62.md)
+锁定工作区 `ohmyrust audit` 在两个干净 Git 输入上均报告 89 个错误和 23 个警告，300 个文件中的发现逐项一致。独立后审已复核签名、哈希和轮转原生回归记录。最终 V1 全范围验收仍待完成。[定向独立后审](../../reviews/log-file-actions-9fcd5da-post.md) · [较广的包内预检](release-preflight-eae1a62.md)

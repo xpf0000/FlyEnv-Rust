@@ -50,7 +50,7 @@
 
 macOS arm64 集成预检 `eae1a62` 的 ZIP 保留在 `dist/v1-preflight-macos-eae1a62`。干净源码构建、校验、许可证和解包签名通过。包内通过真实 Nginx、原生目录选择与替换、配置面板取消及另存、Finder 选中配置和访问日志。PostgreSQL 17.10 与 18.4 的实际写入、重开读取、切换和回收通过。Redis 7.2.1 与 8.6.0 已通过同一签名包的 RDB 持久化、重开及退出回收。[集成验收](evidence/macos/release-preflight-eae1a62.md)
 
-更新的定向预检包 `9fcd5da` 用真实 Nginx 和 Redis 验证清空确认绑定原文件。轮转后确认保留替换日志，重新查看后 Nginx 可正常清空，原服务继续响应。Redis 两版数据重开和 Modern 托盘再次通过。ZIP 保留在 `dist/v1-preflight-macos-9fcd5da`。本次修复的独立后审及最终 macOS V1 全范围验收待进行。[定向回归](evidence/macos/release-preflight-9fcd5da.md)
+定向预检包 `9fcd5da` 用真实 Nginx 和 Redis 验证清空确认绑定原文件。轮转后确认保留替换日志，重新查看后 Nginx 可正常清空，原服务继续响应。Redis 两版数据重开和 Modern 托盘再次通过。独立后审核对了发布包和原生红绿证据。ZIP 保留在 `dist/v1-preflight-macos-9fcd5da`。[定向回归](evidence/macos/release-preflight-9fcd5da.md) · [独立后审](reviews/log-file-actions-9fcd5da-post.md)
 
 同一签名包从八个正常进程窗口复验首次启动、锁失败重试、坏偏好恢复、自定义显隐与重开，也通过英中、深色和强调色的正常保存。显示全部与固定原版 macOS 的 71 个模块键逐项一致。独立实拍完成两个尺寸和主题的四图对照，记录 Settings 页签、卡片尺寸与自定义入口差异。[包内设置](evidence/macos/packaged-onboarding-9fcd5da.md) · [独立视觉对照](reviews/signed-onboarding-9fcd5da-post.md)
 
