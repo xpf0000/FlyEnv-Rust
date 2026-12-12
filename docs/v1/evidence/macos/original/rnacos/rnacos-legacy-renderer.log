@@ -1,0 +1,10 @@
+stopped [["el-card",294,88,884,692,false],["el-card__header",295,89,882,59,false],["el-table__row",295,201.1953125,882,53,false]]
+config [["el-card",294,88,884,692,false],["monaco-editor",303,97,866,605,false],["el-card__footer",295,710,882,69,false]]
+Intercepted Web UI port 19991
+running [["el-card",294,88,884,692,false],["el-card__header",295,89,882,59,false],["el-table__row",295,201.1953125,882,53,false]]
+out [["el-card",294,88,884,692,false],["el-card__header",295,89,882,64,false],["monaco-editor",303,161,866,541,false],["el-card__footer",295,710,882,69,false]]
+error [["el-card",294,88,884,692,false],["el-card__header",295,89,882,64,false],["monaco-editor",303,161,866,541,false],["el-card__footer",295,710,882,69,false]]
+static [["el-card",294,88,884,692,false],["el-card__header",295,89,882,59,false],["el-table-v2__row",295,207,876,59,false],["el-table-v2__row",295,266,876,59,false],["el-table-v2__row",295,325,876,59,false],["el-table-v2__row",295,384,876,59,false]]
+Brew columns [["Library",156],["Available version",150],["Installed",170],["Action",406]]
+brew [["el-card",294,88,884,692,false],["el-card__header",295,89,882,59,false],["el-table__row",295,201.1953125,882,49.1953125,false]]
+Verified R-Nacos service states, exact configuration and both startup logs, Static and Homebrew entries and intercepted copy and link requests.

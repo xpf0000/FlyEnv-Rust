@@ -17,7 +17,8 @@ const consulSources = process.env.FLYENV_CAPTURE_VIEWS === "consul-sources"
 const etcdSources = process.env.FLYENV_CAPTURE_VIEWS === "etcd-sources"
 const etcd = process.env.FLYENV_CAPTURE_VIEWS === "etcd"
 const consul = process.env.FLYENV_CAPTURE_VIEWS === "consul"
-const serviceFixture = franken || apache || etcd || consul
+const rnacos = process.env.FLYENV_CAPTURE_VIEWS === "rnacos"
+const serviceFixture = franken || apache || etcd || consul || rnacos
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
 const about = process.env.FLYENV_CAPTURE_VIEWS === "about"
@@ -63,19 +64,19 @@ const unusedSetupViews = {
 await build({
   configFile: false,
   base: "./",
-  plugins: [consulSources && {
-    name: "consul-version-snapshots", enforce: "pre",
+  plugins: [(consulSources || rnacos) && {
+    name: "service-version-snapshots", enforce: "pre",
     resolveId(id, from = "") {
-      if ((from.includes("/Consul/Index.vue") && ["./Config.vue", "./Logs.vue", "../ServiceManager/index.vue"].includes(id))
+      if ((consulSources && from.includes("/Consul/Index.vue") && ["./Config.vue", "./Logs.vue", "../ServiceManager/index.vue"].includes(id))
           || (from.includes("/VersionManager/index.vue") && id === "./sdkman/index.vue")
           || (from.includes("/VersionManager/brew/index.vue") && id === "./PackageTerminal.vue"))
-        return "\0consul-closed-tab"
+        return "\0unmounted-version-tab"
       if ((from.includes("/VersionManager/setup.ts") && id === "./brew/Controller")
           || (from.includes("/VersionManager/brew/") && id === "./Controller")
           || (from.includes("/ServiceManager/delDialog.vue") && id === "./VersionDeleteController"))
         return installedAdapters
     },
-    load(id) { if (id === "\0consul-closed-tab") return "export default {}" },
+    load(id) { if (id === "\0unmounted-version-tab") return "export default {}" },
   }, etcdSources && {
     name: "etcd-static-boundaries", enforce: "pre",
     resolveId(id, from = "") {
@@ -165,8 +166,8 @@ await build({
   }, projects && projectViews, (settings || about || settingsUI) && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
-      ...(consulSources ? [
-        {find: "@proof/service-page", replacement: resolve("src/render/components/Consul/Index.vue")},
+      ...(consulSources || rnacos ? [
+        {find: "@proof/service-page", replacement: resolve(rnacos ? "src/render/components/Rnacos/Index.vue" : "src/render/components/Consul/Index.vue")},
         {find: "@/util/Version", replacement: resolve("src/render/util/Version.ts")},
         {find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Module|VueExtend)|util\/(?:InstalledVersionNote|NodeFn|XTerm)|components\/VersionManager\/sdkman\/setup))$/, replacement: installedAdapters},
       ] : []),

@@ -25,7 +25,7 @@ export const AppModuleSetup = () => ({ tab, checkVersion() {} })
 export const AppStore = () => {
   const store = baseStore()
   // ConfigManager's first-launch value differs from EditorConfig's fallback (auto).
-  if (profiles.module === "consul") store.editorConfig.init({ theme: "vs-dark", fontSize: 16, lineHeight: 2 })
+  if (profiles.module === "consul" || profiles.module === "rnacos") store.editorConfig.init({ theme: "vs-dark", fontSize: 16, lineHeight: 2 })
   return { ...store, config: { ...store.config, server: { [profiles.module ?? "apache"]: { current } } } }
 }
 export const BrewStore = () => ({
