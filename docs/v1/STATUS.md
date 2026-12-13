@@ -9,7 +9,7 @@
 | PHP 项目 | [PHPJ1–5](modules/php-projects.md) 第一标签已接入。[实测](evidence/macos/php-projects.md)双 PHP HTTP、独立 FPM、侧栏启停、重开、快编换 CLI 和十组对照。[后审](reviews/php-projects-post.md)修正冷启动状态及 FPM 失败传播。终端授权、外部 PID、旧数据与托盘实点待验。 |
 | PHP 新建项目 | [PHPN1–6](modules/php-create.md) 两个普通入口、跨页恢复、冲突重试、真实离线 Composer、站点保存和 Nginx/FPM [实测](evidence/macos/php-create.md)。[后审](reviews/php-create-post.md)补晚取消、回执丢失、受管 PHAR 副本、站点默认 PHP 与静态确认。原生目录面板、代理设置和在线创建待验。|
 | 项目编辑与运行中保存 | [LPE1–6](modules/language-project-editor.md) 已验证[双语三语言抽屉和两组运行中服务](evidence/macos/language-project-editor.md)。[复审](reviews/language-project-editor-post.md)后修正无权限文件及版本探测期间的并发修改，冲突保留原 PID。系统选择器、IME、sudo 与外部 PID 仍待验。 |
-| .NET | [DNT1–5](modules/dotnet.md) 普通入口接入，双 SDK、运行时探测、官方缓存安装与离线删除、MacPorts 及 [双语实拍](evidence/macos/dotnet.md) 已测。在线直连复跑在进行，下一项 Rust 已按 [RST1–6](modules/rust.md) 前审。 |
+| .NET | [DNT1–5](modules/dotnet.md) 普通入口接入，双 SDK、运行时探测、官方缓存安装与离线删除、MacPorts 及 [双语实拍](evidence/macos/dotnet.md) 已测。已完成在线直连安装、缓存重装与卸载，下一项 Rust 已按 [RST1–6](modules/rust.md) 前审。 |
 | Gradle | [GRD1–6](modules/gradle.md) 已接入两个标签、四个来源。[实机](evidence/macos/gradle.md)验证两版 Gradle、私有 GRADLE_HOME 与别名、真实包、无 Java 离线卸载及 SDKMAN 操作。[后审](reviews/gradle-post.md)后继续 [SDKMAN 首装](modules/sdkman-bootstrap.md)。 |
 | SDKMAN 首装 | 原版 [Gradle 缺失页、运行与确认](evidence/macos/original/sdkman-missing/README.md) 已按组件对齐。通过[双语窗口、受管终端、跨页取消与重新检测](evidence/macos/sdkman-bootstrap.md)，实机包写操作与独立发行脚本待验证。 |
 | Zig | [ZIG1–5](modules/zig.md) 已接入三页。两套官方预编译工具链通过[取消、缓存、项目、离线重开和删除](evidence/macos/zig.md)，[双语复审](reviews/zig-post.md)通过。旧目录兼容与 MCP 待联验。[.NET](modules/dotnet.md) 与 [Rust](modules/rust.md) 已按原版入口和实拍完成前审。 |
