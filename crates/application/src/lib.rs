@@ -329,6 +329,16 @@ impl AppContext {
         })
     }
 
+    pub fn picked_creation_directory(
+        &self,
+        module: &str,
+        path: &std::path::Path,
+    ) -> Result<PathBuf> {
+        self.admission.request(false, || {
+            self.modules.get(module)?.picked_creation_directory(path)
+        })
+    }
+
     pub fn picked_project_file(
         &self,
         module: &str,

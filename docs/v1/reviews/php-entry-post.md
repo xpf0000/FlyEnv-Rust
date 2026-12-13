@@ -9,3 +9,5 @@
 - PHI3、PHI4 新数据路径通过。首次实测嵌套 ini 后勾选丢失，独立挂载 DisabledPanel 后返回保留搜索、勾选，指定行落盘且无池重启。旧数据候选导入另验。
 
 PHT7 接入默认 PHP Projects，PHP-FPM 独立管理池。见[项目独立复审](php-projects-post.md)及[窗口和 CLI 证据](../evidence/macos/php-projects.md)。外部 PID、终端授权、真实托盘和旧数据仍未验。
+
+PHT8 的 PHP 创建入口已接入。phpn_gallery 独立核对两种语言和默认应用入口。见[新建项目后审](php-create-post.md)和[窗口、PTY 与站点证据](../evidence/macos/php-create.md)。系统目录面板及在线分支仍待验。

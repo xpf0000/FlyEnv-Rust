@@ -12,6 +12,7 @@ import ServiceManager from "../../components/ServiceManager/Index"
 import { installationTable } from "../../components/ServiceManager/Installations"
 import { confirm } from "../../components/UI"
 import type { ModuleDefinition } from "../../core/AppModules"
+import type { projectCreation } from "./Create/Page"
 import { projectRuntimes } from "./ProjectRuntimes"
 import { projectWorkspace } from "../../components/LanguageProjects/Module"
 import { lazyService } from "../../core/Module/LazyService"
@@ -55,7 +56,7 @@ type Child = {
 }
 
 export function createPhpModules(active: () => string, sessions: TerminalSessions, openLicense: () => void,
-  createComposer?: (current: () => boolean, php: () => Installation[]) => Child) {
+  createComposer?: (current: () => boolean, php: () => Installation[]) => Child, creation?: ReturnType<typeof projectCreation>) {
   let versionsList: ReturnType<typeof installationTable>["list"] | undefined
   let loaded = false
   const php: ModuleDefinition = lazyService({
@@ -303,6 +304,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
       { id: "service", title: () => t("service"), page: () => servicePage(pools) },
       ...versionTabs,
       ...(pools ? [] : composer?.tabs ?? []),
+      ...(!pools && creation ? [creation.tab] : []),
     ]
     const phpTabs = tabs(false), fpmTabs = tabs(true)
     const scan = async () => {
@@ -384,9 +386,9 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
       if (active() === "php") void Promise.resolve(php.initialize?.()).catch(fail)
       return projects.initialize?.()
     },
-    inUse: () => !!php.inUse?.() || !!projects.inUse?.(),
+    inUse: () => !!php.inUse?.() || !!projects.inUse?.() || !!creation?.busy(),
     dirty: () => !!php.dirty?.() || !!projects.dirty?.(),
-    dispose: () => { projects.dispose?.(); php.dispose?.(); versionsList = undefined },
+    dispose: () => { creation?.dispose(); projects.dispose?.(); php.dispose?.(); versionsList = undefined },
   }
   return [cli, phpFpm]
 }

@@ -69,7 +69,25 @@ export interface FunctionCandidates {
   previous: string[]
   candidates: string[]
 }
+export interface CreationRequest {
+  dir: string
+  php: string
+  composer: string
+  framework: string
+  version: string
+  confirmed: boolean
+  rows: number
+  cols: number
+  resumeOnly: boolean
+}
+export interface CreationOpened {
+  id: number
+  pid: number | null
+  resumed: boolean
+}
 export interface Operations extends SharedOperations {
+  retryPublication: { args: CreationRequest; result: boolean }
+  createProject: { args: CreationRequest; result: CreationOpened }
   extensionCatalog: { args: ExtensionQuery; result: ExtensionCatalog }
   extensionFiles: { args: FunctionRow; result: ExtensionFiles }
   extensionFolder: { args: FolderQuery; result: string }

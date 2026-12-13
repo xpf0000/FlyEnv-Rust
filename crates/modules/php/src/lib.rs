@@ -2,6 +2,8 @@
 #![cfg(unix)]
 #[cfg(target_os = "macos")]
 mod catalog;
+#[cfg(target_os = "macos")]
+mod create;
 mod disabled;
 mod discovery;
 mod document;
@@ -71,6 +73,8 @@ pub struct PhpModule {
     #[cfg(target_os = "macos")]
     packages: releases::Packages,
     #[cfg(target_os = "macos")]
+    creator: Option<create::Creator>,
+    #[cfg(target_os = "macos")]
     projects: flyenv_core::language_projects::LanguageProjects,
     #[cfg(target_os = "macos")]
     scan_owner: Mutex<()>,
@@ -111,6 +115,8 @@ impl PhpModule {
             .permissions(std::fs::Permissions::from_mode(0o700))
             .tempdir_in("/tmp")?;
         Ok(Self {
+            #[cfg(target_os = "macos")]
+            creator: None,
             // Project records, settings and pool files share a directory lease,
             // but have independent document locks and process registries.
             #[cfg(target_os = "macos")]
@@ -188,6 +194,10 @@ impl SoftwareModule for PhpModule {
         Some(self)
     }
     #[cfg(target_os = "macos")]
+    fn picked_creation_directory(&self, path: &Path) -> Result<PathBuf> {
+        self.select_destination(path)
+    }
+    #[cfg(target_os = "macos")]
     fn picked_project_file(
         &self,
         project: &Path,
@@ -254,6 +264,14 @@ impl SoftwareModule for PhpModule {
         let operations = {
             let mut ops = operations;
             ops.extend(self.projects.operations(self));
+            ops.push(ModuleOperation::new(
+                "retryPublication",
+                |req: create::Request| self.retry_publication(req),
+            ));
+            ops.push(ModuleOperation::new(
+                "createProject",
+                |request: create::Request| self.create_project(request),
+            ));
             ops
         };
         operations

@@ -40,6 +40,9 @@ pub struct SiteDraft {
     /// Original FlyEnv minor code, e.g. 83 for PHP 8.3. An explicit zero clears it on save.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub php_version: Option<u32>,
+    /// Omission preserves existing data. An empty string clears a known preset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nginx_rewrite: Option<String>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -194,6 +197,12 @@ impl SiteDraft {
     }
 
     fn validate(&mut self) -> Result<()> {
+        if let Some(value) = &self.nginx_rewrite
+            && !value.is_empty()
+            && crate::nginx::preset(value).is_none()
+        {
+            return Err(Error::new("rewrite", "Select a PHP project rewrite preset"));
+        }
         self.name = self.name.trim().to_ascii_lowercase();
         self.alias = self.alias.trim().to_ascii_lowercase();
         self.check_site_inputs()?;
@@ -298,6 +307,9 @@ impl SiteDraft {
         if let Some(auto) = self.auto_ssl {
             row["autoSSL"] = json!(auto);
         }
+        if let Some(rewrite) = self.nginx_rewrite {
+            row["nginx"]["rewrite"] = json!(rewrite);
+        }
         row["port"]["nginx"] = json!(self.http_port);
         row["port"]["nginx_ssl"] = json!(self.https_port);
         for (name, value) in [
@@ -348,6 +360,11 @@ impl Document {
                             alias: row["alias"].as_str().unwrap_or_default().to_owned(),
                             root: path(row, "root"),
                             http_port: port(row, "nginx", 80),
+                            // Custom legacy snippets remain private in the source document.
+                            nginx_rewrite: row["nginx"]["rewrite"]
+                                .as_str()
+                                .and_then(crate::nginx::preset)
+                                .map(str::to_owned),
                             https_port: port(row, "nginx_ssl", 443),
                             apache_port: optional_port(row, "apache"),
                             apache_https_port: optional_port(row, "apache_ssl"),
@@ -541,6 +558,21 @@ impl Sites {
                 .auto_ssl
                 .or_else(|| previous.and_then(|row| row["autoSSL"].as_bool()));
             if let Some(before) = previous {
+                if draft.nginx_rewrite.is_some() {
+                    let nginx = &before["nginx"];
+                    let rewrite = &nginx["rewrite"];
+                    if (!nginx.is_null() && !nginx.is_object())
+                        || (!rewrite.is_null()
+                            && !rewrite.as_str().is_some_and(|value| {
+                                value.is_empty() || crate::nginx::preset(value).is_some()
+                            }))
+                    {
+                        return Err(Error::new(
+                            "conflict",
+                            "Preserve the site's custom Nginx configuration",
+                        ));
+                    }
+                }
                 for field in ["port", "ssl"] {
                     if before
                         .get(field)

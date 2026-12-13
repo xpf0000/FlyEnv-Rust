@@ -1255,3 +1255,111 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
         fs::read(active_leaf).unwrap()
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires FLYENV_TEST_NGINX and FLYENV_TEST_FPM"]
+fn php_create_rewrite_reaches_front_controller_only_for_its_site() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let project = root.join("project with spaces/public");
+    fs::create_dir_all(&project).unwrap();
+    fs::write(
+        project.join("index.php"),
+        br#"<?php echo PHP_SAPI . ":" . $_SERVER["REQUEST_URI"] . ":" . $_GET["q"];"#,
+    )
+    .unwrap();
+    fs::write(project.join("asset.txt"), "asset").unwrap();
+    let app = AppContext::open(root.join("data")).unwrap();
+    let scan = |module: &str, variable: &str| {
+        let bin = PathBuf::from(env::var_os(variable).unwrap())
+            .canonicalize()
+            .unwrap();
+        let rows = call(
+            &app,
+            &format!("{module}.scan"),
+            json!({"dirs":[bin.parent().unwrap()]}),
+        );
+        assert!(
+            rows.as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["bin"] == json!(bin))
+        );
+        bin
+    };
+    let nginx = scan("nginx", "FLYENV_TEST_NGINX");
+    let fpm = scan("php", "FLYENV_TEST_FPM");
+    assert_eq!(
+        call(&app, "php.startVersion", json!({"bin":fpm}))["state"],
+        "running"
+    );
+    let catalog: Value =
+        serde_json::from_str(include_str!("../../../contracts/php-templates.json")).unwrap();
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let http = listener.local_addr().unwrap().port();
+    let other = port();
+    drop(listener);
+    let site = Origin {
+        name: "project.test",
+        port: http,
+        cert: None,
+    };
+    let sibling = Origin {
+        name: "plain.test",
+        port: http,
+        cert: None,
+    };
+    let mut revision = call(&app, "hosts.ext.sites", json!({}))["revision"].clone();
+    let mut save = |name: &str, id: Option<&str>, template: Option<&str>| {
+        let mut draft = json!({"name":name,"root":project,"alias":"","httpPort":http,
+            "httpsPort":0,"cert":"","key":"","useSsl":false,"phpBin":fpm});
+        if let Some(framework) = template {
+            draft["nginxRewrite"] = catalog[framework]["rewrite"].clone();
+        }
+        let saved = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":revision,"id":id,"site":draft}),
+        );
+        assert!(saved["applyError"].is_null(), "{}", saved["applyError"]);
+        revision = saved["revision"].clone();
+        saved["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["name"] == name)
+            .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let id = save(site.name, None, Some("Laravel"));
+    save(sibling.name, None, None);
+    let config = call(&app, "nginx.configRead", json!({}));
+    call(
+        &app,
+        "nginx.configSave",
+        json!({"revision":config["revision"],
+        "text":config["text"].as_str().unwrap().replace("18088",&other.to_string())}),
+    );
+    assert_eq!(
+        call(&app, "nginx.startVersion", json!({"bin":nginx}))["state"],
+        "running"
+    );
+    let check = || {
+        assert_eq!(
+            site.request("/posts/24?q=public"),
+            "fpm-fcgi:/posts/24?q=public:public"
+        );
+        assert_eq!(site.request("/asset.txt"), "asset");
+        assert_eq!(sibling.http_status("/posts/24?q=public"), "404");
+    };
+    check();
+    for framework in ["ThinkPHP", "Symfony", "Yii2", "WordPress"] {
+        assert_eq!(save(site.name, Some(&id), Some(framework)), id);
+        check();
+    }
+    assert_eq!(site.http_status("/wp-admin"), "301");
+    call(&app, "application.shutdown", json!({}));
+}

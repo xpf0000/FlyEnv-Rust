@@ -107,6 +107,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
             else:
                 fill += 'await app.scroll("id:site-tls", 120)\n'
                 fill += field("site-certificate", crt) + field("site-key", key)
+        fill += ('if (!app.count("id:site-runtime >> text:Static site")) { await app.press("id:site-runtime"); '
+                 'await app.press("text:Static site") }\napp.onDialog(()=>"Confirm")\n')
         steps(fill + click("site-save") + text(name)
               + 'await app.waitUntil(()=>app.count("id:site-save")===0,{timeout:10000})\n')
 

@@ -99,6 +99,7 @@ impl Peer {
             key: Default::default(),
             php_bin: None,
             php_version: None,
+            nginx_rewrite: None,
         };
         self.sites
             .save(&self.sites.list().unwrap().revision, None, draft)

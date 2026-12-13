@@ -39,6 +39,7 @@ mod tests {
             key: Default::default(),
             php_bin: None,
             php_version: None,
+            nginx_rewrite: None,
         }
     }
 

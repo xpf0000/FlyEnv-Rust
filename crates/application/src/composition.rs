@@ -248,6 +248,8 @@ pub(crate) fn register(
         Ok(Arc::new(host_module))
     })?;
     let directory = root.to_owned();
+    #[cfg(target_os = "macos")]
+    let php_terminals = Arc::clone(&terminals);
     let go_terminals = Arc::clone(&terminals);
     let sdkman_terminals = Arc::clone(&terminals);
     let node_entitlement = Arc::clone(&project_entitlement);
@@ -372,14 +374,28 @@ pub(crate) fn register(
         let php_env = Arc::clone(&environment);
         #[cfg(target_os = "macos")]
         let php_entitlement = Arc::clone(&project_entitlement);
+        #[cfg(target_os = "macos")]
+        let composer_registry = Arc::clone(&shared);
         registry.register(flyenv_php::MANIFEST, move || {
-            Ok(Arc::new(flyenv_php::PhpModule::with_entitlement(
+            let module = flyenv_php::PhpModule::with_entitlement(
                 &php_root,
                 Arc::clone(&php_cache),
                 Arc::clone(&php_env),
                 #[cfg(target_os = "macos")]
                 Arc::clone(&php_entitlement),
-            )?))
+            )?;
+            #[cfg(target_os = "macos")]
+            let module = {
+                let registry = Arc::clone(&composer_registry);
+                module.with_creation(Arc::clone(&php_terminals), move |bin| {
+                    let registry = registry
+                        .get()
+                        .and_then(Weak::upgrade)
+                        .ok_or_else(|| Error::new("closing", "Module registry is closing"))?;
+                    registry.command_item("composer", bin).map(|_| ())
+                })
+            };
+            Ok(Arc::new(module))
         })?;
     }
     #[cfg(unix)]

@@ -185,6 +185,17 @@ echo "$(dirname "$0")/../test extensions"
     });
     #[cfg(target_os = "macos")]
     {
+        let create = json!({"dir":root,"php":"","composer":"","framework":"Laravel","version":"12.*","confirmed":false,"rows":24,"cols":80,"resumeOnly":false});
+        assert!(
+            app.request("php.ext.createProject", &create.to_string())
+                .is_err()
+        );
+        assert!(
+            app.request("php.ext.retryPublication", &create.to_string())
+                .is_err()
+        );
+        entries["retryPublication"] = json!({"args":create,"result":false});
+        entries["createProject"] = json!({"args":create,"result":flyenv_terminal::Opened{id:6,pid:Some(36),resumed:false}});
         let projects = super::language_projects::samples(app, root, "php");
         entries
             .as_object_mut()

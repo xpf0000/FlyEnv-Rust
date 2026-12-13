@@ -1,4 +1,4 @@
-import { Clipboard, signal } from "nsh"
+import { Clipboard, platform, signal, type JSX } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { lazyModule } from "../../core/Module/LazyService"
@@ -6,24 +6,29 @@ import { confirm } from "../../components/UI"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
 import type { Operations, Site, SiteDraft, SiteList } from "./Wire"
-import { Page, type Draft } from "./Page"
+import { Editor, Page, type Draft } from "./Page"
 import { siteText } from "./lang"
 
 const emptySite = (): SiteDraft =>
   ({ name: "", alias: "", root: "", httpPort: 80, httpsPort: 443, useSsl: false, cert: "", key: "", phpBin: null })
 
+type Seed = { root: string; nginxRewrite: string }
+type Projects = { fromSite(): void; sitePicker(): JSX.Element; busy(): boolean }
 export function createHostsModule(loadPhp: () => Promise<Installation[]>, server: {
   running(engine: "apache" | "nginx" | "caddy" | "frankenphp"): boolean
   refresh(): void
-}) {
-  return lazyModule({
+}, projects?: () => Projects) {
+  let start: ((seed: Seed) => boolean) | undefined
+  const seeded = signal(false)
+  const error = signal("")
+  let external: (() => JSX.Element) | undefined
+  const owner = lazyModule({
     typeFlag: "hosts", moduleType: "site", label: { en: "Site", zh: "站点" }, asideIndex: 0,
     icon: "host", isService: false, isTray: false, capabilities: [],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("hosts")
     const snapshot = signal<SiteList | undefined>(undefined)
     const draft = signal<(Draft & { revision: string }) | undefined>(undefined)
-    const error = signal("")
     const dirty = signal(false)
     const busy = signal(false)
     const hostsDirty = signal(false)
@@ -46,23 +51,31 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         })
         .finally(() => { reading = undefined })
     }
+    let scan = 0
     const lookup = async () => {
+      const attempt = ++scan
       try {
         const rows = await loadPhp()
-        if (current()) {
-          versions.set(rows)
-          versionError.set("")
-        }
+        if (!current() || attempt !== scan) return
+        versions.set(rows)
+        versionError.set("")
+        // Host/Edit.vue watches the installed list independently of the PHP
+        // used by Composer. Retain an explicit choice made during discovery.
+        const editing = draft()
+        if (platform.os !== "macos" || !editing || editing.id || editing.runtimeTouched || editing.site.phpBin) return
+        const first = rows.find(row => row.bin && /^\d+\.\d+/.test(row.version))
+        if (first) draft.set({ ...editing, site: { ...editing.site, phpBin: first.bin } })
       } catch (cause) {
-        if (current()) versionError.set(String(cause))
+        if (current() && attempt === scan) versionError.set(String(cause))
       }
     }
-    const edit = (row?: Site) => {
+    const edit = (row?: Site, seed?: Seed) => {
       const base = snapshot()
       if (!base || busy()) return
-      const { id, ...site } = row ?? { id: undefined, ...emptySite() }
+      const { id, ...site } = row ?? { id: undefined, ...emptySite(), ...seed }
       error.set("")
       dirty.set(false)
+      seeded.set(!!seed)
       draft.set({ id, site, httpPort: String(site.httpPort), httpsPort: String(site.httpsPort),
         apachePort: site.apachePort ? String(site.apachePort) : "", apacheHttpsPort: site.apacheHttpsPort ? String(site.apacheHttpsPort) : "",
         caddyPort: site.caddyPort ? String(site.caddyPort) : "",
@@ -78,6 +91,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       if (!current()) return
       dirty.set(false)
       draft.set(undefined)
+      seeded.set(false)
       error.set("")
     }
     const workflow = async (write: () => Promise<SiteList>) => {
@@ -96,12 +110,32 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         if (current()) busy.set(false)
       }
     }
+    const reportApplication = async () => {
+      while (current() && snapshot()?.applyError) {
+        const saved = snapshot()
+        if (!await confirm(siteText("applyServers"), saved!.applyError!)) return
+        if (!current() || saved !== snapshot()) return
+        if (!await workflow(() => client.specific("applySites", {}))) {
+          if (current()) fail(error() || t("busy"))
+          return
+        }
+      }
+      if (current() && snapshot()?.staged) notify("sites.stagedServers")
+    }
     const save = async (site: SiteDraft) => {
       const editing = draft()
-      if (!editing) return
+      if (!editing || busy()) return
+      if (platform.os === "macos" && !editing.id && !site.phpBin) {
+        if (!await confirm(siteText("warning"), siteText("noPhpWarning"))) return
+        if (!current() || editing !== draft()) return
+      }
       if (await workflow(() => client.specific("saveSite", { id: editing.id, revision: editing.revision, site }))) {
         dirty.set(false)
         draft.set(undefined)
+        if (seeded()) {
+          seeded.set(false)
+          await reportApplication()
+        }
       }
     }
     const remove = async (row: Site) => {
@@ -120,8 +154,26 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       if (current()) notify(status === "failed" ? "clipboardError" : "copied", undefined, status === "failed")
     }
     const apply = () => { void workflow(() => client.specific("applySites", {})).catch(fail) }
+    const change = (patch: Partial<Draft>) => {
+      if (!draft() || busy()) return
+      draft.set({...draft()!, ...patch})
+      dirty.set(true)
+    }
+    const picker = projects?.()
+    const Picker = picker?.sitePicker
+    start = seed => {
+      if (!current() || busy() || !snapshot() || draft()) return false
+      edit(undefined, seed)
+      return true
+    }
+    external = () => <If when={!!draft()}>
+      <Editor state={draft()!} busy={busy()} error={error()} versions={versions()} versionError={versionError()}
+        lookup={lookup} close={close} save={save} change={change}
+        copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
+        siteCertificateTrust={() => client.specific("siteCertificateTrust", {})} />
+    </If>
     return {
-      page: () => <Page snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
+      page: () => <><Page createProject={picker?.fromSite} snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
         siteBindings={() => client.specific("siteBindings", {})}
         copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
         siteCertificateTrust={() => client.specific("siteCertificateTrust", {})}
@@ -136,14 +188,28 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         }}
         versions={versions()} versionError={versionError()} lookup={lookup}
         edit={edit} close={close} save={save} remove={remove} apply={apply}
-        change={patch => {
-          if (!draft() || busy()) return
-          draft.set({...draft()!, ...patch})
-          dirty.set(true)
-        }} refresh={() => void load()} />,
+        change={change} refresh={() => void load()} />
+        {Picker ? <Picker /> : null}</>,
       initialize: load,
       dirty: () => dirty() || hostsDirty(),
-      inUse: () => busy() || hostsBusy(),
+      inUse: () => busy() || hostsBusy() || !!picker?.busy(),
+      dispose: () => { seeded.set(false); start = undefined; external = undefined },
     }
   })
+  const SeedEditor = () => external?.() ?? <></>
+  return {
+    ...owner,
+    async fromProject(seed: Seed) {
+      if (!await owner.initialize?.()) {
+        fail(error() || t("operationFailed"))
+        return false
+      }
+      if (!start?.(seed)) {
+        notify("busy")
+        return false
+      }
+      return true
+    },
+    projectEditor: () => <If when={seeded()}><SeedEditor /></If>,
+  }
 }

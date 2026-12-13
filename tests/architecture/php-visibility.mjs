@@ -25,7 +25,7 @@ const hooks = registerHooks({
   load(id, context, next) {
     if (id !== moduleUrl.href) return next(id, context)
     return { shortCircuit: true, format: "module-typescript",
-      source: "export function register(php, notify, projects, platform = { os: 'macos' }, active = () => 'php', fail = () => {}) {\n" + definitions }
+      source: "export function register(php, notify, projects, platform = { os: 'macos' }, active = () => 'php', fail = () => {}, creation = undefined) {\n" + definitions }
   },
 })
 try {

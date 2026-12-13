@@ -17,7 +17,11 @@
   "Functions": {"selected":"string[]","candidates":"string[]"},
   "FunctionSelection": {"bin":"string","previous":"string[]","selected":"string[]"},
   "FunctionCandidates": {"previous":"string[]","candidates":"string[]"},
+  "CreationRequest": {"dir":"string","php":"string","composer":"string","framework":"string","version":"string","confirmed":"boolean","rows":"u32","cols":"u32","resumeOnly":"boolean"},
+  "CreationOpened": {"id":"uint53","pid":"u32?","resumed":"boolean"},
   "operations": {
+    "retryPublication": {"args":"CreationRequest","result":"boolean"},
+    "createProject": {"args":"CreationRequest","result":"CreationOpened"},
     "extensionCatalog": {"args":"ExtensionQuery","result":"ExtensionCatalog"},
     "extensionFiles": {"args":"FunctionRow","result":"ExtensionFiles"},
     "extensionFolder": {"args":"FolderQuery","result":"string"},

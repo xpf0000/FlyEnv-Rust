@@ -106,6 +106,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
             wait("site-name") + fill("site-name", "chosen.test") + fill("site-root", project) +
             fill("site-http-port", nginx) + enable_scheme + reveal_tls +
             fill(field, caddy) + fill(franken_field, frankenphp) +
+            ('if (!app.count("id:site-runtime >> text:Static site")) { await app.press("id:site-runtime"); '
+                 'await app.press("text:Static site") }\napp.onDialog(()=>"Confirm")\n') +
             shot("caddy-frankenphp-site-edit.png") + click("site-save") +
             'await app.waitFor("text:chosen.test")\n'
         )

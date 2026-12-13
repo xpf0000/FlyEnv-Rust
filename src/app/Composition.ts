@@ -23,6 +23,7 @@ import { createMemcachedModule } from "../modules/Memcached/Module"
 import { createSqlModules } from "../modules/MySQLFamily/Module"
 import { createFrankenPhpModule } from "../modules/FrankenPHP/Module"
 import { createCaddyModule } from "../modules/Caddy/Module"
+import { projectCreation } from "../modules/PHP/Create/Page"
 import { createHostsModule } from "../modules/Hosts/Module"
 import { createComposerTab } from "../modules/Composer/Module"
 import { createPhpModules } from "../modules/PHP/Module"
@@ -65,15 +66,20 @@ const siteVersions = async () => {
   if (list.error) throw new Error(list.error.message)
   return list.items
 }
+const hosts = createHostsModule(siteVersions, {
+  running: engine => !!modules.get(engine)?.service?.running(),
+  refresh: () => {
+    for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
+  },
+}, platform.os === "macos" ? () => creator : undefined)
+const creator: ReturnType<typeof projectCreation> = projectCreation(hosts.fromProject, hosts.projectEditor)
+
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([startup.definition, createCronModule(), createToolsModule(), createHostsModule(siteVersions, {
-    running: engine => !!modules.get(engine)?.service?.running(),
-    refresh: () => {
-      for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
-    },
-  }), ...createPhpModules(() => modules.activeId(), sessions, openLicense, platform.os === "macos" ?
-    (current, php) => createComposerTab(sessions, current, php) : undefined), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions, openLicense), createPythonModule(sessions, openLicense), createGoModule(sessions, openLicense), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createJavaModule((refreshJava, current) => {
+  buildNavigation([startup.definition, createCronModule(), createToolsModule(), hosts,
+    ...createPhpModules(() => modules.activeId(), sessions, openLicense, platform.os === "macos" ?
+      (current, php) => createComposerTab(sessions, current, php) : undefined, platform.os === "macos" ? creator : undefined),
+    createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions, openLicense), createPythonModule(sessions, openLicense), createGoModule(sessions, openLicense), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createJavaModule((refreshJava, current) => {
     if (platform.os === "windows") return createMavenTab(sessions, current)
     const java = createSdkmanPage("java", current, sessions, refreshJava)
     const maven = createMavenTab(sessions, current, refreshMaven =>

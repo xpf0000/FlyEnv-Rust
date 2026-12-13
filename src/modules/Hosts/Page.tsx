@@ -1,9 +1,9 @@
 import { cleanup, effect, openUrl, platform, Scroll, signal, Text, View, windowSize } from "nsh"
-import { Sheet } from "nsh/base"
+import { Button, Popover, Sheet, Tooltip } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { fail } from "../../core/Notification"
-import { Action, ChoiceField, Empty, Field, font, IconButton, panel, Toggle } from "../../components/UI"
+import { button, Glyph, Action, ChoiceField, Empty, Field, font, IconButton, panel, Toggle } from "../../components/UI"
 import { t } from "../../lang"
 import { siteText as text } from "./lang"
 import { SystemHosts, type HostsWriter } from "./SystemHosts"
@@ -19,6 +19,7 @@ const webPort = (site: SiteDraft, engine: SiteEngine, protocol: SiteProtocol) =>
 }
 
 export interface Draft {
+  runtimeTouched?: boolean
   id?: string
   site: SiteDraft
   httpPort: string
@@ -44,6 +45,7 @@ interface PageProps {
   versions: Installation[]
   versionError: string
   lookup(): void
+  createProject?: () => void
   edit(site?: Site): void
   close(): void
   save(site: SiteDraft): void
@@ -57,6 +59,22 @@ interface PageProps {
   siteCertificateTrust(): Promise<SiteCertificateTrust>
   readHosts(): Promise<SystemHostsPreview>
   refresh(): void
+}
+
+function ProjectMenu(p: { open(): void; disabled: boolean }) {
+  const menu = signal(false)
+  return <Popover placement="bottom" align="end" offset={8} open={menu()} onOpenChange={e => menu.set(e.open)}
+    popupClass="rounded bg-popover py-1 border border-border shadow-md"
+    trigger={<Button testID="site-more" accessibilityLabel={text("more")} disabled={p.disabled}
+      class={button + " size-8 border border-border"}><Glyph name="more1" size={18} /></Button>}>
+    <Button testID="site-create-project" accessibilityLabel={text("newProject")}
+      tooltip={<Tooltip placement="bottom" delay={600} class="rounded bg-popover border border-border p-3">
+        <Text class="max-w-[400px] text-sm text-popover-foreground">{text("projectTip")}</Text>
+      </Tooltip>}
+      class="h-9 px-4 justify-center hover:bg-accent" onPress={() => { menu.set(false); p.open() }}>
+      <Text class={font}>{text("newProject")}</Text>
+    </Button>
+  </Popover>
 }
 
 export function Page(p: PageProps) {
@@ -129,6 +147,9 @@ export function Page(p: PageProps) {
         <Action id="site-apply" label={text(multiple() ? "applyServers" : "apply")} disabled={p.busy} onPress={p.apply} />
       </If>
       <Action id="site-add" label={text("add")} disabled={p.busy || !p.snapshot} onPress={() => p.edit()} />
+      <If when={!!p.createProject}>
+        <ProjectMenu open={() => p.createProject?.()} disabled={p.busy || !!p.draft || !p.snapshot} />
+      </If>
     </View>
     <If when={!!p.snapshot?.applyError}>
       <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
@@ -196,7 +217,7 @@ function SiteField(p: {id: string; title: string; value: string; disabled: boole
   </View>
 }
 
-function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "copyCertificateAuthority" | "siteCertificateTrust"> & { state: Draft }) {
+export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "copyCertificateAuthority" | "siteCertificateTrust"> & { state: Draft }) {
   const site = () => p.state.site
   const httpPort = () => p.state.httpPort
   const httpsPort = () => p.state.httpsPort
@@ -294,7 +315,8 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
   }
   const selectRuntime = (value: string) => {
     if (legacy() && value === inheritedRuntime()) return
-    change({phpBin: value === "static" ? null : value, phpVersion: (legacy() || site().phpVersion === 0) ? 0 : undefined})
+    p.change({runtimeTouched: true, site: {...site(), phpBin: value === "static" ? null : value,
+      phpVersion: (legacy() || site().phpVersion === 0) ? 0 : undefined}})
   }
   const choices = () => [
     ...(legacy() ? [{value: inheritedRuntime(), title: legacyLabel()}] : []),
@@ -321,6 +343,15 @@ function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError
           <SiteField id="site-http-port" title={text("httpPort")} value={httpPort()} disabled={p.busy} change={value => p.change({httpPort: value})} />
           <If when={supportsApache}><SiteField id="site-apache-http-port" title={text("apacheHttp")} value={p.state.apachePort}
             disabled={p.busy} change={value => p.change({apachePort: value})} /></If>
+          <If when={!!site().nginxRewrite}>
+            <View class="gap-2">
+              <View class="flex-row items-center justify-between">
+                <Text class={font}>Nginx Url Rewrite</Text>
+                <Action id="site-clear-rewrite" label={t("clear")} disabled={p.busy} onPress={() => change({nginxRewrite: ""})} />
+              </View>
+              <Text testID="site-rewrite" class="rounded border border-border bg-card p-3 font-mono text-sm text-foreground select-text">{site().nginxRewrite}</Text>
+            </View>
+          </If>
           <If when={supportsCaddy}>
             <View class="flex-row items-center gap-3">
               <Toggle id="site-extra-web" label={text("extraWeb")} checked={additional()} disabled={p.busy}

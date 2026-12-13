@@ -188,6 +188,12 @@ pub trait SoftwareModule: Send + Sync {
             "console credentials",
         ))
     }
+    fn picked_creation_directory(&self, _path: &Path) -> Result<PathBuf> {
+        Err(flyenv_shared::Error::new(
+            "unsupported_capability",
+            "project creation",
+        ))
+    }
     fn picked_project_file(
         &self,
         _project: &Path,

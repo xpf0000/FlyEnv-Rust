@@ -1,12 +1,34 @@
 //! Render private loopback sites from stored records. Runtime sockets are supplied by
-//! their native service owners. The UI never supplies Nginx syntax or a socket path.
+//! their native service owners. Only compiled-in PHP templates supply rewrite directives.
 use crate::{Site, SiteList};
 use flyenv_shared::{Error, Result};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fmt::Write,
     path::{Path, PathBuf},
+    sync::LazyLock,
 };
+
+// The text doubles as a selection key for compatibility with FlyEnv's
+// host.nginx.rewrite. Never interpolate a request or an on-disk snippet.
+pub(super) fn preset(value: &str) -> Option<&'static str> {
+    #[derive(serde::Deserialize)]
+    struct Framework {
+        rewrite: Option<String>,
+    }
+    static PRESETS: LazyLock<Option<BTreeSet<String>>> = LazyLock::new(|| {
+        let templates: BTreeMap<String, Framework> =
+            serde_json::from_str(include_str!("../../../../contracts/php-templates.json")).ok()?;
+        Some(
+            templates
+                .into_values()
+                .filter_map(|template| template.rewrite)
+                .filter(|text| !text.is_empty())
+                .collect(),
+        )
+    });
+    PRESETS.as_ref()?.get(value).map(String::as_str)
+}
 
 pub struct VirtualHosts {
     pub text: String,
@@ -55,7 +77,19 @@ fn site_config(site: &Site, socket: Option<&Path>) -> Result<String> {
     writeln!(config, "    root {};", argument(&draft.root)?).unwrap();
     config.push_str("    index index.php index.html index.htm default.html;\n");
     config.push_str("    location ~ /\\.(?!well-known/) { return 404; }\n");
-    config.push_str("    location / { try_files $uri $uri/ =404; }\n");
+    if let Some(value) = draft
+        .nginx_rewrite
+        .as_deref()
+        .filter(|text| !text.is_empty())
+    {
+        let rewrite = preset(value)
+            .ok_or_else(|| Error::new("rewrite", "Unknown PHP project rewrite preset"))?;
+        config.push_str("    ");
+        config.push_str(rewrite);
+        config.push('\n');
+    } else {
+        config.push_str("    location / { try_files $uri $uri/ =404; }\n");
+    }
     if let Some(socket) = socket {
         config.push_str("    location ~* \\.php$ {\n");
         config.push_str("        try_files $uri =404;\n");
@@ -112,3 +146,6 @@ pub fn render_nginx(
     }
     hosts
 }
+
+#[cfg(test)]
+mod rewrite_tests;

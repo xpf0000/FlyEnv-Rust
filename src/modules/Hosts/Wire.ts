@@ -37,6 +37,7 @@ export interface SiteDraft {
   key: string
   phpBin: string | null
   phpVersion?: number
+  nginxRewrite?: string
 }
 export interface Site {
   id: string
@@ -58,6 +59,7 @@ export interface Site {
   key: string
   phpBin: string | null
   phpVersion?: number
+  nginxRewrite?: string
 }
 export interface SiteList {
   revision: string

@@ -160,6 +160,24 @@ impl FlyEnv {
         .map_err(|e| failure("worker", e))?
     }
 
+    /// Grant only the selected module permission to create a new project here.
+    pub async fn choose_creation_directory(module_id: String) -> Result<Option<String>, String> {
+        let Some(folder) = pick_paths(nsh_core::file_dialog::OpenDialog::folders())
+            .await?
+            .and_then(|paths| paths.into_iter().next())
+        else {
+            return Ok(None);
+        };
+        blocking(move || {
+            context()?
+                .picked_creation_directory(&module_id, &folder)
+                .map(|dir| Some(dir.to_string_lossy().into_owned()))
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))?
+    }
+
     /// Return the directory explicitly picked for a project registration.
     pub async fn choose_project_directory() -> Result<Option<String>, String> {
         Ok(pick_paths(nsh_core::file_dialog::OpenDialog::folders())
