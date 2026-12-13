@@ -24,7 +24,7 @@ export function LogView(p: {
   read(cursor?: LogCursor): Promise<LogChunk>
   reveal(): Promise<void>
   clear(cursor?: LogCursor): Promise<unknown>
-  presentation?: "application"
+  presentation?: "application" | "drawer"
   fail(error: unknown): void
 }) {
   let editor!: EditorRef
@@ -38,6 +38,7 @@ export function LogView(p: {
   const exists = signal(false)
   const query = signal("")
   const tools = signal(false)
+  const drawer = p.presentation === "drawer"
   const application = p.presentation === "application"
   const follow = signal(application)
   let contentHeight = -1
@@ -147,8 +148,8 @@ export function LogView(p: {
     clearInterval(clock)
   })
   return (
-    <View class={panel} testID="log-panel">
-      <View class="min-h-0 flex-1 p-2">
+    <View class={drawer ? "flex-1 min-h-0" : panel} testID="log-panel">
+      <View class={drawer ? "min-h-0 flex-1" : "min-h-0 flex-1 p-2"}>
         <If
           when={!!readError()}
           else={
@@ -222,8 +223,9 @@ export function LogView(p: {
           </If>
         </View>
       </If>
-      <View class={"flex-row items-center gap-3 border-t border-border px-5 py-5" + (application ? " bg-background" : "")}>
+      <View class={drawer ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" : "flex-row items-center gap-3 border-t border-border px-5 py-5" + (application ? " bg-background" : "")}>
         <IconButton
+          toolWidth={drawer ? 52 : undefined}
           id="log-reveal"
           name="FolderOpened"
           fileTool
@@ -233,6 +235,7 @@ export function LogView(p: {
         />
         <If when={!application}>
           <IconButton
+            toolWidth={drawer ? 52 : undefined}
             id="log-refresh"
             name="Refresh"
             fileTool
@@ -242,6 +245,7 @@ export function LogView(p: {
           />
         </If>
         <IconButton
+          toolWidth={drawer ? 52 : undefined}
           id="log-clear"
           name="Notebook"
           fileTool
@@ -250,7 +254,7 @@ export function LogView(p: {
           onPress={() => void clear()}
         />
         <View class="flex-1" />
-        <If when={!application}>
+        <If when={!application && !drawer}>
           <IconButton
             id="log-tools"
             name="more1"

@@ -113,6 +113,22 @@ impl PhpModule {
             })
             .collect()
     }
+    /// Keep the same operation -> files lock order as start. A concurrent
+    /// start must fail or recheck the installation after its removal.
+    #[cfg(target_os = "macos")]
+    pub(super) fn with_stopped_installation<T>(
+        &self,
+        bin: &Path,
+        verify: impl Fn() -> Result<()>,
+        remove: impl FnOnce() -> Result<T>,
+    ) -> Result<T> {
+        let owner = self.instance(bin)?;
+        let _operation = lock(&owner.operation)?;
+        let _files = lock(&self.files)?;
+        verify()?;
+        owner.stop(ServiceAction::Stop)?;
+        remove()
+    }
     pub(super) fn stop_all(&self) -> Result<()> {
         let owners = lock(&self.instances)?.clone();
         let mut failure = None;

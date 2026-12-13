@@ -46,8 +46,66 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         .map(|operation| operation.name)
         .collect();
     exports.sort();
-    assert_eq!(exports, ["documentTarget", "serviceStatuses"]);
+    assert_eq!(
+        exports,
+        [
+            "brewInitiated",
+            "disabledFunctions",
+            "documentTarget",
+            "initCaCert",
+            "saveDisabledFunctions",
+            "saveFunctionCandidates",
+            "serviceStatuses"
+        ]
+    );
+    let ca = put("php.ext.initCaCert", &json!({}));
+    let path = Path::new(ca.as_str().unwrap());
+    assert!(path.ends_with("php/CA/cacert.pem"));
+    assert!(
+        fs::read_to_string(path)
+            .unwrap()
+            .contains("BEGIN CERTIFICATE")
+    );
+    fs::write(path, "private override").unwrap();
+    assert_eq!(put("php.ext.initCaCert", &json!({})), ca);
+    assert_eq!(fs::read_to_string(path).unwrap(), "private override");
+    fs::remove_file(path).unwrap();
+    std::os::unix::fs::symlink(&bin, path).unwrap();
+    assert!(app.request("php.ext.initCaCert", "{}").is_err());
+    fs::remove_file(path).unwrap();
+    let row = json!({"bin":bin});
+    let functions = put("php.ext.disabledFunctions", &row);
+    assert_eq!(functions["candidates"].as_array().unwrap().len(), 169);
+    let edit =
+        json!({"bin":bin,"previous":functions["selected"],"selected":["exec","custom_func"]});
+    let save = put("php.ext.saveDisabledFunctions", &edit);
+    assert!(
+        app.request("php.ext.saveDisabledFunctions", &edit.to_string())
+            .is_err()
+    );
+    let options = json!({"previous":functions["candidates"],"candidates":["exec","Custom"]});
+    let save_options = put("php.ext.saveFunctionCandidates", &options);
+    assert!(
+        app.request("php.ext.saveFunctionCandidates", &options.to_string())
+            .is_err()
+    );
+    let current = put("php.ext.disabledFunctions", &row);
+    assert_eq!(current["selected"], edit["selected"]);
+    assert_eq!(current["candidates"], options["candidates"]);
+    let query = json!({"attempted":false});
+    assert_eq!(put("php.ext.brewInitiated", &query), false);
+    assert_eq!(
+        put("php.ext.brewInitiated", &json!({"attempted":true})),
+        true
+    );
+    let saved = put("php.ext.brewInitiated", &query);
+    assert_eq!(saved, true);
     json!({
+        "initCaCert":{"args":{},"result":ca},
+        "disabledFunctions":{"args":row,"result":functions},
+        "saveDisabledFunctions":{"args":edit,"result":save},
+        "saveFunctionCandidates":{"args":options,"result":save_options},
+        "brewInitiated":{"args":query,"result":saved},
         "documentTarget":{"args":args,"result":target},
         "serviceStatuses":{"args":{},"result":states}
     })
@@ -56,7 +114,12 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
 #[cfg(not(unix))]
 pub(super) fn samples(_: &AppContext, _: &Path) -> Value {
     json!({
-        "documentTarget":{"args":{"document":"fpm"},"result":{"series":"8.4","kind":"php:fixture:fpm","socket":"/fixture/fpm.sock","logKind":"php:fixture:log"}},
+        "initCaCert":{"args":{},"result":"/fixture/cacert.pem"},
+        "disabledFunctions":{"args":{"bin":"fixture"},"result":{"selected":[],"candidates":[]}},
+        "saveDisabledFunctions":{"args":{"bin":"fixture","previous":[],"selected":[]},"result":true},
+        "saveFunctionCandidates":{"args":{"previous":[],"candidates":[]},"result":true},
+        "brewInitiated":{"args":{"attempted":false},"result":false},
+        "documentTarget":{"args":{"document":"fpm"},"result":{"series":"8.4","kind":"php:fixture:fpm","socket":"/fixture/fpm.sock","logKind":"php:fixture:log","slowLogKind":"php:fixture:slow","errorLogKind":"php:fixture:error"}},
         "serviceStatuses":{"args":{},"result":[]}
     })
 }

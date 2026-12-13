@@ -60,6 +60,11 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
             active: None,
             installation_known: false,
             companions,
+            conflicting_formula: None,
+            port_install_option: query
+                .install_option
+                .and_then(|f| f(fields[0]))
+                .map(str::to_owned),
         });
     }
     if result.rows.is_empty() {
@@ -71,7 +76,14 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
     if result.rows.len() > 64 {
         return Err(malformed("Too many ports for this module"));
     }
-    if let Some(probe) = spec.port_version {
+    if let Some(installed) = query.installed {
+        for row in &mut result.rows {
+            row.installation_known = true;
+            if installed(&row.name) {
+                row.installed.push(row.version.clone());
+            }
+        }
+    } else if let Some(probe) = spec.port_version {
         let mut checked = std::collections::BTreeMap::new();
         for row in &mut result.rows {
             let version = checked.entry(row.name.clone()).or_insert_with(|| {

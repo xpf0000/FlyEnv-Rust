@@ -108,6 +108,7 @@ def verify_packaged(app, base, home, script, data):
         drive(child, 'press', 'tab-service')
         drive(child, 'press', 'select-' + ids[0])
         drive(child, 'selected', 'select-' + ids[0])
+        drive(child, 'press', 'nav-php-fpm')
         for identity in ids:
             drive(child, 'press', 'service-start-' + identity)
             drive(child, 'enabled', 'service-stop-' + identity)
@@ -117,6 +118,8 @@ def verify_packaged(app, base, home, script, data):
         assert sockets[0] != sockets[1]
         for index, path in enumerate(sockets):
             check_response(index, path)
+        drive(child, 'press', 'nav-php')
+        drive(child, 'selected', 'select-' + ids[0])
         drive(child, 'press', 'nav-php-fpm')
         for identity in ids:
             drive(child, 'enabled', 'service-stop-' + identity)
@@ -133,6 +136,7 @@ def verify_packaged(app, base, home, script, data):
         drive(reopened, 'press', 'nav-php')
         drive(reopened, 'press', 'tab-service')
         drive(reopened, 'selected', 'select-' + ids[0])
+        drive(reopened, 'press', 'nav-php-fpm')
         for identity in ids:
             drive(reopened, 'enabled', 'service-start-' + identity)
         quit_app(reopened)
@@ -159,25 +163,34 @@ with tempfile.TemporaryDirectory(prefix="flyenv-php-ui-") as tmp:
     if args.app:
         verify_packaged(args.app.resolve(strict=True), base, home, script, data)
         raise SystemExit(0)
-    enter = wait("nav-php") + click("nav-php") + wait("php-tabs")
+    def capture(name):
+        if not args.screenshots_dir:
+            return ""
+        args.screenshots_dir.mkdir(exist_ok=True, parents=True)
+        return 'await app.wait(280)\nawait app.screenshot(' + json.dumps(str((args.screenshots_dir / (name + ".png")).resolve())) + ')\n'
+
+    enter = wait("nav-php") + click("nav-php") + wait("php-tabs") + click("tab-service")
     with live_window("App.tsx", home, env=env, startup_timeout=420) as steps:
         steps(enter + wait("select-" + ids[0]) + wait("select-" + ids[1]) + click("select-" + ids[0])
               + 'await app.waitUntil(()=>app.accessibility("id:select-' + ids[0] + '")?.selected === true)\n')
+        steps('expect(app.count("id:service-start-' + ids[0] + '")).toBe(0)\n' + capture("php-service")
+              + click("nav-php-fpm") + wait("select-" + ids[0]) + capture("php-fpm-service"))
         for id in ids:
-            steps(wait("service-start-" + id) + click("service-start-" + id) + wait("service-stop-" + id))
-        steps(wait("nav-php-fpm") + click("nav-php-fpm") + wait("service-stop-" + ids[0])
-              + wait("service-stop-" + ids[1]) + click("nav-php"))
+            steps(f'await app.hover("id:select-{id}")\n' + wait("service-start-" + id) + click("service-start-" + id) + wait("service-stop-" + id))
+        steps(wait("service-stop-" + ids[0]) + wait("service-stop-" + ids[1]) + capture("php-fpm-running")
+              + click("nav-php") + wait("select-" + ids[0]))
         processes = [pid(directory) for directory in data]
         assert processes[0] != processes[1]
         sockets = [endpoint(process) for process in processes]
         for i, path in enumerate(sockets):
             assert run_script(path, script)[:4] == [versions[i], "fpm-fcgi", str(data[i] / "php.ini"), "proof"]
-        if args.screenshots_dir:
-            args.screenshots_dir.mkdir(exist_ok=True, parents=True)
-            steps("await app.screenshot(" + json.dumps(str((args.screenshots_dir / "php-fpm-running.png").resolve())) + ")")
-        steps(click("details-" + ids[1]) + wait("php-open-ini") + click("php-open-ini") + wait("php-ini-editor"))
+        steps(f'await app.hover("id:details-{ids[1]}")\n' + wait("php-open-ini-" + ids[1])
+              + capture("php-menu") + click("php-open-ini-" + ids[1]) + wait("php-ini-editor")
+              + capture("php-ini"))
         original = (data[1] / "php.ini").read_text()
-        contents = original + "\n[PHP]\nmemory_limit = 125M\n"
+        error_log = data[1] / "var/log/test-error.log"
+        error_log.write_text("Private PHP error log\n")
+        contents = original + f'\n[PHP]\nmemory_limit = 125M\nerror_log = "{error_log}"\n'
         editor = "php-ini-editor"
         steps(f'await app.paste("id:{editor}",{{text:" "}})\nawait app.keyboard.press("mod+a")\n'
               + f'await app.paste("id:{editor}",{{text:{json.dumps(contents)}}})\n'
@@ -195,12 +208,65 @@ with tempfile.TemporaryDirectory(prefix="flyenv-php-ui-") as tmp:
         else:
             raise AssertionError("Saved INI did not restart the bound PHP-FPM owner")
         assert pid(data[0]) == processes[0]
-        steps(click("tab-service") + f'expect(app.accessibility("id:select-{ids[0]}")?.selected).toBe(true)\n'
+        def menu(item):
+            return f'await app.hover("id:details-{ids[1]}")\n' + wait("php-open-" + item + "-" + ids[1]) + click("php-open-" + item + "-" + ids[1])
+
+        steps(click("php-close-panel") + menu("disabled") + wait("php-disabled-save")
+              + 'await app.waitUntil(()=>app.texts().includes("exec"))\n' + capture("php-disable-entry"))
+        steps('await app.type("id:php-disabled-search","exec")\n'
+              + 'await app.waitUntil(()=>!app.texts().includes("system"))\n'
+              + wait("php-disabled-check-exec") + click("php-disabled-check-exec")
+              + 'expect(app.accessibility("id:php-disabled-check-exec")?.checked).toBe("true")\n'
+              + capture("php-disable")
+              + click("php-disabled-ini") + wait("php-ini-editor") + capture("php-disable-ini")
+              + click("php-close-panel") + 'await app.waitUntil(()=>!app.count("id:php-close-panel"))\n'
+              + 'await app.wait(400)\n' + capture("php-disable-return"))
+        steps('expect(app.accessibility("id:php-disabled-check-exec")?.checked).toBe("true")\n'
+              + click("php-disabled-save") + 'await app.waitUntil(()=>app.texts().includes("Success"))\n'
+              + capture("php-disabled-saved"))
+        assert "disable_functions = exec" in (data[1] / "php.ini").read_text()
+        assert "disable_functions = exec" not in (data[0] / "php.ini").read_text()
+        steps(click("php-disabled-close") + menu("error") + wait("php-error-log")
+              + 'await app.waitUntil(()=>app.enabled("id:log-clear"))\n' + capture("php-error")
+              + click("php-close-panel") + click("nav-php-fpm") + menu("log") + wait("php-fpm-log")
+              + capture("php-fpm-log") + click("php-close-panel") + menu("slow") + wait("php-slow-log")
+              + 'expect(app.enabled("id:log-clear")).toBe(true)\n'
+              + capture("php-fpm-slow") + click("php-close-panel") + click("nav-php"))
+        assert pid(data[1]) == replacement and pid(data[0]) == processes[0]
+        steps(f'expect(app.accessibility("id:select-{ids[0]}")?.selected).toBe(true)\n'
+              + click("nav-php-fpm") + wait("service-stop-" + ids[0])
+              + f'await app.hover("id:details-{ids[1]}")\n' + wait("php-open-fpm-" + ids[1])
+              + capture("php-fpm-menu") + click("php-open-fpm-" + ids[1]) + wait("php-fpm-editor")
+              + capture("php-fpm-conf") + click("php-close-panel")
               + click("service-stop-" + ids[0]) + wait("service-start-" + ids[0]))
         assert not sockets[0].exists()
         assert run_script(sockets[1], script)[:2] == [versions[1], "fpm-fcgi"]
+        steps(menu("ini") + wait("php-ini-editor") + click("tab-common") + wait("common-memory_limit")
+              + capture("php-common") + 'await app.clear("id:common-memory_limit")\n'
+              + 'await app.type("id:common-memory_limit","126M")\n' + click("config-save")
+              + 'await app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")),{timeout:25000})\n')
+        before = replacement
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            try:
+                replacement = pid(data[1])
+                if replacement != before and run_script(sockets[1], script)[-1] == "126M":
+                    break
+            except (FileNotFoundError, OSError, ValueError):
+                pass
+            time.sleep(0.08)
+        else:
+            raise AssertionError("Immediate common settings save did not reach the correct FPM pool")
+        assert (home / "php" / "CA" / "cacert.pem").read_bytes() == (
+            Path(__file__).resolve().parents[2] / "crates/modules/php/src/cacert.pem").read_bytes()
+        assert "disable_functions = exec" in (data[1] / "php.ini").read_text()
+        assert not sockets[0].exists()
+        steps(click("php-close-panel") + menu("fpm") + wait("php-fpm-editor")
+              + 'expect(app.count("id:tab-common")).toBe(0)\n' + click("php-close-panel")
+              + click("nav-php") + menu("ini") + wait("common-memory_limit")
+              + click("tab-code") + wait("php-ini-editor") + click("php-close-panel"))
         steps('app.onDialog(()=>"Confirm")\n' + click("sidebar-exit"), expect_exit=True)
-    for process in [*processes, replacement]:
+    for process in [*processes, before, replacement]:
         try:
             os.kill(process, 0)
         except ProcessLookupError:

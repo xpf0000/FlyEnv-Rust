@@ -161,6 +161,60 @@ impl InstallContext {
         Ok(())
     }
 
+    /// Use the same bounded writer and cancellation as a single archive.
+    /// Both requests finish independently so a successful sibling can be cached.
+    pub async fn write_pair<F: Future<Output = Result<reqwest::Response>>>(
+        &self,
+        requests: [F; 2],
+        paths: [&Path; 2],
+        max_bytes: u64,
+    ) -> Result<[Result<String>; 2]> {
+        let children = paths.map(|path| Self {
+            transfer: Arc::default(),
+            cancel: self.cancel.clone(),
+            destination: path.into(),
+        });
+        let write = async |request: F, child: &Self| {
+            super::write_verified(request.await?, &child.destination, max_bytes, &[], child).await
+        };
+        let [first, second] = requests;
+        let both = async {
+            let (a, b) = tokio::join!(write(first, &children[0]), write(second, &children[1]));
+            [a, b]
+        };
+        tokio::pin!(both);
+        let sample = || {
+            let a = children[0].transfer.snapshot()?;
+            let b = children[1].transfer.snapshot()?;
+            let percent = |item: &Progress| {
+                if item.sha256.is_some() {
+                    100.0
+                } else {
+                    item.percent.unwrap_or_default()
+                }
+            };
+            self.update(|progress| {
+                progress.bytes = a.bytes + b.bytes;
+                progress.total = a.total.zip(b.total).map(|(a, b)| a + b);
+                progress.speed = a.speed + b.speed;
+                progress.percent = Some(((percent(&a) + percent(&b)) / 2.0).round());
+            })
+        };
+        self.cancellable(async {
+            loop {
+                tokio::select! {
+                    results = &mut both => {
+                        sample()?;
+                        self.update(|p|p.state=TransferState::Verifying)?;
+                        return Ok(results);
+                    },
+                    _ = tokio::time::sleep(Duration::from_millis(100)) => sample()?,
+                }
+            }
+        })
+        .await
+    }
+
     pub fn metadata_source(&self, source: &'static str) -> Result<()> {
         self.update(|progress| progress.metadata_source = Some(source))
     }

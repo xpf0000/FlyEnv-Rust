@@ -8,6 +8,7 @@ export function RowButton(p: {
   name: "play" | "stop2" | "icon_refresh" | "more1"
   label: string
   size?: number
+  compact?: boolean
   onPress?: () => void
   revealOnHover?: boolean
   disabled?: boolean
@@ -22,7 +23,8 @@ export function RowButton(p: {
       busy={p.spinning}
       onPress={p.onPress}
       class={
-        "group size-8 items-center justify-center rounded active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring" +
+        (p.compact ? "size-7" : "size-8") +
+        " group items-center justify-center rounded active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring" +
         (p.revealOnHover
           ? " opacity-0 group-hover/installed:opacity-100 focus-visible:opacity-100 transition-opacity"
           : "")

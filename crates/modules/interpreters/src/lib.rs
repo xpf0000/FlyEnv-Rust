@@ -191,9 +191,9 @@ impl SoftwareModule for InterpreterModule {
         Some(CatalogSpec {
             package,
             port_package: Some(PortQuery {
-                name: package,
                 category,
                 dotted_version: self.runtime == Runtime::Perl,
+                ..package.into()
             }),
             brew_lookup,
             row_actions: true,

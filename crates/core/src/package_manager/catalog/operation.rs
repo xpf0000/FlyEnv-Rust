@@ -88,7 +88,9 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Prepare
                     "The requested catalog row is no longer available",
                 )
             })?;
-        if (target.action == Change::Install) != row.installed.is_empty() {
+        if row.conflicting_formula.is_some()
+            || (target.action == Change::Install) != row.installed.is_empty()
+        {
             return Err(Error::new(
                 "catalogChanged",
                 "The package installation has changed",
@@ -116,6 +118,7 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Prepare
                     program.path,
                     verb.into(),
                     if program.elevated { "system" } else { "user" }.into(),
+                    row.port_install_option.clone().unwrap_or_default(),
                     row.name.clone(),
                 ];
                 args.extend(row.companions.iter().cloned());

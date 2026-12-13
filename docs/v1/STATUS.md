@@ -6,6 +6,8 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
+| PHP 双入口 | [实测](evidence/macos/php-entry.md)覆盖两池、指定行 php.ini 保存重启、17 项常用设置、禁用函数、三种日志和隐藏两个入口时的不同效果。[独立后审](reviews/php-entry-post.md)记录无效行、项目、新建和扩展的缺口。接续 [扩展原版实拍](evidence/macos/original/php-extension/measurements.md)和 [PHE1–6](modules/php-extension.md)，先按 bin 读取 CLI 已加载列表，复验跨页缓存。 |
+| PHP 版本 | [实测](evidence/macos/php-versions.md)覆盖原版 API 与 8.4.23 双包下载、离线重装、跨页安装卸载及受控双来源。缺 tap、Core 查询失败与同 rack 来源缺行已回归。系统包写入、Intel Mac、全量旧数据及发行验收仍未完成。 |
 | Homebrew 更新与清理 | [实测](evidence/macos/homebrew-upgrade.md)覆盖真实 Nginx 更新预览、两个 PHP-FPM 池精确停服、Composer 正常窗口和私有包命令。系统包未变更。[共享实现及已拍状态后审通过](reviews/homebrew-upgrade-post.md)，PHP 来源冲突、父页签与扩展消费另验。 |
 | Homebrew 普通变更 | macOS 真实受管服务与隔离包命令通过同目录互斥、独立目录放行和旧客户端复验。已验项目拦截、已识别后代回收与关机等待，[独立后审](reviews/homebrew-mutation-post.md)通过。系统包写入未验。[记录](evidence/macos/homebrew-mutation.md) |
 | 常用配置 | 九项与源码共享草稿。隔离文件逐字比对，仅目标指令改变。已实跑默认/导入等操作相关的 AppKit fixture、实际重开恢复模式及默认模板，已拍四列、两列与中文深色。macOS 已验证导入及另存面板取消、Finder 选中配置文件及实际另存的文件名和字节。正向导入与显式保存、原生覆盖取消与替换，以及新建导出目录均已实测。配置写后重启已集成到 main（6f6e71d）。实测 Nginx 新 PID 返回更新后的 HTTP 内容，Redis 新 PID 返回新的 timeout；关闭或手动停止可以撤销在途重启，见 [独立后审](reviews/conf-restart-post.md)；原版真实组件和新版的同数据对照见 evidence/macos/original/README.md。 |

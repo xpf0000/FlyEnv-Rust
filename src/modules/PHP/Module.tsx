@@ -1,21 +1,37 @@
-import { signal, View } from "nsh"
+import { platform, signal, View } from "nsh"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { Installation, Service } from "../../bridge"
 import ModulePage, { type ModuleTab } from "../../components/ModulePage/Index"
 import { VersionDocuments, type FileOwner } from "../../components/ModulePage/VersionDocuments"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import VersionManager from "../../components/VersionManager/Index"
+import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
+import { PackageSources } from "../../components/VersionManager/PackageSources"
+import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { installationTable } from "../../components/ServiceManager/Installations"
-import { Action, confirm } from "../../components/UI"
+import { confirm } from "../../components/UI"
 import { lazyService } from "../../core/Module/LazyService"
 import { ProcessRuns } from "../../core/Module/ProcessRuns"
 import { ConfigRestarts } from "../../core/Module/ConfigRestarts"
 import type { MemberState, StartupTarget } from "../../core/Module/StartupTargets"
 import { fail, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang/index"
+import { PhpSettings } from "./PhpSettings"
+import { DisabledFunctions } from "./DisabledFunctions"
+import { VersionDrawer, type VersionPanel } from "./VersionDrawer"
 import type { DocumentType, Operations } from "./Wire"
 
 registerMessages("phpFiles", {
-  fpm: ["FPM configuration", "FPM 配置"],
+  ini: ["Edit php.ini", "编辑 php.ini"],
+  fpmLog: ["FPM Log", "FPM日志"],
+  slowLog: ["Slow Log", "慢日志"],
+})
+
+registerMessages("php", {
+  cleanup: ["PHP was removed. Some files remain.", "已移除 PHP，仍有部分文件需要清理。"],
+  conflict: ["Current source: {source}\nUninstall the current PHP version before switching sources.",
+    "当前来源：{source}\n切换来源前，请先卸载当前 PHP 版本。"],
 })
 
 type Child = {
@@ -25,7 +41,7 @@ type Child = {
   dispose(): void
 }
 
-export function createPhpModules(active: () => string,
+export function createPhpModules(active: () => string, sessions: TerminalSessions,
   createComposer?: (current: () => boolean, php: () => Installation[]) => Child) {
   const php = lazyService({
     typeFlag: "php",
@@ -36,10 +52,11 @@ export function createPhpModules(active: () => string,
     isService: true,
     isTray: true,
     platforms: ["macOS", "Linux"],
-    capabilities: ["installations", "service", "check", "config", "logs"],
+    capabilities: ["installations", "service", "check", "config", "logs", "versions", "packageCatalog"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("php")
-    const { list, provider } = installationTable("php", "PHP", client, current)
+    const table = installationTable("php", "PHP", client, current)
+    const { list, provider } = table
     const composer = createComposer?.(current, list.installations)
     const identified = (id: string, service: Service) => {
       if (service.bin && service.bin !== id) throw Error(t("serviceStatusUnavailable"))
@@ -52,7 +69,21 @@ export function createPhpModules(active: () => string,
       stop: async bin => identified(bin, await client.stopVersion(bin)),
       restart: async bin => identified(bin, await client.control("restart", bin)),
     }, current)
-    const tab = signal("service")
+    const catalogs = new PackageSources(platform.os, true, client)
+    const operations = new CatalogOperations(sessions, catalogs, {
+      module: "php", label: "PHP", warnSeries: true, tap: "shivammathur/php", portPresenceOnly: true,
+      tapAttempted: attempted => client.specific("brewInitiated", { attempted }),
+      conflictTip: source => t("php.conflict", { source }),
+      installed: async () => (await Promise.all([list.refreshAfterChange(), runs.refresh()])).every(Boolean),
+    })
+    const { source, removal } = managedArchiveSource("php", "PHP", client, table, {
+      prefix: "static-php", executable: "sbin/php-fpm", refreshStatus: runs.refresh,
+    })
+    const Removal = removal.view
+    const versions = { catalogs, operations, static: source,
+      homepage: { label: "PHP", url: "https://windows.php.net/download/" } }
+    const phpTab = signal("service"), fpmTab = signal("service")
+    const selectedTab = () => active() === "php" ? phpTab : fpmTab
     const opened = signal<Installation | undefined>(undefined)
     const configFlights = signal(0)
     const restartOwners = new Map<string, ConfigRestarts>()
@@ -73,7 +104,8 @@ export function createPhpModules(active: () => string,
       if (!succeeded && current()) fail(runs.rowError(bin) || runs.error() || t("serviceStatusUnavailable"))
       return succeeded
     }
-    provider.service = {
+    const fpmService: NonNullable<typeof provider.service> = {
+      rowControlsOnly: true,
       status: summary,
       rowStatus: status,
       busy: bin => bin ? !!runs.pending(bin) || (!runs.ready() && !runs.owned(bin)) : runs.groupBusy(),
@@ -120,60 +152,110 @@ export function createPhpModules(active: () => string,
       if (value.revision !== revision) committed?.()
       return value
     }
-    const verify = {
-      disabled: () => !fileVersion() || !!runs.pending(fileVersion()!.bin),
-      run: () => {
-        const bin = fileVersion()?.bin
-        if (bin) void client.check(bin).then(result => notify("checkOk", result.output), fail)
-      },
+    const ca = signal("")
+    const prepareCa = () => {
+      void client.specific("initCaCert", {}).then(path => ca.set(path)).catch(fail)
     }
-    const documents = (document: DocumentType, logs = false) => new VersionDocuments({
+    const documents = (document: DocumentType, log?: "logKind" | "slowLogKind" | "errorLogKind") => new VersionDocuments({
       current: fileVersion,
       target: async bin => {
         const info = await client.specific("documentTarget", { bin, document })
-        return { bin, kind: logs ? info.logKind : info.kind }
+        return { bin, kind: log ? info[log] : info.kind }
       },
       read: client.readConfig,
       save,
       tools: target => client.configToolsFor(target),
       log: client.readLog,
       clear: client.clearLog,
+      clearConfirmed: client.clearConfirmedLog,
       reveal: client.revealLog,
       discard: () => confirm(t("reload"), t("discard")),
-      check: verify,
     }, {
+      drawer: true,
+      common: document === "ini" && !log ? (model, setValid) =>
+        <PhpSettings document={model} setValid={setValid} ca={ca()} /> : undefined,
       configId: "php-" + document + "-editor",
-      logId: "php-error-log",
+      logId: log === "slowLogKind" ? "php-slow-log" : log === "errorLogKind" ? "php-error-log" : "php-fpm-log",
       language: "ini",
-      logLabel: () => t("errorLog"),
+      logLabel: () => t(log === "slowLogKind" ? "phpFiles.slowLog" : log === "errorLogKind" ? "errorLog" : "phpFiles.fpmLog"),
     })
-    const ini = documents("ini"), fpm = documents("fpm"), logs = documents("fpm", true)
-    const choose = (id: string) => {
-      if (id === "service") opened.set(undefined)
-      tab.set(id)
+    const ini = documents("ini"), fpm = documents("fpm"), logs = documents("fpm", "logKind")
+    const slow = documents("fpm", "slowLogKind"), errors = documents("ini", "errorLogKind")
+    const servicePage = (pools: boolean) => {
+      const panel = signal<VersionPanel | null>(null)
+      const disabledFor = signal<Installation | null>(null)
+      const DisabledPanel = (props: { row: Installation }) => {
+        const row = props.row
+        const bin = row.bin
+        const identity = row.version + " - " + row.installDir
+        let last: { selected: string[]; candidates: string[] }
+        const saving = async (persist: () => Promise<void>) => {
+          configFlights.update(n => n + 1)
+          try { await persist() } finally { configFlights.update(n => n - 1) }
+        }
+        return <DisabledFunctions title={t("phpDisabled.title") + " - " + identity}
+          close={() => disabledFor.set(null)}
+          openIni={() => {
+            prepareCa()
+            panel.set({ title: "php.ini - " + identity, page: ini.config })
+          }}
+          read={async () => last = await client.specific("disabledFunctions", { bin })}
+          save={selected => saving(async () => {
+            await client.specific("saveDisabledFunctions", { bin, previous: last.selected, selected })
+            last.selected = selected
+          })}
+          saveCandidates={candidates => saving(async () => {
+            await client.specific("saveFunctionCandidates", { previous: last.candidates, candidates })
+            last.candidates = candidates
+          })} />
+      }
+      const actions = (row: Installation) => {
+        const bind = (id: string, label: string, title: string, page: VersionPanel["page"], icon = "config") => ({
+          id, label, icon,
+          run: () => {
+            opened.set(row)
+            if (page === ini.config) prepareCa()
+            panel.set({ title, page, dismissOutside: page === fpm.config })
+          },
+        })
+        const identity = row.version + " - " + row.installDir
+        return [
+          bind("php-open-ini", t("phpFiles.ini"), "php.ini - " + identity, ini.config),
+          { id: "php-open-disabled", label: t("phpDisabled.title"), icon: "config",
+            run: () => { opened.set(row); disabledFor.set(row) } },
+          bind("php-open-error", t("errorLog"), t("errorLog") + " - " + identity, errors.log, "log"),
+          ...(pools ? [
+            bind("php-open-fpm", "php-fpm.conf", identity + " - php-fpm.conf", fpm.config),
+            bind("php-open-log", t("phpFiles.fpmLog"), t("phpFiles.fpmLog"), logs.log, "log"),
+            bind("php-open-slow", t("phpFiles.slowLog"), t("phpFiles.slowLog"), slow.log, "log"),
+          ] : []),
+        ]
+      }
+      const display = {
+        ...provider, name: pools ? "PHP-FPM" : "PHP", keepColumns: true, rowActions: actions,
+        notes: pools ? undefined : provider.notes,
+        service: pools ? fpmService : undefined,
+      }
+      return <>
+        <ServiceManager provider={display} />
+        <If when={!!disabledFor()}><DisabledPanel row={disabledFor()!} /></If>
+        <If when={!!panel()}>
+          <VersionDrawer panel={panel()!} close={() => panel.set(null)} />
+        </If>
+      </>
     }
-    const filesFor = (row: Installation, id: string, close: () => void) => {
-      close()
-      opened.set(row)
-      tab.set(id)
-    }
-    const tabs = [
-      { id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider}
-        detailActions={(item, close) => <View class="flex-row flex-wrap gap-2">
-          <Action id="php-open-ini" label="php.ini" onPress={() => filesFor(item, "config", close)} />
-          <Action id="php-open-fpm" label={t("phpFiles.fpm")} onPress={() => filesFor(item, "fpm", close)} />
-          <Action id="php-open-log" label={t("errorLog")} onPress={() => filesFor(item, "logs", close)} />
-        </View>} /> },
-      { id: "config", title: () => "php.ini", page: ini.config },
-      { id: "fpm", title: () => t("phpFiles.fpm"), page: fpm.config },
-      { id: "logs", title: () => t("errorLog"), page: logs.log },
+    const versionTabs = platform.os === "macos" ? [{ id: "versions", title: () => t("versions"), page: () =>
+      <><VersionManager provider={versions} /><Removal /></> }] : []
+    const tabs = (pools: boolean) => [
+      { id: "service", title: () => t("service"), page: () => servicePage(pools) },
+      ...versionTabs,
+      ...(pools ? [] : composer?.tabs ?? []),
     ]
-    const phpTabs = [...tabs, ...(composer?.tabs ?? [])]
-    const visible = () => active() === "php" ? phpTabs : tabs
+    const phpTabs = tabs(false), fpmTabs = tabs(true)
     const scan = () => list.scan(false)
     const running = () => runs.items().some(item => item.state === "running")
     return {
-      page: () => <ModulePage id="php-tabs" tabs={visible()} selected={visible().some(entry => entry.id === tab()) ? tab() : "service"} onChange={choose} />,
+      page: () => <ModulePage id="php-tabs" tabs={active() === "php" ? phpTabs : fpmTabs} selected={selectedTab()()} onChange={id => selectedTab().set(id)} />,
       initialize: async () => (await Promise.all([scan(), runs.refresh()])).every(Boolean),
       service: {
         running,
@@ -198,10 +280,13 @@ export function createPhpModules(active: () => string,
       tick: () => { void runs.refresh() },
       refreshInstalled: () => { void list.refreshAfterChange(); composer?.refreshInstalled() },
       dirty: () => ini.dirty() || fpm.dirty(),
-      inUse: () => !!composer?.pending() || runs.inUse() || ini.busy() || fpm.busy() || configFlights() > 0,
+      inUse: () => operations.pending() || sessions.owns("php") || source.active() || source.busy() || !!composer?.pending() || runs.inUse() || ini.busy() || fpm.busy() || configFlights() > 0,
       dispose: () => {
         for (const owner of restartOwners.values()) owner.cancel()
         composer?.dispose()
+        source.dispose()
+        operations.dispose()
+        catalogs.dispose()
         list.invalidate()
       },
     }
@@ -210,6 +295,16 @@ export function createPhpModules(active: () => string,
   const phpFpm = {
     ...php, typeFlag: "php-fpm", label: { en: "PHP-FPM", zh: "PHP-FPM" }, asideIndex: 6,
     dispose: undefined, refreshInstalled: undefined,
+    async canSetVisibility(visible: boolean) {
+      // The shared CLI entry stays independent. A cold provider owns no pools.
+      if (visible || !php.monitor?.()) return true
+      if (php.service?.disabled()) {
+        notify("busy")
+        return false
+      }
+      // A different pool can start while the previous group is stopping.
+      return !!await php.groupControl?.("stop", false) && !php.monitor()
+    },
   }
   return [{
     ...php, service: undefined, groupControl: undefined, startupTargets: undefined,

@@ -387,6 +387,8 @@ fn serialize_bridge_contracts() {
     let package = |active: Option<String>| PackageRow {
         name: "fixture".into(),
         version: "2".into(),
+        conflicting_formula: active.as_ref().map(|_| "other/tap/fixture".into()),
+        port_install_option: active.as_ref().map(|_| "option=fixture".into()),
         installed: vec!["1".into()],
         companions: if active.is_some() {
             vec!["legacy".into()]
@@ -403,6 +405,7 @@ fn serialize_bridge_contracts() {
     common.insert(
         "PackageCatalog",
         json!([PackageCatalog {
+            missing_tap: Some("example/tap".into()),
             rows: vec![package(None)],
             program: Some(program()),
             warnings: vec![]

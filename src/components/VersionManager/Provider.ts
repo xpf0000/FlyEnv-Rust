@@ -25,6 +25,9 @@ export interface VersionManagerProvider {
   catalogs?: PackageSources
   operations?: {
     tap?: string
+    portPresenceOnly?: boolean
+    conflictTip?(source: string): string
+    checkTap?(mounted: () => boolean): void
     prepare(): void
     run(source: Manager, row: PackageRow): void
     updates?: BrewUpdates

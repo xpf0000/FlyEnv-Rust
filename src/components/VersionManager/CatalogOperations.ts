@@ -5,7 +5,7 @@ import { confirm } from "../UI"
 import { brewUpdates, selection, type BrewUpdates } from "./brew/Updates"
 import { PackageTaskController } from "./brew/Controller"
 import { packageCommand, type Manager, type PackageSources } from "./PackageSources"
-import { notify } from "../../core/Notification"
+import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
 
 interface Owner {
@@ -13,10 +13,16 @@ interface Owner {
   label: string
   tap?: string
   warnSeries?: boolean
+  portPresenceOnly?: boolean
+  conflictTip?(source: string): string
+  tapAttempted?(record: boolean): Promise<boolean>
   installed: () => Promise<boolean>
 }
 
 export class CatalogOperations extends PackageTaskController {
+  private checked = false
+  get portPresenceOnly() { return this.owner.portPresenceOnly }
+  get conflictTip() { return this.owner.conflictTip }
   get tap() {
     return this.owner.tap
   }
@@ -65,14 +71,32 @@ export class CatalogOperations extends PackageTaskController {
     if (this.active && !this.brewBusy() && snapshot.kegs.length > 1 && snapshot.reason !== "identity")
       this.updates.cleanup(this.updateOwner(), selection(row, snapshot))
   }
+  // The first optional tap must never hold up Core results. Only ask while
+  // this source is mounted. Leaving a declined offer available permits retry.
+  checkTap(mounted: () => boolean) {
+    const attempted = this.owner.tapAttempted
+    if (!attempted || this.checked || !this.tap) return
+    this.checked = true
+    void attempted(false).then(async initiated => {
+      if (initiated || !this.active) return
+      if (!mounted() || this.brewBusy()) {
+        this.checked = false
+        return
+      }
+      if (this.catalogs.brew.data()?.missingTap) await this.prepare()
+      await attempted(true)
+    }).catch(error => { if (this.active) fail(error) })
+  }
   prepare() {
-    if (this.tap && this.catalogs.brew.error()?.code === "tapMissing")
-      this.change("brew", "tap", this.tap, "", "brew tap " + this.tap)
+    if (!this.tap || this.brewBusy()) return
+    const data = this.catalogs.brew.data()
+    if (this.catalogs.brew.error()?.code === "tapMissing" || data?.missingTap === this.tap)
+      return this.change("brew", "tap", this.tap, "", "brew tap " + this.tap, data?.program?.path)
   }
   run(source: Manager, row: PackageRow) {
     const program = this.catalogs[source].data()?.program
     const command = packageCommand(source, row, program)
-    if (program && command && !this.catalogs[source].error())
+    if (program && command && !row.conflictingFormula && !this.catalogs[source].error())
       this.change(
         source,
         row.installed.length ? "uninstall" : "install",
@@ -91,7 +115,7 @@ export class CatalogOperations extends PackageTaskController {
     managerPath?: string,
   ) {
     const key = [source, action, name, version].join(":")
-    void this.runTask(
+    return this.runTask(
       action === "tap" ? "install" : action,
       {
         namespace: this.owner.module,

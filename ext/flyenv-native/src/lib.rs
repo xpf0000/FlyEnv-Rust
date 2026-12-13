@@ -176,6 +176,21 @@ impl FlyEnv {
             .map(|path| path.to_string_lossy().into_owned()))
     }
 
+    /// A file setting stores only the path. Selection grants no read or write access.
+    pub async fn choose_config_path(current: String) -> Result<Option<String>, String> {
+        let mut dialog = nsh_core::file_dialog::OpenDialog::files();
+        let path = std::path::Path::new(&current);
+        if path.is_absolute()
+            && let Some(parent) = path.parent()
+        {
+            dialog = dialog.directory(parent);
+        }
+        Ok(pick_paths(dialog)
+            .await?
+            .and_then(|paths| paths.into_iter().next())
+            .map(|path| path.to_string_lossy().into_owned()))
+    }
+
     /// Bind only the actual path returned by the operating system picker.
     pub async fn choose_project_file(
         module_id: String,

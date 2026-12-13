@@ -93,6 +93,7 @@ import i_play from "../../../assets/icons/play.svg"
 import i_stop2 from "../../../assets/icons/stop2.svg"
 import i_icon_refresh from "../../../assets/icons/icon_refresh.svg"
 import i_more1 from "../../../assets/icons/more1.svg"
+import i_extend from "../../../assets/icons/extend.svg"
 import i_config from "../../../assets/icons/config.svg"
 import i_terminal from "../../../assets/icons/terminal.svg"
 import i_select from "../../../assets/icons/select.svg"
@@ -210,6 +211,7 @@ export const images = {
   stop2: i_stop2,
   icon_refresh: i_icon_refresh,
   config: i_config,
+  extend: i_extend,
   more1: i_more1,
   terminal: i_terminal,
   select: i_select,

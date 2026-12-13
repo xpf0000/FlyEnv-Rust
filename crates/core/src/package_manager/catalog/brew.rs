@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+mod sources;
 use super::*;
 use flyenv_module_api::package_catalog::{BrewLookup, PackageRow};
 use serde_json::Value;
@@ -25,16 +27,25 @@ pub(super) fn allowed(name: &str, spec: &CatalogSpec) -> bool {
     let base = parts[parts.len() - 1];
     let matches = |family: &str| {
         base == family
-            || (spec.brew_lookup == BrewLookup::Versioned
-                && base
-                    .strip_prefix(family)
-                    .and_then(|s| s.strip_prefix('@'))
-                    .is_some_and(|s| {
-                        s.split('.').all(|part| {
-                            !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit())
-                        })
-                    }))
+            || (matches!(
+                spec.brew_lookup,
+                BrewLookup::Versioned | BrewLookup::CoreAndTap
+            ) && base
+                .strip_prefix(family)
+                .and_then(|s| s.strip_prefix('@'))
+                .is_some_and(|s| {
+                    s.split('.')
+                        .all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit()))
+                }))
     };
+    if spec.brew_lookup == BrewLookup::CoreAndTap {
+        return match name.rsplit_once('/') {
+            None | Some(("homebrew/core", _)) => matches(spec.package),
+            Some((tap, _)) => spec.official_brew.is_some_and(|official| {
+                tap == official.tap && official.families.iter().any(|family| matches(family))
+            }),
+        };
+    }
     if let Some(official) = spec.official_brew {
         (spec.brew_lookup != BrewLookup::Versioned && name == spec.package)
             || name
@@ -106,6 +117,8 @@ fn parse_row(value: &Value, spec: &CatalogSpec) -> Result<PackageRow> {
         active,
         installation_known: true,
         companions: Vec::new(),
+        conflicting_formula: None,
+        port_install_option: None,
     })
 }
 
@@ -115,9 +128,17 @@ fn info<'a>(
     spec: &CatalogSpec,
     result: &mut PackageCatalog,
     supplied: &mut BTreeSet<&'a str>,
+    inspect: &mut impl FnMut(&mut PackageRow, &Value) -> Result<()>,
 ) -> Result<()> {
-    let mut args = vec!["info", "--json", "--formula"];
-    args.extend_from_slice(names);
+    let dual = spec.brew_lookup == BrewLookup::CoreAndTap;
+    let mut args = vec!["info"];
+    if dual {
+        args.extend_from_slice(names);
+        args.extend(["--json", "--formula"]);
+    } else {
+        args.extend(["--json", "--formula"]);
+        args.extend_from_slice(names);
+    }
     let data: Value =
         serde_json::from_str(&reader.read(&args)?).map_err(|e| Error::new("catalogFormat", e))?;
     let entries = data
@@ -126,7 +147,7 @@ fn info<'a>(
     let mut seen = BTreeSet::new();
     for entry in entries {
         match parse_row(entry, spec) {
-            Ok(row) => {
+            Ok(mut row) => {
                 let matches: Vec<_> = names
                     .iter()
                     .copied()
@@ -134,11 +155,12 @@ fn info<'a>(
                     .collect();
                 if matches.is_empty() {
                     partial(malformed("Unrequested Homebrew formula"), result)?;
-                } else if !seen.insert(row.name.clone()) {
+                } else if !dual && !seen.insert(row.name.clone()) {
                     partial(malformed("Duplicate Homebrew formula identity"), result)?;
                 } else {
                     supplied.extend(matches);
                     if !result.rows.iter().any(|r| r.name == row.name) {
+                        inspect(&mut row, entry)?;
                         result.rows.push(row);
                     }
                 }
@@ -150,6 +172,10 @@ fn info<'a>(
 }
 
 pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<PackageCatalog> {
+    #[cfg(target_os = "macos")]
+    if spec.brew_lookup == BrewLookup::CoreAndTap {
+        return sources::catalog(spec, reader);
+    }
     let mut result = PackageCatalog::default();
     let mut names = BTreeSet::new();
     if let Some(official) = spec.official_brew
@@ -208,26 +234,48 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
         return Err(malformed("Too many formulae for this module"));
     }
     let names: Vec<_> = names.iter().map(String::as_str).collect();
+    populate(spec, reader, &names, &mut result, |_, _| Ok(()))?;
+    result.rows.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(result)
+}
+
+fn populate(
+    spec: &CatalogSpec,
+    reader: &Reader<'_>,
+    names: &[&str],
+    result: &mut PackageCatalog,
+    mut inspect: impl FnMut(&mut PackageRow, &Value) -> Result<()>,
+) -> Result<()> {
     let mut supplied = BTreeSet::new();
-    if let Err(e) = info(reader, &names, spec, &mut result, &mut supplied) {
-        if names.len() == 1 || (spec.official_brew.is_some() && e.message.contains("untrusted tap"))
+    let mut core_only = false;
+    // A confirmed missing optional tap remains actionable even if all Core
+    // metadata failed. Keep the diagnostics. Cancellation still goes through partial.
+    let offer_tap = result.missing_tap.is_some();
+    if let Err(e) = info(reader, names, spec, result, &mut supplied, &mut inspect) {
+        let untrusted = spec.official_brew.is_some() && e.message.contains("untrusted tap");
+        if (names.len() == 1 && !offer_tap)
+            || (untrusted && spec.brew_lookup != BrewLookup::CoreAndTap)
         {
             return Err(e);
         }
-        partial(e, &mut result)?;
+        // Preserve the trust diagnostic and do not retry a rejected tap.
+        core_only = untrusted;
+        partial(e, result)?;
     }
     // A successful subprocess may omit only some requested names. Preserve its
     // verified rows, and retry only the missing names from a multi-name query.
     let missing: Vec<_> = names
         .iter()
         .copied()
-        .filter(|name| !supplied.contains(name))
+        .filter(|name| {
+            !supplied.contains(name) && (!core_only || name.starts_with("homebrew/core/"))
+        })
         .collect();
     for name in missing {
         if names.len() > 1
-            && let Err(e) = info(reader, &[name], spec, &mut result, &mut supplied)
+            && let Err(e) = info(reader, &[name], spec, result, &mut supplied, &mut inspect)
         {
-            partial(e, &mut result)?;
+            partial(e, result)?;
         }
         if !supplied.contains(name) {
             partial(
@@ -235,13 +283,15 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
                     "catalogFormat",
                     format!("Missing Homebrew metadata for {name}"),
                 ),
-                &mut result,
+                result,
             )?;
         }
     }
-    if result.rows.is_empty() {
+    if result.rows.is_empty() && !offer_tap {
         return Err(Error::new("catalogFormat", result.warnings.join("\n")));
     }
-    result.rows.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(result)
+    Ok(())
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests;

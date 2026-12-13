@@ -37,6 +37,13 @@ pub(super) fn cli(install: &Install, bin: &Path) -> PathBuf {
     install.prefix.join("bin").join(format!("php{suffix}"))
 }
 impl InstallationProvider for PhpModule {
+    #[cfg(target_os = "macos")]
+    fn installation_revision(&self) -> u64 {
+        self.packages
+            .revision
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+
     fn command_path<'a>(&self, item: &'a Installation) -> Option<&'a Path> {
         item.paths.get("phpBin").map(PathBuf::as_path)
     }
@@ -95,6 +102,38 @@ impl InstallationProvider for PhpModule {
         let mut known = BTreeMap::new();
         let mut report = InstallationScan::default();
         let directories = batch.search_path().directories(|| permit.check())?;
+        #[cfg(target_os = "macos")]
+        {
+            let packages = self.owner.path.join("packages");
+            // The default walker selects php* directories. Static PHP uses
+            // static-php-* and requires a matching pair receipt before probing.
+            let mut known_bins = BTreeMap::new();
+            candidates.retain_mut(|c| {
+                if !c.bin.starts_with(&packages) {
+                    return true;
+                }
+                known_bins.insert(c.bin.clone(), (c.in_path, std::mem::take(&mut c.aliases)));
+                false
+            });
+            if packages.is_dir() && !packages.is_symlink() {
+                for dir in batch.listing(&packages, || permit.check())?.directories() {
+                    permit.check()?;
+                    if !releases::published(&packages, dir) {
+                        continue;
+                    }
+                    let bin = dir.join("sbin/php-fpm");
+                    let (in_path, aliases) = known_bins.remove(&bin).unwrap_or_default();
+                    candidates.push(Candidate {
+                        bin,
+                        install_dir: dir.into(),
+                        source: "PoC",
+                        in_path,
+                        in_environment: false,
+                        aliases,
+                    });
+                }
+            }
+        }
         for c in candidates {
             let result = self.cache.version(
                 &c.bin,

@@ -168,8 +168,11 @@ export interface PackageRow {
   active: string | null
   installationKnown: boolean
   companions?: string[]
+  conflictingFormula?: string
+  portInstallOption?: string
 }
 export interface PackageCatalog {
+  missingTap?: string
   program?: CatalogProgram
   rows: PackageRow[]
   warnings: string[]

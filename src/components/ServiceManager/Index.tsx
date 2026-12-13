@@ -35,6 +35,7 @@ import { Note } from "./Note"
 import { Directories, DirectoryButton } from "./Directories"
 
 registerMessages("serviceTable", {
+  menuOpen: ["Open", "打开"],
   open: ["Open installation directory", "打开安装目录"],
   change: ["Change directory", "更换目录"],
   scanFailed: ["Could not refresh installed versions.", "无法刷新已安装版本。"],
@@ -82,14 +83,17 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   })
   const service = () => p.provider.service?.status()
   const running = () => service()?.state === "running"
+  const missingRunningRow = () => running() &&
+    !p.provider.installations().some(item => item.bin === service()?.bin)
   const busy = () => p.provider.service?.busy() ?? false
   const detail = signal<Item | null>(null)
   const target = signal("")
   const width = signal(900)
   const componentWidth = 90 * (p.provider.componentColumns?.length ?? 0)
-  const wide = () => width() >= 830 + componentWidth
+  const wide = () => p.provider.keepColumns || width() >= 830 + componentWidth
   const showComponents = () => componentWidth > 0 && width() >= 550 + componentWidth
-  const compact = () => width() < 650
+  const compact = () => !p.provider.keepColumns && width() < 650
+  const rowControlsOnly = () => !!p.provider.service?.rowControlsOnly
   const dirsOpen = signal(false),
     note = signal(""),
     noteBusy = signal(false),
@@ -140,7 +144,8 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
     }
   }
   const versionStyle = () => ({ width: compact() ? 100 : p.embedded && wide() ? 200 : 140, paddingLeft: compact() ? 12 : 36 })
-  const serviceStyle = () => ({ width: compact() ? 78 : 110 })
+  const serviceStyle = () => ({ width: rowControlsOnly() ? 100 : compact() ? 78 : 110 })
+  const servicePadding = () => rowControlsOnly() ? "pl-3" : compact() ? "pl-1" : "pl-[10px]"
   const actionsStyle = () => ({ width: compact() ? 65 : p.embedded && wide() ? 150 : 100 })
   const optionalWidth = () =>
     (showComponents() ? componentWidth : 0) +
@@ -169,7 +174,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         }
       >
         <View class="flex-row items-center">
-          <Text class="text-base text-foreground">{p.provider.name}</Text>
+          <Text class={p.provider.keepColumns ? font : "text-base text-foreground"}>{p.provider.name}</Text>
           <If when={!!p.provider.directories}>
             <DirectoryButton open={() => {
               // Opening a directory is an explicit choice of the service tab.
@@ -259,7 +264,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
             >
               {(item) => {
                 const selected = () => p.provider.selected() === item().bin
-                const current = () => p.provider.service ? selected() :
+                const current = () => p.provider.service ? !rowControlsOnly() && selected() :
                   p.provider.highlightEnvironment ? item().inEnvironment : managed(item().bin)
                 const versionClass = () => (current() ? "text-sm text-[#409eff]" : font)
                 const rowStatus = () =>
@@ -389,11 +394,13 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                       </If>
                     </If>
                     <If when={!!p.provider.service}>
-                      <TableCell style={serviceStyle()} class={compact() ? "pl-1" : "pl-[10px]"}>
-                        <View class={row}>
+                      <TableCell style={serviceStyle()} class={servicePadding()}>
+                        <View class={rowControlsOnly() ? "flex-row items-center gap-3" : row}>
                           <RowButton
                             name={working() ? "icon_refresh" : live() ? "stop2" : "play"}
-                            revealOnHover={!working() && !live() && !selected()}
+                            compact={rowControlsOnly()}
+                            size={rowControlsOnly() && working() ? 14 : 22}
+                            revealOnHover={!working() && !live() && (rowControlsOnly() || !selected())}
                             id={"service-" + (live() ? "stop" : "start") + "-" + testSuffix()}
                             disabled={disabled()}
                             spinning={working()}
@@ -402,6 +409,8 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                           />
                           <If when={live() && !working()}>
                             <RowButton
+                              id={"service-restart-" + testSuffix()}
+                              compact={rowControlsOnly()}
                               name="icon_refresh"
                               label={t("restart")}
                               disabled={disabled()}
@@ -422,6 +431,8 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                           label={t("details")} onPress={() => openDetail(item())} />
                       }>
                         <CommandMenu module={moduleId} item={item()} suffix={testSuffix()} active={activeMenu}
+                          actions={p.provider.rowActions?.(item())}
+                          open={p.provider.openInstallation ? () => void openPath(item().bin) : undefined}
                           details={() => openDetail(item())} alias={() => aliasItem.set(item())} />
                       </If>
                     </TableCell>
@@ -447,14 +458,21 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                           <Tooltip
                             delay={600}
                             placement={
+                              (!p.provider.keepColumns || rowControlsOnly()) &&
                               p.provider.installations().length + index() < 3 ? "bottom" : "top"
                             }
-                            class="max-w-[420px] rounded-md border border-border bg-popover px-3 py-2"
+                            class={p.provider.keepColumns
+                              ? "rounded shadow-md border border-border bg-popover p-3"
+                              : "max-w-[420px] rounded-md border border-border bg-popover px-3 py-2"}
+                            style={p.provider.keepColumns ? { maxWidth: windowSize().width / 2 } : undefined}
                           >
-                            <Text class="select-text text-sm text-popover-foreground">{message()}</Text>
+                            <Text class={p.provider.keepColumns
+                              ? "select-text text-base text-popover-foreground"
+                              : "select-text text-sm text-popover-foreground"}>{message()}</Text>
                           </Tooltip>
                         }
-                        class="h-10 justify-center rounded active:opacity-70 focus-visible:outline"
+                        class={(p.provider.keepColumns ? "h-8 self-start max-w-full" : "h-10") +
+                          " justify-center rounded active:opacity-70 focus-visible:outline"}
                       >
                         <Text class="text-sm text-destructive" style={{ numberOfLines: 1 }}>
                           {issue().installDir}
@@ -466,8 +484,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                     </TableCell>
                     <TableCell style={{ width: optionalWidth() }} />
                     <If when={!!p.provider.service}>
-                      <TableCell style={serviceStyle()} class={compact() ? "pl-1" : "pl-[10px]"}>
+                      <TableCell style={serviceStyle()} class={servicePadding()}>
                         <RowButton
+                          compact={rowControlsOnly()}
                           name="play"
                           label={t("serviceTable.invalid")}
                           disabled
@@ -530,15 +549,13 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
           <RowButton name="icon_refresh" label={t("loading")} disabled spinning />
         </View>
       </If>
-      <If when={service()?.error}>
+      <If when={!rowControlsOnly() && service()?.error}>
         <Text class="select-text px-3 py-2 text-sm text-destructive">{service()?.error}</Text>
       </If>
-      <If when={!!p.provider.service}>
+      <If when={!!p.provider.service && (!rowControlsOnly() || missingRunningRow())}>
         <View class="h-10 flex-row items-center gap-2 border-t border-border px-3">
           <Badge label={t(service()?.state ?? "unknown")} ok={running()} />
-          <If
-            when={running() && !p.provider.installations().some((item) => item.bin === service()?.bin)}
-          >
+          <If when={missingRunningRow()}>
             <Action
               label={t("stop")}
               disabled={busy()}

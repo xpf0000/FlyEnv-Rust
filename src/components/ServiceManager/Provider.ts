@@ -17,6 +17,14 @@ export interface ProcessStatus {
   error: string | null
 }
 
+export interface InstallationAction {
+  id: string
+  icon: string
+  label: string
+  disabled?: boolean
+  run(): void
+}
+
 export interface ServiceManagerProvider<Item extends InstalledVersion = InstalledVersion> {
   name: string
   moduleId?: string
@@ -25,6 +33,9 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   staleInstallations?(): Item[]
   scanError?(): string
   openInstallation?(bin: string): Promise<void>
+  /** Show the row menu on press, with these actions between Open and PATH. */
+  rowActions?(item: Item): InstallationAction[]
+  keepColumns?: boolean
   highlightEnvironment?: boolean
   environment?: boolean
   aliases?: boolean
@@ -36,6 +47,8 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   service?: {
     status(): ProcessStatus | null
     rowStatus?(bin: string): ProcessStatus | null
+    /** Each row controls a separate instance, with no current service badge. */
+    rowControlsOnly?: boolean
     canSwitchVersion?: boolean
     busy(bin?: string): boolean
     run(action: "start" | "stop" | "restart", bin: string): Promise<unknown>

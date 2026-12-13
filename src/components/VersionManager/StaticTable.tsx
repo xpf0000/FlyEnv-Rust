@@ -5,6 +5,7 @@ import { fail, notify } from "../../core/Notification"
 import { Action, button, Empty, faint, font, footer } from "../UI/index"
 import type { StaticSource, StaticVersion, Transfer } from "./Provider"
 import link from "./link.svg"
+import installed from "../../../assets/icons/ok.svg"
 
 registerMessages("versionTable", {
   library: ["Library", "库"],
@@ -168,12 +169,8 @@ export function StaticTable(p: { source: StaticSource }) {
         </View>
         <View class="items-center" style={{ width: statusWidth() }}>
           <If when={item().installed}>
-            <Text
-              class="text-sm text-success"
-              accessibilityLabel={t("installed") + " " + title(item())}
-            >
-              ✓
-            </Text>
+            <Image src={installed} class="size-[18px] tint-success"
+              accessibilityLabel={t("installed") + " " + title(item())} />
           </If>
         </View>
         <View class="items-center" style={{ width: actionWidth() }}>

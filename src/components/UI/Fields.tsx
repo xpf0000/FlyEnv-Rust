@@ -25,6 +25,7 @@ export function Toggle(p: {
   )
 }
 export function Check(p: {
+  drawer?: boolean
   checked: boolean
   disabled?: boolean
   label: string
@@ -36,11 +37,12 @@ export function Check(p: {
       accessibilityLabel={p.label}
       onChange={({ checked }) => p.onChange(checked === true)}
       disabled={p.disabled}
-      class={row + " min-w-0 shrink disabled:opacity-50"}
-      indicatorClass="size-4 rounded border border-input items-center justify-center checked:bg-primary checked:border-primary"
+      class={(p.drawer ? "flex-row items-center gap-1" : row) + " min-w-0 shrink disabled:opacity-50"}
+      indicatorClass={(p.drawer ? "size-3.5 rounded-sm" : "size-4 rounded") +
+        " border border-input items-center justify-center checked:bg-primary checked:border-primary"}
       indicator={<Text class="text-xs text-primary-foreground">{p.checked ? "✓" : ""}</Text>}
     >
-      <Text class={font + " min-w-0 shrink"} style={{ numberOfLines: 1 }}>
+      <Text class={(p.drawer ? "text-base text-foreground" : font) + " min-w-0 shrink"} style={{ numberOfLines: 1 }}>
         {p.label}
       </Text>
     </Checkbox>
@@ -95,6 +97,7 @@ export function Segments(p: {
 export function ChoiceField(p: {
   disabled?: boolean
   fill?: boolean
+  drawer?: boolean
   items: Choice[]
   value: string
   label: string
@@ -106,6 +109,8 @@ export function ChoiceField(p: {
       testID={p.id}
       value={p.value}
       items={p.items}
+      cover={p.drawer ? false : undefined}
+      offset={p.drawer ? 12 : undefined}
       accessibilityLabel={p.label}
       onChange={({ value }) => {
         if (value) p.onChange(value)
@@ -118,7 +123,8 @@ export function ChoiceField(p: {
         <View
           class={
             (p.fill ? "w-full" : "w-48") +
-            " h-8 flex-row items-center justify-between rounded-md border border-input bg-card px-3 hover:bg-accent"
+            " h-8 flex-row items-center justify-between rounded-md border border-input px-3 " +
+            (p.drawer && p.disabled ? "bg-form-nav opacity-50" : "bg-card hover:bg-accent")
           }
         >
           <Text class={font}>{p.items.find((i) => i.value === p.value)?.title ?? p.value}</Text>

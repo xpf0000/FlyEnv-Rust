@@ -32,7 +32,13 @@ export function packageCommand(source: Manager, row: PackageRow, program?: Catal
   )
     return ""
   const action = row.installed.length ? "uninstall" : "install"
-  const names = [name, ...(row.companions ?? [])].map(shellArgument).join(" ")
+  const ports = [name, ...(row.companions ?? [])].map(shellArgument)
+  const names = ports.join(" ")
+  if (source === "port" && action === "install" && row.portInstallOption) {
+    const bin = program ? (program.elevated ? "/usr/bin/sudo " : "") + shellArgument(program.path) : "sudo port"
+    const option = shellArgument(row.portInstallOption)
+    return [bin + " clean -v " + names, ...ports.map(port => bin + " install -v " + port + " " + option)].join("\n")
+  }
   if (program) {
     const executable = (program.elevated ? "/usr/bin/sudo " : "") + shellArgument(program.path)
     if (source === "brew" && platform.os === "macos") {

@@ -158,6 +158,8 @@ python3 scripts/measure-architecture.py \
 
 ### macOS Composer
 
+PHP 与 PHP-FPM 分开保存本次所选标签，按行共享安装、配置与静态发行。运行[双池、菜单、隐藏和配置复测](v1/evidence/macos/php-entry.md)及[下载和系统包目录复测](v1/evidence/macos/php-versions.md)。使用独立数据根，PHP 私有目录中的 CA/cacert.pem 来自原版公共模板，候选函数列表独立于每行 php.ini。系统包变更测试使用临时管理器，两个实际 FPM 程序仅作为测试输入。
+
 从 PHP 内进入 Composer，安装与别名使用独立表。运行 [Composer 复测命令](v1/evidence/macos/composer.md) 前准备 8.3.32 和 8.4.23 的 PHP 安装根，包含 bin/php 和 sbin/php-fpm。外部 PHAR 为 2.8.7 与 2.7.9。--empty-start 需要系统默认扫描位置没有 Composer，--release 仅用于当前公开目录存在的版本。脚本只在临时根运行命令，Homebrew 行用夹具。升级联验另见 [BU1–8](v1/modules/homebrew-upgrade.md)。
 
 ### macOS 扫描目录

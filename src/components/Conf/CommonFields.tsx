@@ -1,4 +1,6 @@
-import { computed, effect, Scroll, signal, Text, View, windowSize } from "nsh"
+import { cleanup, computed, effect, Scroll, signal, Text, View, windowSize } from "nsh"
+import { Button } from "nsh/base"
+import { fail } from "../../core/Notification"
 import { Check, ChoiceField, Glyph, faint, Field, outline, Tip } from "../UI/index"
 import { t } from "../../lang/index"
 import type { DocumentController } from "../../core/Module/DocumentController"
@@ -13,6 +15,8 @@ interface FieldsProps<K extends string> {
   edit(text: string, name: K, value: string | null): string
   hint(name: K): string
   choices?: Partial<Record<K, {value: string; title: string}[]>>
+  drawer?: boolean
+  file?: { names: ReadonlySet<K>; choose(current: string): Promise<string | null> }
   masked?: K
 }
 
@@ -62,9 +66,25 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
     setPending(name, next === before && v !== parsed().entries.get(name)?.value ? v : undefined)
     p.document.draft.set(next)
   }
+  let alive = true
+  cleanup(() => { alive = false })
+  const choosing = signal(false)
+  const browse = async (name: K) => {
+    if (!p.file?.names.has(name) || choosing() || readOnly(name)) return
+    const session = p.document.editSession(), before = value(name)
+    choosing.set(true)
+    try {
+      const path = await p.file.choose(before)
+      if (path && alive && session === p.document.editSession() && value(name) === before) change(name, path)
+    } catch (cause) {
+      if (alive) fail(cause)
+    } finally {
+      if (alive) choosing.set(false)
+    }
+  }
   return (
     <Scroll class="flex-1">
-      <View class="p-6 gap-3">
+      <View class={p.drawer ? "p-2" : "p-6 gap-3"}>
         <If when={!editable()}>
           <Text class={faint}>{t("commonReadOnly")}</Text>
         </If>
@@ -74,9 +94,10 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
         >
           <Each of={p.names} key={(name) => name}>
             {(name) => (
-              <View class={outline + " min-w-0"} style={{ width: Math.max(1, cardWidth()) }}>
-                <View class="flex-row items-center justify-between gap-1 px-3 min-h-[60px] border-b border-border">
-                  <Check
+              <View class={outline + (p.drawer ? " min-w-0 shadow-md" : " min-w-0")} style={{ width: Math.max(1, cardWidth()) }}>
+                <View class={"flex-row items-center justify-between gap-1 border-b border-border " +
+                  (p.drawer ? "px-5 h-[69px]" : "px-3 min-h-[60px]")}>
+                  <Check drawer={p.drawer}
                     label={name()}
                     checked={parsed().entries.has(name())}
                     disabled={readOnly(name())}
@@ -91,17 +112,27 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
                   <If
                     when={!!p.choices?.[name()]}
                     else={
-                      <Field
-                        id={"common-" + name()}
-                        masked={p.masked === name()}
-                        placeholder={name()}
-                        value={value(name())}
-                        disabled={readOnly(name()) || !parsed().entries.has(name())}
-                        onChange={(v) => change(name(), v)}
-                      />
+                      <View class="flex-row h-8">
+                        <Field
+                          id={"common-" + name()}
+                          masked={p.masked === name()}
+                          placeholder={name()}
+                          value={value(name())}
+                          disabled={readOnly(name()) || !parsed().entries.has(name())}
+                          onChange={(v) => change(name(), v)}
+                        />
+                        <If when={!!p.file?.names.has(name())}>
+                          <Button testID={"common-browse-" + name()} accessibilityLabel={t("open") + " " + name()}
+                            disabled={choosing() || readOnly(name()) || !parsed().entries.has(name())}
+                            onPress={() => void browse(name())}
+                            class="h-8 w-[46px] items-center justify-center rounded-r border border-input bg-form-nav disabled:opacity-50">
+                            <Glyph name="folder" size={14} />
+                          </Button>
+                        </If>
+                      </View>
                     }
                   >
-                    <ChoiceField
+                    <ChoiceField drawer={p.drawer}
                       id={"common-" + name()}
                       label={name()}
                       fill

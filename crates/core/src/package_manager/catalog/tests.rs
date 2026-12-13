@@ -422,9 +422,9 @@ fn macports_dotted_ports_require_nonempty_digits_in_each_component() {
     let spec = CatalogSpec {
         package: "perl",
         port_package: Some(flyenv_module_api::package_catalog::PortQuery {
-            name: "perl",
             category: "lang",
             dotted_version: true,
+            .."perl".into()
         }),
         port_description: "Practical Extraction and Report Language",
         ..SPEC

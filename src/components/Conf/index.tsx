@@ -31,6 +31,7 @@ export function Configuration(p: {
     setMode(common: boolean): Promise<boolean>
   }
   fileOnly?: boolean
+  drawer?: boolean
   editorId: string
   language?: string
   documentation?: string
@@ -38,6 +39,7 @@ export function Configuration(p: {
   check?: { disabled(): boolean; run(): void }
 }) {
   const { file: config, dirty, draft, loading, saving } = p.document
+  const compactTools = p.fileOnly || p.drawer
   const loadFile = () => p.document.load()
   const commonValid = signal(true)
   const canSave = () => mode() === "code" || commonValid()
@@ -110,7 +112,7 @@ export function Configuration(p: {
       pending.set(false)
     }
   }
-  if (!config()) void loadFile()
+  if (!config() || (p.drawer && !dirty())) void loadFile()
   const showFind = () => {
     selectMode("code")
     find.set(true)
@@ -119,7 +121,7 @@ export function Configuration(p: {
   keymap.bind("mod+f", showFind)
   keymap.bind(platform.os === "macos" ? "mod+alt+f" : "mod+h", showFind)
   return (
-    <View class={p.fileOnly ? "min-h-0 flex-1" : panel}>
+    <View class={compactTools ? "min-h-0 flex-1" : panel}>
       <If
         when={!!config() || !!p.document.missing()}
         else={
@@ -191,7 +193,7 @@ export function Configuration(p: {
           />
         </If>
       </If>
-      <View class={p.fileOnly ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" : footer}>
+      <View class={compactTools ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" : footer}>
         <If when={!!p.common}>
           <Tabs class="flex-row items-center">
             <Each of={["code", "common"]}>
@@ -203,7 +205,8 @@ export function Configuration(p: {
                   tooltip={<Tip fileTool text={t(kind())} />}
                   onPress={() => selectMode(kind())}
                   class={
-                    "h-7 w-10 items-center justify-center rounded border focus-visible:ring-2 focus-visible:ring-ring " +
+                    (p.drawer ? "h-[30px] w-[42px] " : "h-7 w-10 ") +
+                    "items-center justify-center rounded border focus-visible:ring-2 focus-visible:ring-ring " +
                     (mode() === kind() ? "bg-primary border-primary" : "bg-card border-border")
                   }
                 >
@@ -220,7 +223,7 @@ export function Configuration(p: {
         <View class={p.fileOnly ? "flex-row gap-3" : "flex-row"}>
           <IconButton
             fileTool
-            toolWidth={p.fileOnly ? 52 : undefined}
+            toolWidth={compactTools ? 52 : undefined}
             name="FolderOpened"
             label={t("configReveal")}
             disabled={unavailable()}
@@ -229,7 +232,7 @@ export function Configuration(p: {
           <View>
             <IconButton
               fileTool
-              toolWidth={p.fileOnly ? 52 : undefined}
+              toolWidth={compactTools ? 52 : undefined}
               id="config-save"
               name="Save"
               label={t("save")}
@@ -243,6 +246,7 @@ export function Configuration(p: {
           <If when={!p.fileOnly}>
             <IconButton
               fileTool
+              toolWidth={p.drawer ? 52 : undefined}
               id="config-default"
               name="LoadDefault"
               label={t("configDefault")}
@@ -257,7 +261,7 @@ export function Configuration(p: {
         <View class="flex-row">
           <IconButton
             fileTool
-            toolWidth={p.fileOnly ? 52 : undefined}
+            toolWidth={compactTools ? 52 : undefined}
             id="config-import"
             name="custom"
             label={t("configImport")}
@@ -266,7 +270,7 @@ export function Configuration(p: {
           />
           <IconButton
             fileTool
-            toolWidth={p.fileOnly ? 52 : undefined}
+            toolWidth={compactTools ? 52 : undefined}
             id="config-export"
             name="SaveAs"
             label={t("configExport")}
@@ -279,7 +283,7 @@ export function Configuration(p: {
             onPress={() => { if (p.documentation) void openUrl(p.documentation).catch(fail) }} />
         </If>
         <View class="flex-1" />
-        <If when={!p.fileOnly}><Action label={t("search")} onPress={showFind} disabled={!config()} /></If>
+        <If when={!compactTools}><Action label={t("search")} onPress={showFind} disabled={!config()} /></If>
         <If when={!!p.check}>
           <IconButton
             id="config-check"
@@ -289,7 +293,7 @@ export function Configuration(p: {
             onPress={() => p.check?.run()}
           />
         </If>
-        <If when={!p.fileOnly}>
+        <If when={!compactTools}>
           <IconButton
             id="config-reload"
             name="Refresh"

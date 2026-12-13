@@ -284,27 +284,27 @@ fn independent_pools_serve_their_private_ini_over_http_and_tls() {
     assert_eq!(fs::read(&endpoints[0]).unwrap(), b"unrelated");
 }
 
+fn candidate(dir: &Path, name: &str, sapi: &str) -> std::io::Result<PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    let prefix = dir.join(name);
+    fs::create_dir_all(prefix.join("sbin"))?;
+    let bin = prefix.join("sbin/php-fpm");
+    fs::write(
+        &bin,
+        format!("#!/bin/sh\n[ \"$1 $2\" = '-n -v' ] && echo 'PHP 8.4.23 ({sapi})'\n"),
+    )?;
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o700))?;
+    Ok(bin)
+}
+
 #[test]
 fn only_verified_fpm_can_supply_a_row_document_and_preferences() {
-    use std::os::unix::fs::PermissionsExt;
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().canonicalize().unwrap();
     let dir = root.join("installations");
-    let candidate = |name: &str, sapi: &str| {
-        let prefix = dir.join(name);
-        fs::create_dir_all(prefix.join("sbin")).unwrap();
-        let bin = prefix.join("sbin/php-fpm");
-        fs::write(
-            &bin,
-            format!("#!/bin/sh\n[ \"$1 $2\" = '-n -v' ] && echo 'PHP 8.4.23 ({sapi})'\n"),
-        )
-        .unwrap();
-        fs::set_permissions(&bin, fs::Permissions::from_mode(0o700)).unwrap();
-        bin
-    };
-    let a = candidate("A", "fpm-fcgi");
-    let b = candidate("same-version B", "fpm-fcgi");
-    let cli = candidate("cli-only", "cli");
+    let a = candidate(&dir, "A", "fpm-fcgi").unwrap();
+    let b = candidate(&dir, "same-version B", "fpm-fcgi").unwrap();
+    let cli = candidate(&dir, "cli-only", "cli").unwrap();
     let data = root.join("data");
     let app = AppContext::open(data.clone()).unwrap();
     let rows = api(&app, "php.scan", json!({"dirs":[dir]}));
@@ -347,4 +347,186 @@ fn only_verified_fpm_can_supply_a_row_document_and_preferences() {
     );
     assert_eq!(fs::read(doc["path"].as_str().unwrap()).unwrap(), original);
     assert_eq!(api(&app, "php.ext.serviceStatuses", json!({})), json!([]));
+}
+
+#[test]
+fn row_logs_distinguish_missing_empty_and_rotated_files_and_recheck_before_clear() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let dir = root.join("installations");
+    let a = candidate(&dir, "A", "fpm-fcgi").unwrap();
+    let b = candidate(&dir, "same-version B", "fpm-fcgi").unwrap();
+    let app = AppContext::open(root.join("data")).unwrap();
+    api(&app, "php.scan", json!({"dirs":[dir]}));
+    select(&app, &a, &[dir]);
+    let target = api(&app, "php.ext.documentTarget", json!({"bin":b}));
+    let doc = api(&app, "php.configRead", json!({"target":target["kind"]}));
+    let ini = Path::new(doc["path"].as_str().unwrap());
+    let logs = ini.parent().unwrap().join("var/log");
+    let error = target["errorLogKind"].as_str().unwrap();
+    let read = |kind: &str| api(&app, "php.logs", json!({"kind":kind}));
+    let reject_clear = |args: Value| {
+        app.request("php.logClear", &args.to_string())
+            .unwrap_err()
+            .code
+    };
+
+    // An explicit empty PHP entry wins over a global value. Never substitute
+    // the FPM log for an unconfigured PHP error log.
+    fs::write(logs.join("php-fpm.log"), "master").unwrap();
+    fs::write(ini, "error_log = log/php-fpm.log\n[PHP]\nerror_log =\n").unwrap();
+    let empty = read(error);
+    assert_eq!(empty["path"], "");
+    assert_eq!(empty["exists"], false);
+    assert_eq!(
+        reject_clear(json!({"kind":error,"expectedId":"stale"})),
+        "missing"
+    );
+    assert!(app.log_file_for_reveal("php", error).is_err());
+    fs::write(ini, "error_log = log/global.log\n").unwrap();
+    assert_eq!(read(error)["path"], json!(logs.join("global.log")));
+    let path = logs.join("PHP ; errors.log");
+    fs::write(
+        ini,
+        format!(
+            "error_log = log/global.log\n[PHP]\nerror_log = \"{}\" ; local\n",
+            path.display()
+        ),
+    )
+    .unwrap();
+    let missing = read(error);
+    assert_eq!(missing["exists"], false);
+    assert_eq!(missing["path"], json!(path));
+    assert!(missing["cursor"].is_null());
+    assert!(app.log_file_for_reveal("php", error).is_err());
+    assert!(!path.exists());
+    fs::write(&path, "").unwrap();
+    let blank = read(error);
+    assert_eq!(blank["exists"], true);
+    assert_eq!(blank["text"], "");
+    assert!(blank["cursor"]["id"].is_string());
+    assert_eq!(app.log_file_for_reveal("php", error).unwrap(), path);
+
+    fs::write(&path, "first").unwrap();
+    let first = api(
+        &app,
+        "php.logs",
+        json!({"kind":error,"cursor":blank["cursor"]}),
+    );
+    assert_eq!(first["text"], "first");
+    assert_eq!(first["reset"], false);
+    let old = logs.join("previous.log");
+    fs::rename(&path, &old).unwrap();
+    fs::write(&path, "second").unwrap();
+    let next = api(
+        &app,
+        "php.logs",
+        json!({"kind":error,"cursor":first["cursor"]}),
+    );
+    assert_eq!(next["reset"], true);
+    assert_eq!(next["text"], "second");
+    assert_ne!(next["cursor"]["id"], first["cursor"]["id"]);
+    assert_eq!(reject_clear(json!({"kind":error})), "conflict");
+    assert_eq!(
+        reject_clear(json!({"kind":error,"expectedId":first["cursor"]["id"]})),
+        "conflict"
+    );
+    assert_eq!(fs::read(&path).unwrap(), b"second");
+    api(
+        &app,
+        "php.logClear",
+        json!({"kind":error,"expectedId":next["cursor"]["id"]}),
+    );
+    assert_eq!(fs::read(&path).unwrap(), b"");
+    assert_eq!(fs::read(&old).unwrap(), b"first");
+
+    let slow = target["slowLogKind"].as_str().unwrap();
+    let slow_file = logs.join("php-fpm-slow.log");
+    fs::write(&slow_file, "slow").unwrap();
+    let chunk = read(slow);
+    assert_eq!(chunk["text"], "slow");
+    assert_eq!(app.log_file_for_reveal("php", slow).unwrap(), slow_file);
+    assert_eq!(reject_clear(json!({"kind":slow})), "conflict");
+    api(
+        &app,
+        "php.logClear",
+        json!({"kind":slow,"expectedId":chunk["cursor"]["id"]}),
+    );
+    assert_eq!(fs::read(&slow_file).unwrap(), b"");
+    let fpm = target["logKind"].as_str().unwrap();
+    assert_eq!(read(fpm)["text"], "master");
+    // The legacy FPM-only clear operation remains available.
+    api(&app, "php.logClear", json!({"kind":fpm}));
+    assert_eq!(fs::read(logs.join("php-fpm.log")).unwrap(), b"");
+}
+
+#[test]
+fn error_log_cannot_grant_access_to_other_installations_or_external_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let dir = root.join("installations");
+    let a = candidate(&dir, "A", "fpm-fcgi").unwrap();
+    let b = candidate(&dir, "B", "fpm-fcgi").unwrap();
+    let app = AppContext::open(root.join("data")).unwrap();
+    api(&app, "php.scan", json!({"dirs":[dir]}));
+    let paths = |bin: &Path| {
+        let target = api(&app, "php.ext.documentTarget", json!({"bin":bin}));
+        let doc = api(&app, "php.configRead", json!({"target":target["kind"]}));
+        (
+            PathBuf::from(doc["path"].as_str().unwrap()),
+            target["errorLogKind"].clone(),
+        )
+    };
+    let (ini, kind) = paths(&a);
+    let (other, _) = paths(&b);
+    let logs = ini.parent().unwrap().join("var/log");
+    let private = logs.join("mine.log");
+    fs::write(&private, "private").unwrap();
+    fs::write(&ini, "error_log = log/mine.log\n").unwrap();
+    let chunk = api(&app, "php.logs", json!({"kind":kind}));
+    assert_eq!(chunk["text"], "private");
+    let clear = json!({"kind":kind,"expectedId":chunk["cursor"]["id"]});
+    for victim in [
+        root.join("outside.log"),
+        other.parent().unwrap().join("var/log/b.log"),
+        logs.join("not-a-log.txt"),
+    ] {
+        fs::write(&victim, "untouched").unwrap();
+        fs::write(
+            &ini,
+            format!("[PHP]\nerror_log = \"{}\"\n", victim.display()),
+        )
+        .unwrap();
+        assert_eq!(
+            app.request("php.logs", &json!({"kind":kind}).to_string())
+                .unwrap_err()
+                .code,
+            "outsideRoot"
+        );
+        assert_eq!(
+            app.request("php.logClear", &clear.to_string())
+                .unwrap_err()
+                .code,
+            "outsideRoot"
+        );
+        assert!(
+            app.log_file_for_reveal("php", kind.as_str().unwrap())
+                .is_err()
+        );
+        assert_eq!(fs::read(&victim).unwrap(), b"untouched");
+    }
+    let link = logs.join("linked.log");
+    std::os::unix::fs::symlink(root.join("outside.log"), &link).unwrap();
+    fs::write(&ini, "error_log = log/linked.log\n").unwrap();
+    assert!(
+        app.request("php.logs", &json!({"kind":kind}).to_string())
+            .is_err()
+    );
+    assert!(app.request("php.logClear", &clear.to_string()).is_err());
+    assert!(
+        app.log_file_for_reveal("php", kind.as_str().unwrap())
+            .is_err()
+    );
+    assert_eq!(fs::read(root.join("outside.log")).unwrap(), b"untouched");
+    assert_eq!(fs::read(&private).unwrap(), b"private");
 }

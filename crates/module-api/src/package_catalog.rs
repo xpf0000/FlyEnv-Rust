@@ -14,6 +14,8 @@ pub enum BrewLookup {
     Direct,
     ExactSearch,
     Versioned,
+    /// Versioned formulae supplied both by Core and an optional declared tap.
+    CoreAndTap,
 }
 
 /// Optional MacPorts-specific name and filters, supplied by the module.
@@ -24,6 +26,9 @@ pub struct PortQuery {
     pub category: &'static str,
     /// Require a numeric suffix with optional dotted components instead of optional digits.
     pub dotted_version: bool,
+    /// Some modules use a CLI presence check instead of port's active version.
+    pub installed: Option<fn(&str) -> bool>,
+    pub install_option: Option<fn(&str) -> Option<&'static str>>,
 }
 
 impl From<&'static str> for PortQuery {
@@ -32,6 +37,8 @@ impl From<&'static str> for PortQuery {
             name,
             category: "",
             dotted_version: false,
+            installed: None,
+            install_option: None,
         }
     }
 }
@@ -79,6 +86,10 @@ pub struct PackageRow {
     pub installation_known: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub companions: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conflicting_formula: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub port_install_option: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -89,6 +100,8 @@ pub struct CatalogProgram {
 
 #[derive(Debug, Default, Serialize)]
 pub struct PackageCatalog {
+    #[serde(rename = "missingTap", skip_serializing_if = "Option::is_none")]
+    pub missing_tap: Option<String>,
     pub rows: Vec<PackageRow>,
     pub warnings: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

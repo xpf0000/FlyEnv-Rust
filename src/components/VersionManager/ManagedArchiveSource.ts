@@ -8,11 +8,12 @@ import { managedRemoval } from "../ServiceManager/ManagedRemoval"
 type Client = Pick<ModuleClient, "openInstallation" | "catalog" | "watchDownload" | "download" | "cancel" | "uninstall">
 
 export function managedArchiveSource(name: string, label: string, client: Client,
-  { list, provider, forgetRemoved }: ReturnType<typeof serviceInstallationTable | typeof installationTable>) {
+  { list, provider, forgetRemoved }: ReturnType<typeof serviceInstallationTable | typeof installationTable>,
+  layout?: { prefix: string; executable: string; refreshStatus(): Promise<unknown> }) {
   const removal = managedRemoval(client.openInstallation)
   const managed = (version: string) => list.installations().find(item =>
-    item.source === "PoC" && item.version === version && item.bin === item.installDir + "/" + name &&
-    item.installDir.endsWith("/" + name + "/packages/" + name + "-" + version))
+    item.source === "PoC" && item.version === version && item.bin === item.installDir + "/" + (layout?.executable ?? name) &&
+    item.installDir.endsWith("/" + name + "/packages/" + (layout?.prefix ?? name) + "-" + version))
   const source = new StaticController({
     // Rust rechecks the local files even on a one-hour catalog cache hit.
     refreshOnEnter: true,
@@ -33,7 +34,7 @@ export function managedArchiveSource(name: string, label: string, client: Client
       if (!item || ("serviceBusy" in list && list.serviceBusy()) || !args.removalIdentity) throw new Error(t("versionDelete.changed"))
       // Rust verifies the confirmation snapshot before stopping and again before removal.
       const result = await client.uninstall(args).finally(() =>
-        "refreshStatus" in list ? list.refreshStatus() : undefined)
+        "refreshStatus" in list ? list.refreshStatus() : layout?.refreshStatus().catch(fail))
       if (result.warning) notify(name + ".cleanup", result.warning, true)
       await forgetRemoved(item.bin).catch(fail)
     },

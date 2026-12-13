@@ -1,12 +1,22 @@
 {
   "module": "php",
   "NoArgs": {},
+  "TapState": {"attempted":"boolean"},
   "DocumentType": ["ini", "fpm"],
   "DocumentTargetArgs": {"bin?":"string","document?":"DocumentType"},
-  "DocumentTarget": {"kind":"string","series":"string","socket":"string","logKind":"string"},
+  "DocumentTarget": {"kind":"string","series":"string","socket":"string","logKind":"string","slowLogKind":"string","errorLogKind":"string"},
   "Phase": ["stopped", "starting", "running", "stopping", "error"],
   "Service": {"state":"Phase","generation":"uint53","pid":"u32?","bin":"string?","error":"string?"},
+  "FunctionRow": {"bin":"string"},
+  "Functions": {"selected":"string[]","candidates":"string[]"},
+  "FunctionSelection": {"bin":"string","previous":"string[]","selected":"string[]"},
+  "FunctionCandidates": {"previous":"string[]","candidates":"string[]"},
   "operations": {
+    "initCaCert": {"args":"NoArgs","result":"string"},
+    "disabledFunctions": {"args":"FunctionRow","result":"Functions"},
+    "saveDisabledFunctions": {"args":"FunctionSelection","result":"boolean"},
+    "saveFunctionCandidates": {"args":"FunctionCandidates","result":"boolean"},
+    "brewInitiated": {"args":"TapState","result":"boolean"},
     "documentTarget": {"args":"DocumentTargetArgs","result":"DocumentTarget"},
     "serviceStatuses": {"args":"NoArgs","result":"Service[]"}
   }

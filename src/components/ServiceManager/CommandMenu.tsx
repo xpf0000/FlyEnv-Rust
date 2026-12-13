@@ -1,10 +1,10 @@
-import { cleanup, Image, Text, View, type Signal } from "nsh"
+import { cleanup, Image, Text, View, type Signal, type ViewRef } from "nsh"
 import { Button, Popover } from "nsh/base"
 import { t } from "../../lang"
 import { Tip } from "../UI"
 import { icon } from "../UI/icons"
 import { commands, loadCommands, managed, togglePath } from "./Commands"
-import type { InstalledVersion } from "./Provider"
+import type { InstallationAction, InstalledVersion } from "./Provider"
 
 type Row = { module: string; item: InstalledVersion; suffix: string }
 
@@ -28,48 +28,89 @@ export function PathButton(p: Row & { summary: string }) {
 
 export function CommandMenu(p: Row & {
   active: Signal<string>
+  actions?: InstallationAction[]
+  open?: () => void
   details: () => void
   alias: () => void
 }) {
   const bin = p.item.bin
   const busy = () => commands.pending().includes(bin)
   const visible = () => p.active() === bin
+  let first: ViewRef | undefined
+  let pressed = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const clear = () => clearTimeout(timer)
   const close = () => {
     clear()
+    pressed = false
     if (visible()) p.active.set("")
   }
   cleanup(close)
+  const show = () => {
+    p.active.set(bin)
+    void loadCommands()
+  }
   const enter = () => {
     clear()
+    if (visible()) return
     const previous = p.active()
     timer = setTimeout(() => {
       if (p.active() && p.active() !== previous) return
-      p.active.set(bin)
-      void loadCommands()
+      pressed = false
+      show()
     }, 180)
   }
   const leave = () => {
     clear()
-    timer = setTimeout(close, 220)
+    if (!pressed) timer = setTimeout(close, 220)
   }
   const style = "h-[35.6px] flex-row items-center gap-3 px-[15px] hover:bg-[#466c99]/50 dark:hover:bg-[#4f5269] focus-visible:bg-[#466c99]/50"
   return (
     <Popover open={visible()} placement="left" align="start" offset={13} margin={10}
-      onOpenChange={({reason}) => {
+      onOpenChange={({open, reason}) => {
+        if (p.actions && open) {
+          clear()
+          pressed = true
+          show()
+          return
+        }
         close()
-        if (reason === "triggerPress") p.details()
+        if (!p.actions && reason === "triggerPress") p.details()
       }}
+      onOpen={() => { if (pressed) first?.focus() }}
       popupClass="rounded shadow-md bg-[#91a8c4] dark:bg-[#3f4358]"
       trigger={
-        <Button testID={"details-" + p.suffix} accessibilityLabel={t("details")}
-          class="w-7 h-[23px] items-center justify-center rounded focus-visible:outline"
+        <Button testID={"details-" + p.suffix}
+          accessibilityLabel={p.actions ? t("action") + " · " + p.item.installDir : t("details")}
+          hasPopup={!!p.actions} expanded={p.actions ? visible() : undefined}
+          class={(p.actions ? "size-7" : "w-7 h-[23px]") + " items-center justify-center rounded focus-visible:outline"}
           onMouseEnter={enter} onMouseLeave={leave}>
           <Image src={icon("more1")} class={visible() ? "size-[22px] tint-[#fdab1f]" : "size-[22px] tint-foreground"} />
         </Button>
       }>
-      <View class="w-[150px]" onMouseEnter={clear} onMouseLeave={leave}>
+      <View class={p.actions ? "min-w-[150px]" : "w-[150px]"} onMouseEnter={clear} onMouseLeave={leave}>
+        <If when={!!p.actions && !!p.open}>
+          <Button testID={"command-open-" + p.suffix} accessibilityLabel={t("serviceTable.menuOpen")}
+            ref={view => { first = view }}
+            onPress={() => { close(); p.open?.() }} class={style}>
+            <Image src={icon("folder")} class="size-[17px] tint-primary-foreground" />
+            <Text class="text-sm text-primary-foreground">{t("serviceTable.menuOpen")}</Text>
+          </Button>
+        </If>
+        <Each of={p.actions ?? []} key={action => action.id}>
+          {action => (
+            <Button testID={action().id + "-" + p.suffix} accessibilityLabel={action().label}
+              disabled={action().disabled} class={style + " disabled:opacity-50"}
+              onPress={() => {
+                const selected = action()
+                close()
+                selected.run()
+              }}>
+              <Image src={icon(action().icon)} class="size-[17px] tint-primary-foreground" />
+              <Text class="text-sm text-primary-foreground">{action().label}</Text>
+            </Button>
+          )}
+        </Each>
         <Button testID={"command-path-" + p.suffix} accessibilityLabel={t("commands.add")}
           onPress={() => void togglePath(p.module, bin)} disabled={busy() || !commands.state() || commands.unavailable()} class={style}>
           <Image src={icon(busy() ? "icon_refresh" : "select")}

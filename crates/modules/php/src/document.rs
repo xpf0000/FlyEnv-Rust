@@ -17,10 +17,12 @@ pub(super) enum Document {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Target {
-    kind: String,
+    pub(super) kind: String,
     series: String,
     socket: PathBuf,
     log_kind: String,
+    slow_log_kind: String,
+    error_log_kind: String,
 }
 pub(super) struct Paths {
     pub bin: PathBuf,
@@ -43,9 +45,11 @@ impl Paths {
             series: self.series.clone(),
             socket: self.socket.clone(),
             log_kind: self.kind("log"),
+            slow_log_kind: self.kind("slow"),
+            error_log_kind: self.kind("error"),
         }
     }
-    fn expect(&self, key: &str) -> Result<Document> {
+    fn document_for(&self, key: &str) -> Result<Document> {
         if key.is_empty() || key == self.kind("ini") {
             Ok(Document::Ini)
         } else if key == self.kind("fpm") {
@@ -171,6 +175,25 @@ impl Paths {
     }
 }
 impl PhpModule {
+    /// Original macOS template. Keep any existing user replacement and never
+    /// install a root into the system trust store.
+    pub(super) fn init_ca_cert(&self) -> Result<PathBuf> {
+        let _guard = lock(&self.files)?;
+        let folder = self.owner.create_subdirectory(Path::new("CA"))?;
+        let file = folder.join("cacert.pem");
+        if !file.try_exists()? {
+            let mut temp = tempfile::NamedTempFile::new_in(&folder)?;
+            temp.write_all(include_bytes!("cacert.pem"))?;
+            temp.as_file().sync_all()?;
+            if let Err(error) = temp.persist_noclobber(&file)
+                && error.error.kind() != std::io::ErrorKind::AlreadyExists
+            {
+                return Err(error.error.into());
+            }
+        }
+        files::checked_private_file(&file, &self.owner.path)
+    }
+
     pub(super) fn paths(&self, bin: &Path) -> Result<Paths> {
         let installed = lock(&self.verified)?
             .get(bin)
@@ -184,6 +207,16 @@ impl PhpModule {
                 "selection",
                 "The PHP-FPM installation changed. Refresh the installation list.",
             ));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let packages = self.owner.path.join("packages");
+            if bin.starts_with(&packages) && !releases::published(&packages, &installed.prefix) {
+                return Err(Error::new(
+                    "selection",
+                    "PHP package changed. Refresh the installation list.",
+                ));
+            }
         }
         let hash = format!("{:x}", Sha256::digest(bin.as_os_str().as_encoded_bytes()));
         let series = installed
@@ -225,7 +258,10 @@ impl PhpModule {
             } else {
                 include_str!("php-fpm.conf").into()
             };
-            let mut stage = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
+            let mut stage = tempfile::NamedTempFile::new_in(
+                path.parent()
+                    .ok_or_else(|| Error::new("ownership", "Invalid PHP config path"))?,
+            )?;
             stage.write_all(text.as_bytes())?;
             stage.persist_noclobber(path).map_err(|e| e.error)?;
         }
@@ -265,11 +301,34 @@ impl PhpModule {
     }
     fn log_path(&self, kind: &str) -> Result<PathBuf> {
         let p = self.resolve(kind)?;
-        if kind != p.kind("log") {
+        self.prepare(&p)?;
+        if kind == p.kind("log") {
+            return Ok(p.log);
+        }
+        let logs = p.dir.join("var/log");
+        if kind == p.kind("slow") {
+            return Ok(logs.join("php-fpm-slow.log"));
+        }
+        if kind != p.kind("error") {
             return Err(Error::new("superseded", "The PHP log selection changed"));
         }
-        self.prepare(&p)?;
-        Ok(p.log)
+        let file = files::read_config(&p.ini, &self.owner.path)?;
+        let Some(raw) = ini::directive(&file.text, "error_log").filter(|s| !s.is_empty()) else {
+            return Ok(PathBuf::new());
+        };
+        let path = Path::new(raw);
+        let path = if path.is_absolute() {
+            path.to_owned()
+        } else {
+            p.dir.join("var").join(path)
+        };
+        if path.parent() != Some(&logs) || path.extension().is_none_or(|ext| ext != "log") {
+            return Err(Error::new(
+                "outsideRoot",
+                "PHP error_log must refer to this installation's private var/log directory",
+            ));
+        }
+        Ok(path)
     }
 }
 fn revision(key: &str, file: &ConfigFile) -> Result<String> {
@@ -286,7 +345,7 @@ impl ConfigProvider for PhpModule {
     fn read_target(&self, target: &str) -> Result<ConfigFile> {
         let _guard = lock(&self.files)?;
         let p = self.resolve(target)?;
-        let doc = p.expect(target)?;
+        let doc = p.document_for(target)?;
         self.prepare(&p)?;
         let mut file = files::read_config(p.file(doc), &self.owner.path)?;
         file.revision = revision(&p.target(doc).kind, &file)?;
@@ -299,7 +358,7 @@ impl ConfigProvider for PhpModule {
         let _guard = lock(&self.files)?;
         let p = self.resolve(target)?;
         Ok(Some(
-            match p.expect(target)? {
+            match p.document_for(target)? {
                 Document::Ini => include_str!("php.ini"),
                 Document::Fpm => include_str!("php-fpm.conf"),
             }
@@ -315,7 +374,7 @@ impl ConfigProvider for PhpModule {
             return Err(Error::new("conflict", "Missing PHP document identity"));
         }
         let p = self.resolve(target)?;
-        let doc = p.expect(target)?;
+        let doc = p.document_for(target)?;
         self.prepare(&p)?;
         let current = files::read_config(p.file(doc), &self.owner.path)?;
         if self::revision(target, &current)? != revision {
@@ -336,10 +395,34 @@ impl ConfigProvider for PhpModule {
 impl LogProvider for PhpModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::read_log(&self.log_path(kind)?, &self.owner.path, kind, cursor)
+        let path = self.log_path(kind)?;
+        if path.as_os_str().is_empty() {
+            return Ok(LogChunk {
+                path,
+                text: String::new(),
+                exists: false,
+                reset: true,
+                cursor: None,
+            });
+        }
+        files::read_log(&path, &self.owner.path, kind, cursor)
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
+        if !kind.ends_with(":log") {
+            return Err(Error::new(
+                "conflict",
+                "Refresh the selected PHP log before clearing",
+            ));
+        }
         files::clear_log(&self.log_path(kind)?, &self.owner.path, kind)
+    }
+    fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
+        let _guard = lock(&self.files)?;
+        let path = self.log_path(kind)?;
+        if path.as_os_str().is_empty() {
+            return Err(Error::new("missing", "No PHP error log configured"));
+        }
+        files::clear_module_log(&path, &self.owner.path, kind, Some(id))
     }
 }

@@ -30,6 +30,7 @@ export interface FileOwner {
 export class VersionDocuments {
   private documents = new Map<string, DocumentController>()
   constructor(private owner: FileOwner, readonly display: {
+    drawer?: boolean
     configId: string
     logId: string
     logLabel(): string
@@ -125,14 +126,14 @@ function BoundFile(p: PageProps & {target: Target}) {
   if (p.log) {
     const kind = p.log.name ? target.logs?.[p.log.name] : target.kind
     if (!kind) return <View class={panel}><Empty label={t("unavailable")} /></View>
-    return <LogView editorId={p.log.id} label={p.log.label()}
+    return <LogView presentation={p.files.display.drawer ? "drawer" : undefined} editorId={p.log.id} label={p.log.label()}
       read={cursor => p.owner.log(kind, cursor)}
       reveal={() => p.owner.reveal(kind)}
       clear={cursor => p.owner.clearConfirmed ? p.owner.clearConfirmed(kind, cursor) : p.owner.clear(kind)} fail={fail} />
   }
   const document = p.files.document(target)
   const common = p.files.display.common
-  return <Configuration tools={p.owner.tools(target.kind)} editorId={p.files.display.configId}
+  return <Configuration drawer={p.files.display.drawer} tools={p.owner.tools(target.kind)} editorId={p.files.display.configId}
     document={document} check={p.owner.check} language={p.files.display.language} documentation={p.files.display.documentation}
     common={common ? setValid => common(document, setValid) : undefined} />
 }

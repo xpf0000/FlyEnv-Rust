@@ -1,6 +1,7 @@
+import questionIcon from "../../../assets/icons/question.svg"
 import installedIcon from "../../../assets/icons/ok.svg"
-import { Clipboard, Image, Scroll, signal, Text, View } from "nsh"
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "nsh/base"
+import { Clipboard, effect, Image, Scroll, signal, Text, untracked, View } from "nsh"
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tooltip } from "nsh/base"
 import { registerMessages, t } from "../../lang/index"
 import { fail, notify } from "../../core/Notification"
 import type { VersionManagerProvider } from "./Provider"
@@ -13,6 +14,7 @@ registerMessages("managerCatalog", {
   available: ["Available version", "可用版本"],
   exited: ["Package command exited with code {code}.", "包管理器命令已退出，返回码为 {code}。"],
   unknown: ["Unknown", "未知"],
+  unavailable: ["Unavailable", "不可用"],
   inactive: ["Inactive", "未激活"],
   active: ["Active", "已激活"],
   missing: ["{manager} was not found.", "未找到 {manager}。"],
@@ -39,6 +41,14 @@ registerMessages("managerCatalog", {
 
 const brewLink = "h-5 px-[3px] justify-center focus-visible:outline disabled:opacity-50"
 
+function PackageTip(p: { text: string; conflict?: boolean }) {
+  return <Tooltip delay={600} placement="top"
+    class={"rounded bg-foreground px-3 py-1.5 " + (p.conflict ? "w-[245px]" : "")}>
+    <Text class={p.conflict ? "text-xs text-card" : "font-mono text-base text-card"}
+      style={{ lineHeight: p.conflict ? 18 : 24 }}>{p.text}</Text>
+  </Tooltip>
+}
+
 async function copy(command: string) {
   if (!command) return
   try {
@@ -56,6 +66,13 @@ export function ManagerTable(p: {
 }) {
   const width = signal(640)
   const port = () => p.manager === "port"
+  const presence = () => port() && !!p.operations?.portPresenceOnly
+  effect(() => {
+    if (port() || !p.catalog.data() || p.catalog.error() || p.catalog.loading()) return
+    let mounted = true
+    untracked(() => p.operations?.checkTap?.(() => mounted))
+    return () => { mounted = false }
+  })
   const versionWidth = () => Math.min(port() ? 200 : 150, width() * 0.24)
   const installedWidth = () => Math.min(port() ? 120 : 170, width() * 0.24)
   // The original Homebrew table gives its flexible columns minimum widths of 80 and 210.
@@ -100,6 +117,12 @@ export function ManagerTable(p: {
           <If when={!!p.catalog.data()}>
             <Text class={faint}>{t("managerCatalog.retained")}</Text>
           </If>
+        </View>
+      </If>
+      <If when={!port() && !!p.catalog.data()?.missingTap && p.catalog.data()?.missingTap === p.operations?.tap && !p.catalog.error()}>
+        <View class="flex-row items-center px-3 py-1">
+          <Action id="catalog-add-tap" label={t("managerCatalog.tap", { tap: p.operations?.tap ?? "" })}
+            disabled={p.catalog.loading() || busy()} onPress={() => p.operations?.prepare()} />
         </View>
       </If>
       <If when={!port() && !!p.catalog.updates?.error()}>
@@ -150,13 +173,19 @@ export function ManagerTable(p: {
                 // the pinned manager path and exact arguments used by the PTY.
                 const command = () => {
                   const program = p.catalog.data()?.program
-                  return packageCommand(p.manager, row(), port() && !program?.elevated ? program : undefined)
+                  return packageCommand(p.manager, row(), port() && !presence() && !program?.elevated ? program : undefined)
                 }
                 const snapshot = () => port() ? undefined : p.catalog.updates?.get(row().name)
                 const versions = () => snapshot()?.installedVersions
-                const checkmark = () => !port() && row().installationKnown && !!row().installed.length && !versions()?.length
+                const conflict = () => row().conflictingFormula
+                const conflictText = () => {
+                  const tap = conflict()?.split("/").slice(0, -1).join("/")
+                  const source = !tap || tap === "homebrew/core" ? "Homebrew Core" : tap
+                  return p.operations?.conflictTip?.(source) ?? source
+                }
+                const checkmark = () => (!port() || presence()) && row().installationKnown && !!row().installed.length && !versions()?.length
                 const reason = () => snapshot()?.reason
-                const blocked = () => !row().installationKnown || !!p.catalog.error() || p.catalog.loading() || busy()
+                const blocked = () => !!conflict() || !row().installationKnown || !!p.catalog.error() || p.catalog.loading() || busy()
                 const upgrade = () => {
                   const value = snapshot()
                   if (!blocked() && value?.outdated && value.eligible) p.operations?.upgrade?.(row(), value)
@@ -177,7 +206,7 @@ export function ManagerTable(p: {
                         accessibilityLabel={t("copy") + " · " + row().name}
                         disabled={!command() || !!p.catalog.error()}
                         onPress={() => void copy(command())}
-                        tooltip={<Tip fileTool text={command() || row().name} />}
+                        tooltip={<PackageTip text={command() || row().name} />}
                         class="min-w-0 min-h-8 justify-center rounded focus-visible:outline"
                       >
                         <Text class={font + " hover:text-warning"} style={{ numberOfLines: 1 }}>
@@ -196,10 +225,17 @@ export function ManagerTable(p: {
                     </TableCell>
                     <TableCell style={{ width: installedWidth() }} class={"items-center px-2 " + (port() ? "gap-1" : "")}>
                       <If when={checkmark()}>
-                        <Image testID={"brew-installed-" + encodeURIComponent(row().name)}
+                        <Image testID={p.manager + "-installed-" + encodeURIComponent(row().name)}
                           accessibilityLabel={t("installed")} src={installedIcon} class="size-[18px] tint-success" />
                       </If>
-                      <If when={!checkmark()}>
+                      <If when={!!conflict()}>
+                        <View testID={"brew-conflict-" + encodeURIComponent(row().name)}
+                          tooltip={<PackageTip conflict text={conflictText()} />} class="flex-row items-center gap-1">
+                          <Text class="text-sm text-[#eab308]">{t("managerCatalog.unavailable")}</Text>
+                          <Image src={questionIcon} accessibilityLabel={conflictText()} class="size-3 tint-[#eab308]" />
+                        </View>
+                      </If>
+                      <If when={!checkmark() && !conflict()}>
                         <Text class={font + " text-center"} style={port() ? {} : { lineHeight: 25.76 }}>
                           {!row().installationKnown
                             ? t("managerCatalog.unknown")
@@ -215,7 +251,7 @@ export function ManagerTable(p: {
                       </If>
                       <If
                         when={
-                          p.manager === "port" &&
+                          p.manager === "port" && !presence() &&
                           row().installationKnown &&
                           !!row().installed.length
                         }
@@ -247,7 +283,7 @@ export function ManagerTable(p: {
                         <Button
                           testID={"change-" + p.manager + "-" + encodeURIComponent(row().name)}
                           accessibilityLabel={t(row().installed.length ? "uninstall" : "install")}
-                          class={port() ? button + " h-8 px-2" : brewLink}
+                          class={port() && !presence() ? button + " h-8 px-2" : brewLink}
                           disabled={blocked()}
                           onPress={() => p.operations?.run(p.manager, row())}
                         >

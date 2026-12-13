@@ -1,8 +1,14 @@
 //! Verified PHP-FPM installations and private foreground pools on Unix.
 #![cfg(unix)]
+#[cfg(target_os = "macos")]
+mod catalog;
+mod disabled;
 mod discovery;
 mod document;
 mod fastcgi;
+mod ini;
+#[cfg(target_os = "macos")]
+mod releases;
 mod service;
 use flyenv_core::version_preferences;
 use flyenv_module_api::{
@@ -23,13 +29,31 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+#[cfg(target_os = "macos")]
 pub const MANIFEST: ModuleManifest = ModuleManifest {
+    type_flag: "php",
+    capabilities: &[
+        "installations",
+        "service",
+        "check",
+        "config",
+        "logs",
+        "versions",
+        "packageCatalog",
+    ],
+};
+#[cfg(not(target_os = "macos"))]
+pub const MANIFEST: ModuleManifest = BASE_MANIFEST;
+#[cfg(not(target_os = "macos"))]
+const BASE_MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "php",
     capabilities: &["installations", "service", "check", "config", "logs"],
 };
 
 pub struct PhpModule {
     owner: ManagedDirectory,
+    #[cfg(target_os = "macos")]
+    packages: releases::Packages,
     environment: Arc<DiscoveryEnvironment>,
     cache: Arc<VersionCache>,
     scans: ScanControl,
@@ -54,6 +78,8 @@ impl PhpModule {
             .tempdir_in("/tmp")?;
         Ok(Self {
             owner,
+            #[cfg(target_os = "macos")]
+            packages: Default::default(),
             cache,
             environment,
             sockets,
@@ -82,6 +108,14 @@ impl SoftwareModule for PhpModule {
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
     }
+    #[cfg(target_os = "macos")]
+    fn versions(&self) -> Option<&dyn flyenv_module_api::module::VersionProvider> {
+        Some(self)
+    }
+    #[cfg(target_os = "macos")]
+    fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
+        Some(catalog::spec())
+    }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)
     }
@@ -103,11 +137,30 @@ impl SoftwareModule for PhpModule {
         struct Empty {}
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
+        struct TapState {
+            attempted: bool,
+        }
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
         struct Select {
             bin: Option<PathBuf>,
             document: Option<document::Document>,
         }
         vec![
+            ModuleOperation::new("initCaCert", |_: Empty| self.init_ca_cert()),
+            ModuleOperation::new("brewInitiated", |args: TapState| {
+                let _files = lock(&self.files)?;
+                let file = "brew-initiated.json";
+                if args.attempted {
+                    flyenv_shared::preferences::write(&self.owner.path, file, true)
+                } else {
+                    flyenv_shared::preferences::read(&self.owner.path, file)
+                }
+                .map_err(|e| flyenv_shared::Error::new("preferences", e))
+            }),
+            ModuleOperation::new("disabledFunctions", |row| self.disabled(row)),
+            ModuleOperation::new("saveDisabledFunctions", |edit| self.save_disabled(edit)),
+            ModuleOperation::new("saveFunctionCandidates", |edit| self.save_candidates(edit)),
             ModuleOperation::new("serviceStatuses", |_: Empty| self.statuses()),
             ModuleOperation::new("documentTarget", |req: Select| {
                 let _files = lock(&self.files)?;
@@ -120,6 +173,14 @@ impl SoftwareModule for PhpModule {
         ]
     }
     fn shutdown(&self) -> Result<()> {
-        self.stop_all()
+        #[cfg(target_os = "macos")]
+        let download = self
+            .packages
+            .transfer
+            .shutdown(std::time::Duration::from_secs(5));
+        self.stop_all()?;
+        #[cfg(target_os = "macos")]
+        download?;
+        Ok(())
     }
 }
