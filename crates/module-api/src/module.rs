@@ -28,6 +28,13 @@ pub trait InstallationProvider: Send + Sync {
         false
     }
 
+    /// Called again inside the command environment transaction, so that a
+    /// pending removal cannot race the creation of a PATH entry or alias.
+    #[cfg(target_os = "macos")]
+    fn check_command_target(&self, _bin: &Path) -> Result<()> {
+        Ok(())
+    }
+
     /// Advances when this provider publishes or removes managed software.
     fn installation_revision(&self) -> u64 {
         0

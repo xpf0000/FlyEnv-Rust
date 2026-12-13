@@ -34,6 +34,19 @@ pub struct SignedBinary {
 
 pub trait Publisher: Default + Send + Sync + 'static {
     const BIN: &'static str;
+    const EXECUTABLE: &'static str = Self::BIN;
+    const DIRECTORY: &'static str = "packages";
+    const STAGING_MARKER: Option<&'static str> = None;
+    fn dirname(version: &str) -> String {
+        format!("{}-{version}", Self::BIN)
+    }
+    fn extract(
+        archive: &Path,
+        staging: &tempfile::TempDir,
+        _version: &str,
+    ) -> Result<tempfile::TempDir> {
+        unpack(archive, staging, Self::ARCHIVE.0)
+    }
     const ARCHIVE: (Format, &'static str) = (Format::Zip, "zip");
     const SIGNED_BINARY: Option<SignedBinary> = None;
     /// A bundled sample may have become user configuration since installation.
@@ -140,7 +153,7 @@ fn snapshot<P: Publisher>(root: &Path, dir: &Path, version: &str) -> Result<Snap
     {
         return Err(Error::new("ownership", "Installation receipt changed"));
     }
-    let bin = dir.join(P::BIN);
+    let bin = dir.join(P::EXECUTABLE);
     if !bin.try_exists()? {
         return Err(Error::new("ownership", "Executable is missing"));
     }
@@ -175,7 +188,7 @@ impl<P: Publisher> Packages<P> {
         };
         dir.parent() == Some(packages)
             && P::valid(version)
-            && bin == dir.join(P::BIN)
+            && bin == dir.join(P::EXECUTABLE)
             && snapshot::<P>(packages, dir, version).is_ok()
     }
 
@@ -185,14 +198,14 @@ impl<P: Publisher> Packages<P> {
         let mut catalog = lock(&self.catalog)?;
         let cache = owner.create_subdirectory(Path::new("cache"))?;
         let versions = P::catalog(&cache)?;
-        let root = owner.create_subdirectory(Path::new("packages"))?;
+        let root = owner.create_subdirectory(Path::new(P::DIRECTORY))?;
         let mut entries = BTreeMap::new();
         let mut rows = Vec::new();
         for version in versions {
             if !P::valid(&version) {
                 return Err(Error::new("source", "Invalid release version"));
             }
-            let dir = root.join(format!("{}-{version}", P::BIN));
+            let dir = root.join(P::dirname(&version));
             let (state, removal_identity) = match snapshot::<P>(&root, &dir, &version) {
                 Ok(current) => {
                     let identity = current.identity()?;
@@ -217,13 +230,36 @@ impl<P: Publisher> Packages<P> {
         *catalog = entries;
         Ok(rows)
     }
+    /// A provider with an independent transfer per release supplies its own
+    /// catalog admission. Re-read the local identity even for offline removals.
+    pub fn inspect_release(
+        &self,
+        owner: &ManagedDirectory,
+        version: &str,
+    ) -> Result<Option<String>> {
+        if !P::valid(version) {
+            return Err(Error::new("source", "Invalid release version"));
+        }
+        let mut catalog = lock(&self.catalog)?;
+        let root = owner.create_subdirectory(Path::new(P::DIRECTORY))?;
+        let dir = root.join(P::dirname(version));
+        let state = if dir.try_exists()? {
+            Some(snapshot::<P>(&root, &dir, version)?)
+        } else {
+            None
+        };
+        let identity = state.as_ref().map(Snapshot::identity).transpose()?;
+        catalog.insert(version.to_owned(), state);
+        Ok(identity)
+    }
+
     pub fn install(&self, owner: &ManagedDirectory, version: &str) -> Result<Progress> {
         if !lock(&self.catalog)?.contains_key(version) {
             return Err(Error::new("catalog", "Choose a listed release"));
         }
-        let packages = owner.create_subdirectory(Path::new("packages"))?;
+        let packages = owner.create_subdirectory(Path::new(P::DIRECTORY))?;
         let cache = owner.create_subdirectory(Path::new("cache"))?;
-        let destination = packages.join(format!("{}-{version}", P::BIN));
+        let destination = packages.join(P::dirname(version));
         if destination.is_symlink() {
             return Err(Error::new("ownership", destination.display()));
         }
@@ -274,8 +310,8 @@ impl<P: Publisher> Packages<P> {
             return Err(changed());
         }
         let warning = self.transfer.while_idle(|| {
-            let root = owner.path.join("packages");
-            let dir = root.join(format!("{}-{version}", P::BIN));
+            let root = owner.path.join(P::DIRECTORY);
+            let dir = root.join(P::dirname(version));
             let check = |path: &Path| -> Result<()> {
                 if snapshot::<P>(&root, path, version)? != *expected
                     || bundled_config::<P>(path)? != expected.bundled_config
@@ -425,7 +461,10 @@ fn install<P: Publisher>(
     validate: impl Fn() -> Result<()>,
 ) -> Result<()> {
     let staging = ctx.staging()?;
-    let (format, extension) = P::ARCHIVE;
+    if let Some(marker) = P::STAGING_MARKER {
+        File::create_new(staging.path().join(marker))?;
+    }
+    let (_, extension) = P::ARCHIVE;
     let extension = P::SIGNED_BINARY.map_or(extension, |signed| signed.extension);
     let archive = staging.path().join(format!("download.{extension}"));
     let cached = cache.join(format!("{}-{version}.{extension}", P::BIN));
@@ -448,7 +487,7 @@ fn install<P: Publisher>(
         // Install a separate inode. Editing a cached download must never
         // change the installed command or invalidate its receipt.
         let tree = tempfile::tempdir_in(staging.path())?;
-        let command = tree.path().join(P::BIN);
+        let command = tree.path().join(P::EXECUTABLE);
         fs::copy(&archive, &command)?;
         if !(signed.verify)(ctx, &command, version, &proof)? {
             return Err(Error::new("checksum", "Invalid publisher signature"));
@@ -458,13 +497,13 @@ fn install<P: Publisher>(
         tree
     } else {
         ctx.installing()?;
-        unpack(&archive, &staging, format)?
+        P::extract(&archive, &staging, version)?
     };
     let root = P::root(tree.path(), version);
     validate()?;
     let directory = directory_id(&root)?;
     P::verify(ctx, &root, version)?;
-    let bin = checked_private_file(&root.join(P::BIN), &root)?;
+    let bin = checked_private_file(&root.join(P::EXECUTABLE), &root)?;
     let executable = Fingerprint::read(&bin)?;
     validate()?;
     let resources = match P::prepare(ctx, &bin, cache) {

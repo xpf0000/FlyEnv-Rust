@@ -47,7 +47,7 @@ fn path_dirs() -> Vec<PathBuf> {
         .collect()
 }
 
-fn executable(path: &Path) -> bool {
+pub(super) fn executable(path: &Path) -> bool {
     let Ok(meta) = path.metadata() else {
         return false;
     };
@@ -223,8 +223,71 @@ impl NodeModule {
             cwd: Some(project.path),
             env: BTreeMap::from([("PATH".to_owned(), path_env.to_string_lossy().into_owned())]),
         };
-        self.terminals
-            .open(options, owner, command)
-            .map_err(tty_error)
+        let launch = || {
+            self.terminals
+                .open(options, owner, command)
+                .map_err(tty_error)
+        };
+        #[cfg(target_os = "macos")]
+        return self.runtime_terminal(&node, launch);
+        #[cfg(not(target_os = "macos"))]
+        launch()
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn runtime_terminal(
+        &self,
+        bin: &Path,
+        launch: impl FnOnce() -> Result<Opened>,
+    ) -> Result<Opened> {
+        let mut active = flyenv_shared::lock(&self.packages.sessions)?;
+        let inherited;
+        let bin = if bin.as_os_str().is_empty() {
+            inherited = self.inherited_runtime(None)?;
+            let Some(path) = inherited.as_deref() else {
+                return launch();
+            };
+            path
+        } else {
+            bin
+        };
+        active.retain(|id, _| !matches!(self.terminals.running(*id), Ok(None | Some(false))));
+        self.check_tool_runtime(bin)?;
+        if !executable(bin) || bin.canonicalize()? != bin {
+            return Err(Error::new("selection", "Node runtime changed"));
+        }
+        let opened = launch()?;
+        // Reattaching after a PATH change must keep protecting the executable
+        // resolved when this PTY was first launched.
+        if !opened.resumed {
+            active.insert(opened.id, bin.to_owned());
+        }
+        Ok(opened)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn while_runtime_idle<T>(
+        &self,
+        bin: &Path,
+        op: impl FnOnce() -> Result<T>,
+    ) -> Result<T> {
+        self.projects.with_runtime_idle(bin, || {
+            let sessions = flyenv_shared::lock(&self.packages.sessions)?;
+            for (id, path) in sessions.iter() {
+                if path == bin
+                    && self
+                        .terminals
+                        .running(*id)
+                        .map_err(|e| Error::new("terminal", e))?
+                        == Some(true)
+                {
+                    return Err(Error::new(
+                        "running",
+                        "Finish project creation or stop the package script before uninstalling",
+                    ));
+                }
+            }
+            op()
+        })
     }
 }

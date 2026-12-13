@@ -8,8 +8,8 @@
 | --- | --- |
 | PHP 项目 | [PHPJ1–5](modules/php-projects.md) 第一标签已接入。[实测](evidence/macos/php-projects.md)双 PHP HTTP、独立 FPM、侧栏启停、重开、快编换 CLI 和十组对照。[后审](reviews/php-projects-post.md)修正冷启动状态及 FPM 失败传播。终端授权、外部 PID、旧数据与托盘实点待验。 |
 | PHP 新建项目 | [PHPN1–6](modules/php-create.md) 两个普通入口、跨页恢复、冲突重试、真实离线 Composer、站点保存和 Nginx/FPM [实测](evidence/macos/php-create.md)。[后审](reviews/php-create-post.md)补晚取消、回执丢失、受管 PHAR 副本、站点默认 PHP 与静态确认。原生目录面板、代理设置和在线创建待验。|
-| 语言新建项目 | [LCR1–7](modules/language-create.md) 三语言与站点已接。[实测](evidence/macos/language-create.md)正式 AppKit、42 组图、真实 PTY 和受控命令 36 模板、离线 Go。[后审](reviews/language-create-post.md)确认失败中断、终态和扫描修复。下一步补 Node 版本与 .npmrc，复核第五页签。系统面板、Finder、应用代理联动和在线安装待验。 |
-| Node 版本 | [NV1–6](modules/node-versions.md) 与[前审](reviews/node-versions-pre.md)、[原版 34 图](evidence/macos/original/node-versions/measurements.md)。下一步接入官方预编译包、fnm、nvm 与共享环境管理。 |
+| 语言新建项目 | [LCR1–7](modules/language-create.md) 三语言与站点已接。[实测](evidence/macos/language-create.md)正式 AppKit、42 组图、真实 PTY 和受控命令 36 模板、离线 Go。[后审](reviews/language-create-post.md)确认失败中断、终态和扫描修复。已补齐 Node 的五个页签入口。系统面板、Finder、应用代理联动和在线安装待验。 |
+| Node 版本 | [NV1–6](modules/node-versions.md) 与[前审](reviews/node-versions-pre.md)、[原版 34 图](evidence/macos/original/node-versions/measurements.md)。已接入版本页、下载、命令环境和管理器终端。[真实归档与隔离工具验证](evidence/macos/node-versions.md)通过，中英文四个正式窗口及[后审](reviews/node-versions-post.md)验证真实下载安装、目录冲突保留、HTTP 失败、切换及终端重挂。管理器在线装卸、应用代理、历史设置导入待验。 |
 | Node 用户配置 | [NCM1–4](modules/node-npmrc.md) 已接入，[8 个正式窗口](evidence/macos/node-npmrc.md)验证 56 个选项的代表性联动、立即保存、外改重载、重开、缺失和空文件。[后审](reviews/node-npmrc-post.md)确认冲突恢复与解析修复。待系统文件面板、旧偏好和运行中项目。 |
 | PHP 扩展 | [实测](evidence/macos/php-extension.md)两版各 62 项、两来源只读目录、隔离 tap 重试和剪贴板通过。Homebrew 扩展在真实 PTY 和受控管理器上通过安装、升级、清理、缺库重挂及显式重试。[后审](reviews/php-extension-post.md)复验修订号、迟到预览和结果未知互斥。[PHE6](modules/php-extension.md) 私有 MacPorts 取消、失败和成功写入、两来源删除与 AppKit 重挂通过。未验 Finder、系统目录权限与系统包变更。 |
 | PHP 双入口 | [实测](evidence/macos/php-entry.md)覆盖两池、指定行 php.ini 保存重启、17 项常用设置、禁用函数、三种日志和隐藏两个入口时的不同效果。[独立后审](reviews/php-entry-post.md)记录无效行、项目、新建和扩展的缺口。 |

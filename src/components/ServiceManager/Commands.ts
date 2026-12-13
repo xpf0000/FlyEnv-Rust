@@ -41,9 +41,10 @@ type Mutation =
   | { route: "changeAlias"; data: Omit<AliasRequest, keyof ProfileRequest> }
   | { route: "repairProfiles"; data: Record<string, never> }
 
-async function save(bin: string, op: Mutation) {
+async function save(bin: string, op: Mutation, allowed = () => true) {
   try {
     const receipt = await commands.change(bin, async ({ revision, isolated }) => {
+      if (!allowed()) return null
       const target = op.route === "setCommandPath" ? t(op.data.enabled ? "commands.add" : "commands.remove") + " · " + bin + "\n" : ""
       if (!isolated && !(await confirm(t("commands.confirm"), target + t("commands.profiles")))) return null
       return request<CommandEnvironment>("application." + op.route, { ...op.data, revision, confirmed: !isolated })
@@ -76,6 +77,9 @@ async function save(bin: string, op: Mutation) {
 export async function togglePath(module: string, bin: string) {
   if (commands.state() && !commands.unavailable()) return save(bin, { route: "setCommandPath", data: { module, bin, enabled: !managed(bin) } })
   return false
+}
+export function enablePathIfFree(module: string, bin: string, available: () => boolean) {
+  return save(bin, { route: "setCommandPath", data: { module, bin, enabled: true } }, available)
 }
 export const changeAlias = (module: string, bin: string, id: string | null, name: string | null, interpreter?: string | null) =>
   save(bin, { route: "changeAlias", data: { module, bin, id, name, interpreter: interpreter ?? null } })

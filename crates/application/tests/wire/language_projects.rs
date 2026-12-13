@@ -131,6 +131,29 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         let (args, opened) = script_sample(app, root, save["project"].clone());
         operations["runScript"] = json!({"args":args,"result":opened});
         operations["package"] = json!({"args":id,"result":package});
+        #[cfg(target_os = "macos")]
+        {
+            for method in ["localVersions", "currentNodeTool"] {
+                operations[method] = json!({"args":{},"result":call(method,json!({}))});
+            }
+            let query = json!({"version":"24.14.0","cancel":false});
+            assert!(
+                app.request("node.ext.versionProgress", &query.to_string())
+                    .is_err()
+            );
+            operations["versionProgress"] = json!({"args":query,"result":{"state":"installing","percent":100,"error":null,"warning":null}});
+            let open = json!({"tool":"fnm","action":"install","source":"shell","version":"24.14.0","confirmed":false,"deactivateLibuuid":false,"cols":80,"rows":24,"resumeOnly":false});
+            assert!(
+                app.request("node.ext.managerOpen", &open.to_string())
+                    .is_err()
+            );
+            assert!(
+                app.request("node.ext.managerStatus", r#"{"tool":"unknown"}"#)
+                    .is_err()
+            );
+            operations["managerOpen"] = json!({"args":open,"result":flyenv_terminal::Opened{id:6,pid:Some(33),resumed:false}});
+            operations["managerStatus"] = json!({"args":{"tool":"fnm"},"result":{"installed":false,"version":"","current":"","versions":[],"brew":true,"port":false}});
+        }
         Box::new(
             flyenv_node::NodeModule::with_discovery(
                 other.path(),

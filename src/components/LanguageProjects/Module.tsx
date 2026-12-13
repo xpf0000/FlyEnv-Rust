@@ -35,7 +35,7 @@ type Options = {
   archiveHomepage?: string
   catalogHomepage?: string
   staticSource?: (refreshInstalled: () => Promise<boolean>) => StaticController
-  additional?: (refreshInstalled: () => Promise<boolean>, current: () => boolean) => {
+  additional?: (refreshInstalled: () => Promise<boolean>, current: () => boolean, forgetRemoved: (bin: string) => Promise<void>) => {
     tabs: ModuleTab[]
     beforeCreation?: boolean
     dirty?: () => boolean
@@ -68,7 +68,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       catalogs, operations, static: staticSource,
       homepage: homepage ? { label: metadata.label.en, url: homepage } : undefined,
     } : undefined
-    const additional = options.additional?.(list.refreshAfterChange, current)
+    const additional = options.additional?.(list.refreshAfterChange, current, table.forgetRemoved)
     const tab = signal("projects")
     let installedLoaded = false
     const loadInstalled = async () => {
@@ -81,7 +81,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
     const tabs = [
       { id: "projects", title: options.title, page: workspace.page },
       { id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider}
-        onNavigate={versions ? tab.set : undefined} /> },
+        onNavigate={versions || additional?.tabs.some(item => item.id === "versions") ? tab.set : undefined} /> },
       ...(versions ? [{ id: "versions", title: () => t("versions"),
         page: RemovalPrompt
           ? () => <><VersionManager provider={versions} /><RemovalPrompt /></>

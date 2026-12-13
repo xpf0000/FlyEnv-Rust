@@ -10,11 +10,19 @@ use std::{
 pub(crate) fn binaries(
     batch: &DirectoryBatch,
     permit: &ScanPermit<'_>,
+    #[cfg(target_os = "macos")] detected: Option<PathBuf>,
 ) -> Result<BTreeMap<PathBuf, &'static str>> {
     let mut found = BTreeMap::new();
+    #[cfg(not(target_os = "macos"))]
+    let detected = None;
     for (base, subdir, suffix, source) in [
-        (fnm_root(), "node-versions", "installation/bin/node", "fnm"),
-        (absolute_env("NVM_DIR"), "versions/node", "bin/node", "nvm"),
+        (
+            fnm_root(detected),
+            "node-versions",
+            "installation/bin/node",
+            "fnm",
+        ),
+        (nvm_root(), "versions/node", "bin/node", "nvm"),
     ] {
         let Some(base) = base else { continue };
         let versions = base.join(subdir);
@@ -47,14 +55,25 @@ pub(crate) fn binaries(
     Ok(found)
 }
 
-fn absolute_env(key: &str) -> Option<PathBuf> {
+pub(super) fn absolute_env(key: &str) -> Option<PathBuf> {
     env::var_os(key)
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
 }
 
-fn fnm_root() -> Option<PathBuf> {
+pub(super) fn nvm_root() -> Option<PathBuf> {
+    absolute_env("NVM_DIR").or_else(|| {
+        if cfg!(target_os = "macos") {
+            absolute_env("HOME").map(|home| home.join(".nvm"))
+        } else {
+            None
+        }
+    })
+}
+
+pub(super) fn fnm_root(detected: Option<PathBuf>) -> Option<PathBuf> {
     absolute_env("FNM_DIR")
+        .or(detected)
         .or_else(|| absolute_env("XDG_DATA_HOME").map(|p| p.join("fnm")))
         .or_else(|| {
             let base = if cfg!(target_os = "macos") {

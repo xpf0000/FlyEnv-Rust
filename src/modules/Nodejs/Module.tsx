@@ -1,4 +1,5 @@
 import { platform } from "nsh"
+import { versionsTab } from "./Versions/Index"
 import { userConfiguration } from "./Npmrc"
 import templates from "../../../contracts/node-templates.json"
 import { languageCreation } from "../../components/ProjectCreation/Language"
@@ -23,10 +24,17 @@ export function createNodeModule(sessions: TerminalSessions, openLicense: () => 
     asideIndex: 17,
     isService: true,
     isTray: true,
-    capabilities: ["installations", "projectServices", "config", "logs", "terminal"],
+    capabilities: ["installations", "versions", "projectServices", "config", "logs", "terminal"],
   }, {
     openLicense, creation,
-    additional: platform.os === "macos" ? userConfiguration : undefined,
+    additional: platform.os === "macos" ? (refresh, _, forget) => {
+      const config = userConfiguration()
+      const { tab, state } = versionsTab(refresh, forget)
+      return {
+        ...config, tabs: [tab, ...config.tabs], pending: () => state.pending() || config.pending(),
+        refreshInstalled: state.refreshInstalled, dispose: state.dispose,
+      }
+    } : undefined,
     title: () => t("nodeProjects.title"),
     runtimeLabel: () => t("nodeProjects.bind"),
     rowAction: {

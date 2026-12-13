@@ -4,7 +4,7 @@ import { button, Empty, font, panel } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import { fail, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
-import { TableSearch } from "./TableSearch"
+import { TableSearch } from "../../components/UI/TableSearch"
 
 registerMessages("phpDisabled", {
   title: ["Disable Functions", "禁用函数"],

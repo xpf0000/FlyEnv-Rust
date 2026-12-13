@@ -5,6 +5,12 @@ mod managers;
 mod npmrc;
 mod package;
 mod scripts;
+#[cfg(target_os = "macos")]
+mod tools;
+#[cfg(target_os = "macos")]
+mod unpack;
+#[cfg(target_os = "macos")]
+mod versions;
 use flyenv_core::language_projects::{
     LanguageProject, LanguageProjects, ProjectEntitlement, ProjectRuntime,
 };
@@ -39,6 +45,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "node",
     capabilities: &[
         "installations",
+        "versions",
         "projectServices",
         "config",
         "logs",
@@ -47,6 +54,10 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 };
 
 pub struct NodeModule {
+    #[cfg(target_os = "macos")]
+    packages: versions::Packages,
+    #[cfg(target_os = "macos")]
+    tools: tools::Operations,
     projects: LanguageProjects,
     #[cfg(target_os = "macos")]
     scaffolder: flyenv_core::language_projects::Scaffolder,
@@ -120,6 +131,10 @@ impl NodeModule {
                 );
                 Ok(())
             }),
+            #[cfg(target_os = "macos")]
+            packages: versions::Packages::new(&owner)?,
+            #[cfg(target_os = "macos")]
+            tools: Default::default(),
             projects: LanguageProjects::with_entitlement(owner, entitlement),
             scans: Default::default(),
             cache,
@@ -143,6 +158,17 @@ fn parse_version((success, output): (bool, String)) -> Result<String> {
 }
 
 impl InstallationProvider for NodeModule {
+    #[cfg(target_os = "macos")]
+    fn check_command_target(&self, bin: &Path) -> Result<()> {
+        self.check_tool_runtime(bin)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn installation_revision(&self) -> u64 {
+        self.packages
+            .revision
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
     fn scan(&self, directories: &[PathBuf]) -> Result<Vec<Installation>> {
         scan::with_deadline(scan::deadline(), || {
             self.environment.generation();
@@ -163,10 +189,23 @@ impl InstallationProvider for NodeModule {
     ) -> Result<InstallationScan> {
         let permit = self.scans.start()?;
         #[cfg(unix)]
-        let managers = managers::binaries(batch, &permit)?;
+        let managers = managers::binaries(
+            batch,
+            &permit,
+            #[cfg(target_os = "macos")]
+            self.detected_fnm_root()?,
+        )?;
         #[cfg(not(unix))]
         let managers = std::collections::BTreeMap::<PathBuf, &str>::new();
         let mut roots = directories.to_vec();
+        #[cfg(target_os = "macos")]
+        let packages = self.packages.binaries()?;
+        #[cfg(target_os = "macos")]
+        roots.extend(
+            packages
+                .iter()
+                .filter_map(|bin| bin.parent().map(Path::to_owned)),
+        );
         roots.extend(
             managers
                 .keys()
@@ -202,6 +241,12 @@ impl InstallationProvider for NodeModule {
                     .unwrap_or(item.source)
             } else {
                 item.source
+            };
+            #[cfg(target_os = "macos")]
+            let source = if packages.contains(&item.bin) {
+                "FlyEnv"
+            } else {
+                source
             };
             report.record(
                 Installation {
@@ -250,6 +295,23 @@ impl VersionPreferencesProvider for NodeModule {
 }
 
 impl ProjectRuntime for NodeModule {
+    #[cfg(target_os = "macos")]
+    fn inherited_runtime(&self, path: Option<&std::ffi::OsStr>) -> Result<Option<PathBuf>> {
+        let inherited = std::env::var_os("PATH");
+        let Some(path) = path.or(inherited.as_deref()) else {
+            return Ok(None);
+        };
+        let Some(bin) = std::env::split_paths(path)
+            .filter(|dir| dir.is_absolute())
+            .map(|dir| dir.join("node"))
+            .find(|file| scripts::executable(file))
+        else {
+            return Ok(None);
+        };
+        let bin = bin.canonicalize()?;
+        self.check_tool_runtime(&bin)?;
+        Ok(Some(bin))
+    }
     fn known(&self, bin: &Path) -> Result<(String, PathBuf)> {
         lock(&self.verified)?
             .get(bin)
@@ -261,6 +323,8 @@ impl ProjectRuntime for NodeModule {
             module::InstallationProvider, preferences::VersionPreferencesProvider,
         };
         let bin = Path::new(&project.bin_bin);
+        #[cfg(target_os = "macos")]
+        self.check_tool_runtime(bin)?;
         if !lock(&self.verified)?.contains_key(bin) {
             self.scan(&self.get_preferences()?.dirs)?;
         }
@@ -303,7 +367,12 @@ impl SoftwareModule for NodeModule {
         Some(&self.projects)
     }
     fn shutdown(&self) -> Result<()> {
-        self.projects.shutdown()
+        #[cfg(target_os = "macos")]
+        let downloads = self.packages.shutdown();
+        self.projects.shutdown()?;
+        #[cfg(target_os = "macos")]
+        downloads?;
+        Ok(())
     }
     fn owned_project_statuses(&self) -> Result<Vec<flyenv_module_api::service::ServiceStatus>> {
         self.projects.owned_statuses()
@@ -317,7 +386,14 @@ impl SoftwareModule for NodeModule {
         use flyenv_module_api::module::ModuleOperation;
         let mut operations = self.projects.operations(self);
         #[cfg(target_os = "macos")]
-        operations.extend(self.scaffolder.operations());
+        {
+            operations.extend(
+                self.scaffolder
+                    .operations_with_launch(|bin, launch| self.runtime_terminal(bin, launch)),
+            );
+            operations.extend(self.tool_operations());
+            operations.extend(self.version_operations());
+        }
         operations.push(ModuleOperation::new("package", |args: ProjectId| {
             package::read(&self.projects.project_directory(&args.id)?)
         }));
@@ -330,6 +406,10 @@ impl SoftwareModule for NodeModule {
         MANIFEST
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
+        Some(self)
+    }
+    #[cfg(target_os = "macos")]
+    fn versions(&self) -> Option<&dyn flyenv_module_api::module::VersionProvider> {
         Some(self)
     }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {

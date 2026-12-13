@@ -156,6 +156,7 @@ impl ListCache {
         provider: &dyn flyenv_module_api::module::InstallationProvider,
     ) -> Result<CommandSelection> {
         use flyenv_platform::version_cache::Fingerprint;
+        provider.check_command_target(bin)?;
         let revision = provider.installation_revision();
         let stale = || Error::new("selection", "Refresh the installation list");
         let state = lock(&self.state)?;

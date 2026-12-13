@@ -6,6 +6,9 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+mod prefixed;
+pub use prefixed::unpack_prefixed_xz;
+
 const UNPACK_LIMIT: u64 = 512 * 1024 * 1024;
 const ENTRY_LIMIT: usize = 10_000;
 #[derive(Clone, Copy, PartialEq)]
@@ -36,14 +39,7 @@ struct Extraction<'a> {
     entry_limit: usize,
 }
 impl Extraction<'_> {
-    fn entry(
-        &mut self,
-        path: &Path,
-        kind: tar::EntryType,
-        size: u64,
-        reader: impl Read,
-        executable: bool,
-    ) -> Result<()> {
+    fn reserve(&mut self, path: &Path, size: u64) -> Result<PathBuf> {
         let name = relative(path)?;
         if self.seen.len() >= self.entry_limit
             || !self.seen.insert(name.clone())
@@ -54,6 +50,18 @@ impl Extraction<'_> {
                 "Too many entries, duplicate path or archive too large",
             ));
         }
+        Ok(name)
+    }
+
+    fn entry(
+        &mut self,
+        path: &Path,
+        kind: tar::EntryType,
+        size: u64,
+        reader: impl Read,
+        executable: bool,
+    ) -> Result<()> {
+        let name = self.reserve(path, size)?;
         let path = self.dest.join(name);
         if kind.is_dir() {
             fs::create_dir_all(&path)?;
@@ -127,14 +135,18 @@ fn decode(input: &Path, dest: &Path, format: Format) -> Result<()> {
             }
             Ok(())
         }
-        Format::TarXz => {
-            let decoder = xz2::stream::Stream::new_stream_decoder(128 * 1024 * 1024, 0)
-                .map_err(|e| Error::new("archive", e))?;
-            let decoded = xz2::read::XzDecoder::new_stream(BufReader::new(file), decoder);
-            decode_tar(&mut extract, decoded, false)
-        }
+        Format::TarXz => decode_tar(&mut extract, xz(file)?, false),
         Format::TarGz => decode_tar(&mut extract, flate2::read::GzDecoder::new(file), true),
     }
+}
+
+fn xz(file: File) -> Result<impl Read> {
+    let decoder = xz2::stream::Stream::new_stream_decoder(128 * 1024 * 1024, 0)
+        .map_err(|e| Error::new("archive", e))?;
+    Ok(xz2::read::XzDecoder::new_stream(
+        BufReader::new(file),
+        decoder,
+    ))
 }
 
 fn decode_tar(
@@ -142,10 +154,7 @@ fn decode_tar(
     decoded: impl Read,
     executable_bits: bool,
 ) -> Result<()> {
-    // Cap metadata and padding as well as regular-file payloads.
-    let mut archive = tar::Archive::new(decoded.take(UNPACK_LIMIT + 32 * 1024 * 1024));
-    for entry in archive.entries()? {
-        let entry = entry?;
+    visit_tar(decoded, |entry| {
         let ty = entry.header().entry_type();
         if !ty.is_dir() && !ty.is_file() {
             return Err(Error::new(
@@ -155,7 +164,18 @@ fn decode_tar(
         }
         let path = entry.path()?.into_owned();
         let executable = executable_bits && ty.is_file() && entry.header().mode()? & 0o111 != 0;
-        extract.entry(&path, ty, entry.size(), entry, executable)?;
+        extract.entry(&path, ty, entry.size(), entry, executable)
+    })
+}
+
+fn visit_tar<R: Read>(
+    decoded: R,
+    mut visit: impl FnMut(tar::Entry<'_, io::Take<R>>) -> Result<()>,
+) -> Result<()> {
+    // Cap metadata and padding as well as regular-file payloads.
+    let mut archive = tar::Archive::new(decoded.take(UNPACK_LIMIT + 32 * 1024 * 1024));
+    for entry in archive.entries()? {
+        visit(entry?)?;
     }
     // Consume the trailer so decompressor integrity failures are observed.
     let mut reader = archive.into_inner();

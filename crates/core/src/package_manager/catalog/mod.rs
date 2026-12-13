@@ -20,7 +20,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn locate(source: PackageSource, include_broken: bool) -> Result<Option<PathBuf>> {
+pub fn locate(source: PackageSource, include_broken: bool) -> Result<Option<PathBuf>> {
     let (name, defaults): (&str, &[&str]) = match source {
         PackageSource::Brew if cfg!(target_os = "macos") => (
             "brew",

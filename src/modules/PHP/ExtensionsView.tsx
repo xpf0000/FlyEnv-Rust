@@ -4,7 +4,7 @@ import installed from "../../../assets/icons/ok.svg"
 import { Empty, font, Glyph, panel, Tip } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import { registerMessages, t } from "../../lang"
-import { TableSearch } from "./TableSearch"
+import { TableSearch } from "../../components/UI/TableSearch"
 import type { ExtensionSource } from "./Wire"
 
 registerMessages("phpExtensions", {

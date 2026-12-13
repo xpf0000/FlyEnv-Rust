@@ -50,12 +50,14 @@ export function Check(p: {
   )
 }
 export interface Choice {
+  disabled?: boolean
   value: string
   title: string
 }
 export function Segments(p: {
   items: Choice[]
   joined?: boolean | "small"
+  onCard?: boolean
   value: string
   onChange: (v: string) => void
   id?: string
@@ -65,7 +67,8 @@ export function Segments(p: {
     <Tabs
       testID={p.id}
       class={p.joined
-        ? "flex-row flex-wrap shrink rounded overflow-hidden border border-input bg-onboarding-card"
+        ? "flex-row flex-wrap shrink rounded overflow-hidden border border-input " +
+          (p.onCard ? "self-start bg-card" : "bg-onboarding-card")
         : "self-start flex-row flex-wrap gap-0.5 rounded-lg border border-border bg-muted p-1"}
     >
       <Each of={p.items} key={(item) => item.value}>
@@ -73,10 +76,12 @@ export function Segments(p: {
           <Tab
             testID={"tab-" + item().value}
             accessibilityLabel={item().title}
+            disabled={item().disabled}
             selected={p.value === item().value}
             onPress={() => p.onChange(item().value)}
             class={
-              (small() ? "h-5 px-[11px] " : p.joined ? "h-[30px] border-r border-input px-[15px] " : "h-7 rounded-lg px-3 ") +
+              (item().disabled ? "opacity-40 " : "") +
+              (small() ? (p.onCard ? "h-5 px-[11px] border-r border-input " : "h-5 px-[11px] ") : p.joined ? "h-[30px] border-r border-input px-[15px] " : "h-7 rounded-lg px-3 ") +
               "justify-center active:opacity-75 focus-visible:ring-2 focus-visible:ring-ring " +
               (p.value === item().value ? "bg-primary hover:bg-primary" : "hover:bg-accent")
             }

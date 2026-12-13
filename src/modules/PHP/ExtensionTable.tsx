@@ -9,7 +9,7 @@ import { Empty, font, Tip } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import { registerMessages, t } from "../../lang"
 
-import { TableSearch } from "./TableSearch"
+import { TableSearch } from "../../components/UI/TableSearch"
 import type { ExtensionPackage } from "./Wire"
 
 export type ExtensionRow = ExtensionPackage & { status: boolean }

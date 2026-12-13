@@ -1,7 +1,7 @@
 import { Image, View } from "nsh"
 import { Button, Input } from "nsh/base"
-import { button } from "../../components/UI"
-import { icon } from "../../components/UI/icons"
+import { button } from "./styles"
+import { icon } from "./icons"
 import { t } from "../../lang"
 
 // An overlaid clear button cannot receive clicks over the macOS text field.

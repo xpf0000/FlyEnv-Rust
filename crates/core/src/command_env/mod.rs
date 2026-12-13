@@ -173,6 +173,28 @@ fn home(root: &Path) -> Result<Option<PathBuf>> {
     Ok(home)
 }
 
+/// Keep path and alias changes serialized with the final runtime removal.
+pub fn while_unbound<T>(root: &Path, bin: &Path, remove: impl FnOnce() -> Result<T>) -> Result<T> {
+    let _edit = lock(&shell::EDIT)?;
+    if root.join(DIR).try_exists()? || root.join(DIR).is_symlink() {
+        let dir = Transaction::open(root)?;
+        let bindings = Bindings::read(&dir)?;
+        if bindings.paths.iter().any(|p| p.bin == bin)
+            || bindings.aliases.iter().any(|a| {
+                a.bin == bin
+                    || a.command == bin
+                    || a.interpreter.as_ref().is_some_and(|i| i.bin == bin)
+            })
+        {
+            return Err(Error::new(
+                "inUse",
+                "Remove PATH and alias bindings before uninstalling this version",
+            ));
+        }
+    }
+    remove()
+}
+
 pub fn snapshot(root: &Path) -> Result<Snapshot> {
     let _edit = lock(&shell::EDIT)?;
     if !root.join(DIR).try_exists()? && !root.join(DIR).is_symlink() {

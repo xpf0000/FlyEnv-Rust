@@ -453,6 +453,14 @@ impl LanguageProjects {
                 (!project.bin_bin.is_empty()).then(|| project.bin_bin.clone().into());
         }
         let (command, aliases) = self.project_command(runtime, project)?;
+        if project.bin_bin.is_empty() {
+            let path = command
+                .get_envs()
+                .find(|(name, _)| *name == "PATH")
+                .and_then(|(_, v)| v);
+            let _admission = lock(&self.project_lock)?;
+            lock(&owner.launch)?.runtime = runtime.inherited_runtime(path)?;
+        }
         // Imported IDs are data; only our path-safe IDs may name private files.
         if !super::valid_project_id(&project.id) {
             return Err(Error::new("projects", "Invalid stored project ID"));

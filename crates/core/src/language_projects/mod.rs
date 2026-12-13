@@ -289,6 +289,11 @@ pub trait ProjectRuntime {
     fn project_editor(&self) -> Option<ProjectEditor> {
         None
     }
+    /// Track a runtime supplied by PATH without changing the command or environment.
+    #[cfg(unix)]
+    fn inherited_runtime(&self, _path: Option<&std::ffi::OsStr>) -> Result<Option<PathBuf>> {
+        Ok(None)
+    }
     fn known(&self, bin: &Path) -> Result<(String, PathBuf)>;
     fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path>;
     #[cfg(unix)]

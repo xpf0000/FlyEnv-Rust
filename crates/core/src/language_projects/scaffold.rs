@@ -144,8 +144,19 @@ impl Scaffolder {
     }
 
     pub fn operations(&self) -> [ModuleOperation<'_>; 2] {
+        self.operations_with_launch(|_, launch| launch())
+    }
+
+    /// A runtime provider may serialize PTY admission with removal and retain
+    /// the session id until the selected binary is no longer in use.
+    pub fn operations_with_launch<'a>(
+        &'a self,
+        admit: impl Fn(&Path, &dyn Fn() -> Result<Opened>) -> Result<Opened> + 'a,
+    ) -> [ModuleOperation<'a>; 2] {
         [
-            ModuleOperation::new("createProject", move |request| self.start(request)),
+            ModuleOperation::new("createProject", move |request: Request| {
+                admit(Path::new(&request.bin), &|| self.start(&request))
+            }),
             ModuleOperation::new("openCreatedProject", |request: Reveal| {
                 actions::launch(self.finder(&request.dir)?)?;
                 Ok(true)
@@ -164,7 +175,7 @@ impl Scaffolder {
         Ok(command)
     }
 
-    fn start(&self, req: Request) -> Result<Opened> {
+    fn start(&self, req: &Request) -> Result<Opened> {
         if !req.confirmed || req.version != "*" || req.rows == 0 || req.cols == 0 {
             return Err(Error::new("argument", "Confirm project creation"));
         }
@@ -202,7 +213,7 @@ impl Scaffolder {
             return Err(Error::new("missing", "Project terminal closed"));
         }
         let folder = lock(&self.selection)?.checked(&req.dir)?;
-        let command = self.command(&req, recipe)?;
+        let command = self.command(req, recipe)?;
         let reservation = self
             .terminals
             .reserve_managed(options, &owner, command)

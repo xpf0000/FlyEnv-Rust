@@ -44,11 +44,16 @@ impl LanguageProjects {
         }
         drop(guard);
 
-        let script = terminal_script(&project, runtime)?;
+        let (script, path) = terminal_script(&project, runtime)?;
         // Runtime verification may have taken time. Check the registration again before dispatch.
         {
             let _guard = lock(&self.project_lock)?;
             self.current_snapshot(&request.revision)?;
+            #[cfg(unix)]
+            if project.bin_bin.is_empty() {
+                lock(&owner.launch)?.runtime =
+                    runtime.inherited_runtime(path.as_deref().map(std::ffi::OsStr::new))?;
+            }
             project.check_launch()?;
         }
         flyenv_platform::command::check_active()?;
@@ -72,7 +77,10 @@ fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
-fn terminal_script(project: &LanguageProject, runtime: &dyn ProjectRuntime) -> Result<String> {
+fn terminal_script(
+    project: &LanguageProject,
+    runtime: &dyn ProjectRuntime,
+) -> Result<(String, Option<String>)> {
     let run = match project.command_type {
         CommandType::Command if !project.run_command.trim().is_empty() => {
             project.run_command.clone()
@@ -89,7 +97,9 @@ fn terminal_script(project: &LanguageProject, runtime: &dyn ProjectRuntime) -> R
         "cd {} || exit $?",
         quoted(&project.path.to_string_lossy())
     )];
-    for (name, value) in super::variables::read(project)? {
+    let variables = super::variables::read(project)?;
+    let path = variables.get("PATH").cloned();
+    for (name, value) in variables {
         // A leading digit is valid in an environment block but not a shell export.
         if name.as_bytes()[0].is_ascii_digit() {
             return Err(Error::new("argument", "Invalid environment name"));
@@ -115,8 +125,9 @@ fn terminal_script(project: &LanguageProject, runtime: &dyn ProjectRuntime) -> R
         .replace('"', "\\\"")
         .replace('\r', "\\r")
         .replace('\n', "\\n");
-    Ok(format!(
-        "tell application \"Terminal\"\n  activate\n  do script \"{literal}\"\nend tell"
+    Ok((
+        format!("tell application \"Terminal\"\n  activate\n  do script \"{literal}\"\nend tell"),
+        path,
     ))
 }
 
