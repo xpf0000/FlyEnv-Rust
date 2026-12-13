@@ -282,12 +282,37 @@ pub(crate) fn save_private_config_after(
     save_checked_config(path, root, text, revision, checked_private_file, ready)
 }
 
+/// Match the selected file at initial read and again immediately before
+/// publication, including replacement by a different inode with identical bytes.
+pub fn save_private_config_bound(
+    path: &Path,
+    root: &Path,
+    text: &str,
+    revision: &str,
+    identity: &str,
+) -> Result<ConfigFile> {
+    save_checked_config(
+        path,
+        root,
+        text,
+        revision,
+        |path, root| {
+            let target = checked_private_file(path, root)?;
+            if file_id(&target.metadata()?)? != identity {
+                return Err(Error::new("conflict", "Configuration file was replaced"));
+            }
+            Ok(target)
+        },
+        || Ok(()),
+    )
+}
+
 fn save_checked_config(
     path: &Path,
     root: &Path,
     text: &str,
     revision: &str,
-    check: fn(&Path, &Path) -> Result<PathBuf>,
+    check: impl Fn(&Path, &Path) -> Result<PathBuf>,
     ready: impl FnOnce() -> Result<()>,
 ) -> Result<ConfigFile> {
     let target = check(path, root)?;

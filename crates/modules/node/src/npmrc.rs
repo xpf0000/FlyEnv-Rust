@@ -17,7 +17,7 @@ fn unavailable() -> Error {
 }
 
 impl NodeModule {
-    fn npmrc(&self) -> Result<(PathBuf, PathBuf)> {
+    pub(super) fn npm_home(&self) -> Result<PathBuf> {
         // Match the shell integration boundary. An alternate data root must
         // never gain access to the login user's registry or credentials.
         if env::var_os("FLYENV_POC_HOME").is_some() {
@@ -41,6 +41,11 @@ impl NodeModule {
         {
             return Err(unavailable());
         }
+        Ok(home)
+    }
+
+    fn npmrc(&self) -> Result<(PathBuf, PathBuf)> {
+        let home = self.npm_home()?;
         let file = files::checked_private_file(&home.join(".npmrc"), &home)?;
         Ok((file, home))
     }

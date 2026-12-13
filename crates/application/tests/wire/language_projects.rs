@@ -136,6 +136,21 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
             for method in ["localVersions", "currentNodeTool"] {
                 operations[method] = json!({"args":{},"result":call(method,json!({}))});
             }
+            let check = json!({"id":id["id"],"session":3,"revision":package["revision"]});
+            let change = json!({"name":"example","isDev":false,"latest":"^1.0.1"});
+            let update = json!({"id":id["id"],"session":3,"revision":package["revision"],"confirmed":false,"changes":[change]});
+            let release = json!({"id":id["id"],"session":3});
+            for (method, args) in [("packageJsonUpdate", &check), ("savePackage", &update)] {
+                assert!(
+                    app.request(&format!("node.ext.{method}"), &args.to_string())
+                        .is_err()
+                );
+            }
+            operations["packageJsonUpdate"] = json!({"args":check,"result":[change]});
+            operations["savePackage"] =
+                json!({"args":update,"result":{"package":package,"remaining":[]}});
+            operations["releasePackage"] =
+                json!({"args":release,"result":call("releasePackage",release.clone())});
             let query = json!({"version":"24.14.0","cancel":false});
             assert!(
                 app.request("node.ext.versionProgress", &query.to_string())

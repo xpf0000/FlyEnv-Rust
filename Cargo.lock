@@ -994,17 +994,21 @@ dependencies = [
 name = "flyenv-node"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "flyenv-core",
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
  "flyenv-terminal",
  "indexmap",
+ "libc",
  "reqwest",
+ "semver",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -2586,6 +2590,12 @@ dependencies = [
  "core-foundation-sys",
  "libc",
 ]
+
+[[package]]
+name = "semver"
+version = "1.0.28"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 
 [[package]]
 name = "serde"

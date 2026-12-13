@@ -55,7 +55,7 @@ pub struct LanguageProject {
     comment: String,
     pub bin_bin: String,
     pub bin_version: String,
-    bin_path: String,
+    pub bin_path: String,
     is_service: bool,
     command_type: CommandType,
     run_command: String,

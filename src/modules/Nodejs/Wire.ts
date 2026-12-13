@@ -5,8 +5,35 @@ export interface PackageEntry {
   name: string
   value: string
 }
+export interface PackageChange {
+  name: string
+  isDev: boolean
+  latest: string
+}
+export interface PackageCheck {
+  id: string
+  session: number
+  revision: string
+}
+export interface PackageRelease {
+  id: string
+  session: number
+}
+export interface PackageSave {
+  id: string
+  session: number
+  revision: string
+  confirmed: boolean
+  changes: PackageChange[]
+}
+export interface PackageSaved {
+  package: ProjectPackage
+  remaining: PackageChange[]
+}
 export interface ProjectPackage {
   path: string
+  session: number
+  revision: string
   exists: boolean
   scripts: PackageEntry[]
   dependencies: PackageEntry[]
@@ -107,5 +134,8 @@ export interface Operations extends SharedOperations {
   createProject: { args: ScaffoldRequest; result: ScaffoldOpened }
   openCreatedProject: { args: CreatedDirectory; result: boolean }
   runScript: { args: ScriptRequest; result: ScriptOpened }
+  packageJsonUpdate: { args: PackageCheck; result: PackageChange[] }
+  releasePackage: { args: PackageRelease; result: boolean }
+  savePackage: { args: PackageSave; result: PackageSaved }
   package: { args: ProjectId; result: ProjectPackage }
 }

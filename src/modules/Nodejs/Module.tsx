@@ -38,7 +38,7 @@ export function createNodeModule(sessions: TerminalSessions, openLicense: () => 
     title: () => t("nodeProjects.title"),
     runtimeLabel: () => t("nodeProjects.bind"),
     rowAction: {
-      id: "package", title: "package.json", icon: "nodejs",
+      id: "package", title: "package.json", icon: "Reading",
       render: (id, close) => <PackageDrawer id={id} sessions={sessions} dismiss={close} />,
     },
     inUse: () => sessions.owns("node"),

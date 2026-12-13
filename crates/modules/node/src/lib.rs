@@ -58,6 +58,8 @@ pub struct NodeModule {
     packages: versions::Packages,
     #[cfg(target_os = "macos")]
     tools: tools::Operations,
+    #[cfg(target_os = "macos")]
+    updates: package::updates::Updates,
     projects: LanguageProjects,
     #[cfg(target_os = "macos")]
     scaffolder: flyenv_core::language_projects::Scaffolder,
@@ -135,6 +137,8 @@ impl NodeModule {
             packages: versions::Packages::new(&owner)?,
             #[cfg(target_os = "macos")]
             tools: Default::default(),
+            #[cfg(target_os = "macos")]
+            updates: Default::default(),
             projects: LanguageProjects::with_entitlement(owner, entitlement),
             scans: Default::default(),
             cache,
@@ -369,6 +373,8 @@ impl SoftwareModule for NodeModule {
     fn shutdown(&self) -> Result<()> {
         #[cfg(target_os = "macos")]
         let downloads = self.packages.shutdown();
+        #[cfg(target_os = "macos")]
+        self.updates.shutdown()?;
         self.projects.shutdown()?;
         #[cfg(target_os = "macos")]
         downloads?;
@@ -393,8 +399,12 @@ impl SoftwareModule for NodeModule {
             );
             operations.extend(self.tool_operations());
             operations.extend(self.version_operations());
+            operations.extend(self.package_operations());
         }
         operations.push(ModuleOperation::new("package", |args: ProjectId| {
+            #[cfg(target_os = "macos")]
+            return self.open_package(args.id);
+            #[cfg(not(target_os = "macos"))]
             package::read(&self.projects.project_directory(&args.id)?)
         }));
         operations.push(ModuleOperation::new("runScript", |args| {

@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-package-") as tmp:
         steps('await app.scroll("id:project-scroll",940)\n' + f'await app.press("{more}")\nawait app.waitFor("{button}")\n'
               f'await app.press("{button}")\nawait app.waitFor("text:@example/pkg")\n'
               'expect(app.texts()).toContain("example-dev")\nawait app.press("id:package-copy-test")\n'
-              'await app.waitFor("text:Copied")\n'
+              'await app.waitFor("text:Copied")\nawait app.waitFor("id:package-message")\n'
               + ('await app.screenshot('+json.dumps(str(screens/"node-package.png"))+')' if screens else ''))
         assert subprocess.check_output(["pbpaste"],text=True) == "node fixtures/check.js"
         assert json.loads(package.read_text()) == manifest

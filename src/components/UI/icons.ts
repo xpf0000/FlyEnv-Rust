@@ -1,3 +1,5 @@
+import Check from "../../../assets/icons/element-plus/Check.svg"
+import Reading from "../../../assets/icons/element-plus/Reading.svg"
 import Edit from "../../../assets/icons/element-plus/Edit.svg"
 import Delete from "../../../assets/icons/element-plus/Delete.svg"
 import QuestionFilled from "../../../assets/icons/element-plus/QuestionFilled.svg"
@@ -113,6 +115,7 @@ import SaveAs from "../../../assets/icons/saveas.svg"
 import LoadDefault from "../../../assets/icons/load-default.svg"
 import logo from "../../../assets/flyenv.png"
 export const images = {
+  Reading, Check,
   trash: i_trash,
   Edit,
   Delete,

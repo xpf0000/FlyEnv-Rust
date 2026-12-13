@@ -1,111 +1,73 @@
+import { cleanup, Image, Scroll, signal, Text, View, windowSize } from "nsh"
+import { Button, Sheet, Toast } from "nsh/base"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import { icon } from "../../components/UI/icons"
+import { IconButton, Tip } from "../../components/UI"
+import { fail, message } from "../../core/Notification"
+import { t } from "../../lang"
+import { Dependencies } from "./ProjectPackage/Dependencies"
+import { Scripts } from "./ProjectPackage/Scripts"
+import { PackageState, text } from "./ProjectPackage/State"
 import { scriptTerminal } from "./ScriptTerminal"
-import { cleanup, Clipboard, openUrl, Scroll, signal, Text, View, windowSize } from "nsh"
-import { Button, Sheet } from "nsh/base"
-import { ModuleClient } from "../../bridge/ModuleClient"
-import type { Installation } from "../../bridge"
-import { Action, Empty, font, IconButton, outline } from "../../components/UI/index"
-import { fail, notify } from "../../core/Notification"
-import { registerMessages, t } from "../../lang/index"
-import type { Operations, PackageEntry, ProjectPackage, ProjectScriptManager } from "./Wire"
 
-registerMessages("nodePackage", {
-  missing: ["No package.json in this project.", "项目中没有 package.json。"],
-  script: ["Script Name", "脚本名称"],
-  command: ["Command", "命令"],
-  name: ["Package Name", "包名"],
-  version: ["Current Version", "当前版本"],
-})
-
-const node = new ModuleClient<Installation, Operations>("node")
-const text = (key: string) => t("nodePackage." + key)
-
-async function copy(value: string) {
-  try {
-    const result = await Clipboard.writeText(value)
-    if (result === "failed") notify("clipboardError", undefined, true)
-    else notify("copied")
-  } catch (error) { fail(error) }
-}
-
-const managers = ["npm", "yarn", "pnpm"] as const
-function PackageTable(p: { title: string; rows: PackageEntry[]; scripts?: boolean; run?: (entry: PackageEntry, manager: ProjectScriptManager) => void }) {
-  return <View class={outline}>
-    <Text class="border-b border-border px-4 py-3 text-base font-semibold text-foreground">{p.title}</Text>
-    <View class="flex-row border-b border-border px-4 py-2">
-      <Text class={"w-[38%] " + font}>{text(p.scripts ? "script" : "name")}</Text>
-      <Text class={"flex-1 " + font}>{text(p.scripts ? "command" : "version")}</Text>
-    </View>
-    <If when={p.rows.length} else={<Empty label={t("empty")} />}>
-      <Each of={p.rows} key={row => row.name}>{row =>
-        <View class="flex-row items-center border-b border-border px-4 py-2">
-          <If when={p.scripts} else={
-            <Button class="w-[38%] items-start" onPress={() =>
-              void openUrl("https://www.npmjs.com/package/" + row().name.split("/").map(encodeURIComponent).join("/")).catch(fail)
-            }><Text class={font}>{row().name}</Text></Button>
-          }><Text class={"w-[38%] " + font}>{row().name}</Text></If>
-          <If when={p.scripts} else={<Text class={"select-text flex-1 " + font}>{row().value}</Text>}>
-            <Button testID={"package-copy-" + row().name} accessibilityLabel={t("copy") + " " + row().name}
-              class="min-w-0 flex-1 items-start" onPress={() => void copy(row().value)}>
-              <Text class={font}>{row().value}</Text>
-            </Button>
-          </If>
-          <If when={!!p.run}><View class="flex-row flex-wrap gap-1">
-            <Each of={managers}>{manager =>
-              <Action id={"script-" + manager() + "-" + encodeURIComponent(row().name)} label={manager()}
-                onPress={() => p.run?.(row(), manager())} />
-            }</Each>
-          </View></If>
-        </View>
-      }</Each>
-    </If>
-  </View>
-}
-
+// Nodejs/projects/package.vue
 export function PackageDrawer(p: { id: string; sessions: TerminalSessions; dismiss: () => void }) {
-  const open = signal(false)
-  const data = signal<ProjectPackage | null>(null)
-  const error = signal("")
-  let generation = 0
-  const load = async () => {
-    const turn = ++generation, id = p.id
-    data.set(null)
-    error.set("")
-    open.set(true)
-    try {
-      const result = await node.specific("package", { id })
-      if (turn === generation && p.id === id) data.set(result)
-    } catch (cause) {
-      if (turn === generation && p.id === id) error.set(cause instanceof Error ? cause.message : String(cause))
-    }
+  const state = new PackageState(p.id)
+  const title = () => state.data()?.path || "package.json"
+  const open = signal(true), hover = signal(false)
+  const close = () => {
+    if (!open()) return
+    open.set(false)
+    state.dispose()
+    p.dismiss()
   }
-  const close = () => { generation++; open.set(false); p.dismiss() }
-  cleanup(() => { generation++ })
-  void load()
-  return <>
-    <Sheet open={open()} side="right" onOpenChange={event => { if (!event.open) close() }}
-      accessibilityLabel="package.json" popupStyle={{ width: Math.round(windowSize().width * .75) }}
-      popupClass="bg-card" backdropClass="bg-overlay">
-      <View class="flex-1">
-        <View class="flex-row items-center gap-3 border-b border-border p-3">
-          <IconButton id="package-back" name="close" label={t("close")} onPress={close} />
-          <Text class={"select-text min-w-0 flex-1 " + font} style={{numberOfLines: 1}}>{data()?.path || "package.json"}</Text>
-          <IconButton id="package-reload" name="icon_refresh" label={t("refresh")} onPress={() => void load()} />
+  cleanup(state.dispose)
+  void state.load()
+  return <Sheet open={open()} side="right" onOpenChange={({open}) => { if (!open) close() }}
+    accessibilityLabel="package.json" popupStyle={{width: Math.round(windowSize().width * .75)}}
+    popupClass="bg-form-nav" backdropClass="bg-black/50">
+    <View class="flex-1 min-h-0">
+      <View class="h-[55px] flex-row items-center justify-between pl-3 pr-5"
+        onMouseEnter={() => hover.set(true)} onMouseLeave={() => hover.set(false)}>
+        <Button testID="package-back" accessibilityLabel={t("close")} onPress={close}
+          tooltip={<Tip text={title()} fileTool />} class="min-w-0 shrink flex-row items-center h-8 focus-visible:outline">
+          <View class="size-6 items-center justify-center"><Image class="size-[18px] tint-foreground hover:tint-[#fdab1f]" src={icon("delete")} /></View>
+          <Text class="ml-3 min-w-0 shrink text-base text-foreground" style={{numberOfLines: 1}}>{title()}</Text>
+        </Button>
+        <View class={hover() || !state.data()?.exists ? "" : "opacity-0 focus-within:opacity-100"}>
+          <IconButton id="package-reload" name="icon_refresh" label={t("refresh")}
+            disabled={state.updating()} onPress={() => void state.load()} />
         </View>
-        <If when={!!data()?.exists} else={<Empty label={error() || (data() ? text("missing") : t("loading"))} />}>
-          <Scroll class="flex-1"><View class="gap-5 p-5">
-            <PackageTable title="scripts" rows={data()?.scripts ?? []} scripts run={(entry, manager) => {
-              const target = scriptTerminal(p.id, data()!.path, entry, manager)
-              close()
-              void p.sessions.run(target).catch(fail)
-            }} />
-            <PackageTable title="dependencies" rows={data()?.dependencies ?? []} />
-            <If when={!!data()?.devDependencies.length}>
-              <PackageTable title="devDependencies" rows={data()?.devDependencies ?? []} />
-            </If>
-          </View></Scroll>
-        </If>
       </View>
-    </Sheet>
-  </>
+      <View class="flex-1 overflow-hidden px-5 pb-5 bg-background">
+        <Scroll class="flex-1"><View class="flex flex-col gap-5">
+          <If when={!state.data()?.exists}>
+            <Text class="text-sm text-muted-foreground">{state.error() || (state.loading() ? t("loading") : text("missing"))}</Text>
+          </If>
+          <Scripts copy={state.copy} scriptsData={state.data()?.scripts ?? []} run={(entry, manager) => {
+            const target = scriptTerminal(p.id, state.data()!.path, entry, manager)
+            close()
+            void p.sessions.run(target).catch(fail)
+          }} />
+          <Dependencies state={state} />
+        </View></Scroll>
+      </View>
+      <If when={state.message()}>{event =>
+        <View class="absolute top-4 left-14 right-14 items-center" style={{pointerEvents: "box-none"}}>
+          <Toast testID="package-message" accessibilityLabel={message(event())}
+            class={"max-w-full flex-row items-center gap-2 rounded px-4 py-3 " +
+              (event().bad ? "bg-error-alert" : "bg-success-alert")}>
+            <View class={"size-3.5 rounded-full items-center justify-center " +
+              (event().bad ? "bg-error-label" : "bg-success-label")}>
+              <Text class="text-xs text-white">{event().bad ? "×" : "✓"}</Text>
+            </View>
+            <Text class={"min-w-0 shrink select-text text-sm " + (event().bad ? "text-error-label" : "text-success-label")}
+              style={{lineHeight: 18}}>{message(event())}</Text>
+            <Button testID="package-message-close" accessibilityLabel={t("close")} onPress={state.dismissMessage}
+              class="size-3.5 items-center justify-center"><Text class="text-sm text-disabled">×</Text></Button>
+          </Toast>
+        </View>
+      }</If>
+    </View>
+  </Sheet>
 }

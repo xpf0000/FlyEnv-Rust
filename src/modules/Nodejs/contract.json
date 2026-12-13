@@ -2,7 +2,12 @@
   "module": "node",
   "shared": "language-projects",
   "PackageEntry": {"name":"string","value":"string"},
-  "ProjectPackage": {"path":"string","exists":"boolean","scripts":"PackageEntry[]","dependencies":"PackageEntry[]","devDependencies":"PackageEntry[]"},
+  "PackageChange": {"name":"string","isDev":"boolean","latest":"string"},
+  "PackageCheck": {"id":"string","session":"uint53","revision":"string"},
+  "PackageRelease": {"id":"string","session":"uint53"},
+  "PackageSave": {"id":"string","session":"uint53","revision":"string","confirmed":"boolean","changes":"PackageChange[]"},
+  "PackageSaved": {"package":"ProjectPackage","remaining":"PackageChange[]"},
+  "ProjectPackage": {"path":"string","session":"uint53","revision":"string","exists":"boolean","scripts":"PackageEntry[]","dependencies":"PackageEntry[]","devDependencies":"PackageEntry[]"},
   "ProjectScriptManager": ["npm","yarn","pnpm"],
   "ScriptRequest": {"id":"string","manager":"ProjectScriptManager","script":"string","expected":"string","cols":"u32","rows":"u32","resumeOnly":"boolean"},
   "ScriptOpened": {"id":"uint53","pid":"u32?","resumed":"boolean"},
@@ -31,6 +36,9 @@
     "createProject": {"args":"ScaffoldRequest","result":"ScaffoldOpened"},
     "openCreatedProject": {"args":"CreatedDirectory","result":"boolean"},
     "runScript": {"args":"ScriptRequest","result":"ScriptOpened"},
+    "packageJsonUpdate": {"args":"PackageCheck","result":"PackageChange[]"},
+    "releasePackage": {"args":"PackageRelease","result":"boolean"},
+    "savePackage": {"args":"PackageSave","result":"PackageSaved"},
     "package": {"args":"ProjectId","result":"ProjectPackage"}
   }
 }

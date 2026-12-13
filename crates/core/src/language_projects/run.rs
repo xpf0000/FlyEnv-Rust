@@ -165,12 +165,24 @@ impl Drop for ProjectRuns {
 
 impl LanguageProjects {
     pub fn registered_project(&self, id: &str) -> Result<LanguageProject> {
+        self.with_registered_project(id, Ok)
+    }
+
+    /// Keep registration changes and document writes serialized. Never wait
+    /// for network or process completion while holding this lock.
+    pub fn with_registered_project<T>(
+        &self,
+        id: &str,
+        action: impl FnOnce(LanguageProject) -> Result<T>,
+    ) -> Result<T> {
         let _files = lock(&self.project_lock)?;
         let list = self.project_snapshot(&self.project_file()?)?.result()?;
-        list.items
+        let project = list
+            .items
             .into_iter()
             .find(|p| p.id == id)
-            .ok_or_else(|| Error::new("missing", "Project registration no longer exists"))
+            .ok_or_else(|| Error::new("missing", "Project registration no longer exists"))?;
+        action(project)
     }
     pub(super) fn control_project(
         &self,

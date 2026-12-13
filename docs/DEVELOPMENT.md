@@ -162,6 +162,8 @@ PHP 第五标签与站点更多菜单共用新建项目。按[目录授权、离
 
 NodeJS、Python 和 Go 新建项目与站点分段共用语言任务。按[三个正式入口、模板目录和离线 Go 实测](v1/evidence/macos/language-create.md)传入程序绝对路径。普通 PTY 回归只运行替身，禁止在用户目录测试脚手架。新建成功后确定打开目录，只有 PHP 支持交接建站。
 
+Node 项目菜单的 package.json 打开后自动查依赖更新。项目、运行时目录能提供 .npmrc 源，隔离数据根不读个人认证。测试用显式回环源，运行 `python3 -B tests/ui/verify-node-updates.py --screenshots-dir "$OUTPUT"`。检查不会安装软件，写入必须勾选并确认，只改当前清单。见[隔离验证和文件边界](v1/evidence/macos/node-package-updates.md)。
+
 NodeJS 第三个标签的 FlyEnv、fnm、nvm 入口见 [Node 版本验证](v1/evidence/macos/node-versions.md)。当前应用只管理自己数据根下 node/nodejs/vX 的安装，读旧版 app/nodejs 时不接管目录。Node 预编译包在线测试要求 nodejs.org 可访问。管理器回归用隔离命令，避免改动个人工具、Homebrew 和 MacPorts。
 
 Node 用户 .npmrc 只在默认应用根按需读取，另设 FLYENV_POC_HOME 时禁用。复现使用 [Node 配置验证](v1/evidence/macos/node-npmrc.md) 的 verify-node-npmrc.py，在一次性 HOME 下走真实默认根，不要用个人配置测试。
