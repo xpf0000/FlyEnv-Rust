@@ -1,4 +1,4 @@
-"""Capture original macOS Erlang, Zig, .NET and Gradle modules with isolated in-memory state."""
+"""Capture original macOS runtime pages with isolated in-memory state."""
 import argparse
 import importlib.util
 from pathlib import Path
@@ -12,6 +12,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=HERE.parents[3] / "FlyEnv")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--module", choices=["rust"], help="Capture Rust and Rustup instead of the four original profiles")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Requires macOS and the pinned checkout's Electron dependencies")
@@ -31,7 +32,7 @@ if __name__ == "__main__":
             (base / ("composer-" + suffix)).symlink_to(HERE / ("runtime-pages-" + suffix))
         composer.RESOURCES = base
         shots = base / "shots"
-        composer.capture(args.original_checkout.resolve(), shots)
+        composer.capture(args.original_checkout.resolve(), shots, capture_module=args.module)
         output.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(shots / "composer-renderer.log", output / "runtime-pages-renderer.log")
         for shot in shots.glob("original-*.png"):
