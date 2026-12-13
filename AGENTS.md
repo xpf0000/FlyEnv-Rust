@@ -10,6 +10,7 @@
 
 - 在仓库根运行 `git status --short --branch`，确认当前修改。工具安装、运行和打包命令见[项目 README](README.md)。使用新数据目录调试，例如在当前 shell 执行 `export FLYENV_POC_HOME="$(mktemp -d)"`，再启动应用。复测偏好持久化时，两次启动使用同一目录。
 - 原版 FlyEnv 是业务和视觉参考。开发在本仓库进行；需要对照原实现时，从[功能映射](docs/FEATURE-MAPPING.md)定位相邻的 `../FlyEnv`。它是独立仓库，新检出可能没有这个目录。
+- UI 从原版 Vue 源码按组件逐段转为 TSX，保留层级、可用的 Tailwind 类、状态及事件顺序。查共享样式、控件默认值和原版调用链，截图用于同状态验收。按 [UI 基准](docs/v1/UI-BASELINE.md) 处理 NSH 适配。
 - UI 使用 NSH 原生控件、signals、公共主题和中英文词典。文件、网络、进程、PTY 和持久化由 Rust 处理。修改 NSH API 或页面前可查仓库内的 [NSH 编程指南](.agents/skills/nsh/SKILL.md)和[设计指南](.agents/skills/nsh-design-guides/SKILL.md)。Rust 质量工具说明见 [ohmyrust](.agents/skills/ohmyrust/SKILL.md)。
 - 修改可维护的源码。NSH 生成类型和 runner 工作区位于 `.nsh/`；依赖变更时检查根 `Cargo.lock` 和单独跟踪的 `.nsh/rust/Cargo.lock`。发行产物位于本地 `dist/`，新检出可按 README 重建。
 
