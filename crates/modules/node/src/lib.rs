@@ -46,6 +46,8 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 
 pub struct NodeModule {
     projects: LanguageProjects,
+    #[cfg(target_os = "macos")]
+    scaffolder: flyenv_core::language_projects::Scaffolder,
     scans: ScanControl,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
@@ -74,6 +76,15 @@ pub fn confirmed_selection(
 }
 
 impl NodeModule {
+    #[cfg(target_os = "macos")]
+    pub fn with_scaffold_verifier(
+        mut self,
+        verify: flyenv_core::language_projects::VerifySelection,
+    ) -> Self {
+        self.scaffolder.verifier = Some(verify);
+        self
+    }
+
     pub fn with_discovery(
         root: &Path,
         cache: Arc<VersionCache>,
@@ -86,6 +97,27 @@ impl NodeModule {
             owner.mark_initialized()?;
         }
         Ok(Self {
+            #[cfg(target_os = "macos")]
+            scaffolder: flyenv_core::language_projects::Scaffolder::new(
+                MANIFEST.type_flag,
+                include_str!("../../../../contracts/node-templates.json"),
+                Arc::clone(&terminals),
+            )
+            .with_environment(|directory, vars| {
+                let home = std::env::var_os("HOME")
+                    .map(PathBuf::from)
+                    .filter(|p| p.is_absolute())
+                    .ok_or_else(|| Error::new("path", "Missing home directory"))?;
+                vars.insert(
+                    "npm_config_prefix".into(),
+                    directory.to_string_lossy().into_owned(),
+                );
+                vars.insert(
+                    "npm_config_cache".into(),
+                    home.join(".npm").to_string_lossy().into_owned(),
+                );
+                Ok(())
+            }),
             projects: LanguageProjects::with_entitlement(owner, entitlement),
             scans: Default::default(),
             cache,
@@ -245,6 +277,11 @@ impl ProjectRuntime for NodeModule {
 }
 
 impl SoftwareModule for NodeModule {
+    #[cfg(target_os = "macos")]
+    fn picked_creation_directory(&self, path: &Path) -> Result<PathBuf> {
+        self.scaffolder.pick(self.projects.root(), path)
+    }
+
     fn picked_project_file(
         &self,
         project: &Path,
@@ -273,6 +310,8 @@ impl SoftwareModule for NodeModule {
         }
         use flyenv_module_api::module::ModuleOperation;
         let mut operations = self.projects.operations(self);
+        #[cfg(target_os = "macos")]
+        operations.extend(self.scaffolder.operations());
         operations.push(ModuleOperation::new("package", |args: ProjectId| {
             package::read(&self.projects.project_directory(&args.id)?)
         }));

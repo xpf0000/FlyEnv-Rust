@@ -160,6 +160,8 @@ python3 scripts/measure-architecture.py \
 
 PHP 第五标签与站点更多菜单共用新建项目。按[目录授权、离线 Composer 和站点交接实测](v1/evidence/macos/php-create.md)准备私有 HOME、真实 PHP-FPM 和校验过的 Composer 2.8.7。测试不联网更新。普通新建站点按安装列表默认选择首个 PHP，静态站点需显式确认。
 
+NodeJS、Python 和 Go 新建项目与站点分段共用语言任务。按[三个正式入口、模板目录和离线 Go 实测](v1/evidence/macos/language-create.md)传入程序绝对路径。普通 PTY 回归只运行替身，禁止在用户目录测试脚手架。新建成功后确定打开目录，只有 PHP 支持交接建站。
+
 PHP 默认进入项目，使用配套的 bin/php 或指定 phpBin。PHP 的侧栏开关控制项目，PHP-FPM 控制池。见[私有 HTTP 项目、快编与重开测试](v1/evidence/macos/php-projects.md)。
 
 PHP 与 PHP-FPM 分开保存本次所选标签，按行共享安装、配置与静态发行。运行[双池、菜单、隐藏和配置复测](v1/evidence/macos/php-entry.md)及[下载和系统包目录复测](v1/evidence/macos/php-versions.md)。使用独立数据根，PHP 私有目录中的 CA/cacert.pem 来自原版公共模板，候选函数列表独立于每行 php.ini。系统包变更测试使用临时管理器，两个实际 FPM 程序仅作为测试输入。

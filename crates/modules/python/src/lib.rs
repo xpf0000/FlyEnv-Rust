@@ -40,6 +40,8 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 
 pub struct PythonModule {
     projects: LanguageProjects,
+    #[cfg(target_os = "macos")]
+    scaffolder: flyenv_core::language_projects::Scaffolder,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
@@ -47,15 +49,31 @@ pub struct PythonModule {
     preferences_lock: Mutex<()>,
 }
 impl PythonModule {
+    #[cfg(target_os = "macos")]
+    pub fn with_scaffold_verifier(
+        mut self,
+        verify: flyenv_core::language_projects::VerifySelection,
+    ) -> Self {
+        self.scaffolder.verifier = Some(verify);
+        self
+    }
+
     pub fn new(
         root: &Path,
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
         entitlement: ProjectEntitlement,
+        #[cfg(target_os = "macos")] terminals: Arc<flyenv_terminal::TerminalManager>,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "python")?;
         owner.mark_initialized()?;
         Ok(Self {
+            #[cfg(target_os = "macos")]
+            scaffolder: flyenv_core::language_projects::Scaffolder::new(
+                MANIFEST.type_flag,
+                include_str!("../../../../contracts/python-templates.json"),
+                terminals,
+            ),
             projects: LanguageProjects::with_entitlement(owner, entitlement),
             cache,
             environment,
@@ -295,6 +313,11 @@ impl SoftwareModule for PythonModule {
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)
     }
+    #[cfg(target_os = "macos")]
+    fn picked_creation_directory(&self, path: &Path) -> Result<PathBuf> {
+        self.scaffolder.pick(self.projects.root(), path)
+    }
+
     fn picked_project_file(
         &self,
         project: &Path,
@@ -316,7 +339,15 @@ impl SoftwareModule for PythonModule {
         self.projects.owned_statuses()
     }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
-        self.projects.operations(self)
+        let shared = self.projects.operations(self);
+        #[cfg(target_os = "macos")]
+        {
+            let mut operations = shared;
+            operations.extend(self.scaffolder.operations());
+            operations
+        }
+        #[cfg(not(target_os = "macos"))]
+        shared
     }
 }
 

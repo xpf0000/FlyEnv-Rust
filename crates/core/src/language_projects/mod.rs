@@ -1,6 +1,10 @@
 //! Revision-checked project registration. Project files and child processes have separate owners.
 mod actions;
+#[cfg(target_os = "macos")]
+mod scaffold;
 pub use actions::ProjectEditor;
+#[cfg(target_os = "macos")]
+pub use scaffold::{Scaffolder, VerifySelection};
 mod documents;
 mod environment;
 pub(crate) mod shell;

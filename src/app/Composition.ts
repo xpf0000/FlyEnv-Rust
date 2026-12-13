@@ -28,16 +28,16 @@ import { createHostsModule } from "../modules/Hosts/Module"
 import { createComposerTab } from "../modules/Composer/Module"
 import { createPhpModules } from "../modules/PHP/Module"
 import { createPostgresModule } from "../modules/PostgreSQL/Module"
-import { createPythonModule } from "../modules/Python/Module"
+import { createPythonModule, createPythonTemplates } from "../modules/Python/Module"
 import { createBunModule } from "../modules/Bun/Module"
 import { createDenoModule } from "../modules/Deno/Module"
 import { createRubyModule } from "../modules/Ruby/Module"
 import { createPerlModule } from "../modules/Perl/Module"
-import { createGoModule } from "../modules/Go/Module"
+import { createGoModule, createGoTemplates } from "../modules/Go/Module"
 import { createJavaModule } from "../modules/Java/Module"
 import { createMavenTab } from "../modules/Maven/Module"
 import { createSdkmanPage } from "../modules/Sdkman/Module"
-import { createNodeModule } from "../modules/Nodejs/Module"
+import { createNodeModule, createNodeTemplates } from "../modules/Nodejs/Module"
 import { createRedisModule } from "../modules/Redis/Module"
 import { visibilityStorage } from "../store/ModuleVisibility"
 import { createSetupModule } from "../modules/Setup/Module"
@@ -72,14 +72,18 @@ const hosts = createHostsModule(siteVersions, {
     for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
   },
 }, platform.os === "macos" ? () => creator : undefined)
-const creator: ReturnType<typeof projectCreation> = projectCreation(hosts.fromProject, hosts.projectEditor)
+const templates = platform.os === "macos" ? {
+  node: createNodeTemplates(), python: createPythonTemplates(), golang: createGoTemplates(),
+} : undefined
+const creator: ReturnType<typeof projectCreation> = projectCreation(hosts.fromProject, hosts.projectEditor,
+  undefined, undefined, templates ? Object.values(templates) : [])
 
 export const modules: AppModules = new AppModules(
   osName,
   buildNavigation([startup.definition, createCronModule(), createToolsModule(), hosts,
     ...createPhpModules(() => modules.activeId(), sessions, openLicense, platform.os === "macos" ?
       (current, php) => createComposerTab(sessions, current, php) : undefined, platform.os === "macos" ? creator : undefined),
-    createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions, openLicense), createPythonModule(sessions, openLicense), createGoModule(sessions, openLicense), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createJavaModule((refreshJava, current) => {
+    createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions, openLicense, templates?.node), createPythonModule(sessions, openLicense, templates?.python), createGoModule(sessions, openLicense, templates?.golang), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createJavaModule((refreshJava, current) => {
     if (platform.os === "windows") return createMavenTab(sessions, current)
     const java = createSdkmanPage("java", current, sessions, refreshJava)
     const maven = createMavenTab(sessions, current, refreshMaven =>

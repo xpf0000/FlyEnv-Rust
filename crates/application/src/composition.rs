@@ -250,6 +250,24 @@ pub(crate) fn register(
     let directory = root.to_owned();
     #[cfg(target_os = "macos")]
     let php_terminals = Arc::clone(&terminals);
+    #[cfg(target_os = "macos")]
+    let python_terminals = Arc::clone(&terminals);
+    #[cfg(target_os = "macos")]
+    let scaffold_check: flyenv_core::language_projects::VerifySelection = {
+        let registry = Arc::clone(&shared);
+        Arc::new(move |id, bin| {
+            registry
+                .get()
+                .and_then(Weak::upgrade)
+                .ok_or_else(|| Error::new("closing", "Module registry is closing"))?
+                .command_item(id, bin)
+                .map(|_| ())
+        })
+    };
+    #[cfg(target_os = "macos")]
+    let node_check = Arc::clone(&scaffold_check);
+    #[cfg(target_os = "macos")]
+    let python_check = Arc::clone(&scaffold_check);
     let go_terminals = Arc::clone(&terminals);
     let sdkman_terminals = Arc::clone(&terminals);
     let node_entitlement = Arc::clone(&project_entitlement);
@@ -259,13 +277,16 @@ pub(crate) fn register(
         flyenv_node::MANIFEST,
         flyenv_node::SCAN_ENVIRONMENT,
         move || {
-            Ok(Arc::new(flyenv_node::NodeModule::with_discovery(
+            let module = flyenv_node::NodeModule::with_discovery(
                 &directory,
                 Arc::clone(&node_cache),
                 Arc::clone(&node_environment),
                 Arc::clone(&terminals),
                 Arc::clone(&node_entitlement),
-            )?))
+            )?;
+            #[cfg(target_os = "macos")]
+            let module = module.with_scaffold_verifier(Arc::clone(&node_check));
+            Ok(Arc::new(module))
         },
     )?;
     #[cfg(unix)]
@@ -620,12 +641,17 @@ pub(crate) fn register(
     let python_cache = cache.clone();
     let python_env = environment.clone();
     registry.register(flyenv_python::MANIFEST, move || {
-        Ok(Arc::new(flyenv_python::PythonModule::new(
+        let module = flyenv_python::PythonModule::new(
             &python_root,
             python_cache.clone(),
             python_env.clone(),
             Arc::clone(&python_entitlement),
-        )?))
+            #[cfg(target_os = "macos")]
+            Arc::clone(&python_terminals),
+        )?;
+        #[cfg(target_os = "macos")]
+        let module = module.with_scaffold_verifier(Arc::clone(&python_check));
+        Ok(Arc::new(module))
     })?;
     {
         let directory = root.to_owned();
@@ -633,13 +659,16 @@ pub(crate) fn register(
         let environment = environment.clone();
         let go_entitlement = Arc::clone(&project_entitlement);
         registry.register(flyenv_golang::MANIFEST, move || {
-            Ok(Arc::new(flyenv_golang::GoModule::new(
+            let module = flyenv_golang::GoModule::new(
                 &directory,
                 cache.clone(),
                 environment.clone(),
                 go_terminals.clone(),
                 Arc::clone(&go_entitlement),
-            )?))
+            )?;
+            #[cfg(target_os = "macos")]
+            let module = module.with_scaffold_verifier(Arc::clone(&scaffold_check));
+            Ok(Arc::new(module))
         })?;
     }
     {

@@ -9,6 +9,7 @@ const imports = {
   "flyenv-native": "export const FlyEnv = {}",
   "../../../core/Notification": "export function fail(error) { globalThis.errors.push(error) }",
 }
+imports["../../core/Notification"] = imports["../../../core/Notification"]
 registerHooks({resolve(name, context, next) {
   if (name.endsWith(".json")) {
     const data = readFileSync(new URL(name, context.parentURL), "utf8")
@@ -46,6 +47,21 @@ function fixture() {
   state.submit()
   assert.equal(launches.length, 1)
   return {state, open, read, launches, writes, retries, provider}
+}
+for (const failure of ["write", "resize", "output"]) {
+  const {state, open, read, provider, launches} = fixture()
+  if (failure !== "output") provider.channel[failure] = async () => { throw Error(failure) }
+  open.resolve(opened)
+  await settle()
+  state.write("input")
+  await settle()
+  read.resolve(failure === "output" ? {...done, error:failure} : done)
+  await settle()
+  assert.equal(state.phase(), "created")
+  assert.equal(state.error(), failure)
+  state.submit()
+  assert.equal(launches.length, 1)
+  state.dispose()
 }
 for (const result of [done, {...done, postprocessError:"conflict"}, {...done, canceled:true, code:130}, {...done, code:2}]) {
   const {state, open, read, launches, writes, retries, provider} = fixture()

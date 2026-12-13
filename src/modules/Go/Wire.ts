@@ -25,7 +25,27 @@ export interface GvmOpened {
   pid: number | null
   resumed: boolean
 }
+export interface ScaffoldRequest {
+  dir: string
+  framework: string
+  version: string
+  bin: string
+  confirmed: boolean
+  cols: number
+  rows: number
+  resumeOnly: boolean
+}
+export interface ScaffoldOpened {
+  id: number
+  pid: number | null
+  resumed: boolean
+}
+export interface CreatedDirectory {
+  dir: string
+}
 export interface Operations extends SharedOperations {
+  createProject: { args: ScaffoldRequest; result: ScaffoldOpened }
+  openCreatedProject: { args: CreatedDirectory; result: boolean }
   gvmStatus: { args: GvmEmpty; result: GvmStatus }
   gvmReleases: { args: GvmEmpty; result: string[] }
   gvmSetDefault: { args: GvmSelection; result: GvmStatus }

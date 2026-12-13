@@ -21,6 +21,8 @@ function Probe() {
   }, { running: () => false, refresh() {} }, () => creator)
   const creator: ReturnType<typeof projectCreation> = projectCreation(hosts.fromProject, hosts.projectEditor, state)
   const done = () => {
+    // A Site-originated receipt belongs to the active PHP segment.
+    if (hostPage()) creator.fromSite()
     state.open("Laravel")
     state.change({ dir: path(), version: "12.*" })
     state.phase.set("created")

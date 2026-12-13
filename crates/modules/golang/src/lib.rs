@@ -51,6 +51,8 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 
 pub struct GoModule {
     projects: LanguageProjects,
+    #[cfg(target_os = "macos")]
+    scaffolder: flyenv_core::language_projects::Scaffolder,
     packages: static_packages::Packages,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
@@ -62,6 +64,15 @@ pub struct GoModule {
 }
 
 impl GoModule {
+    #[cfg(target_os = "macos")]
+    pub fn with_scaffold_verifier(
+        mut self,
+        verify: flyenv_core::language_projects::VerifySelection,
+    ) -> Self {
+        self.scaffolder.verifier = Some(verify);
+        self
+    }
+
     pub fn new(
         root: &Path,
         cache: Arc<VersionCache>,
@@ -75,6 +86,12 @@ impl GoModule {
         let packages = static_packages::Packages::new(&owner)?;
         owner.mark_initialized()?;
         Ok(Self {
+            #[cfg(target_os = "macos")]
+            scaffolder: flyenv_core::language_projects::Scaffolder::new(
+                MANIFEST.type_flag,
+                include_str!("../../../../contracts/golang-templates.json"),
+                Arc::clone(&terminals),
+            ),
             projects: LanguageProjects::with_entitlement(owner, entitlement),
             packages,
             cache,
@@ -345,6 +362,11 @@ impl SoftwareModule for GoModule {
         Some(self)
     }
 
+    #[cfg(target_os = "macos")]
+    fn picked_creation_directory(&self, path: &Path) -> Result<PathBuf> {
+        self.scaffolder.pick(self.projects.root(), path)
+    }
+
     fn picked_project_file(
         &self,
         project: &Path,
@@ -375,6 +397,8 @@ impl SoftwareModule for GoModule {
         #[cfg(unix)]
         {
             let mut operations = shared;
+            #[cfg(target_os = "macos")]
+            operations.extend(self.scaffolder.operations());
             operations.extend([
                 ModuleOperation::new("gvmStatus", |_: gvm::Empty| self.gvm.status()),
                 ModuleOperation::new("gvmReleases", |_: gvm::Empty| self.gvm.releases()),

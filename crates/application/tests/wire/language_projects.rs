@@ -198,10 +198,31 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         )
     } else {
         Box::new(
-            flyenv_python::PythonModule::new(other.path(), cache, Default::default(), inactive)
-                .unwrap(),
+            flyenv_python::PythonModule::new(
+                other.path(),
+                cache,
+                Default::default(),
+                inactive,
+                #[cfg(target_os = "macos")]
+                Default::default(),
+            )
+            .unwrap(),
         )
     };
+    #[cfg(target_os = "macos")]
+    if matches!(module, "node" | "python" | "golang") {
+        let start = json!({"framework":"fixture","dir":root,"bin":"","version":"*","rows":24,"cols":80,"resumeOnly":false,"confirmed":false});
+        let reveal = json!({"dir":root});
+        for (name, args) in [("createProject", &start), ("openCreatedProject", &reveal)] {
+            assert!(
+                app.request(&format!("{module}.ext.{name}"), &args.to_string())
+                    .is_err()
+            );
+        }
+        operations["createProject"] =
+            json!({"args":start,"result":flyenv_terminal::Opened{id:7,pid:Some(17),resumed:false}});
+        operations["openCreatedProject"] = json!({"args":reveal,"result":true});
+    }
     let mut names = provider
         .operations()
         .into_iter()

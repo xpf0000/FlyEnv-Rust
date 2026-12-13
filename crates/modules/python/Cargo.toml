@@ -9,3 +9,6 @@ flyenv-core = { path = "../../core" }
 flyenv-module-api = { path = "../../module-api" }
 flyenv-platform = { path = "../../platform" }
 flyenv-shared = { path = "../../shared" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+flyenv-terminal = { path = "../../terminal" }

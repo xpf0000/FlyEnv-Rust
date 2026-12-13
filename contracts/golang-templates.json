@@ -1,0 +1,104 @@
+{
+  "Go (Standard)": {
+    "url": "https://golang.org/",
+    "steps": [
+      "go mod init my-module",
+      {
+        "file": "main.go",
+        "contents": "package main\n\nfunc main() {}\n"
+      }
+    ]
+  },
+  "Gin": {
+    "url": "https://gin-gonic.com/",
+    "steps": [
+      "go mod init myapp",
+      "go get github.com/gin-gonic/gin",
+      {
+        "file": "main.go",
+        "contents": "package main\nimport \"github.com/gin-gonic/gin\"\nfunc main() {\n  r := gin.Default()\n  r.GET(\"/ping\", func(c *gin.Context) { c.JSON(200, gin.H{\"message\": \"pong\"}) })\n  r.Run()\n}"
+      }
+    ]
+  },
+  "Echo": {
+    "url": "https://echo.labstack.com/",
+    "steps": [
+      "go mod init myapp",
+      "go get github.com/labstack/echo/v4",
+      {
+        "file": "main.go",
+        "contents": "package main\nimport (\n\t\"github.com/labstack/echo/v4\"\n\t\"net/http\"\n)\nfunc main() {\n\te := echo.New()\n\te.GET(\"/\", func(c echo.Context) error {\n\t\treturn c.String(http.StatusOK, \"Hello, World!\")\n\t})\n\te.Logger.Fatal(e.Start(\":1323\"))\n}"
+      }
+    ]
+  },
+  "Fiber": {
+    "url": "https://gofiber.io/",
+    "steps": [
+      "go mod init myapp",
+      "go get github.com/gofiber/fiber/v2",
+      {
+        "file": "main.go",
+        "contents": "package main\nimport \"github.com/gofiber/fiber/v2\"\nfunc main() {\n\tapp := fiber.New()\n\tapp.Get(\"/\", func(c *fiber.Ctx) error {\n\t\treturn c.SendString(\"Hello, World!\")\n\t})\n\tapp.Listen(\":3000\")\n}"
+      }
+    ]
+  },
+  "Iris": {
+    "url": "https://www.iris-go.com/",
+    "steps": [
+      "go mod init myapp",
+      "go get github.com/kataras/iris/v12",
+      {
+        "file": "main.go",
+        "contents": "package main\nimport \"github.com/kataras/iris/v12\"\nfunc main() {\n\tapp := iris.New()\n\tapp.Get(\"/\", func(ctx iris.Context) {\n\t\tctx.WriteString(\"Hello, World!\")\n\t})\n\tapp.Listen(\":8080\")\n}"
+      }
+    ]
+  },
+  "GoFrame": {
+    "url": "https://goframe.org/",
+    "steps": [
+      "go mod init myapp",
+      "go get github.com/gogf/gf/v2",
+      {
+        "file": "main.go",
+        "contents": "package main\nimport (\n\t\"github.com/gogf/gf/v2/frame/g\"\n\t\"github.com/gogf/gf/v2/net/ghttp\"\n)\nfunc main() {\n\ts := g.Server()\n\ts.BindHandler(\"/\", func(r *ghttp.Request) {\n\t\tr.Response.Write(\"Hello, World!\")\n\t})\n\ts.Run()\n}"
+      }
+    ]
+  },
+  "Go-Zero": {
+    "url": "https://go-zero.dev/",
+    "steps": [
+      "go install github.com/zeromicro/go-zero/tools/goctl@latest",
+      "gopath=$(go env GOPATH)",
+      "[[ \"$gopath\" == /* ]] || exit 1",
+      "\"$gopath/bin/goctl\" api new demo"
+    ]
+  },
+  "Buffalo": {
+    "url": "https://gobuffalo.io/",
+    "steps": [
+      "go install github.com/gobuffalo/cli/cmd/buffalo@latest",
+      "gopath=$(go env GOPATH)",
+      "[[ \"$gopath\" == /* ]] || exit 1",
+      "\"$gopath/bin/buffalo\" new myapp"
+    ]
+  },
+  "Hugo (Static)": {
+    "url": "https://gohugo.io/",
+    "steps": [
+      "go install github.com/gohugoio/hugo@latest",
+      "gopath=$(go env GOPATH)",
+      "[[ \"$gopath\" == /* ]] || exit 1",
+      "\"$gopath/bin/hugo\" new site my-hugo-site"
+    ]
+  },
+  "Cobra (CLI)": {
+    "url": "https://github.com/spf13/cobra",
+    "steps": [
+      "go install github.com/spf13/cobra-cli@latest",
+      "go mod init myapp",
+      "gopath=$(go env GOPATH)",
+      "[[ \"$gopath\" == /* ]] || exit 1",
+      "\"$gopath/bin/cobra-cli\" init"
+    ]
+  }
+}

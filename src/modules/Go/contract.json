@@ -7,7 +7,12 @@
   "GvmAction": ["install", "uninstall"],
   "GvmOpen": {"name":"string","action":"GvmAction","confirmed":"boolean","cols":"u32","rows":"u32","resumeOnly":"boolean"},
   "GvmOpened": {"id":"uint53","pid":"u32?","resumed":"boolean"},
+  "ScaffoldRequest": {"dir":"string","framework":"string","version":"string","bin":"string","confirmed":"boolean","cols":"u32","rows":"u32","resumeOnly":"boolean"},
+  "ScaffoldOpened": {"id":"uint53","pid":"u32?","resumed":"boolean"},
+  "CreatedDirectory": {"dir":"string"},
   "operations": {
+    "createProject": {"args":"ScaffoldRequest","result":"ScaffoldOpened"},
+    "openCreatedProject": {"args":"CreatedDirectory","result":"boolean"},
     "gvmStatus": {"args":"GvmEmpty","result":"GvmStatus"},
     "gvmReleases": {"args":"GvmEmpty","result":"string[]"},
     "gvmSetDefault": {"args":"GvmSelection","result":"GvmStatus"},

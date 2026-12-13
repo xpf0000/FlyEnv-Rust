@@ -168,7 +168,7 @@ for (const mode of ["en", "zh"]) {
     expect(app.count(card + "WordPress")).toBe(2)
     expect(app.count(card + "CakePHP")).toBe(0)
     await shot("-host")
-    await app.press(id + "close")
+    await app.press("id:site-create-close")
     await gone("id:site-new-project")
   }, 60000)
 }

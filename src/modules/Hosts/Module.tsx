@@ -13,7 +13,7 @@ const emptySite = (): SiteDraft =>
   ({ name: "", alias: "", root: "", httpPort: 80, httpsPort: 443, useSsl: false, cert: "", key: "", phpBin: null })
 
 type Seed = { root: string; nginxRewrite: string }
-type Projects = { fromSite(): void; sitePicker(): JSX.Element; busy(): boolean }
+type Projects = { fromSite(): void; sitePicker(): JSX.Element; siteBusy(): boolean }
 export function createHostsModule(loadPhp: () => Promise<Installation[]>, server: {
   running(engine: "apache" | "nginx" | "caddy" | "frankenphp"): boolean
   refresh(): void
@@ -192,7 +192,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         {Picker ? <Picker /> : null}</>,
       initialize: load,
       dirty: () => dirty() || hostsDirty(),
-      inUse: () => busy() || hostsBusy() || !!picker?.busy(),
+      inUse: () => busy() || hostsBusy() || !!picker?.siteBusy(),
       dispose: () => { seeded.set(false); start = undefined; external = undefined },
     }
   })

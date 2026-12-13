@@ -1,3 +1,5 @@
+import templates from "../../../contracts/golang-templates.json"
+import { languageCreation } from "../../components/ProjectCreation/Language"
 import { platform } from "nsh"
 import { languageProjectModule } from "../../components/LanguageProjects/Module"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
@@ -6,11 +8,13 @@ import { goStaticSource } from "./Static"
 import { registerMessages, t } from "../../lang/index"
 
 registerMessages("goProjects", {
-  title: ["Go Projects", "Go 项目"],
+  title: ["Go Projects", "Go项目"],
   bind: ["Go version", "Go 版本"],
 })
 
-export function createGoModule(sessions: TerminalSessions, openLicense: () => void) {
+export const createGoTemplates = () => languageCreation("golang", templates)
+export function createGoModule(sessions: TerminalSessions, openLicense: () => void,
+  creation?: ReturnType<typeof createGoTemplates>) {
   return languageProjectModule({
     typeFlag: "golang",
     moduleType: "language",
@@ -21,7 +25,7 @@ export function createGoModule(sessions: TerminalSessions, openLicense: () => vo
     isTray: true,
     capabilities: ["installations", "versions", "packageCatalog", "projectServices", "config", "logs", "terminal"],
   }, {
-    openLicense,
+    openLicense, creation,
     title: () => t("goProjects.title"),
     editor: "GoLand",
     runtimeLabel: () => t("goProjects.bind"),

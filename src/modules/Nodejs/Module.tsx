@@ -1,14 +1,18 @@
+import templates from "../../../contracts/node-templates.json"
+import { languageCreation } from "../../components/ProjectCreation/Language"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { languageProjectModule } from "../../components/LanguageProjects/Module"
 import { registerMessages, t } from "../../lang/index"
 import { PackageDrawer } from "./Package"
 
 registerMessages("nodeProjects", {
-  title: ["Node.js Projects", "Node.js 项目"],
+  title: ["Node Projects", "Node项目"],
   bind: ["Node version", "Node 版本"],
 })
 
-export function createNodeModule(sessions: TerminalSessions, openLicense: () => void) {
+export const createNodeTemplates = () => languageCreation("node", templates)
+export function createNodeModule(sessions: TerminalSessions, openLicense: () => void,
+  creation?: ReturnType<typeof createNodeTemplates>) {
   return languageProjectModule({
     typeFlag: "node",
     moduleType: "language",
@@ -19,7 +23,7 @@ export function createNodeModule(sessions: TerminalSessions, openLicense: () => 
     isTray: true,
     capabilities: ["installations", "projectServices", "config", "logs", "terminal"],
   }, {
-    openLicense,
+    openLicense, creation,
     title: () => t("nodeProjects.title"),
     runtimeLabel: () => t("nodeProjects.bind"),
     rowAction: {

@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-create-app-") as
               + 'expect(app.value("id:php-create-search")).toBe("Laravel")\n'
               + shot("app-picker") + press("php-create-card-Laravel")
               + 'await app.waitUntil(()=>app.value("id:php-create-version-input")==="laravel 12")\n'
-              + press("php-create-cancel") + press("php-create-close"))
+              + press("php-create-cancel") + press("site-create-close"))
         steps(press("nav-php") + press("tab-create") + press("php-create-card-Laravel")
               + 'expect(app.value("id:php-create-version-input")).toBe("")\n' + press("php-create-cancel"))
     assert not (home / "php/projects.json").exists() or not json.loads((home / "php/projects.json").read_text())
@@ -85,8 +85,10 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-create-app-") as
         port = sock.getsockname()[1]
     stored = home / "hosts/host.json"
     with live_window("tests/ui/PhpCreateHostProbe.tsx", home, env=env, startup_timeout=900) as steps:
-        def open_editor():
-            steps(press("done") + label("Create Host") + press("php-create-confirm") + wait("site-root")
+        def open_editor(from_site=False):
+            source = wait("site-new-project") if from_site else ""
+            steps(press("done") + source + label("Create Host") + press("php-create-confirm") + wait("site-root")
+                  + 'expect(app.count("id:site-new-project")).toBe(0)\n'
                   + f'expect(app.value("id:site-root")).toBe({json.dumps(str(project / "public"))})\n'
                   + wait("site-rewrite") + label(f"{v} · {php / 'sbin/php-fpm'}")
                   + 'expect(app.layout("id:site-runtime").width).toBeGreaterThan(400)\n'
@@ -101,8 +103,8 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-create-app-") as
         assert rows[0]["root"] == str(project / "public")
         assert "$is_args$query_string" in rows[0]["nginx"]["rewrite"]
         steps(press("sites") + label("project.test") + press("site-more") + press("site-create-project")
-              + wait("site-new-project") + press("php-create-close"))
-        open_editor()
+              + wait("site-new-project") + press("site-create-close"))
+        open_editor(from_site=True)
         steps(press("site-clear-rewrite") + 'expect(app.count("id:site-rewrite")).toBe(0)\n'
               + field("site-name", "static.test") + field("site-http-port", port) + press("site-runtime")
               + 'await app.press("text:Static site")\napp.onDialog(()=>"Cancel")\n' + press("site-save")

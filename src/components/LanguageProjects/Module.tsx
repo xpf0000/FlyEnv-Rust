@@ -28,6 +28,7 @@ type Options = {
   runtimeLabel: () => string
   rowAction?: RowAction
   editor?: ProjectOpenTarget
+  creation?: {tab: ModuleTab; busy(): boolean; dispose(): void}
   inUse?: () => boolean
   catalogSessions?: TerminalSessions
   managers?: readonly Manager[]
@@ -43,7 +44,7 @@ type Options = {
 }
 
 export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0], options: Options): ModuleDefinition {
-  return lazyModule(metadata, (current) => {
+  const definition = lazyModule(metadata, (current) => {
     const client = new ModuleClient<Installation, Operations>(metadata.typeFlag)
     const table = installationTable(metadata.typeFlag, metadata.label.en, client, current)
     const { list, provider } = table
@@ -83,6 +84,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         page: RemovalPrompt
           ? () => <><VersionManager provider={versions} /><RemovalPrompt /></>
           : () => <VersionManager provider={versions} /> }] : []),
+      ...(options.creation ? [options.creation.tab] : []),
       ...(additional?.tabs ?? []),
     ]
     const choose = (id: string) => {
@@ -119,6 +121,14 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       },
     }
   })
+  // Site can launch a creation task before this module has ever been opened.
+  const creation = options.creation
+  if (!creation) return definition
+  return {
+    ...definition,
+    inUse: () => creation.busy() || !!definition.inUse?.(),
+    dispose: () => { creation.dispose(); definition.dispose?.() },
+  }
 }
 
 // Project services own their files, processes and startup identities even

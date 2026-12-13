@@ -1,0 +1,83 @@
+{
+  "Next.js": {
+    "url": "https://nextjs.org/",
+    "steps": [
+      "npx create-next-app@latest"
+    ]
+  },
+  "Remix": {
+    "url": "https://remix.run/",
+    "steps": [
+      "npx create-remix"
+    ]
+  },
+  "Gatsby": {
+    "url": "https://www.gatsbyjs.com/",
+    "steps": [
+      "npx create-gatsby"
+    ]
+  },
+  "Expo": {
+    "url": "https://expo.dev/",
+    "steps": [
+      "npm exec create-expo-app"
+    ]
+  },
+  "Vue": {
+    "url": "https://vuejs.org/",
+    "steps": [
+      "npm create vue@latest"
+    ]
+  },
+  "VitePress": {
+    "url": "https://vitepress.dev/",
+    "steps": [
+      "npm add -D vitepress",
+      "npx vitepress init"
+    ]
+  },
+  "NestJS": {
+    "url": "https://nestjs.com/",
+    "steps": [
+      "npm i -g @nestjs/cli",
+      "sleep 1.5",
+      "nest new"
+    ]
+  },
+  "Nuxt": {
+    "url": "https://nuxt.com/",
+    "steps": [
+      "npx nuxi@latest init"
+    ]
+  },
+  "Svelte": {
+    "url": "https://svelte.dev/",
+    "steps": [
+      "npm create sv@latest"
+    ]
+  },
+  "Astro": {
+    "url": "https://astro.build/",
+    "steps": [
+      "npm create astro@latest"
+    ]
+  },
+  "Hono": {
+    "url": "https://hono.dev/",
+    "steps": [
+      "npm create hono@latest"
+    ]
+  },
+  "Solid": {
+    "url": "https://www.solidjs.com/",
+    "steps": [
+      "npm create solid@latest"
+    ]
+  },
+  "Fastify": {
+    "url": "https://fastify.dev/",
+    "steps": [
+      "npm init fastify"
+    ]
+  }
+}

@@ -27,7 +27,27 @@ export interface ScriptOpened {
   pid: number | null
   resumed: boolean
 }
+export interface ScaffoldRequest {
+  dir: string
+  framework: string
+  version: string
+  bin: string
+  confirmed: boolean
+  cols: number
+  rows: number
+  resumeOnly: boolean
+}
+export interface ScaffoldOpened {
+  id: number
+  pid: number | null
+  resumed: boolean
+}
+export interface CreatedDirectory {
+  dir: string
+}
 export interface Operations extends SharedOperations {
+  createProject: { args: ScaffoldRequest; result: ScaffoldOpened }
+  openCreatedProject: { args: CreatedDirectory; result: boolean }
   runScript: { args: ScriptRequest; result: ScriptOpened }
   package: { args: ProjectId; result: ProjectPackage }
 }
