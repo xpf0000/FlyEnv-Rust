@@ -4,8 +4,8 @@ import { t } from "../../lang"
 import { Glyph } from "../UI"
 
 export const label = (name: string) => t("languageProjects." + name)
-export const outlined = "h-8 flex-row items-center justify-center gap-1 rounded border border-border bg-card px-[15px] hover:bg-accent disabled:opacity-50"
-const heading = "text-[15px] font-semibold text-foreground"
+export const outlined = "h-8 flex-row items-center justify-center gap-1 rounded border border-form-border bg-dialog px-[15px] hover:bg-accent disabled:opacity-50"
+const heading = "text-[15px] font-semibold text-foreground dark:text-form-line"
 
 export function Block(p: { title: string; first?: boolean; action?: JSX.Element; children: JSX.Element }) {
   return (
@@ -26,6 +26,7 @@ export function FormInput(p: {
   value: string
   change: (v: string) => void
   placeholder: string
+  accessibilityLabel?: string
   disabled: boolean
   error?: boolean
   multiline?: boolean
@@ -37,7 +38,7 @@ export function FormInput(p: {
       testID={p.id}
       value={p.value}
       onChange={({ value }) => p.change(value)}
-      accessibilityLabel={p.placeholder}
+      accessibilityLabel={p.accessibilityLabel ?? p.placeholder}
       placeholder={p.placeholder}
       disabled={p.disabled}
       onCompositionChange={({ composing }) => p.composition(composing)}
@@ -46,7 +47,7 @@ export function FormInput(p: {
       autoCapitalize="none"
       multiline={p.multiline}
       keyboardType={p.numeric ? "numeric" : undefined}
-      class={"text-base text-foreground placeholder:text-muted-foreground disabled:opacity-50 " +
+      class={"text-base text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-form-line disabled:opacity-50 " +
         (p.multiline ? "h-[120px] rounded-lg p-[10px] " : p.small ? "h-8 " : "h-[42px] ") +
         (p.error
           ? (p.multiline ? "border-2 " : "border-b-2 ") + "border-form-error"
@@ -72,7 +73,7 @@ export function CheckLine(p: { id: string; title: string; value: boolean; disabl
       <Text class={heading}>{p.title}</Text>
       <Switch testID={p.id} accessibilityLabel={p.title} checked={p.value} disabled={p.disabled} onChange={p.change}
         class="justify-center disabled:opacity-50"
-        trackClass="h-5 w-10 p-0.5 rounded-full bg-disabled transition-colors checked:bg-primary"
+        trackClass="h-5 w-10 p-0.5 rounded-full bg-form-switch-off transition-colors checked:bg-primary"
         thumbClass="size-4 rounded-full bg-knob transition-transform checked:translate-x-5" />
     </View>
   )
@@ -87,12 +88,12 @@ export function Mode(p: {
   change: (value: string) => void
 }) {
   return (
-    <Tabs class="self-start flex-row rounded overflow-hidden border border-border bg-card">
+    <Tabs class="self-start flex-row rounded overflow-hidden border border-form-border bg-dialog">
       <Each of={p.items} key={(key) => key}>
         {(item) => (
           <Tab testID={p.id + "-" + item()} accessibilityLabel={label(!p.compact && item() === "file" ? "envFile" : item())} selected={item() === p.value}
             disabled={p.disabled} onPress={() => p.change(item())}
-            class={"justify-center border-r border-border " + (p.compact ? "h-5 px-[11px] " : "h-7 px-[15px] ") +
+            class={"justify-center border-r border-form-border " + (p.compact ? "h-5 px-[11px] " : "h-7 px-[15px] ") +
               (item() === p.value ? "bg-primary" : "hover:bg-accent")}>
             <Text class={"font-medium " + (p.compact ? "text-xs " : "text-sm ") +
               (item() === p.value ? "text-primary-foreground" : "text-foreground")}>

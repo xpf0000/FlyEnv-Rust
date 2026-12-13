@@ -1,9 +1,10 @@
-import { cleanup, computed, effect, keymap, Scroll, signal, Text, View, windowSize } from "nsh"
+import { cleanup, computed, effect, Image, keymap, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Button, Select, Sheet } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { Action, confirm, Glyph } from "../UI"
 import { t } from "../../lang"
+import { icon } from "../UI/icons"
 import type { LanguageProject, ProjectList } from "./Wire"
 import { runtimeSelection } from "./RuntimeSelection"
 import type { ProjectStore } from "./ProjectStore"
@@ -36,8 +37,9 @@ export function ProjectEditor(p: {
   const busy = () => p.store.busy() || choosing()
   const composing = signal(false)
   const selecting = signal(false)
+  const canClose = () => !busy() && !composing() && !selecting()
   effect(() => {
-    if (!busy() && !composing() && !selecting())
+    if (canClose())
       return keymap.bind("escape", p.close, { when: "always" })
   })
   const update = (change: Partial<LanguageProject>) => {
@@ -63,6 +65,24 @@ export function ProjectEditor(p: {
         update(key === "runFile" ? startFile(before, value, true) : { [key]: value })
     } catch (error) {
       if (active) message.set(String(error))
+    } finally {
+      if (active) choosing.set(false)
+    }
+  }
+  const pickEntry = async (kind: "configPath" | "logPath", index: number) => {
+    const before = draft()
+    const root = before.path.trim()
+    const row = before[kind][index]
+    if (!root || !row || busy()) return
+    choosing.set(true)
+    try {
+      const file = await FlyEnv.chooseProjectFile(p.moduleId, root, kind)
+      if (active && file && draft() === before) {
+        const name = row.name.trim() || file.path.split("/").pop() || ""
+        update({ [kind]: before[kind].map((item, i) => i === index ? { ...file, name } : item) })
+      }
+    } catch (error) {
+      if (active && draft() === before) message.set(String(error))
     } finally {
       if (active) choosing.set(false)
     }
@@ -101,17 +121,22 @@ export function ProjectEditor(p: {
   }
   return (
     <Sheet open side="right" accessibilityLabel={title()} closeOnBackdropPress={false}
-      onOpenChange={({ open }) => { if (!open && !busy()) p.close() }}
+      onOpenChange={({ open }) => { if (!open && canClose()) p.close() }}
       popupStyle={{ width: Math.min(550, windowSize().width) }} popupClass="bg-form-surface" backdropClass="bg-black/50">
       <View class="flex-1 min-h-0">
         <View class="h-[55px] flex-row items-center justify-between bg-form-nav pl-3 pr-5">
           <Button testID="project-cancel" accessibilityLabel={t("close")} disabled={busy()}
-            class="h-9 flex-row items-center gap-3" onPress={p.close}>
-            <View class="size-6 items-center justify-center"><Glyph name="close" size={18} /></View>
+            class="group h-9 flex-row items-center gap-3" onPress={p.close}>
+            <View class="size-6 items-center justify-center">
+              <Image src={icon("close")} class="size-[18px] tint-foreground group-hover:tint-[#fdab1f]" />
+            </View>
             <Text class="text-base text-foreground">{title()}</Text>
           </Button>
           <Button testID="project-save" accessibilityLabel={t("save")} class={outlined}
             onPress={() => void save()} disabled={busy()}>
+            <If when={p.store.busy() && !p.store.fetching()}>
+              <Image src={icon("icon_refresh")} class="size-3.5 animate-spin tint-foreground" />
+            </If>
             <Text class="text-sm font-medium text-foreground">{t("save")}</Text>
           </Button>
         </View>
@@ -149,12 +174,12 @@ export function ProjectEditor(p: {
               </If>
               <Select testID="project-runtime" accessibilityLabel={p.runtimeLabel}
                 onOpenChange={({ open }) => selecting.set(open)} items={choices()} value={selected()} onChange={({ value }) => { if (value) bind(value) }}
-                disabled={busy()} cover={false} offset={12} popupClass="rounded border border-border bg-popover py-[6px]"
+                disabled={busy()} cover={false} offset={12} popupClass="rounded border border-border bg-popover dark:bg-editor py-[6px] shadow-md"
                 renderItem={item => <Text testID={"project-choice-" + encodeURIComponent(item.value)}
                   style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>{item.title}</Text>}
-                itemClass="h-[34px] justify-center px-5 text-sm text-foreground focus:bg-accent selected:text-primary selected:font-semibold"
+                itemClass="h-[34px] justify-center px-5 text-sm text-dialog-foreground focus:bg-dropdown-focus selected:text-primary selected:font-semibold"
                 trigger={
-                  <View class="h-8 w-full flex-row items-center gap-2 rounded border border-border bg-card px-3 hover:border-primary">
+                  <View class="h-8 w-full flex-row items-center gap-2 rounded border border-form-border bg-dialog px-3 hover:border-primary">
                     <Text class={"flex-1 text-sm " + (draft().binBin ? "text-foreground" : "text-disabled")}
                       style={{ numberOfLines: 1 }}>
                       {draft().binBin ? choices().find((choice) => choice.value === selected())?.title ?? selected()
@@ -167,7 +192,7 @@ export function ProjectEditor(p: {
             <If when={draft().isService}>
               <Block title={label("runSetting")}>
                 <View class="mb-4 h-[22.5px] flex-row items-center justify-between">
-                  <Text class="text-[15px] font-semibold text-foreground">{label("mode")}</Text>
+                  <Text class="text-[15px] font-semibold text-foreground dark:text-form-line">{label("mode")}</Text>
                   <Mode id="project-mode" compact value={draft().commandType} items={["command", "file"]}
                     disabled={busy()} change={(v) => { if (v === "command" || v === "file") update({ commandType: v }) }} />
                 </View>
@@ -189,7 +214,7 @@ export function ProjectEditor(p: {
               </Block>
               <Block title={label("portSetting")}>
                 <View class="mb-4 flex-row items-end gap-10">
-                  <Text class="w-[100px] text-base leading-6 text-foreground">{label("port")}</Text>
+                  <Text class="w-[100px] text-base leading-6 text-foreground dark:text-form-line">{label("port")}</Text>
                   <View class="min-w-0 flex-1">
                     <FormInput composition={composing.set} id="project-port" numeric placeholder={label("tcpPort")} disabled={busy()}
                       value={ports().primary} error={errors().primary} change={(primary) => setPorts({ primary })} />
@@ -198,7 +223,7 @@ export function ProjectEditor(p: {
                 <If when={ports().warning}>
                   <Text class="mb-4 rounded bg-warning/10 p-3 text-sm text-warning">{label("storedPorts")}</Text>
                 </If>
-                <Text class="mb-2 text-base leading-6 text-foreground">{label("morePorts")}</Text>
+                <Text class="mb-2 text-base leading-6 text-foreground dark:text-form-line">{label("morePorts")}</Text>
                 <If when={ports().additional === null}>
                   <Button testID="project-ports-reset" disabled={busy()} onPress={() => setPorts({ additional: [] })}
                     class={outlined + " mb-2 self-start"}>
@@ -209,21 +234,22 @@ export function ProjectEditor(p: {
                   {(index) => (
                     <View class="mb-2 flex-row items-center gap-2">
                       <View class="w-[177px]">
-                        <FormInput composition={composing.set} id={"project-port-" + index()} numeric placeholder={label("morePorts")} disabled={busy()}
+                        <FormInput composition={composing.set} id={"project-port-" + index()} numeric placeholder="" accessibilityLabel={label("morePorts")} disabled={busy()}
                           value={ports().additional?.[index()] ?? ""} error={errors().additional}
                           change={(text) => setPorts({ additional: ports().additional!.map((old, i) => i === index() ? text : old) })} />
                       </View>
                       <Button testID={"project-port-remove-" + index()} accessibilityLabel={label("removePort")}
                         class={outlined} disabled={busy()} onPress={() =>
                           setPorts({ additional: ports().additional!.filter((_, i) => i !== index()) })}>
-                        <Glyph name="trash" size={14} />
+                        <Glyph name="Delete" size={14} />
                       </Button>
                     </View>
                   )}
                 </Each>
                 <Button testID="project-port-add" class={outlined} disabled={busy() || ports().additional === null}
                   onPress={() => setPorts({ additional: [...ports().additional!, ""] })}>
-                  <Text class="text-sm font-medium text-foreground">＋ {label("addPort")}</Text>
+                  <Glyph name="Plus" size={14} />
+                  <Text class="text-sm font-medium text-foreground">{label("addPort")}</Text>
                 </Button>
                 <Text class="mt-3 text-xs leading-4 text-foreground opacity-70">{label("additionalHint")}</Text>
                 <If when={errors().primary || errors().additional}>
@@ -249,9 +275,9 @@ export function ProjectEditor(p: {
                   </View>
                 </If>
               </Block>
-              <FileEntries composition={composing.set} id="project-config" moduleId={p.moduleId} root={draft().path.trim()} kind="configPath"
+              <FileEntries composition={composing.set} id="project-config" root={draft().path.trim()} kind="configPath" pick={(i) => void pickEntry("configPath", i)}
                 files={draft().configPath} set={(configPath) => update({ configPath })} disabled={busy()} />
-              <FileEntries composition={composing.set} id="project-log" moduleId={p.moduleId} root={draft().path.trim()} kind="logPath"
+              <FileEntries composition={composing.set} id="project-log" root={draft().path.trim()} kind="logPath" pick={(i) => void pickEntry("logPath", i)}
                 files={draft().logPath} set={(logPath) => update({ logPath })} disabled={busy()} />
               <Block title={label("pid")}>
                 <View class="flex-row items-end">

@@ -131,7 +131,21 @@ http.createServer((req,res)=>res.end(JSON.stringify({
         if screenshots:
             screenshots.mkdir(parents=True, exist_ok=True)
             steps('await app.screenshot('+json.dumps(str((screenshots/f"{module}-running.png").resolve()))+')')
-        steps(press("project-run-"+ids[0])+checked(ids[0],"Start")+checked(ids[1],"Stop"))
+        doc = home / module / "projects.json"
+        before_edit = doc.read_bytes()
+        capture = ('await app.screenshot('+json.dumps(str((screenshots/f"{module}-rejected-edit.png").resolve()))+')\n'
+                   if screenshots else "")
+        # Pick an invalid replacement while the original launch file is still serving.
+        steps(press("project-more-"+ids[1]) + f'await app.waitFor("id:project-edit-{ids[1]}")\n'
+              + press("project-edit-"+ids[1]) + 'await app.waitFor("id:project-file")\n'
+              + 'await app.clear("id:project-file")\nawait app.type("id:project-file","missing-launcher")\n'
+              + press("project-save") + 'await app.waitFor("id:project-reload")\n'
+              + 'expect(app.value("id:project-file")).toBe("missing-launcher")\n' + capture)
+        assert doc.read_bytes() == before_edit
+        assert [response(0),response(1)] == first
+        check_launchers(2)
+        steps(press("project-cancel")+'await app.waitUntil(()=>!app.count("id:project-save"))\n'
+              + press("project-run-"+ids[0])+checked(ids[0],"Start")+checked(ids[1],"Stop"))
         until(lambda:stopped(ports[0]));assert response(1)==first[1]
         check_launchers(1)
         # A broken executable launch leaves the other service and its PID intact.

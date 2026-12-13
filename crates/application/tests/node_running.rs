@@ -123,7 +123,8 @@ http.createServer((_,res)=>res.end(JSON.stringify([process.pid,process.execPath,
         .unwrap()
         .clone();
     changed["envVar"] = json!(format!("PORT_TEST={}\nPROJECT_VALUE=edited", ports[0]));
-    let save = |revision: &Value, row: &Value| json!({"revision":revision,"project":row});
+    let save =
+        |revision: &Value, row: &Value| json!({"revision":revision,"project":row,"fullEdit":true});
     assert!(
         app.request(
             "node.ext.saveProject",
@@ -152,24 +153,29 @@ http.createServer((_,res)=>res.end(JSON.stringify([process.pid,process.execPath,
     assert_eq!(read_server(ports[1])[0], b["pid"]);
     fs::remove_file(paths[0].join("app.js")).unwrap();
     let _ = app.request("node.ext.projectStart", &ids[0].to_string());
-    // A loaded host can report a live process before Node reaches its entry point.
-    let until = Instant::now() + Duration::from_secs(5);
-    loop {
-        let statuses = project(&app, "projectStatuses", json!({}));
-        let failed = statuses
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|row| row["id"] == ids[0]["id"] && row["state"] == "error");
-        if failed {
-            break;
+    // A loaded host can report a live process before it reaches its entry point.
+    let wait_for_failure = |id: &Value| {
+        let until = Instant::now() + Duration::from_secs(5);
+        loop {
+            let statuses = project(&app, "projectStatuses", json!({}));
+            let row = statuses
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["id"] == id["id"])
+                .unwrap();
+            if row["state"] == "error" {
+                assert!(row["pid"].is_null());
+                return row["error"].as_str().unwrap().to_owned();
+            }
+            assert!(
+                Instant::now() < until,
+                "Failed process never reached error state: {row}"
+            );
+            std::thread::sleep(Duration::from_millis(15));
         }
-        assert!(
-            Instant::now() < until,
-            "Missing entry point never reached error state"
-        );
-        std::thread::sleep(Duration::from_millis(15));
-    }
+    };
+    wait_for_failure(&ids[0]);
     assert!(TcpStream::connect(("127.0.0.1", ports[0])).is_err());
     assert_eq!(read_server(ports[1])[0], b["pid"]);
     // The committed document and failed restart have separate outcomes.
@@ -181,18 +187,27 @@ http.createServer((_,res)=>res.end(JSON.stringify([process.pid,process.execPath,
         .unwrap()
         .clone();
     bad["runFile"] = json!("missing-file");
+    // A known invalid launch must leave the healthy instance and record alone.
+    assert!(
+        app.request(
+            "node.ext.saveProject",
+            &save(&edited["revision"], &bad).to_string()
+        )
+        .is_err()
+    );
+    assert_eq!(read_server(ports[1])[0], b["pid"]);
+    assert_eq!(project(&app, "projects", json!({})), edited);
+    // A valid executable may still fail at runtime. Preserve the committed edit
+    // and report the failed restart separately.
+    let failing = paths[1].join("exit-17");
+    fs::write(&failing, b"#!/bin/sh\nexit 17\n").unwrap();
+    fs::set_permissions(&failing, fs::Permissions::from_mode(0o700)).unwrap();
+    bad["runFile"] = json!(failing);
     let saved_bad = project(&app, "saveProject", save(&edited["revision"], &bad));
     assert!(TcpStream::connect(("127.0.0.1", ports[1])).is_err());
-    let statuses = project(&app, "projectStatuses", json!({}));
-    assert_eq!(
-        statuses
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|row| row["id"] == ids[1]["id"])
-            .unwrap()["state"],
-        "error"
-    );
+    let reason = wait_for_failure(&ids[1]);
+    assert!(reason.contains("17"), "{reason}");
+    assert_eq!(project(&app, "projects", json!({})), saved_bad);
     bad["runFile"] = json!(paths[1].join("run server"));
     let fixed = project(&app, "saveProject", save(&saved_bad["revision"], &bad));
     start(1);

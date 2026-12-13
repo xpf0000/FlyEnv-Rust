@@ -333,6 +333,32 @@ fn comment_only_save_preserves_the_active_project_process() {
     let id = json!({"id":list["items"][0]["id"]});
     let first = call(&app, "projectStart", id.clone());
     assert!(first["pid"].is_number());
+    use std::os::unix::fs::PermissionsExt;
+    let denied = work.join("denied");
+    fs::write(&denied, "#!/bin/sh\nexit 1\n").unwrap();
+    fs::set_permissions(&denied, fs::Permissions::from_mode(0o601)).unwrap();
+    for patch in [
+        json!({"commandType":"file","runFile":"denied"}),
+        json!({"runCommand":"foo\0bar"}),
+        json!({"isSudo":true}),
+        json!({"pidPath":"external.pid"}),
+        json!({"envVarType":"specify","envVar":"FOO=bad\0value"}),
+        json!({"commandType":"file","runFile":"missing"}),
+    ] {
+        let mut row = list["items"][0].clone();
+        row.as_object_mut()
+            .unwrap()
+            .extend(patch.as_object().unwrap().clone());
+        let args = json!({"revision":list["revision"],"project":row,"fullEdit":true});
+        assert!(
+            app.request("node.ext.saveProject", &args.to_string())
+                .is_err()
+        );
+        assert_eq!(call(&app, "projects", json!({})), list);
+        let state = &call(&app, "projectStatuses", json!({}))[0];
+        assert_eq!(state["state"], "running");
+        assert_eq!(state["pid"], first["pid"]);
+    }
     for (key, value) in [
         ("comment", json!("only a note")),
         ("projectPort", json!(3502)),
