@@ -1,4 +1,4 @@
-import { effect, List, signal, Text, untracked, View } from "nsh"
+import { effect, List, platform, signal, Text, untracked, View } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { Action, confirm, Empty, Field, font, Header, IconButton, panel } from "../../components/UI"
@@ -7,6 +7,7 @@ import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { PackageTaskController } from "../../components/VersionManager/brew/Controller"
 import { notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
+import { MissingSdkman, SetupTerminal, setupTask } from "./Setup"
 import { sdkCommand, Versions } from "./Versions"
 import type { Action as SdkmanAction, Candidate, Catalog, Operations } from "./Wire"
 
@@ -28,6 +29,8 @@ export function createSdkmanPage(
   sessions: TerminalSessions,
   refreshInstalled: () => Promise<boolean>,
 ) {
+  const setup = setupTask(client, sessions)
+  let setupRevision = setup.revision()
   const state = signal<Catalog | null>(null)
   const loading = signal(false)
   const search = signal("")
@@ -69,6 +72,7 @@ export function createSdkmanPage(
     },
   })
   const change = (identifier: string, action: SdkmanAction) => {
+    if (setup.pending()) return
     void tasks.runTask(action, {
       namespace: Sdkman.typeFlag,
       key: [candidate, action, identifier].join("-"),
@@ -86,15 +90,29 @@ export function createSdkmanPage(
       { name: t("installed"), run: refreshInstalled },
     ])
   }
+  const missing = () => state()?.available === false && !error() && !loading()
+  const missingView = () => platform.os === "macos" ?
+    <MissingSdkman task={setup} /> : <Empty label={t("sdkman.missing")} />
   function page() {
-    effect(() => untracked(() => {
-      if (current() && !state()) void load()
-    }))
+    effect(() => {
+      const revision = setup.revision()
+      untracked(() => {
+        if (!current()) return
+        const changed = setupRevision !== revision
+        setupRevision = revision
+        if (changed && inFlight) void inFlight.then(load)
+        else if (changed || !state()) void load()
+      })
+    })
     if (candidate !== "java") {
-      return <If when={state()?.available === false && !error() && !loading()}
-        else={<Versions candidate={candidate} entries={state()?.entries ?? []} loading={loading()}
-          error={error()} busy={tasks.pending()} change={change} />}>
-        <Empty label={t("sdkman.missing")} />
+      return <If when={setup.visible()} else={
+        <If when={missing()} else={
+          <Versions candidate={candidate} entries={state()?.entries ?? []} loading={loading()}
+            error={error()} busy={tasks.pending() || setup.pending()} change={change} />}>
+          {missingView()}
+        </If>
+      }>
+        <SetupTerminal task={setup} />
       </If>
     }
     const prefix = "sdkman-" + candidate
@@ -106,12 +124,15 @@ export function createSdkmanPage(
     }
     return <View class={panel}>
       <Header label="SDKMAN" right={<IconButton id={prefix + "-refresh"} label={t("refresh")}
-        name="icon_refresh" disabled={loading()} onPress={() => void load()} />}>
+        name="icon_refresh" disabled={loading() || tasks.pending() || setup.pending()} onPress={() => void load()} />}>
         <Field id={prefix + "-search"} placeholder={t("sdkman.search")} value={search()} onChange={search.set} />
       </Header>
+      <If when={setup.visible()}><SetupTerminal task={setup} /></If>
+      <If when={!setup.visible()}>
       <If when={!!error()}><Text class="px-4 py-2 text-sm text-destructive">{error()}</Text></If>
-      <If when={rows().length > 0} else={<Empty label={loading() ? t("loading") :
-        state()?.available === false ? t("sdkman.missing") : t("empty")} />}>
+      <If when={rows().length > 0} else={<If when={missing()} else={<Empty label={loading() ? t("loading") : t("empty")} />}>
+        {missingView()}
+      </If>}>
         <List class="flex-1 min-h-0" each={rows()} keyExtractor={row => row.identifier} estimatedItemSize={48}>
           {row =>
             <View testID={prefix + "-row-" + row().identifier}
@@ -127,19 +148,20 @@ export function createSdkmanPage(
               </If>
               <Action id={prefix + "-change-" + row().identifier}
                 label={t(row().installed ? "uninstall" : "install")}
-                disabled={loading()}
+                disabled={loading() || tasks.pending() || setup.pending() || !!error()}
                 onPress={() => change(row().identifier, row().installed ? "uninstall" : "install")} />
             </View>
           }
         </List>
+      </If>
       </If>
     </View>
   }
   return {
     page,
     refresh: load,
-    loading: () => loading() || tasks.pending(),
-    pending: () => tasks.pending() || sessions.owns(Sdkman.typeFlag),
+    loading: () => loading() || tasks.pending() || setup.pending(),
+    pending: () => setup.pending() || tasks.pending() || sessions.owns(Sdkman.typeFlag),
     dispose: () => { disposed = true; tasks.dispose() },
   }
 }

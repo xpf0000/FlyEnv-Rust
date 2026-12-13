@@ -1,7 +1,7 @@
 //! A package operation accepts a catalog identity. Only the registered provider can name a tap or declare formula families.
 use super::{CatalogSpec, PackageSource, Reader, brew, locate, port};
 use crate::package_manager::homebrew::Prepared;
-use crate::package_manager::homebrew::{Confirmation, HomebrewCoordinator};
+use crate::package_manager::homebrew::{Admission, Confirmation, HomebrewCoordinator};
 use flyenv_module_api::package_catalog::{CatalogChange as Change, CatalogTarget as Target};
 use flyenv_shared::{Error, Result};
 use flyenv_terminal::{CommandSpec, Opened, Program, SessionOptions, TerminalManager};
@@ -181,8 +181,13 @@ impl HomebrewCoordinator {
             "catalog:{:?}:{:?}:{}:{}",
             target.source, target.action, target.name, target.version
         );
-        self.admit(terminals, options, &owner, true, confirmation, || {
-            command(target, spec)
-        })
+        self.admit(
+            terminals,
+            options,
+            &owner,
+            Admission::Change,
+            confirmation,
+            || command(target, spec),
+        )
     }
 }

@@ -6,9 +6,11 @@
   "Catalog": {"available":"boolean","entries":"CatalogRow[]"},
   "Action": ["install", "uninstall"],
   "ActionRequest": {"candidate":"Candidate","identifier":"string","action":"Action","confirmed":"boolean","resumeOnly":"boolean","rows":"u32","cols":"u32"},
+  "SetupRequest": {"confirmed":"boolean","resumeOnly":"boolean","rows":"u32","cols":"u32"},
   "ActionOpened": {"id":"uint53","pid":"u32?","resumed":"boolean"},
   "operations": {
     "catalog": {"args":"CatalogRequest","result":"Catalog"},
+    "installManager": {"args":"SetupRequest","result":"ActionOpened"},
     "open": {"args":"ActionRequest","result":"ActionOpened"}
   }
 }

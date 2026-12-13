@@ -1,9 +1,13 @@
 //! An explicitly accepted SDKMAN change, using its existing tools and one owned PTY.
+#[cfg(target_os = "macos")]
+mod setup;
 use crate::{Candidate, catalog::identifier_token, snapshot};
 use flyenv_platform::version_cache::Fingerprint;
 use flyenv_shared::{Error, Result, lock};
 use flyenv_terminal::{CommandSpec, OpenMode, Opened, Program, SessionOptions, TerminalManager};
 use serde::Deserialize;
+#[cfg(target_os = "macos")]
+pub(crate) use setup::Setup;
 use std::{
     collections::BTreeMap,
     io,

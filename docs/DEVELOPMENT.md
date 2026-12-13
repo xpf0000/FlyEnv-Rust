@@ -186,6 +186,8 @@ Homebrew 更新和清理按[分层复测命令](v1/evidence/macos/homebrew-upgra
 
 [Gradle 双版本及 SDKMAN](v1/evidence/macos/gradle.md) 需要可用的 JAVA_HOME、两套本机预编译工具和单独的 GRADLE_USER_HOME。应用只执行 --version。verify-gradle-static.py 真实下载并在离线重开时移除临时探测缓存，使用无效 JAVA_HOME 验证失败行的受管卸载。verify-sdkman-gradle.py 使用私有管理器模拟命令。InstallationIssue.source 标识发现来源，失败项只能通过静态目录里的受管身份确认删除。
 
+[SDKMAN 首次安装](v1/evidence/macos/sdkman-bootstrap.md) 用 verify-sdkman-bootstrap.py 和私有 HOME、Homebrew、Bash、发行脚本夹具验证。真实 SDKMAN 安装会使用现有 Homebrew，确认后才进入共享受管终端。
+
 [Zig 项目与两种官方包](v1/evidence/macos/zig.md)使用 verify-zig-projects.py 的 --zig 传入稳定版和开发版可执行文件。verify-zig-static.py 从官方源下载到独立目录，重开时用无监听的临时 HTTPS 代理端口验证缓存目录和卸载。测试不会编译用户代码。
 
 [Erlang 项目和软件目录](v1/evidence/macos/erlang.md)需要两套可执行的 erl，可通过 --erl 传入两个路径。项目脚本只在临时 HOME 启用生产配置与 shell 授权，目录脚本以私有命令测试 PTY。新增模块时同时移除 src/navigation.ts 中的旧占位，check-architecture.py 已检查冲突。

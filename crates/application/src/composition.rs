@@ -12,8 +12,16 @@ pub(crate) fn register(
     cache: Arc<flyenv_platform::version_cache::VersionCache>,
     terminals: Arc<flyenv_terminal::TerminalManager>,
     license: Arc<crate::licensing::Authority>,
-) -> Result<Arc<ModuleRegistry>> {
+) -> Result<(Arc<ModuleRegistry>, crate::terminal::TerminalRuntime)> {
     let shared = Arc::new(std::sync::OnceLock::<std::sync::Weak<ModuleRegistry>>::new());
+    let watched = shared.clone();
+    let terminal = crate::terminal::TerminalRuntime::new(terminals.clone(), move || {
+        watched
+            .get()
+            .and_then(Weak::upgrade)
+            .ok_or_else(|| Error::new("closing", "Module registry is closing"))?
+            .owned_services()
+    });
     let node_registry = shared.clone();
     let environment = Arc::new(flyenv_platform::discovery_env::DiscoveryEnvironment::default());
     let mut registry = ModuleRegistry::with_environment(Arc::clone(&environment));
@@ -726,10 +734,14 @@ pub(crate) fn register(
     }
     {
         let cache = cache.clone();
+        #[cfg(target_os = "macos")]
+        let packages = terminal.packages.clone();
         registry.register(flyenv_sdkman::MANIFEST, move || {
             Ok(Arc::new(flyenv_sdkman::SdkmanModule::new(
                 cache.clone(),
                 sdkman_terminals.clone(),
+                #[cfg(target_os = "macos")]
+                packages.clone(),
             )))
         })?;
     }
@@ -775,7 +787,7 @@ pub(crate) fn register(
     })?;
     let registry = Arc::new(registry);
     let _ = shared.set(Arc::downgrade(&registry));
-    Ok(registry)
+    Ok((registry, terminal))
 }
 
 /// Old package requests omit the owning module.

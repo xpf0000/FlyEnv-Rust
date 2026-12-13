@@ -21,6 +21,8 @@ pub struct SdkmanModule {
     cache: Arc<VersionCache>,
     #[cfg(unix)]
     actions: actions::Actions,
+    #[cfg(target_os = "macos")]
+    packages: Arc<flyenv_core::package_manager::homebrew::HomebrewCoordinator>,
 }
 
 #[derive(Clone, Copy, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
@@ -55,7 +57,13 @@ struct Catalog {
 }
 
 impl SdkmanModule {
-    pub fn new(cache: Arc<VersionCache>, terminals: Arc<flyenv_terminal::TerminalManager>) -> Self {
+    pub fn new(
+        cache: Arc<VersionCache>,
+        terminals: Arc<flyenv_terminal::TerminalManager>,
+        #[cfg(target_os = "macos")] packages: Arc<
+            flyenv_core::package_manager::homebrew::HomebrewCoordinator,
+        >,
+    ) -> Self {
         #[cfg(not(unix))]
         let _ = (cache, terminals);
         Self {
@@ -63,6 +71,8 @@ impl SdkmanModule {
             cache,
             #[cfg(unix)]
             actions: actions::Actions::new(terminals),
+            #[cfg(target_os = "macos")]
+            packages,
         }
     }
 
@@ -120,6 +130,10 @@ impl SoftwareModule for SdkmanModule {
         {
             vec![
                 catalog,
+                #[cfg(target_os = "macos")]
+                ModuleOperation::new("installManager", |request: actions::Setup| {
+                    self.actions.install_manager(request, &self.packages)
+                }),
                 ModuleOperation::new("open", |request: actions::Request| {
                     self.actions.open(request, &self.cache)
                 }),

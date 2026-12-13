@@ -57,6 +57,11 @@ pub(super) fn bash(cache: &VersionCache) -> Result<PathBuf> {
     ];
     for dir in env::split_paths(&path)
         .filter(|path| path.is_absolute())
+        .chain(
+            env::var_os("HOMEBREW_PREFIX")
+                .and_then(absolute)
+                .map(|prefix| prefix.join("bin")),
+        )
         .chain(roots.into_iter().map(PathBuf::from))
     {
         let Ok(bin) = dir.join("bash").canonicalize() else {

@@ -74,6 +74,14 @@ pub struct PackageRequest<'a> {
     pub confirmation: Confirmation,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Admission {
+    ReadOnly,
+    Change,
+    #[cfg(target_os = "macos")]
+    Prerequisite,
+}
+
 #[derive(Default)]
 pub struct HomebrewCoordinator {
     active_mutation: Mutex<Option<u64>>,
@@ -139,7 +147,11 @@ impl HomebrewCoordinator {
             terminals,
             options,
             &owner,
-            operation.action.changes_packages(),
+            if operation.action.changes_packages() {
+                Admission::Change
+            } else {
+                Admission::ReadOnly
+            },
             operation.confirmation,
             || {
                 #[cfg(target_os = "macos")]
@@ -158,15 +170,37 @@ impl HomebrewCoordinator {
         )
     }
 
+    /// Keep a provider's prerequisite installation under the same mutation
+    /// lock as commands launched from the Homebrew catalog.
+    #[cfg(target_os = "macos")]
+    pub fn open_prerequisite(
+        &self,
+        terminals: &TerminalManager,
+        options: SessionOptions,
+        owner: &str,
+        confirmation: Confirmation,
+        prepare: impl FnOnce() -> flyenv_shared::Result<CommandSpec>,
+    ) -> flyenv_shared::Result<Opened> {
+        self.admit(
+            terminals,
+            options,
+            owner,
+            Admission::Prerequisite,
+            confirmation,
+            || Ok((prepare()?, None)),
+        )
+    }
+
     pub(super) fn admit(
         &self,
         terminals: &TerminalManager,
         options: SessionOptions,
         owner: &str,
-        changes: bool,
+        admission: Admission,
         confirmation: Confirmation,
         command: impl FnOnce() -> flyenv_shared::Result<Prepared>,
     ) -> flyenv_shared::Result<Opened> {
+        let changes = admission != Admission::ReadOnly;
         let terminal_error = |s: String| flyenv_shared::Error::new("terminal", s);
         // A single admission lock covers the liveness check and receipt of the next PTY id.
         let mut active = self
@@ -220,7 +254,7 @@ impl HomebrewCoordinator {
         // also begin while another terminal holds the session lifecycle lock.
         flyenv_platform::command::check_active()?;
         #[cfg(target_os = "macos")]
-        let opened = if gate.is_some() {
+        let opened = if gate.is_some() || admission == Admission::Prerequisite {
             terminals.open_managed(options, owner, spec, || {
                 flyenv_platform::command::check_active().map_err(|e| e.to_string())
             })
@@ -318,7 +352,7 @@ esac
                 &terminals,
                 SessionOptions::new("shutdown-test"),
                 "test",
-                true,
+                Admission::Change,
                 Confirmation::Confirmed,
                 || formula_command(Some(&brew), "install", "nginx", None),
             )
@@ -399,5 +433,98 @@ esac
                 .message,
             "terminal.confirmation_required"
         );
+    }
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn prerequisite_keeps_mutation_admission_until_its_process_tree_is_closed() {
+        use std::{
+            fs, thread,
+            time::{Duration, Instant},
+        };
+        let coordinator = HomebrewCoordinator::default();
+        let terminals = TerminalManager::default();
+        let temp = tempfile::tempdir().unwrap();
+        let marker = temp.path().join("child-pid");
+        let prerequisite = || {
+            Ok(CommandSpec {
+                program: Program::Executable {
+                    path: PathBuf::from("/bin/sh"),
+                    args: vec![
+                        "-c".into(),
+                        "trap '' HUP; /bin/sleep 20 & echo $! > \"$1\"; /bin/sleep 0.5".into(),
+                        "test".into(),
+                        marker.to_str().unwrap().to_owned(),
+                    ],
+                },
+                cwd: None,
+                env: Default::default(),
+            })
+        };
+        let opened = coordinator
+            .open_prerequisite(
+                &terminals,
+                SessionOptions::new("prerequisite"),
+                "fixture",
+                Confirmation::Confirmed,
+                prerequisite,
+            )
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(4);
+        let child = loop {
+            if let Some(pid) = fs::read_to_string(&marker)
+                .ok()
+                .and_then(|data| data.trim().parse::<i32>().ok())
+            {
+                assert!(pid > 1);
+                break pid;
+            }
+            assert!(Instant::now() < deadline);
+            assert_eq!(terminals.running(opened.id).unwrap(), Some(true));
+            thread::sleep(Duration::from_millis(15));
+        };
+        thread::sleep(Duration::from_millis(750));
+        let ordinary = || {
+            coordinator.admit(
+                &terminals,
+                SessionOptions::new("next"),
+                "fixture",
+                Admission::Change,
+                Confirmation::Confirmed,
+                || Err(Error::new("fixture", "ready")),
+            )
+        };
+        assert_eq!(ordinary().unwrap_err().message, "terminal.brew_busy");
+        terminals.close(opened.id).unwrap();
+        let alive = std::process::Command::new("/bin/ps")
+            .args(["-o", "stat=", "-p", &child.to_string()])
+            .output()
+            .unwrap();
+        assert!(
+            !alive.status.success()
+                || String::from_utf8_lossy(&alive.stdout)
+                    .trim()
+                    .starts_with('Z')
+        );
+        assert_eq!(ordinary().unwrap_err().code, "fixture");
+
+        let ordinary = coordinator
+            .admit(
+                &terminals,
+                SessionOptions::new("active"),
+                "fixture",
+                Admission::Change,
+                Confirmation::Confirmed,
+                || prerequisite().map(|command| (command, None)),
+            )
+            .unwrap();
+        let blocked = coordinator.open_prerequisite(
+            &terminals,
+            SessionOptions::new("second"),
+            "fixture",
+            Confirmation::Confirmed,
+            || Err(Error::new("fixture", "must not prepare")),
+        );
+        assert_eq!(blocked.unwrap_err().message, "terminal.brew_busy");
+        terminals.close(ordinary.id).unwrap();
     }
 }

@@ -5100,16 +5100,17 @@
         "src/render/components/VersionManager/sdkman/index.vue",
         "src/render/components/VersionManager/sdkman/setup.ts"
       ],
-      "implementation": [],
+      "implementation": ["crates/modules/sdkman/src/actions/setup.rs", "crates/core/src/package_manager/homebrew.rs", "src/modules/Sdkman/Setup.tsx"],
       "acceptance": "docs/v1/modules/sdkman-bootstrap.md",
       "depends": ["supported Bash", "SDKMAN publisher installer", "explicit shell profile ownership"],
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
-      "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "NOT_RUN"},
-      "reviews": {"pre": "docs/v1/reviews/sdkman-bootstrap-pre.md"},
-      "reviewDecisions": {"pre": {"reviewer": "erlang_visual", "result": "APPROVED"}},
+      "platforms": {"macos": "OS_VERIFIED", "windows": "N/A", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/sdkman-bootstrap-pre.md", "post": "docs/v1/reviews/sdkman-bootstrap-post.md"},
+      "reviewDecisions": {"pre": {"reviewer": "erlang_visual", "result": "APPROVED"}, "post": {"reviewer": "sdk_setup_review", "result": "PARTIAL"}},
       "findings": [{"stage": "pre", "resolution": "补齐已装但目录失败、任务互斥和首次安装结束后确认重查。"}],
-      "evidence": []
+      "evidence": ["docs/v1/evidence/macos/sdkman-bootstrap.md"],
+      "platformRuns": {"macos": {"artifact": "docs/v1/evidence/macos/sdkman-bootstrap.md", "command": "TMPDIR=/private/tmp python3 -B tests/ui/verify-sdkman-bootstrap.py --screenshots-dir OUTPUT", "exitCode": 0}}
     },
     {
       "id": "maven.static-release-archives",

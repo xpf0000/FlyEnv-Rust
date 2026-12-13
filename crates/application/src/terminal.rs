@@ -10,7 +10,7 @@ use std::{collections::BTreeMap, path::PathBuf};
 #[derive(Default)]
 pub(crate) struct TerminalRuntime {
     pub(crate) terminals: std::sync::Arc<TerminalManager>,
-    pub(crate) packages: HomebrewCoordinator,
+    pub(crate) packages: std::sync::Arc<HomebrewCoordinator>,
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -73,11 +73,14 @@ fn terminal_error(message: impl ToString) -> Error {
 impl TerminalRuntime {
     pub(crate) fn new(
         terminals: std::sync::Arc<TerminalManager>,
-        modules: std::sync::Arc<crate::ModuleRegistry>,
+        services: impl Fn() -> Result<Vec<flyenv_core::package_manager::homebrew::OwnedService>>
+        + Send
+        + Sync
+        + 'static,
     ) -> Self {
         Self {
             terminals,
-            packages: HomebrewCoordinator::watching(move || modules.owned_services()),
+            packages: std::sync::Arc::new(HomebrewCoordinator::watching(services)),
         }
     }
 

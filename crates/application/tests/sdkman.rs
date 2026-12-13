@@ -66,3 +66,21 @@ fn sdkman_change_requires_one_catalog_identifier_and_confirmation() {
         assert!(error.message.contains(expected), "{error}");
     }
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn setup_requires_confirmation_or_an_existing_terminal() {
+    let root = tempfile::tempdir().unwrap();
+    let app = AppContext::open(root.path().join("app")).unwrap();
+    for (resume, expected) in [
+        (false, "terminal.confirmation_required"),
+        (true, "terminal.session_missing"),
+    ] {
+        let request =
+            serde_json::json!({"confirmed":false,"resumeOnly":resume,"rows":24,"cols":80});
+        let error = app
+            .request("sdkman.ext.installManager", &request.to_string())
+            .unwrap_err();
+        assert_eq!(error.message, expected);
+    }
+}

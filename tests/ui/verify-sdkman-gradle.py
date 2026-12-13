@@ -150,7 +150,7 @@ def verify(base, screenshots):
                 + contains(f"Package command exited with code {code}.") + refreshed + dismiss)
 
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
-        steps(enter + 'await app.waitFor("text:SDKMAN is missing.")\n' + shot("missing"))
+        steps(enter + wait("sdkman-install-manager") + shot("missing"))
         assert not manager.exists()
         prepare(manager)
         steps(press("catalog-refresh") + check + action("Install") + shot("en"))

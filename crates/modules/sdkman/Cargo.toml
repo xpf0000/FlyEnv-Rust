@@ -11,3 +11,6 @@ flyenv-shared = { path = "../../shared" }
 flyenv-terminal = { path = "../../terminal" }
 serde = { version = "1", features = ["derive"] }
 tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+flyenv-core = { path = "../../core" }

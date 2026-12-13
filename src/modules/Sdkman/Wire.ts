@@ -25,6 +25,12 @@ export interface ActionRequest {
   rows: number
   cols: number
 }
+export interface SetupRequest {
+  confirmed: boolean
+  resumeOnly: boolean
+  rows: number
+  cols: number
+}
 export interface ActionOpened {
   id: number
   pid: number | null
@@ -32,5 +38,6 @@ export interface ActionOpened {
 }
 export interface Operations {
   catalog: { args: CatalogRequest; result: Catalog }
+  installManager: { args: SetupRequest; result: ActionOpened }
   open: { args: ActionRequest; result: ActionOpened }
 }
