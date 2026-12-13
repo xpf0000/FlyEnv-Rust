@@ -10,6 +10,30 @@ pub fn unpack_prefixed_xz(
     input: &Path,
     staging: &TempDir,
     prefix: &str,
+    on_link: impl FnMut(&Path, &Path) -> Result<()>,
+) -> Result<TempDir> {
+    extract_prefixed(input, staging, prefix, ENTRY_LIMIT, || Ok(()), on_link)
+}
+
+/// Header and standard-library trees in the Zig toolchain exceed 20,000 entries.
+/// Keep the same byte limits and disallow links altogether.
+pub fn unpack_toolchain_xz(
+    input: &Path,
+    staging: &TempDir,
+    prefix: &str,
+    check: impl FnMut() -> Result<()>,
+) -> Result<TempDir> {
+    extract_prefixed(input, staging, prefix, 32_768, check, |_, _| {
+        Err(Error::new("archive", "Unexpected toolchain link"))
+    })
+}
+
+fn extract_prefixed(
+    input: &Path,
+    staging: &TempDir,
+    prefix: &str,
+    entry_limit: usize,
+    mut check: impl FnMut() -> Result<()>,
     mut on_link: impl FnMut(&Path, &Path) -> Result<()>,
 ) -> Result<TempDir> {
     if Path::new(prefix).file_name() != Some(prefix.as_ref()) {
@@ -20,9 +44,10 @@ pub fn unpack_prefixed_xz(
         dest: tree.path(),
         seen: BTreeSet::new(),
         remaining: UNPACK_LIMIT,
-        entry_limit: ENTRY_LIMIT,
+        entry_limit,
     };
     visit_tar(xz(File::open(input)?)?, |entry| {
+        check()?;
         let name = relative(&entry.path()?)?;
         let path = name
             .strip_prefix(prefix)

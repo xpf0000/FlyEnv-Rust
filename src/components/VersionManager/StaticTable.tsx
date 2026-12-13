@@ -213,7 +213,7 @@ export function StaticTable(p: { source: StaticSource }) {
           <Text class={heading()}>{t("version")}</Text>
         </View>
         <View class="items-center" style={{ width: statusWidth() }}>
-          <Text class={heading()}>{t("installed")}</Text>
+          <Text class={heading()}>{t("isInstalled")}</Text>
         </View>
         <View class="items-center" style={{ width: actionWidth() }}>
           <Text class={heading()}>{t("action")}</Text>

@@ -5,7 +5,9 @@ fn matches_name(query: PortQuery, name: &str) -> bool {
     let Some(suffix) = name.strip_prefix(query.name) else {
         return false;
     };
-    if query.dotted_version {
+    if query.exact {
+        suffix.is_empty()
+    } else if query.dotted_version {
         suffix
             .split('.')
             .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
@@ -25,7 +27,9 @@ fn matches_category(required: &[&str], categories: &str) -> bool {
 
 pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<PackageCatalog> {
     let query = spec.port_package.unwrap_or_else(|| spec.package.into());
-    let suffix = if query.dotted_version {
+    let suffix = if query.exact {
+        ""
+    } else if query.dotted_version {
         "[0-9.]+"
     } else {
         "[0-9]*"

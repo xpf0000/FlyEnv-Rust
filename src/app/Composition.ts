@@ -32,6 +32,7 @@ import { createPythonModule, createPythonTemplates } from "../modules/Python/Mod
 import { createBunModule } from "../modules/Bun/Module"
 import { createDenoModule } from "../modules/Deno/Module"
 import { createRubyModule } from "../modules/Ruby/Module"
+import { createZigModule } from "../modules/Zig/Module"
 import { createErlangModule } from "../modules/Erlang/Module"
 import { createPerlModule } from "../modules/Perl/Module"
 import { createGoModule, createGoTemplates } from "../modules/Go/Module"
@@ -84,7 +85,7 @@ export const modules: AppModules = new AppModules(
   buildNavigation([startup.definition, createCronModule(), createToolsModule(), hosts,
     ...createPhpModules(() => modules.activeId(), sessions, openLicense, platform.os === "macos" ?
       (current, php) => createComposerTab(sessions, current, php) : undefined, platform.os === "macos" ? creator : undefined),
-    createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions, openLicense, templates?.node), createPythonModule(sessions, openLicense, templates?.python), createGoModule(sessions, openLicense, templates?.golang), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createErlangModule(sessions, openLicense), createJavaModule((refreshJava, current) => {
+    createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions, openLicense, templates?.node), createPythonModule(sessions, openLicense, templates?.python), createGoModule(sessions, openLicense, templates?.golang), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createErlangModule(sessions, openLicense), createZigModule(sessions, openLicense), createJavaModule((refreshJava, current) => {
     if (platform.os === "windows") return createMavenTab(sessions, current)
     const java = createSdkmanPage("java", current, sessions, refreshJava)
     const maven = createMavenTab(sessions, current, refreshMaven =>

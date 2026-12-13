@@ -452,3 +452,29 @@ esac"#,
     let (_temp, bin) = fake("echo 'No match for ^perl[0-9.]+$ found'");
     assert!(port::catalog(&spec, &reader(&bin)).unwrap().rows.is_empty());
 }
+
+#[test]
+fn exact_port_ignores_numbered_siblings_and_checks_the_declared_binary() {
+    let spec = CatalogSpec {
+        package: "sample",
+        port_package: Some(flyenv_module_api::package_catalog::PortQuery {
+            exact: true,
+            installed: Some(|name| name == "sample"),
+            .."sample".into()
+        }),
+        port_description: "Sample CLI",
+        ..SPEC
+    };
+    let (_temp, bin) = fake(
+        r#"
+case "$*" in
+ 'search --name --line --regex ^sample$')
+    printf 'sample\t1.2.3\tlang\tSample CLI\nsample12\t1.2.0\tlang\tSample CLI\n';;
+ *) exit 8;;
+esac"#,
+    );
+    let result = port::catalog(&spec, &reader(&bin)).unwrap();
+    assert_eq!(result.rows.len(), 1);
+    assert_eq!(result.rows[0].installed, ["1.2.3"]);
+    assert_eq!(result.warnings.len(), 1);
+}

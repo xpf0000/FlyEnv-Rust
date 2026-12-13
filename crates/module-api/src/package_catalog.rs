@@ -26,6 +26,8 @@ pub struct PortQuery {
     pub category: &'static str,
     /// Require a numeric suffix with optional dotted components instead of optional digits.
     pub dotted_version: bool,
+    /// Do not include numbered sibling ports in the search or result set.
+    pub exact: bool,
     /// Some modules use a CLI presence check instead of port's active version.
     pub installed: Option<fn(&str) -> bool>,
     pub install_option: Option<fn(&str) -> Option<&'static str>>,
@@ -37,6 +39,7 @@ impl From<&'static str> for PortQuery {
             name,
             category: "",
             dotted_version: false,
+            exact: false,
             installed: None,
             install_option: None,
         }

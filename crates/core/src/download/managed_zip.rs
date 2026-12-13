@@ -41,6 +41,7 @@ pub trait Publisher: Default + Send + Sync + 'static {
         format!("{}-{version}", Self::BIN)
     }
     fn extract(
+        _ctx: &InstallContext,
         archive: &Path,
         staging: &tempfile::TempDir,
         _version: &str,
@@ -497,7 +498,7 @@ fn install<P: Publisher>(
         tree
     } else {
         ctx.installing()?;
-        P::extract(&archive, &staging, version)?
+        P::extract(ctx, &archive, &staging, version)?
     };
     let root = P::root(tree.path(), version);
     validate()?;

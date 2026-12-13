@@ -61,17 +61,21 @@ struct Pin {
 }
 
 pub fn valid(version: &str) -> bool {
-    version_components(version).is_some_and(|v| v.len() == 3)
+    release_key(version).is_some()
 }
 
 pub fn cached_versions(root: &Path) -> Option<Vec<String>> {
+    cached_with(root, valid)
+}
+
+fn cached_with(root: &Path, accepts: impl Fn(&str) -> bool) -> Option<Vec<String>> {
     let path = checked_private_file(&root.join(CACHE), root).ok()?;
     let modified = path.metadata().ok()?.modified().ok()?;
     if SystemTime::now().duration_since(modified).ok()? >= HOUR {
         return None;
     }
     let list: Vec<String> = serde_json::from_str(&import_config(&path).ok()?).ok()?;
-    (!list.is_empty() && list.iter().all(|v| valid(v))).then_some(list)
+    (!list.is_empty() && list.iter().all(|v| accepts(v))).then_some(list)
 }
 
 async fn metadata(request: RequestBuilder, expected: &str) -> Result<Vec<u8>> {
@@ -93,14 +97,19 @@ async fn metadata(request: RequestBuilder, expected: &str) -> Result<Vec<u8>> {
     .await
 }
 
-fn parse_versions(app: &str, bytes: &[u8], url: impl Fn(&str) -> String) -> Result<Vec<String>> {
+fn parse_versions(
+    app: &str,
+    bytes: &[u8],
+    url: impl Fn(&str) -> String,
+    key: fn(&str) -> Option<Vec<u32>>,
+) -> Result<Vec<String>> {
     let response: Catalog = serde_json::from_slice(bytes).map_err(|e| Error::new("metadata", e))?;
     if response.code != 200 {
         return Err(Error::new("catalog", format!("{app} catalog unavailable")));
     }
     let mut list = Vec::new();
     for entry in response.data {
-        if !valid(&entry.version) || entry.url != url(&entry.version) {
+        if key(&entry.version).is_none() || entry.url != url(&entry.version) {
             return Err(Error::new(
                 "source",
                 format!("Unexpected {app} macOS release URL or architecture"),
@@ -108,14 +117,29 @@ fn parse_versions(app: &str, bytes: &[u8], url: impl Fn(&str) -> String) -> Resu
         }
         list.push(entry.version);
     }
-    list.sort_by_cached_key(|v| std::cmp::Reverse(version_components(v)));
+    list.sort_by_cached_key(|v| std::cmp::Reverse(key(v)));
     list.dedup();
     Ok(list)
 }
 
 /// Original macOS catalog with a pinned upstream URL for each version.
 pub fn catalog_for(root: &Path, app: &str, url: impl Fn(&str) -> String) -> Result<Vec<String>> {
-    if let Some(list) = cached_versions(root) {
+    catalog_with_key(root, app, url, release_key)
+}
+
+fn release_key(version: &str) -> Option<Vec<u32>> {
+    version_components(version).filter(|v| v.len() == 3)
+}
+
+/// The version key validates both the on-disk list and the remote feed.
+/// A publisher may preserve a development suffix while sorting numerically.
+pub fn catalog_with_key(
+    root: &Path,
+    app: &str,
+    url: impl Fn(&str) -> String,
+    key: fn(&str) -> Option<Vec<u32>>,
+) -> Result<Vec<String>> {
+    if let Some(list) = cached_with(root, |v| key(v).is_some()) {
         return Ok(list);
     }
     let arch = if cfg!(target_arch = "aarch64") {
@@ -128,7 +152,7 @@ pub fn catalog_for(root: &Path, app: &str, url: impl Fn(&str) -> String) -> Resu
         .post(CATALOG)
         .header("Content-Type", "application/json")
         .body(body.to_string());
-    let list = parse_versions(app, &request_io(metadata(request, CATALOG))?, url)?;
+    let list = parse_versions(app, &request_io(metadata(request, CATALOG))?, url, key)?;
     if !list.is_empty()
         && !root.join(CACHE).is_symlink()
         && let Err(e) = flyenv_shared::preferences::write(root, CACHE, &list)
@@ -148,7 +172,7 @@ impl Source {
         )
     }
     pub fn versions(&self, bytes: &[u8]) -> Result<Vec<String>> {
-        parse_versions(self.app, bytes, |v| self.url(v))
+        parse_versions(self.app, bytes, |v| self.url(v), release_key)
     }
     pub fn catalog(&self, root: &Path) -> Result<Vec<String>> {
         catalog_for(root, self.app, |v| self.url(v))

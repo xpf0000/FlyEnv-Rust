@@ -143,7 +143,6 @@ export const modules: ModuleEntry[] = [
     icon: "swoole_cli",
     service: true,
   },
-  { id: "zig", en: "Zig", zh: "Zig", group: "language", icon: "zig", service: true },
   {
     id: "clickhouse",
     en: "ClickHouse",

@@ -11,7 +11,6 @@ import { CleanupOldVersions } from "./brew/CleanupOldVersions"
 
 registerMessages("managerCatalog", {
   library: ["Library", "库"],
-  isInstalled: ["Installed", "是否安装"],
   available: ["Available version", "可用版本"],
   exited: ["Package command exited with code {code}.", "包管理器命令已退出，返回码为 {code}。"],
   unknown: ["Unknown", "未知"],
@@ -145,7 +144,7 @@ export function ManagerTable(p: {
                 <Text class={heading()}>{t(port() ? "version" : "managerCatalog.available")}</Text>
               </TableHead>
               <TableHead style={{ width: installedWidth() }} class="items-center px-2">
-                <Text class={heading()}>{t("managerCatalog.isInstalled")}</Text>
+                <Text class={heading()}>{t("isInstalled")}</Text>
               </TableHead>
               <If when={!!p.operations}>
                 <TableHead style={{ width: actionWidth() }} class="items-center px-2">

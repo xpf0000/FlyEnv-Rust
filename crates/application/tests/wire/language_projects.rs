@@ -218,11 +218,12 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
             JsRuntimeModule::new(runtime, other.path(), cache, Default::default(), inactive)
                 .unwrap(),
         )
-    } else if matches!(module, "ruby" | "perl" | "erlang") {
+    } else if matches!(module, "ruby" | "perl" | "erlang" | "zig") {
         use flyenv_interpreters::{InterpreterModule, Runtime};
         let runtime = match module {
             "ruby" => Runtime::Ruby,
             "erlang" => Runtime::Erlang,
+            "zig" => Runtime::Zig,
             _ => Runtime::Perl,
         };
         Box::new(

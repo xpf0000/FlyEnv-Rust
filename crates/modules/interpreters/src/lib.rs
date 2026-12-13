@@ -1,6 +1,8 @@
 //! Per-runtime discovery and project bindings for the shared language project runner.
 #![cfg(target_os = "macos")]
 mod discovery;
+mod toolchain;
+mod zig_release;
 
 use flyenv_core::{
     language_projects::{
@@ -34,6 +36,7 @@ pub enum Runtime {
     Ruby,
     Perl,
     Erlang,
+    Zig,
 }
 impl Runtime {
     pub const fn id(self) -> &'static str {
@@ -41,6 +44,7 @@ impl Runtime {
             Self::Ruby => "ruby",
             Self::Perl => "perl",
             Self::Erlang => "erlang",
+            Self::Zig => "zig",
         }
     }
 }
@@ -50,6 +54,21 @@ pub mod ruby {
         type_flag: "ruby",
         capabilities: &[
             "installations",
+            "packageCatalog",
+            "projectServices",
+            "config",
+            "logs",
+            "terminal",
+        ],
+    };
+}
+pub mod zig {
+    use super::ModuleManifest;
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "zig",
+        capabilities: &[
+            "installations",
+            "versions",
             "packageCatalog",
             "projectServices",
             "config",
@@ -96,6 +115,7 @@ struct Installed {
 pub struct InterpreterModule {
     runtime: Runtime,
     projects: LanguageProjects,
+    archive: Option<toolchain::Toolchain<zig_release::Zig>>,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
@@ -114,10 +134,12 @@ impl InterpreterModule {
         let owner = ManagedDirectory::open(root, runtime.id())?;
         owner.create_subdirectory(Path::new("probe-home"))?;
         owner.mark_initialized()?;
+        let archive = (runtime == Runtime::Zig).then(|| toolchain::Toolchain::new(&owner));
         let projects = LanguageProjects::with_entitlement(owner, entitlement);
         Ok(Self {
             runtime,
             projects,
+            archive,
             cache,
             environment,
             scans: Default::default(),
@@ -177,6 +199,7 @@ impl ProjectRuntime for InterpreterModule {
             Runtime::Ruby => &["ruby"],
             Runtime::Perl => &["perl"],
             Runtime::Erlang => &["erl"],
+            Runtime::Zig => &["zig"],
         }
     }
 }
@@ -187,10 +210,16 @@ impl SoftwareModule for InterpreterModule {
             Runtime::Ruby => ruby::MANIFEST,
             Runtime::Perl => perl::MANIFEST,
             Runtime::Erlang => erlang::MANIFEST,
+            Runtime::Zig => zig::MANIFEST,
         }
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
+    }
+    fn versions(&self) -> Option<&dyn flyenv_module_api::module::VersionProvider> {
+        self.archive
+            .as_ref()
+            .map(|_| self as &dyn flyenv_module_api::module::VersionProvider)
     }
     fn package_catalog(&self) -> Option<CatalogSpec> {
         let (brew_lookup, category, port_description) = match self.runtime {
@@ -199,6 +228,7 @@ impl SoftwareModule for InterpreterModule {
                 "lang ruby",
                 "Powerful and clean object-oriented scripting language",
             ),
+            Runtime::Zig => (BrewLookup::Versioned, "", "Zig programming language"),
             Runtime::Erlang => (BrewLookup::Versioned, "", "The Erlang Programming Language"),
             Runtime::Perl => (
                 BrewLookup::Direct,
@@ -212,9 +242,11 @@ impl SoftwareModule for InterpreterModule {
             port_package: Some(PortQuery {
                 category,
                 dotted_version: self.runtime == Runtime::Perl,
+                exact: self.runtime == Runtime::Zig,
                 // Erlang/portinfo checks this same launcher for every OTP package.
                 // Its emulator banner is an ERTS version, not the package version.
                 installed: match self.runtime {
+                    Runtime::Zig => Some(|_| Path::new("/opt/local/bin/zig").exists()),
                     Runtime::Erlang => {
                         Some(|_| Path::new("/opt/local/lib/erlang/bin/erl").exists())
                     }
@@ -248,7 +280,14 @@ impl SoftwareModule for InterpreterModule {
         Some(&self.projects)
     }
     fn shutdown(&self) -> Result<()> {
-        self.projects.shutdown()
+        let stopped = self.projects.shutdown();
+        if let Some(archive) = &self.archive {
+            archive
+                .packages
+                .transfer
+                .shutdown(std::time::Duration::from_secs(5))?;
+        }
+        stopped
     }
     fn owned_project_statuses(&self) -> Result<Vec<ServiceStatus>> {
         self.projects.owned_statuses()

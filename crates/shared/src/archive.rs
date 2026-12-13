@@ -7,7 +7,7 @@ use std::{
 };
 
 mod prefixed;
-pub use prefixed::unpack_prefixed_xz;
+pub use prefixed::{unpack_prefixed_xz, unpack_toolchain_xz};
 
 const UNPACK_LIMIT: u64 = 512 * 1024 * 1024;
 const ENTRY_LIMIT: usize = 10_000;

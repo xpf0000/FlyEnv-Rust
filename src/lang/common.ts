@@ -95,6 +95,7 @@ export const commonMessages = {
   retry: ["Retry", "重试"],
   download: ["Download", "下载"],
   installed: ["Installed", "已安装"],
+  isInstalled: ["Installed", "是否安装"],
   available: ["Available", "可安装"],
   downloading: ["Downloading", "下载中"],
   verifying: ["Verifying", "校验中"],

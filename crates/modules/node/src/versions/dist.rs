@@ -169,6 +169,7 @@ impl Publisher for Node {
         get(http, &url, 600).await
     }
     fn extract(
+        _ctx: &InstallContext,
         input: &Path,
         staging: &tempfile::TempDir,
         version: &str,

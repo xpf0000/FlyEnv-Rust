@@ -1452,6 +1452,9 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "reqwest",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

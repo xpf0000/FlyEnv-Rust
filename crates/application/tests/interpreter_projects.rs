@@ -14,6 +14,7 @@ fn cold_group_start_and_service_refresh_keep_both_bindings() {
         ("ruby", "ruby", "ruby "),
         ("perl", "perl", "v"),
         ("erlang", "erl", "Erlang emulator version "),
+        ("zig", "zig", ""),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();

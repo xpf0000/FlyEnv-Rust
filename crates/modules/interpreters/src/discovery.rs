@@ -16,6 +16,7 @@ impl Runtime {
             Self::Ruby => "-v",
             Self::Perl => "--version",
             Self::Erlang => "-version",
+            Self::Zig => "version",
         }
     }
 
@@ -24,6 +25,7 @@ impl Runtime {
             Self::Ruby => "ruby ",
             Self::Perl => "v",
             Self::Erlang => "version ",
+            Self::Zig => return zig_release::installed_key(line).map(|_| line.to_owned()),
         };
         line.match_indices(marker).find_map(|(at, _)| {
             let digits = line[at + marker.len()..]
@@ -65,6 +67,11 @@ impl Runtime {
                 ),
             ));
         }
+        if self == Self::Zig {
+            return self
+                .banner(out.trim())
+                .ok_or_else(|| Error::new("version", "Invalid Zig version output"));
+        }
         out.lines()
             .chain(err.lines())
             .find_map(|line| self.banner(line))
@@ -95,6 +102,13 @@ impl InstallationProvider for InterpreterModule {
         scan::with_deadline(scan::deadline(), || {
             self.environment.generation();
             self.scan_in_batch(dirs, &Default::default())
+        })
+    }
+    fn installation_revision(&self) -> u64 {
+        self.archive.as_ref().map_or(0, |a| {
+            a.packages
+                .revision
+                .load(std::sync::atomic::Ordering::Acquire)
         })
     }
     fn scan_in_batch(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<Vec<Installation>> {
@@ -158,9 +172,10 @@ impl InterpreterModule {
                 &[]
             },
         };
+        let packages = self.projects.root().join("packages");
         let rows = discover_with_port_binaries(
             layout,
-            None,
+            self.archive.as_ref().map(|_| packages.as_path()),
             dirs,
             &permit,
             &self.environment,
@@ -168,7 +183,7 @@ impl InterpreterModule {
             match self.runtime {
                 Runtime::Ruby => Some(ruby_bin),
                 Runtime::Perl => Some(perl_bin),
-                Runtime::Erlang => None,
+                Runtime::Erlang | Runtime::Zig => None,
             },
         )?;
         let mut verified = BTreeMap::new();
@@ -177,19 +192,32 @@ impl InterpreterModule {
             Runtime::Ruby => "ruby/-v/1",
             Runtime::Perl => "perl/--version/1",
             Runtime::Erlang => "erl/-version/1",
+            Runtime::Zig => "zig/version/2",
         };
         let home = self.projects.root().join("probe-home");
         if home.canonicalize()? != home {
             return Err(Error::new("ownership", "Invalid runtime probe directory"));
         }
+        let version_key = |version: &str| match self.runtime {
+            Runtime::Zig => zig_release::installed_key(version),
+            _ => version_components(version),
+        };
         for row in rows {
+            // Discovery resolves symlinks before returning paths. An external target
+            // found through managed storage still needs a matching receipt.
+            if let Some(archive) = &self.archive
+                && (row.source == "PoC" || row.bin.starts_with(&packages))
+                && !archive.owns(&packages, &row.bin)
+            {
+                continue;
+            }
             let version = self
                 .cache
                 .probe_with_fingerprint(
                     &row.bin,
                     rule,
                     || permit.check(),
-                    |v: &String| version_components(v).is_some(),
+                    |v: &String| version_key(v).is_some(),
                     |bin| {
                         let out = permit.command_output(
                             Command::new(bin)
@@ -232,7 +260,7 @@ impl InterpreterModule {
         }
         report
             .items
-            .sort_by_key(|r| std::cmp::Reverse(version_components(&r.version)));
+            .sort_by_key(|r| std::cmp::Reverse(version_key(&r.version)));
         let mut current = lock(&self.verified)?;
         permit.check()?;
         *current = verified;
