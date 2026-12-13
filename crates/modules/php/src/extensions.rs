@@ -10,7 +10,7 @@ const SCRIPT: &str = "echo 'FLYENV_LOADED_EXTENSIONS='.json_encode(array_values(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Row {
-    bin: PathBuf,
+    pub(super) bin: PathBuf,
 }
 
 fn parse(stdout: &[u8]) -> Result<Vec<String>> {

@@ -93,7 +93,9 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
     Ok(result)
 }
 
-fn active_cellar(reader: &Reader<'_>) -> Result<Option<PathBuf>> {
+pub(in crate::package_manager::catalog) fn active_cellar(
+    reader: &Reader<'_>,
+) -> Result<Option<PathBuf>> {
     match reader.read(&["--cellar"]) {
         Ok(output) => {
             let dir = Path::new(output.trim());

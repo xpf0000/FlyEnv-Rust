@@ -6,6 +6,8 @@ pub(crate) mod installation;
 pub mod operation;
 mod port;
 #[cfg(target_os = "macos")]
+pub mod related;
+#[cfg(target_os = "macos")]
 pub mod upgrade;
 use flyenv_module_api::package_catalog::{
     CatalogSpec, PackageCatalog, PackageManagers, PackageSource,

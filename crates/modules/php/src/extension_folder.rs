@@ -12,7 +12,7 @@ pub(super) struct FolderQuery {
     open: bool,
 }
 
-fn config_for(cli: &Path) -> Result<PathBuf> {
+pub(super) fn config_for(cli: &Path) -> Result<PathBuf> {
     let suffix = cli
         .file_name()
         .and_then(|s| s.to_str())
@@ -22,9 +22,50 @@ fn config_for(cli: &Path) -> Result<PathBuf> {
     Ok(cli.with_file_name(format!("php-config{suffix}")))
 }
 
+#[derive(serde::Serialize)]
+pub(super) struct Files {
+    pub path: PathBuf,
+    pub files: Vec<String>,
+}
+
 impl PhpModule {
+    pub(super) fn extension_files(&self, bin: &Path) -> Result<Files> {
+        let path = self.extension_directory(bin)?;
+        let mut files = Vec::new();
+        for entry in std::fs::read_dir(&path)? {
+            let entry = entry?;
+            if let Some(name) = entry.file_name().to_str()
+                && name.ends_with(".so")
+                && entry.path().is_file()
+            {
+                files.push(name.to_owned());
+            }
+        }
+        files.sort_unstable();
+        Ok(Files { path, files })
+    }
+
     pub(super) fn extension_folder(&self, request: FolderQuery) -> Result<PathBuf> {
-        let config = config_for(&self.paths(&request.bin)?.cli)?;
+        let directory = self.extension_directory(&request.bin)?;
+        if request.open {
+            let result = command_output(
+                Command::new("/usr/bin/open")
+                    .args(["-a", "Finder"])
+                    .arg(&directory),
+                Duration::from_secs(10),
+            )?;
+            if !result.status.success() {
+                return Err(Error::new(
+                    "open",
+                    "Finder could not open the extension directory",
+                ));
+            }
+        }
+        Ok(directory)
+    }
+
+    pub(super) fn extension_directory(&self, bin: &Path) -> Result<PathBuf> {
+        let config = config_for(&self.paths(bin)?.cli)?;
         let identity = Fingerprint::read(&config).map_err(|_| {
             Error::new(
                 "phpConfig",
@@ -45,9 +86,7 @@ impl PhpModule {
                 "php-config did not report an extension directory",
             ));
         }
-        if config_for(&self.paths(&request.bin)?.cli)? != config
-            || Fingerprint::read(&config)? != identity
-        {
+        if config_for(&self.paths(bin)?.cli)? != config || Fingerprint::read(&config)? != identity {
             return Err(Error::new(
                 "superseded",
                 "PHP changed during the extension directory query",
@@ -56,20 +95,6 @@ impl PhpModule {
         let directory = path.canonicalize()?;
         if !directory.is_dir() {
             return Err(Error::new("phpConfig", "Invalid PHP extension directory"));
-        }
-        if request.open {
-            let result = command_output(
-                Command::new("/usr/bin/open")
-                    .args(["-a", "Finder"])
-                    .arg(&directory),
-                Duration::from_secs(10),
-            )?;
-            if !result.status.success() {
-                return Err(Error::new(
-                    "open",
-                    "Finder could not open the extension directory",
-                ));
-            }
         }
         Ok(directory)
     }

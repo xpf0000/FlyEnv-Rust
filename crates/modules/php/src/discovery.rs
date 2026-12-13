@@ -13,6 +13,8 @@ use std::{process::Command, time::Duration};
 pub(super) struct Install {
     pub version: String,
     pub prefix: PathBuf,
+    #[cfg(target_os = "macos")]
+    pub source: &'static str,
     pub fingerprint: Fingerprint,
 }
 fn version(bin: &Path, permit: &ScanPermit<'_>) -> Result<String> {
@@ -134,6 +136,10 @@ impl InstallationProvider for PhpModule {
                 }
             }
         }
+        // The same real path can also be reached through a legacy alias.
+        // Reuse this scan's observed roots before checking the active manager.
+        #[cfg(target_os = "macos")]
+        let cellars = self.environment.roots_after_observation(&permit)?;
         for c in candidates {
             let result = self.cache.version(
                 &c.bin,
@@ -147,6 +153,12 @@ impl InstallationProvider for PhpModule {
                 let install = Install {
                     version: v.clone(),
                     prefix: c.install_dir.clone(),
+                    #[cfg(target_os = "macos")]
+                    source: if cellars.iter().any(|root| c.bin.starts_with(root)) {
+                        "Homebrew"
+                    } else {
+                        c.source
+                    },
                     fingerprint: Fingerprint::read(&c.bin)?,
                 };
                 let php = cli(&install, &c.bin);

@@ -1,4 +1,5 @@
 import { signal } from "nsh"
+import type { ExtensionCatalog, ExtensionSource, ExtensionFiles } from "./Wire"
 
 // Loading the CLI and resolving php-config fail independently. A missing
 // development tool must never replace, or delay, a valid Loaded list.
@@ -10,7 +11,7 @@ class Snapshot<T> {
   private again = false
   private disposed = false
 
-  constructor(private read: () => Promise<T>, private retainOnFailure = true) {}
+  constructor(private read: () => Promise<T>, private retainOnFailure = true, private changed?: (value?: T) => void) {}
 
   load(force: boolean): Promise<void> {
     if (this.disposed) return Promise.resolve()
@@ -26,10 +27,16 @@ class Snapshot<T> {
         while (!this.disposed) {
           try {
             const value = await this.read()
-            if (!this.disposed && !this.again) this.value.set(value)
+            if (!this.disposed && !this.again) {
+              if (value !== this.value()) this.changed?.(value)
+              this.value.set(value)
+            }
           } catch (cause) {
             if (!this.disposed && !this.again) {
-              if (!this.retainOnFailure) this.value.set(undefined)
+              if (!this.retainOnFailure) {
+                this.changed?.()
+                this.value.set(undefined)
+              }
               this.error.set(cause instanceof Error ? cause.message : String(cause))
             }
           }
@@ -49,18 +56,64 @@ class Snapshot<T> {
   }
 }
 
-class Extensions {
+export class Extensions {
   readonly names: Snapshot<string[]>
-  readonly folder: Snapshot<string>
-  constructor(read: () => Promise<string[]>, folder: () => Promise<string>) {
+  readonly folder: Snapshot<ExtensionFiles>
+  readonly source: Snapshot<ExtensionSource>
+  packages: Snapshot<ExtensionCatalog>
+  private offered = false
+  constructor(read: () => Promise<string[]>, folder: () => Promise<ExtensionFiles>,
+    query: (list: boolean) => Promise<ExtensionCatalog>) {
+    const catalog = () => new Snapshot(async () => {
+      const value = await query(true)
+      if (value.source !== this.source.value()) throw Error("PHP package source changed")
+      return value
+    })
+    this.packages = catalog()
+    this.source = new Snapshot(async () => (await query(false)).source, false, () => {
+      this.packages.dispose()
+      this.packages = catalog()
+      this.offered = false
+    })
     this.names = new Snapshot(read)
     this.folder = new Snapshot(folder, false)
   }
+  open() {
+    // The original rechecks the installed files when opening the drawer.
+    if (!this.folder.busy()) void this.folder.load(true)
+    return this.load()
+  }
   load(force = false) {
     void this.folder.load(force)
+    void this.source.load(force)
     return this.names.load(force)
   }
+  packageBusy() {
+    return this.packages.busy() || this.folder.busy()
+  }
+  async loadPackages(force = false) {
+    const files = force || this.folder.busy() ? this.folder.load(force) : Promise.resolve()
+    if (this.source.value() === "default") {
+      await files
+      return !this.folder.error()
+    }
+    const packages = this.packages
+    // A different installation can add the shared tap while this pane is closed.
+    await Promise.all([files, packages.load(force || !!packages.value()?.missingTap)])
+    return packages === this.packages && !packages.error() && !!packages.value()
+  }
+  rows() {
+    const names = new Set(this.folder.value()?.files ?? [])
+    return (this.packages.value()?.rows ?? []).map(row => ({ ...row, status: names.has(row.soname) }))
+  }
+  offerTap() {
+    if (this.offered || this.packages.error() || !this.packages.value()?.missingTap) return false
+    this.offered = true
+    return true
+  }
   dispose() {
+    this.source.dispose()
+    this.packages.dispose()
     this.names.dispose()
     this.folder.dispose()
   }
@@ -68,12 +121,13 @@ class Extensions {
 
 export class ExtensionLists {
   private rows = new Map<string, Extensions>()
-  constructor(private read: (bin: string) => Promise<string[]>, private directory: (bin: string) => Promise<string>) {}
+  constructor(private read: (bin: string) => Promise<string[]>, private directory: (bin: string) => Promise<ExtensionFiles>,
+    private query: (bin: string, list: boolean) => Promise<ExtensionCatalog>) {}
 
   row(bin: string) {
     let item = this.rows.get(bin)
     if (!item) {
-      item = new Extensions(() => this.read(bin), () => this.directory(bin))
+      item = new Extensions(() => this.read(bin), () => this.directory(bin), list => this.query(bin, list))
       this.rows.set(bin, item)
     }
     return item

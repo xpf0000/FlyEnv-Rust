@@ -1,4 +1,4 @@
-import { platform, signal, View } from "nsh"
+import { cleanup, platform, signal, View } from "nsh"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { Installation, Service } from "../../bridge"
 import ModulePage, { type ModuleTab } from "../../components/ModulePage/Index"
@@ -18,6 +18,7 @@ import type { MemberState, StartupTarget } from "../../core/Module/StartupTarget
 import { fail, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang/index"
 import { ExtensionLists } from "./ExtensionLists"
+import { ExtensionSourceView } from "./ExtensionSourceView"
 import { ExtensionsView } from "./ExtensionsView"
 import { PhpSettings } from "./PhpSettings"
 import { DisabledFunctions } from "./DisabledFunctions"
@@ -186,12 +187,24 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
     const slow = documents("fpm", "slowLogKind"), errors = documents("ini", "errorLogKind")
     const extensions = new ExtensionLists(
       bin => client.specific("loadedExtensions", { bin }),
-      bin => client.specific("extensionFolder", { bin, open: false }),
+      bin => client.specific("extensionFiles", { bin }),
+      (bin, list) => client.specific("extensionCatalog", { bin, list }),
     )
+    // Main unmounts the router while a PTY is visible. Resume the clicked
+    // row and source only after a terminal detour, never on a fresh row click.
+    const resumeExtensions = new Map<boolean, Installation>()
     const servicePage = (pools: boolean) => {
       const panel = signal<VersionPanel | null>(null)
       const disabledFor = signal<Installation | null>(null)
-      const extensionFor = signal<Installation | null>(null)
+      const resume = resumeExtensions.get(pools)
+      resumeExtensions.delete(pools)
+      const extensionFor = signal<Installation | null>(resume ?? null)
+      let inSource = !!resume
+      cleanup(() => {
+        const selected = extensionFor()
+        if (selected && inSource && sessions.current()?.target.namespace === "php")
+          resumeExtensions.set(pools, selected)
+      })
       const openIni = (row: Installation) => {
         opened.set(row)
         prepareCa()
@@ -200,11 +213,14 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
       const ExtensionPanel = (props: { row: Installation }) => {
         const row = props.row, bin = row.bin
         const state = extensions.row(bin)
-        void state.load()
-        return <ExtensionsView close={() => extensionFor.set(null)} openIni={() => openIni(row)}
+        void state.open()
+        const Packages = () => <ExtensionSourceView state={state} operations={operations} />
+        return <ExtensionsView resume={inSource} sourceChanged={show => { inSource = show }} source={state.source.value()} sourceBusy={state.source.busy()} packages={Packages}
+          packageBusy={state.packageBusy()} packageRefresh={() => void state.loadPackages(true)}
+          close={() => { inSource = false; extensionFor.set(null) }} openIni={() => openIni(row)}
           folder={() => void client.specific("extensionFolder", { bin, open: true }).catch(fail)}
-          directory={state.folder.value() ?? ""} directoryError={state.folder.error()}
-          names={state.names.value() ?? []} busy={state.names.busy()} error={state.names.error()}
+          directory={state.folder.value()?.path ?? ""} directoryError={state.folder.error()}
+          names={state.names.value() ?? []} busy={state.names.busy()} error={state.names.error() || state.source.error()}
           refresh={() => { void state.load(true) }} />
       }
       const DisabledPanel = (props: { row: Installation }) => {

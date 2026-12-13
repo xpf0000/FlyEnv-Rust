@@ -239,11 +239,18 @@ impl AppContext {
                 settings::save(&self.root, routes::parse(body)?)
                     .map_err(|e| Error::new("settings", e))?,
             ),
-            ("terminal", "catalogOpen") => self.terminal.catalog_open(body, |id| {
-                self.modules
-                    .get(id)?
+            ("terminal", "catalogOpen") => self.terminal.catalog_open(body, |id, target| {
+                use flyenv_module_api::package_catalog::{CatalogChange, OfficialBrew};
+                let module = self.modules.get(id)?;
+                let mut spec = module
                     .package_catalog()
-                    .ok_or_else(|| Error::new("unsupported_capability", "packageCatalog"))
+                    .ok_or_else(|| Error::new("unsupported_capability", "packageCatalog"))?;
+                if target.action == CatalogChange::Tap
+                    && let Some(&tap) = module.additional_taps().iter().find(|s| **s == target.name)
+                {
+                    spec.official_brew = Some(OfficialBrew { tap, families: &[] });
+                }
+                Ok(spec)
             }),
             ("terminal", op) => self.terminal.request(op, body, |id| {
                 self.modules

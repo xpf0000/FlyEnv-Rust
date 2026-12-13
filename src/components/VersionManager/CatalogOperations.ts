@@ -106,6 +106,9 @@ export class CatalogOperations extends PackageTaskController {
         program.path,
       )
   }
+  addTap(tap: string, managerPath: string, refresh: () => Promise<boolean>) {
+    if (!this.brewBusy()) return this.change("brew", "tap", tap, "", "brew tap " + tap, managerPath, refresh)
+  }
   private change(
     source: Manager,
     action: "tap" | "install" | "uninstall",
@@ -113,6 +116,7 @@ export class CatalogOperations extends PackageTaskController {
     version: string,
     command: string,
     managerPath?: string,
+    refresh?: () => Promise<boolean>,
   ) {
     const key = [source, action, name, version].join(":")
     return this.runTask(
@@ -134,7 +138,7 @@ export class CatalogOperations extends PackageTaskController {
       [
         {
           name: source === "brew" ? "Homebrew" : "MacPorts",
-          run: () => this.catalogs.load(source, true),
+          run: refresh ?? (() => this.catalogs.load(source, true)),
         },
         ...(action === "tap" ? [] : [{ name: t("installed"), run: this.owner.installed }]),
       ],

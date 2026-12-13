@@ -32,7 +32,7 @@ pub(super) struct Paths {
     pub fpm: PathBuf,
     pub log: PathBuf,
     id: String,
-    series: String,
+    pub(super) series: String,
     pub(super) cli: PathBuf,
 }
 impl Paths {

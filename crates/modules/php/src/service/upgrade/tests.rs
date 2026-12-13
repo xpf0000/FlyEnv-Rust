@@ -81,6 +81,7 @@ fn isolated(root: &Path) -> Result<(PhpModule, PathBuf, ServiceStatus)> {
             .ok_or_else(|| Error::new("fixture", "Missing PHP-FPM version"))?
             .into(),
         prefix: root.to_owned(),
+        source: "Fixture",
         fingerprint: Fingerprint::read(&bin)?,
     };
     lock(&module.verified)?.insert(bin.clone(), install);

@@ -64,6 +64,10 @@ echo 'FLYENV_LOADED_EXTENSIONS=["Core","curl"]'
             "disabledFunctions",
             "documentTarget",
             #[cfg(target_os = "macos")]
+            "extensionCatalog",
+            #[cfg(target_os = "macos")]
+            "extensionFiles",
+            #[cfg(target_os = "macos")]
             "extensionFolder",
             "initCaCert",
             #[cfg(target_os = "macos")]
@@ -124,6 +128,29 @@ echo "$(dirname "$0")/../test extensions"
     };
     #[cfg(not(target_os = "macos"))]
     let directory = json!("/fixture/extensions");
+    #[cfg(target_os = "macos")]
+    let files = put("php.ext.extensionFiles", &row);
+    #[cfg(not(target_os = "macos"))]
+    let files = json!({"path":directory,"files":[]});
+    assert_eq!(files["path"], directory);
+    assert_eq!(files["files"], json!([]));
+    let search = json!({"bin":bin,"list":true});
+    #[cfg(target_os = "macos")]
+    let catalog = {
+        let result = put("php.ext.extensionCatalog", &search);
+        assert_eq!(result["source"], "default");
+        assert_eq!(result["rows"], json!([]));
+        assert!(
+            app.request(
+                "php.ext.extensionCatalog",
+                &json!({"bin":bin,"list":true,"name":"formula"}).to_string()
+            )
+            .is_err()
+        );
+        result
+    };
+    #[cfg(not(target_os = "macos"))]
+    let catalog = json!({"source":"static","managerPath":"","elevated":false,"missingTap":"","outputDir":"","rows":[]});
     let functions = put("php.ext.disabledFunctions", &row);
     assert_eq!(functions["candidates"].as_array().unwrap().len(), 169);
     let edit =
@@ -151,6 +178,8 @@ echo "$(dirname "$0")/../test extensions"
     let saved = put("php.ext.brewInitiated", &query);
     assert_eq!(saved, true);
     json!({
+        "extensionCatalog":{"args":search,"result":catalog},
+        "extensionFiles":{"args":row,"result":files},
         "extensionFolder":{"args":query_dir,"result":directory},
         "loadedExtensions":{"args":row,"result":loaded},
         "initCaCert":{"args":{},"result":ca},
@@ -166,6 +195,8 @@ echo "$(dirname "$0")/../test extensions"
 #[cfg(not(unix))]
 pub(super) fn samples(_: &AppContext, _: &Path) -> Value {
     json!({
+        "extensionCatalog":{"args":{"bin":"fixture","list":false},"result":{"source":"static","managerPath":"","elevated":false,"missingTap":"","outputDir":"","rows":[]}},
+        "extensionFiles":{"args":{"bin":"fixture"},"result":{"path":"/fixture/extensions","files":[]}},
         "extensionFolder":{"args":{"bin":"fixture","open":false},"result":"/fixture/extensions"},
         "loadedExtensions":{"args":{"bin":"fixture"},"result":["core","curl"]},
         "initCaCert":{"args":{},"result":"/fixture/cacert.pem"},

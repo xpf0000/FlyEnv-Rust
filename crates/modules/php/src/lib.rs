@@ -6,7 +6,11 @@ mod disabled;
 mod discovery;
 mod document;
 #[cfg(target_os = "macos")]
+mod extension_catalog;
+#[cfg(target_os = "macos")]
 mod extension_folder;
+#[cfg(target_os = "macos")]
+mod extension_packages;
 #[cfg(target_os = "macos")]
 mod extensions;
 mod fastcgi;
@@ -120,6 +124,10 @@ impl SoftwareModule for PhpModule {
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         Some(catalog::spec())
     }
+    #[cfg(target_os = "macos")]
+    fn additional_taps(&self) -> &'static [&'static str] {
+        &[extension_catalog::TAP]
+    }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)
     }
@@ -151,6 +159,12 @@ impl SoftwareModule for PhpModule {
             document: Option<document::Document>,
         }
         vec![
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("extensionCatalog", |query| self.extension_catalog(query)),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("extensionFiles", |row: extensions::Row| {
+                self.extension_files(&row.bin)
+            }),
             #[cfg(target_os = "macos")]
             ModuleOperation::new("extensionFolder", |query| self.extension_folder(query)),
             #[cfg(target_os = "macos")]

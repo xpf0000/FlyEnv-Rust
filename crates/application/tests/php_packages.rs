@@ -172,4 +172,84 @@ fn php_sources_recheck_the_selected_row_before_pty() {
             .collect::<Vec<_>>(),
         ["brew tap shivammathur/php"]
     );
+
+    // The secondary tap grants no rights to use its formulae as PHP runtimes.
+    let ext_tap = "shivammathur/extensions";
+    let keg = root.join("Cellar/php@8.4/8.4.22");
+    let bin = keg.join("sbin/php-fpm");
+    fs::create_dir(keg.join("sbin")).unwrap();
+    fs::create_dir(keg.join("bin")).unwrap();
+    fs::create_dir(keg.join("extensions")).unwrap();
+    fs::write(keg.join("extensions/http.so"), "").unwrap();
+    for (name, script) in [
+        (
+            "sbin/php-fpm",
+            r#"#!/bin/sh
+test "$1 $2" = "-n -v" || exit 1
+echo 'PHP 8.4.22 (fpm-fcgi)'
+"#,
+        ),
+        (
+            "bin/php-config",
+            r#"#!/bin/sh
+test "$1" = --extension-dir || exit 1
+echo "$(dirname "$0")/../extensions"
+"#,
+        ),
+    ] {
+        let path = keg.join(name);
+        fs::write(&path, script).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let scanned = call("php.scan", json!({"dirs":[]})).unwrap();
+    assert!(
+        scanned
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["bin"] == json!(bin) && s["source"] == "Homebrew"),
+        "{scanned}"
+    );
+    let search =
+        |list: bool| call("php.ext.extensionCatalog", json!({"bin":bin,"list":list})).unwrap();
+    let info = search(false);
+    assert_eq!(info["source"], "brew");
+    assert_eq!(info["rows"], json!([]));
+    assert_eq!(search(true)["missingTap"], ext_tap);
+    assert!(!root.join("extensions-tap").exists());
+    assert!(open("brew", "tap", ext_tap, "", false).is_err());
+    assert!(open("brew", "tap", "other/extensions", "", true).is_err());
+    assert!(open("brew", "tap", ext_tap, "8.4", true).is_err());
+    assert!(open("port", "tap", ext_tap, "", true).is_err());
+    assert_eq!(finish(open("brew", "tap", ext_tap, "", true).unwrap()), 7);
+    assert_eq!(search(true)["missingTap"], ext_tap);
+    fs::remove_file(root.join("fail")).unwrap();
+    assert_eq!(finish(open("brew", "tap", ext_tap, "", true).unwrap()), 0);
+    assert!(open("brew", "tap", ext_tap, "", true).is_err());
+    assert!(
+        open(
+            "brew",
+            "install",
+            "shivammathur/extensions/yaml@8.4",
+            "8.4",
+            true
+        )
+        .is_err()
+    );
+    let first = search(true);
+    assert_eq!(first["missingTap"], "");
+    assert_eq!(first["managerPath"], json!(root.join("brew")));
+    assert_eq!(first["rows"].as_array().unwrap().len(), 3);
+    assert_eq!(first["rows"][1]["name"], "pecl_http");
+    let files = || call("php.ext.extensionFiles", json!({"bin":bin})).unwrap();
+    assert_eq!(files()["files"], json!(["http.so"]));
+    fs::write(keg.join("extensions/yaml.so"), "").unwrap();
+    assert_eq!(files()["files"], json!(["http.so", "yaml.so"]));
+    let log = fs::read_to_string(root.join("mutations")).unwrap();
+    assert_eq!(
+        log.lines()
+            .filter(|s| s.contains("extensions"))
+            .collect::<Vec<_>>(),
+        ["brew tap shivammathur/extensions"; 2]
+    );
 }

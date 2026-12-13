@@ -227,6 +227,11 @@ pub trait SoftwareModule: Send + Sync {
     fn package_catalog(&self) -> Option<crate::package_catalog::CatalogSpec> {
         None
     }
+    /// Secondary catalogs may declare additional tap names. This grants no
+    /// formula rights to the module's primary installation catalog.
+    fn additional_taps(&self) -> &'static [&'static str] {
+        &[]
+    }
     fn homebrew_formula(&self) -> Option<&'static str> {
         None
     }

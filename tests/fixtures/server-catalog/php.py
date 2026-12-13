@@ -35,6 +35,8 @@ if manager.name == "port":
 
 tap = "shivammathur/php"
 active = base / "tap"
+extension_tap = "shivammathur/extensions"
+extensions = base / "extensions-tap"
 core = "homebrew/core"
 rows = {}
 for source, rack, stable, installed in [
@@ -58,6 +60,18 @@ elif args == ["shellenv"]:
 elif args == ["tap"]:
     if active.exists():
         print(tap)
+    if extensions.exists():
+        print(extension_tap)
+elif args == ["tap", extension_tap]:
+    change()
+    extensions.touch()
+elif args == ["search", "--formula", r"/shivammathur\/extensions\/[\s\S]+8.4$/"]:
+    assert extensions.exists()
+    print(extension_tap + "/yaml@8.4")
+    print(extension_tap + "/pecl_http@8.4")
+    print(extension_tap + "/xdebug@8.4")
+    print(extension_tap + "/redis@8.3")
+    print("bad/repo/xdebug@8.4")
 elif args == ["tap", tap]:
     change()
     active.touch()

@@ -31,12 +31,18 @@ interface Job {
 export class PackageTaskController {
   readonly result = signal<PackageResult | null>(null)
   private readonly jobs = new Map<PackageAction, Job>()
+  private readonly hasJobs = signal(false)
   protected active = true
 
   constructor(private readonly deps: PackageTasks) {}
 
   pending() {
-    return this.jobs.size > 0
+    return this.hasJobs()
+  }
+
+  private release(action: PackageAction) {
+    this.jobs.delete(action)
+    this.hasJobs.set(this.jobs.size > 0)
   }
 
   activate() {
@@ -45,6 +51,7 @@ export class PackageTaskController {
   dispose() {
     this.active = false
     this.jobs.clear()
+    this.hasJobs.set(false)
   }
 
   async runTask(action: PackageAction, source: TerminalRequest, refresh: Refresh) {
@@ -67,9 +74,10 @@ export class PackageTaskController {
     }
     const job: Job = { target: identity, finishing: false }
     this.jobs.set(action, job)
+    this.hasJobs.set(true)
     try {
       if (action !== "version" && !(await this.deps.confirm(source.title()))) {
-        if (this.jobs.get(action) === job) this.jobs.delete(action)
+        if (this.jobs.get(action) === job) this.release(action)
         return
       }
       if (this.jobs.get(action) !== job) return
@@ -88,13 +96,13 @@ export class PackageTaskController {
         },
       })
       if (!target) {
-        this.jobs.delete(action)
+        this.release(action)
         return
       }
       await target.open({ cols: 80, rows: 24, resumeOnly: false })
     } catch (error) {
       if (this.jobs.get(action) !== job) return
-      this.jobs.delete(action)
+      this.release(action)
       this.publish({
         outcome: "openFailed",
         error: error instanceof Error ? error.message : String(error),
@@ -110,7 +118,7 @@ export class PackageTaskController {
       refresh.map((source) => Promise.resolve().then(source.run)),
     )
     if (this.jobs.get(action) !== job) return
-    this.jobs.delete(action)
+    this.release(action)
     const refreshErrors = settled.flatMap((res, index) => {
       if (res.status === "fulfilled" && res.value) return []
       const name = refresh[index].name

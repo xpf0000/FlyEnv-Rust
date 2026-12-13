@@ -1,5 +1,5 @@
 #[cfg(target_os = "macos")]
-mod sources;
+pub(super) mod sources;
 use super::*;
 use flyenv_module_api::package_catalog::{BrewLookup, PackageRow};
 use serde_json::Value;

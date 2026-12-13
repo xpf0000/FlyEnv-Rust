@@ -24,6 +24,29 @@ export interface Service {
   bin: string | null
   error: string | null
 }
+export interface ExtensionQuery {
+  bin: string
+  list: boolean
+}
+export type ExtensionSource = "brew" | "port" | "default" | "static"
+export interface ExtensionPackage {
+  name: string
+  libName: string
+  soname: string
+  zend: boolean
+}
+export interface ExtensionCatalog {
+  source: ExtensionSource
+  managerPath: string
+  elevated: boolean
+  missingTap: string
+  outputDir: string
+  rows: ExtensionPackage[]
+}
+export interface ExtensionFiles {
+  path: string
+  files: string[]
+}
 export interface FolderQuery {
   bin: string
   open: boolean
@@ -45,6 +68,8 @@ export interface FunctionCandidates {
   candidates: string[]
 }
 export interface Operations {
+  extensionCatalog: { args: ExtensionQuery; result: ExtensionCatalog }
+  extensionFiles: { args: FunctionRow; result: ExtensionFiles }
   extensionFolder: { args: FolderQuery; result: string }
   loadedExtensions: { args: FunctionRow; result: string[] }
   initCaCert: { args: NoArgs; result: string }

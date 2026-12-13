@@ -31,8 +31,8 @@ function Probe() {
       "pdo", "pdo_sqlite", "random", "spl", "standard", "zlib", "zend opcache"]
   }, async () => {
     if (!available) throw Error("php-config not found")
-    return root + "/libs/custom"
-  })
+    return { path: root + "/libs/custom", files: [] }
+  }, async () => ({ source: "static", rows: [], missingTap: "", managerPath: "", elevated: false, outputDir: "" }))
   const row = lists.row(install + "/sbin/php-fpm")
   const show = (dark: boolean, directory = false) => {
     available = directory
@@ -73,8 +73,8 @@ function Probe() {
       </>
     }>
       <ExtensionsView close={() => active.set(false)} openIni={() => nested.set(true)}
-        folder={() => opened.set(row.folder.value() ?? "")}
-        directory={row.folder.value() ?? ""} directoryError={row.folder.error()}
+        folder={() => opened.set(row.folder.value()?.path ?? "")}
+        directory={row.folder.value()?.path ?? ""} directoryError={row.folder.error()}
         names={row.names.value() ?? []} busy={row.names.busy()} error={row.names.error()}
         refresh={() => void row.load(true)} />
     </If>
