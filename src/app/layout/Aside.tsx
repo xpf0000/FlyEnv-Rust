@@ -96,13 +96,13 @@ export default function Aside(p: {
       </Button>
       <If when={!!v().isService && !p.folded}>
         <View
-          tooltip={
+          tooltip={v().service && !v().service?.disabled() ? undefined :
             <Tooltip
               placement="right"
               delay={400}
               class="rounded-md border border-border bg-popover px-2 py-1"
             >
-              <Text class="text-xs text-popover-foreground">{serviceHint(v())}</Text>
+              <Text class="max-w-[320px] text-xs text-popover-foreground">{serviceHint(v())}</Text>
             </Tooltip>
           }
         >

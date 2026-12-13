@@ -57,24 +57,17 @@ echo 'FLYENV_LOADED_EXTENSIONS=["Core","curl"]'
         .map(|operation| operation.name)
         .collect();
     exports.sort();
+    #[cfg(not(target_os = "macos"))]
     assert_eq!(
         exports,
         [
             "brewInitiated",
             "disabledFunctions",
             "documentTarget",
-            #[cfg(target_os = "macos")]
-            "extensionCatalog",
-            #[cfg(target_os = "macos")]
-            "extensionFiles",
-            #[cfg(target_os = "macos")]
-            "extensionFolder",
             "initCaCert",
-            #[cfg(target_os = "macos")]
-            "loadedExtensions",
             "saveDisabledFunctions",
             "saveFunctionCandidates",
-            "serviceStatuses"
+            "serviceStatuses",
         ]
     );
     let ca = put("php.ext.initCaCert", &json!({}));
@@ -177,7 +170,7 @@ echo "$(dirname "$0")/../test extensions"
     );
     let saved = put("php.ext.brewInitiated", &query);
     assert_eq!(saved, true);
-    json!({
+    let mut entries = json!({
         "extensionCatalog":{"args":search,"result":catalog},
         "extensionFiles":{"args":row,"result":files},
         "extensionFolder":{"args":query_dir,"result":directory},
@@ -189,7 +182,24 @@ echo "$(dirname "$0")/../test extensions"
         "brewInitiated":{"args":query,"result":saved},
         "documentTarget":{"args":args,"result":target},
         "serviceStatuses":{"args":{},"result":states}
-    })
+    });
+    #[cfg(target_os = "macos")]
+    {
+        let projects = super::language_projects::samples(app, root, "php");
+        entries
+            .as_object_mut()
+            .unwrap()
+            .extend(projects.as_object().unwrap().clone());
+        let mut methods: Vec<_> = entries
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        methods.sort();
+        assert_eq!(exports, methods);
+    }
+    entries
 }
 
 #[cfg(not(unix))]

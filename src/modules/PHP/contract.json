@@ -1,6 +1,6 @@
 {
   "module": "php",
-  "NoArgs": {},
+  "shared": "language-projects",
   "TapState": {"attempted":"boolean"},
   "DocumentType": ["ini", "fpm"],
   "DocumentTargetArgs": {"bin?":"string","document?":"DocumentType"},

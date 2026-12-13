@@ -150,6 +150,8 @@ export function ProjectEditor(p: {
               <Select testID="project-runtime" accessibilityLabel={p.runtimeLabel}
                 onOpenChange={({ open }) => selecting.set(open)} items={choices()} value={selected()} onChange={({ value }) => { if (value) bind(value) }}
                 disabled={busy()} cover={false} offset={12} popupClass="rounded border border-border bg-popover py-[6px]"
+                renderItem={item => <Text testID={"project-choice-" + encodeURIComponent(item.value)}
+                  style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>{item.title}</Text>}
                 itemClass="h-[34px] justify-center px-5 text-sm text-foreground focus:bg-accent selected:text-primary selected:font-semibold"
                 trigger={
                   <View class="h-8 w-full flex-row items-center gap-2 rounded border border-border bg-card px-3 hover:border-primary">

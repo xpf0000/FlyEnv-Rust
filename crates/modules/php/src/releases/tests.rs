@@ -293,3 +293,59 @@ fn repeated_fs_errors_retain_last_presence_without_deletion_authority() -> Resul
     assert!(!app.catalog()?[0].installed);
     Ok(())
 }
+
+#[test]
+fn project_blocks_removing_its_static_pair_even_when_fpm_is_stopped() -> Result<()> {
+    use serde_json::json;
+    use std::os::unix::fs::PermissionsExt;
+
+    let (_temp, app, _cache, dir) = isolated()?;
+    for (relative, kind) in [(FPM, "fpm-fcgi"), (CLI, "cli")] {
+        let bin = dir.join(relative);
+        fs::create_dir_all(bin.parent().unwrap())?;
+        fs::write(&bin, format!("#!/bin/sh\necho 'PHP {VERSION} ({kind})'\n"))?;
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o700))?;
+    }
+    ownership::record(&dir, VERSION, ["a".repeat(64), "b".repeat(64)])?;
+    let token = app.catalog()?.remove(0).removal_identity.unwrap();
+    lock(&app.verified)?.insert(
+        dir.join(FPM),
+        discovery::Install {
+            prefix: dir.clone(),
+            source: "PoC",
+            version: VERSION.into(),
+            fingerprint: Fingerprint::read(&dir.join(FPM))?,
+            cli_fingerprint: Some(Fingerprint::read(&dir.join(CLI))?),
+        },
+    );
+    let site = app.owner.path.join("test site");
+    fs::create_dir(&site)?;
+    let project = json!([{
+        "id":"project", "path":site, "comment":"", "binVersion":VERSION,
+        "binBin":dir.join(CLI), "binPath":dir, "isService":true,
+        "commandType":"command", "runCommand":"exec /bin/sleep 30", "runFile":"",
+        "projectPort":3000, "additionalProjectPorts":[], "configPath":[], "logPath":[],
+        "pidPath":"", "isSudo":false, "envVarType":"none", "envVar":"", "envFile":"",
+        "runInTerminal":false
+    }]);
+    fs::write(app.owner.path.join("projects.json"), project.to_string())?;
+    let control = |name: &str| {
+        app.operations()
+            .into_iter()
+            .find(|op| op.name == name)
+            .unwrap()
+            .invoke(r#"{"id":"project"}"#)
+    };
+    control("projectStart")?;
+    assert_eq!(
+        app.uninstall_confirmed(VERSION, Some(&token))
+            .unwrap_err()
+            .code,
+        "running"
+    );
+    assert!(dir.join(CLI).is_file() && dir.join(FPM).is_file());
+    control("projectStop")?;
+    app.uninstall_confirmed(VERSION, Some(&token))?;
+    assert!(!dir.exists());
+    Ok(())
+}

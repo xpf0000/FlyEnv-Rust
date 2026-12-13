@@ -338,11 +338,18 @@ fn revision(key: &str, file: &ConfigFile) -> Result<String> {
         file.revision
     ))
 }
+// Project bindings are serialized tuple keys, including the first line of
+// their revisions. Pool documents use php:<id>:<kind> or the default key.
+// Delegate validation to the owner before acquiring any pool document lock.
 impl ConfigProvider for PhpModule {
     fn read(&self) -> Result<ConfigFile> {
         self.read_target("")
     }
     fn read_target(&self, target: &str) -> Result<ConfigFile> {
+        #[cfg(target_os = "macos")]
+        if target.starts_with('[') {
+            return self.projects.read_target(target);
+        }
         let _guard = lock(&self.files)?;
         let p = self.resolve(target)?;
         let doc = p.document_for(target)?;
@@ -355,6 +362,10 @@ impl ConfigProvider for PhpModule {
         self.default_for_target("")
     }
     fn default_for_target(&self, target: &str) -> Result<Option<String>> {
+        #[cfg(target_os = "macos")]
+        if target.starts_with('[') {
+            return self.projects.default_for_target(target);
+        }
         let _guard = lock(&self.files)?;
         let p = self.resolve(target)?;
         Ok(Some(
@@ -366,6 +377,10 @@ impl ConfigProvider for PhpModule {
         ))
     }
     fn save(&self, text: &str, revision: &str) -> Result<ConfigFile> {
+        #[cfg(target_os = "macos")]
+        if revision.starts_with('[') {
+            return self.projects.save(text, revision);
+        }
         let _guard = lock(&self.files)?;
         let (target, _) = revision
             .split_once('|')
@@ -394,6 +409,10 @@ impl ConfigProvider for PhpModule {
 }
 impl LogProvider for PhpModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
+        #[cfg(target_os = "macos")]
+        if kind.starts_with('[') {
+            return self.projects.read_log(kind, cursor);
+        }
         let _guard = lock(&self.files)?;
         let path = self.log_path(kind)?;
         if path.as_os_str().is_empty() {
@@ -408,6 +427,10 @@ impl LogProvider for PhpModule {
         files::read_log(&path, &self.owner.path, kind, cursor)
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
+        #[cfg(target_os = "macos")]
+        if kind.starts_with('[') {
+            return self.projects.clear(kind);
+        }
         let _guard = lock(&self.files)?;
         if !kind.ends_with(":log") {
             return Err(Error::new(
@@ -418,6 +441,10 @@ impl LogProvider for PhpModule {
         files::clear_log(&self.log_path(kind)?, &self.owner.path, kind)
     }
     fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
+        #[cfg(target_os = "macos")]
+        if kind.starts_with('[') {
+            return self.projects.clear_confirmed(kind, id);
+        }
         let _guard = lock(&self.files)?;
         let path = self.log_path(kind)?;
         if path.as_os_str().is_empty() {

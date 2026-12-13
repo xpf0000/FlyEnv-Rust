@@ -20,6 +20,8 @@ mod extensions;
 mod fastcgi;
 mod ini;
 #[cfg(target_os = "macos")]
+mod projects;
+#[cfg(target_os = "macos")]
 mod releases;
 mod service;
 use flyenv_core::version_preferences;
@@ -52,6 +54,8 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
         "logs",
         "versions",
         "packageCatalog",
+        "projectServices",
+        "terminal",
     ],
 };
 #[cfg(not(target_os = "macos"))]
@@ -66,6 +70,10 @@ pub struct PhpModule {
     owner: Arc<ManagedDirectory>,
     #[cfg(target_os = "macos")]
     packages: releases::Packages,
+    #[cfg(target_os = "macos")]
+    projects: flyenv_core::language_projects::LanguageProjects,
+    #[cfg(target_os = "macos")]
+    scan_owner: Mutex<()>,
     environment: Arc<DiscoveryEnvironment>,
     cache: Arc<VersionCache>,
     scans: ScanControl,
@@ -81,6 +89,20 @@ impl PhpModule {
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
+        Self::with_entitlement(
+            root,
+            cache,
+            environment,
+            #[cfg(target_os = "macos")]
+            Arc::new(|| Ok(false)),
+        )
+    }
+    pub fn with_entitlement(
+        root: &Path,
+        cache: Arc<VersionCache>,
+        environment: Arc<DiscoveryEnvironment>,
+        #[cfg(target_os = "macos")] entitlement: flyenv_core::language_projects::ProjectEntitlement,
+    ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "php")?;
         owner.mark_initialized()?;
         use std::os::unix::fs::PermissionsExt;
@@ -89,6 +111,18 @@ impl PhpModule {
             .permissions(std::fs::Permissions::from_mode(0o700))
             .tempdir_in("/tmp")?;
         Ok(Self {
+            // Project records, settings and pool files share a directory lease,
+            // but have independent document locks and process registries.
+            #[cfg(target_os = "macos")]
+            projects: flyenv_core::language_projects::LanguageProjects::with_entitlement(
+                ManagedDirectory {
+                    path: owner.path.clone(),
+                    lease: Arc::clone(&owner.lease),
+                },
+                entitlement,
+            ),
+            #[cfg(target_os = "macos")]
+            scan_owner: Default::default(),
             owner: Arc::new(owner),
             #[cfg(target_os = "macos")]
             packages: Default::default(),
@@ -153,6 +187,19 @@ impl SoftwareModule for PhpModule {
     fn logs(&self) -> Option<&dyn LogProvider> {
         Some(self)
     }
+    #[cfg(target_os = "macos")]
+    fn picked_project_file(
+        &self,
+        project: &Path,
+        kind: &str,
+        path: &Path,
+    ) -> Result<(PathBuf, String)> {
+        self.projects.accept_picked_file(project, kind, path)
+    }
+    #[cfg(target_os = "macos")]
+    fn owned_project_statuses(&self) -> Result<Vec<flyenv_module_api::service::ServiceStatus>> {
+        self.projects.owned_statuses()
+    }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
@@ -168,7 +215,7 @@ impl SoftwareModule for PhpModule {
             bin: Option<PathBuf>,
             document: Option<document::Document>,
         }
-        vec![
+        let operations = vec![
             #[cfg(target_os = "macos")]
             ModuleOperation::new("extensionCatalog", |query| self.extension_catalog(query)),
             #[cfg(target_os = "macos")]
@@ -202,7 +249,14 @@ impl SoftwareModule for PhpModule {
                 };
                 Ok(self.paths(&bin)?.target(req.document.unwrap_or_default()))
             }),
-        ]
+        ];
+        #[cfg(target_os = "macos")]
+        let operations = {
+            let mut ops = operations;
+            ops.extend(self.projects.operations(self));
+            ops
+        };
+        operations
     }
     fn shutdown(&self) -> Result<()> {
         #[cfg(target_os = "macos")]
@@ -210,9 +264,14 @@ impl SoftwareModule for PhpModule {
             .packages
             .transfer
             .shutdown(std::time::Duration::from_secs(5));
+        #[cfg(target_os = "macos")]
+        let projects = self.projects.shutdown();
         self.stop_all()?;
         #[cfg(target_os = "macos")]
-        download?;
+        {
+            projects?;
+            download?;
+        }
         Ok(())
     }
 }

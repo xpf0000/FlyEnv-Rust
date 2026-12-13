@@ -370,11 +370,15 @@ pub(crate) fn register(
         let php_root = root.to_owned();
         let php_cache = Arc::clone(&cache);
         let php_env = Arc::clone(&environment);
+        #[cfg(target_os = "macos")]
+        let php_entitlement = Arc::clone(&project_entitlement);
         registry.register(flyenv_php::MANIFEST, move || {
-            Ok(Arc::new(flyenv_php::PhpModule::new(
+            Ok(Arc::new(flyenv_php::PhpModule::with_entitlement(
                 &php_root,
                 Arc::clone(&php_cache),
                 Arc::clone(&php_env),
+                #[cfg(target_os = "macos")]
+                Arc::clone(&php_entitlement),
             )?))
         })?;
     }

@@ -1,4 +1,4 @@
-import { cleanup, computed, effect, keymap, Overlay, signal, Text, View, type ViewRef } from "nsh"
+import { cleanup, computed, effect, keymap, Overlay, signal, Text, View, windowSize, type ViewRef } from "nsh"
 import { Input, Select } from "nsh/base"
 import type { Installation } from "../../bridge"
 import { t } from "../../lang"
@@ -22,7 +22,8 @@ export function QuickProject(p: {
   invalid: () => void
   save: (next: LanguageProject) => void
 }) {
-  let rowView!: ViewRef
+  let rowView!: ViewRef, trigger!: ViewRef
+  const anchor = signal(0)
   const original = p.project
   const draft = signal(original)
   const port = signal(p.savedPort ?? String(original.projectPort))
@@ -36,6 +37,11 @@ export function QuickProject(p: {
       .filter((row) => row.version && row.bin)
       .map((row) => ({ value: row.bin, title: row.version + "-" + row.bin })),
   ])
+  // The native select defaults to the trigger width. Leave room for full
+  // paths and use the left side only if the list fits better there.
+  const popupWidth = computed(() => Math.min(windowSize().width - 32, options().reduce((width, option) =>
+    Math.max(width, 47 + option.title.replace(/[^\x00-\x7f]/g, "xx").length * 7.5), 134)))
+  const left = () => anchor() + popupWidth() > windowSize().width - 8 && anchor() >= popupWidth() + 20
   let closed = false,
     warned = false
   const selecting = signal(false),
@@ -137,15 +143,21 @@ export function QuickProject(p: {
           onOpenChange={({ open }) => {
             clearTimeout(blur)
             selecting.set(open)
+            if (open) void trigger.measure().then(frame => {
+              if (frame && !closed && selecting()) anchor.set(frame.pagePosition.x)
+            })
           }}
           cover={false}
-          placement="left"
-          align="center"
+          placement={left() ? "left" : "bottom"}
+          align={left() ? "center" : "start"}
           offset={12}
-          popupClass="w-[509px] rounded border border-border bg-popover py-[6px] shadow-md"
+          popupClass="rounded border border-border bg-popover py-[6px] shadow-md"
+          popupStyle={{ width: popupWidth() }}
+          renderItem={item => <Text testID={"project-choice-" + encodeURIComponent(item.value)}
+                  style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>{item.title}</Text>}
           itemClass="h-[34px] justify-center px-5 text-sm text-foreground focus:bg-accent selected:text-primary selected:font-semibold"
           trigger={
-            <View class="h-8 flex-row items-center gap-2 rounded border border-input bg-card px-[10px]">
+            <View ref={trigger} class="h-8 flex-row items-center gap-2 rounded border border-input bg-card px-[10px]">
               <Text class={font + " min-w-0 flex-1"} style={{ numberOfLines: 1 }}>
                 {draft().binBin ? draft().binVersion + "-" + draft().binBin : label("system")}
               </Text>

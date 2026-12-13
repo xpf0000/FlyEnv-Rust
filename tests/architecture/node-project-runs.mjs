@@ -18,6 +18,7 @@ const runs=new ProjectRuns({
     starts.push(id)
     if(id==="a" && startup) await startup
     if(id==="bad") throw Error("private failed")
+    if(id==="second") throw Error("second failed")
     const result=state(id,1,id==="a"?3001:3002)
     server=[...server.filter(x=>x.id!==id),result];return result
   },
@@ -41,13 +42,15 @@ reread=undefined;resolveRead();await late;await turn()
 assert.ok(runs.owned("a")&&runs.owned("b"),"stale pre-action status replaced a current child")
 const projects=[{id:"a",isService:true,projectPort:8111,path:"a"},{id:"b",isService:true,projectPort:8112,path:"b"},
   {id:"duplicate",isService:true,projectPort:8111,path:"duplicate"},{id:"bad",isService:true,projectPort:8113,path:"bad"},
+  {id:"second",isService:true,projectPort:8115,path:"second"},
   {id:"plain",isService:false,projectPort:8114,path:"plain"}]
 await runs.toggleGroup(projects)
 assert.deepEqual(stops.sort(),["a","b"])
 await runs.toggleGroup(projects)
 assert.deepEqual(starts.filter(x=>x==="duplicate"||x==="plain"),[])
 assert.ok(runs.owned("a")&&runs.owned("b")&&runs.rowError("bad").includes("failed"))
-assert.equal(reports.length,1)
+assert.deepEqual(reports,["private failed"])
+assert.equal(runs.rowError("second"),"second failed")
 active=false;assert.equal(await runs.run("a","stop"),false)
 console.log("PASS coalesced per-project action, independent siblings, late status, duplicate ports, partial group failure and disposed owner")
 

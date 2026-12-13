@@ -11,6 +11,9 @@ import { managedArchiveSource } from "../../components/VersionManager/ManagedArc
 import ServiceManager from "../../components/ServiceManager/Index"
 import { installationTable } from "../../components/ServiceManager/Installations"
 import { confirm } from "../../components/UI"
+import type { ModuleDefinition } from "../../core/AppModules"
+import { projectRuntimes } from "./ProjectRuntimes"
+import { projectWorkspace } from "../../components/LanguageProjects/Module"
 import { lazyService } from "../../core/Module/LazyService"
 import { ProcessRuns } from "../../core/Module/ProcessRuns"
 import { ConfigRestarts } from "../../core/Module/ConfigRestarts"
@@ -33,6 +36,12 @@ registerMessages("phpFiles", {
 })
 
 registerMessages("php", {
+  projects: ["PHP Projects", "PHP项目"],
+  runtime: ["PHP version", "PHP 版本"],
+  projectSwitchDisabledTip: [
+    "PHP is a language module. Add a PHP project and enable its service option to use this switch. To run PHP for a website, use the PHP-FPM module.",
+    "PHP 是语言模块。请先添加 PHP 项目并将其设为服务。要运行网站的 PHP 服务，请使用 PHP-FPM 模块。",
+  ],
   cleanup: ["PHP was removed. Some files remain.", "已移除 PHP，仍有部分文件需要清理。"],
   conflict: ["Current source: {source}\nUninstall the current PHP version before switching sources.",
     "当前来源：{source}\n切换来源前，请先卸载当前 PHP 版本。"],
@@ -45,9 +54,11 @@ type Child = {
   dispose(): void
 }
 
-export function createPhpModules(active: () => string, sessions: TerminalSessions,
+export function createPhpModules(active: () => string, sessions: TerminalSessions, openLicense: () => void,
   createComposer?: (current: () => boolean, php: () => Installation[]) => Child) {
-  const php = lazyService({
+  let versionsList: ReturnType<typeof installationTable>["list"] | undefined
+  let loaded = false
+  const php: ModuleDefinition = lazyService({
     typeFlag: "php",
     moduleType: "language",
     label: { en: "PHP", zh: "PHP" },
@@ -56,11 +67,12 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
     isService: true,
     isTray: true,
     platforms: ["macOS", "Linux"],
-    capabilities: ["installations", "service", "check", "config", "logs", "versions", "packageCatalog"],
+    capabilities: ["installations", "service", "check", "config", "logs", "versions", "packageCatalog", "projectServices", "terminal"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("php")
     const table = installationTable("php", "PHP", client, current)
     const { list, provider } = table
+    versionsList = list
     const composer = createComposer?.(current, list.installations)
     const identified = (id: string, service: Service) => {
       if (service.bin && service.bin !== id) throw Error(t("serviceStatusUnavailable"))
@@ -86,7 +98,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
     const Removal = removal.view
     const versions = { catalogs, operations, static: source,
       homepage: { label: "PHP", url: "https://windows.php.net/download/" } }
-    const phpTab = signal("service"), fpmTab = signal("service")
+    const phpTab = signal(platform.os === "macos" ? "projects" : "service"), fpmTab = signal("service")
     const selectedTab = () => active() === "php" ? phpTab : fpmTab
     const opened = signal<Installation | undefined>(undefined)
     const configFlights = signal(0)
@@ -287,12 +299,16 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
     const versionTabs = platform.os === "macos" ? [{ id: "versions", title: () => t("versions"), page: () =>
       <><VersionManager provider={versions} /><Removal /></> }] : []
     const tabs = (pools: boolean) => [
+      ...(!pools && platform.os === "macos" ? [{ id: "projects", title: () => t("php.projects"), page: projects.page! }] : []),
       { id: "service", title: () => t("service"), page: () => servicePage(pools) },
       ...versionTabs,
       ...(pools ? [] : composer?.tabs ?? []),
     ]
     const phpTabs = tabs(false), fpmTabs = tabs(true)
-    const scan = () => list.scan(false)
+    const scan = async () => {
+      loaded = await list.scan(false)
+      return loaded
+    }
     const running = () => runs.items().some(item => item.state === "running")
     return {
       page: () => <ModulePage id="php-tabs" tabs={active() === "php" ? phpTabs : fpmTabs} selected={selectedTab()()} onChange={id => selectedTab().set(id)} />,
@@ -333,8 +349,18 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
     }
   })
   // PHP-FPM and the PHP installation view reach the same provider and foreground owners.
+  const projects: ModuleDefinition = lazyService(php, current => projectWorkspace("php", current, {
+    title: () => t("php.projects"), runtimeLabel: () => t("php.runtime"), openLicense,
+    noServices: "php.projectSwitchDisabledTip",
+  }, {
+    installations: () => projectRuntimes(versionsList?.installations() ?? []),
+    scanError: () => versionsList?.scanError() ?? "",
+    scan: () => loaded && !versionsList?.scanError() && !versionsList?.fetching()
+      ? Promise.resolve(true) : versionsList?.scan(false) ?? Promise.resolve(false),
+  }))
   const phpFpm = {
     ...php, typeFlag: "php-fpm", label: { en: "PHP-FPM", zh: "PHP-FPM" }, asideIndex: 6,
+    capabilities: php.capabilities?.filter(item => item !== "projectServices" && item !== "terminal"),
     dispose: undefined, refreshInstalled: undefined,
     async canSetVisibility(visible: boolean) {
       // The shared CLI entry stays independent. A cold provider owns no pools.
@@ -347,8 +373,20 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
       return !!await php.groupControl?.("stop", false) && !php.monitor()
     },
   }
-  return [{
-    ...php, service: undefined, groupControl: undefined, startupTargets: undefined,
-    tick: undefined, monitor: undefined,
+  if (platform.os !== "macos") return [{
+    ...php, service: undefined, groupControl: undefined, startupTargets: undefined, tick: undefined, monitor: undefined,
   }, phpFpm]
+  const cli = {
+    ...php, service: projects.service, groupControl: projects.groupControl, startupTargets: projects.startupTargets,
+    tick: projects.tick, monitor: projects.monitor,
+    initialize: () => {
+      // Pool discovery must not hold up a tray request to stop a CLI project.
+      if (active() === "php") void Promise.resolve(php.initialize?.()).catch(fail)
+      return projects.initialize?.()
+    },
+    inUse: () => !!php.inUse?.() || !!projects.inUse?.(),
+    dirty: () => !!php.dirty?.() || !!projects.dirty?.(),
+    dispose: () => { projects.dispose?.(); php.dispose?.(); versionsList = undefined },
+  }
+  return [cli, phpFpm]
 }

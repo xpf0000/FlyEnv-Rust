@@ -83,6 +83,8 @@ fn isolated(root: &Path) -> Result<(PhpModule, PathBuf, ServiceStatus)> {
         prefix: root.to_owned(),
         source: "Fixture",
         fingerprint: Fingerprint::read(&bin)?,
+        #[cfg(target_os = "macos")]
+        cli_fingerprint: None,
     };
     lock(&module.verified)?.insert(bin.clone(), install);
     let started = module.control(ServiceAction::StartVersion, Some(&bin))?;

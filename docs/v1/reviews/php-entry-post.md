@@ -7,3 +7,5 @@
 - PHT5 实际菜单中已验证两个文件、禁用函数和三种日志，扩展另审。组件夹具的完整菜单仅用于视觉复核。PHT6 默认静态和两个来源复用通过。版本来源与删除见 [PHS](php-static-post.md)、[PHB](php-package-catalog-post.md)。
 - PHI1、PHI2 的私有文件与正常状态通过。补测错误配置、符号链接、同版本其他目录、未配置、空文件、轮转后的过期清空和重新确认。Finder 实际选中另验。仅允许受管目录的 .log，保留 Rust 文档权限差异。
 - PHI3、PHI4 新数据路径通过。首次实测嵌套 ini 后勾选丢失，独立挂载 DisabledPanel 后返回保留搜索、勾选，指定行落盘且无池重启。旧数据候选导入另验。
+
+PHT7 接入默认 PHP Projects，PHP-FPM 独立管理池。见[项目独立复审](php-projects-post.md)及[窗口和 CLI 证据](../evidence/macos/php-projects.md)。外部 PID、终端授权、真实托盘和旧数据仍未验。

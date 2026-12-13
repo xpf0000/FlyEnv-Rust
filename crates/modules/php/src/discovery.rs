@@ -16,6 +16,8 @@ pub(super) struct Install {
     #[cfg(target_os = "macos")]
     pub source: &'static str,
     pub fingerprint: Fingerprint,
+    #[cfg(target_os = "macos")]
+    pub cli_fingerprint: Option<Fingerprint>,
 }
 fn version(bin: &Path, permit: &ScanPermit<'_>) -> Result<String> {
     let out =
@@ -64,6 +66,49 @@ impl InstallationProvider for PhpModule {
         dirs: &[PathBuf],
         batch: &DirectoryBatch,
     ) -> Result<InstallationScan> {
+        #[cfg(target_os = "macos")]
+        {
+            self.with_scan_owner(|| self.discover(dirs, batch))
+        }
+        #[cfg(not(target_os = "macos"))]
+        self.discover(dirs, batch)
+    }
+}
+impl PhpModule {
+    // Restoring a saved project and refreshing the installation list can overlap.
+    // Do not invalidate each other's permits or wait inside a shared scan slot.
+    #[cfg(target_os = "macos")]
+    fn with_scan_owner<T>(&self, run: impl FnOnce() -> Result<T>) -> Result<T> {
+        let limit = scan::deadline();
+        scan::with_deadline(limit, || {
+            loop {
+                scan::check_deadline(limit)?;
+                match self.scan_owner.try_lock() {
+                    Ok(_guard) => return run(),
+                    Err(std::sync::TryLockError::WouldBlock) => {
+                        std::thread::sleep(Duration::from_millis(20))
+                    }
+                    Err(std::sync::TryLockError::Poisoned(_)) => {
+                        return Err(Error::new("lock", "PHP scan unavailable"));
+                    }
+                }
+            }
+        })
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn discover_binding(&self, bin: &Path) -> Result<()> {
+        self.with_scan_owner(|| {
+            if self.cli_install(bin)?.is_none() {
+                self.environment.generation();
+                self.discover(&self.get_preferences()?.dirs, &Default::default())?
+                    .verified()?;
+            }
+            Ok(())
+        })
+    }
+
+    fn discover(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<InstallationScan> {
         let permit = self.scans.start()?;
         let mut candidates = discover(
             "php-fpm",
@@ -141,15 +186,15 @@ impl InstallationProvider for PhpModule {
         #[cfg(target_os = "macos")]
         let cellars = self.environment.roots_after_observation(&permit)?;
         for c in candidates {
-            let result = self.cache.version(
+            let result = self.cache.probe_with_fingerprint(
                 &c.bin,
                 "php-fpm/-n/-v/1",
                 || permit.check(),
-                |s| version_components(s).is_some(),
+                |s: &String| version_components(s).is_some(),
                 |bin| version(bin, &permit),
             );
             let mut paths = BTreeMap::new();
-            let result = result.and_then(|v| {
+            let result = result.map(|(v, fingerprint)| {
                 let install = Install {
                     version: v.clone(),
                     prefix: c.install_dir.clone(),
@@ -159,15 +204,23 @@ impl InstallationProvider for PhpModule {
                     } else {
                         c.source
                     },
-                    fingerprint: Fingerprint::read(&c.bin)?,
+                    fingerprint,
+                    #[cfg(target_os = "macos")]
+                    cli_fingerprint: None,
                 };
                 let php = cli(&install, &c.bin);
                 // A CLI alias is bound to this program independently of FPM.
-                if Fingerprint::read(&php).is_ok() {
+                let cli_fingerprint = Fingerprint::read(&php).ok();
+                if cli_fingerprint.is_some() {
                     paths.insert("phpBin".into(), php);
                 }
+                #[cfg(target_os = "macos")]
+                let install = Install {
+                    cli_fingerprint,
+                    ..install
+                };
                 known.insert(c.bin.clone(), install);
-                Ok(v)
+                v
             });
             // FlyEnv displays the CLI directory for PHP, even when FPM is in sbin.
             let cli_directory = c.install_dir.join("bin");

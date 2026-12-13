@@ -1,4 +1,5 @@
 // Node 24+. Exercise the actual PHP definitions and visibility write queue without mounting JSX.
+import { projectRuntimes } from "../../src/modules/PHP/ProjectRuntimes.ts"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { registerHooks } from "node:module"
@@ -24,7 +25,7 @@ const hooks = registerHooks({
   load(id, context, next) {
     if (id !== moduleUrl.href) return next(id, context)
     return { shortCircuit: true, format: "module-typescript",
-      source: "export function register(php, notify) {\n" + definitions }
+      source: "export function register(php, notify, projects, platform = { os: 'macos' }, active = () => 'php', fail = () => {}) {\n" + definitions }
   },
 })
 try {
@@ -32,12 +33,31 @@ try {
   const { ModuleVisibility } = await import("../../src/core/ModuleVisibility.ts")
   const events = []
   let stop, busy = false, owned = false
+  const rows = [
+    { bin: "/opt/sbin/php-fpm84", phpBin: "/opt/bin/php84", version: "8.4.23" },
+    { bin: "/local/sbin/php-fpm", installDir: "/local/", version: "8.3.32" },
+    { bin: "/disabled", phpBin: "/disabled/php", version: "8.2.0", enable: false },
+    { bin: "/fpm", phpBin: "/fpm", version: "8.1.0" },
+  ]
+  assert.deepEqual(projectRuntimes(rows).map(row => row.bin), ["/opt/bin/php84", "/local/bin/php"])
+  assert.equal(rows[0].bin, "/opt/sbin/php-fpm84")
+  const projects = {
+    initialize: async () => true, service: { disabled: () => false }, monitor: () => false, startupTargets: async () => ["site"],
+    groupControl: async action => { events.push("project " + action); return true },
+  }
   const [php, fpm] = register({
     typeFlag: "php", moduleType: "language",
-    monitor: () => owned,
+    initialize: async () => false, monitor: () => owned,
     service: { disabled: () => busy },
     groupControl: async action => { events.push(action); return stop() },
-  }, key => events.push(key))
+  }, key => events.push(key), projects)
+  assert.equal(await fpm.initialize(), false)
+  assert.equal(await php.initialize(), true)
+  assert.equal(php.service, projects.service)
+  assert.notEqual(fpm.service, projects.service)
+  assert.deepEqual(await php.startupTargets(), ["site"])
+  assert(await php.groupControl("start"))
+  assert.deepEqual(events.splice(0), ["project start"])
   const store = new ModuleVisibility({
     get: id => [php, fpm].find(item => item.typeFlag === id),
     applyVisibility() {},

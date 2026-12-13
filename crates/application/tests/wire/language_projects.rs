@@ -116,6 +116,11 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         "openProject":{"args":open,"result":opened},
         "removeProject":{"args":registered,"result":removed}
     });
+    // The PHP provider also exports FPM operations. Its wire test compares
+    // the combined sample keys against the complete operation list.
+    if module == "php" {
+        return operations;
+    }
     let other = tempfile::tempdir().unwrap();
     let cache = std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
         other.path().into(),

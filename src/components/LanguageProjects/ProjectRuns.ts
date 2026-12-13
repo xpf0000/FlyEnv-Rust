@@ -66,11 +66,9 @@ export class ProjectRuns extends ProcessRuns {
       targets.map((item) => this.run(item.id, stopping ? "stop" : "start")),
     )
     if (this.current()) {
-      const errors = targets.flatMap((item, i) =>
-        results[i] ? [] : [this.rowError(item.id) || item.path],
-      )
-      if (errors.length) this.report(errors.join("\n"))
-      return !errors.length
+      const failed = targets.find((_, i) => !results[i])
+      if (failed) this.report(this.rowError(failed.id) || failed.path)
+      return !failed
     }
     return false
   }

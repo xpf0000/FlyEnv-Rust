@@ -72,7 +72,7 @@ export const modules: AppModules = new AppModules(
     refresh: () => {
       for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
     },
-  }), ...createPhpModules(() => modules.activeId(), sessions, platform.os === "macos" ?
+  }), ...createPhpModules(() => modules.activeId(), sessions, openLicense, platform.os === "macos" ?
     (current, php) => createComposerTab(sessions, current, php) : undefined), createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions, openLicense), createPythonModule(sessions, openLicense), createGoModule(sessions, openLicense), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createJavaModule((refreshJava, current) => {
     if (platform.os === "windows") return createMavenTab(sessions, current)
     const java = createSdkmanPage("java", current, sessions, refreshJava)

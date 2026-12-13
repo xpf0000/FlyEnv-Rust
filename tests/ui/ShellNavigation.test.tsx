@@ -29,7 +29,9 @@ test("the native sidebar preserves explicit expansion across the 960 point bound
   expect(app.layout("id:sidebar")?.width).toBe(45)
   await app.press("id:sidebar-fold")
   await app.waitUntil(() => app.layout("id:sidebar")?.width === 280)
-  expect(app.accessibility("id:sidebar-group")?.disabled).toBe(true)
+  // Without a named default, the original title bar controls visible services.
+  await app.waitUntil(() => app.enabled("id:sidebar-group"))
+  expect(app.accessibility("id:sidebar-group")?.label).toBe("Start or stop visible services")
   await app.press("id:nav-settings")
   await app.waitFor("id:settings-language")
   await app.press("id:sidebar-activity")

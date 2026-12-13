@@ -67,25 +67,27 @@ impl PhpModule {
             check(&dir)
         };
         verify()?;
-        self.with_stopped_installation(&bin, verify, || {
-            let trash = tempfile::Builder::new()
-                .prefix(".uninstall-")
-                .tempdir_in(&root)?;
-            let moved = trash.path().join("package");
-            verify()?;
-            fs::rename(&dir, &moved)?;
-            let recovery = trash.keep();
-            self.packages.revision.fetch_add(1, Ordering::Release);
-            // A raced replacement must survive both the operation and TempDir drop.
-            if check(&moved).is_err() {
-                return Ok(Some(format!(
-                    "Installation changed. Files preserved at {}",
-                    moved.display()
-                )));
-            }
-            Ok(fs::remove_dir_all(&recovery)
-                .err()
-                .map(|e| format!("{}: {e}", recovery.display())))
+        self.projects.with_runtime_idle(&dir.join(CLI), || {
+            self.with_stopped_installation(&bin, verify, || {
+                let trash = tempfile::Builder::new()
+                    .prefix(".uninstall-")
+                    .tempdir_in(&root)?;
+                let moved = trash.path().join("package");
+                verify()?;
+                fs::rename(&dir, &moved)?;
+                let recovery = trash.keep();
+                self.packages.revision.fetch_add(1, Ordering::Release);
+                // A raced replacement must survive both the operation and TempDir drop.
+                if check(&moved).is_err() {
+                    return Ok(Some(format!(
+                        "Installation changed. Files preserved at {}",
+                        moved.display()
+                    )));
+                }
+                Ok(fs::remove_dir_all(&recovery)
+                    .err()
+                    .map(|e| format!("{}: {e}", recovery.display())))
+            })
         })
     }
 }

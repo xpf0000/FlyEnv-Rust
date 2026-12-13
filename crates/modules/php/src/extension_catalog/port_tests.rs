@@ -137,6 +137,8 @@ echo "$HOME/extensions"
             prefix: root.to_owned(),
             source: "MacPorts",
             fingerprint: Fingerprint::read(&bin)?,
+            #[cfg(target_os = "macos")]
+            cli_fingerprint: None,
         },
     );
     let doc = module.paths(&bin)?;
@@ -145,12 +147,18 @@ echo "$HOME/extensions"
     Ok((module, bin))
 }
 
-fn wait(pty: &TerminalManager, id: u64, ready: impl Fn(&TerminalBatch) -> bool) -> TerminalBatch {
+fn wait(
+    pty: &TerminalManager,
+    id: u64,
+    ready: impl Fn(&TerminalBatch) -> bool,
+) -> Result<TerminalBatch> {
     let until = Instant::now() + Duration::from_secs(10);
     loop {
-        let batch = pty.read(id, 0).unwrap();
+        let batch = pty
+            .read(id, 0)
+            .map_err(|error| Error::new("terminal", error))?;
         if ready(&batch) {
-            return batch;
+            return Ok(batch);
         }
         assert!(!batch.finished && Instant::now() < until, "{batch:?}");
         thread::sleep(Duration::from_millis(25));
@@ -230,7 +238,7 @@ fn exercise(root: &Path) -> Result<()> {
 
     fs::write(root.join("mode"), "cancel\n")?;
     let id = start(request())?.id;
-    wait(&pty, id, |b| b.data.contains("waiting for cancel"));
+    wait(&pty, id, |b| b.data.contains("waiting for cancel"))?;
     let mut resume = request();
     resume.session.resume_only = true;
     let resumed = start(resume)?;
@@ -240,10 +248,12 @@ fn exercise(root: &Path) -> Result<()> {
     assert!(remove().is_err());
     assert_eq!(fs::read_to_string(&library)?, "while busy");
     fs::remove_file(&library)?;
-    pty.write(id, "\x03").unwrap();
-    let canceled = wait(&pty, id, |b| b.finished);
+    pty.write(id, "\x03")
+        .map_err(|error| Error::new("terminal", error))?;
+    let canceled = wait(&pty, id, |b| b.finished)?;
     assert!(canceled.canceled && canceled.postprocess_error.is_none());
-    pty.close(id).unwrap();
+    pty.close(id)
+        .map_err(|error| Error::new("terminal", error))?;
     assert_eq!(fs::read_to_string(&calls)?, BOTH);
     assert_eq!(fs::read_to_string(&ini)?, INI);
 
@@ -256,7 +266,7 @@ fn exercise(root: &Path) -> Result<()> {
         fs::write(&calls, "")?;
         fs::write(root.join("mode"), format!("{mode}\n"))?;
         let id = start(request())?.id;
-        let state = wait(&pty, id, |b| b.finished);
+        let state = wait(&pty, id, |b| b.finished)?;
         assert_eq!(state.code, Some(code), "{mode}: {state:?}");
         assert!(state.error.is_none() && !state.canceled, "{state:?}");
         assert_eq!(
@@ -265,7 +275,9 @@ fn exercise(root: &Path) -> Result<()> {
             "{state:?}"
         );
         assert_eq!(
-            pty.close(id).unwrap().postprocess_error,
+            pty.close(id)
+                .map_err(|error| Error::new("terminal", error))?
+                .postprocess_error,
             state.postprocess_error
         );
         assert_eq!(fs::read_to_string(&calls)?, expected);

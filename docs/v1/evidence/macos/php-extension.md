@@ -69,4 +69,4 @@ python3 -B tests/ui/verify-php-extensions.py --fpm "$FLYENV_TEST_FPM_2" --screen
 - AppContext 通过正常桥接协议拒绝未确认、错行、错来源、错管理器、多余路径、旧版本、硬链和软链。普通窗口在升级与清理之后，先取消再确认[删除 YAML](php-extension/removed.png)。只移除指定库，原 keg、相邻扩展和命令记录不变。以上均为隔离包管理器，未修改用户系统包或调用 sudo。
 - Node 4 组目录和 8 组任务通过。目录刷新失败的测试首次得到 true，修正后为 false，保留独立来源行，重试成功。应用请求携带 port 和所选运行时，后处理失败可查看具体错误。
 - AppKit 使用原生终端与受控日志，分别复拍[英文运行](php-extension/en-php-extension-port-running.png)、[英文结束](php-extension/en-php-extension-port-finished.png)、[中文运行](php-extension/zh-php-extension-port-running.png)、[中文结束](php-extension/zh-php-extension-port-finished.png)。先测得容器高度差 2 点，调整后两种语言均通过 551±1，确认与取消高 32、y737±1。切回 Loaded 后刷新可用，返回 Macports 恢复输出，结束前后禁用来源刷新，确认返回已装行。探针只替代任务回执和日志流，单独的 Rust 测试验证真实 PTY。未在真实 /opt/local 运行写入流程。
-- wire 63 个 DTO 或枚举和 171 个模块方法，格式、四个变更 crate 全部目标 Clippy、架构自测与运行时、TypeScript、NSH 与 6 组面板测试通过。ohmyrust audit 仍为 91 错误和 69 警告。
+- wire 63 个 DTO 或枚举和 171 个模块方法，格式、四个变更 crate 全部目标 Clippy、架构自测与运行时、TypeScript、NSH 与 6 组面板测试通过。回查该轮 gate 原始日志，ohmyrust audit 实为 95 错误和 69 警告。此前误记为 91。新增四处为 port_tests.rs 中的 PTY 测试 unwrap，随后在 PHP 项目回归中改为返回错误。

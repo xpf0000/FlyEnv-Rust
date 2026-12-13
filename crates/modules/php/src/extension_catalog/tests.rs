@@ -74,6 +74,8 @@ printf '%s\n' "${0%/*}/../lib/extensions""#,
             prefix,
             source: "MacPorts",
             fingerprint: Fingerprint::read(&bin)?,
+            #[cfg(target_os = "macos")]
+            cli_fingerprint: None,
         },
     );
     let fetch = |list| {

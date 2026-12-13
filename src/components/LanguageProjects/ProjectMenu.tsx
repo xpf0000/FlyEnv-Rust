@@ -1,14 +1,13 @@
 import { cleanup, Clipboard, Image, Overlay, signal, Text, View, type Bounds, type Signal, type ViewRef } from "nsh"
 import { Button, Popover, Slider } from "nsh/base"
 import { fail, notify } from "../../core/Notification"
-import { t } from "../../lang"
+import { locale, t } from "../../lang"
 import { icon } from "../UI/icons"
 import type { LanguageProject, ProjectOpenTarget } from "./Wire"
 
 const label = (key: string) => t("languageProjects." + key)
 const targets: ProjectOpenTarget[] = ["Terminal", "VSCode", "PhpStorm", "WebStorm", "Sublime"]
 const names: Partial<Record<ProjectOpenTarget, string>> = {
-  VSCode: "Visual Studio Code",
   IntelliJ: "IntelliJ IDEA",
   Sublime: "Sublime Text",
 }
@@ -125,7 +124,7 @@ export function ProjectMenu(p: {
           </Button>
         }
       >
-        <View class="w-[232px]" onMouseEnter={clear} onMouseLeave={hideLater}>
+        <View style={{ width: locale() === "zh-CN" ? 256 : 232 }} onMouseEnter={clear} onMouseLeave={hideLater}>
           {item("open", label("open"), "folder", () => p.open("Finder"))}
           {item("edit", label("editAction"), "edit", p.edit, p.disabled)}
           <If when={!!p.action}>{item(p.action!.id, p.action!.title, p.action!.icon, p.extra)}</If>
@@ -142,7 +141,8 @@ export function ProjectMenu(p: {
             {(target) =>
               item(
                 "open-" + target(),
-                t("languageProjects.openWith", { app: names[target()] ?? target() }),
+                target() === "Terminal" ? label("openTerminal") : target() === "VSCode" ? label("openCode") :
+                  t("languageProjects.openWith", { app: names[target()] ?? target() }),
                 target() === "IntelliJ" ? "idea" : target().toLowerCase(),
                 () => p.open(target()),
               )

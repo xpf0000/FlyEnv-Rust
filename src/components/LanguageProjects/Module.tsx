@@ -66,86 +66,17 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       homepage: homepage ? { label: metadata.label.en, url: homepage } : undefined,
     } : undefined
     const additional = options.additional?.(list.refreshAfterChange, current)
-    const files = new ProjectDocuments({
-      list: id => client.specific("projectFiles", {id}),
-      read: key => client.readConfig(key),
-      save: client.saveConfig,
-      missingMessage: error => error instanceof BackendError && ["missing", "permission"].includes(error.code)
-        ? t("languageProjects.missingEnvironment") : undefined,
-      discard: () => confirm(t("modified"), t("languageProjects.discardDocument")),
-      saved: file => notify("saved", file.path),
-    }, current)
-    const projects = new ProjectStore(
-      {
-        read: async () => {
-          const result = await client.specific("projects", {})
-          if (current() && result.environmentError)
-            notify("languageProjects.shellSyncFailed", result.environmentError, true)
-          return result
-        },
-        save: async (revision, project, fullEdit) => {
-          const args = { revision, project, fullEdit }
-          const result = await client.specific("saveProject", args).catch(async error => {
-            if (!current() || !(error instanceof BackendError) || error.code !== "shellPermission") throw error
-            const path = error.message
-            if (!path.startsWith("/")) throw error
-            const approved = await confirm(t("languageProjects.trustTitle"), t("languageProjects.trustDirectory", { path }))
-            if (!approved || !current()) return undefined
-            return client.specific("saveProject", { ...args, shellDirectory: path })
-          })
-          if (current() && result?.environmentError) {
-            notify("languageProjects.environmentWriteFailed", result.environmentError, true)
-          }
-          return result
-        },
-        move: (revision, id, index) => client.specific("moveProject", { revision, id, index }),
-        remove: (revision, id) => client.specific("removeProject", { revision, id }),
-      },
-      current,
-    )
-    const runs = new ProjectRuns(
-      {
-        statuses: () => client.specific("projectStatuses", {}),
-        start: (id, expectedPath) => client.specific("projectStart", { id, expectedPath }),
-        stop: (id, expectedPath) => client.specific("projectStop", { id, expectedPath }),
-      },
-      current,
-      fail,
-      (id, revision) => client.specific("projectTerminal", {id, revision}),
-    )
-    const services = () => projects.snapshot()?.items.filter((item) => item.isService) ?? []
-    const hasRunning = () => services().some((item) => runs.owned(item.id))
-    const tab = signal("projects"),
-      dirty = signal(false)
+    const tab = signal("projects")
     let installedLoaded = false
     const loadInstalled = async () => {
       if (!installedLoaded || list.scanError()) installedLoaded = await list.scan(false)
       return installedLoaded
     }
+    const workspace = projectWorkspace(metadata.typeFlag, current, options, {
+      installations: list.installations, scanError: list.scanError, scan: loadInstalled,
+    }, client)
     const tabs = [
-      {
-        id: "projects",
-        title: options.title,
-        page: () => (
-          <Projects
-            store={projects}
-            openLicense={options.openLicense}
-            files={files}
-            client={client}
-            runs={runs}
-            moduleId={metadata.typeFlag}
-            title={options.title()}
-            runtimeLabel={options.runtimeLabel()}
-            rowAction={options.rowAction}
-            editor={options.editor}
-            open={(revision, id, target) => client.specific("openProject", { revision, id, target })}
-            installations={list.installations}
-            scanError={list.scanError}
-            scan={loadInstalled}
-            dirty={dirty.set}
-          />
-        ),
-      },
+      { id: "projects", title: options.title, page: workspace.page },
       { id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider}
         onNavigate={versions ? tab.set : undefined} /> },
       ...(versions ? [{ id: "versions", title: () => t("versions"),
@@ -160,52 +91,18 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
     }
     return {
       page: () => <ModulePage id={metadata.typeFlag + "-tabs"} tabs={tabs} selected={tab()} onChange={choose} />,
-      groupControl: action => runs.runGroup(services(), action),
-      startupTargets: async (): Promise<StartupTarget[]> => {
-        const [rows, ready] = await Promise.all([client.specific("groupProjects", {}), runs.refresh()])
-        if (!ready) throw new Error(runs.error())
-        return rows.map(row => ({
-          kind: "language-project", identity: row.id, path: row.path, label: row.label || row.path, port: row.port || undefined,
-          state: () => {
-            const phase = runs.state(row.id)?.state
-            if (runs.busy(row.id) || phase === "starting" || phase === "stopping") return "executing"
-            return phase === "running" ? "running" : "stopped"
-          },
-          async run(action) {
-            if (!await runs.run(row.id, action, row.path)) throw new Error(runs.rowError(row.id) || "Project operation failed")
-          },
-        }))
-      },
+      groupControl: workspace.groupControl,
+      startupTargets: workspace.startupTargets,
       initialize: async () => {
-        const [loaded, status] = await Promise.all([projects.load(), runs.refresh()])
+        const ready = await workspace.initialize()
         if (tab() === "service") await loadInstalled()
-        return loaded && status
+        return ready
       },
-      service: {
-        running: hasRunning,
-        disabled: () =>
-          projects.busy() ||
-          runs.groupBusy() || runs.anyDispatch() ||
-          !services().length ||
-          (!runs.ready() && !hasRunning()),
-        disabledReason: () =>
-          runs.groupBusy() || runs.anyDispatch()
-            ? "busy"
-            : !runs.ready()
-              ? "serviceStatusUnavailable"
-              : !services().length
-                ? "languageProjects.noServices"
-                : undefined,
-        toggle: () => {
-          void runs.toggleGroup(services())
-        },
-      },
-      monitor: runs.inUse,
-      tick: () => {
-        void runs.refresh()
-      },
-      dirty: () => dirty() || files.dirty(),
-      inUse: () => projects.busy() || runs.anyDispatch() || runs.inUse() || files.saving() || !!operations?.pending() ||
+      service: workspace.service,
+      monitor: workspace.monitor,
+      tick: workspace.tick,
+      dirty: workspace.dirty,
+      inUse: () => workspace.inUse() || !!operations?.pending() ||
         !!options.catalogSessions?.owns(metadata.typeFlag) || !!options.inUse?.() || !!additional?.pending?.() ||
         !!staticSource?.active() || !!staticSource?.busy(),
       refreshInstalled: () => {
@@ -222,4 +119,133 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       },
     }
   })
+}
+
+// Project services own their files, processes and startup identities even
+// when a language also has a separate service manager for installed versions.
+export function projectWorkspace(
+  idModule: string,
+  current: () => boolean,
+  options: Pick<Options, "openLicense" | "title" | "runtimeLabel" | "rowAction" | "editor"> & { noServices?: string },
+  list: { installations(): Installation[]; scanError(): string; scan(): Promise<boolean> },
+  client = new ModuleClient<Installation, Operations>(idModule),
+) {
+  const files = new ProjectDocuments({
+    list: id => client.specific("projectFiles", {id}),
+    read: key => client.readConfig(key),
+    save: client.saveConfig,
+    missingMessage: error => error instanceof BackendError && ["missing", "permission"].includes(error.code)
+      ? t("languageProjects.missingEnvironment") : undefined,
+    discard: () => confirm(t("modified"), t("languageProjects.discardDocument")),
+    saved: file => notify("saved", file.path),
+  }, current)
+  const projects = new ProjectStore(
+    {
+      read: async () => {
+        const result = await client.specific("projects", {})
+        if (current() && result.environmentError)
+          notify("languageProjects.shellSyncFailed", result.environmentError, true)
+        return result
+      },
+      save: async (revision, project, fullEdit) => {
+        const args = { revision, project, fullEdit }
+        const result = await client.specific("saveProject", args).catch(async error => {
+          if (!current() || !(error instanceof BackendError) || error.code !== "shellPermission") throw error
+          const path = error.message
+          if (!path.startsWith("/")) throw error
+          const approved = await confirm(t("languageProjects.trustTitle"), t("languageProjects.trustDirectory", { path }))
+          if (!approved || !current()) return undefined
+          return client.specific("saveProject", { ...args, shellDirectory: path })
+        })
+        if (current() && result?.environmentError) {
+          notify("languageProjects.environmentWriteFailed", result.environmentError, true)
+        }
+        return result
+      },
+      move: (revision, id, index) => client.specific("moveProject", { revision, id, index }),
+      remove: (revision, id) => client.specific("removeProject", { revision, id }),
+    },
+    current,
+  )
+  const runs = new ProjectRuns(
+    {
+      statuses: () => client.specific("projectStatuses", {}),
+      start: (id, expectedPath) => client.specific("projectStart", { id, expectedPath }),
+      stop: (id, expectedPath) => client.specific("projectStop", { id, expectedPath }),
+    },
+    current,
+    fail,
+    (id, revision) => client.specific("projectTerminal", {id, revision}),
+  )
+  const services = () => projects.snapshot()?.items.filter((item) => item.isService) ?? []
+  // A startup group can start a service before the editor has read any rows.
+  const hasRunning = () => runs.items().some(item => runs.owned(item.id))
+  const dirty = signal(false)
+  const page = () => (
+    <Projects
+      store={projects}
+      openLicense={options.openLicense}
+      files={files}
+      client={client}
+      runs={runs}
+      moduleId={idModule}
+      title={options.title()}
+      runtimeLabel={options.runtimeLabel()}
+      rowAction={options.rowAction}
+      editor={options.editor}
+      open={(revision, id, target) => client.specific("openProject", { revision, id, target })}
+      installations={list.installations}
+      scanError={list.scanError}
+      scan={list.scan}
+      dirty={dirty.set}
+    />
+  )
+  return {
+    page,
+    groupControl: (action: "start" | "stop") => runs.runGroup(services(), action),
+    startupTargets: async (): Promise<StartupTarget[]> => {
+      const [rows, ready] = await Promise.all([client.specific("groupProjects", {}), runs.refresh()])
+      if (!ready) throw new Error(runs.error())
+      return rows.map(row => ({
+        kind: "language-project", identity: row.id, path: row.path, label: row.label || row.path, port: row.port || undefined,
+        state: () => {
+          const phase = runs.state(row.id)?.state
+          if (runs.busy(row.id) || phase === "starting" || phase === "stopping") return "executing"
+          return phase === "running" ? "running" : "stopped"
+        },
+        async run(action) {
+          if (!await runs.run(row.id, action, row.path)) throw new Error(runs.rowError(row.id) || "Project operation failed")
+        },
+      }))
+    },
+    initialize: async () => {
+      const [loaded, status] = await Promise.all([projects.load(), runs.refresh()])
+      return loaded && status
+    },
+    service: {
+      running: hasRunning,
+      disabled: () =>
+        projects.busy() ||
+        runs.groupBusy() || runs.anyDispatch() ||
+        !services().length ||
+        (!runs.ready() && !hasRunning()),
+      disabledReason: () =>
+        runs.groupBusy() || runs.anyDispatch()
+          ? "busy"
+          : !runs.ready()
+            ? "serviceStatusUnavailable"
+            : !services().length
+              ? options.noServices ?? "languageProjects.noServices"
+              : undefined,
+      toggle: () => {
+        void runs.toggleGroup(services())
+      },
+    },
+    monitor: runs.inUse,
+    tick: () => {
+      void runs.refresh()
+    },
+    dirty: () => dirty() || files.dirty(),
+    inUse: () => projects.busy() || runs.anyDispatch() || runs.inUse() || files.saving(),
+  }
 }
