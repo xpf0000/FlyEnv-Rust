@@ -20,6 +20,12 @@ module.exports = async ({ root, w, js, until, wait }) => {
       const s=getComputedStyle(e)
       return [e.classList[0]||e.localName,e.innerText.trim().slice(0,70),x,y,width,height,s.fontSize,s.lineHeight,s.color]
     })`)
+    if (name.includes("-port-")) {
+      boxes.push(...await js(`[...document.querySelectorAll(".php-extensions .xterm,.php-extensions .xterm-screen,.php-extensions .el-card__footer,.php-extensions .el-card__footer button")].map(e=>{
+        const {x,y,width,height}=e.getBoundingClientRect()
+        return [e.classList[0],e.innerText.trim(),x,y,width,height,getComputedStyle(e).backgroundColor]
+      })`))
+    }
     console.log(name, JSON.stringify(boxes))
     fs.writeFileSync(path.join(root, "original-" + name + ".png"), (await w.webContents.capturePage()).toPNG())
   }
@@ -42,6 +48,61 @@ module.exports = async ({ root, w, js, until, wait }) => {
   const search = ".php-extensions thead input"
   const tab = ".php-extensions .el-radio-button"
   const refresh = ".php-extensions .el-card__header .el-button"
+  const port = async (prefix, lang) => {
+    const footer = ".php-extensions .el-card__footer button"
+    const action = () => js("document.querySelector('" + footer + "').innerText.trim()")
+    const disabled = () => js("document.querySelector('" + refresh + "').disabled")
+    const cancel = lang === "en" ? "Cancel" : "取消"
+    const ok = lang === "en" ? "OK" : "确定"
+    const install = async name => {
+      await input(search, name)
+      assert.deepEqual(await rows(), [name])
+      await click(".php-extensions tbody tr .el-button")
+      await until("document.querySelector('.php-extensions .xterm-screen')?.offsetWidth")
+      assert.equal(await action(), cancel)
+      assert.ok(await disabled())
+    }
+    await until("!document.querySelector('.el-message')")
+    await js("startPortFixture();true")
+    await install("apcu")
+    await click(tab)
+    await until("document.querySelectorAll('.php-extensions tbody tr').length===16")
+    assert.equal(await js("document.querySelectorAll('.php-extensions .xterm,.php-extensions .el-card__footer button').length"), 0)
+    assert.equal((await rows()).length, 16)
+    assert.equal(await disabled(), false)
+    await click(tab, 1)
+    await until("document.querySelector('.php-extensions .xterm-screen')?.innerText.includes('Installing php84-apcu')")
+    await shot(prefix + "-running")
+    assert.equal(await action(), cancel)
+    assert.ok(await disabled())
+    assert.equal(await js("record.terminal.filter(s=>s==='NodePty:init').length"), 1)
+    assert.equal(await js("record.terminal.filter(s=>s==='NodePty:exec').length"), 1)
+    assert.equal(await js("record.terminal.includes('destroy')"), false)
+    assert.equal(await js("record.queries"), 1)
+    await js("completePort()")
+    await until("record.queries===2 && record.listings===2")
+    assert.deepEqual(await js("record.ini"), [["php84-apcu", "/opt/local/sbin/php-fpm84"]])
+    assert.equal(await action(), cancel)
+    await js("acknowledgeIni()")
+    await until("document.querySelector('" + footer + "').innerText.trim()==='" + ok + "'")
+    await until("document.querySelector('.php-extensions .xterm-screen')?.innerText.includes('Activating php84-apcu')")
+    await shot(prefix + "-finished")
+    assert.ok(await disabled())
+    await click(footer)
+    await until("document.querySelectorAll('.php-extensions tbody tr').length===5")
+    assert.equal(await js("document.querySelectorAll('.php-extensions tbody tr:first-child .el-button').length"), 2)
+    assert.ok((await rows())[0].startsWith("apcu"))
+    assert.equal(await js("record.terminal.at(-1)"), "destroy")
+    assert.equal(await disabled(), false)
+    await install("yaml")
+    await click(footer)
+    await until("!document.querySelector('.php-extensions .xterm,.php-extensions .el-card__footer button')")
+    assert.deepEqual(await js("record.terminal.slice(-2)"), ["NodePty:stop", "destroy"])
+    // The original stop acknowledgement also resolves send(). Record that
+    // behavior without allowing it to touch PHP or an actual ini.
+    assert.deepEqual(await js("record.ini[1]"), ["php84-yaml", "/opt/local/sbin/php-fpm84"])
+    assert.equal(await js("record.loaded.length"), 1)
+  }
   for (const [width, lang, theme] of [[1200, "en", "light"], [900, "zh", "dark"]]) {
     w.setContentSize(width, 800)
     for (const origin of ["static", "brew", "port", "custom"]) {
@@ -105,6 +166,7 @@ module.exports = async ({ root, w, js, until, wait }) => {
           assert.equal(await js("window.copied"), "zend_extension=xdebug.so")
           await click(".php-extensions tbody tr .el-button", 1)
           assert.ok(await js("window.copied.includes('FlyEnv-xdebug-ini-begin')"))
+          if (origin === "port") await port(prefix, lang)
         }
       }
       assert.deepEqual(await js("record.actions"), [])

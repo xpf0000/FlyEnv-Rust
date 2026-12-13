@@ -23,12 +23,20 @@ if __name__ == "__main__":
     # fixture's module entry, adapter and event recorder differ.
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-extension-probe-") as staging:
         base = Path(staging)
-        for name in ("vite.proof.mjs", "host.cjs", "preload.cjs", "service-renderer.mjs", "index.html",
+        for name in ("host.cjs", "preload.cjs", "service-renderer.mjs", "index.html",
                      "service-adapters.mjs", "fixture-adapters.mjs", "bun-deno-profiles.mjs", "ruby-perl-adapters.mjs"):
             (base / name).symlink_to(HERE / name)
         (base / "composer-page.mjs").symlink_to(HERE / "php-service-page.mjs")
         (base / "composer-captures.cjs").symlink_to(HERE / "php-extension-captures.cjs")
+        # Keep the original terminal, including FitAddon and its log replay.
+        # Its relative IPC import is isolated separately from the Vue aliases.
+        config = (HERE / "vite.proof.mjs").read_text()
+        assert config.count("InstalledVersionNote|NodeFn|XTerm") == 1
+        (base / "vite.proof.mjs").write_text(config.replace("InstalledVersionNote|NodeFn|XTerm",
+                                                           "InstalledVersionNote|NodeFn"))
         boundaries = (HERE / "php-service-boundaries.mjs").read_text()
+        boundaries = boundaries.replace('resolveId(id, from = "") {', '''resolveId(id, from = "") {
+    if (id === "./IPC" && from.endsWith("/util/XTerm.ts")) return installedAdapters''')
         assert boundaries.count('"./Extends.vue", ') == 1
         boundaries = boundaries.replace('"./Extends.vue", ', '')
         boundaries = boundaries.replace('id === "./FastCgiWorkers.vue"', """
