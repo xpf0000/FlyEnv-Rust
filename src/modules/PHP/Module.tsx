@@ -17,12 +17,15 @@ import { ConfigRestarts } from "../../core/Module/ConfigRestarts"
 import type { MemberState, StartupTarget } from "../../core/Module/StartupTargets"
 import { fail, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang/index"
+import { ExtensionLists } from "./ExtensionLists"
+import { ExtensionsView } from "./ExtensionsView"
 import { PhpSettings } from "./PhpSettings"
 import { DisabledFunctions } from "./DisabledFunctions"
 import { VersionDrawer, type VersionPanel } from "./VersionDrawer"
 import type { DocumentType, Operations } from "./Wire"
 
 registerMessages("phpFiles", {
+  extensions: ["Extensions", "扩展"],
   ini: ["Edit php.ini", "编辑 php.ini"],
   fpmLog: ["FPM Log", "FPM日志"],
   slowLog: ["Slow Log", "慢日志"],
@@ -181,9 +184,29 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
     })
     const ini = documents("ini"), fpm = documents("fpm"), logs = documents("fpm", "logKind")
     const slow = documents("fpm", "slowLogKind"), errors = documents("ini", "errorLogKind")
+    const extensions = new ExtensionLists(
+      bin => client.specific("loadedExtensions", { bin }),
+      bin => client.specific("extensionFolder", { bin, open: false }),
+    )
     const servicePage = (pools: boolean) => {
       const panel = signal<VersionPanel | null>(null)
       const disabledFor = signal<Installation | null>(null)
+      const extensionFor = signal<Installation | null>(null)
+      const openIni = (row: Installation) => {
+        opened.set(row)
+        prepareCa()
+        panel.set({ title: "php.ini - " + row.version + " - " + row.installDir, page: ini.config })
+      }
+      const ExtensionPanel = (props: { row: Installation }) => {
+        const row = props.row, bin = row.bin
+        const state = extensions.row(bin)
+        void state.load()
+        return <ExtensionsView close={() => extensionFor.set(null)} openIni={() => openIni(row)}
+          folder={() => void client.specific("extensionFolder", { bin, open: true }).catch(fail)}
+          directory={state.folder.value() ?? ""} directoryError={state.folder.error()}
+          names={state.names.value() ?? []} busy={state.names.busy()} error={state.names.error()}
+          refresh={() => { void state.load(true) }} />
+      }
       const DisabledPanel = (props: { row: Installation }) => {
         const row = props.row
         const bin = row.bin
@@ -195,10 +218,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
         }
         return <DisabledFunctions title={t("phpDisabled.title") + " - " + identity}
           close={() => disabledFor.set(null)}
-          openIni={() => {
-            prepareCa()
-            panel.set({ title: "php.ini - " + identity, page: ini.config })
-          }}
+          openIni={() => openIni(row)}
           read={async () => last = await client.specific("disabledFunctions", { bin })}
           save={selected => saving(async () => {
             await client.specific("saveDisabledFunctions", { bin, previous: last.selected, selected })
@@ -214,13 +234,12 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
           id, label, icon,
           run: () => {
             opened.set(row)
-            if (page === ini.config) prepareCa()
             panel.set({ title, page, dismissOutside: page === fpm.config })
           },
         })
         const identity = row.version + " - " + row.installDir
         return [
-          bind("php-open-ini", t("phpFiles.ini"), "php.ini - " + identity, ini.config),
+          { id: "php-open-ini", label: t("phpFiles.ini"), icon: "config", run: () => openIni(row) },
           { id: "php-open-disabled", label: t("phpDisabled.title"), icon: "config",
             run: () => { opened.set(row); disabledFor.set(row) } },
           bind("php-open-error", t("errorLog"), t("errorLog") + " - " + identity, errors.log, "log"),
@@ -229,6 +248,8 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
             bind("php-open-log", t("phpFiles.fpmLog"), t("phpFiles.fpmLog"), logs.log, "log"),
             bind("php-open-slow", t("phpFiles.slowLog"), t("phpFiles.slowLog"), slow.log, "log"),
           ] : []),
+          { id: "php-open-extensions", label: t("phpFiles.extensions"), icon: "extend",
+            run: () => extensionFor.set(row) },
         ]
       }
       const display = {
@@ -239,6 +260,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
       return <>
         <ServiceManager provider={display} />
         <If when={!!disabledFor()}><DisabledPanel row={disabledFor()!} /></If>
+        <If when={!!extensionFor()}><ExtensionPanel row={extensionFor()!} /></If>
         <If when={!!panel()}>
           <VersionDrawer panel={panel()!} close={() => panel.set(null)} />
         </If>
@@ -286,6 +308,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
         composer?.dispose()
         source.dispose()
         operations.dispose()
+        extensions.dispose()
         catalogs.dispose()
         list.invalidate()
       },

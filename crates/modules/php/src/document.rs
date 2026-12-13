@@ -33,7 +33,7 @@ pub(super) struct Paths {
     pub log: PathBuf,
     id: String,
     series: String,
-    cli: PathBuf,
+    pub(super) cli: PathBuf,
 }
 impl Paths {
     fn kind(&self, name: &str) -> String {

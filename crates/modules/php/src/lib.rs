@@ -5,6 +5,10 @@ mod catalog;
 mod disabled;
 mod discovery;
 mod document;
+#[cfg(target_os = "macos")]
+mod extension_folder;
+#[cfg(target_os = "macos")]
+mod extensions;
 mod fastcgi;
 mod ini;
 #[cfg(target_os = "macos")]
@@ -147,6 +151,10 @@ impl SoftwareModule for PhpModule {
             document: Option<document::Document>,
         }
         vec![
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("extensionFolder", |query| self.extension_folder(query)),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("loadedExtensions", |row| self.loaded_extensions(row)),
             ModuleOperation::new("initCaCert", |_: Empty| self.init_ca_cert()),
             ModuleOperation::new("brewInitiated", |args: TapState| {
                 let _files = lock(&self.files)?;

@@ -4,6 +4,7 @@ import { button, Empty, font, panel } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import { fail, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
+import { TableSearch } from "./TableSearch"
 
 registerMessages("phpDisabled", {
   title: ["Disable Functions", "禁用函数"],
@@ -193,17 +194,7 @@ export function DisabledFunctions(p: Props) {
       <View class="flex-1 min-h-0 p-3 bg-card dark:bg-background">
         <View class={panel + " shadow-md"}>
           <View class="h-[69px] px-5 flex-row items-center justify-between border-b border-border">
-            <View class="group flex-row items-center w-[200px]">
-              <Input testID={key("search")} class={field + " flex-1 pr-7 text-foreground"} value={search()}
-                accessibilityLabel={t("search")} placeholder={t("search")}
-                onChange={({ value }) => search.set(value)} autoCorrect={false} autoCapitalize="none" />
-              <If when={!!search()}>
-                <Button testID={key("clear")} class={button + " absolute right-1 size-5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}
-                  accessibilityLabel={t("clear")} onPress={() => search.set("")}>
-                  <Image src={icon("close")} class="size-3 tint-muted-foreground" />
-                </Button>
-              </If>
-            </View>
+            <TableSearch prefix={key("")} value={search()} change={value => search.set(value)} />
             <Button testID={key("add")} class={button + " size-5"} accessibilityLabel={t("add")}
               disabled={disabled()} onPress={() => edit.set({ operation: "add" })}>
               <Image src={icon("Plus")} class="size-3.5 tint-primary" />

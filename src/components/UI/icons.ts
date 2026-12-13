@@ -17,6 +17,7 @@ import i_lock from "../../../assets/icons/lock.svg"
 import i_folder_add from "../../../assets/icons/folder-add.svg"
 import FolderOpened from "../../../assets/icons/element-plus/FolderOpened.svg"
 import Refresh from "../../../assets/icons/element-plus/Refresh.svg"
+import Memo from "../../../assets/icons/element-plus/Memo.svg"
 import Notebook from "../../../assets/icons/element-plus/Notebook.svg"
 import i_temporal from "../../../assets/icons/temporal.svg"
 import i_neo4j from "../../../assets/icons/neo4j.svg"
@@ -134,6 +135,7 @@ export const images = {
   LoadDefault,
   FolderOpened,
   Refresh,
+  Memo,
   Notebook,
   logo,
   temporal: i_temporal,

@@ -24,6 +24,10 @@ export interface Service {
   bin: string | null
   error: string | null
 }
+export interface FolderQuery {
+  bin: string
+  open: boolean
+}
 export interface FunctionRow {
   bin: string
 }
@@ -41,6 +45,8 @@ export interface FunctionCandidates {
   candidates: string[]
 }
 export interface Operations {
+  extensionFolder: { args: FolderQuery; result: string }
+  loadedExtensions: { args: FunctionRow; result: string[] }
   initCaCert: { args: NoArgs; result: string }
   disabledFunctions: { args: FunctionRow; result: Functions }
   saveDisabledFunctions: { args: FunctionSelection; result: boolean }

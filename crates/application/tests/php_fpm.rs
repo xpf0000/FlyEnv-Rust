@@ -530,3 +530,116 @@ fn error_log_cannot_grant_access_to_other_installations_or_external_files() {
     assert_eq!(fs::read(root.join("outside.log")).unwrap(), b"untouched");
     assert_eq!(fs::read(&private).unwrap(), b"private");
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn loaded_extensions_are_bound_to_the_scanned_row_and_its_private_ini() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let work = tmp.path().canonicalize().unwrap();
+    let dir = work.join("PHP installs");
+    let a = candidate(&dir, "A", "fpm-fcgi").unwrap();
+    let b = candidate(&dir, "B & $ [8.4]", "fpm-fcgi").unwrap();
+    let cli = dir.join("B & $ [8.4]/bin/php");
+    fs::create_dir(cli.parent().unwrap()).unwrap();
+    fs::write(
+        &cli,
+        r#"#!/bin/sh
+[ "$1" = "-c" ] || exit 1
+[ "$#" = 4 ] && [ "$3" = "-r" ] && [ "$PWD/php" = "$0" ] || exit 2
+[ "$PHP_INI_SCAN_DIR" = "${2%/*}/ini-scan" ] || exit 3
+case "$4" in *'get_loaded_extensions()'*'get_loaded_extensions(true)'*) ;; *) exit 4;; esac
+printf '%s' "$2" > used-ini
+echo 'PHP Startup: unrelated warning'
+echo 'FLYENV_LOADED_EXTENSIONS=["Zend OPcache"," CuRL ","Core","CURL"]'
+if test -e fail; then exit 7; fi
+if test -e concurrent; then echo '; external edit' >> "$2"; fi
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&cli, fs::Permissions::from_mode(0o700)).unwrap();
+    let app = AppContext::open(work.join("data 空格 & $")).unwrap();
+    api(&app, "php.scan", json!({"dirs":[dir]}));
+    select(&app, &a, &[dir]);
+    let run = |body: Value| app.request("php.ext.loadedExtensions", &body.to_string());
+    for bad in [
+        json!({"bin":cli}),
+        json!({"bin":a}),
+        json!({"bin":b,"cli":cli}),
+        json!({"bin":b,"ini":"/tmp/untrusted"}),
+    ] {
+        assert!(run(bad).is_err());
+    }
+    assert_eq!(
+        api(&app, "php.ext.loadedExtensions", json!({"bin":b})),
+        json!(["core", "curl", "zend opcache"])
+    );
+    let ini = api(&app, "php.ext.documentTarget", json!({"bin":b}));
+    let doc = api(&app, "php.configRead", json!({"target":ini["kind"]}));
+    assert_eq!(
+        fs::read_to_string(cli.with_file_name("used-ini")).unwrap(),
+        doc["path"]
+    );
+    fs::write(cli.with_file_name("concurrent"), "").unwrap();
+    assert_eq!(run(json!({"bin":b})).unwrap_err().code, "superseded");
+    fs::write(cli.with_file_name("fail"), "").unwrap();
+    assert_eq!(run(json!({"bin":b})).unwrap_err().code, "phpExtensions");
+    fs::write(&b, "changed").unwrap();
+    assert_eq!(run(json!({"bin":b})).unwrap_err().code, "selection");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "set FLYENV_TEST_FPMS to two real FPM installations with matching CLI programs"]
+fn loaded_extensions_match_two_real_cli_programs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app = AppContext::open(tmp.path().join("data")).unwrap();
+    let bins: Vec<_> = env::split_paths(&env::var_os("FLYENV_TEST_FPMS").unwrap())
+        .map(|p| p.canonicalize().unwrap())
+        .collect();
+    assert_eq!(bins.len(), 2);
+    assert_ne!(bins[0], bins[1]);
+    let dirs: Vec<_> = bins
+        .iter()
+        .map(|p| p.parent().unwrap().parent().unwrap())
+        .collect();
+    let scan = api(&app, "php.scan", json!({"dirs":dirs}));
+    for bin in &bins {
+        let row = scan
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["bin"] == json!(bin))
+            .unwrap();
+        let names = api(&app, "php.ext.loadedExtensions", json!({"bin":bin}));
+        let target = api(&app, "php.ext.documentTarget", json!({"bin":bin}));
+        let doc = api(&app, "php.configRead", json!({"target":target["kind"]}));
+        let ini = Path::new(doc["path"].as_str().unwrap());
+        let cli = Path::new(row["phpBin"].as_str().unwrap());
+        let modules = Command::new(cli)
+            .arg("-c")
+            .arg(ini)
+            .arg("-m")
+            .env("PHP_INI_SCAN_DIR", ini.with_file_name("ini-scan"))
+            .current_dir(cli.parent().unwrap())
+            .output()
+            .unwrap();
+        assert!(modules.status.success());
+        // PHP 8.4 can print ini deprecations before the first section.
+        let listing = String::from_utf8(modules.stdout).unwrap();
+        let (_, modules) = listing.split_once("[PHP Modules]").unwrap();
+        let expected: std::collections::BTreeSet<_> = modules
+            .lines()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !s.starts_with('['))
+            .map(str::to_lowercase)
+            .collect();
+        assert!(expected.contains("core"));
+        assert_eq!(names, json!(expected));
+        println!(
+            "PHP {} matched {} loaded modules from php -m",
+            row["version"],
+            expected.len()
+        );
+    }
+}

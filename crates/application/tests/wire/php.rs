@@ -19,6 +19,17 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     .unwrap();
     fs::set_permissions(&bin, fs::Permissions::from_mode(0o700)).unwrap();
     let bin = bin.canonicalize().unwrap();
+    let cli = prefix.join("bin/php");
+    fs::create_dir(prefix.join("bin")).unwrap();
+    fs::write(
+        &cli,
+        r#"#!/bin/sh
+test "$1" = "-c" || exit 1
+echo 'FLYENV_LOADED_EXTENSIONS=["Core","curl"]'
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&cli, fs::Permissions::from_mode(0o700)).unwrap();
     let rows = put("php.scan", &json!({"dirs":[prefix]}));
     assert!(
         rows.as_array()
@@ -52,7 +63,11 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
             "brewInitiated",
             "disabledFunctions",
             "documentTarget",
+            #[cfg(target_os = "macos")]
+            "extensionFolder",
             "initCaCert",
+            #[cfg(target_os = "macos")]
+            "loadedExtensions",
             "saveDisabledFunctions",
             "saveFunctionCandidates",
             "serviceStatuses"
@@ -74,6 +89,41 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     assert!(app.request("php.ext.initCaCert", "{}").is_err());
     fs::remove_file(path).unwrap();
     let row = json!({"bin":bin});
+    #[cfg(target_os = "macos")]
+    let loaded = put("php.ext.loadedExtensions", &row);
+    #[cfg(not(target_os = "macos"))]
+    let loaded = json!(["core", "curl"]);
+    assert_eq!(loaded, json!(["core", "curl"]));
+    let query_dir = json!({"bin":bin,"open":false});
+    #[cfg(target_os = "macos")]
+    let directory = {
+        let folder = prefix.join("test extensions");
+        fs::create_dir(&folder).unwrap();
+        let config = prefix.join("bin/php-config");
+        assert!(
+            app.request("php.ext.extensionFolder", &query_dir.to_string())
+                .is_err()
+        );
+        fs::write(&config, "#!/bin/sh\necho relative\n").unwrap();
+        fs::set_permissions(&config, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(
+            app.request("php.ext.extensionFolder", &query_dir.to_string())
+                .is_err()
+        );
+        fs::write(
+            &config,
+            r#"#!/bin/sh
+test "$1" = "--extension-dir" || exit 1
+echo "$(dirname "$0")/../test extensions"
+"#,
+        )
+        .unwrap();
+        let found = put("php.ext.extensionFolder", &query_dir);
+        assert_eq!(found, json!(folder.canonicalize().unwrap()));
+        found
+    };
+    #[cfg(not(target_os = "macos"))]
+    let directory = json!("/fixture/extensions");
     let functions = put("php.ext.disabledFunctions", &row);
     assert_eq!(functions["candidates"].as_array().unwrap().len(), 169);
     let edit =
@@ -101,6 +151,8 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let saved = put("php.ext.brewInitiated", &query);
     assert_eq!(saved, true);
     json!({
+        "extensionFolder":{"args":query_dir,"result":directory},
+        "loadedExtensions":{"args":row,"result":loaded},
         "initCaCert":{"args":{},"result":ca},
         "disabledFunctions":{"args":row,"result":functions},
         "saveDisabledFunctions":{"args":edit,"result":save},
@@ -114,6 +166,8 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
 #[cfg(not(unix))]
 pub(super) fn samples(_: &AppContext, _: &Path) -> Value {
     json!({
+        "extensionFolder":{"args":{"bin":"fixture","open":false},"result":"/fixture/extensions"},
+        "loadedExtensions":{"args":{"bin":"fixture"},"result":["core","curl"]},
         "initCaCert":{"args":{},"result":"/fixture/cacert.pem"},
         "disabledFunctions":{"args":{"bin":"fixture"},"result":{"selected":[],"candidates":[]}},
         "saveDisabledFunctions":{"args":{"bin":"fixture","previous":[],"selected":[]},"result":true},

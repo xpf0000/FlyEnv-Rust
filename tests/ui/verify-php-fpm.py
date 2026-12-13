@@ -208,10 +208,22 @@ with tempfile.TemporaryDirectory(prefix="flyenv-php-ui-") as tmp:
         else:
             raise AssertionError("Saved INI did not restart the bound PHP-FPM owner")
         assert pid(data[0]) == processes[0]
-        def menu(item):
-            return f'await app.hover("id:details-{ids[1]}")\n' + wait("php-open-" + item + "-" + ids[1]) + click("php-open-" + item + "-" + ids[1])
+        def menu(item, index=1):
+            action = "php-open-" + item + "-" + ids[index]
+            return f'await app.hover("id:details-{ids[index]}")\n' + wait(action) + click(action)
 
-        steps(click("php-close-panel") + menu("disabled") + wait("php-disabled-save")
+        for index, entry in enumerate(("php", "php-fpm")):
+            switch = click("php-close-panel") if entry == "php" else click("nav-php-fpm")
+            steps(switch + menu("extensions", index) + wait("php-extensions-search") + wait("php-extension-core")
+                  + 'expect(app.enabled("id:php-extensions-folder")).toBe(false)\n'
+                  + capture(entry + "-extensions") + 'await app.type("id:php-extensions-search"," ZLiB ")\n'
+                  + wait("php-extension-zlib") + 'expect(app.count("id:php-extension-core")).toBe(0)\n'
+                  + capture(entry + "-extensions-search") + click("php-extensions-ini") + wait("php-ini-editor")
+                  + f'expect(app.texts().some(t=>t.includes("php.ini - {versions[index]} -"))).toBe(true)\n'
+                  + capture(entry + "-extensions-ini") + click("php-close-panel") + wait("php-extension-zlib")
+                  + click("php-extensions-close"))
+        assert pid(data[1]) == replacement and pid(data[0]) == processes[0]
+        steps(click("nav-php") + menu("disabled") + wait("php-disabled-save")
               + 'await app.waitUntil(()=>app.texts().includes("exec"))\n' + capture("php-disable-entry"))
         steps('await app.type("id:php-disabled-search","exec")\n'
               + 'await app.waitUntil(()=>!app.texts().includes("system"))\n'
