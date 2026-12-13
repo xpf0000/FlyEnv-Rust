@@ -421,7 +421,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
               </If>
             </If>
           </If>
-          <ChoiceField id="site-runtime" label={text("runtime")} value={site().phpBin ?? (legacy() ? inheritedRuntime() : "static")}
+          <ChoiceField fill id="site-runtime" label={text("runtime")} value={site().phpBin ?? (legacy() ? inheritedRuntime() : "static")}
             items={choices()} disabled={p.busy} onChange={selectRuntime} />
           <If when={!!legacy()}>
             <Text testID="site-legacy-php" class="select-text text-sm text-muted-foreground">{legacyLabel()}</Text>

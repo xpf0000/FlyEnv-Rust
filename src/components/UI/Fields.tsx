@@ -127,7 +127,9 @@ export function ChoiceField(p: {
             (p.drawer && p.disabled ? "bg-form-nav opacity-50" : "bg-card hover:bg-accent")
           }
         >
-          <Text class={font}>{p.items.find((i) => i.value === p.value)?.title ?? p.value}</Text>
+          <Text class={font + " min-w-0 shrink"} style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>
+            {p.items.find((i) => i.value === p.value)?.title ?? p.value}
+          </Text>
           <Text class={faint}>⌄</Text>
         </View>
       }

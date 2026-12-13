@@ -89,6 +89,7 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-create-app-") as
             steps(press("done") + label("Create Host") + press("php-create-confirm") + wait("site-root")
                   + f'expect(app.value("id:site-root")).toBe({json.dumps(str(project / "public"))})\n'
                   + wait("site-rewrite") + label(f"{v} · {php / 'sbin/php-fpm'}")
+                  + 'expect(app.layout("id:site-runtime").width).toBeGreaterThan(400)\n'
                   + 'expect(app.texts().some(x=>x.includes("$is_args$query_string"))).toBe(true)\n')
 
         steps(wait("dir") + field("dir", project))
