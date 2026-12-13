@@ -4262,6 +4262,231 @@
       "platformRuns": {"macos": {"artifact": "docs/v1/evidence/macos/dotnet.md", "command": "python3 -B tests/ui/verify-dotnet-projects.py --dotnet SDK_A SDK_B --screenshots-dir OUTPUT", "exitCode": 0}}
     },
     {
+      "id": "CH1",
+      "owner": "ClickHouse 四页、侧栏与初始化",
+      "source": [
+        "src/render/components/ClickHouse/Index.vue",
+        "src/render/components/ClickHouse/aside.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/clickhouse.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/clickhouse-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "见 clickhouse.md 的 CH1 与 ClickHouse 原版前审。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/clickhouse/README.md"
+      ]
+    },
+    {
+      "id": "CH2",
+      "owner": "ClickHouse 发现和官方预编译",
+      "source": [
+        "src/fork/module/ClickHouse/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/clickhouse.md",
+      "depends": [
+        "CH1"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/clickhouse-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "见 clickhouse.md 的 CH2 与 ClickHouse 原版前审。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/clickhouse/README.md"
+      ]
+    },
+    {
+      "id": "CH3",
+      "owner": "ClickHouse 双 XML 和六路日志",
+      "source": [
+        "src/render/components/ClickHouse/Config.vue",
+        "src/render/components/ClickHouse/Logs.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/clickhouse.md",
+      "depends": [
+        "CH1"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/clickhouse-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "见 clickhouse.md 的 CH3 与 ClickHouse 原版前审。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/clickhouse/README.md"
+      ]
+    },
+    {
+      "id": "CH4",
+      "owner": "ClickHouse 进程、数据与真实 SQL",
+      "source": [
+        "src/fork/module/ClickHouse/index.ts",
+        "src/fork/module/ClickHouse/lifecycle.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/clickhouse.md",
+      "depends": [
+        "CH2",
+        "CH3"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/clickhouse-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "见 clickhouse.md 的 CH4 与 ClickHouse 原版前审。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/clickhouse/README.md"
+      ]
+    },
+    {
+      "id": "CH5",
+      "owner": "ClickHouse CH-UI 下载和进程",
+      "source": [
+        "src/render/components/ClickHouse/ChUiPanel.ts",
+        "src/fork/module/ClickHouse/chUI.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/clickhouse.md",
+      "depends": [
+        "CH4"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/clickhouse-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "见 clickhouse.md 的 CH5 与 ClickHouse 原版前审。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/clickhouse/README.md"
+      ]
+    },
+    {
+      "id": "CH6",
+      "owner": "ClickHouse MCP 操作边界",
+      "source": [
+        "src/fork/module/ClickHouse/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/clickhouse.md",
+      "depends": [
+        "CH4"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/clickhouse-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "见 clickhouse.md 的 CH6 与 ClickHouse 原版前审。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/clickhouse/README.md"
+      ]
+    },
+    {
       "id": "RST1",
       "owner": "Rust 四标签与侧栏",
       "source": ["src/render/components/Rust/Index.vue"],
