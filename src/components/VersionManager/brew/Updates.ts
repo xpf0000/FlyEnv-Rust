@@ -11,6 +11,8 @@ import type { TerminalSessions } from "../../Terminal/Sessions"
 
 registerMessages("brewTask", {
   ok: ["OK", "确定"],
+  portSuccess: ["MacPorts operation succeeded.", "MacPorts 操作成功。"],
+  portPartial: ["MacPorts completed, but extension setup failed. Check the logs.", "MacPorts 操作已完成，但扩展配置失败，请查看日志。"],
   fail: ["Fail", "操作失败"],
   logs: ["Logs", "查看日志"],
   checking: ["Checking Homebrew…", "正在检查 Homebrew…"],
@@ -34,6 +36,7 @@ type Phase = "idle" | "checking" | "stopping" | "running" | "refreshing" |
 
 interface Owner {
   module: string
+  source?: "brew" | "port"
   relatedBin?: string
   related?(): Promise<boolean>
   warnSeries?: boolean
@@ -94,7 +97,10 @@ export class BrewUpdates {
   finished() {
     return ["succeeded", "cleaned", "failed", "postprocessFailed", "refreshFailed", "unknown"].includes(this.phase())
   }
+  port() { return this.owner?.source === "port" }
   status() {
+    if (this.port() && this.phase() === "cleaned") return "brewTask.portSuccess"
+    if (this.port() && this.phase() === "postprocessFailed") return "brewTask.portPartial"
     return this.phase() === "failed" && !this.upgrade ? "brewTask.fail" : "brewTask." + this.phase()
   }
   bind(display: Display) {
@@ -182,12 +188,12 @@ export class BrewUpdates {
     this.logs = ""
     this.cancelRequested.set(false)
     const target: TerminalRequest = {
-      namespace: owner.module, key, title: () => "Homebrew", channel: nativeTerminalChannel,
+      namespace: owner.module, key, title: () => owner.source === "port" ? "MacPorts" : "Homebrew", channel: nativeTerminalChannel,
       open: size => {
         const session = { ...size, key, confirmed: !size.resumeOnly }
         if ("bin" in action)
           return request<TerminalOpened>(owner.module + ".relatedInstall", {
-            session, source: "brew", ...action,
+            session, source: owner.source ?? "brew", ...action,
           } satisfies RelatedInstall)
         return "previewId" in action
           ? request<TerminalOpened>(owner.module + ".brewUpgrade", { session, ...action } satisfies BrewUpgradeRequest)
@@ -235,7 +241,7 @@ export class BrewUpdates {
     ])
     if (this.sequence !== token) return
     const failed = [catalog, installed, related].flatMap((result, index) => {
-      const name = ["Homebrew", t("installed"), t("brewTask.related")][index]
+      const name = [owner.source === "port" ? "MacPorts" : "Homebrew", t("installed"), t("brewTask.related")][index]
       if (result.status === "rejected") return [name + " · " + detail(result.reason)]
       return result.value ? [] : [name]
     })

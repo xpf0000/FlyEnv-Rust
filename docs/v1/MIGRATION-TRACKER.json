@@ -3190,17 +3190,18 @@
     {
       "id": "PHE6",
       "owner": "PHP MacPorts extension changes and removal",
-      "source": ["src/render/components/PHP/Extension/Macports/setup.ts"],
-      "implementation": [],
+      "source": ["src/render/components/PHP/Extension/Macports/setup.ts", "src/render/components/PHP/Extension/setup.ts", "src/render/components/PHP/Extension/Homebrew/setup.ts", "src/fork/module/Php/index.ts"],
+      "implementation": ["crates/modules/php/src/extension_ini.rs", "crates/modules/php/src/extension_catalog/approval.rs", "crates/modules/php/src/extension_catalog/removal.rs", "crates/core/src/package_manager/homebrew/upgrade.rs", "src/components/VersionManager/brew/Updates.ts", "src/modules/PHP/ExtensionSourceView.tsx"],
       "acceptance": "docs/v1/modules/php-extension.md",
       "depends": ["PHE4"],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
-      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
-      "reviews": {"pre": "docs/v1/reviews/php-extension-pre.md"},
-      "reviewDecisions": {"pre": {"reviewer": "php_ext_pre", "result": "APPROVED"}},
-      "findings": [{"stage": "pre", "resolution": "见 php-extension.md 的 PHE6 与独立前审。"}],
-      "evidence": []
+      "status": "IMPLEMENTED",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/php-extension-pre.md", "post": "docs/v1/reviews/php-extension-post.md"},
+      "reviewDecisions": {"pre": {"reviewer": "php_ext_pre", "result": "APPROVED"}, "post": {"reviewer": "port_post", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "见 php-extension.md 的 PHE6 与独立前审。"}, {"stage": "post", "resolution": "PHE6 的通过范围与待验见 php-extension-post.md。"}],
+      "evidence": ["docs/v1/evidence/macos/php-extension.md"],
+      "platformRuns": {"macos": {"artifact": "docs/v1/evidence/macos/php-extension.md", "command": "cargo test --locked --offline -p flyenv-php --lib extension", "exitCode": 0}}
     },
     {
       "id": "PHPJ1",

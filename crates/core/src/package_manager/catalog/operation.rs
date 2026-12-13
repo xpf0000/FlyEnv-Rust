@@ -52,7 +52,7 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Prepare
         deadline: Instant::now() + Duration::from_secs(25),
         notices: Default::default(),
     };
-    let mut path = bin.to_owned();
+    let path = bin.to_owned();
     let args = if target.action == Change::Tap {
         let official = spec
             .official_brew
@@ -108,21 +108,16 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Prepare
         match target.source {
             PackageSource::Brew => vec![verb.into(), row.name.clone()],
             PackageSource::Port => {
-                path = "/bin/sh".into();
-                // The system MacPorts prefix uses the interactive PTY for sudo.
-                // Custom prefixes execute their own port as the current user.
-                let mut args = vec![
-                    "-c".into(),
-                    include_str!("port-change.sh").into(),
-                    "port-change".into(),
-                    program.path,
-                    verb.into(),
-                    if program.elevated { "system" } else { "user" }.into(),
-                    row.port_install_option.clone().unwrap_or_default(),
-                    row.name.clone(),
-                ];
-                args.extend(row.companions.iter().cloned());
-                args
+                return Ok((
+                    port_command(
+                        bin,
+                        verb,
+                        &row.name,
+                        row.port_install_option.as_deref(),
+                        &row.companions,
+                    )?,
+                    None,
+                ));
             }
         }
     };
@@ -134,6 +129,37 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Prepare
         },
         None,
     ))
+}
+
+// The provider supplies verified port identifiers, never a shell command.
+pub(crate) fn port_command(
+    bin: &Path,
+    verb: &str,
+    name: &str,
+    option: Option<&str>,
+    companions: &[String],
+) -> Result<CommandSpec> {
+    let program = program(PackageSource::Port, bin)?;
+    // Only the system prefix uses sudo on the interactive PTY.
+    let mut args = vec![
+        "-c".into(),
+        include_str!("port-change.sh").into(),
+        "port-change".into(),
+        program.path,
+        verb.into(),
+        if program.elevated { "system" } else { "user" }.into(),
+        option.unwrap_or_default().into(),
+        name.into(),
+    ];
+    args.extend(companions.iter().cloned());
+    flyenv_platform::command::check_active()?;
+    Ok(CommandSpec {
+        program: Program::Executable {
+            path: "/bin/sh".into(),
+            args,
+        },
+        ..Default::default()
+    })
 }
 
 impl HomebrewCoordinator {

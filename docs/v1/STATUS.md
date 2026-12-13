@@ -6,7 +6,7 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
-| PHP 扩展 | [实测](evidence/macos/php-extension.md)两版各 62 项、两来源只读目录、隔离 tap 重试和剪贴板通过。Homebrew 扩展在真实 PTY 和受控管理器上通过安装、升级、清理、缺库重挂及显式重试。[后审](reviews/php-extension-post.md)复验修订号、迟到预览和结果未知互斥。[PHE6](modules/php-extension.md) 继续 MacPorts 与指定库删除，Finder 和系统包变更未验。 |
+| PHP 扩展 | [实测](evidence/macos/php-extension.md)两版各 62 项、两来源只读目录、隔离 tap 重试和剪贴板通过。Homebrew 扩展在真实 PTY 和受控管理器上通过安装、升级、清理、缺库重挂及显式重试。[后审](reviews/php-extension-post.md)复验修订号、迟到预览和结果未知互斥。[PHE6](modules/php-extension.md) 私有 MacPorts 取消、失败和成功写入、两来源删除与 AppKit 重挂通过。未验 Finder、系统目录权限与系统包变更。接续 [PHPJ1–5](modules/php-projects.md) 第一标签与项目监管。 |
 | PHP 双入口 | [实测](evidence/macos/php-entry.md)覆盖两池、指定行 php.ini 保存重启、17 项常用设置、禁用函数、三种日志和隐藏两个入口时的不同效果。[独立后审](reviews/php-entry-post.md)记录无效行、项目、新建和扩展的缺口。 |
 | PHP 版本 | [实测](evidence/macos/php-versions.md)覆盖原版 API 与 8.4.23 双包下载、离线重装、跨页安装卸载及受控双来源。缺 tap、Core 查询失败与同 rack 来源缺行已回归。系统包写入、Intel Mac、全量旧数据及发行验收仍未完成。 |
 | Homebrew 更新与清理 | [实测](evidence/macos/homebrew-upgrade.md)覆盖真实 Nginx 更新预览、两个 PHP-FPM 池精确停服、Composer 正常窗口和私有包命令。系统包未变更。[共享实现及已拍状态后审通过](reviews/homebrew-upgrade-post.md)，PHP 来源冲突、父页签与扩展消费另验。 |

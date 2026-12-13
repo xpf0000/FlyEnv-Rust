@@ -1,5 +1,8 @@
 //! Select a source from the scanned installation. The UI only chooses a row.
 mod approval;
+#[cfg(test)]
+mod port_tests;
+mod removal;
 use super::{
     extension_folder::config_for,
     extension_packages::{ExtensionPackage, parse},

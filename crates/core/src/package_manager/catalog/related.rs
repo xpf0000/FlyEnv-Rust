@@ -33,6 +33,13 @@ fn reader(bin: &Path) -> Reader<'_> {
     }
 }
 
+pub fn homebrew_prefix(manager: &Path) -> Result<std::path::PathBuf> {
+    if locate(PackageSource::Brew, false)?.as_deref() != Some(manager) {
+        return Err(Error::new("catalogChanged", "Homebrew path changed"));
+    }
+    Ok(super::installation::identify(manager)?.prefix)
+}
+
 pub fn in_active_cellar(installation: &Path) -> Result<bool> {
     let Some(bin) = locate(PackageSource::Brew, false)? else {
         return Ok(false);

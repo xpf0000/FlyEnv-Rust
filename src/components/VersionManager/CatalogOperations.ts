@@ -1,4 +1,5 @@
-import { request, type BrewFormulaSnapshot, type CatalogOpen, type PackageRow } from "../../bridge"
+import { signal } from "nsh"
+import { request, type RelatedRemoval, type BrewFormulaSnapshot, type CatalogOpen, type PackageRow } from "../../bridge"
 import { nativeTerminalChannel, type TerminalOpened } from "../Terminal/Provider"
 import type { TerminalSessions } from "../Terminal/Sessions"
 import { confirm } from "../UI"
@@ -50,17 +51,29 @@ export class CatalogOperations extends PackageTaskController {
   private updateOwner() {
     return { ...this.owner, catalog: () => this.catalogs.load("brew", true) }
   }
-  relatedOwner(bin: string, refresh: () => Promise<boolean>) {
-    return { ...this.updateOwner(), warnSeries: false, relatedBin: bin, related: refresh }
+  relatedOwner(bin: string, refresh: () => Promise<boolean>, source: Manager) {
+    return { ...this.owner, warnSeries: false, relatedBin: bin, related: refresh, source,
+      catalog: () => this.catalogs.load(source, true) }
+  }
+  private removing = signal(false)
+  async removeRelated(target: RelatedRemoval, refresh: () => Promise<void>) {
+    if (!this.active || this.brewBusy()) return
+    this.removing.set(true)
+    try {
+      await request<boolean>(this.owner.module + ".relatedRemove", target)
+      await refresh()
+    } finally {
+      this.removing.set(false)
+    }
   }
   ownBrewTerminal() {
     return !this.updates.relatedBin() && this.updates.visible() && this.updates.owns(this.owner.module)
   }
   brewBusy() {
-    return this.updates.busy() || super.pending()
+    return this.removing() || this.updates.busy() || super.pending()
   }
   override pending() {
-    return super.pending() || this.updates.owns(this.owner.module)
+    return this.removing() || super.pending() || this.updates.owns(this.owner.module)
   }
   override dispose() {
     this.updates.dispose(this.owner.module)

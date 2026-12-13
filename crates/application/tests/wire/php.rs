@@ -131,7 +131,7 @@ echo "$(dirname "$0")/../test extensions"
     #[cfg(target_os = "macos")]
     let files = put("php.ext.extensionFiles", &row);
     #[cfg(not(target_os = "macos"))]
-    let files = json!({"path":directory,"files":[]});
+    let files = json!({"path":directory,"files":[],"revision":"files"});
     assert_eq!(files["path"], directory);
     assert_eq!(files["files"], json!([]));
     let search = json!({"bin":bin,"list":true});
@@ -196,7 +196,7 @@ echo "$(dirname "$0")/../test extensions"
 pub(super) fn samples(_: &AppContext, _: &Path) -> Value {
     json!({
         "extensionCatalog":{"args":{"bin":"fixture","list":false},"result":{"source":"static","managerPath":"","elevated":false,"missingTap":"","outputDir":"","rows":[]}},
-        "extensionFiles":{"args":{"bin":"fixture"},"result":{"path":"/fixture/extensions","files":[]}},
+        "extensionFiles":{"args":{"bin":"fixture"},"result":{"path":"/fixture/extensions","files":[],"revision":"files"}},
         "extensionFolder":{"args":{"bin":"fixture","open":false},"result":"/fixture/extensions"},
         "loadedExtensions":{"args":{"bin":"fixture"},"result":["core","curl"]},
         "initCaCert":{"args":{},"result":"/fixture/cacert.pem"},

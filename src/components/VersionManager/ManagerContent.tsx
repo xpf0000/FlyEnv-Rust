@@ -29,17 +29,10 @@ export function PackageTerminal(p: { task: BrewUpdates }) {
   let detach: (() => void) | undefined
   cleanup(() => detach?.())
   return <View class="flex-1 min-h-0 overflow-hidden">
-    <View class="px-5 pt-4">
-      <Text testID="brew-task-status" class="text-sm text-foreground" style={{lineHeight: 24.5}}>
-        {t(task.status())}
-      </Text>
-      <If when={!!task.diagnostic()}>
-        <Scroll class="mt-2 max-h-24">
-          <Text class="select-text text-xs text-foreground">{task.diagnostic()}</Text>
-        </Scroll>
-      </If>
-    </View>
-    <View class="flex-1 min-h-0 p-5">
+    <If when={!task.port() || !!task.diagnostic()}>
+      <TaskHeader task={task} />
+    </If>
+    <View class={task.port() ? "flex-1 min-h-0 px-5 pt-5 pb-[22px]" : "flex-1 min-h-0 p-5"}>
       <Terminal testID="brew-task-terminal" accessibilityLabel={t("brewTask.logs")}
         class="flex-1 min-h-0 bg-card" cursorClass="bg-foreground/60"
         fontFamily={terminalFamily()} fontSize={14} lineHeight={17} scrollback={3000}
@@ -63,5 +56,19 @@ export function PackageTerminal(p: { task: BrewUpdates }) {
         </Text>
       </Button>
     </View>
+  </View>
+}
+
+function TaskHeader(p: { task: BrewUpdates }) {
+  const task = p.task
+  return <View class="px-5 pt-4">
+      <Text testID="brew-task-status" class="text-sm text-foreground" style={{lineHeight: 24.5}}>
+        {t(task.status())}
+      </Text>
+      <If when={!!task.diagnostic()}>
+        <Scroll class="mt-2 max-h-24">
+          <Text class="select-text text-xs text-foreground">{task.diagnostic()}</Text>
+        </Scroll>
+      </If>
   </View>
 }

@@ -203,6 +203,14 @@ pub(crate) fn invoke(
             )?)
         }
         #[cfg(target_os = "macos")]
+        "relatedRemove" => {
+            let provider = module.related_packages().ok_or_else(unsupported)?;
+            runtime
+                .packages
+                .remove_related(&runtime.terminals, provider, parse(body)?)?;
+            encode(true)
+        }
+        #[cfg(target_os = "macos")]
         "relatedInstall" => {
             let provider = module.related_packages().ok_or_else(unsupported)?;
             encode(runtime.packages.install_related(

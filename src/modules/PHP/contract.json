@@ -11,7 +11,7 @@
   "ExtensionSource": ["brew","port","default","static"],
   "ExtensionPackage": {"name":"string","libName":"string","soname":"string","zend":"boolean"},
   "ExtensionCatalog": {"source":"ExtensionSource","managerPath":"string","elevated":"boolean","missingTap":"string","outputDir":"string","rows":"ExtensionPackage[]"},
-  "ExtensionFiles": {"path":"string","files":"string[]"},
+  "ExtensionFiles": {"path":"string","files":"string[]","revision":"string"},
   "FolderQuery": {"bin":"string","open":"boolean"},
   "FunctionRow": {"bin":"string"},
   "Functions": {"selected":"string[]","candidates":"string[]"},

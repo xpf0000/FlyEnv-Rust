@@ -217,7 +217,8 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
         void state.open()
         const Packages = () => <ExtensionSourceView bin={bin} state={state} operations={operations} />
         return <ExtensionsView resume={inSource} sourceChanged={show => { inSource = show }} source={state.source.value()} sourceBusy={state.source.busy()} packages={Packages}
-          packageBusy={state.packageBusy() || operations.brewBusy()} packageRefresh={() => void state.loadPackages(true)}
+          packageBusy={state.packageBusy() || operations.brewBusy() ||
+            (operations.updates.port() && operations.updates.relatedBin() === bin && operations.updates.visible())} packageRefresh={() => void state.loadPackages(true)}
           close={() => { inSource = false; extensionFor.set(null) }} openIni={() => openIni(row)}
           folder={() => void client.specific("extensionFolder", { bin, open: true }).catch(fail)}
           directory={state.folder.value()?.path ?? ""} directoryError={state.folder.error()}

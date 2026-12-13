@@ -31,7 +31,7 @@ function Probe() {
       "pdo", "pdo_sqlite", "random", "spl", "standard", "zlib", "zend opcache"]
   }, async () => {
     if (!available) throw Error("php-config not found")
-    return { path: root + "/libs/custom", files: [] }
+    return { path: root + "/libs/custom", files: [], revision: "fixture" }
   }, async () => ({ source: "static", rows: [], missingTap: "", managerPath: "", elevated: false, outputDir: "" }))
   const row = lists.row(install + "/sbin/php-fpm")
   const show = (dark: boolean, directory = false) => {

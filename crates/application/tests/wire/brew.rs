@@ -54,6 +54,17 @@ pub(super) fn samples(common: &mut BTreeMap<&str, Value>) {
         rows: 24,
     };
     common.insert("BrewSelection", json!([selection]));
+    common.insert(
+        "RelatedRemoval",
+        json!([flyenv_module_api::package_catalog::related::Removal {
+            bin: target.bin.clone(),
+            manager_path: identity.bin.clone(),
+            source: flyenv_module_api::package_catalog::PackageSource::Brew,
+            name: "shivammathur/extensions/xdebug@8.3".into(),
+            confirmed: true,
+            revision: "files".into(),
+        }]),
+    );
     common.insert("BrewSession", json!([session]));
     common.insert(
         "RelatedInstall",

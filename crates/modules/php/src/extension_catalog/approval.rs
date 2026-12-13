@@ -1,11 +1,11 @@
 //! The renderer selects a row. Only the module can turn its current package
 //! catalog entry into an approved action and an optional local file effect.
 use super::*;
-use flyenv_module_api::package_catalog::related::{Action, Change, Provider};
+use flyenv_module_api::package_catalog::related::{Action, Change, Completed, Provider};
 use flyenv_platform::version_cache::Fingerprint;
 use std::{fs, io::ErrorKind, os::unix::fs::MetadataExt, path::Component};
 
-fn changed() -> Error {
+pub(super) fn changed() -> Error {
     Error::new(
         "catalogChanged",
         "The selected PHP installation or extension has changed",
@@ -57,6 +57,10 @@ impl Directory {
 }
 
 impl Provider for PhpModule {
+    fn remove(&self, request: flyenv_module_api::package_catalog::related::Removal) -> Result<()> {
+        self.remove_extension(request)
+    }
+
     fn check_names(&self, bin: &Path, names: &[String]) -> Result<()> {
         let paths = self.paths(bin)?;
         if !related::in_active_cellar(bin)?
@@ -78,14 +82,18 @@ impl Provider for PhpModule {
         name: &str,
         action: Action,
     ) -> Result<Change> {
-        if source != PackageSource::Brew {
+        if source == PackageSource::Port && !matches!(action, Action::Install) {
             return Err(changed());
         }
         let catalog = self.extension_catalog(Query {
             bin: bin.into(),
             list: true,
         })?;
-        if !matches!(catalog.source, Source::Brew) || manager != Path::new(&catalog.manager_path) {
+        if !matches!(
+            (source, catalog.source),
+            (PackageSource::Port, Source::Port) | (PackageSource::Brew, Source::Brew)
+        ) || manager != Path::new(&catalog.manager_path)
+        {
             return Err(changed());
         }
         let row = catalog
@@ -125,6 +133,15 @@ impl Provider for PhpModule {
                 after_success: None,
             });
         }
+        let port = if source == PackageSource::Port {
+            let paths = self.paths(bin)?;
+            // Loaded and the ini editor initialize the same per-bin files.
+            let _guard = lock(&self.files)?;
+            self.prepare(&paths)?;
+            Some((self.owner.clone(), self.files.clone(), paths.ini))
+        } else {
+            None
+        };
         let destination = directory.path.clone();
         let program = bin.to_owned();
         let validate = Arc::new(move || {
@@ -139,9 +156,29 @@ impl Provider for PhpModule {
                 check()?;
                 before()
             }),
-            after_success: Some(Box::new(move |prefix, cellar| {
+            after_success: Some(Box::new(move |completed| {
                 validate()?;
-                extension_copy::copy(prefix, cellar, &row.lib_name, &destination)
+                match (completed, port) {
+                    (Completed::Homebrew { prefix, cellar }, None) => {
+                        extension_copy::copy(prefix, cellar, &row.lib_name, &destination)
+                    }
+                    (Completed::MacPorts, Some((owner, files, ini))) => {
+                        let _guard = lock(&files)?;
+                        if destination.canonicalize()? != destination
+                            || !destination
+                                .join(&row.soname)
+                                .symlink_metadata()
+                                .is_ok_and(|m| m.is_file())
+                        {
+                            return Err(Error::new(
+                                "phpExtensionMissing",
+                                "MacPorts did not install the expected extension library",
+                            ));
+                        }
+                        extension_ini::enable(&owner, &ini, &row)
+                    }
+                    _ => Err(changed()),
+                }
             })),
         })
     }

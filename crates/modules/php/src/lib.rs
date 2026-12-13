@@ -12,6 +12,8 @@ mod extension_copy;
 #[cfg(target_os = "macos")]
 mod extension_folder;
 #[cfg(target_os = "macos")]
+mod extension_ini;
+#[cfg(target_os = "macos")]
 mod extension_packages;
 #[cfg(target_os = "macos")]
 mod extensions;
@@ -61,14 +63,14 @@ const BASE_MANIFEST: ModuleManifest = ModuleManifest {
 };
 
 pub struct PhpModule {
-    owner: ManagedDirectory,
+    owner: Arc<ManagedDirectory>,
     #[cfg(target_os = "macos")]
     packages: releases::Packages,
     environment: Arc<DiscoveryEnvironment>,
     cache: Arc<VersionCache>,
     scans: ScanControl,
     verified: Mutex<BTreeMap<PathBuf, discovery::Install>>,
-    files: Mutex<()>,
+    files: Arc<Mutex<()>>,
     instances: Mutex<BTreeMap<PathBuf, Arc<service::Instance>>>,
     // Keep AF_UNIX paths short even when the application data directory is deeply nested.
     sockets: tempfile::TempDir,
@@ -87,7 +89,7 @@ impl PhpModule {
             .permissions(std::fs::Permissions::from_mode(0o700))
             .tempdir_in("/tmp")?;
         Ok(Self {
-            owner,
+            owner: Arc::new(owner),
             #[cfg(target_os = "macos")]
             packages: Default::default(),
             cache,

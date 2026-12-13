@@ -113,7 +113,7 @@ export class Extensions {
       const ok = await this.updates.loadNames(catalog.managerPath, catalog.rows.map(row => row.libName))
       return ok && !this.folder.error() && packages === this.packages
     }
-    return true
+    return catalog.source !== "port" || !this.folder.error()
   }
   rows() {
     const names = new Set(this.folder.value()?.files ?? [])

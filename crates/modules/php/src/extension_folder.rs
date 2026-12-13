@@ -26,6 +26,7 @@ pub(super) fn config_for(cli: &Path) -> Result<PathBuf> {
 pub(super) struct Files {
     pub path: PathBuf,
     pub files: Vec<String>,
+    pub revision: String,
 }
 
 impl PhpModule {
@@ -42,7 +43,26 @@ impl PhpModule {
             }
         }
         files.sort_unstable();
-        Ok(Files { path, files })
+        use sha2::{Digest, Sha256};
+        use std::os::unix::fs::MetadataExt;
+        let directory = path.symlink_metadata()?;
+        let mut digest = Sha256::new();
+        digest.update(path.as_os_str().as_encoded_bytes());
+        digest.update(directory.dev().to_le_bytes());
+        digest.update(directory.ino().to_le_bytes());
+        for name in &files {
+            let meta = path.join(name).symlink_metadata()?;
+            digest.update(name.as_bytes());
+            digest.update(meta.dev().to_le_bytes());
+            digest.update(meta.ino().to_le_bytes());
+            digest.update(meta.ctime().to_le_bytes());
+            digest.update(meta.ctime_nsec().to_le_bytes());
+        }
+        Ok(Files {
+            path,
+            files,
+            revision: format!("{:x}", digest.finalize()),
+        })
     }
 
     pub(super) fn extension_folder(&self, request: FolderQuery) -> Result<PathBuf> {

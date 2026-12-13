@@ -1014,6 +1014,7 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "flyenv-terminal",
  "reqwest",
  "rustix",
  "serde",

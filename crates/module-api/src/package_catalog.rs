@@ -152,13 +152,29 @@ pub mod related {
         Upgrade,
         Cleanup,
     }
-    pub type Completion = Box<dyn FnOnce(&Path, &Path) -> Result<()> + Send>;
+    pub enum Completed<'a> {
+        Homebrew { prefix: &'a Path, cellar: &'a Path },
+        MacPorts,
+    }
+    pub type Completion = Box<dyn FnOnce(Completed<'_>) -> Result<()> + Send>;
 
     pub struct Change {
         pub check: Box<dyn Fn() -> Result<()> + Send>,
         pub after_success: Option<Completion>,
     }
+    #[derive(serde::Deserialize, serde::Serialize)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    pub struct Removal {
+        pub source: PackageSource,
+        pub bin: std::path::PathBuf,
+        pub manager_path: std::path::PathBuf,
+        pub name: String,
+        pub revision: String,
+        pub confirmed: bool,
+    }
+
     pub trait Provider: Send + Sync {
+        fn remove(&self, request: Removal) -> Result<()>;
         fn check_names(&self, bin: &Path, names: &[String]) -> Result<()>;
         fn authorize(
             &self,

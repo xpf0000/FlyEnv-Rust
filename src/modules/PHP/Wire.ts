@@ -46,6 +46,7 @@ export interface ExtensionCatalog {
 export interface ExtensionFiles {
   path: string
   files: string[]
+  revision: string
 }
 export interface FolderQuery {
   bin: string

@@ -210,6 +210,50 @@ fn check_install(f: &Fixture, root: &Path, dir: &Path) -> Result<()> {
     Ok(())
 }
 
+fn check_removals(f: &Fixture, dir: &Path) -> Result<()> {
+    let library = dir.join("yaml.so");
+    let other = dir.join("xdebug.so");
+    let state = || -> Result<Value> {
+        let files = f.call("php.ext.extensionFiles", json!({"bin":f.bin}))?;
+        Ok(
+            json!({"confirmed":true, "source":"brew", "name":YAML, "bin":f.bin,
+            "managerPath":f.brew, "revision":files["revision"]}),
+        )
+    };
+    let remove = |args| f.call("php.relatedRemove", args);
+    let original = state()?;
+    for (key, value) in [
+        ("confirmed", json!(false)),
+        ("source", json!("port")),
+        ("name", json!("not-a-formula")),
+        ("bin", json!(other)),
+        ("managerPath", json!(other)),
+        ("path", json!(other)),
+    ] {
+        let mut wrong = original.clone();
+        wrong[key] = value;
+        assert!(remove(wrong).is_err(), "{key}");
+    }
+    assert_eq!(fs::read_to_string(&library)?, "yaml@8.4 2.0");
+    fs::rename(&library, dir.join("saved"))?;
+    std::os::unix::fs::symlink(&other, &library)?;
+    assert!(remove(state()?).is_err());
+    assert!(library.is_symlink());
+    fs::remove_file(&library)?;
+    fs::hard_link(&other, &library)?;
+    assert!(remove(state()?).is_err());
+    fs::remove_file(&library)?;
+    fs::write(&library, "replacement")?;
+    assert!(remove(original).is_err());
+    assert_eq!(fs::read_to_string(&library)?, "replacement");
+    let new = state()?;
+    assert_eq!(remove(new.clone())?, true);
+    assert!(!library.exists());
+    assert!(remove(new).is_err());
+    assert_eq!(fs::read_to_string(other)?, "preserve during cleanup");
+    Ok(())
+}
+
 fn check_upgrades(f: &Fixture, rows: &Value, dir: &Path) -> Result<()> {
     let xdebug = dir.join("xdebug.so");
     let mut mapped = fs::File::open(&xdebug)?;
@@ -321,6 +365,7 @@ fn php_extension_operations_use_one_confirmed_pty_and_preserve_copy_receipts() -
     assert!(!root.join("mutations").exists());
     check_install(&f, root, &dir)?;
     check_upgrades(&f, &rows, &dir)?;
+    check_removals(&f, &dir)?;
     assert_eq!(fs::read_to_string(keg.join("php.ini"))?, "[PHP]\n");
     Ok(())
 }

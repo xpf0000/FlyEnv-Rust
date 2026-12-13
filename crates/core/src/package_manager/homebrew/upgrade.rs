@@ -73,7 +73,11 @@ fn attach<'a>(
     };
     let scope = scope.clone();
     pty.after_success(Box::new(move || {
-        work(&scope.prefix, &scope.cellar).map_err(|e| e.message)
+        work(related::Completed::Homebrew {
+            prefix: &scope.prefix,
+            cellar: &scope.cellar,
+        })
+        .map_err(|error| error.message)
     }))
 }
 
@@ -270,6 +274,26 @@ impl HomebrewCoordinator {
         })
     }
 
+    // A local library deletion cannot overlap an installation or its file effects.
+    pub fn remove_related(
+        &self,
+        terminals: &TerminalManager,
+        provider: &dyn related::Provider,
+        request: related::Removal,
+    ) -> Result<()> {
+        if !request.confirmed {
+            return Err(terminal("terminal.confirmation_required".into()));
+        }
+        let active = lock(&self.active_mutation)?;
+        if let Some(id) = *active
+            && terminals.running(id).map_err(terminal)? == Some(true)
+        {
+            return Err(terminal("terminal.brew_busy".into()));
+        }
+        check_active()?;
+        provider.remove(request)
+    }
+
     pub fn install_related(
         &self,
         terminals: &TerminalManager,
@@ -284,12 +308,6 @@ impl HomebrewCoordinator {
             request.name
         );
         self.submit(terminals, module, request.session, &owner, |options| {
-            if request.source != PackageSource::Brew {
-                return Err(Error::new(
-                    "unsupported_capability",
-                    "Package manager is not registered for this operation",
-                ));
-            }
             let change = provider.authorize(
                 &request.bin,
                 &request.manager_path,
@@ -298,6 +316,26 @@ impl HomebrewCoordinator {
                 related::Action::Install,
             )?;
             self.check_pending()?;
+            if request.source == PackageSource::Port {
+                let command = crate::package_manager::catalog::operation::port_command(
+                    &request.manager_path,
+                    "install",
+                    &request.name,
+                    None,
+                    &[],
+                )?;
+                (change.check)()?;
+                let pty = terminals
+                    .reserve_managed(options, &owner, command)
+                    .map_err(terminal)?;
+                let pty = match change.after_success {
+                    Some(work) => pty.after_success(Box::new(move || {
+                        work(related::Completed::MacPorts).map_err(|e| e.message)
+                    })),
+                    None => pty,
+                };
+                return self.launch(pty);
+            }
             let (command, scope) =
                 formula_command(Some(&request.manager_path), "install", &request.name, None)?;
             self.guarded(scope.ok_or_else(changed)?, |scope| {

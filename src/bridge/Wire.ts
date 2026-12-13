@@ -242,6 +242,14 @@ export interface BrewUpgradeRequest {
   previewId: string
   keepOldVersions: boolean
 }
+export interface RelatedRemoval {
+  bin: string
+  source: PackageSource
+  managerPath: string
+  name: string
+  revision: string
+  confirmed: boolean
+}
 export interface RelatedInstall {
   session: BrewSession
   bin: string

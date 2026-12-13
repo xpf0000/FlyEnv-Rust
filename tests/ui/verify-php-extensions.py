@@ -147,8 +147,15 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-ext-") as tmp:
         (managers / "extensions-no-library").unlink()
         steps('app.onDialog(()=>"Confirm")\n' + press(install)
               + finished("Homebrew operation succeeded.") + end + wait("php-packages-copy-yaml")
-              + shot("installed") + press("php-extensions-close"))
+              + shot("installed"))
+        remove = "php-packages-delete-yaml"
+        steps('app.onDialog(()=>"Cancel")\n' + press(remove) + wait(remove))
         assert (extensions / "yaml.so").read_text() == "yaml@8.4 2.0"
+        steps('app.onDialog(()=>"Confirm")\n' + press(remove) + gone(remove) + wait(install)
+              + shot("removed") + press("php-extensions-close"))
+        assert not (extensions / "yaml.so").exists()
+        assert library.read_text() == "preserve"
+        assert (managers / "opt/yaml@8.4/lib/php/modules/yaml.so").read_text() == "yaml@8.4 2.0"
         assert changes.read_text().splitlines()[2:] == [
             "brew upgrade --formula --verbose shivammathur/extensions/xdebug@8.4",
             "brew cleanup --verbose shivammathur/extensions/xdebug@8.4",

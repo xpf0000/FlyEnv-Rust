@@ -158,3 +158,20 @@ assert.equal(catalogReads, 2)
 assert.equal(session.rows()[0].status, true)
 slow.dispose()
 console.log("PASS PHP slow directory refresh, files rechecked on reopen without a package query")
+
+let failFiles = true
+const ports = new ExtensionLists(async () => ["core"], async () => {
+  if (failFiles) throw Error("cannot refresh extension directory")
+  return { path: "/port", files: ["xdebug.so"], revision: "new" }
+}, async () => ({ source: "port", rows: [xdebug] }))
+const port = ports.row("/port/sbin/php-fpm84")
+await port.open()
+await port.source.load(false)
+assert.equal(await port.loadPackages(true),false)
+assert.equal(port.packages.value().rows[0],xdebug)
+assert.match(port.folder.error(),/extension directory/)
+failFiles = false
+assert.equal(await port.loadPackages(true),true)
+assert.equal(port.rows()[0].status,true)
+ports.dispose()
+console.log("PASS MacPorts directory failure is distinct from package metadata and can be retried")
