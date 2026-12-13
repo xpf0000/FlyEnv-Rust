@@ -114,6 +114,7 @@ export const commonMessages = {
   configImport: ["Load custom configuration", "载入自定义配置"],
   configExport: ["Save configuration as…", "配置另存为…"],
   saved: ["Saved", "已保存"],
+  success: ["Success", "操作成功"],
   save: ["Save", "保存"],
   reload: ["Reload", "重新加载"],
   modified: ["Unsaved changes", "未保存"],

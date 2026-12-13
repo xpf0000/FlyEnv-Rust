@@ -16,6 +16,7 @@ interface FieldsProps<K extends string> {
   hint(name: K): string
   choices?: Partial<Record<K, {value: string; title: string}[]>>
   drawer?: boolean
+  userFile?: boolean
   file?: { names: ReadonlySet<K>; choose(current: string): Promise<string | null> }
   masked?: K
 }
@@ -94,10 +95,10 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
         >
           <Each of={p.names} key={(name) => name}>
             {(name) => (
-              <View class={outline + (p.drawer ? " min-w-0 shadow-md" : " min-w-0")} style={{ width: Math.max(1, cardWidth()) }}>
+              <View class={outline + (p.drawer || p.userFile ? " min-w-0 shadow-md" : " min-w-0")} style={{ width: Math.max(1, cardWidth()) }}>
                 <View class={"flex-row items-center justify-between gap-1 border-b border-border " +
-                  (p.drawer ? "px-5 h-[69px]" : "px-3 min-h-[60px]")}>
-                  <Check drawer={p.drawer}
+                  (p.userFile ? "px-3 h-[61px]" : p.drawer ? "px-5 h-[69px]" : "px-3 min-h-[60px]")}>
+                  <Check drawer={p.drawer} compact={p.userFile}
                     label={name()}
                     checked={parsed().entries.has(name())}
                     disabled={readOnly(name())}
@@ -132,7 +133,7 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
                       </View>
                     }
                   >
-                    <ChoiceField drawer={p.drawer}
+                    <ChoiceField drawer={p.drawer} dropdown={p.userFile}
                       id={"common-" + name()}
                       label={name()}
                       fill

@@ -1,4 +1,4 @@
-import { Text, View } from "nsh"
+import { signal, Text, View } from "nsh"
 import { Checkbox, Input, Select, Switch, Tab, Tabs } from "nsh/base"
 import { faint, font, row } from "./styles"
 
@@ -26,6 +26,7 @@ export function Toggle(p: {
 }
 export function Check(p: {
   drawer?: boolean
+  compact?: boolean
   checked: boolean
   disabled?: boolean
   label: string
@@ -37,8 +38,8 @@ export function Check(p: {
       accessibilityLabel={p.label}
       onChange={({ checked }) => p.onChange(checked === true)}
       disabled={p.disabled}
-      class={(p.drawer ? "flex-row items-center gap-1" : row) + " min-w-0 shrink disabled:opacity-50"}
-      indicatorClass={(p.drawer ? "size-3.5 rounded-sm" : "size-4 rounded") +
+      class={(p.drawer || p.compact ? "flex-row items-center gap-1" : row) + " min-w-0 shrink disabled:opacity-50"}
+      indicatorClass={(p.drawer || p.compact ? "size-3.5 rounded-sm" : "size-4 rounded") +
         " border border-input items-center justify-center checked:bg-primary checked:border-primary"}
       indicator={<Text class="text-xs text-primary-foreground">{p.checked ? "✓" : ""}</Text>}
     >
@@ -98,39 +99,49 @@ export function ChoiceField(p: {
   disabled?: boolean
   fill?: boolean
   drawer?: boolean
+  dropdown?: boolean
   items: Choice[]
   value: string
   label: string
   onChange: (v: string) => void
   id?: string
 }) {
+  const expanded = signal(false)
   return (
     <Select
       testID={p.id}
       value={p.value}
       items={p.items}
-      cover={p.drawer ? false : undefined}
-      offset={p.drawer ? 12 : undefined}
+      onOpenChange={e => expanded.set(e.open)}
+      cover={p.drawer || p.dropdown ? false : undefined}
+      offset={p.drawer || p.dropdown ? 12 : undefined}
       accessibilityLabel={p.label}
       onChange={({ value }) => {
         if (value) p.onChange(value)
       }}
       disabled={p.disabled}
       class="disabled:opacity-50"
-      popupClass="rounded-md border border-border bg-popover p-1 text-popover-foreground"
-      itemClass="rounded px-3 py-2 text-sm text-foreground focus:bg-accent"
+      popupClass={p.dropdown ? "rounded border border-border bg-popover dark:bg-editor py-[6px] shadow-md" :
+        "rounded-md border border-border bg-popover p-1 text-popover-foreground"}
+      itemClass={p.dropdown ? "h-[34px] justify-center px-5 text-sm text-dialog-foreground focus:bg-dropdown-focus selected:text-primary selected:font-semibold" :
+        "rounded px-3 py-2 text-sm text-foreground focus:bg-accent"}
       trigger={
         <View
           class={
             (p.fill ? "w-full" : "w-48") +
             " h-8 flex-row items-center justify-between rounded-md border border-input px-3 " +
-            (p.drawer && p.disabled ? "bg-form-nav opacity-50" : "bg-card hover:bg-accent")
+            (p.dropdown ? p.disabled ? "bg-dropdown-focus" : "bg-card" :
+              p.drawer && p.disabled ? "bg-form-nav opacity-50" : "bg-card hover:bg-accent")
           }
         >
-          <Text class={font + " min-w-0 shrink"} style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>
+          <Text class={(p.dropdown && (p.disabled || expanded()) ? "text-sm text-disabled" : font) + " min-w-0 shrink"}
+            style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>
             {p.items.find((i) => i.value === p.value)?.title ?? p.value}
           </Text>
-          <Text class={faint}>⌄</Text>
+          <If when={!!p.dropdown} else={<Text class={faint}>⌄</Text>}>
+            <View class={"size-[7px] rotate-45 border-disabled " +
+              (expanded() ? "mt-1 border-t border-l" : "mb-1 border-b border-r")} />
+          </If>
         </View>
       }
     />

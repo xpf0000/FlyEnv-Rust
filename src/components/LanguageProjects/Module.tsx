@@ -37,6 +37,8 @@ type Options = {
   staticSource?: (refreshInstalled: () => Promise<boolean>) => StaticController
   additional?: (refreshInstalled: () => Promise<boolean>, current: () => boolean) => {
     tabs: ModuleTab[]
+    beforeCreation?: boolean
+    dirty?: () => boolean
     pending?: () => boolean
     refreshInstalled?: () => void
     dispose?: () => void
@@ -84,8 +86,9 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         page: RemovalPrompt
           ? () => <><VersionManager provider={versions} /><RemovalPrompt /></>
           : () => <VersionManager provider={versions} /> }] : []),
+      ...(additional?.beforeCreation ? additional.tabs : []),
       ...(options.creation ? [options.creation.tab] : []),
-      ...(additional?.tabs ?? []),
+      ...(!additional?.beforeCreation ? additional?.tabs ?? [] : []),
     ]
     const choose = (id: string) => {
       tab.set(id)
@@ -103,7 +106,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       service: workspace.service,
       monitor: workspace.monitor,
       tick: workspace.tick,
-      dirty: workspace.dirty,
+      dirty: () => workspace.dirty() || !!additional?.dirty?.(),
       inUse: () => workspace.inUse() || !!operations?.pending() ||
         !!options.catalogSessions?.owns(metadata.typeFlag) || !!options.inUse?.() || !!additional?.pending?.() ||
         !!staticSource?.active() || !!staticSource?.busy(),

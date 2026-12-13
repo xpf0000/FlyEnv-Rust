@@ -1,6 +1,8 @@
 //! Installed Node runtimes for projects and modules which require a Node executable.
 #[cfg(unix)]
 mod managers;
+#[cfg(target_os = "macos")]
+mod npmrc;
 mod package;
 mod scripts;
 use flyenv_core::language_projects::{
@@ -291,7 +293,11 @@ impl SoftwareModule for NodeModule {
         self.projects.accept_picked_file(project, kind, path)
     }
     fn config(&self) -> Option<&dyn flyenv_module_api::module::ConfigProvider> {
-        Some(&self.projects)
+        #[cfg(target_os = "macos")]
+        let provider = self;
+        #[cfg(not(target_os = "macos"))]
+        let provider = &self.projects;
+        Some(provider)
     }
     fn logs(&self) -> Option<&dyn flyenv_module_api::module::LogProvider> {
         Some(&self.projects)

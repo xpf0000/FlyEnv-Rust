@@ -1,5 +1,5 @@
 import { Scroll, Text, View, windowSize } from "nsh"
-import { Dialog, Toast } from "nsh/base"
+import { Button, Dialog, Toast } from "nsh/base"
 import { t } from "../../lang/index"
 import { message, notice, notices } from "../../core/Notification"
 import { Empty, faint, font, Header, IconButton } from "../../components/UI/index"
@@ -47,7 +47,7 @@ export function Activity(p: { open: boolean; close: () => void }) {
 export function Notification(p: { folded: boolean }) {
   return (
     <If when={notice()}>
-      {(n) => (
+      {(n) => <If when={n().key === "success" && !n().bad && !n().detail} else={
         <Toast
           accessibilityLabel={message(n())}
           class="absolute bottom-24 right-6 flex-row items-center gap-2 rounded-lg border border-border bg-popover px-3 py-2 shadow-md"
@@ -70,7 +70,19 @@ export function Notification(p: { folded: boolean }) {
             onPress={() => notice.set(null)}
           />
         </Toast>
-      )}
+      }>
+        <View class="absolute top-4 right-0 items-center" style={{ left: p.folded ? -45 : -280 }}>
+          <Toast accessibilityLabel={message(n())}
+            class="h-[42px] flex-row items-center gap-2 px-4 rounded bg-success-alert">
+            <View class="size-3.5 rounded-full bg-success-label justify-center items-center">
+              <Text class="text-xs text-white">✓</Text>
+            </View>
+            <Text class="text-base text-success-label">{message(n())}</Text>
+            <Button testID="notice-close" accessibilityLabel={t("close")} onPress={() => notice.set(null)}
+              class="size-3.5 items-center justify-center"><Text class="text-sm text-disabled">×</Text></Button>
+          </Toast>
+        </View>
+      </If>}
     </If>
   )
 }

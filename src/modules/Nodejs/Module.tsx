@@ -1,3 +1,5 @@
+import { platform } from "nsh"
+import { userConfiguration } from "./Npmrc"
 import templates from "../../../contracts/node-templates.json"
 import { languageCreation } from "../../components/ProjectCreation/Language"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
@@ -24,6 +26,7 @@ export function createNodeModule(sessions: TerminalSessions, openLicense: () => 
     capabilities: ["installations", "projectServices", "config", "logs", "terminal"],
   }, {
     openLicense, creation,
+    additional: platform.os === "macos" ? userConfiguration : undefined,
     title: () => t("nodeProjects.title"),
     runtimeLabel: () => t("nodeProjects.bind"),
     rowAction: {
