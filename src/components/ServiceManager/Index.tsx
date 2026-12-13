@@ -61,11 +61,13 @@ function pathSummary(item: InstalledVersion | null) {
 }
 
 export default function ServiceManager<Item extends InstalledVersion>(p: {
+  showServiceStatus?: boolean
   provider: ServiceManagerProvider<Item>
   embedded?: boolean
   interpreters?: AliasInterpreters
   tools?: () => JSX.Element
   onNavigate?: (tab: "service" | "versions") => void
+  emptyState?: () => JSX.Element
   detailActions?: (item: Item, close: () => void) => JSX.Element
 }) {
   const moduleId = p.provider.moduleId ?? ""
@@ -533,7 +535,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
             !p.provider.scanError?.()
           }
         >
-          <Empty
+          <If when={!!p.emptyState && !p.provider.fetching()} else={<Empty
             label={t(p.provider.fetching() ? "loading" : "noInstallations", {
               module: p.provider.name,
             })}
@@ -542,7 +544,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                 <Action label={t("browseVersions")} onPress={() => p.onNavigate?.("versions")} />
               </If>
             }
-          />
+          />}>
+            {p.emptyState?.()}
+          </If>
         </If>
       </Scroll>
       <If when={!p.embedded && p.provider.fetching() && !!p.provider.installations().length}>
@@ -557,7 +561,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
       <If when={!rowControlsOnly() && service()?.error}>
         <Text class="select-text px-3 py-2 text-sm text-destructive">{service()?.error}</Text>
       </If>
-      <If when={!!p.provider.service && (!rowControlsOnly() || missingRunningRow())}>
+      <If when={!!p.provider.service && ((!rowControlsOnly() && p.showServiceStatus !== false) || missingRunningRow())}>
         <View class="h-10 flex-row items-center gap-2 border-t border-border px-3">
           <Badge label={t(service()?.state ?? "unknown")} ok={running()} />
           <If when={missingRunningRow()}>

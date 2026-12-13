@@ -4268,34 +4268,55 @@
         "src/render/components/ClickHouse/Index.vue",
         "src/render/components/ClickHouse/aside.vue"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/modules/ClickHouse/Module.tsx",
+        "src/app/Composition.ts",
+        "src/components/ServiceManager/Index.tsx"
+      ],
       "acceptance": "docs/v1/modules/clickhouse.md",
       "depends": [],
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/clickhouse-pre.md"
+        "pre": "docs/v1/reviews/clickhouse-pre.md",
+        "post": "docs/v1/reviews/clickhouse-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "PARTIAL"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "见 clickhouse.md 的 CH1 与 ClickHouse 原版前审。"
+        },
+        {
+          "stage": "post",
+          "resolution": "普通窗口四页、两语、七列及原版空表通过。托盘与旧数据待验。"
         }
       ],
       "evidence": [
-        "docs/v1/evidence/macos/original/clickhouse/README.md"
-      ]
+        "docs/v1/evidence/macos/original/clickhouse/README.md",
+        "docs/v1/evidence/macos/clickhouse.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-clickhouse.py --clickhouse LTS STABLE --release-archive ARCHIVE --panel-archive PANEL --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/clickhouse.md"
+        }
+      }
     },
     {
       "id": "CH2",
@@ -4303,7 +4324,11 @@
       "source": [
         "src/fork/module/ClickHouse/index.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/clickhouse/src/releases.rs",
+        "crates/modules/clickhouse/src/discovery.rs",
+        "crates/modules/clickhouse/src/lib.rs"
+      ],
       "acceptance": "docs/v1/modules/clickhouse.md",
       "depends": [
         "CH1"
@@ -4311,28 +4336,45 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/clickhouse-pre.md"
+        "pre": "docs/v1/reviews/clickhouse-pre.md",
+        "post": "docs/v1/reviews/clickhouse-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "PARTIAL"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "见 clickhouse.md 的 CH2 与 ClickHouse 原版前审。"
+        },
+        {
+          "stage": "post",
+          "resolution": "官方真包在线/缓存、运行中受管卸载、发现通过。系统已装来源联验待补。"
         }
       ],
       "evidence": [
-        "docs/v1/evidence/macos/original/clickhouse/README.md"
-      ]
+        "docs/v1/evidence/macos/original/clickhouse/README.md",
+        "docs/v1/evidence/macos/clickhouse.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked -p flyenv-clickhouse --test live -- --ignored --nocapture --test-threads=1",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/clickhouse.md"
+        }
+      }
     },
     {
       "id": "CH3",
@@ -4341,7 +4383,10 @@
         "src/render/components/ClickHouse/Config.vue",
         "src/render/components/ClickHouse/Logs.vue"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/clickhouse/src/document.rs",
+        "src/modules/ClickHouse/Documents.tsx"
+      ],
       "acceptance": "docs/v1/modules/clickhouse.md",
       "depends": [
         "CH1"
@@ -4349,28 +4394,45 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/clickhouse-pre.md"
+        "pre": "docs/v1/reviews/clickhouse-pre.md",
+        "post": "docs/v1/reviews/clickhouse-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "PARTIAL"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "见 clickhouse.md 的 CH3 与 ClickHouse 原版前审。"
+        },
+        {
+          "stage": "post",
+          "resolution": "双 XML、六个日志、编辑与空态通过，旧用户数据与系统 Finder 待验。"
         }
       ],
       "evidence": [
-        "docs/v1/evidence/macos/original/clickhouse/README.md"
-      ]
+        "docs/v1/evidence/macos/original/clickhouse/README.md",
+        "docs/v1/evidence/macos/clickhouse.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-clickhouse.py --clickhouse LTS STABLE --release-archive ARCHIVE --panel-archive PANEL --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/clickhouse.md"
+        }
+      }
     },
     {
       "id": "CH4",
@@ -4379,7 +4441,10 @@
         "src/fork/module/ClickHouse/index.ts",
         "src/fork/module/ClickHouse/lifecycle.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/clickhouse/src/service.rs",
+        "crates/modules/clickhouse/tests/live.rs"
+      ],
       "acceptance": "docs/v1/modules/clickhouse.md",
       "depends": [
         "CH2",
@@ -4388,28 +4453,45 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/clickhouse-pre.md"
+        "pre": "docs/v1/reviews/clickhouse-pre.md",
+        "post": "docs/v1/reviews/clickhouse-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "PARTIAL"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "见 clickhouse.md 的 CH4 与 ClickHouse 原版前审。"
+        },
+        {
+          "stage": "post",
+          "resolution": "两代实际 SQL 与预检失败保留原 PID 已验，晚期失败和旧数据恢复待验。"
         }
       ],
       "evidence": [
-        "docs/v1/evidence/macos/original/clickhouse/README.md"
-      ]
+        "docs/v1/evidence/macos/original/clickhouse/README.md",
+        "docs/v1/evidence/macos/clickhouse.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked -p flyenv-clickhouse --test live -- --ignored --nocapture --test-threads=1",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/clickhouse.md"
+        }
+      }
     },
     {
       "id": "CH5",
@@ -4418,7 +4500,10 @@
         "src/render/components/ClickHouse/ChUiPanel.ts",
         "src/fork/module/ClickHouse/chUI.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/clickhouse/src/panel.rs",
+        "crates/modules/clickhouse/src/panel_release.rs"
+      ],
       "acceptance": "docs/v1/modules/clickhouse.md",
       "depends": [
         "CH4"
@@ -4426,28 +4511,45 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/clickhouse-pre.md"
+        "pre": "docs/v1/reviews/clickhouse-pre.md",
+        "post": "docs/v1/reviews/clickhouse-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "PARTIAL"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "见 clickhouse.md 的 CH5 与 ClickHouse 原版前审。"
+        },
+        {
+          "stage": "post",
+          "resolution": "CH-UI 正常动作、实际回环浏览器、鉴权、端口失败及重试、关闭释放通过。"
         }
       ],
       "evidence": [
-        "docs/v1/evidence/macos/original/clickhouse/README.md"
-      ]
+        "docs/v1/evidence/macos/original/clickhouse/README.md",
+        "docs/v1/evidence/macos/clickhouse.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-clickhouse.py --clickhouse LTS STABLE --release-archive ARCHIVE --panel-archive PANEL --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/clickhouse.md"
+        }
+      }
     },
     {
       "id": "CH6",
@@ -4468,12 +4570,17 @@
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/clickhouse-pre.md"
+        "pre": "docs/v1/reviews/clickhouse-pre.md",
+        "post": "docs/v1/reviews/clickhouse-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "PARTIAL"
         }
       },
       "findings": [
@@ -4483,7 +4590,8 @@
         }
       ],
       "evidence": [
-        "docs/v1/evidence/macos/original/clickhouse/README.md"
+        "docs/v1/evidence/macos/original/clickhouse/README.md",
+        "docs/v1/evidence/macos/clickhouse.md"
       ]
     },
     {

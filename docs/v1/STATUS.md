@@ -2,7 +2,7 @@
 
 本次 V1 只实现并验收 macOS，以固定原版在 macOS 的实际行为为准。第三方系统软件构建由原版已集成的包管理器处理。Windows 和 Linux 的既有证据保留为历史记录。[任务边界](GOAL.md)
 
-固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 40 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
+固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 41 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
@@ -11,7 +11,7 @@
 | 项目编辑与运行中保存 | [LPE1–6](modules/language-project-editor.md) 已验证[双语三语言抽屉和两组运行中服务](evidence/macos/language-project-editor.md)。[复审](reviews/language-project-editor-post.md)后修正无权限文件及版本探测期间的并发修改，冲突保留原 PID。系统选择器、IME、sudo 与外部 PID 仍待验。 |
 | .NET | [DNT1–5](modules/dotnet.md) 普通入口接入，双 SDK、运行时探测、官方缓存安装与离线删除、MacPorts 及 [双语实拍](evidence/macos/dotnet.md) 已测。已完成在线直连安装、缓存重装与卸载。 |
 | Rust | [RST1–6](modules/rust.md) 四页已接入。两套真实编译器项目、双语窗口、1.100.1 官方 arm64 下载、1.48.0 官方 Intel 包经 Rosetta 安装卸载和私有 Rustup PTY 已[实测](evidence/macos/rust.md)。系统写入、桌面系统交互、MCP、旧数据和 Intel Mac 待验。[独立后审](reviews/rust-post.md) |
-| ClickHouse | [CH1–6](modules/clickhouse.md) 原版来源、历史回归及 [30 张 Vue 窗口](evidence/macos/original/clickhouse/README.md)已核。两个真实版本和 CH-UI 通过私有后端验证，普通窗口及集成验收进行中。 |
+| ClickHouse | [CH1–6](modules/clickhouse.md) 普通入口已接入。原版 Vue 四页顺序、两 XML、六日志、无安装状态、真包、活实例卸载、两版 SQL 数据和 CH-UI 真实认证及端口失败重试通过[实测](evidence/macos/clickhouse.md)。旧数据恢复、跨版本晚期失败、Intel Mac 和 MCP 待验。[独立后审](reviews/clickhouse-post.md) |
 | Gradle | [GRD1–6](modules/gradle.md) 已接入两个标签、四个来源。[实机](evidence/macos/gradle.md)验证两版 Gradle、私有 GRADLE_HOME 与别名、真实包、无 Java 离线卸载及 SDKMAN 操作。[后审](reviews/gradle-post.md)后继续 [SDKMAN 首装](modules/sdkman-bootstrap.md)。 |
 | SDKMAN 首装 | 原版 [Gradle 缺失页、运行与确认](evidence/macos/original/sdkman-missing/README.md) 已按组件对齐。通过[双语窗口、受管终端、跨页取消与重新检测](evidence/macos/sdkman-bootstrap.md)，实机包写操作与独立发行脚本待验证。 |
 | Zig | [ZIG1–5](modules/zig.md) 已接入三页。两套官方预编译工具链通过[取消、缓存、项目、离线重开和删除](evidence/macos/zig.md)，[双语复审](reviews/zig-post.md)通过。旧目录兼容与 MCP 待联验。[.NET](modules/dotnet.md) 与 [Rust](modules/rust.md) 已按原版入口和实拍完成前审。 |

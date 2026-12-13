@@ -87,6 +87,7 @@ macOS arm64 在隔离临时目录用 node --import tsx 运行 043533fa 的 scrip
 - [项目抽屉](evidence/macos/language-project-editor.md)从 ProjectEdit.vue 迁移，原版 550 右侧面板和 55 高标题栏，分组与输入顺序一致。颜色来自 light.scss、dark.scss 和 Element Plus 暗色变量。窗口中断言 8 组同态尺寸并检查 16 张额外状态，系统选择器与输入法另验。
 - [.NET](evidence/macos/dotnet.md) 复用 Vue 七列项目与六列服务，保留两个 VSCode 入口和重复 SDK 频道。MacPorts 空态居中，缺管理器时显示原版说明与链接。
 - [Rust](evidence/macos/rust.md) 按 `Rust/Index.vue` 和 `rustup.vue` 迁移七列项目、六列服务及第四个 Rustup 标签。复用 Static 目录，Rustup 版本与目标的搜索、空态和操作分支保留原版顺序。中英文卡头、前三行和两类搜索均从 [固定原版实拍](evidence/macos/original/rust-pages/README.md) 复核。
+- [ClickHouse](evidence/macos/clickhouse.md) 继承运行后出现的 CH-UI、四页顺序、服务七列及缺安装空态。配置和日志选择器保留原版卡头，编辑区用 8 点内边距和 69 点底栏，日志的三个工具按钮为 52 点。卸载态和端口冲突从实际模块测试。[原版](evidence/macos/original/clickhouse/README.md) · [后审](reviews/clickhouse-post.md)
 - [Gradle](evidence/macos/gradle.md) 依照 Index.vue 拆分服务与版本标签，ServiceManager/base.vue 保留六列，版本来源有 Static、Homebrew、MacPorts 和 SDKMAN。SDKMAN 按 sdkman/index.vue 的 150、120、120 固定列及自适应首列恢复 Maven 与 Gradle，共用版本页刷新。
 - [Zig](evidence/macos/zig.md) 依照 Index.vue 三个标签复用七列项目、六列服务、Static / Homebrew / MacPorts。版本表和管理器表头均用「是否安装」，勾的辅助说明保留「已安装」。原版与原生的同数据对照、真实包操作分开核验。
 - [Erlang](evidence/macos/erlang.md)直接沿用原版三页。ServiceManager/base.vue 的六列在 900×800 中文和 1200×800 英文都保留。环境、别名和备注来自私有 profile，版本表使用是否安装表头。区分 OTP 包号和 ERTS 模拟器版本。

@@ -1,5 +1,5 @@
 import { editorFamily, editorSize } from "../../store/Editor"
-import { cleanup, Clipboard, keymap, signal, Text, View } from "nsh"
+import { cleanup, Clipboard, keymap, signal, Text, View, type JSX } from "nsh"
 import { Editor, type EditorRef } from "nsh/base"
 import type { LogChunk, LogCursor } from "../../bridge"
 import { visibleIni } from "./VisibleIni"
@@ -21,6 +21,7 @@ import {
 export function LogView(p: {
   editorId: string
   label: string
+  header?: JSX.Element
   read(cursor?: LogCursor): Promise<LogChunk>
   reveal(): Promise<void>
   clear(cursor?: LogCursor): Promise<unknown>
@@ -40,6 +41,7 @@ export function LogView(p: {
   const tools = signal(false)
   const drawer = p.presentation === "drawer"
   const application = p.presentation === "application"
+  const toolWidth = drawer || p.header ? 52 : undefined
   const follow = signal(application)
   let contentHeight = -1
   const loaded = signal(false)
@@ -149,6 +151,7 @@ export function LogView(p: {
   })
   return (
     <View class={drawer ? "flex-1 min-h-0" : panel} testID="log-panel">
+      {p.header}
       <View class={drawer ? "min-h-0 flex-1" : "min-h-0 flex-1 p-2"}>
         <If
           when={!!readError()}
@@ -223,9 +226,11 @@ export function LogView(p: {
           </If>
         </View>
       </If>
-      <View class={drawer ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" : "flex-row items-center gap-3 border-t border-border px-5 py-5" + (application ? " bg-background" : "")}>
+      <View class={drawer ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" :
+        "flex-row items-center gap-3 border-t border-border px-5" +
+        (p.header ? " h-[69px]" : " py-5") + (application ? " bg-background" : "")}>
         <IconButton
-          toolWidth={drawer ? 52 : undefined}
+          toolWidth={toolWidth}
           id="log-reveal"
           name="FolderOpened"
           fileTool
@@ -235,7 +240,7 @@ export function LogView(p: {
         />
         <If when={!application}>
           <IconButton
-            toolWidth={drawer ? 52 : undefined}
+            toolWidth={toolWidth}
             id="log-refresh"
             name="Refresh"
             fileTool
@@ -245,7 +250,7 @@ export function LogView(p: {
           />
         </If>
         <IconButton
-          toolWidth={drawer ? 52 : undefined}
+          toolWidth={toolWidth}
           id="log-clear"
           name="Notebook"
           fileTool
@@ -254,7 +259,7 @@ export function LogView(p: {
           onPress={() => void clear()}
         />
         <View class="flex-1" />
-        <If when={!application && !drawer}>
+        <If when={!application && !drawer && !p.header}>
           <IconButton
             id="log-tools"
             name="more1"

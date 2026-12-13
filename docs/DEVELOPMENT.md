@@ -38,6 +38,8 @@ macOS arm64 可从签名校验后的解包应用运行 `python3 tests/ui/verify-
 
 为 Nginx 包内检查加上 `--check-package-sources`，可用现有 Homebrew、MacPorts 和 Homebrew 已下载的 API 索引验证两个版本目录以及原生确认面板的取消流程。运行期间使用 Homebrew 索引的临时副本。[系统包管理器实测](v1/evidence/macos/package-catalog-ui.md#签名包的系统包管理器确认)
 
+ClickHouse 正常入口的验证使用 `tests/ui/verify-clickhouse.py`，需要两套官方 macOS 可执行文件。可提供原始预编译资产以覆盖 Static 安装，并提供 CH-UI 官方资产以覆盖真实面板打开、端口失败与重试。测试使用独立的数据根和回环端口。[验收命令与资产](v1/evidence/macos/clickhouse.md)
+
 独立发行预检可把源码解包、构建目录和测试数据根放在一次性工作目录，完成后回收。旧预检被新包替换时，可在同一轮记录 SHA-256 和实际回执后删除重复归档。性能对照所需的基线、仍待比较的产物和用户数据按各自用途保留。
 
 V1 只执行 macOS 的实现和验收。Linux 早期工作区和发行包的命令与结果保存在历史证据中。[V1 任务边界](v1/GOAL.md) · [Linux 工作区记录](v1/evidence/linux/arm64-workspace.md) · [Ubuntu 发行记录](v1/evidence/linux/release-preflight-e89b50c.md)

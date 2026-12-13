@@ -140,15 +140,6 @@ export const modules: ModuleEntry[] = [
     icon: "swoole_cli",
     service: true,
   },
-  {
-    id: "clickhouse",
-    en: "ClickHouse",
-    zh: "ClickHouse",
-    group: "dataBaseServer",
-    icon: "clickhouse",
-    service: true,
-    platforms: ["macOS", "Linux"],
-  },
   { id: "neo4j", en: "Neo4j", zh: "Neo4j", group: "dataBaseServer", icon: "neo4j", service: true },
   {
     asideIndex: 50,

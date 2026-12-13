@@ -34,6 +34,7 @@ export function Configuration(p: {
   userFile?: { reloadNeeded(): boolean }
   drawer?: boolean
   editorId: string
+  header?: JSX.Element
   language?: string
   documentation?: string
   common?: (setValid: (valid: boolean) => void) => JSX.Element
@@ -41,7 +42,7 @@ export function Configuration(p: {
 }) {
   const { file: config, dirty, draft, loading, saving } = p.document
   const compactTools = p.fileOnly || p.drawer
-  const grouped = compactTools || p.userFile
+  const grouped = compactTools || p.userFile || !!p.header
   const loadFile = () => p.document.load()
   const commonValid = signal(true)
   const canSave = () => mode() === "code" || commonValid()
@@ -124,6 +125,7 @@ export function Configuration(p: {
   keymap.bind(platform.os === "macos" ? "mod+alt+f" : "mod+h", showFind)
   return (
     <View class={compactTools ? "min-h-0 flex-1" : panel}>
+      {p.header}
       <If
         when={!!config() || !!p.document.missing()}
         else={
@@ -175,7 +177,7 @@ export function Configuration(p: {
             testID={p.editorId}
             ref={editor}
             {...editorLook}
-            style={p.userFile ? {margin: 8} : undefined}
+            style={p.userFile || p.header ? {margin: 8} : undefined}
             fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
             value={p.document.missing() || draft()}
             onChange={({ value }) => { if (config()) draft.set(value) }}
@@ -196,7 +198,7 @@ export function Configuration(p: {
           />
         </If>
       </If>
-      <View class={p.userFile ? "h-[69px] flex-row items-center gap-3 px-5 border-t border-border" :
+      <View class={p.userFile || p.header ? "h-[69px] flex-row items-center gap-3 px-5 border-t border-border" :
         compactTools ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" : footer}>
         <If when={!!p.common}>
           <Tabs class="flex-row items-center">

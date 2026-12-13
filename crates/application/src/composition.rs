@@ -527,6 +527,19 @@ pub(crate) fn register(
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        registry.register(flyenv_clickhouse::MANIFEST, move || {
+            Ok(Arc::new(flyenv_clickhouse::ClickHouseModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
         registry.register(flyenv_consul::MANIFEST, move || {
             Ok(Arc::new(flyenv_consul::ConsulModule::new(
                 &directory,
