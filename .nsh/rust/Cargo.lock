@@ -1254,6 +1254,7 @@ dependencies = [
  "flyenv-elasticsearch",
  "flyenv-etcd",
  "flyenv-golang",
+ "flyenv-gradle",
  "flyenv-hosts",
  "flyenv-interpreters",
  "flyenv-java",
@@ -1424,6 +1425,17 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tracing",
+]
+
+[[package]]
+name = "flyenv-gradle"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "reqwest",
 ]
 
 [[package]]

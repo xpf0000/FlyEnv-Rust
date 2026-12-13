@@ -24,10 +24,11 @@ registerMessages("versionDelete", {
   changed: ["The installation changed. Refresh the list.", "安装已变更，请刷新列表。"],
 })
 
+type RemovalTarget = Pick<Installation, "bin" | "installDir">
 const phrase = "Force Delete"
 
 export function managedRemoval(reveal: (bin: string) => Promise<void>) {
-  const target = signal<{ item: Installation; note: string } | null>(null)
+  const target = signal<{ item: RemovalTarget; note: string } | null>(null)
   const force = signal(false)
   const verified = signal(false)
   const text = signal("")
@@ -40,7 +41,7 @@ export function managedRemoval(reveal: (bin: string) => Promise<void>) {
     target.set(null)
     done?.(answer)
   }
-  const ask = (item: Installation, note: string, inspect: () => Promise<boolean>) => new Promise<string | false>(done => {
+  const ask = (item: RemovalTarget, note: string, inspect: () => Promise<boolean>) => new Promise<string | false>(done => {
     if (resolve) return done(false)
     force.set(false)
     text.set("")

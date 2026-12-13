@@ -35,6 +35,7 @@ pub struct SignedBinary {
 pub trait Publisher: Default + Send + Sync + 'static {
     const BIN: &'static str;
     const EXECUTABLE: &'static str = Self::BIN;
+    const MAX_PACKAGE: u64 = 128 * 1024 * 1024;
     const DIRECTORY: &'static str = "packages";
     const STAGING_MARKER: Option<&'static str> = None;
     fn dirname(version: &str) -> String {
@@ -82,7 +83,6 @@ pub trait Publisher: Default + Send + Sync + 'static {
 }
 
 pub const RECEIPT: &str = ".flyenv-install.json";
-const MAX_PACKAGE: u64 = 128 * 1024 * 1024;
 
 #[derive(Default)]
 pub struct Packages<P: Publisher> {
@@ -177,7 +177,10 @@ fn snapshot<P: Publisher>(root: &Path, dir: &Path, version: &str) -> Result<Snap
 
 impl<P: Publisher> Packages<P> {
     pub fn owned_bin(packages: &Path, bin: &Path) -> bool {
-        let Some(dir) = bin.parent() else {
+        let Some(dir) = bin
+            .ancestors()
+            .nth(Path::new(P::EXECUTABLE).components().count())
+        else {
             return false;
         };
         let Some(version) = dir
@@ -381,14 +384,14 @@ fn cached_archive<P: Publisher>(
             break;
         }
         total += count as u64;
-        if total > MAX_PACKAGE {
+        if total > P::MAX_PACKAGE {
             break;
         }
         hash.update(&buffer[..count]);
         file.write_all(&buffer[..count])?;
     }
     let digest = format!("{:x}", hash.finalize());
-    if total <= MAX_PACKAGE
+    if total <= P::MAX_PACKAGE
         && match P::SIGNED_BINARY {
             Some(signed) => (signed.verify)(ctx, archive, version, proof)?,
             None => digest == proof,
@@ -449,7 +452,7 @@ fn download<P: Publisher>(
     }
     let hash = rt.block_on(ctx.cancellable(async {
         let response = P::asset(&http, id).await?;
-        write_verified(response, archive, MAX_PACKAGE, &expected, ctx).await
+        write_verified(response, archive, P::MAX_PACKAGE, &expected, ctx).await
     }))?;
     Ok((proof, hash, false))
 }

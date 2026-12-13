@@ -1,4 +1,4 @@
-import type { JSX } from "nsh"
+import type { ExtraSource } from "../../components/VersionManager/Provider"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { combinedVersions } from "../../components/VersionManager/Combined"
 
@@ -8,11 +8,9 @@ const Maven = {
   capabilities: ["installations", "packageCatalog"],
 } as const
 
-type ProviderPage = { page: () => JSX.Element; pending: () => boolean; dispose: () => void }
-
 export function createMavenTab(
   sessions: TerminalSessions, current: () => boolean,
-  createSdkman?: (refreshInstalled: () => Promise<boolean>) => ProviderPage,
+  createSdkman?: (refreshInstalled: () => Promise<boolean>) => ExtraSource,
 ) {
   return combinedVersions({
     ...Maven,

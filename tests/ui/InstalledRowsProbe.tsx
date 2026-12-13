@@ -21,6 +21,7 @@ function Probe() {
       })),
     issues: () => [
       {
+        source: "Custom",
         bin: "/bad",
         installDir: "/bad/install",
         error: { code: "version", message: "Version unavailable" },

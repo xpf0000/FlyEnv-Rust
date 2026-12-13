@@ -20,7 +20,15 @@ export interface StaticSource {
   uninstall(item: StaticVersion): Promise<void>
   cancel(): Promise<void>
 }
+export interface ExtraSource {
+  page(): import("nsh").JSX.Element
+  refresh(): Promise<unknown>
+  loading(): boolean
+  pending(): boolean
+  dispose(): void
+}
 export interface VersionManagerProvider {
+  extra?: ExtraSource & { id: string; title: string; selected(): boolean; select(value: boolean): void }
   title?: string
   catalogs?: PackageSources
   operations?: {

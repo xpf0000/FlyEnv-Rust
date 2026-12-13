@@ -1,4 +1,4 @@
-//! SDKMAN's existing Java and Maven releases, read from an isolated catalog snapshot.
+//! SDKMAN's existing Java, Maven and Gradle releases, read from an isolated catalog snapshot.
 #[cfg(unix)]
 mod actions;
 mod catalog;
@@ -28,6 +28,7 @@ pub struct SdkmanModule {
 pub enum Candidate {
     Java,
     Maven,
+    Gradle,
 }
 
 impl Candidate {
@@ -36,6 +37,7 @@ impl Candidate {
         match self {
             Self::Java => "java",
             Self::Maven => "maven",
+            Self::Gradle => "gradle",
         }
     }
 }
@@ -67,6 +69,7 @@ impl SdkmanModule {
     fn list(&self, request: Request) -> Result<Catalog> {
         #[cfg(unix)]
         {
+            let revision = self.actions.begin(request.candidate)?;
             let Some(root) = snapshot::installed_root()? else {
                 return Ok(Catalog {
                     available: false,
@@ -74,7 +77,7 @@ impl SdkmanModule {
                 });
             };
             let output = snapshot::read_catalog(&root, request.candidate, &self.cache)?;
-            let entries = catalog::parse(request.candidate, &output);
+            let entries = catalog::parse(request.candidate, &output.text);
             if entries.is_empty() {
                 return Err(Error::new(
                     "sdkmanCatalog",
@@ -84,6 +87,8 @@ impl SdkmanModule {
             self.actions.catalog(
                 request.candidate,
                 root,
+                revision,
+                output,
                 entries
                     .iter()
                     .map(|row| (row.identifier.clone(), row.installed)),

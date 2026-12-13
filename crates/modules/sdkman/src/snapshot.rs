@@ -1,8 +1,13 @@
 use crate::Candidate;
-use flyenv_platform::{command::command_output, version_cache::VersionCache};
+use flyenv_platform::{
+    command::command_output,
+    version_cache::{Fingerprint, VersionCache},
+};
 use flyenv_shared::{Error, Result};
 use std::{
+    collections::BTreeMap,
     env, fs, io,
+    os::unix::fs::MetadataExt,
     os::unix::fs::{PermissionsExt, symlink},
     path::{Path, PathBuf},
     process::Command,
@@ -133,13 +138,44 @@ fn copy_directory(from: &Path, to: &Path, remaining: &mut usize) -> Result<()> {
     Ok(())
 }
 
-fn candidates(source: &Path, target: &Path, candidate: Candidate) -> Result<()> {
+#[derive(PartialEq, Eq)]
+pub(super) struct Identity {
+    entry: (u64, u64, i64, i64),
+    directory: (u64, u64),
+}
+
+// SDKMAN permits local candidates to be symlinks. Both the entry and
+// its directory must still identify what sdk list saw in the snapshot.
+pub(super) fn identity(path: &Path) -> io::Result<Identity> {
+    let entry = path.symlink_metadata()?;
+    let dir = path.metadata()?;
+    if !dir.is_dir() {
+        return Err(io::Error::other("Expected an SDKMAN candidate directory"));
+    }
+    Ok(Identity {
+        entry: (entry.dev(), entry.ino(), entry.ctime(), entry.ctime_nsec()),
+        directory: (dir.dev(), dir.ino()),
+    })
+}
+
+pub(super) struct Snapshot {
+    pub text: String,
+    pub program: Fingerprint,
+    pub installed: BTreeMap<String, Identity>,
+}
+
+fn candidates(
+    source: &Path,
+    target: &Path,
+    candidate: Candidate,
+) -> Result<BTreeMap<String, Identity>> {
+    let mut identities = BTreeMap::new();
     let from = source.join("candidates").join(candidate.name());
     let to = target.join("candidates").join(candidate.name());
     fs::create_dir_all(&to)?;
     let listing = match fs::read_dir(&from) {
         Ok(listing) => listing,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(identities),
         Err(error) => return Err(error.into()),
     };
     let current = fs::read_link(from.join("current")).ok().and_then(|link| {
@@ -161,6 +197,7 @@ fn candidates(source: &Path, target: &Path, candidate: Candidate) -> Result<()> 
             continue;
         }
         if item.path().is_dir() {
+            identities.insert(name.to_string_lossy().into_owned(), identity(&item.path())?);
             // SDKMAN recognizes the current release from its bin directory on PATH.
             fs::create_dir_all(to.join(&name).join("bin"))?;
             if current.as_ref() == Some(&name) {
@@ -168,14 +205,15 @@ fn candidates(source: &Path, target: &Path, candidate: Candidate) -> Result<()> 
             }
         }
     }
-    Ok(())
+    Ok(identities)
 }
 
 pub(super) fn read_catalog(
     source: &Path,
     candidate: Candidate,
     cache: &VersionCache,
-) -> Result<String> {
+) -> Result<Snapshot> {
+    let program = Fingerprint::read(&source.join("bin/sdkman-init.sh"))?;
     let bash = bash(cache)?;
     let workspace = tempfile::tempdir()?;
     let target = workspace.path().join("manager");
@@ -207,7 +245,7 @@ pub(super) fn read_catalog(
             "sdkman_curl_connect_timeout=12\nsdkman_curl_max_time=35\n",
         ),
     )?;
-    candidates(source, &target, candidate)?;
+    let installed = candidates(source, &target, candidate)?;
     let output = command_output(
         Command::new(bash)
             .args([
@@ -233,5 +271,10 @@ pub(super) fn read_catalog(
             "The SDKMAN catalog command failed",
         ));
     }
-    String::from_utf8(output.stdout).map_err(|e| Error::new("sdkmanCatalog", e))
+    let text = String::from_utf8(output.stdout).map_err(|e| Error::new("sdkmanCatalog", e))?;
+    Ok(Snapshot {
+        text,
+        installed,
+        program,
+    })
 }

@@ -55,6 +55,7 @@ pub struct Installation {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstallationIssue {
+    pub source: String,
     pub bin: PathBuf,
     pub install_dir: PathBuf,
     pub error: flyenv_shared::Error,
@@ -74,6 +75,7 @@ impl InstallationScan {
                 self.items.push(item);
             }
             Err(error) if error.code != "missing" => self.issues.push(InstallationIssue {
+                source: item.source,
                 bin: item.bin,
                 install_dir: item.install_dir,
                 error,

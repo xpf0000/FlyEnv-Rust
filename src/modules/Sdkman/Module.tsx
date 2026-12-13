@@ -7,12 +7,15 @@ import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { PackageTaskController } from "../../components/VersionManager/brew/Controller"
 import { notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
+import { sdkCommand, Versions } from "./Versions"
 import type { Action as SdkmanAction, Candidate, Catalog, Operations } from "./Wire"
 
 const Sdkman = { typeFlag: "sdkman", capabilities: ["terminal"] } as const
 const client = new ModuleClient<Installation, Operations>(Sdkman.typeFlag)
 
 registerMessages("sdkman", {
+  loading: ["Getting available versions...", "可用版本获取中..."],
+  empty: ["No available version", "无可用版本"],
   missing: ["SDKMAN is missing.", "未安装 SDKMAN。"],
   search: ["Search SDKMAN versions", "搜索 SDKMAN 版本"],
   local: ["Local", "本地"],
@@ -61,21 +64,24 @@ export function createSdkmanPage(
       const detail = result.refreshErrors.length
         ? t("packageRefreshFailed", {sources: result.refreshErrors.join(", ")})
         : undefined
-      notify("managerCatalog.exited", detail, result.outcome !== "succeeded", {code: result.code})
+      notify(result.outcome === "canceled" ? "terminalCanceled" : "managerCatalog.exited", detail,
+        result.outcome === "failed" || !!detail, {code: result.code})
     },
   })
   const change = (identifier: string, action: SdkmanAction) => {
     void tasks.runTask(action, {
       namespace: Sdkman.typeFlag,
       key: [candidate, action, identifier].join("-"),
-      title: () => ["sdk", action, candidate, identifier].join(" "),
+      title: () => sdkCommand(candidate, action, identifier),
       channel: nativeTerminalChannel,
       open: size => client.specific("open", {candidate, identifier, action, confirmed: !size.resumeOnly, ...size}),
     }, [
-      { name: "SDKMAN", run: async () => {
+      { name: "SDKMAN", run: async succeeded => {
+        // A catalog read that started before the command exited is stale.
+        if (inFlight) await inFlight
         const next = await load()
-        return !!next?.available && next.entries.some(row => row.identifier === identifier && row.installed)
-          === (action === "install")
+        return !!next?.available && (!succeeded ||
+          next.entries.some(row => row.identifier === identifier && row.installed) === (action === "install"))
       } },
       { name: t("installed"), run: refreshInstalled },
     ])
@@ -84,6 +90,13 @@ export function createSdkmanPage(
     effect(() => untracked(() => {
       if (current() && !state()) void load()
     }))
+    if (candidate !== "java") {
+      return <If when={state()?.available === false && !error() && !loading()}
+        else={<Versions candidate={candidate} entries={state()?.entries ?? []} loading={loading()}
+          error={error()} busy={tasks.pending()} change={change} />}>
+        <Empty label={t("sdkman.missing")} />
+      </If>
+    }
     const prefix = "sdkman-" + candidate
     const rows = () => {
       const query = search().trim().toLowerCase()
@@ -124,6 +137,8 @@ export function createSdkmanPage(
   }
   return {
     page,
+    refresh: load,
+    loading: () => loading() || tasks.pending(),
     pending: () => tasks.pending() || sessions.owns(Sdkman.typeFlag),
     dispose: () => { disposed = true; tasks.dispose() },
   }

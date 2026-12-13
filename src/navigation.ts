@@ -125,7 +125,6 @@ export const modules: ModuleEntry[] = [
     icon: "code_library",
     service: true,
   },
-  { id: "gradle", en: "Gradle", zh: "Gradle", group: "language", icon: "gradle", service: false },
   {
     id: "roadrunner",
     en: "RoadRunner",

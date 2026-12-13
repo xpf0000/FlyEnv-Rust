@@ -312,6 +312,7 @@ fn serialize_bridge_contracts() {
     common.insert(
         "InstallationIssue",
         json!([flyenv_module_api::service::InstallationIssue {
+            source: "Custom".to_owned(),
             bin: path.clone(),
             install_dir: path.clone(),
             error: flyenv_shared::Error::new("version", "Unknown version")

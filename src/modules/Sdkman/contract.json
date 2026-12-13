@@ -1,6 +1,6 @@
 {
   "module": "sdkman",
-  "Candidate": ["java", "maven"],
+  "Candidate": ["java", "maven", "gradle"],
   "CatalogRequest": {"candidate":"Candidate"},
   "CatalogRow": {"identifier":"string","version":"string","vendor":"string?","installed":"boolean","local":"boolean","current":"boolean"},
   "Catalog": {"available":"boolean","entries":"CatalogRow[]"},

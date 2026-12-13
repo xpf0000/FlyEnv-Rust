@@ -39,7 +39,7 @@ function Table(p: { fpm: boolean; dark: boolean }) {
     name: fpm ? "PHP-FPM" : "PHP", moduleId: "php",
     installations: () => rows, selected: () => rows[0].bin,
     issues: () => showIssue() ? [{
-      bin: invalid + "/sbin/php-fpm", installDir: invalid,
+      source: "Custom", bin: invalid + "/sbin/php-fpm", installDir: invalid,
       error: { code: "version", message: "php-fpm: missing library" },
     }] : [],
     environment: true, aliases: true, keepColumns: true, versionLabelOnly: true,

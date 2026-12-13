@@ -2,14 +2,15 @@
 
 本次 V1 只实现并验收 macOS，以固定原版在 macOS 的实际行为为准。第三方系统软件构建由原版已集成的包管理器处理。Windows 和 Linux 的既有证据保留为历史记录。[任务边界](GOAL.md)
 
-固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 37 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
+固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 38 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 公共界面仍有系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
 | PHP 项目 | [PHPJ1–5](modules/php-projects.md) 第一标签已接入。[实测](evidence/macos/php-projects.md)双 PHP HTTP、独立 FPM、侧栏启停、重开、快编换 CLI 和十组对照。[后审](reviews/php-projects-post.md)修正冷启动状态及 FPM 失败传播。终端授权、外部 PID、旧数据与托盘实点待验。 |
 | PHP 新建项目 | [PHPN1–6](modules/php-create.md) 两个普通入口、跨页恢复、冲突重试、真实离线 Composer、站点保存和 Nginx/FPM [实测](evidence/macos/php-create.md)。[后审](reviews/php-create-post.md)补晚取消、回执丢失、受管 PHAR 副本、站点默认 PHP 与静态确认。原生目录面板、代理设置和在线创建待验。|
 | 项目编辑与运行中保存 | [LPE1–6](modules/language-project-editor.md) 已验证[双语三语言抽屉和两组运行中服务](evidence/macos/language-project-editor.md)。[复审](reviews/language-project-editor-post.md)后修正无权限文件及版本探测期间的并发修改，冲突保留原 PID。系统选择器、IME、sudo 与外部 PID 仍待验。 |
-| Zig | [ZIG1–5](modules/zig.md) 已接入三页。两套官方预编译工具链通过[取消、缓存、项目、离线重开和删除](evidence/macos/zig.md)，[双语复审](reviews/zig-post.md)通过。旧目录兼容与 MCP 待联验。后续按 [Gradle](modules/gradle.md) 与 [.NET](modules/dotnet.md) 原版清单接入。 |
+| Gradle | [GRD1–6](modules/gradle.md) 已接入两个标签、四个来源。[实机](evidence/macos/gradle.md)验证两版 Gradle、私有 GRADLE_HOME 与别名、真实包、无 Java 离线卸载及 SDKMAN 操作。[后审](reviews/gradle-post.md)后继续 [SDKMAN 首装](modules/sdkman-bootstrap.md)。 |
+| Zig | [ZIG1–5](modules/zig.md) 已接入三页。两套官方预编译工具链通过[取消、缓存、项目、离线重开和删除](evidence/macos/zig.md)，[双语复审](reviews/zig-post.md)通过。旧目录兼容与 MCP 待联验。[.NET](modules/dotnet.md) 与 [Rust](modules/rust.md) 已按原版入口和实拍完成前审。 |
 | Erlang | [ERL1–5](modules/erlang.md) 普通入口与[两版 ERTS、私有 PATH、别名、受控 PTY](evidence/macos/erlang.md)已跑通。[复审](reviews/erlang-post.md)后中英文六列一致。仍需系统选择器、托盘与旧数据联验。 |
 | 语言项目列表 | [LPL1–5](modules/language-project-list.md) 完成中英 38 个[正式窗口状态与真实 Node/Python 双版本服务](evidence/macos/language-project-list.md)。已修复侧栏缺路径、异常 PID、快编字符串预览和成功提示挡住退出的问题。[独立复核](reviews/language-project-list-post.md)通过已验路径，鼠标双击和真实 IME 等待验。 |
 | 语言新建项目 | [LCR1–7](modules/language-create.md) 三语言与站点已接。[实测](evidence/macos/language-create.md)正式 AppKit、42 组图、真实 PTY 和受控命令 36 模板、离线 Go。[后审](reviews/language-create-post.md)确认失败中断、终态和扫描修复。已补齐 Node 的五个页签入口。系统面板、Finder、应用代理联动和在线安装待验。 |

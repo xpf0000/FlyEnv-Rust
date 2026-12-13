@@ -16,17 +16,24 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
       ...(p.provider.static ? ["static" as const] : []),
       ...(p.provider.brew ? ["brew" as const] : []),
     ]
-  const source = () =>
+  const extra = () => p.provider.extra?.selected() ?? false
+  const selected = () =>
     p.provider.catalogs
       ? p.provider.catalogs.selected()
       : options().includes(previous())
         ? previous()
         : (options()[0] ?? null)
+  const source = () => extra() ? null : selected()
   const choose = (value: string) => {
+    if (p.provider.extra && value === p.provider.extra.id) {
+      p.provider.extra.select(true)
+      return
+    }
     const next = options().find((id) => id === value)
     if (!next) return
     if (p.provider.catalogs) p.provider.catalogs.choose(next)
     else previous.set(next)
+    p.provider.extra?.select(false)
   }
   const catalog = () => {
     const value = source()
@@ -36,6 +43,7 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
     const value = source(),
       providers = p.provider
     return untracked(() => {
+      if (extra()) return
       if (value === "static") return providers.static?.enter()
       if (value) {
         if (value !== "brew" || !providers.operations?.ownBrewTerminal?.()) void providers.catalogs?.load(value)
@@ -44,7 +52,8 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
   })
   const refresh = () => {
     const value = source()
-    if (value === "static") void p.provider.static?.refresh()
+    if (extra()) void p.provider.extra?.refresh()
+    else if (value === "static") void p.provider.static?.refresh()
     else if (value) void p.provider.catalogs?.load(value, true)
   }
   return (
@@ -58,7 +67,7 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
             size={24}
             label={t("refresh")}
             disabled={
-              source() === "static"
+              extra() ? !!p.provider.extra?.loading() : source() === "static"
                 ? !p.provider.static || p.provider.static.loading()
                 : !catalog() || catalog()!.loading() || (source() === "brew" && !!p.provider.operations?.brewBusy?.())
             }
@@ -66,13 +75,16 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
           />
         }
       >
-        <If when={!p.provider.title || options().length > 1}>
+        <If when={!p.provider.title || options().length > 1 || !!p.provider.extra}>
           <Segments
             id="version-source"
-            joined="small"
-            value={source() ?? ""}
+            joined="small" onCard
+            value={(extra() ? p.provider.extra?.id : source()) ?? ""}
             onChange={choose}
-            items={options().map((value) => ({ value, title: titles[value] }))}
+            items={[
+              ...options().map((value) => ({ value, title: titles[value] })),
+              ...(p.provider.extra ? [{ value: p.provider.extra.id, title: p.provider.extra.title }] : []),
+            ]}
           />
         </If>
         <If when={p.provider.homepage}>
@@ -90,10 +102,11 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
       <If when={source() === "static" && !!p.provider.static}>
         <StaticTable source={p.provider.static!} />
       </If>
+      <If when={extra()}>{p.provider.extra?.page()}</If>
       <If when={!!catalog()}>
         <ManagerContent manager={source() as Manager} catalog={catalog()!} operations={p.provider.operations} />
       </If>
-      <If when={!source()}>
+      <If when={!source() && !extra()}>
         <Empty label={t(options().length ? "loading" : "unavailable")} />
       </If>
       <If when={source() === "brew" && !!p.provider.brew}>

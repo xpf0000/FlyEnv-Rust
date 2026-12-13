@@ -43,12 +43,19 @@ struct Selection {
     root: PathBuf,
     program: Fingerprint,
     entries: BTreeMap<String, bool>,
+    installed: BTreeMap<String, snapshot::Identity>,
+}
+
+#[derive(Default)]
+struct Listing {
+    revision: u64,
+    selection: Option<Selection>,
 }
 
 pub(super) struct Actions {
     terminals: Arc<TerminalManager>,
     active: Mutex<Option<u64>>,
-    known: Mutex<BTreeMap<Candidate, Selection>>,
+    known: Mutex<BTreeMap<Candidate, Listing>>,
 }
 
 impl Actions {
@@ -60,21 +67,33 @@ impl Actions {
         }
     }
 
+    pub(super) fn begin(&self, candidate: Candidate) -> Result<u64> {
+        let mut known = lock(&self.known)?;
+        let list = known.entry(candidate).or_default();
+        list.revision += 1;
+        list.selection = None;
+        Ok(list.revision)
+    }
+
     pub(super) fn catalog(
         &self,
         candidate: Candidate,
         root: PathBuf,
+        revision: u64,
+        snapshot: snapshot::Snapshot,
         entries: impl Iterator<Item = (String, bool)>,
     ) -> Result<()> {
-        let program = Fingerprint::read(&root.join("bin/sdkman-init.sh"))?;
-        lock(&self.known)?.insert(
-            candidate,
-            Selection {
-                root,
-                program,
-                entries: entries.collect(),
-            },
-        );
+        let mut known = lock(&self.known)?;
+        let list = known.entry(candidate).or_default();
+        if list.revision != revision {
+            return Err(Error::new("superseded", "A newer SDKMAN query started"));
+        }
+        list.selection = Some(Selection {
+            root,
+            program: snapshot.program,
+            entries: entries.collect(),
+            installed: snapshot.installed,
+        });
         Ok(())
     }
 
@@ -124,18 +143,16 @@ impl Actions {
         let installed = matches!(req.action, Operation::Uninstall);
         let known = lock(&self.known)?;
         let program = Fingerprint::read(&root.join("bin/sdkman-init.sh"))?;
-        let matched = known.get(&req.candidate).is_some_and(|selection| {
-            selection.root == root
-                && selection.program == program
-                && selection.entries.get(&req.identifier) == Some(&installed)
-        });
-        if !matched {
-            return Err(Error::new(
-                "superseded",
-                "Refresh the selected SDKMAN release",
-            ));
-        }
-        drop(known);
+        let matched = known
+            .get(&req.candidate)
+            .and_then(|list| list.selection.as_ref())
+            .filter(|selection| {
+                selection.root == root
+                    && selection.program == program
+                    && selection.entries.get(&req.identifier) == Some(&installed)
+            });
+        let selection = matched
+            .ok_or_else(|| Error::new("superseded", "Refresh the selected SDKMAN release"))?;
         for dir in ["bin", "etc", "var", "tmp", "archives", "candidates"] {
             verify_directory(&root.join(dir))?;
         }
@@ -143,7 +160,10 @@ impl Actions {
         verify_directory(&family_root)?;
         let path = family_root.join(&req.identifier);
         let unchanged = if installed {
-            path.is_dir()
+            selection
+                .installed
+                .get(&req.identifier)
+                .is_some_and(|previous| snapshot::identity(&path).as_ref().ok() == Some(previous))
         } else {
             matches!(path.symlink_metadata(), Err(error) if error.kind() == io::ErrorKind::NotFound)
         };
@@ -153,6 +173,7 @@ impl Actions {
                 "The selected SDKMAN installation changed",
             ));
         }
+        drop(known);
         let shell = snapshot::bash(cache)?;
         let root_string = root
             .to_str()
@@ -197,5 +218,58 @@ fn verify_directory(path: &Path) -> Result<()> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error.into()),
         Ok(_) => Err(Error::new("ownership", "SDKMAN directory changed")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failed_refresh_disarms_the_candidate_and_late_results_cannot_rearm_it() {
+        let actions = Actions::new(Arc::default());
+        let root = tempfile::tempdir().unwrap();
+        let init = root.path().join("init");
+        std::fs::write(&init, "fixture").unwrap();
+        let candidate = Candidate::Gradle;
+        let publish = |revision| {
+            actions.catalog(
+                candidate,
+                root.path().into(),
+                revision,
+                snapshot::Snapshot {
+                    text: String::new(),
+                    program: Fingerprint::read(&init).unwrap(),
+                    installed: Default::default(),
+                },
+                [("9.4.1".into(), false)].into_iter(),
+            )
+        };
+        let first = actions.begin(candidate).unwrap();
+        publish(first).unwrap();
+        let second = actions.begin(candidate).unwrap();
+        assert!(publish(first).is_err());
+        assert!(
+            lock(&actions.known).unwrap()[&candidate]
+                .selection
+                .is_none()
+        );
+        publish(second).unwrap();
+        assert!(
+            lock(&actions.known).unwrap()[&candidate]
+                .selection
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn a_replacement_under_an_unchanged_identifier_is_a_different_installation() {
+        let root = tempfile::tempdir().unwrap();
+        let v = root.path().join("8.14.3");
+        std::fs::create_dir(&v).unwrap();
+        let before = snapshot::identity(&v).unwrap();
+        std::fs::rename(&v, root.path().join("old")).unwrap();
+        std::fs::create_dir(&v).unwrap();
+        assert!(before != snapshot::identity(&v).unwrap());
     }
 }

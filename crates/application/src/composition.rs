@@ -691,6 +691,19 @@ pub(crate) fn register(
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        registry.register(flyenv_gradle::MANIFEST, move || {
+            Ok(Arc::new(flyenv_gradle::GradleModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
         registry.register(flyenv_composer::MANIFEST, move || {
             Ok(Arc::new(flyenv_composer::ComposerModule::new(
                 &directory,

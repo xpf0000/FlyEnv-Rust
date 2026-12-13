@@ -72,6 +72,7 @@ export interface InstalledList {
   error: WireError | null
 }
 export interface InstallationIssue {
+  source: string
   bin: string
   installDir: string
   error: WireError

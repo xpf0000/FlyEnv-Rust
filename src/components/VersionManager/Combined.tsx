@@ -1,4 +1,4 @@
-import { effect, openUrl, platform, signal, Text, untracked, View, type JSX } from "nsh"
+import { effect, openUrl, platform, signal, Text, untracked, View } from "nsh"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { fail } from "../../core/Notification"
 import { t } from "../../lang"
@@ -15,7 +15,7 @@ import { ManagerContent } from "./ManagerContent"
 import { PackageSources, type Manager } from "./PackageSources"
 import { StaticTable } from "./StaticTable"
 
-type ExtraSource = { page: () => JSX.Element; pending: () => boolean; dispose: () => void }
+import type { ExtraSource } from "./Provider"
 type Definition = {
   typeFlag: string
   label: string
@@ -56,12 +56,13 @@ export function combinedVersions(def: Definition, sessions: TerminalSessions, cu
       const value = source()
       return value === "static" ? undefined : value
     }
-    const fetching = () => active() === "local" ? list.fetching() :
+    const fetching = () => active() === sdkKey ? !!sdkman?.loading() : active() === "local" ? list.fetching() :
       active() === "static" ? !!archive?.source.loading() :
       !!manager() && (catalogs[manager()!].loading() || (manager() === "brew" && operations.brewBusy()) || sessions.known().some(s =>
         !s.completed && s.target.key.startsWith(manager() + ":")))
     const refresh = () => {
-      if (active() === "local") void scan(true)
+      if (active() === sdkKey) void sdkman?.refresh()
+      else if (active() === "local") void scan(true)
       else if (active() === "static") void archive?.source.refresh()
       else if (manager()) void catalogs.load(manager()!, true)
     }
@@ -78,10 +79,10 @@ export function combinedVersions(def: Definition, sessions: TerminalSessions, cu
     const titles = { static: "Static", brew: "Homebrew", port: "MacPorts" }
     const Removal = archive?.removal.view
     return <View class={panel}>
-      <Header right={<If when={active() !== sdkKey}>
-        <RowButton id={active() === "local" ? "service-refresh" : "catalog-refresh"}
+      <Header right={
+        <RowButton id={active() === sdkKey ? "sdkman-" + key + "-refresh" : active() === "local" ? "service-refresh" : "catalog-refresh"}
           size={24} spinning={fetching()} disabled={fetching()} name="icon_refresh" label={t("refresh")} onPress={refresh} />
-      </If>}>
+      }>
         <View class="flex-row items-center">
           <Text class="text-sm text-foreground">{def.label}</Text>
           <DirectoryButton compact open={() => directories.set(true)} />
@@ -91,7 +92,7 @@ export function combinedVersions(def: Definition, sessions: TerminalSessions, cu
           </View>
         </View>
         <View class="ml-3 shrink">
-          <Segments id={key + "-source"} joined="small" value={active()} onChange={active.set}
+          <Segments id={key + "-source"} joined="small" onCard value={active()} onChange={active.set}
             items={[
               { value: "local", title: t("local") },
               ...catalogs.options.map(value => ({ value, title: titles[value] })),

@@ -15,7 +15,7 @@ export interface PackageTasks {
   busy: () => void
 }
 
-type Refresh = ReadonlyArray<{ name: string; run: () => Promise<boolean> }>
+type Refresh = ReadonlyArray<{ name: string; run: (succeeded: boolean) => Promise<boolean> }>
 interface Dependencies extends PackageTasks {
   shell: TerminalRequest
   request: (action: PackageAction) => TerminalRequest
@@ -115,7 +115,7 @@ export class PackageTaskController {
     job.finishing = true
     // A failed refresh must not erase a known command exit or cause a second package operation.
     const settled = await Promise.allSettled(
-      refresh.map((source) => Promise.resolve().then(source.run)),
+      refresh.map((source) => Promise.resolve().then(() => source.run(code === 0 && !canceled))),
     )
     if (this.jobs.get(action) !== job) return
     this.release(action)

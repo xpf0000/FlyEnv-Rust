@@ -154,10 +154,13 @@ def main():
         installed_row = 'select-' + quote(str(dest/'bin/mvn'), safe='')
         previous_row = 'select-' + quote(str((before/'bin/mvn').resolve(strict=True)), safe='')
         enter = wait('nav-java') + press('nav-java') + wait('java-tabs') + press('tab-maven')
-        catalog = press('tab-maven-sdkman') + wait('sdkman-maven-search')
+        catalog = (press('tab-maven-sdkman') + wait('sdkman-maven-catalog')
+                   + f'for(let i=0;i<15 && !app.count("id:{BUTTON}");i++){{'
+                   + 'await app.scroll("id:sdkman-maven-catalog",390);await app.wait(120)}\n'
+                   + wait(BUTTON))
 
         with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
-            steps(enter + catalog + f'await app.type("id:sdkman-maven-search","{VERSION}")\n'
+            steps(enter + catalog
                   + label('Install') + 'app.onDialog(()=>"Cancel")\n' + press(BUTTON))
             assert not dest.exists() and (maven/'current').readlink() == Path(selections['maven'])
             steps('app.onDialog(()=>"Confirm")\n' + press(BUTTON) + wait('terminal-hide') + press('terminal-hide'))
@@ -187,9 +190,8 @@ def main():
                   f'await app.waitUntil(()=>app.count("id:{installed_row}") === 0)\n')
 
         with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
-            steps(enter + catalog + f'await app.type("id:sdkman-maven-search","{VERSION}")\n' + label('Install'))
-            steps('await app.clear("id:sdkman-maven-search")\n'
-                  + f'await app.type("id:sdkman-maven-search","{selections["maven"]}")\n'
+            steps(enter + catalog + label('Install'))
+            steps('await app.scroll("id:sdkman-maven-catalog",-6400)\n'
                   + wait('sdkman-maven-row-' + selections['maven']))
         print('SDKMAN installed and removed Maven 3.9.11 through the native shared PTY, preserving Java and Maven 4.')
 

@@ -62,8 +62,11 @@ def main():
             steps(enter + press('tab-sdkman') + wait('sdkman-java-search') +
                   search('java', selections['java']) + wait('sdkman-java-current-' + selections['java']) +
                   'await app.waitFor("text:Local")\nawait app.waitFor("text:Corretto")\n' + shot('sdkman-java'))
-            steps(press('tab-maven') + press('tab-maven-sdkman') + wait('sdkman-maven-search') +
-                  search('maven', selections['maven']) + wait('sdkman-maven-current-' + selections['maven']) +
+            steps(press('tab-maven') + press('tab-maven-sdkman') + wait('sdkman-maven-catalog') +
+                  wait('sdkman-maven-current-' + selections['maven']) +
+                  wait('sdkman-maven-installed-' + selections['maven']) +
+                  f'await app.waitFor("text:maven-{selections["maven"]}")\n'
+                  'expect(app.texts().includes("Vendor")).toBe(false)\n' +
                   shot('sdkman-maven'))
             steps(press('tab-sdkman') + wait('sdkman-java-current-' + selections['java']))
         assert files == snapshot()

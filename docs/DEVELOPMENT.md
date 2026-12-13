@@ -184,6 +184,8 @@ Homebrew 更新和清理按[分层复测命令](v1/evidence/macos/homebrew-upgra
 
 语言项目编辑请按[抽屉和运行中修改验证](v1/evidence/macos/language-project-editor.md)在隔离目录运行。版本探测时允许并发读写，停服前再核对登记版本，实际重启时重验可执行文件。校验失败与已提交后的真实运行失败要分别验证磁盘和 PID。
 
+[Gradle 双版本及 SDKMAN](v1/evidence/macos/gradle.md) 需要可用的 JAVA_HOME、两套本机预编译工具和单独的 GRADLE_USER_HOME。应用只执行 --version。verify-gradle-static.py 真实下载并在离线重开时移除临时探测缓存，使用无效 JAVA_HOME 验证失败行的受管卸载。verify-sdkman-gradle.py 使用私有管理器模拟命令。InstallationIssue.source 标识发现来源，失败项只能通过静态目录里的受管身份确认删除。
+
 [Zig 项目与两种官方包](v1/evidence/macos/zig.md)使用 verify-zig-projects.py 的 --zig 传入稳定版和开发版可执行文件。verify-zig-static.py 从官方源下载到独立目录，重开时用无监听的临时 HTTPS 代理端口验证缓存目录和卸载。测试不会编译用户代码。
 
 [Erlang 项目和软件目录](v1/evidence/macos/erlang.md)需要两套可执行的 erl，可通过 --erl 传入两个路径。项目脚本只在临时 HOME 启用生产配置与 shell 授权，目录脚本以私有命令测试 PTY。新增模块时同时移除 src/navigation.ts 中的旧占位，check-architecture.py 已检查冲突。

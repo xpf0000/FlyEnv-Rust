@@ -12,13 +12,14 @@ fn sdkman_rejects_an_unsupported_candidate_before_launching_a_shell() {
 
 #[cfg(unix)]
 #[test]
-#[ignore = "reads live Java and Maven catalogs using a disposable copy of a genuine installed SDKMAN"]
+#[ignore = "reads live Java, Maven and Gradle catalogs using a disposable copy of a genuine installed SDKMAN"]
 fn sdkman_read_only_catalog_keeps_real_local_and_current_markers() {
     let temp = tempfile::tempdir().unwrap();
     let app = AppContext::open(temp.path().join("app")).unwrap();
     for (candidate, expected, local) in [
         ("java", "8.0.472-amzn", true),
         ("maven", "4.0.0-rc-5", false),
+        ("gradle", "9.4.1", false),
     ] {
         let value: serde_json::Value = serde_json::from_str(
             &app.request(

@@ -9,11 +9,17 @@ type Client = Pick<ModuleClient, "openInstallation" | "catalog" | "watchDownload
 
 export function managedArchiveSource(name: string, label: string, client: Client,
   { list, provider, forgetRemoved }: ReturnType<typeof serviceInstallationTable | typeof installationTable>,
-  layout?: { prefix: string; executable: string; refreshStatus(): Promise<unknown> }) {
+  layout?: { prefix: string; executable: string; refreshStatus?(): Promise<unknown> }) {
   const removal = managedRemoval(client.openInstallation)
-  const managed = (version: string) => list.installations().find(item =>
-    item.source === "PoC" && item.version === version && item.bin === item.installDir + "/" + (layout?.executable ?? name) &&
-    item.installDir.endsWith("/" + name + "/packages/" + (layout?.prefix ?? name) + "-" + version))
+  const managed = (version: string) => {
+    const matches = (item: { source: string; bin: string; installDir: string }) =>
+      item.source === "PoC" && item.bin === item.installDir + "/" + (layout?.executable ?? name) &&
+      item.installDir.endsWith("/" + name + "/packages/" + (layout?.prefix ?? name) + "-" + version)
+    // A missing dependency may prevent a probe. Never promote such a row to
+    // an installation. Removal still requires the exact catalog receipt.
+    return list.installations().find(item => item.version === version && matches(item)) ??
+      list.issues().find(matches)
+  }
   const source = new StaticController({
     // Rust rechecks the local files even on a one-hour catalog cache hit.
     refreshOnEnter: true,
@@ -34,7 +40,7 @@ export function managedArchiveSource(name: string, label: string, client: Client
       if (!item || ("serviceBusy" in list && list.serviceBusy()) || !args.removalIdentity) throw new Error(t("versionDelete.changed"))
       // Rust verifies the confirmation snapshot before stopping and again before removal.
       const result = await client.uninstall(args).finally(() =>
-        "refreshStatus" in list ? list.refreshStatus() : layout?.refreshStatus().catch(fail))
+        "refreshStatus" in list ? list.refreshStatus() : layout?.refreshStatus?.().catch(fail))
       if (result.warning) notify(name + ".cleanup", result.warning, true)
       await forgetRemoved(item.bin).catch(fail)
     },
