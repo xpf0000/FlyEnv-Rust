@@ -183,3 +183,5 @@ PHP 与 PHP-FPM 分开保存本次所选标签，按行共享安装、配置与�
 Homebrew 更新和清理按[分层复测命令](v1/evidence/macos/homebrew-upgrade.md)执行。正常窗口运行 `python3 -B tests/ui/verify-homebrew-upgrade.py --screenshots-dir OUTPUT`。该脚本在私有目录录制命令。真实 Nginx 预览仅读取系统安装，需现有 brew 和 Nginx。精确停服测试将 FLYENV_TEST_PHP_FPM 指向可执行的 php-fpm，测试在临时目录运行独立副本。
 
 语言项目编辑请按[抽屉和运行中修改验证](v1/evidence/macos/language-project-editor.md)在隔离目录运行。版本探测时允许并发读写，停服前再核对登记版本，实际重启时重验可执行文件。校验失败与已提交后的真实运行失败要分别验证磁盘和 PID。
+
+[Erlang 项目和软件目录](v1/evidence/macos/erlang.md)需要两套可执行的 erl，可通过 --erl 传入两个路径。项目脚本只在临时 HOME 启用生产配置与 shell 授权，目录脚本以私有命令测试 PTY。新增模块时同时移除 src/navigation.ts 中的旧占位，check-architecture.py 已检查冲突。

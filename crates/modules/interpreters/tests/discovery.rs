@@ -35,6 +35,7 @@ fn providers_offer_only_the_original_managers_and_project_services() {
             Some(ProjectEditor::RubyMine),
         ),
         (Runtime::Perl, BrewLookup::Direct, None),
+        (Runtime::Erlang, BrewLookup::Versioned, None),
     ] {
         let module = open(&root, runtime);
         assert!(module.versions().is_none() && module.service().is_none());
@@ -49,6 +50,16 @@ fn providers_offer_only_the_original_managers_and_project_services() {
         assert_eq!(spec.brew_lookup, lookup);
         let query = spec.port_package.unwrap();
         assert_eq!(query.name, runtime.id());
+        if runtime == Runtime::Erlang {
+            assert!(query.category.is_empty());
+            assert_eq!(spec.port_description, "The Erlang Programming Language");
+            for name in ["erlang", "erlang28"] {
+                assert_eq!(
+                    query.installed.unwrap()(name),
+                    Path::new("/opt/local/lib/erlang/bin/erl").exists()
+                );
+            }
+        }
         assert_eq!(query.dotted_version, runtime == Runtime::Perl);
         assert!(
             module
@@ -94,8 +105,19 @@ fn identity_cache_preserves_distinct_paths_and_retries_failures_after_reopening(
             "This is perl, version 9 (v3.09.2) built for darwin",
             "(v3.10.0)",
         ),
+        (
+            Runtime::Erlang,
+            "-version",
+            "Erlang (SMP,ASYNC_THREADS) (BEAM) emulator version 3.09.2",
+            "Erlang (BEAM) emulator version 3.10.0",
+        ),
     ] {
-        let bins = dirs.clone().map(|d| d.join("bin").join(runtime.id()));
+        let executable = if runtime == Runtime::Erlang {
+            "erl"
+        } else {
+            runtime.id()
+        };
+        let bins = dirs.clone().map(|d| d.join("bin").join(executable));
         for path in &bins[..2] {
             program(path, arg, banner, 0);
         }

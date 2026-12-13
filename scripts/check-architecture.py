@@ -153,6 +153,13 @@ def manifests(root, packages):
                 if key[1] in frontend:
                     errors.append("duplicate frontend module " + key[1])
                 frontend[key[1]] = sorted(re.findall(r'"([^"]+)"', caps[1]))
+    # buildNavigation concatenates the remaining placeholders with real definitions.
+    navigation = root / "src/navigation.ts"
+    if navigation.is_file():
+        entries = navigation.read_text().partition("export const modules")[2]
+        for key in re.findall(r'\bid:\s*"([^"]+)"', entries):
+            if key in frontend:
+                errors.append("duplicate navigation placeholder for " + key)
     if frontend != backend:
         errors.append(f"module capability mismatch: TSX {frontend}, Rust {backend}")
     return backend, errors
@@ -225,6 +232,11 @@ def third_module_tests():
         definition.write_text('const definition = {typeFlag: "draw-tool", capabilities: []}')
         ids, errors = manifests(root, packages)
         assert ids == {"draw-tool": []} and not errors
+        navigation = root / "src/navigation.ts"
+        navigation.write_text('export const modules: ModuleEntry[] = [{ id: "draw-tool" }]')
+        assert "duplicate navigation placeholder for draw-tool" in manifests(root, packages)[1]
+        navigation.write_text('export const modules: ModuleEntry[] = [{ id: "pending" }]')
+        assert not manifests(root, packages)[1]
         original = rust.read_text()
         extra = original.replace("draw-tool", "second-tool")
         rust.write_text(original + "\nmod second { " + extra + " }")

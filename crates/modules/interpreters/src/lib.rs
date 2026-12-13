@@ -33,12 +33,14 @@ use std::{
 pub enum Runtime {
     Ruby,
     Perl,
+    Erlang,
 }
 impl Runtime {
     pub const fn id(self) -> &'static str {
         match self {
             Self::Ruby => "ruby",
             Self::Perl => "perl",
+            Self::Erlang => "erlang",
         }
     }
 }
@@ -46,6 +48,20 @@ pub mod ruby {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
         type_flag: "ruby",
+        capabilities: &[
+            "installations",
+            "packageCatalog",
+            "projectServices",
+            "config",
+            "logs",
+            "terminal",
+        ],
+    };
+}
+pub mod erlang {
+    use super::ModuleManifest;
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "erlang",
         capabilities: &[
             "installations",
             "packageCatalog",
@@ -160,6 +176,7 @@ impl ProjectRuntime for InterpreterModule {
         match self.runtime {
             Runtime::Ruby => &["ruby"],
             Runtime::Perl => &["perl"],
+            Runtime::Erlang => &["erl"],
         }
     }
 }
@@ -169,6 +186,7 @@ impl SoftwareModule for InterpreterModule {
         match self.runtime {
             Runtime::Ruby => ruby::MANIFEST,
             Runtime::Perl => perl::MANIFEST,
+            Runtime::Erlang => erlang::MANIFEST,
         }
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
@@ -181,6 +199,7 @@ impl SoftwareModule for InterpreterModule {
                 "lang ruby",
                 "Powerful and clean object-oriented scripting language",
             ),
+            Runtime::Erlang => (BrewLookup::Versioned, "", "The Erlang Programming Language"),
             Runtime::Perl => (
                 BrewLookup::Direct,
                 "lang",
@@ -193,6 +212,14 @@ impl SoftwareModule for InterpreterModule {
             port_package: Some(PortQuery {
                 category,
                 dotted_version: self.runtime == Runtime::Perl,
+                // Erlang/portinfo checks this same launcher for every OTP package.
+                // Its emulator banner is an ERTS version, not the package version.
+                installed: match self.runtime {
+                    Runtime::Erlang => {
+                        Some(|_| Path::new("/opt/local/lib/erlang/bin/erl").exists())
+                    }
+                    _ => None,
+                },
                 ..package.into()
             }),
             brew_lookup,

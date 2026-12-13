@@ -15,6 +15,7 @@ impl Runtime {
         match self {
             Self::Ruby => "-v",
             Self::Perl => "--version",
+            Self::Erlang => "-version",
         }
     }
 
@@ -22,6 +23,7 @@ impl Runtime {
         let marker = match self {
             Self::Ruby => "ruby ",
             Self::Perl => "v",
+            Self::Erlang => "version ",
         };
         line.match_indices(marker).find_map(|(at, _)| {
             let digits = line[at + marker.len()..]
@@ -141,14 +143,17 @@ impl InterpreterModule {
 
     fn discover(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<InstallationScan> {
         let permit = self.scans.start()?;
-        let name = self.runtime.id();
-        let ruby_roots = [(Path::new("/opt/local/lib"), "MacPorts")];
+        let name = match self.runtime {
+            Runtime::Erlang => "erl",
+            _ => self.runtime.id(),
+        };
+        let port_roots = [(Path::new("/opt/local/lib"), "MacPorts")];
         let layout = DiscoveryLayout {
             name,
-            formula: name,
+            formula: self.runtime.id(),
             alternatives: &[],
-            system_roots: if self.runtime == Runtime::Ruby {
-                &ruby_roots
+            system_roots: if matches!(self.runtime, Runtime::Ruby | Runtime::Erlang) {
+                &port_roots
             } else {
                 &[]
             },
@@ -160,16 +165,18 @@ impl InterpreterModule {
             &permit,
             &self.environment,
             batch,
-            Some(match self.runtime {
-                Runtime::Ruby => ruby_bin,
-                Runtime::Perl => perl_bin,
-            }),
+            match self.runtime {
+                Runtime::Ruby => Some(ruby_bin),
+                Runtime::Perl => Some(perl_bin),
+                Runtime::Erlang => None,
+            },
         )?;
         let mut verified = BTreeMap::new();
         let mut report = InstallationScan::default();
         let rule = match self.runtime {
             Runtime::Ruby => "ruby/-v/1",
             Runtime::Perl => "perl/--version/1",
+            Runtime::Erlang => "erl/-version/1",
         };
         let home = self.projects.root().join("probe-home");
         if home.canonicalize()? != home {

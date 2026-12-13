@@ -10,7 +10,11 @@ fn call(app: &AppContext, route: &str, args: Value) -> Value {
 
 #[test]
 fn cold_group_start_and_service_refresh_keep_both_bindings() {
-    for module in ["ruby", "perl"] {
+    for (module, executable, marker) in [
+        ("ruby", "ruby", "ruby "),
+        ("perl", "perl", "v"),
+        ("erlang", "erl", "Erlang emulator version "),
+    ] {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();
         let home = root.join("data");
@@ -19,8 +23,7 @@ fn cold_group_start_and_service_refresh_keep_both_bindings() {
         let app = AppContext::open(home.clone()).unwrap();
         for (i, path) in dirs.iter().enumerate() {
             fs::create_dir_all(path).unwrap();
-            let exe = path.join(module);
-            let marker = if module == "ruby" { "ruby " } else { "v" };
+            let exe = path.join(executable);
             fs::write(&exe,format!("#!/bin/sh\nif [ $# = 1 ]; then sleep .2; echo '{marker}7.{i}.0'; exit; fi\necho {i} > ran; exec /bin/sleep 20\n")).unwrap();
             fs::set_permissions(exe, fs::Permissions::from_mode(0o700)).unwrap();
         }
@@ -32,8 +35,8 @@ fn cold_group_start_and_service_refresh_keep_both_bindings() {
         );
         let mut list = call(&app, &format!("{module}.ext.projects"), json!({}));
         for (i, path) in dirs.iter().enumerate() {
-            let row = json!({"id":"","comment":"cold","path":path,"binBin":path.join(module),"binVersion":"","binPath":"",
-                "isService":true,"commandType":"command","runCommand":format!("exec {module}"),"runFile":"",
+            let row = json!({"id":"","comment":"cold","path":path,"binBin":path.join(executable),"binVersion":"","binPath":"",
+                "isService":true,"commandType":"command","runCommand":format!("exec {executable}"),"runFile":"",
                 "projectPort":3210+i,"additionalProjectPorts":[],"configPath":[],"logPath":[],
                 "pidPath":"","isSudo":false,"envVarType":"none","envVar":"","envFile":"","runInTerminal":false});
             list = call(
@@ -47,7 +50,7 @@ fn cold_group_start_and_service_refresh_keep_both_bindings() {
         let app = AppContext::open(home).unwrap();
         // Invalidate the persisted fingerprints without changing either reported version.
         for path in &dirs {
-            let exe = path.join(module);
+            let exe = path.join(executable);
             fs::write(&exe, fs::read_to_string(&exe).unwrap() + "\n").unwrap();
         }
         let barrier = &Barrier::new(3);

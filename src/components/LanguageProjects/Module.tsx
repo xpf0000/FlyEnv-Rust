@@ -34,6 +34,7 @@ type Options = {
   managers?: readonly Manager[]
   archiveHomepage?: string
   catalogHomepage?: string
+  portPresenceOnly?: boolean
   staticSource?: (refreshInstalled: () => Promise<boolean>) => StaticController
   additional?: (refreshInstalled: () => Promise<boolean>, current: () => boolean, forgetRemoved: (bin: string) => Promise<void>) => {
     tabs: ModuleTab[]
@@ -50,6 +51,8 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
     const client = new ModuleClient<Installation, Operations>(metadata.typeFlag)
     const table = installationTable(metadata.typeFlag, metadata.label.en, client, current)
     const { list, provider } = table
+    // ServiceManager/base.vue always renders the six runtime columns.
+    provider.keepColumns = true
     const archive = options.archiveHomepage
       ? managedArchiveSource(metadata.typeFlag, metadata.label.en, client, table)
       : undefined
@@ -61,6 +64,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
           module: metadata.typeFlag,
           label: metadata.label.en,
           installed: list.refreshAfterChange,
+          portPresenceOnly: options.portPresenceOnly,
         })
       : undefined
     const homepage = options.archiveHomepage ?? options.catalogHomepage

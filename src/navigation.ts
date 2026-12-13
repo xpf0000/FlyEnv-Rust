@@ -118,14 +118,6 @@ export const modules: ModuleEntry[] = [
   },
   { id: "dotnet", en: ".NET", zh: ".NET", group: "language", icon: "dotnet", service: true },
   {
-    id: "erlang",
-    en: "Erlang",
-    zh: "Erlang",
-    group: "language",
-    icon: "erlang_logo",
-    service: true,
-  },
-  {
     id: "flutter",
     en: "Flutter",
     zh: "Flutter",
