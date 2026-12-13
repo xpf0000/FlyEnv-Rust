@@ -6847,6 +6847,241 @@
       ]
     },
     {
+      "id": "ZNS1",
+      "owner": "五个并列标签、空态与侧栏",
+      "source": [
+        "src/render/components/ZincSearch/Module.ts",
+        "src/render/components/ZincSearch/Index.vue",
+        "src/render/components/ZincSearch/aside.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/zincsearch.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/zincsearch-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "5 个顶级标签及双语 20 图与原版实际组件核对。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/zincsearch/README.md",
+        "docs/v1/evidence/macos/zincsearch-upstream.md"
+      ]
+    },
+    {
+      "id": "ZNS2",
+      "owner": "ZincSearch 官方版本、安装及发现",
+      "source": [
+        "src/fork/module/ZincSearch/index.ts",
+        "src/fork/module/Version/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/zincsearch.md",
+      "depends": [
+        "原版 Static 目录",
+        "官方 GitHub 摘要"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/zincsearch-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "两架构 28 项绑定同发行标签的准确文件名与摘要，包括旧版 Darwin 和 beta 后缀。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/zincsearch/README.md",
+        "docs/v1/evidence/macos/zincsearch-upstream.md"
+      ]
+    },
+    {
+      "id": "ZNS3",
+      "owner": "模块级环境配置、首次登录与文件安全",
+      "source": [
+        "src/render/components/ZincSearch/Config.vue",
+        "src/fork/module/ZincSearch/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/zincsearch.md",
+      "depends": [
+        "ZNS1"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/zincsearch-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "原模板、读取顺序与首次初始化保留，私有凭据不得进入启动诊断。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/zincsearch/README.md",
+        "docs/v1/evidence/macos/zincsearch-upstream.md"
+      ]
+    },
+    {
+      "id": "ZNS4",
+      "owner": "实际进程、就绪、持久化和两路启动日志",
+      "source": [
+        "src/render/components/ZincSearch/Logs.vue",
+        "src/fork/module/ZincSearch/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/zincsearch.md",
+      "depends": [
+        "ZNS2",
+        "ZNS3"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/zincsearch-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "两代官包分别用私有索引经过真实认证、检索、重启和 SIGTERM。stderr 保留正常停机消息。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/zincsearch/README.md",
+        "docs/v1/evidence/macos/zincsearch-upstream.md"
+      ]
+    },
+    {
+      "id": "ZNS5",
+      "owner": "运行态地球和真实归属浏览器地址",
+      "source": [
+        "src/render/components/ZincSearch/Index.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/zincsearch.md",
+      "depends": [
+        "ZNS4"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/zincsearch-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按实际运行地址及监听归属开启根路径，上游再重定向到 UI。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/zincsearch/README.md",
+        "docs/v1/evidence/macos/zincsearch-upstream.md"
+      ]
+    },
+    {
+      "id": "ZNS6",
+      "owner": "服务消费者、MCP 和保留索引的卸载",
+      "source": [
+        "src/fork/module/ZincSearch/index.ts",
+        "src/main/core/mcpToolMetadata.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/zincsearch.md",
+      "depends": [
+        "ZNS2",
+        "ZNS4"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/zincsearch-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "核对生命周期与公开路径，仅实际测试过的旧数据复制和跨版兼容可进入验收。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/zincsearch/README.md",
+        "docs/v1/evidence/macos/zincsearch-upstream.md"
+      ]
+    },
+    {
       "id": "surface.app-log",
       "owner": "Application journal / AppLog drawer",
       "source": [
