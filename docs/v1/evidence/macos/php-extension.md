@@ -33,3 +33,23 @@ python3 -B tests/ui/verify-php-extensions.py --fpm "$FLYENV_TEST_FPM_2" --screen
 - 第二条通过。临时 PTY 的 tap 退出 7 再重试，确认后才执行，拒绝重复 tap 和错名。未实际变更系统包。第三条探针 4/4，[英文 Brew](php-extension/en-php-extension-brew.png) · [中文 Brew](php-extension/zh-php-extension-brew.png) · [英文 Macports](php-extension/en-php-extension-port.png) · [中文 Macports](php-extension/zh-php-extension-port.png)。Brew 操作列 190，Macports 150，首行 y178.2±1。中文 Brew 搜索宽 179.44±1，其他 188。升级、清理、删除和安装在本探针只测回调。
 - 最后一条在临时 Cellar 使用真实 PHP 8.4.23 的克隆、受控 php-config 和包命令。正常 AppKit 先到[已加载](php-extension/window-loaded.png)，拒绝自动确认后未改动，显式确认后[命令失败](php-extension/window-failed-tap.png)，同页[重试成功](php-extension/window-brew.png)。搜索 XDEBUG-wide，复制指令和[模板](php-extension/window-xdebug.png)，重开只查一次包名，新增 http.so 后刷新[置顶和复制](php-extension/window-refresh.png)。移除该文件后从 Loaded 强刷，返回来源时已更新。最初测试在附加窗口用模拟剪贴板断言超时，改用 pbpaste 比对本轮写入的系统剪贴板值后全程通过。
 - 首次全仓重跑在文档测试阶段遇到并行修改导致的旧依赖。随后固定 Rust 文件执行 cargo test --locked --offline 退出 0，汇总 417 passed、94 ignored（含子进程用例）。再拆分文件快照后按上列命令复测并通过协议自测 61 个 DTO 或枚举、171 个模块方法。全仓审计仍为 91 错误和 69 警告。清理本轮 61 个已退出的测试可执行文件约 3.6 GiB。
+
+## PHE5 Homebrew 扩展操作
+
+在 macOS arm64 的私有目录运行。以下 AppKit 命令仍使用上面的 PHP 8.4.23，包管理器是具有独立 Cellar、opt 和回执的本地测试程序。PTY、复制、目录、配置、文件描述符和窗口为真实系统效果。未对本机 Homebrew 安装、升级或清理。
+
+```sh
+cargo test --locked --offline -p flyenv-terminal --lib --test managed
+cargo test --locked --offline -p flyenv-php --lib extension
+cargo test --locked --offline -p flyenv-application --test php_extensions --test php_packages --test mongodb_packages
+node --experimental-transform-types tests/architecture/homebrew-updates.mjs
+nsh test tests/ui/PhpExtensionTable.test.tsx --target macos
+python3 -B tests/ui/verify-php-extensions.py --fpm "$FLYENV_TEST_FPM_2" --screenshots-dir "$output"
+```
+
+- PTY 单测 9、受管进程 6，验证进程树收尾后只执行一次成功回调，复制期间保持互斥。退出 7 和取消后退出 0 均不触发复制。客户端离开不丢结果。PHP 单测 10 通过，2 项本机目录查询另见 PHE4。已有文件原子替换后旧文件描述符仍读到旧内容，拒绝链接越界、错误 keg 与空目录。
+- 应用测试私有 PTY 六次。失败退出 7，成功但缺库保留 0 和独立错误，用户明确再次安装才生成 yaml.so。升级 Xdebug 替换旧库，HTTP 预览时没有库，之后手工加入的文件未被覆盖。清理仅移除旧 keg，既有库与 ini 内容不变。错管理器、错行、跨模块、未确认、旧预览或旧指纹均拒绝。带修订号的 2.0_1 初测返回 Homebrew version changed，修复后接受 2.0_1，拒绝 2.0。
+- Node 7 组覆盖提交前取消、重挂、独立刷新、迟到预览、已提交与结果未知。重现 unknown 状态关闭抽屉后错误释放互斥，修复后不允许再次提交。
+- 正常 AppKit [包状态](php-extension/updates.png) → [确认升级](php-extension/preview.png)和[清理提示](php-extension/cleanup.png)均先取消，无命令。再确认[升级完成](php-extension/upgraded.png)，实查库字节。手改该文件后清理旧版未覆盖。YAML [缺库](php-extension/partial.png)切回 Loaded 再重挂，计数仍为一次，显式重试后[已安装](php-extension/installed.png)。原版扩展表同输入的 4 组探针复测通过，清理验证取消和确认两条分支。
+
+- 最终修订号与原版提示词复测通过。另跑 PhpExtensions、PackageCatalog、PackageCatalogUpgrade、BrewUpgradeDialog，TypeScript、NSH、格式、架构自测与运行时、四个变更 crate 的全部目标 Clippy 通过。wire 62 个 DTO 或枚举、171 个模块方法通过。ohmyrust audit 仍为 91 错误、69 警告。

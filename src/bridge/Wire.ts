@@ -206,6 +206,7 @@ export interface BrewUpgradeCatalog {
   failures: BrewUpgradeFailure[]
 }
 export interface BrewUpdatesRequest {
+  relatedBin?: string
   managerPath: string
   names: string[]
 }
@@ -223,6 +224,7 @@ export interface BrewUpgradePreview {
   targets: BrewServiceTarget[]
 }
 export interface BrewSelection {
+  relatedBin?: string
   managerPath: string
   name: string
   version: string
@@ -239,6 +241,13 @@ export interface BrewUpgradeRequest {
   session: BrewSession
   previewId: string
   keepOldVersions: boolean
+}
+export interface RelatedInstall {
+  session: BrewSession
+  bin: string
+  source: PackageSource
+  managerPath: string
+  name: string
 }
 export interface BrewCleanupRequest {
   session: BrewSession
@@ -296,6 +305,7 @@ export interface TerminalOpened {
   pid: number | null
 }
 export interface TerminalBatch {
+  postprocessError?: string
   data: string
   next: number
   more: boolean

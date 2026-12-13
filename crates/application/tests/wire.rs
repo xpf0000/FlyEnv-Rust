@@ -72,6 +72,7 @@ fn serialize_bridge_contracts() {
         resumed: false,
     };
     let batch = |code: Option<u32>| TerminalBatch {
+        postprocess_error: Some("copy error".into()),
         data: "hello".into(),
         next: 5,
         more: false,

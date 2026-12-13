@@ -50,8 +50,11 @@ export class CatalogOperations extends PackageTaskController {
   private updateOwner() {
     return { ...this.owner, catalog: () => this.catalogs.load("brew", true) }
   }
+  relatedOwner(bin: string, refresh: () => Promise<boolean>) {
+    return { ...this.updateOwner(), warnSeries: false, relatedBin: bin, related: refresh }
+  }
   ownBrewTerminal() {
-    return this.updates.visible() && this.updates.owns(this.owner.module)
+    return !this.updates.relatedBin() && this.updates.visible() && this.updates.owns(this.owner.module)
   }
   brewBusy() {
     return this.updates.busy() || super.pending()

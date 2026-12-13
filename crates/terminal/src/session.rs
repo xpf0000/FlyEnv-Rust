@@ -43,6 +43,12 @@ pub(super) enum Request {
 struct Process {
     #[cfg(target_os = "macos")]
     managed: Option<crate::managed::Managed>,
+    #[cfg(target_os = "macos")]
+    after_success: Option<crate::AfterSuccess>,
+    #[cfg(target_os = "macos")]
+    finishing: Option<thread::JoinHandle<Result<(), String>>>,
+    #[cfg(target_os = "macos")]
+    postprocess_error: Option<String>,
     child: Box<dyn Child + Send + Sync>,
     exit: Option<(u32, Option<String>)>,
     error: Option<String>,
@@ -55,6 +61,17 @@ impl Process {
 
     fn update(&mut self, _request: Request) -> Result<bool, String> {
         if self.exit.is_some() {
+            #[cfg(target_os = "macos")]
+            if let Some(worker) = self.finishing.take() {
+                if !worker.is_finished() {
+                    self.finishing = Some(worker);
+                    return Ok(false);
+                }
+                self.postprocess_error = worker
+                    .join()
+                    .unwrap_or_else(|_| Err("Terminal postprocessing panicked".into()))
+                    .err();
+            }
             return Ok(true);
         }
         #[cfg(target_os = "macos")]
@@ -68,6 +85,26 @@ impl Process {
         if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {
             self.error = None;
             self.exit = Some((status.exit_code(), status.signal().map(str::to_owned)));
+            // The first poller can be the watcher, admission check or close.
+            // Never run file I/O under the process lock. While the worker is
+            // alive the command tree is already reaped, so no more signals
+            // are sent, but the session still owns its mutation slot.
+            #[cfg(target_os = "macos")]
+            if let Some(work) = self.after_success.take()
+                && status.success()
+                && self.managed.as_ref().is_some_and(|tree| !tree.canceled())
+            {
+                match thread::Builder::new()
+                    .name("terminal-after-success".into())
+                    .spawn(work)
+                {
+                    Ok(worker) => {
+                        self.finishing = Some(worker);
+                        return Ok(false);
+                    }
+                    Err(error) => self.postprocess_error = Some(error.to_string()),
+                }
+            }
         }
         Ok(self.exit.is_some())
     }
@@ -86,6 +123,8 @@ pub(crate) struct Session {
 }
 
 pub(super) struct Prepared {
+    #[cfg(target_os = "macos")]
+    pub(super) after_success: Option<crate::AfterSuccess>,
     pair: portable_pty::PtyPair,
     reader: Box<dyn std::io::Read + Send>,
     input: Box<dyn Write + Send>,
@@ -102,6 +141,8 @@ impl Prepared {
         let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
         let input = pair.master.take_writer().map_err(|e| e.to_string())?;
         Ok(Self {
+            #[cfg(target_os = "macos")]
+            after_success: None,
             pair,
             reader,
             input,
@@ -119,6 +160,8 @@ impl Session {
         _lifetime: Lifetime,
     ) -> Result<Self, String> {
         let Prepared {
+            #[cfg(target_os = "macos")]
+            after_success,
             pair,
             reader,
             input,
@@ -134,6 +177,12 @@ impl Session {
         let process = Arc::new(Mutex::new(Process {
             #[cfg(target_os = "macos")]
             managed: matches!(_lifetime, Lifetime::Managed).then(crate::managed::Managed::default),
+            #[cfg(target_os = "macos")]
+            after_success,
+            #[cfg(target_os = "macos")]
+            finishing: None,
+            #[cfg(target_os = "macos")]
+            postprocess_error: None,
             child,
             exit: None,
             error: None,
@@ -182,13 +231,17 @@ impl Session {
         if let Some(error) = &proc.error {
             return Err(error.clone());
         }
-        let code = proc.exit.as_ref().map(|s| s.0);
-        let signal = proc.exit.as_ref().and_then(|s| s.1.as_deref());
+        let exit = proc.exit.as_ref();
+        #[cfg(target_os = "macos")]
+        let exit = exit.filter(|_| proc.finishing.is_none());
+        let code = exit.map(|s| s.0);
+        let signal = exit.and_then(|s| s.1.as_deref());
         let batch = lock(&self.output).read(after, code, signal);
         #[cfg(target_os = "macos")]
         if let Some(tree) = &proc.managed {
             return Ok(TerminalBatch {
                 canceled: tree.canceled(),
+                postprocess_error: proc.postprocess_error.clone(),
                 ..batch
             });
         }

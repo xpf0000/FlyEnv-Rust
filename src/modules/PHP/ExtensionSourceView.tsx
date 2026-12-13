@@ -1,5 +1,9 @@
 import { cleanup, Clipboard, View } from "nsh"
-import { Action, Empty } from "../../components/UI"
+import { Action, confirm, Empty } from "../../components/UI"
+import { UpgradeDialog } from "../../components/VersionManager/brew/UpgradeDialog"
+import { PackageTerminal } from "../../components/VersionManager/ManagerContent"
+import { UpdateWarning } from "../../components/VersionManager/ManagerTable"
+import { packageCommand } from "../../components/VersionManager/PackageSources"
 import type { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import { fail, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
@@ -12,13 +16,20 @@ registerMessages("phpExtensionCopy", {
   template: ["xdebug configuration template copied to clipboard", "xdebug配置模板已复制到剪贴板"],
 })
 
-export function ExtensionSourceView(p: { state: Extensions; operations: CatalogOperations }) {
+export function ExtensionSourceView(p: { bin: string; state: Extensions; operations: CatalogOperations }) {
   const state = p.state
   const source = state.source.value()
   if (source !== "brew" && source !== "port") return <View class="flex-1" testID="php-packages-default" />
   const catalog = state.packages
+  const task = p.operations.updates
+  const owner = p.operations.relatedOwner(p.bin, () => state.loadPackages(true))
+  const own = () => source === "brew" && task.relatedBin() === p.bin
+  const terminal = () => own() && task.visible()
   let mounted = true
-  cleanup(() => { mounted = false })
+  cleanup(() => {
+    mounted = false
+    task.releasePreview(owner)
+  })
   const tap = () => {
     const data = catalog.value()
     if (!mounted || !data?.missingTap || catalog.busy() || catalog.error()) return
@@ -29,26 +40,55 @@ export function ExtensionSourceView(p: { state: Extensions; operations: CatalogO
   })
   const action = async (kind: ExtensionAction, row: ExtensionRow) => {
     const data = catalog.value()
-    if (!data || !row.status || (kind !== "copy" && kind !== "template")) return
+    if (!mounted || !data || catalog.error() || state.packageBusy()) return
+    if (kind === "install" || kind === "upgrade" || kind === "cleanup") {
+      if (source !== "brew" || p.operations.brewBusy()) return
+      const name = row.libName
+      if (kind === "install") {
+        if (row.status) return
+        const command = packageCommand(source, { name, version: "", installationKnown: true, installed: [], active: null },
+          { path: data.managerPath, elevated: data.elevated })
+        if (!command || !await confirm("Homebrew", t("managerCatalog.confirm", { command }))) return
+        if (mounted && !p.operations.brewBusy() && !state.packageBusy() && catalog.value() === data)
+          task.installRelated(owner, data.managerPath, name)
+        return
+      }
+      const snapshot = state.updates?.get(name)
+      if (!snapshot || snapshot.identity.bin !== data.managerPath) return
+      const selection = { relatedBin: p.bin, managerPath: data.managerPath, name,
+        version: snapshot.availableVersion, fingerprint: snapshot.fingerprint }
+      if (kind === "upgrade" && snapshot.outdated && snapshot.eligible) await task.prepare(owner, selection)
+      if (kind === "cleanup" && snapshot.kegs.length > 1 && snapshot.reason !== "identity") task.cleanup(owner, selection)
+      return
+    }
+    if (!row.status || (kind !== "copy" && kind !== "template")) return
     const template = kind === "template"
     const text = template ? xdebugTemplate(row, data.outputDir) : directive(row)
     if (await Clipboard.writeText(text) === "failed") notify("clipboardError", undefined, true)
     else notify(template ? "phpExtensionCopy.template" : "phpExtensionCopy.link")
   }
   return <View class="flex-1 min-h-0">
-    <If when={!!catalog.error()}>
+    <If when={own() && !!task.preview()}>
+      <UpgradeDialog preview={task.preview()!} warnSeries={false}
+        confirm={keep => task.confirm(keep)} cancel={() => task.decline()} />
+    </If>
+    <If when={terminal()}><PackageTerminal task={task} /></If>
+    <If when={!terminal() && !!state.updates?.error()}>
+      <UpdateWarning error={state.updates?.error() ?? ""} />
+    </If>
+    <If when={!terminal() && !!catalog.error()}>
       <Empty label={catalog.error()} action={<Action id="php-packages-retry" label={t("retry")}
         onPress={() => void state.loadPackages(true)} />} />
     </If>
-    <If when={!!catalog.value()?.missingTap && !catalog.error()}>
+    <If when={!terminal() && !!catalog.value()?.missingTap && !catalog.error()}>
       <View class="flex-row items-center px-3 py-1">
         <Action id="php-packages-tap" label={t("managerCatalog.tap", { tap: catalog.value()?.missingTap ?? "" })}
           disabled={catalog.busy() || p.operations.brewBusy()} onPress={tap} />
       </View>
     </If>
-    <If when={!catalog.error()}>
-      <ExtensionTable source={source} rows={state.rows()} busy={state.packageBusy()} blocked
-        canRemove={false} upgrade={() => undefined} action={(kind, row) => void action(kind, row).catch(fail)} />
+    <If when={!terminal() && !catalog.error()}>
+      <ExtensionTable source={source} rows={state.rows()} busy={state.packageBusy()} blocked={source === "port" || p.operations.brewBusy()}
+        canRemove={false} upgrade={row => state.updates?.get(row.libName)} action={(kind, row) => void action(kind, row).catch(fail)} />
     </If>
   </View>
 }

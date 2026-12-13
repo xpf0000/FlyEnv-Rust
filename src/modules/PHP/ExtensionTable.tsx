@@ -3,6 +3,8 @@ import { Button } from "nsh/base"
 import download from "../../../assets/icons/element-plus/Download.svg"
 import link from "../../../assets/icons/element-plus/Link.svg"
 import installed from "../../../assets/icons/ok.svg"
+import type { BrewFormulaSnapshot } from "../../bridge"
+import { CleanupOldVersions } from "../../components/VersionManager/brew/CleanupOldVersions"
 import { Empty, font, Tip } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import { registerMessages, t } from "../../lang"
@@ -29,7 +31,7 @@ interface Props {
   blocked: boolean
   canRemove?: boolean
   action(kind: ExtensionAction, row: ExtensionRow): void
-  upgrade(row: ExtensionPackage): { outdated: boolean; eligible: boolean; cleanup: boolean } | undefined
+  upgrade(row: ExtensionPackage): BrewFormulaSnapshot | undefined
 }
 
 const prefix = "php-packages-"
@@ -43,7 +45,8 @@ function PackageRow(p: Omit<Props, "rows"> & { row: ExtensionRow }) {
   const actions = computed(() => {
     const items: ExtensionAction[] = []
     if (snapshot()?.outdated) items.push("upgrade")
-    if (snapshot()?.cleanup) items.push("cleanup")
+    const value = snapshot()
+    if (value && value.installedVersions.length > 1 && value.reason !== "identity") items.push("cleanup")
     if (p.row.status) {
       items.push("copy")
       if (p.row.name === "xdebug") items.push("template")
@@ -69,6 +72,12 @@ function PackageRow(p: Omit<Props, "rows"> & { row: ExtensionRow }) {
     <View class="flex-row flex-wrap px-3 py-2" style={{ width: p.source === "brew" ? 190 : 150 }}>
       <Each of={actions()} key={kind => kind}>
         {(kind, index) => {
+          if (kind() === "cleanup") return <View class={"h-[32.2px] justify-center" + (index() ? " ml-3" : "")}>
+            <CleanupOldVersions id={id("cleanup")} snapshot={snapshot()!} disabled={disabled("cleanup")}
+              confirm={value => {
+                if (value === snapshot() && !disabled("cleanup")) p.action("cleanup", p.row)
+              }} />
+          </View>
           const image = () => {
             const name = kind()
             return name === "upgrade" || name === "cleanup" ? undefined : images[name]
@@ -79,7 +88,7 @@ function PackageRow(p: Omit<Props, "rows"> & { row: ExtensionRow }) {
               (index() ? " ml-3" : "")}
             disabled={disabled(kind())} onPress={() => { if (!disabled(kind())) p.action(kind(), p.row) }}>
             <If when={!!image()} else={
-              <Text class={kind() === "cleanup" ? "text-sm text-brew-warning" : "text-sm text-primary"}>{label(kind())}</Text>
+              <Text class="text-sm text-primary">{label(kind())}</Text>
             }>
               <Image src={image()!} class="size-[17px] tint-primary" />
             </If>

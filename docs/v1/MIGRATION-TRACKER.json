@@ -3174,17 +3174,18 @@
     {
       "id": "PHE5",
       "owner": "PHP Homebrew extension installation and updates",
-      "source": ["src/render/components/PHP/Extension/Homebrew/ExtensionPackage.ts"],
-      "implementation": [],
+      "source": ["src/render/components/PHP/Extension/Homebrew/ExtensionPackage.ts", "src/render/components/PHP/Extension/Homebrew/setup.ts", "src/render/components/PHP/Extension/Homebrew/index.vue", "src/render/components/VersionManager/brew/Controller.ts", "scripts/homebrew-extension-package-test.ts", "scripts/homebrew-upgrade-controller-test.ts"],
+      "implementation": ["crates/modules/php/src/extension_catalog/approval.rs", "crates/modules/php/src/extension_copy.rs", "crates/core/src/package_manager/homebrew/upgrade.rs", "crates/core/src/package_manager/catalog/upgrade.rs", "crates/terminal/src/session.rs", "src/modules/PHP/ExtensionSourceView.tsx", "src/components/VersionManager/brew/Updates.ts"],
       "acceptance": "docs/v1/modules/php-extension.md",
       "depends": ["PHE4","BU7"],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
-      "platforms": {"macos": "NOT_RUN", "windows": "NOT_RUN", "linux": "NOT_RUN"},
-      "reviews": {"pre": "docs/v1/reviews/php-extension-pre.md"},
-      "reviewDecisions": {"pre": {"reviewer": "php_ext_pre", "result": "APPROVED"}},
-      "findings": [{"stage": "pre", "resolution": "见 php-extension.md 的 PHE5 与独立前审。"}],
-      "evidence": []
+      "status": "IMPLEMENTED",
+      "platforms": {"macos": "OS_VERIFIED", "windows": "NOT_RUN", "linux": "NOT_RUN"},
+      "reviews": {"pre": "docs/v1/reviews/php-extension-pre.md", "post": "docs/v1/reviews/php-extension-post.md"},
+      "reviewDecisions": {"pre": {"reviewer": "php_ext_pre", "result": "APPROVED"}, "post": {"reviewer": "php_upgrade_post", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "见 php-extension.md 的 PHE5 与独立前审。"}, {"stage": "post", "resolution": "PHE5 的通过范围与待验见 php-extension-post.md。"}],
+      "evidence": ["docs/v1/evidence/macos/php-extension.md"],
+      "platformRuns": {"macos": {"artifact": "docs/v1/evidence/macos/php-extension.md", "command": "python3 -B tests/ui/verify-php-extensions.py --fpm \"$FLYENV_TEST_FPM_2\" --screenshots-dir \"$output\"", "exitCode": 0}}
     },
     {
       "id": "PHE6",

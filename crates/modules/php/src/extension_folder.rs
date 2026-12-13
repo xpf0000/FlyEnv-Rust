@@ -64,7 +64,7 @@ impl PhpModule {
         Ok(directory)
     }
 
-    pub(super) fn extension_directory(&self, bin: &Path) -> Result<PathBuf> {
+    pub(super) fn configured_directory(&self, bin: &Path) -> Result<PathBuf> {
         let config = config_for(&self.paths(bin)?.cli)?;
         let identity = Fingerprint::read(&config).map_err(|_| {
             Error::new(
@@ -92,7 +92,11 @@ impl PhpModule {
                 "PHP changed during the extension directory query",
             ));
         }
-        let directory = path.canonicalize()?;
+        Ok(path.to_owned())
+    }
+
+    pub(super) fn extension_directory(&self, bin: &Path) -> Result<PathBuf> {
+        let directory = self.configured_directory(bin)?.canonicalize()?;
         if !directory.is_dir() {
             return Err(Error::new("phpConfig", "Invalid PHP extension directory"));
         }

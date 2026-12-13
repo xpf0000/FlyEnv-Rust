@@ -68,7 +68,7 @@ function installedFormula(row: PackageRow) {
 
 // One instance per module. A cached base catalog may be re-entered while the
 // previous metadata request is still in flight. Only the newest can publish.
-class BrewUpdates {
+export class BrewUpdates {
   private sequence = 0
   private readonly rows = signal(new Map<string, BrewFormulaSnapshot>())
   readonly error = signal("")
@@ -86,10 +86,13 @@ class BrewUpdates {
   }
 
   async load(data: PackageCatalog) {
+    const names = [...new Set(data.rows.filter(installedFormula).map(row => row.name))]
+    return this.loadNames(data.program?.path, names)
+  }
+
+  async loadNames(path: string | undefined, names: string[]) {
     this.clear()
     const sequence = this.sequence
-    const path = data.program?.path
-    const names = [...new Set(data.rows.filter(installedFormula).map(row => row.name))]
     if (!path || !names.length) return true
     try {
       const result = await this.read(path, names)

@@ -59,8 +59,8 @@ export class ModuleClient<
   check = (bin: string) => this.call<{ output: string }>("check", { bin })
   packageManagers = () => this.call<PackageManagers>("packageManagers")
   packageCatalog = (source: "brew" | "port") => this.call<PackageCatalog>("packageCatalog", { source })
-  brewUpdates = (managerPath: string, names: string[]) =>
-    this.call<BrewUpgradeCatalog>("brewUpdates", { managerPath, names } satisfies BrewUpdatesRequest)
+  brewUpdates = (managerPath: string, names: string[], relatedBin?: string) =>
+    this.call<BrewUpgradeCatalog>("brewUpdates", { managerPath, names, relatedBin } satisfies BrewUpdatesRequest)
   catalog = () => this.call<Version[]>("catalog")
   download = (args: Readonly<{ version: string }>) => this.call<Download>("download", args)
   cancel = () => this.call<Download>("cancel")

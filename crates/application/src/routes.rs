@@ -160,16 +160,18 @@ pub(crate) fn invoke(
             encode(flyenv_core::package_manager::catalog::upgrade::updates(
                 &spec,
                 parse(body)?,
+                module.related_packages(),
             )?)
         }
         #[cfg(target_os = "macos")]
         "brewPrepare" => {
             let spec = module.package_catalog().ok_or_else(unsupported)?;
-            encode(
-                runtime
-                    .packages
-                    .prepare_upgrade(name, &spec, parse(body)?)?,
-            )
+            encode(runtime.packages.prepare_upgrade(
+                name,
+                &spec,
+                parse(body)?,
+                module.related_packages(),
+            )?)
         }
         #[cfg(target_os = "macos")]
         "brewUpgrade" => {
@@ -192,11 +194,23 @@ pub(crate) fn invoke(
         #[cfg(target_os = "macos")]
         "brewCleanup" => {
             let spec = module.package_catalog().ok_or_else(unsupported)?;
-            encode(
-                runtime
-                    .packages
-                    .open_cleanup(&runtime.terminals, name, &spec, parse(body)?)?,
-            )
+            encode(runtime.packages.open_cleanup(
+                &runtime.terminals,
+                name,
+                &spec,
+                parse(body)?,
+                module.related_packages(),
+            )?)
+        }
+        #[cfg(target_os = "macos")]
+        "relatedInstall" => {
+            let provider = module.related_packages().ok_or_else(unsupported)?;
+            encode(runtime.packages.install_related(
+                &runtime.terminals,
+                name,
+                provider,
+                parse(body)?,
+            )?)
         }
         #[cfg(target_os = "macos")]
         "brewStopping" => {

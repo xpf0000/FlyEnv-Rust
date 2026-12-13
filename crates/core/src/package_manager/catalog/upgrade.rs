@@ -6,6 +6,7 @@ mod inspect;
 mod tests;
 
 use super::{CatalogSpec, PackageSource, Reader, brew, installation, locate, malformed};
+use flyenv_module_api::package_catalog::related::{Action, Change, Provider};
 use flyenv_platform::command::{Cancellation, check_active};
 use flyenv_shared::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -64,6 +65,8 @@ pub enum Scope {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UpdatesRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub related_bin: Option<PathBuf>,
     pub manager_path: PathBuf,
     pub names: Vec<String>,
 }
@@ -103,8 +106,28 @@ fn validate_manager(spec: &CatalogSpec, path: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn updates(spec: &CatalogSpec, request: UpdatesRequest) -> Result<Catalog> {
+fn require_provider(p: Option<&dyn Provider>) -> Result<&dyn Provider> {
+    p.ok_or_else(|| {
+        Error::new(
+            "unsupported_capability",
+            "Related packages are not registered",
+        )
+    })
+}
+
+pub fn updates(
+    spec: &CatalogSpec,
+    request: UpdatesRequest,
+    provider: Option<&dyn Provider>,
+) -> Result<Catalog> {
     validate_manager(spec, &request.manager_path)?;
+    if let Some(bin) = &request.related_bin {
+        if request.names.len() > 256 {
+            return Err(Error::new("argument", "Too many related packages"));
+        }
+        require_provider(provider)?.check_names(bin, &request.names)?;
+        return catalog(&request.manager_path, &request.names, Scope::InstalledOnly);
+    }
     if request.names.len() > 64 || request.names.iter().any(|name| !brew::allowed(name, spec)) {
         return Err(Error::new(
             "argument",
@@ -117,6 +140,8 @@ pub fn updates(spec: &CatalogSpec, request: UpdatesRequest) -> Result<Catalog> {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Selection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub related_bin: Option<PathBuf>,
     pub manager_path: PathBuf,
     pub name: String,
     pub version: String,
@@ -124,9 +149,35 @@ pub struct Selection {
 }
 
 impl Selection {
-    pub(crate) fn verify(&self, spec: &CatalogSpec) -> Result<Snapshot> {
+    pub(crate) fn authorize(
+        &self,
+        provider: Option<&dyn Provider>,
+        action: Action,
+    ) -> Result<Option<Change>> {
+        self.related_bin
+            .as_ref()
+            .map(|bin| {
+                require_provider(provider)?.authorize(
+                    bin,
+                    &self.manager_path,
+                    PackageSource::Brew,
+                    &self.name,
+                    action,
+                )
+            })
+            .transpose()
+    }
+    pub(crate) fn verify(&self, spec: &CatalogSpec, approval: Option<&Change>) -> Result<Snapshot> {
         validate_manager(spec, &self.manager_path)?;
-        if !spec.row_actions || !brew::allowed(&self.name, spec) {
+        if let Some(change) = approval {
+            (change.check)()?;
+        }
+        if !spec.row_actions
+            || match self.related_bin {
+                Some(_) => approval.is_none(),
+                None => !brew::allowed(&self.name, spec),
+            }
+        {
             return Err(Error::new(
                 "unsupported_capability",
                 "Unexpected Homebrew selection",
@@ -138,9 +189,13 @@ impl Selection {
         let snapshot = read_one(
             &identify(&self.manager_path)?,
             &formula,
-            Some(&self.version),
+            // Regular rows display upstream stable. Related rows come
+            // directly from the snapshot and include the formula revision.
+            self.related_bin.is_none().then_some(self.version.as_str()),
         )?;
-        if snapshot.fingerprint != self.fingerprint {
+        if snapshot.fingerprint != self.fingerprint
+            || (self.related_bin.is_some() && snapshot.available_version != self.version)
+        {
             return Err(Error::new(
                 "catalogChanged",
                 "Refresh the Homebrew catalog and confirm again",

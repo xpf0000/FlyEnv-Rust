@@ -14,6 +14,14 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+/// Bounded local work owned by a managed command. It must not call back into
+/// the terminal manager, which waits for this work during shutdown.
+#[cfg(target_os = "macos")]
+pub type AfterSuccess = Box<dyn FnOnce() -> Result<(), String> + Send + 'static>;
+
+#[cfg(all(test, target_os = "macos"))]
+mod after_success;
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum OpenMode {
     #[default]
@@ -137,6 +145,14 @@ impl Drop for Claim<'_> {
 
 #[cfg(target_os = "macos")]
 impl Reservation<'_> {
+    /// Bind the work before the child can exit. A resumed session always
+    /// retains the original work, even with no display attached.
+    #[must_use]
+    pub fn after_success(mut self, work: AfterSuccess) -> Self {
+        self.prepared.after_success = Some(work);
+        self
+    }
+
     pub fn launch(
         self,
         before_start: impl FnOnce() -> Result<(), String>,

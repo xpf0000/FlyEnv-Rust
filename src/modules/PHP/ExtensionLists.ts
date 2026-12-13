@@ -1,4 +1,5 @@
 import { signal } from "nsh"
+import type { BrewUpdates } from "../../components/VersionManager/PackageSources"
 import type { ExtensionCatalog, ExtensionSource, ExtensionFiles } from "./Wire"
 
 // Loading the CLI and resolving php-config fail independently. A missing
@@ -63,7 +64,7 @@ export class Extensions {
   packages: Snapshot<ExtensionCatalog>
   private offered = false
   constructor(read: () => Promise<string[]>, folder: () => Promise<ExtensionFiles>,
-    query: (list: boolean) => Promise<ExtensionCatalog>) {
+    query: (list: boolean) => Promise<ExtensionCatalog>, readonly updates?: BrewUpdates) {
     const catalog = () => new Snapshot(async () => {
       const value = await query(true)
       if (value.source !== this.source.value()) throw Error("PHP package source changed")
@@ -71,6 +72,7 @@ export class Extensions {
     })
     this.packages = catalog()
     this.source = new Snapshot(async () => (await query(false)).source, false, () => {
+      this.updates?.clear()
       this.packages.dispose()
       this.packages = catalog()
       this.offered = false
@@ -98,9 +100,20 @@ export class Extensions {
       return !this.folder.error()
     }
     const packages = this.packages
+    if (force) this.updates?.clear()
     // A different installation can add the shared tap while this pane is closed.
     await Promise.all([files, packages.load(force || !!packages.value()?.missingTap)])
-    return packages === this.packages && !packages.error() && !!packages.value()
+    const catalog = packages.value()
+    if (packages !== this.packages) return false
+    if (!catalog || packages.error()) {
+      this.updates?.clear()
+      return false
+    }
+    if (catalog.source === "brew" && this.updates && !catalog.missingTap) {
+      const ok = await this.updates.loadNames(catalog.managerPath, catalog.rows.map(row => row.libName))
+      return ok && !this.folder.error() && packages === this.packages
+    }
+    return true
   }
   rows() {
     const names = new Set(this.folder.value()?.files ?? [])
@@ -112,6 +125,7 @@ export class Extensions {
     return true
   }
   dispose() {
+    this.updates?.clear()
     this.source.dispose()
     this.packages.dispose()
     this.names.dispose()
@@ -122,12 +136,13 @@ export class Extensions {
 export class ExtensionLists {
   private rows = new Map<string, Extensions>()
   constructor(private read: (bin: string) => Promise<string[]>, private directory: (bin: string) => Promise<ExtensionFiles>,
-    private query: (bin: string, list: boolean) => Promise<ExtensionCatalog>) {}
+    private query: (bin: string, list: boolean) => Promise<ExtensionCatalog>,
+    private metadata?: (bin: string) => BrewUpdates) {}
 
   row(bin: string) {
     let item = this.rows.get(bin)
     if (!item) {
-      item = new Extensions(() => this.read(bin), () => this.directory(bin), list => this.query(bin, list))
+      item = new Extensions(() => this.read(bin), () => this.directory(bin), list => this.query(bin, list), this.metadata?.(bin))
       this.rows.set(bin, item)
     }
     return item

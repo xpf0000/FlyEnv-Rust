@@ -64,7 +64,12 @@ function Probe() {
                 </Button>
               </View>
               <ExtensionTable source={source()} rows={rows()} busy={busy()} blocked={blocked()}
-                upgrade={row => row.name === "redis" ? { outdated: true, eligible: eligible(), cleanup: true } : undefined}
+                upgrade={row => row.name === "redis" ? {
+                  identity: { bin: "/brew", prefix: "/", cellar: "/Cellar", arch: "arm64" },
+                  formula: row.libName, tap: "shivammathur/extensions", installedVersions: ["5", "6"],
+                  availableVersion: "7", kegs: ["5", "6"], affectedRacks: [], pinned: false,
+                  outdated: true, eligible: eligible(), fingerprint: "probe",
+                } : undefined}
                 action={(kind, row) => calls.update(list => [...list, kind + ":" + row.libName])} />
             </View>
           </View>

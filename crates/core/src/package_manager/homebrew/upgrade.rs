@@ -4,15 +4,16 @@ mod services;
 
 use super::{HomebrewCoordinator, Installation};
 use crate::package_manager::catalog::{
-    installation::identify,
+    installation::{formula_command, identify},
     upgrade::{Preview, Selection, ServiceTarget, Snapshot, require_multiple, with_impact},
 };
-use flyenv_module_api::package_catalog::CatalogSpec;
+use flyenv_module_api::package_catalog::{CatalogSpec, PackageSource, related};
 use flyenv_platform::command::check_active;
 use flyenv_shared::{Error, Result, lock};
 use flyenv_terminal::{CommandSpec, OpenMode, Opened, Program, SessionOptions, TerminalManager};
 use serde::{Deserialize, Serialize};
 use services::{StopMode, stop_all};
+use std::path::PathBuf;
 use std::{collections::VecDeque, sync::Mutex};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -46,6 +47,36 @@ pub struct Cancel {
     pub key: String,
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RelatedInstall {
+    pub session: Session,
+    pub bin: PathBuf,
+    pub manager_path: PathBuf,
+    pub name: String,
+    pub source: PackageSource,
+}
+
+struct PreparedUpgrade {
+    preview: Preview,
+    selection: Selection,
+    related: Option<related::Change>,
+}
+
+fn attach<'a>(
+    pty: flyenv_terminal::Reservation<'a>,
+    change: Option<related::Change>,
+    scope: &Installation,
+) -> flyenv_terminal::Reservation<'a> {
+    let Some(work) = change.and_then(|c| c.after_success) else {
+        return pty;
+    };
+    let scope = scope.clone();
+    pty.after_success(Box::new(move || {
+        work(&scope.prefix, &scope.cellar).map_err(|e| e.message)
+    }))
+}
+
 #[derive(Default)]
 struct Pending {
     current: Option<(String, String)>,
@@ -57,7 +88,7 @@ struct Pending {
 
 #[derive(Default)]
 pub(super) struct State {
-    previews: Mutex<VecDeque<(Preview, Selection)>>,
+    previews: Mutex<VecDeque<PreparedUpgrade>>,
     pending: Mutex<Pending>,
 }
 
@@ -95,8 +126,10 @@ impl HomebrewCoordinator {
         module: &str,
         spec: &CatalogSpec,
         selection: Selection,
+        provider: Option<&dyn related::Provider>,
     ) -> Result<Preview> {
-        let snapshot = with_impact(selection.verify(spec)?)?;
+        let related = selection.authorize(provider, related::Action::Upgrade)?;
+        let snapshot = with_impact(selection.verify(spec, related.as_ref())?)?;
         let targets = {
             let _starts = self.changing.write().unwrap_or_else(|p| p.into_inner());
             self.targets(&snapshot.installation(), StopMode::ConfirmedOwners)?
@@ -114,7 +147,11 @@ impl HomebrewCoordinator {
         if previews.len() >= 100 {
             previews.pop_front();
         }
-        previews.push_back((preview.clone(), selection));
+        previews.push_back(PreparedUpgrade {
+            preview: preview.clone(),
+            selection,
+            related,
+        });
         Ok(preview)
     }
 
@@ -169,11 +206,17 @@ impl HomebrewCoordinator {
             request.preview_id, request.keep_old_versions
         );
         self.submit(terminals, module, request.session, &owner, |options| {
-            let (preview, selection) = {
+            let PreparedUpgrade {
+                preview,
+                selection,
+                related,
+            } = {
                 let mut previews = lock(&self.upgrades.previews)?;
                 let index = previews
                     .iter()
-                    .position(|(p, _)| p.preview_id == request.preview_id && p.module == module)
+                    .position(|p| {
+                        p.preview.preview_id == request.preview_id && p.preview.module == module
+                    })
                     .ok_or_else(changed)?;
                 previews.remove(index).ok_or_else(changed)?
             };
@@ -184,7 +227,7 @@ impl HomebrewCoordinator {
             self.guarded(scope, |scope| {
                 let verify = || {
                     self.check_pending()?;
-                    let current = with_impact(selection.verify(spec)?)?;
+                    let current = with_impact(selection.verify(spec, related.as_ref())?)?;
                     if current != preview.snapshot {
                         return Err(changed());
                     }
@@ -222,7 +265,48 @@ impl HomebrewCoordinator {
                 if !request.keep_old_versions {
                     verify_cellar(snapshot)?;
                 }
-                self.launch(pty)
+                self.launch(attach(pty, related, scope))
+            })
+        })
+    }
+
+    pub fn install_related(
+        &self,
+        terminals: &TerminalManager,
+        module: &str,
+        provider: &dyn related::Provider,
+        request: RelatedInstall,
+    ) -> Result<Opened> {
+        let owner = format!(
+            "related:{:?}:{}:{}",
+            request.source,
+            request.bin.display(),
+            request.name
+        );
+        self.submit(terminals, module, request.session, &owner, |options| {
+            if request.source != PackageSource::Brew {
+                return Err(Error::new(
+                    "unsupported_capability",
+                    "Package manager is not registered for this operation",
+                ));
+            }
+            let change = provider.authorize(
+                &request.bin,
+                &request.manager_path,
+                request.source,
+                &request.name,
+                related::Action::Install,
+            )?;
+            self.check_pending()?;
+            let (command, scope) =
+                formula_command(Some(&request.manager_path), "install", &request.name, None)?;
+            self.guarded(scope.ok_or_else(changed)?, |scope| {
+                self.targets(scope, StopMode::Manual)?;
+                (change.check)()?;
+                let pty = terminals
+                    .reserve_managed(options, &owner, command)
+                    .map_err(terminal)?;
+                self.launch(attach(pty, Some(change), scope))
             })
         })
     }
@@ -233,13 +317,17 @@ impl HomebrewCoordinator {
         module: &str,
         spec: &CatalogSpec,
         request: CleanupRequest,
+        provider: Option<&dyn related::Provider>,
     ) -> Result<Opened> {
         let owner = format!(
             "cleanup:{}:{}",
             request.selection.name, request.selection.fingerprint
         );
         self.submit(terminals, module, request.session, &owner, |options| {
-            let row = require_multiple(request.selection.verify(spec)?)?;
+            let approved = request
+                .selection
+                .authorize(provider, related::Action::Cleanup)?;
+            let row = require_multiple(request.selection.verify(spec, approved.as_ref())?)?;
             self.guarded(row.installation(), |scope| {
                 self.targets(scope, StopMode::Manual)?;
                 self.check_pending()?;

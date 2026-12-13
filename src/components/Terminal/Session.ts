@@ -24,7 +24,7 @@ export class TerminalSession {
       opened?: (id: number) => void
       exited?: (id: number, code: number, canceled: boolean) => void
       ended?: (id: number) => void
-      drained?: (id: number, code: number, canceled: boolean) => void
+      drained?: (id: number, code: number, canceled: boolean, postprocessError?: string) => void
       disconnected?: (reason: unknown, stage: "open" | "read") => void
       focus: () => void
       reset: () => void
@@ -83,7 +83,7 @@ export class TerminalSession {
       if (batch.error) this.error.set(batch.error)
       this.recordExit(id, batch.code, batch.canceled)
       if (batch.finished && batch.code !== null)
-        this.events.drained?.(id, batch.code, batch.canceled)
+        this.events.drained?.(id, batch.code, batch.canceled, batch.postprocessError)
       if (!batch.finished && epoch === this.epoch) {
         this.timer = setTimeout(
           () => {

@@ -8,6 +8,8 @@ mod document;
 #[cfg(target_os = "macos")]
 mod extension_catalog;
 #[cfg(target_os = "macos")]
+mod extension_copy;
+#[cfg(target_os = "macos")]
 mod extension_folder;
 #[cfg(target_os = "macos")]
 mod extension_packages;
@@ -123,6 +125,12 @@ impl SoftwareModule for PhpModule {
     #[cfg(target_os = "macos")]
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         Some(catalog::spec())
+    }
+    #[cfg(target_os = "macos")]
+    fn related_packages(
+        &self,
+    ) -> Option<&dyn flyenv_module_api::package_catalog::related::Provider> {
+        Some(self)
     }
     #[cfg(target_os = "macos")]
     fn additional_taps(&self) -> &'static [&'static str] {

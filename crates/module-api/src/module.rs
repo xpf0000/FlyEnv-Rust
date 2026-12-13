@@ -232,6 +232,10 @@ pub trait SoftwareModule: Send + Sync {
     fn additional_taps(&self) -> &'static [&'static str] {
         &[]
     }
+    #[cfg(target_os = "macos")]
+    fn related_packages(&self) -> Option<&dyn crate::package_catalog::related::Provider> {
+        None
+    }
     fn homebrew_formula(&self) -> Option<&'static str> {
         None
     }

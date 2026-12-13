@@ -48,7 +48,10 @@ for (const mode of ["en", "zh"]) {
       expect(app.count(id("cleanup-redis"))).toBe(brew ? 1 : 0)
       if (brew) {
         await click("upgrade", "redis")
+        await app.press(id("cleanup-redis"))
+        await app.press("id:brew-cleanup-cancel")
         await click("cleanup", "redis")
+        await app.press("id:brew-cleanup-confirm")
         await app.press("id:probe-eligible")
         expect(app.enabled(id("upgrade-redis"))).toBe(false)
         expect(app.enabled(id("cleanup-redis"))).toBe(true)

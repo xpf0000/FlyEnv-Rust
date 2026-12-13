@@ -8,7 +8,7 @@ import { UpgradeDialog } from "./brew/UpgradeDialog"
 import type { BrewUpdates } from "./brew/Updates"
 
 export function ManagerContent(p: Parameters<typeof ManagerTable>[0]) {
-  const task = () => p.manager === "brew" ? p.operations?.updates : undefined
+  const task = () => p.manager === "brew" && !p.operations?.updates?.relatedBin() ? p.operations?.updates : undefined
   return <View class="flex-1 min-h-0">
     <If when={!!task()?.preview()}>
       <UpgradeDialog preview={task()!.preview()!} warnSeries={task()!.warnSeries()}

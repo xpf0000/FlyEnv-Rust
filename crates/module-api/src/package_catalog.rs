@@ -138,3 +138,35 @@ pub struct CatalogOpen {
     pub rows: u32,
     pub cols: u32,
 }
+
+/// A second catalog tied to one verified installation. The provider owns
+/// membership checks and local file effects, never the PTY command line.
+#[cfg(target_os = "macos")]
+pub mod related {
+    use super::PackageSource;
+    use flyenv_shared::Result;
+    use std::path::Path;
+
+    pub enum Action {
+        Install,
+        Upgrade,
+        Cleanup,
+    }
+    pub type Completion = Box<dyn FnOnce(&Path, &Path) -> Result<()> + Send>;
+
+    pub struct Change {
+        pub check: Box<dyn Fn() -> Result<()> + Send>,
+        pub after_success: Option<Completion>,
+    }
+    pub trait Provider: Send + Sync {
+        fn check_names(&self, bin: &Path, names: &[String]) -> Result<()>;
+        fn authorize(
+            &self,
+            bin: &Path,
+            manager: &Path,
+            source: PackageSource,
+            name: &str,
+            action: Action,
+        ) -> Result<Change>;
+    }
+}

@@ -2,7 +2,7 @@ use flyenv_core::package_manager::catalog::upgrade::{
     Catalog, Failure, Identity, Preview, Selection, ServiceTarget, Snapshot, UpdatesRequest,
 };
 use flyenv_core::package_manager::homebrew::upgrade::{
-    Cancel, CleanupRequest, Session, UpgradeRequest,
+    Cancel, CleanupRequest, RelatedInstall, Session, UpgradeRequest,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -40,6 +40,7 @@ pub(super) fn samples(common: &mut BTreeMap<&str, Value>) {
         error: "timeout".into(),
     };
     let selection = Selection {
+        related_bin: None,
         manager_path: identity.bin.clone(),
         name: "php".into(),
         version: "8.4".into(),
@@ -54,6 +55,16 @@ pub(super) fn samples(common: &mut BTreeMap<&str, Value>) {
     };
     common.insert("BrewSelection", json!([selection]));
     common.insert("BrewSession", json!([session]));
+    common.insert(
+        "RelatedInstall",
+        json!([RelatedInstall {
+            session: session.clone(),
+            bin: target.bin.clone(),
+            manager_path: identity.bin.clone(),
+            source: flyenv_module_api::package_catalog::PackageSource::Brew,
+            name: "shivammathur/extensions/xdebug@8.3".into(),
+        }]),
+    );
     common.insert(
         "BrewCancel",
         json!([Cancel {
@@ -96,6 +107,7 @@ pub(super) fn samples(common: &mut BTreeMap<&str, Value>) {
     common.insert(
         "BrewUpdatesRequest",
         json!([UpdatesRequest {
+            related_bin: Some(target.bin.clone()),
             manager_path: identity.bin,
             names: vec!["php".into()]
         }]),

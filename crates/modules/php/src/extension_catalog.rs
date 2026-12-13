@@ -1,4 +1,5 @@
 //! Select a source from the scanned installation. The UI only chooses a row.
+mod approval;
 use super::{
     extension_folder::config_for,
     extension_packages::{ExtensionPackage, parse},

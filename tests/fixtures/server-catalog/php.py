@@ -51,6 +51,47 @@ for source, rack, stable, installed in [
                       linked_keg=installed[-1] if installed else None, tap=source, dependencies=[],
                       pinned=rack != "php", outdated=True)
 
+extension_rows = {}
+if (base / "extensions-updates").is_file() and extensions.exists():
+    for rack, library in [("yaml@8.4", "yaml.so"), ("xdebug@8.4", "xdebug.so"), ("pecl_http@8.4", "http.so")]:
+        name = extension_tap + "/" + rack
+        directory = base / "Cellar" / rack
+        installed = [v for v in ("1.0", "1.1", "2.0") if (directory / v / "INSTALL_RECEIPT.json").is_file()]
+        extension_rows[name] = library
+        rows[name] = dict(name=rack, full_name=name, tap=extension_tap, versions=dict(stable="2.0"),
+                          installed=[dict(version=v) for v in installed], dependencies=[], pinned=False, revision=1,
+                          outdated=bool(installed) and "2.0" not in installed)
+
+
+def change_extension(name):
+    action = args[0]
+    expected = [action] + ([] if action == "cleanup" else ["--formula"]) + ["--verbose", name]
+    assert args == expected
+    assert os.getenv("HOMEBREW_NO_AUTO_UPDATE") == os.getenv("HOMEBREW_NO_ANALYTICS") == "1"
+    change()
+    rack = rows[name]["name"]
+    directory = base / "Cellar" / rack
+    if action == "cleanup":
+        assert len(rows[name]["installed"]) > 1
+        for item in rows[name]["installed"][:-1]:
+            old = directory / item["version"]
+            (old / "INSTALL_RECEIPT.json").unlink()
+            old.rmdir()
+        return
+    keg = directory / "2.0"
+    modules = keg / "lib/php/modules"
+    modules.mkdir(parents=True, exist_ok=True)
+    (keg / "INSTALL_RECEIPT.json").write_text(json.dumps({"source": {"tap": extension_tap}}))
+    if not (base / "extensions-no-library").exists():
+        (keg / "lib/first.so").write_text("ignore")
+        (modules / extension_rows[name]).write_text(rack + " 2.0")
+    opt = base / "opt" / rack
+    opt.parent.mkdir(exist_ok=True)
+    if opt.is_symlink():
+        opt.unlink()
+    opt.symlink_to(keg, target_is_directory=True)
+
+
 if args == ["--prefix"]:
     print(base)
 elif args == ["--cellar"]:
@@ -83,12 +124,17 @@ elif args[0] == "info" and args[-2:] == ["--json", "--formula"]:
     assert active.exists() or all(arg.startswith(core + "/") for arg in args[1:-2])
     print(json.dumps([rows[name] for name in args[1:-2]]))
 elif args == ["info", "--json=v2", "--installed", "--formula"]:
-    print(json.dumps(dict(formulae=[rows[core + "/php"], rows[tap + "/php@8.4"]])))
+    installed = [rows[core + "/php"], rows[tap + "/php@8.4"]]
+    installed.extend(rows[name] for name in extension_rows if rows[name]["installed"])
+    print(json.dumps(dict(formulae=installed)))
 elif args[:3] == ["info", "--json=v2", "--formula"]:
     print(json.dumps(dict(formulae=[rows[name] for name in args[3:]])))
 elif args[:3] == ["outdated", "--json=v2", "--formula"]:
-    print(json.dumps(dict(formulae=[dict(name=rows[name]["name"]) for name in args[3:]])))
-    sys.exit(1)
+    outdated = [dict(name=rows[name]["name"]) for name in args[3:] if rows[name]["outdated"]]
+    print(json.dumps(dict(formulae=outdated)))
+    sys.exit(1 if outdated else 0)
+elif args[0] in ("install", "upgrade", "cleanup") and args[-1] in extension_rows:
+    change_extension(args[-1])
 elif args[0] in ("install", "uninstall"):
     change()
 else:

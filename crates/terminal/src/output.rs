@@ -14,6 +14,8 @@ pub struct TerminalBatch {
     pub more: bool,
     pub truncated: bool,
     pub error: Option<String>,
+    #[serde(rename = "postprocessError", skip_serializing_if = "Option::is_none")]
+    pub postprocess_error: Option<String>,
     pub code: Option<u32>,
     pub finished: bool,
     pub canceled: bool,
@@ -66,6 +68,7 @@ impl Output {
             more: next < end,
             truncated: after < self.first,
             error: self.error.clone(),
+            postprocess_error: None,
             code: exit,
             finished: finished && exit.is_some(),
             canceled: false,

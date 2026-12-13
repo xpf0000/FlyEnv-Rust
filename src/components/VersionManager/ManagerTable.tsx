@@ -126,17 +126,7 @@ export function ManagerTable(p: {
         </View>
       </If>
       <If when={!port() && !!p.catalog.updates?.error()}>
-        <View testID="brew-update-warning" class="min-h-[68.5px] flex-row items-center gap-[14px] bg-brew-warning/10 px-[18px] py-2">
-          <View class="size-6 rounded-full items-center justify-center bg-brew-warning">
-            <Text class="text-base font-semibold text-primary-foreground">!</Text>
-          </View>
-          <View class="flex-1 gap-1">
-            <Text class="text-base text-brew-warning">{t("managerCatalog.updateFailed")}</Text>
-            <Scroll style={{ maxHeight: 100 }}>
-              <Text class="select-text text-sm text-brew-warning">{p.catalog.updates?.error()}</Text>
-            </Scroll>
-          </View>
-        </View>
+        <UpdateWarning error={p.catalog.updates?.error() ?? ""} />
       </If>
       <Each of={p.catalog.data()?.warnings ?? []}>
         {(warning) => (
@@ -311,4 +301,18 @@ export function ManagerTable(p: {
       </Scroll>
     </View>
   )
+}
+
+export function UpdateWarning(p: { error: string }) {
+  return <View testID="brew-update-warning" class="min-h-[68.5px] flex-row items-center gap-[14px] bg-brew-warning/10 px-[18px] py-2">
+    <View class="size-6 rounded-full items-center justify-center bg-brew-warning">
+      <Text class="text-base font-semibold text-primary-foreground">!</Text>
+    </View>
+    <View class="flex-1 gap-1">
+      <Text class="text-base text-brew-warning">{t("managerCatalog.updateFailed")}</Text>
+      <Scroll style={{ maxHeight: 100 }}>
+        <Text class="select-text text-sm text-brew-warning">{p.error}</Text>
+      </Scroll>
+    </View>
+  </View>
 }

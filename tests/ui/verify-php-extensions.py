@@ -48,6 +48,11 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-ext-") as tmp:
         shutil.copyfile(root / "tests/fixtures/server-catalog/php.py", managers / exe)
     (managers / "php-test").touch()
     (managers / "tap").touch()
+    (managers / "extensions-updates").touch()
+    for path in ("xdebug@8.4/1.0", "xdebug@8.4/1.1", "pecl_http@8.4/1.1"):
+        receipt = managers / "Cellar" / path / "INSTALL_RECEIPT.json"
+        receipt.parent.mkdir(parents=True)
+        receipt.write_text(json.dumps({"source": {"tap": "shivammathur/extensions"}}))
     fpm = args.fpm.resolve(strict=True)
     version = subprocess.check_output([fpm, "-n", "-v"], env=env, text=True).splitlines()[0].split()[1]
     assert version.startswith("8.4.")
@@ -105,3 +110,48 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-ext-") as tmp:
         assert (managers / "calls").read_text().count("brew search --formula") == 2
         assert (managers / "mutations").read_text().splitlines() == ["brew tap shivammathur/extensions"] * 2
         print("Private extension tap, per-bin reuse, directory refresh and Xdebug clipboard passed.", flush=True)
+
+        def finished(message):
+            return wait("brew-task-terminal") + f'await app.waitFor("text:{message}",{{timeout:40000}})\n'
+
+        changes = managers / "mutations"
+        library = extensions / "xdebug.so"
+        upgrade = "php-packages-upgrade-xdebug"
+        cleanup = "php-packages-cleanup-xdebug"
+        install = "php-packages-install-yaml"
+        confirm = "brew-upgrade-confirm"
+        end = press("brew-task-end") + gone("brew-task-terminal")
+        steps(menu + source + wait(upgrade) + wait(cleanup) + shot("updates")
+              + press(upgrade) + wait(confirm) + shot("preview")
+              + press("brew-upgrade-keep") + wait("brew-upgrade-cleanup")
+              + press("brew-upgrade-cancel") + gone(confirm)
+              + press(cleanup) + wait("brew-cleanup-cancel") + shot("cleanup")
+              + press("brew-cleanup-cancel") + gone("brew-cleanup-confirm"))
+        assert len(changes.read_text().splitlines()) == 2 and library.read_text() == "sample"
+        steps(press(upgrade) + wait(confirm) + press(confirm)
+              + finished("Update succeeded. Complete related configuration and start services manually.")
+              + shot("upgraded") + end + gone(upgrade) + wait(cleanup))
+        assert library.read_text() == "xdebug@8.4 2.0"
+        library.write_text("preserve")
+        steps(press(cleanup) + press("brew-cleanup-confirm") + finished("Homebrew operation succeeded.")
+              + end + gone(cleanup) + wait(install))
+        assert library.read_text() == "preserve"
+        assert not (managers / "Cellar/xdebug@8.4/1.1").exists()
+        (managers / "extensions-no-library").touch()
+        steps('app.onDialog(()=>"Confirm")\n' + press(install)
+              + finished("Homebrew completed, but a follow-up step failed. Check the logs.") + shot("partial")
+              + press("php-extensions-loaded") + wait("php-extension-core") + source
+              + finished("Homebrew completed, but a follow-up step failed. Check the logs.") + end + wait(install))
+        assert not (extensions / "yaml.so").exists()
+        assert len(changes.read_text().splitlines()) == 5
+        (managers / "extensions-no-library").unlink()
+        steps('app.onDialog(()=>"Confirm")\n' + press(install)
+              + finished("Homebrew operation succeeded.") + end + wait("php-packages-copy-yaml")
+              + shot("installed") + press("php-extensions-close"))
+        assert (extensions / "yaml.so").read_text() == "yaml@8.4 2.0"
+        assert changes.read_text().splitlines()[2:] == [
+            "brew upgrade --formula --verbose shivammathur/extensions/xdebug@8.4",
+            "brew cleanup --verbose shivammathur/extensions/xdebug@8.4",
+            *["brew install --formula --verbose shivammathur/extensions/yaml@8.4"] * 2,
+        ]
+        print("Extension upgrade, cleanup, partial success, reattachment and explicit retry passed.", flush=True)

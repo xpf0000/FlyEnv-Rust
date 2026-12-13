@@ -6,7 +6,7 @@ import { VersionDocuments, type FileOwner } from "../../components/ModulePage/Ve
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import VersionManager from "../../components/VersionManager/Index"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
-import { PackageSources } from "../../components/VersionManager/PackageSources"
+import { BrewUpdates as BrewMetadata, PackageSources } from "../../components/VersionManager/PackageSources"
 import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { installationTable } from "../../components/ServiceManager/Installations"
@@ -189,6 +189,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
       bin => client.specific("loadedExtensions", { bin }),
       bin => client.specific("extensionFiles", { bin }),
       (bin, list) => client.specific("extensionCatalog", { bin, list }),
+      bin => new BrewMetadata((path, names) => client.brewUpdates(path, names, bin)),
     )
     // Main unmounts the router while a PTY is visible. Resume the clicked
     // row and source only after a terminal detour, never on a fresh row click.
@@ -214,9 +215,9 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
         const row = props.row, bin = row.bin
         const state = extensions.row(bin)
         void state.open()
-        const Packages = () => <ExtensionSourceView state={state} operations={operations} />
+        const Packages = () => <ExtensionSourceView bin={bin} state={state} operations={operations} />
         return <ExtensionsView resume={inSource} sourceChanged={show => { inSource = show }} source={state.source.value()} sourceBusy={state.source.busy()} packages={Packages}
-          packageBusy={state.packageBusy()} packageRefresh={() => void state.loadPackages(true)}
+          packageBusy={state.packageBusy() || operations.brewBusy()} packageRefresh={() => void state.loadPackages(true)}
           close={() => { inSource = false; extensionFor.set(null) }} openIni={() => openIni(row)}
           folder={() => void client.specific("extensionFolder", { bin, open: true }).catch(fail)}
           directory={state.folder.value()?.path ?? ""} directoryError={state.folder.error()}

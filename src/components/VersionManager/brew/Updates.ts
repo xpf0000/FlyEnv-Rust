@@ -1,7 +1,7 @@
 import { signal } from "nsh"
 import {
   BackendError, request, type BrewCancel, type BrewCleanupRequest, type BrewFormulaSnapshot,
-  type BrewSelection, type BrewUpgradePreview, type BrewUpgradeRequest, type PackageRow,
+  type BrewSelection, type BrewUpgradePreview, type BrewUpgradeRequest, type PackageRow, type RelatedInstall,
 } from "../../../bridge"
 import { fail, notify } from "../../../core/Notification"
 import { registerMessages, t } from "../../../lang"
@@ -18,6 +18,8 @@ registerMessages("brewTask", {
   running: ["Running Homebrew…", "正在执行 Homebrew…"],
   refreshing: ["Refreshing installed versions…", "正在刷新安装清单…"],
   succeeded: ["Update succeeded. Complete related configuration and start services manually.", "更新成功，请手动完成相关配置并启动服务。"],
+  related: ["Extensions", "扩展"],
+  postprocessFailed: ["Homebrew completed, but a follow-up step failed. Check the logs.", "Homebrew 操作已完成，但后续步骤失败，请查看日志。"],
   cleaned: ["Homebrew operation succeeded.", "Homebrew 操作成功。"],
   failed: ["Update failed. Check logs.", "更新失败，请查看日志。"],
   refreshFailed: ["Update succeeded, but refreshing the lists failed. Refresh manually.", "更新成功，但列表刷新失败，请手动刷新。"],
@@ -28,10 +30,12 @@ registerMessages("brewTask", {
 })
 
 type Phase = "idle" | "checking" | "stopping" | "running" | "refreshing" |
-  "succeeded" | "cleaned" | "failed" | "refreshFailed" | "unknown"
+  "succeeded" | "cleaned" | "failed" | "postprocessFailed" | "refreshFailed" | "unknown"
 
 interface Owner {
   module: string
+  relatedBin?: string
+  related?(): Promise<boolean>
   warnSeries?: boolean
   installed(): Promise<boolean>
   catalog(): Promise<boolean>
@@ -69,6 +73,7 @@ export class BrewUpdates {
   readonly phase = signal<Phase>("idle")
   readonly preview = signal<BrewUpgradePreview | null>(null)
   readonly visible = signal(false)
+  readonly relatedBin = signal("")
   readonly cancelRequested = signal(false)
   readonly error = signal("")
   private owner?: Owner
@@ -87,7 +92,7 @@ export class BrewUpdates {
   }
   warnSeries() { return this.owner?.warnSeries }
   finished() {
-    return ["succeeded", "cleaned", "failed", "refreshFailed", "unknown"].includes(this.phase())
+    return ["succeeded", "cleaned", "failed", "postprocessFailed", "refreshFailed", "unknown"].includes(this.phase())
   }
   status() {
     return this.phase() === "failed" && !this.upgrade ? "brewTask.fail" : "brewTask." + this.phase()
@@ -110,20 +115,34 @@ export class BrewUpdates {
 
   async prepare(owner: Owner, row: BrewSelection) {
     if (this.busy()) return
+    if (this.visible()) this.dismiss()
     this.owner = owner
+    this.relatedBin.set(owner.relatedBin ?? "")
     this.phase.set("checking")
     const token = ++this.sequence
     try {
       const preview = await request<BrewUpgradePreview>(owner.module + ".brewPrepare", row)
       if (token === this.sequence) this.preview.set(preview)
     } catch (error) {
-      if (token === this.sequence) fail(detail(error))
+      if (token === this.sequence) {
+        this.decline()
+        fail(detail(error))
+      }
     } finally {
       if (token === this.sequence) this.phase.set("idle")
     }
   }
+  // Previews belong to the drawer that requested them. A submitted
+  // command keeps its own terminal and can be reattached after unmount.
+  releasePreview(owner: Owner) {
+    if (this.owner !== owner || this.visible() || this.finished()) return
+    this.sequence++
+    this.decline()
+    this.phase.set("idle")
+  }
   decline() {
     this.preview.set(null)
+    this.relatedBin.set("")
     this.owner = undefined
   }
   confirm(keepOldVersions: boolean) {
@@ -147,8 +166,14 @@ export class BrewUpdates {
   cleanup(owner: Owner, selection: BrewSelection) {
     if (!this.busy()) this.launch(owner, { selection })
   }
-  private launch(owner: Owner, action: { previewId: string; keepOldVersions: boolean } | { selection: BrewSelection }) {
+  installRelated(owner: Owner, managerPath: string, name: string) {
+    if (!this.busy() && owner.relatedBin) this.launch(owner, { managerPath, name, bin: owner.relatedBin })
+  }
+  private launch(owner: Owner, action: { previewId: string; keepOldVersions: boolean } |
+    { selection: BrewSelection } | { managerPath: string; name: string; bin: string }) {
+    if (this.visible()) this.dismiss()
     this.owner = owner
+    this.relatedBin.set(owner.relatedBin ?? "")
     const token = ++this.sequence
     const key = this.key = "brew:update:" + Date.now() + ":" + token
     this.upgrade = "previewId" in action
@@ -160,6 +185,10 @@ export class BrewUpdates {
       namespace: owner.module, key, title: () => "Homebrew", channel: nativeTerminalChannel,
       open: size => {
         const session = { ...size, key, confirmed: !size.resumeOnly }
+        if ("bin" in action)
+          return request<TerminalOpened>(owner.module + ".relatedInstall", {
+            session, source: "brew", ...action,
+          } satisfies RelatedInstall)
         return "previewId" in action
           ? request<TerminalOpened>(owner.module + ".brewUpgrade", { session, ...action } satisfies BrewUpgradeRequest)
           : request<TerminalOpened>(owner.module + ".brewCleanup", { session, ...action } satisfies BrewCleanupRequest)
@@ -180,7 +209,7 @@ export class BrewUpdates {
         this.logs = (this.logs + data).slice(-65536)
         this.display?.write(data)
       },
-      drained: (id, code, canceled) => void this.finish(owner, token, id, code, canceled),
+      drained: (id, code, canceled, error) => void this.finish(owner, token, id, code, canceled, error),
       disconnected: (error, stage) => {
         if (token !== this.sequence) return
         const unknown = stage === "read" || !(error instanceof BackendError) || ["native_error", "worker"].includes(error.code)
@@ -195,26 +224,28 @@ export class BrewUpdates {
     this.visible.set(true)
     void terminal.attach(false)
   }
-  private async finish(owner: Owner, token: number, id: number, code: number, canceled: boolean) {
+  private async finish(owner: Owner, token: number, id: number, code: number, canceled: boolean, postprocess?: string) {
     if (this.sequence !== token) return
     this.phase.set("refreshing")
-    const [catalog, installed, closed] = await Promise.allSettled([
+    const [catalog, installed, related, closed] = await Promise.allSettled([
       Promise.resolve().then(owner.catalog),
       Promise.resolve().then(owner.installed),
+      Promise.resolve().then(owner.related ?? (() => true)),
       nativeTerminalChannel.close(id),
     ])
     if (this.sequence !== token) return
-    const failed = [catalog, installed].flatMap((result, index) => {
-      const name = index ? t("installed") : "Homebrew"
+    const failed = [catalog, installed, related].flatMap((result, index) => {
+      const name = ["Homebrew", t("installed"), t("brewTask.related")][index]
       if (result.status === "rejected") return [name + " · " + detail(result.reason)]
       return result.value ? [] : [name]
     })
     const messages = []
     if (code !== 0) messages.push(t("terminalExit", { code }))
+    if (postprocess) messages.push(postprocess)
     if (failed.length) messages.push(t("packageRefreshFailed", {sources: failed.join(", ")}))
     if (closed.status === "rejected") messages.push(detail(closed.reason))
     this.error.set(messages.join("\n"))
-    this.phase.set(code !== 0 || canceled ? "failed" : failed.length ? "refreshFailed" : this.upgrade ? "succeeded" : "cleaned")
+    this.phase.set(code !== 0 || canceled ? "failed" : postprocess ? "postprocessFailed" : failed.length ? "refreshFailed" : this.upgrade ? "succeeded" : "cleaned")
     if (canceled && !failed.length && closed.status === "fulfilled") this.dismiss()
     else notify(this.status(), this.error(), messages.length > 0)
   }
@@ -232,6 +263,7 @@ export class BrewUpdates {
     this.logs = ""
     if (this.phase() !== "unknown") {
       this.owner = undefined
+      this.relatedBin.set("")
       this.phase.set("idle")
     }
   }
