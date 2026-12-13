@@ -6609,6 +6609,244 @@
       ]
     },
     {
+      "id": "NEO1",
+      "owner": "Neo4j 四页、Java 栏与运行态浏览器入口",
+      "source": [
+        "src/render/components/Neo4j/Index.vue",
+        "src/render/components/Neo4j/aside.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/neo4j.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/neo4j-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "独立盲审与主清单 NEO1 已交叉核对，后续断言见 neo4j.md。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/neo4j/README.md",
+        "docs/v1/evidence/macos/neo4j-upstream.md"
+      ]
+    },
+    {
+      "id": "NEO2",
+      "owner": "Neo4j Community 发行归档、发现与安装",
+      "source": [
+        "src/fork/module/Neo4j/index.ts",
+        "src/fork/module/Neo4j/contract.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/neo4j.md",
+      "depends": [
+        "原版静态目录",
+        "官方 Community SHA-256"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/neo4j-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "独立盲审与主清单 NEO2 已交叉核对，后续断言见 neo4j.md。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/neo4j/README.md",
+        "docs/v1/evidence/macos/neo4j-upstream.md"
+      ]
+    },
+    {
+      "id": "NEO3",
+      "owner": "Neo4j Java 候选及运行时绑定",
+      "source": [
+        "src/render/components/Neo4j/store.ts",
+        "src/shared/neo4j-policy.ts",
+        "src/fork/module/Neo4j/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/neo4j.md",
+      "depends": [
+        "已发现 Java 安装"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/neo4j-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "独立盲审与主清单 NEO3 已交叉核对，后续断言见 neo4j.md。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/neo4j/README.md",
+        "docs/v1/evidence/macos/neo4j-upstream.md"
+      ]
+    },
+    {
+      "id": "NEO4",
+      "owner": "Neo4j 私有配置及四种日志",
+      "source": [
+        "src/render/components/Neo4j/Config.vue",
+        "src/render/components/Neo4j/Logs.vue",
+        "src/fork/module/Neo4j/contract.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/neo4j.md",
+      "depends": [
+        "NEO1"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/neo4j-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "独立盲审与主清单 NEO4 已交叉核对，后续断言见 neo4j.md。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/neo4j/README.md",
+        "docs/v1/evidence/macos/neo4j-upstream.md"
+      ]
+    },
+    {
+      "id": "NEO5",
+      "owner": "Neo4j 实例进程、Bolt 与数据重开",
+      "source": [
+        "src/fork/module/Neo4j/index.ts",
+        "src/fork/module/Neo4j/start-command.ts",
+        "src/fork/module/Neo4j/startup.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/neo4j.md",
+      "depends": [
+        "NEO2",
+        "NEO3",
+        "NEO4"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/neo4j-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "独立盲审与主清单 NEO5 已交叉核对，后续断言见 neo4j.md。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/neo4j/README.md",
+        "docs/v1/evidence/macos/neo4j-upstream.md"
+      ]
+    },
+    {
+      "id": "NEO6",
+      "owner": "Neo4j 外开 Browser 与受管卸载",
+      "source": [
+        "src/render/components/Neo4j/controller.ts",
+        "src/fork/module/Neo4j/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/neo4j.md",
+      "depends": [
+        "NEO5"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/neo4j-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "独立盲审与主清单 NEO6 已交叉核对，后续断言见 neo4j.md。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/neo4j/README.md",
+        "docs/v1/evidence/macos/neo4j-upstream.md"
+      ]
+    },
+    {
       "id": "surface.app-log",
       "owner": "Application journal / AppLog drawer",
       "source": [
