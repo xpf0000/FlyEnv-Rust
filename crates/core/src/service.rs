@@ -134,6 +134,10 @@ impl OwnedService {
             .as_ref()
             .is_some_and(|child| child.owns_group_member(pid))
     }
+    #[cfg(target_os = "macos")]
+    pub fn process_group(&self) -> Option<u32> {
+        self.child.as_ref().and_then(OwnedProcess::group_id)
+    }
     /// Signal the verified foreground process while keeping its group supervisor alive.
     /// Stateful services can finish flushing before the ordinary group cleanup.
     #[cfg(unix)]

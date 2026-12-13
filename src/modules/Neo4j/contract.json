@@ -1,0 +1,38 @@
+{
+  "module": "neo4j",
+  "Empty": {},
+  "JavaListing": {
+    "refresh?": "boolean?"
+  },
+  "JavaCandidate": {
+    "home": "string",
+    "major": "u32",
+    "version": "string"
+  },
+  "JavaBinding": {
+    "javaHome": "string",
+    "javaMajor": "u32"
+  },
+  "JavaBindings": {
+    "candidates": "JavaCandidate[]",
+    "bindings": "Record<string,JavaBinding>"
+  },
+  "SetJavaBinding": {
+    "bin": "string",
+    "javaHome": "string"
+  },
+  "operations": {
+    "javaBindings": {
+      "args": "JavaListing",
+      "result": "JavaBindings"
+    },
+    "setJavaBinding": {
+      "args": "SetJavaBinding",
+      "result": "JavaBinding"
+    },
+    "webUrl": {
+      "args": "Empty",
+      "result": "string?"
+    }
+  }
+}

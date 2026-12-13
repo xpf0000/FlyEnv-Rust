@@ -1,3 +1,4 @@
+import type { JSX } from "nsh"
 import type { InstallationIssue } from "../../bridge"
 
 export interface InstalledVersion {
@@ -66,5 +67,11 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
     save(paths: string[]): Promise<void>
   }
   componentColumns?: { label: string; value(item: Item): string }[]
+  rowColumn?: {
+    label: string
+    width: number
+    content(item: Item): JSX.Element
+    issueContent?(issue: InstallationIssue): JSX.Element | null
+  }
   extraDetails?: (item: Item) => [labelKey: string, value: string][]
 }

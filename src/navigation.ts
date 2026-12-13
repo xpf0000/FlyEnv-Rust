@@ -140,7 +140,6 @@ export const modules: ModuleEntry[] = [
     icon: "swoole_cli",
     service: true,
   },
-  { id: "neo4j", en: "Neo4j", zh: "Neo4j", group: "dataBaseServer", icon: "neo4j", service: true },
   {
     id: "dns",
     en: "DNS Server",
@@ -159,14 +158,6 @@ export const modules: ModuleEntry[] = [
     icon: "ftp",
     service: true,
     platforms: ["macOS", "Linux"],
-  },
-  {
-    id: "zincsearch",
-    en: "ZincSearch",
-    zh: "ZincSearch",
-    group: "searchEngine",
-    icon: "zincsearch",
-    service: true,
   },
   {
     id: "rustfs",

@@ -1,5 +1,5 @@
 import { FlyEnv } from "flyenv-native"
-import { computed, effect, type JSX, Scroll, signal, Text, View, windowSize } from "nsh"
+import { computed, effect, type JSX, Scroll, signal, Text, View, type ViewStyle, windowSize } from "nsh"
 import {
   Button,
   Dialog,
@@ -91,6 +91,8 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const detail = signal<Item | null>(null)
   const target = signal("")
   const width = signal(900)
+  const scrollX = signal(0)
+  const rowColumn = p.provider.rowColumn
   const componentWidth = 90 * (p.provider.componentColumns?.length ?? 0)
   const wide = () => p.provider.keepColumns || width() >= 830 + componentWidth
   const showComponents = () => componentWidth > 0 && width() >= 550 + componentWidth
@@ -146,9 +148,10 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
     }
   }
   const versionStyle = () => ({ width: compact() ? 100 : p.embedded && wide() ? 200 : 140, paddingLeft: compact() ? 12 : 36 })
-  const serviceStyle = () => ({ width: rowControlsOnly() ? 100 : compact() ? 78 : 110 })
+  const serviceWidth = () => rowControlsOnly() ? 100 : compact() ? 78 : 110
   const servicePadding = () => rowControlsOnly() ? "pl-3" : compact() ? "pl-1" : "pl-[10px]"
-  const actionsStyle = () => ({ width: compact() ? 65 : p.embedded && wide() ? 150 : 100 })
+  const actionsWidth = () => compact() ? 65 : p.embedded && wide() ? 150 : 100
+  const noteWidth = () => wide() && p.provider.notes ? 140 : 0
   const optionalWidth = () =>
     (showComponents() ? componentWidth : 0) +
     (wide()
@@ -156,6 +159,15 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         (p.provider.environment ? 100 : 0) +
         (p.provider.aliases ? 120 : 0)
       : 0)
+  const gridWidth = () => Math.max(width() - 2, 140 + 80 + (rowColumn?.width ?? 0) + optionalWidth() +
+    (p.provider.service ? serviceWidth() : 0) + actionsWidth())
+  const fixed = (length: number): ViewStyle => rowColumn ? {
+    width: length,
+    zIndex: 1,
+    transform: [{ translateX: Math.min(0, width() - 2 + scrollX() - gridWidth()) }],
+  } : { width: length }
+  const fixedSurface = rowColumn ? " bg-card" : ""
+  const fixedRowSurface = rowColumn ? " bg-card group-hover/installed:bg-muted" : ""
   const tableHeading = "text-sm font-semibold text-muted-foreground"
   const installedRow = "group/installed min-h-[53px] items-center border-b border-border hover:bg-muted"
 
@@ -198,7 +210,8 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
             onPress={() => void repairProfiles()} />
         </View>
       </If>
-      <Scroll class="flex-1" bounces={false}>
+      <ServiceTableViewport width={rowColumn ? gridWidth() : undefined} onScroll={scrollX.set}>
+      <Scroll class="min-h-0 flex-1" bounces={false}>
         <If when={!!p.provider.scanError?.()}>
           <Text class="select-text px-3 py-2 text-sm text-destructive">
             {t("serviceTable.scanFailed") + " " + p.provider.scanError?.()}
@@ -218,6 +231,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                   <Text class={tableHeading}>{t("note")}</Text>
                 </TableHead>
               </If>
+              {rowColumn && <TableHead style={{ width: rowColumn.width }} class="items-center">
+                <Text class={tableHeading}>{rowColumn.label}</Text>
+              </TableHead>}
               <If when={showComponents()}>
                 <Each of={p.provider.componentColumns ?? []}>
                   {(column) => (
@@ -250,11 +266,11 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                 </If>
               </If>
               <If when={!!p.provider.service}>
-                <TableHead style={serviceStyle()} class="pl-3">
+                <TableHead style={fixed(serviceWidth())} class={"pl-3" + fixedSurface}>
                   <Text class={tableHeading}>{t("service")}</Text>
                 </TableHead>
               </If>
-              <TableHead style={actionsStyle()} class="items-center">
+              <TableHead style={fixed(actionsWidth())} class={"items-center" + fixedSurface}>
                 <Text class={tableHeading}>{t("action")}</Text>
               </TableHead>
             </TableRow>
@@ -368,6 +384,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         <Note bin={item().bin} notes={p.provider.notes!} />
                       </TableCell>
                     </If>
+                    {rowColumn && <TableCell style={{ width: rowColumn.width }} class="items-center">
+                      {rowColumn.content(item())}
+                    </TableCell>}
                     <If when={showComponents()}>
                       <Each of={p.provider.componentColumns ?? []}>
                         {(column) => (
@@ -396,7 +415,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                       </If>
                     </If>
                     <If when={!!p.provider.service}>
-                      <TableCell style={serviceStyle()} class={servicePadding()}>
+                      <TableCell style={fixed(serviceWidth())} class={servicePadding() + fixedRowSurface}>
                         <View class={rowControlsOnly() ? "flex-row items-center gap-3" : row}>
                           <RowButton
                             name={working() ? "icon_refresh" : live() ? "stop2" : "play"}
@@ -427,7 +446,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         </If>
                       </TableCell>
                     </If>
-                    <TableCell style={actionsStyle()} class="items-center">
+                    <TableCell style={fixed(actionsWidth())} class={"items-center" + fixedRowSurface}>
                       <If when={!!moduleId} else={
                         <RowButton id={"details-" + testSuffix()} name="more1"
                           label={t("details")} onPress={() => openDetail(item())} />
@@ -489,9 +508,15 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         <Text class="text-xs text-destructive">{pathError()?.message}</Text>
                       </If>
                     </TableCell>
-                    <TableCell style={{ width: optionalWidth() }} />
+                    {rowColumn && <>
+                      <TableCell style={{ width: noteWidth() }} />
+                      <TableCell style={{ width: rowColumn.width }} class="items-center">
+                        {rowColumn.issueContent?.(issue())}
+                      </TableCell>
+                    </>}
+                    <TableCell style={{ width: optionalWidth() - (rowColumn ? noteWidth() : 0) }} />
                     <If when={!!p.provider.service}>
-                      <TableCell style={serviceStyle()} class={servicePadding()}>
+                      <TableCell style={fixed(serviceWidth())} class={servicePadding() + fixedRowSurface}>
                         <RowButton
                           compact={rowControlsOnly()}
                           name="play"
@@ -501,7 +526,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         />
                       </TableCell>
                     </If>
-                    <TableCell style={actionsStyle()} />
+                    <TableCell style={fixed(actionsWidth())} class={fixedRowSurface} />
                   </TableRow>
                 )
               }}
@@ -545,10 +570,11 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               </If>
             }
           />}>
-            {p.emptyState?.()}
+            {rowColumn ? <View style={{ width: width() - 2 }}>{p.emptyState?.()}</View> : p.emptyState?.()}
           </If>
         </If>
       </Scroll>
+      </ServiceTableViewport>
       <If when={!p.embedded && p.provider.fetching() && !!p.provider.installations().length}>
         <View
           class="absolute inset-x-0 bottom-0 items-center justify-center bg-card/75" style={{ top: p.embedded ? 0 : 58, pointerEvents: "box-only" }}
@@ -655,4 +681,12 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
       </If>
     </View>
   )
+}
+
+function ServiceTableViewport(p: { width?: number; onScroll(x: number): void; children?: JSX.Element }) {
+  if (p.width === undefined) return p.children
+  return <Scroll testID="service-table-scroll" horizontal bounces={false}
+    class="min-h-0 flex-1" onScroll={({ offset }) => p.onScroll(offset.x)}>
+    <View class="h-full" style={{ width: p.width }}>{p.children}</View>
+  </Scroll>
 }

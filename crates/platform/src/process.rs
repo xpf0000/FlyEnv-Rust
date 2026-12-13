@@ -95,6 +95,67 @@ pub struct OwnedProcess {
     private_group: bool,
 }
 
+/// Read the executable and argv of a local process. macOS stores environment
+/// entries after argv in this record, so only the declared argument count is returned.
+#[cfg(target_os = "macos")]
+pub fn process_arguments(pid: u32) -> io::Result<(OsString, Vec<OsString>)> {
+    use std::os::unix::ffi::OsStringExt;
+
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Invalid macOS process argument record",
+        )
+    };
+    let pid = i32::try_from(pid).map_err(|_| invalid())?;
+    let mut query = [libc::CTL_KERN, libc::KERN_PROCARGS2, pid];
+    let mut data = vec![0u8; 1024 * 1024];
+    let mut length = data.len();
+    // SAFETY: sysctl reads the complete three-element query and writes at most
+    // length bytes to the allocated buffer. No replacement value is supplied.
+    let result = unsafe {
+        libc::sysctl(
+            query.as_mut_ptr(),
+            query.len() as _,
+            data.as_mut_ptr().cast(),
+            &mut length,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if result != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let data = data.get(..length).ok_or_else(invalid)?;
+    let (count, data) = data
+        .split_at_checked(std::mem::size_of::<i32>())
+        .ok_or_else(invalid)?;
+    let count = i32::from_ne_bytes(count.try_into().map_err(|_| invalid())?);
+    let count = usize::try_from(count)
+        .ok()
+        .filter(|&count| count > 0 && count <= data.len())
+        .ok_or_else(invalid)?;
+    let end = data
+        .iter()
+        .position(|&byte| byte == 0)
+        .ok_or_else(invalid)?;
+    let executable = OsString::from_vec(data[..end].to_vec());
+    let start = data[end..]
+        .iter()
+        .position(|&byte| byte != 0)
+        .ok_or_else(invalid)?
+        + end;
+    let args: Vec<_> = data[start..]
+        .split(|&byte| byte == 0)
+        .take(count)
+        .map(|argument| OsString::from_vec(argument.to_vec()))
+        .collect();
+    if args.len() != count {
+        return Err(invalid());
+    }
+    Ok((executable, args))
+}
+
 impl OwnedProcess {
     pub fn start(
         executable: &Path,
@@ -245,6 +306,11 @@ exit $?
             && pid > 0
             && i32::try_from(pid)
                 .is_ok_and(|id| unsafe { libc::getpgid(id) } == self.child.id() as libc::pid_t)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn group_id(&self) -> Option<u32> {
+        self.private_group.then(|| self.child.id())
     }
 
     #[cfg(unix)]

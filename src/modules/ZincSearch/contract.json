@@ -1,0 +1,10 @@
+{
+  "module": "zincsearch",
+  "Empty": {},
+  "operations": {
+    "webUrl": {
+      "args": "Empty",
+      "result": "string?"
+    }
+  }
+}

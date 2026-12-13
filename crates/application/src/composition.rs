@@ -537,6 +537,61 @@ pub(crate) fn register(
     }
     #[cfg(target_os = "macos")]
     {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
+        let java_registry = shared.clone();
+        let java = Arc::new(move |query| {
+            let registry = java_registry
+                .get()
+                .and_then(Weak::upgrade)
+                .ok_or_else(|| Error::new("closing", "Java installation registry is closing"))?;
+            let java = registry.get("java")?;
+            let dirs = java
+                .preferences()
+                .map(|provider| provider.get_preferences())
+                .transpose()?
+                .map(|preferences| preferences.dirs)
+                .unwrap_or_default();
+            let list = registry.installed(
+                "java",
+                &dirs,
+                match query {
+                    flyenv_neo4j::JavaQuery::Load => crate::installed::QueryMode::Load,
+                    flyenv_neo4j::JavaQuery::Refresh => crate::installed::QueryMode::Refresh,
+                },
+                &Default::default(),
+                registry.observe_environment(),
+            )?;
+            if let Some(error) = list.error {
+                return Err(error);
+            }
+            Ok(list.items.to_vec())
+        });
+        registry.register(flyenv_neo4j::MANIFEST, move || {
+            Ok(Arc::new(flyenv_neo4j::Neo4jModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+                java.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
+        registry.register(flyenv_zincsearch::MANIFEST, move || {
+            Ok(Arc::new(flyenv_zincsearch::ZincSearchModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
         use flyenv_temporal::{CLI_MANIFEST, Cli, SERVER_MANIFEST, Server, TemporalModule};
         let directory = root.to_owned();
         let server_cache = cache.clone();

@@ -1,22 +1,51 @@
 //! Bind an HTTP health probe to its supervised child before sending authentication.
 use flyenv_shared::{Error, Result};
 use std::{
-    fs,
-    net::{Ipv4Addr, SocketAddr, TcpStream},
+    fs, io,
+    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
     path::Path,
     process::{Command, Output},
     time::Duration,
 };
+
+/// Reserve a candidate listener, unless the current owned service must release it first.
+pub fn reserve_listener(
+    bind: SocketAddr,
+    peer: SocketAddr,
+    owned: impl IntoIterator<Item = (u32, SocketAddr, SocketAddr)>,
+) -> io::Result<Option<TcpListener>> {
+    let occupied = match TcpListener::bind(bind) {
+        Ok(listener) => return Ok(Some(listener)),
+        Err(error) if error.kind() == io::ErrorKind::AddrInUse => error,
+        Err(error) => return Err(error),
+    };
+    for (pid, previous, connected) in owned {
+        if previous.port() != bind.port() {
+            continue;
+        }
+        let same_family = previous.is_ipv4() == bind.is_ipv4();
+        let overlapping = connected.ip() == peer.ip()
+            || (previous.ip().is_unspecified() && (same_family || previous.is_ipv6()))
+            || (bind.ip().is_unspecified() && (same_family || bind.is_ipv6()));
+        if overlapping
+            && (owned_connection_at(pid, peer).is_ok()
+                || (bind.ip().is_unspecified() && owned_connection_at(pid, connected).is_ok()))
+        {
+            return Ok(None);
+        }
+    }
+    Err(occupied)
+}
 pub fn owned_connection(pid: u32, port: u16) -> Result<TcpStream> {
-    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    owned_connection_at(pid, SocketAddr::from((Ipv4Addr::LOCALHOST, port)))
+}
+
+pub fn owned_connection_at(pid: u32, addr: SocketAddr) -> Result<TcpStream> {
     let timeout = Duration::from_millis(650);
     let socket = TcpStream::connect_timeout(&addr, timeout)?;
     socket.set_read_timeout(Some(timeout))?;
     socket.set_write_timeout(Some(timeout))?;
-    let endpoint = format!(
-        "n127.0.0.1:{port}->127.0.0.1:{}",
-        socket.local_addr()?.port()
-    );
+    let endpoint = format!("n{}->{}", socket.peer_addr()?, socket.local_addr()?);
     let output = sockets(pid, &["-iTCP", "-Fn"])?;
     if !output.status.success()
         || !String::from_utf8_lossy(&output.stdout)

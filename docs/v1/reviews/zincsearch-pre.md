@@ -32,4 +32,6 @@
 
 ## 后续交叉核对
 
+独立 reviewer `rustup_page` 核对 ZNS1、ZNS2、ZNS3、ZNS4、ZNS5 和 ZNS6 后批准进入实现。
+
 ZNS1–6 与独立发现逐项对应。ZNS2 保留标签、架构、区分大小写的真实官方文件名和 SHA 的绑定。28 个真实目录项都有上游摘要；历史 release API 的 digest 缺失时，应查询同标签 checksums.txt 的准确名称。缺少或冲突的可信摘要为可见失败。ZNS3 的项目处置保留原版回环首启行为，修复空地址与启动诊断的敏感变量，实机验证使用私有自定义认证。两份官方归档确认 version 在全新数据目录仍需要一次性引导认证；需与私有探测 cwd/data 一起传入，不复用用户真实凭据。ZNS4 的清空确认是新版共享行为，原版工具直接清空。ZNS5 采用真实启动快照的协议地址；只验证了两版的 IPv4 回环实际监听与原版通配到回环的浏览器映射。ZNS6 继续共享独占运行、停止失败保留选中运行实例、受管卸载与用户数据归属。跨版本共用数据库和回滚未验证。 [两语言真实 Vue](../evidence/macos/original/zincsearch/README.md) [两份官方包的真实运行及完整资产摘要表](../evidence/macos/zincsearch-upstream.md)

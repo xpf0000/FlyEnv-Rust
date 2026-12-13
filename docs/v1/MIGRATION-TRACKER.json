@@ -6615,21 +6615,30 @@
         "src/render/components/Neo4j/Index.vue",
         "src/render/components/Neo4j/aside.vue"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/modules/Neo4j/Module.tsx",
+        "src/modules/Neo4j/JavaColumn.tsx",
+        "src/components/ServiceManager/Index.tsx"
+      ],
       "acceptance": "docs/v1/modules/neo4j.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/neo4j-pre.md"
+        "pre": "docs/v1/reviews/neo4j-pre.md",
+        "post": "docs/v1/reviews/neo4j-post.md"
       },
       "reviewDecisions": {
         "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        },
+        "post": {
           "reviewer": "rust_projects",
           "result": "APPROVED"
         }
@@ -6638,12 +6647,24 @@
         {
           "stage": "pre",
           "resolution": "独立盲审与主清单 NEO1 已交叉核对，后续断言见 neo4j.md。"
+        },
+        {
+          "stage": "post",
+          "resolution": "原版和 34 张 AppKit 图核对，八列、原生行选择与系统 Browser 均已实测，横滚和缺 Java 原生图待验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/neo4j/README.md",
-        "docs/v1/evidence/macos/neo4j-upstream.md"
-      ]
+        "docs/v1/evidence/macos/neo4j-upstream.md",
+        "docs/v1/evidence/macos/neo4j.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-neo4j.py --skip-empty --properties-regression --archive ARCHIVE --jdk JAVA21 --jdk25 JAVA25 --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/neo4j.md"
+        }
+      }
     },
     {
       "id": "NEO2",
@@ -6652,24 +6673,32 @@
         "src/fork/module/Neo4j/index.ts",
         "src/fork/module/Neo4j/contract.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/neo4j/src/releases.rs",
+        "crates/modules/neo4j/src/discovery.rs"
+      ],
       "acceptance": "docs/v1/modules/neo4j.md",
       "depends": [
         "原版静态目录",
         "官方 Community SHA-256"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/neo4j-pre.md"
+        "pre": "docs/v1/reviews/neo4j-pre.md",
+        "post": "docs/v1/reviews/neo4j-post.md"
       },
       "reviewDecisions": {
         "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        },
+        "post": {
           "reviewer": "rust_projects",
           "result": "APPROVED"
         }
@@ -6678,12 +6707,24 @@
         {
           "stage": "pre",
           "resolution": "独立盲审与主清单 NEO2 已交叉核对，后续断言见 neo4j.md。"
+        },
+        {
+          "stage": "post",
+          "resolution": "真包缓存验证 5.26.35 和 2026.11.0，官方冷归档传输和外部已装发现需另跑。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/neo4j/README.md",
-        "docs/v1/evidence/macos/neo4j-upstream.md"
-      ]
+        "docs/v1/evidence/macos/neo4j-upstream.md",
+        "docs/v1/evidence/macos/neo4j.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo +stable test --offline --locked -p flyenv-neo4j --test live -- --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/neo4j.md"
+        }
+      }
     },
     {
       "id": "NEO3",
@@ -6693,23 +6734,32 @@
         "src/shared/neo4j-policy.ts",
         "src/fork/module/Neo4j/index.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/neo4j/src/bindings.rs",
+        "crates/modules/neo4j/src/policy.rs",
+        "src/modules/Neo4j/JavaColumn.tsx"
+      ],
       "acceptance": "docs/v1/modules/neo4j.md",
       "depends": [
         "已发现 Java 安装"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/neo4j-pre.md"
+        "pre": "docs/v1/reviews/neo4j-pre.md",
+        "post": "docs/v1/reviews/neo4j-post.md"
       },
       "reviewDecisions": {
         "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        },
+        "post": {
           "reviewer": "rust_projects",
           "result": "APPROVED"
         }
@@ -6718,12 +6768,24 @@
         {
           "stage": "pre",
           "resolution": "独立盲审与主清单 NEO3 已交叉核对，后续断言见 neo4j.md。"
+        },
+        {
+          "stage": "post",
+          "resolution": "AppKit 实选和真实启停锁定，Java 21/25 分别验证两代，候选缺失的原生跳转待验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/neo4j/README.md",
-        "docs/v1/evidence/macos/neo4j-upstream.md"
-      ]
+        "docs/v1/evidence/macos/neo4j-upstream.md",
+        "docs/v1/evidence/macos/neo4j.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-neo4j.py --skip-empty --properties-regression --archive ARCHIVE --jdk JAVA21 --jdk25 JAVA25 --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/neo4j.md"
+        }
+      }
     },
     {
       "id": "NEO4",
@@ -6733,23 +6795,32 @@
         "src/render/components/Neo4j/Logs.vue",
         "src/fork/module/Neo4j/contract.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/neo4j/src/documents.rs",
+        "crates/modules/neo4j/src/properties.rs",
+        "src/modules/Neo4j/Documents.tsx"
+      ],
       "acceptance": "docs/v1/modules/neo4j.md",
       "depends": [
         "NEO1"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/neo4j-pre.md"
+        "pre": "docs/v1/reviews/neo4j-pre.md",
+        "post": "docs/v1/reviews/neo4j-post.md"
       },
       "reviewDecisions": {
         "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        },
+        "post": {
           "reviewer": "rust_projects",
           "result": "APPROVED"
         }
@@ -6758,12 +6829,24 @@
         {
           "stage": "pre",
           "resolution": "独立盲审与主清单 NEO4 已交叉核对，后续断言见 neo4j.md。"
+        },
+        {
+          "stage": "post",
+          "resolution": "正式配置保存、默认值、四路日志和冒号回归均通过，私有 PID override 被拒。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/neo4j/README.md",
-        "docs/v1/evidence/macos/neo4j-upstream.md"
-      ]
+        "docs/v1/evidence/macos/neo4j-upstream.md",
+        "docs/v1/evidence/macos/neo4j.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-neo4j.py --skip-empty --properties-regression --archive ARCHIVE --jdk JAVA21 --jdk25 JAVA25 --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/neo4j.md"
+        }
+      }
     },
     {
       "id": "NEO5",
@@ -6773,7 +6856,11 @@
         "src/fork/module/Neo4j/start-command.ts",
         "src/fork/module/Neo4j/startup.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/neo4j/src/service.rs",
+        "crates/modules/neo4j/src/settings.rs",
+        "crates/platform/src/process.rs"
+      ],
       "acceptance": "docs/v1/modules/neo4j.md",
       "depends": [
         "NEO2",
@@ -6781,17 +6868,22 @@
         "NEO4"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/neo4j-pre.md"
+        "pre": "docs/v1/reviews/neo4j-pre.md",
+        "post": "docs/v1/reviews/neo4j-post.md"
       },
       "reviewDecisions": {
         "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        },
+        "post": {
           "reviewer": "rust_projects",
           "result": "APPROVED"
         }
@@ -6800,12 +6892,24 @@
         {
           "stage": "pre",
           "resolution": "独立盲审与主清单 NEO5 已交叉核对，后续断言见 neo4j.md。"
+        },
+        {
+          "stage": "post",
+          "resolution": "IPv4 通配和仅 IPv6 Bolt 已通过两代真实后端验证，分别约 11 秒正常 TERM，竞态见独立后审。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/neo4j/README.md",
-        "docs/v1/evidence/macos/neo4j-upstream.md"
-      ]
+        "docs/v1/evidence/macos/neo4j-upstream.md",
+        "docs/v1/evidence/macos/neo4j.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo +stable test --offline --locked -p flyenv-neo4j --test live -- --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/neo4j.md"
+        }
+      }
     },
     {
       "id": "NEO6",
@@ -6814,23 +6918,32 @@
         "src/render/components/Neo4j/controller.ts",
         "src/fork/module/Neo4j/index.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/neo4j/src/lib.rs",
+        "crates/modules/neo4j/src/service.rs",
+        "src/modules/Neo4j/Module.tsx"
+      ],
       "acceptance": "docs/v1/modules/neo4j.md",
       "depends": [
         "NEO5"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/neo4j-pre.md"
+        "pre": "docs/v1/reviews/neo4j-pre.md",
+        "post": "docs/v1/reviews/neo4j-post.md"
       },
       "reviewDecisions": {
         "pre": {
+          "reviewer": "rust_projects",
+          "result": "APPROVED"
+        },
+        "post": {
           "reviewer": "rust_projects",
           "result": "APPROVED"
         }
@@ -6839,12 +6952,24 @@
         {
           "stage": "pre",
           "resolution": "独立盲审与主清单 NEO6 已交叉核对，后续断言见 neo4j.md。"
+        },
+        {
+          "stage": "post",
+          "resolution": "CUA 观测两个 Browser 标签，真活卸载保留配置、索引及日志，托盘与旧数据仍待联验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/neo4j/README.md",
-        "docs/v1/evidence/macos/neo4j-upstream.md"
-      ]
+        "docs/v1/evidence/macos/neo4j-upstream.md",
+        "docs/v1/evidence/macos/neo4j.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-neo4j.py --skip-empty --properties-regression --archive ARCHIVE --jdk JAVA21 --jdk25 JAVA25 --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/neo4j.md"
+        }
+      }
     },
     {
       "id": "ZNS1",
@@ -6854,35 +6979,55 @@
         "src/render/components/ZincSearch/Index.vue",
         "src/render/components/ZincSearch/aside.vue"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/modules/ZincSearch/Module.tsx",
+        "src/modules/ZincSearch/Documents.tsx"
+      ],
       "acceptance": "docs/v1/modules/zincsearch.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/zincsearch-pre.md"
+        "pre": "docs/v1/reviews/zincsearch-pre.md",
+        "post": "docs/v1/reviews/zincsearch-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "5 个顶级标签及双语 20 图与原版实际组件核对。"
+        },
+        {
+          "stage": "post",
+          "resolution": "原版 Vue 与英中原生五顶级页、七列、空态和单页工具实际对拍。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/zincsearch/README.md",
-        "docs/v1/evidence/macos/zincsearch-upstream.md"
-      ]
+        "docs/v1/evidence/macos/zincsearch-upstream.md",
+        "docs/v1/evidence/macos/zincsearch.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/zincsearch.md"
+        }
+      }
     },
     {
       "id": "ZNS2",
@@ -6891,38 +7036,59 @@
         "src/fork/module/ZincSearch/index.ts",
         "src/fork/module/Version/index.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/zincsearch/src/releases.rs",
+        "crates/modules/zincsearch/src/discovery.rs",
+        "crates/core/src/download/github_release.rs"
+      ],
       "acceptance": "docs/v1/modules/zincsearch.md",
       "depends": [
         "原版 Static 目录",
         "官方 GitHub 摘要"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/zincsearch-pre.md"
+        "pre": "docs/v1/reviews/zincsearch-pre.md",
+        "post": "docs/v1/reviews/zincsearch-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "两架构 28 项绑定同发行标签的准确文件名与摘要，包括旧版 Darwin 和 beta 后缀。"
+        },
+        {
+          "stage": "post",
+          "resolution": "0.4.10 正常冷下载，beta3 官方缓存发布；旧大写 Darwin 官包实际 version 探测。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/zincsearch/README.md",
-        "docs/v1/evidence/macos/zincsearch-upstream.md"
-      ]
+        "docs/v1/evidence/macos/zincsearch-upstream.md",
+        "docs/v1/evidence/macos/zincsearch.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/zincsearch.md"
+        }
+      }
     },
     {
       "id": "ZNS3",
@@ -6931,37 +7097,58 @@
         "src/render/components/ZincSearch/Config.vue",
         "src/fork/module/ZincSearch/index.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/modules/ZincSearch/Documents.tsx",
+        "crates/modules/zincsearch/src/document.rs",
+        "crates/modules/zincsearch/src/settings.rs"
+      ],
       "acceptance": "docs/v1/modules/zincsearch.md",
       "depends": [
         "ZNS1"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/zincsearch-pre.md"
+        "pre": "docs/v1/reviews/zincsearch-pre.md",
+        "post": "docs/v1/reviews/zincsearch-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "原模板、读取顺序与首次初始化保留，私有凭据不得进入启动诊断。"
+        },
+        {
+          "stage": "post",
+          "resolution": "无安装可以生成 Env 及默认文件，正常保存、重开和活卸载配置逐字保留。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/zincsearch/README.md",
-        "docs/v1/evidence/macos/zincsearch-upstream.md"
-      ]
+        "docs/v1/evidence/macos/zincsearch-upstream.md",
+        "docs/v1/evidence/macos/zincsearch.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/zincsearch.md"
+        }
+      }
     },
     {
       "id": "ZNS4",
@@ -6970,38 +7157,59 @@
         "src/render/components/ZincSearch/Logs.vue",
         "src/fork/module/ZincSearch/index.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/zincsearch/src/service.rs",
+        "crates/modules/zincsearch/src/document.rs",
+        "crates/core/src/web_panel.rs"
+      ],
       "acceptance": "docs/v1/modules/zincsearch.md",
       "depends": [
         "ZNS2",
         "ZNS3"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/zincsearch-pre.md"
+        "pre": "docs/v1/reviews/zincsearch-pre.md",
+        "post": "docs/v1/reviews/zincsearch-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "两代官包分别用私有索引经过真实认证、检索、重启和 SIGTERM。stderr 保留正常停机消息。"
+        },
+        {
+          "stage": "post",
+          "resolution": "两版真实独占服务、认证写读、两路日志、同版本重开及终止回收。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/zincsearch/README.md",
-        "docs/v1/evidence/macos/zincsearch-upstream.md"
-      ]
+        "docs/v1/evidence/macos/zincsearch-upstream.md",
+        "docs/v1/evidence/macos/zincsearch.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/zincsearch.md"
+        }
+      }
     },
     {
       "id": "ZNS5",
@@ -7009,37 +7217,57 @@
       "source": [
         "src/render/components/ZincSearch/Index.vue"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/modules/ZincSearch/Module.tsx",
+        "crates/modules/zincsearch/src/service.rs"
+      ],
       "acceptance": "docs/v1/modules/zincsearch.md",
       "depends": [
         "ZNS4"
       ],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/zincsearch-pre.md"
+        "pre": "docs/v1/reviews/zincsearch-pre.md",
+        "post": "docs/v1/reviews/zincsearch-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "按实际运行地址及监听归属开启根路径，上游再重定向到 UI。"
+        },
+        {
+          "stage": "post",
+          "resolution": "真实地球按钮让两个系统浏览器标签分别进入官方 Web UI 登录页。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/zincsearch/README.md",
-        "docs/v1/evidence/macos/zincsearch-upstream.md"
-      ]
+        "docs/v1/evidence/macos/zincsearch-upstream.md",
+        "docs/v1/evidence/macos/zincsearch.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/zincsearch.md"
+        }
+      }
     },
     {
       "id": "ZNS6",
@@ -7048,7 +7276,10 @@
         "src/fork/module/ZincSearch/index.ts",
         "src/main/core/mcpToolMetadata.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/zincsearch/src/lib.rs",
+        "crates/application/src/composition.rs"
+      ],
       "acceptance": "docs/v1/modules/zincsearch.md",
       "depends": [
         "ZNS2",
@@ -7057,29 +7288,46 @@
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/zincsearch-pre.md"
+        "pre": "docs/v1/reviews/zincsearch-pre.md",
+        "post": "docs/v1/reviews/zincsearch-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "dotnet_review",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "核对生命周期与公开路径，仅实际测试过的旧数据复制和跨版兼容可进入验收。"
+        },
+        {
+          "stage": "post",
+          "resolution": "两版活卸载保留独立索引；同库换版后端失败回归与公共 MCP、托盘和旧数据待联验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/zincsearch/README.md",
-        "docs/v1/evidence/macos/zincsearch-upstream.md"
-      ]
+        "docs/v1/evidence/macos/zincsearch-upstream.md",
+        "docs/v1/evidence/macos/zincsearch.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/zincsearch.md"
+        }
+      }
     },
     {
       "id": "surface.app-log",

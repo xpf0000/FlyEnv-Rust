@@ -1,0 +1,36 @@
+ZincSearch normal AppKit workflow evidence. macOS 15.0.1 (24A348), arm64.
+Actual commands used a shared Cargo target and isolated temporary profiles.
+
+python3 -B tests/ui/verify-zincsearch.py --empty-only --screenshots-dir EMPTY_OUTPUT
+exit 0; 8 AppKit steps passed, 0 failed
+en no-installation pages, independent Env, and two missing log views
+zh no-installation pages, independent Env, and two missing log views
+
+python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 \
+  --beta-archive ZINCSEARCH_BETA_ARCHIVE --screenshots-dir FULL_OUTPUT
+exit 0; 44 AppKit steps passed, 0 failed
+ZincSearch 0.4.10, cold official archive, private HTTP 53448
+Verified published ZincSearch 0.4.10 receipt and official SHA-256
+en 0.4.10: owned PID 65449; clicked http://127.0.0.1:53448/; HTTP redirected to ./ui/
+en 0.4.10 real managed installation, local auth, search and both log views passed
+zh 0.4.10: owned PID 65620; clicked http://127.0.0.1:53448/; HTTP redirected to ./ui/
+zh 0.4.10 real managed installation, local auth, search and both log views passed
+ZincSearch 1.0.0-beta3, verified archive cache, private HTTP 54111
+Verified published ZincSearch 1.0.0-beta3 receipt and official SHA-256
+en 1.0.0-beta3: owned PID 66698; clicked http://127.0.0.1:54111/; HTTP redirected to ./ui/
+en 1.0.0-beta3 real managed installation, local auth, search and both log views passed
+zh 1.0.0-beta3: owned PID 67514; clicked http://127.0.0.1:54111/; HTTP redirected to ./ui/
+zh 1.0.0-beta3 real managed installation, local auth, search and both log views passed
+
+Both releases: correct private port collision error, retry, one owned loopback listener,
+health 200, missing/wrong/valid authentication 401/401/200, authenticated write and refresh,
+same document ID after reopen, both nonempty logs, stopped before reopen, active uninstall,
+package directory removed, unchanged configuration, retained nonempty index directory and logs.
+Read-only browser verification independently observed ZincSearch at
+http://127.0.0.1:53448/ui/login and ZincSearch Console at http://127.0.0.1:54111/ui/login.
+
+Post-run system checks
+/usr/sbin/lsof -nP -iTCP:53448 -iTCP:54111 -sTCP:LISTEN -Fpnc
+No output; no remaining TCP listeners.
+/bin/ps -p 65449,65620,66698,67514 -o pid=,command=
+No output; all four exact PIDs exited.

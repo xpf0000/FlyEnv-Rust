@@ -1268,6 +1268,7 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-mongodb",
  "flyenv-mysql-family",
+ "flyenv-neo4j",
  "flyenv-nginx",
  "flyenv-node",
  "flyenv-php",
@@ -1286,6 +1287,7 @@ dependencies = [
  "flyenv-tomcat",
  "flyenv-tools",
  "flyenv-typesense",
+ "flyenv-zincsearch",
  "getrandom 0.4.4",
  "regex",
  "rsa",
@@ -1633,6 +1635,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "flyenv-neo4j"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "reqwest",
+ "serde",
+ "sha2 0.10.9",
+ "tempfile",
+]
+
+[[package]]
 name = "flyenv-nginx"
 version = "0.1.0"
 dependencies = [
@@ -1891,6 +1907,19 @@ dependencies = [
  "flyenv-platform",
  "flyenv-shared",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "flyenv-zincsearch"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "reqwest",
+ "serde",
  "tempfile",
 ]
 

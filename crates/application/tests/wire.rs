@@ -589,7 +589,7 @@ fn serialize_bridge_contracts() {
         std::fs::write(
             dest,
             serde_json::to_vec(
-                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"golang":go_ops,"bun":language_projects::samples(&app,root.path(),"bun"),"deno":language_projects::samples(&app,root.path(),"deno"),"ruby":language_projects::samples(&app,root.path(),"ruby"),"perl":language_projects::samples(&app,root.path(),"perl"),"erlang":language_projects::samples(&app,root.path(),"erlang"),"zig":language_projects::samples(&app,root.path(),"zig"),"dotnet":language_projects::samples(&app,root.path(),"dotnet"),"rust":language_projects::samples(&app,root.path(),"rust"),"java":java_ops,"sdkman":{"installManager":{"args":{"confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(42))},"catalog":{"args":{"candidate":"java"},"result":{"available":true,"entries":[{"identifier":"8.0.472-amzn","version":"8.0.472","vendor":"Corretto","installed":true,"local":true,"current":true}]}},"open":{"args":{"candidate":"maven","identifier":"3.9.11","action":"install","confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(41))}},"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"rabbitmq":rabbitmq::samples(&app,root.path()),"elasticsearch":elasticsearch::samples(&app, root.path()),"meilisearch":meilisearch::samples(&app, root.path()),"memcached":memcached::samples(&app, root.path()),"consul":consul::samples(&app,root.path()),"clickhouse":clickhouse_samples(&app),"temporal":temporal_samples(&app),"temporal-cli":temporal_cli_samples(&app),"qdrant":qdrant::samples(&app,root.path()),"rnacos":rnacos::samples(&app,root.path()),"minio":minio::samples(&app,root.path()),"tomcat":tomcat::samples(&app),"mailpit":{"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("mailpit.ext.webUrl","{}").unwrap()).unwrap()}},"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}}),
+                &json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"golang":go_ops,"bun":language_projects::samples(&app,root.path(),"bun"),"deno":language_projects::samples(&app,root.path(),"deno"),"ruby":language_projects::samples(&app,root.path(),"ruby"),"perl":language_projects::samples(&app,root.path(),"perl"),"erlang":language_projects::samples(&app,root.path(),"erlang"),"zig":language_projects::samples(&app,root.path(),"zig"),"dotnet":language_projects::samples(&app,root.path(),"dotnet"),"rust":language_projects::samples(&app,root.path(),"rust"),"java":java_ops,"sdkman":{"installManager":{"args":{"confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(42))},"catalog":{"args":{"candidate":"java"},"result":{"available":true,"entries":[{"identifier":"8.0.472-amzn","version":"8.0.472","vendor":"Corretto","installed":true,"local":true,"current":true}]}},"open":{"args":{"candidate":"maven","identifier":"3.9.11","action":"install","confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(41))}},"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"rabbitmq":rabbitmq::samples(&app,root.path()),"elasticsearch":elasticsearch::samples(&app, root.path()),"meilisearch":meilisearch::samples(&app, root.path()),"memcached":memcached::samples(&app, root.path()),"consul":consul::samples(&app,root.path()),"clickhouse":clickhouse_samples(&app),"temporal":temporal_samples(&app),"temporal-cli":temporal_cli_samples(&app),"neo4j":neo4j_samples(&app,root.path()),"zincsearch":zincsearch_samples(&app),"qdrant":qdrant::samples(&app,root.path()),"rnacos":rnacos::samples(&app,root.path()),"minio":minio::samples(&app,root.path()),"tomcat":tomcat::samples(&app),"mailpit":{"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("mailpit.ext.webUrl","{}").unwrap()).unwrap()}},"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}}),
             )
             .unwrap(),
         )
@@ -670,4 +670,93 @@ fn temporal_cli_samples(app: &AppContext) -> Value {
         serde_json::from_str(&app.request("temporal-cli.ext.webUrl", "{}").unwrap()).unwrap();
     assert!(result.is_none());
     json!({"webUrl": {"args": {}, "result": result}})
+}
+
+#[cfg(target_os = "macos")]
+fn neo4j_samples(app: &AppContext, root: &std::path::Path) -> Value {
+    use std::{fs, os::unix::fs::PermissionsExt};
+    let fixture = root.canonicalize().unwrap().join("neo4j-wire");
+    let jdk = fixture.join("jdk");
+    let distribution = fixture.join("community");
+    let java = jdk.join("bin/java");
+    let neo4j = distribution.join("bin/neo4j");
+    for folder in [
+        jdk.join("bin"),
+        distribution.join("bin"),
+        distribution.join("lib"),
+    ] {
+        fs::create_dir_all(folder).unwrap();
+    }
+    fs::write(
+        &java,
+        "#!/bin/sh\nprintf '%s\n' 'openjdk version \"21.0.99\"' >&2\n",
+    )
+    .unwrap();
+    fs::write(&neo4j, "#!/bin/sh\nprintf '%s\n' 'neo4j 5.26.35'\n").unwrap();
+    for command in [&java, &neo4j] {
+        fs::set_permissions(command, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    fs::write(distribution.join("lib/neo4j-5.26.35.jar"), "").unwrap();
+    let call = |name: &str, args: Value| -> Value {
+        serde_json::from_str(&app.request(name, &args.to_string()).unwrap()).unwrap()
+    };
+    call(
+        "javaPreferences.save",
+        json!({"dirs":[jdk],"notes":{},"selected":""}),
+    );
+    let found = call(
+        "application.installed",
+        json!({"targets":[{"module":"neo4j","dirs":[distribution]}],"mode":"refresh"}),
+    );
+    assert!(
+        found[0]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["bin"] == json!(neo4j))
+    );
+    assert!(app.request("neo4j.ext.webUrl", r#"{"port":7474}"#).is_err());
+    assert!(
+        app.request(
+            "neo4j.ext.setJavaBinding",
+            r#"{"bin":"/external","javaHome":"/external"}"#
+        )
+        .is_err()
+    );
+    let choice = json!({"bin":neo4j,"javaHome":jdk});
+    let binding = call("neo4j.ext.setJavaBinding", choice.clone());
+    assert_eq!(binding, json!({"javaHome":jdk,"javaMajor":21}));
+    let bindings = call("neo4j.ext.javaBindings", json!({}));
+    assert_eq!(bindings["bindings"][neo4j.to_str().unwrap()], binding);
+    json!({
+        "javaBindings":{"args":{},"result":bindings},
+        "setJavaBinding":{"args":choice,"result":binding},
+        "webUrl":{"args":{},"result":call("neo4j.ext.webUrl", json!({}))}
+    })
+}
+
+fn zincsearch_samples(app: &AppContext) -> Value {
+    let config: Value = serde_json::from_str(
+        &app.request("zincsearch.configRead", r#"{"target":"config"}"#)
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        config["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("/zincsearch/zincsearch.env")
+    );
+    assert!(
+        app.request("zincsearch.configRead", r#"{"target":"../../outside.env"}"#)
+            .is_err()
+    );
+    assert!(
+        app.request("zincsearch.ext.webUrl", r#"{"port":4080}"#)
+            .is_err()
+    );
+    let url: Option<String> =
+        serde_json::from_str(&app.request("zincsearch.ext.webUrl", "{}").unwrap()).unwrap();
+    assert!(url.is_none());
+    json!({"webUrl":{"args":{},"result":url}})
 }

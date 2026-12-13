@@ -67,7 +67,10 @@ def validate(schema, kind, value, location):
         for i, entry in enumerate(value):
             validate(schema, kind[:-2], entry, f"{location}[{i}]")
         return
-    if kind == "Record<string,string>" and isinstance(value, dict) and all(isinstance(v, str) for v in value.values()):
+    if kind.startswith("Record<string,") and kind.endswith(">") and isinstance(value, dict):
+        item_kind = kind.removeprefix("Record<string,")[:-1]
+        for key, entry in value.items():
+            validate(schema, item_kind, entry, f"{location}.{key}")
         return
     if kind in schema:
         spec = schema[kind]

@@ -6,6 +6,7 @@ use flyenv_platform::discovery::version_components;
 use flyenv_shared::{Error, Result, lock};
 use reqwest::{Client, RequestBuilder, Response};
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     path::Path,
@@ -179,11 +180,12 @@ pub fn catalog_matching(
 
 impl Source {
     pub fn url(&self, version: &str) -> String {
+        self.asset_url(version, &(self.filename)(version))
+    }
+    fn asset_url(&self, version: &str, name: &str) -> String {
         format!(
-            "https://github.com/{}/releases/download/{}{version}/{}",
-            self.repository,
-            self.tag_prefix,
-            (self.filename)(version)
+            "https://github.com/{}/releases/download/{}{version}/{name}",
+            self.repository, self.tag_prefix,
         )
     }
     pub fn versions(&self, bytes: &[u8]) -> Result<Vec<String>> {
@@ -197,17 +199,19 @@ impl Source {
     pub fn catalog(&self, root: &Path) -> Result<Vec<String>> {
         catalog_for(root, self.app, |v| self.url(v))
     }
-    pub fn resolve(&self, version: &str, bytes: &[u8]) -> Result<(u64, String)> {
-        let release: Release =
-            serde_json::from_slice(bytes).map_err(|e| Error::new("metadata", e))?;
-        let name = (self.filename)(version);
-        let mut matches = release.assets.into_iter().filter(|a| a.name == name);
+    fn matched_asset<'a>(
+        &self,
+        release: &'a Release,
+        version: &str,
+        name: &str,
+    ) -> Result<&'a Asset> {
+        let mut matches = release.assets.iter().filter(|asset| asset.name == name);
         let asset = matches
             .next()
             .ok_or_else(|| Error::new("metadata", format!("Missing {name} in GitHub release")))?;
         if release.tag_name != format!("{}{version}", self.tag_prefix)
             || asset.id == 0
-            || asset.browser_download_url != self.url(version)
+            || asset.browser_download_url != self.asset_url(version, name)
             || matches.next().is_some()
         {
             return Err(Error::new(
@@ -215,10 +219,13 @@ impl Source {
                 "Mismatched or duplicate GitHub release asset",
             ));
         }
-        let digest = asset.digest.ok_or_else(|| {
-            Error::new("checksum", format!("GitHub provides no SHA-256 for {name}"))
-        })?;
-        Ok((asset.id, parse_sha256(&digest)?))
+        Ok(asset)
+    }
+    pub fn resolve(&self, version: &str, bytes: &[u8]) -> Result<(u64, String)> {
+        let release: Release =
+            serde_json::from_slice(bytes).map_err(|e| Error::new("metadata", e))?;
+        let asset = self.matched_asset(&release, version, &(self.filename)(version))?;
+        Ok((asset.id, required_digest(asset)?))
     }
     pub async fn verified_asset(
         &self,
@@ -226,8 +233,34 @@ impl Source {
         client: &Client,
         version: &str,
     ) -> Result<(u64, String)> {
+        self.verified_asset_from(pins, client, version, None).await
+    }
+
+    /// Opt in to the exact checksum asset attached to releases that predate asset digests.
+    pub async fn verified_asset_with_checksums(
+        &self,
+        pins: &Pins,
+        client: &Client,
+        version: &str,
+        checksums: &'static str,
+    ) -> Result<(u64, String)> {
+        self.verified_asset_from(pins, client, version, Some(checksums))
+            .await
+    }
+
+    async fn verified_asset_from(
+        &self,
+        pins: &Pins,
+        client: &Client,
+        version: &str,
+        checksums: Option<&str>,
+    ) -> Result<(u64, String)> {
         // A disk cache hit must not supply its own digest.
-        let key = self.url(version);
+        let mut key = self.url(version);
+        if let Some(name) = checksums {
+            key.push('#');
+            key.push_str(name);
+        }
         {
             let mut entries = lock(&pins.0)?;
             entries.retain(|_, pin| pin.at.elapsed() < HOUR);
@@ -239,7 +272,14 @@ impl Source {
             "https://api.github.com/repos/{}/releases/tags/{}{version}",
             self.repository, self.tag_prefix
         );
-        let (id, hash) = self.resolve(version, &metadata(client.get(&url), &url).await?)?;
+        let bytes = metadata(client.get(&url), &url).await?;
+        let (id, hash) = match checksums {
+            None => self.resolve(version, &bytes)?,
+            Some(checksums) => {
+                self.resolve_with_checksums(client, version, &bytes, checksums)
+                    .await?
+            }
+        };
         lock(&pins.0)?.insert(
             key,
             Pin {
@@ -250,6 +290,51 @@ impl Source {
         );
         Ok((id, hash))
     }
+
+    async fn resolve_with_checksums(
+        &self,
+        client: &Client,
+        version: &str,
+        bytes: &[u8],
+        checksums: &str,
+    ) -> Result<(u64, String)> {
+        let release: Release =
+            serde_json::from_slice(bytes).map_err(|e| Error::new("metadata", e))?;
+        let archive = self.matched_asset(&release, version, &(self.filename)(version))?;
+        let checksum_asset = self.matched_asset(&release, version, checksums)?;
+        if archive.id == checksum_asset.id {
+            return Err(Error::new(
+                "source",
+                "Archive and checksum asset share an ID",
+            ));
+        }
+        let response = self.asset(client, checksum_asset.id).await?;
+        let body = read_bounded(
+            response,
+            128 * 1024,
+            Error::new("size", "Release checksums are too large"),
+        )
+        .await?;
+        if let Some(digest) = checksum_asset.digest.as_deref()
+            && parse_sha256(digest)? != format!("{:x}", Sha256::digest(&body))
+        {
+            return Err(Error::new(
+                "checksum",
+                "Release checksums do not match their asset digest",
+            ));
+        }
+        let digest = checksum_entry(&body, &archive.name)?;
+        if let Some(declared) = archive.digest.as_deref()
+            && parse_sha256(declared)? != digest
+        {
+            return Err(Error::new(
+                "checksum",
+                "GitHub digest differs from the release checksum",
+            ));
+        }
+        Ok((archive.id, digest))
+    }
+
     pub async fn asset(&self, client: &Client, id: u64) -> Result<Response> {
         let url = format!(
             "https://api.github.com/repos/{}/releases/assets/{id}",
@@ -268,5 +353,102 @@ impl Source {
             return Err(Error::new("source", "GitHub release asset source changed"));
         }
         Ok(response)
+    }
+}
+
+fn required_digest(asset: &Asset) -> Result<String> {
+    let digest = asset.digest.as_deref().ok_or_else(|| {
+        Error::new(
+            "checksum",
+            format!("GitHub provides no SHA-256 for {}", asset.name),
+        )
+    })?;
+    parse_sha256(digest)
+}
+
+fn checksum_entry(body: &[u8], filename: &str) -> Result<String> {
+    let text = std::str::from_utf8(body).map_err(|e| Error::new("checksum", e))?;
+    let mut matched = None;
+    for line in text.lines().map(str::trim_start) {
+        let Some((digest, name)) = line.split_once(|ch: char| ch.is_ascii_whitespace()) else {
+            continue;
+        };
+        let name = name.trim_start();
+        if name.strip_prefix('*').unwrap_or(name) != filename {
+            continue;
+        }
+        if matched.is_some() {
+            return Err(Error::new(
+                "checksum",
+                format!("Duplicate SHA-256 for {filename}"),
+            ));
+        }
+        matched = Some(parse_sha256(&format!("sha256:{digest}"))?);
+    }
+    matched.ok_or_else(|| Error::new("checksum", format!("Missing SHA-256 for {filename}")))
+}
+
+#[cfg(test)]
+mod checksum_tests {
+    use super::*;
+    const HASH: &str = "4458201fc76b01647d04efb948ab6012e60a8687fda79263cb3c594ff9c1b01d";
+
+    #[test]
+    fn selects_the_exact_checksum_name_and_rejects_duplicates() -> Result<()> {
+        let filename = "zincsearch_0.4.10_darwin_arm64.tar.gz";
+        let good =
+            format!("{HASH}  {filename}\r\n{HASH} *zincsearch_0.4.10_darwin_x86_64.tar.gz\r\n");
+        assert_eq!(checksum_entry(good.as_bytes(), filename)?, HASH);
+        assert!(checksum_entry(good.as_bytes(), &filename.replace("darwin", "Darwin")).is_err());
+        assert!(checksum_entry(good.as_bytes(), &format!("./{filename}")).is_err());
+        assert!(checksum_entry(format!("{HASH}  {filename} ").as_bytes(), filename).is_err());
+        let duplicate = format!("{good}{HASH} *{filename}");
+        assert!(checksum_entry(duplicate.as_bytes(), filename).is_err());
+        assert!(checksum_entry(format!("bad-hash  {filename}").as_bytes(), filename).is_err());
+        assert!(checksum_entry(b"\xff", filename).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn validates_both_the_archive_and_checksum_assets_against_the_requested_tag() -> Result<()> {
+        let source = Source {
+            app: "zincsearch",
+            repository: "zincsearch/zincsearch",
+            tag_prefix: "v",
+            filename: |_| "zincsearch_0.4.10_darwin_arm64.tar.gz".into(),
+        };
+        let version = "0.4.10";
+        let name = (source.filename)(version);
+        let mut release = Release {
+            tag_name: "v0.4.10".into(),
+            assets: vec![
+                Asset {
+                    name: name.clone(),
+                    id: 1,
+                    browser_download_url: source.url(version),
+                    digest: None,
+                },
+                Asset {
+                    name: "checksums.txt".into(),
+                    id: 2,
+                    browser_download_url: source.asset_url(version, "checksums.txt"),
+                    digest: None,
+                },
+            ],
+        };
+        assert_eq!(
+            source.matched_asset(&release, version, "checksums.txt")?.id,
+            2
+        );
+        assert!(required_digest(source.matched_asset(&release, version, &name)?).is_err());
+        release.assets[1].browser_download_url = source.asset_url("0.4.9", "checksums.txt");
+        assert!(
+            source
+                .matched_asset(&release, version, "checksums.txt")
+                .is_err()
+        );
+        release.tag_name = "v0.4.9".into();
+        assert!(source.matched_asset(&release, version, &name).is_err());
+        Ok(())
     }
 }

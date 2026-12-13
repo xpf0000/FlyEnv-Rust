@@ -14,6 +14,8 @@ import { createMeilisearchModule } from "../modules/MeiliSearch/Module"
 import { createConsulModule } from "../modules/Consul/Module"
 import { createQdrantModule } from "../modules/Qdrant/Module"
 import { createClickHouseModule } from "../modules/ClickHouse/Module"
+import { createNeo4jModule } from "../modules/Neo4j/Module"
+import { createZincSearchModule } from "../modules/ZincSearch/Module"
 import { createTemporalModule } from "../modules/Temporal/Module"
 import { createTemporalCliModule } from "../modules/TemporalCli/Module"
 import { createRnacosModule } from "../modules/Rnacos/Module"
@@ -102,7 +104,7 @@ export const modules: AppModules = new AppModules(
       pending: () => java.pending() || maven.pending(),
       dispose: () => { java.dispose(); maven.dispose() },
     }
-  }, openLicense), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }, openLicense), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createZincSearchModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createNeo4jModule(() => { if (modules.select("java")) sessions.hide() }), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

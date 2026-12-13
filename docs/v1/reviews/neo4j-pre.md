@@ -35,4 +35,4 @@
 - 要复查的决策出处包括 `175e00e3`（删除 FlyEnv 侧初始密码并收回生命周期到通用项）、`d8637483`、`aa8d39e0`、`ea86d70e`、`43eb89c4`、`9633fd49`（纯读、持久化及 watcher）、`e85318a1`（复用公共配置页，故无选择卡头）、`28196533`（exact 启动和停止树，保留目录设置）、`8ca57de9`（打包 PATH）、`f84aed13` 与 `1a276797`（通用过程树与短缓存、退出确认），`3bcbd2c6`（统一 Java 绑定无效时的本地提示）。
 - 最小原版实拍复用 `tests/parity/original-renderer/clickhouse-probe.py` 隔离宿主。真实 Neo4j Vue/共享控件/CSS、实际 `store.ts` / `controller.ts`，只 mock 系统/IPC/用户数据。英文 1200×800 浅色，中文 900×800 深色，沿用原版侧栏 280/45 点占位。每语言至少：空安装默认 Static 与空 Service、三类 Java 行（两个可用/无兼容/不支持）、实际下拉排序和变更、行启动锁、运行与浏览器开中/恢复、单配置（有选中及无选中）、四路日志（包含空与缺文件）及 Static。另记录绑定持久化、启动参数、切换标签期间的外开状态、实际成功后的四路顺序和回落选择、标准文档链接。若一个简单定宽窗口中有表列布置或横滚，不能用较宽画面假定窄窗，也不测试小于原版最小尺寸。
 
-盲审交付后才交换主清单。独立 reviewer `rust_projects` 核对 [NEO1–6](../modules/neo4j.md) 后批准进入实现，补充候选已选绑定、不依赖 JDK 停止、日志按路径保留选中、真实旧进程迟退和受管卸载身份复查。[原版实跑 32 图](../evidence/macos/original/neo4j/README.md) · [官方程序复跑](../evidence/macos/neo4j-upstream.md)
+盲审交付后才交换主清单。独立 reviewer `rust_projects` 核对 NEO1、NEO2、NEO3、NEO4、NEO5 和 NEO6 后批准进入实现，补充候选已选绑定、不依赖 JDK 停止、日志按路径保留选中、真实旧进程迟退和受管卸载身份复查。[模块清单](../modules/neo4j.md) · [原版实跑 32 图](../evidence/macos/original/neo4j/README.md) · [官方程序复跑](../evidence/macos/neo4j-upstream.md)

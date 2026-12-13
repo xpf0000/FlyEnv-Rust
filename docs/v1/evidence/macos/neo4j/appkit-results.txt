@@ -1,0 +1,18 @@
+Neo4j AppKit evidence, macOS 15.0.1 (24A348) arm64.
+Selected terminal output. Both runs exited with code 0.
+
+appkit-empty.log
+en Neo4j empty Static, service, configuration and logs at 1200×800.
+zh Neo4j empty Static, service, configuration and logs at 900×800.
+
+appkit-full3.log
+Private Neo4j Browser http://127.0.0.1:49244/ and Bolt 49245.
+Installing Neo4j 5.26.35 through Static using the verified archive cache.
+en owned JVM 54844, private HTTP 49244, Bolt 49245, graph value 52635.
+en Neo4j logged a graceful shutdown in 11.410s and released both ports.
+zh owned JVM 55345, private HTTP 49244, Bolt 49245, graph value 52635.
+Removed the running managed release; its private configuration, graph store and logs remain.
+
+Independent browser observation
+Two test clicks opened two Neo4j Browser tabs at http://127.0.0.1:49244/browser/.
+Host recheck after shutdown and uninstall found neither JVM nor either port listener.
