@@ -31,6 +31,7 @@ module.exports = async ({ root, w, js, until, wait }) => {
     await hover(".el-table__row td:last-child .status")
     await until("document.querySelector('.host-list-menu')?.offsetWidth")
   }
+  const sdkmanMissing = process.env.FLYENV_CAPTURE_MODULE === "sdkman-missing"
   const states = process.env.FLYENV_CAPTURE_MODULE === "rust" ? { rust: ["Static", "Homebrew"] } : {
     erlang: ["Homebrew", "MacPorts"],
     zig: ["Static", "Homebrew", "MacPorts"],
@@ -49,10 +50,13 @@ module.exports = async ({ root, w, js, until, wait }) => {
   const select = (selector, index) => js("document.querySelectorAll(" + JSON.stringify(selector) + ")[" + index + "].click()")
   for (const [width, lang, theme] of [[1200, "en", "light"], [900, "zh", "dark"]]) {
     for (const [module, names] of Object.entries(states)) {
+      if (sdkmanMissing && module !== "gradle") continue
       const prefix = lang + "-" + module
       w.setContentSize(width, 800)
       move()
-      await w.loadFile(path.join(root, "capture-build/index.html"), { query: { module, lang, theme } })
+      const query = { module, lang, theme }
+      if (sdkmanMissing) query.sdkmanMissing = "1"
+      await w.loadFile(path.join(root, "capture-build/index.html"), { query })
       await until("document.querySelectorAll('.el-table__row').length===2")
       assert.deepEqual(await js("[innerWidth,innerHeight]"), [width,800])
       const titles = lang === "zh" ? ["服务", "版本管理"] : ["Service", "Version"]
@@ -87,7 +91,7 @@ module.exports = async ({ root, w, js, until, wait }) => {
       await until("document.querySelectorAll('th.el-table__cell').length===6")
       assert.deepEqual(await labels(tabs), titles)
       assert.equal(await js("window.requestedVersions"),module)
-      await shot(prefix + "-service", boxes)
+      if (!sdkmanMissing) await shot(prefix + "-service", boxes)
       await select(tabs, module === "gradle" ? 1 : 2)
       await until("document.querySelector('.version-manager .el-radio-button.is-active')")
       assert.deepEqual(await labels(sources), names)
@@ -96,6 +100,10 @@ module.exports = async ({ root, w, js, until, wait }) => {
       if (module in urls) {
         await click(link)
         assert.equal(await js("window.link"), urls[module])
+      }
+      if (sdkmanMissing) {
+        await sdkman({ lang, prefix, tabs, sources, boxes, labels, until, select, click, shot, js })
+        continue
       }
       for (const [index, name] of names.entries()) {
         if (index) await select(sources, index)
@@ -111,6 +119,65 @@ module.exports = async ({ root, w, js, until, wait }) => {
       if (module === "rust") await rustup({ lang, prefix, tabs, sources, boxes, labels, until, select, click, shot, js, hover, move })
     }
   }
+}
+
+async function sdkman({ lang, prefix, tabs, sources, boxes, labels, until, select, click, shot, js }) {
+  const capture = name => shot(prefix + "-sdkman-" + name,
+    boxes + ",pre.app-html-block,pre.app-html-block a,.el-card__body button,.el-card__footer,.el-card__footer button,.xterm")
+  const zh = lang === "zh"
+  const primary = ".el-card__body button.el-button--primary"
+  const footer = ".el-card__footer button"
+  const notice = "pre.app-html-block"
+  const refresh = ".version-manager .card-header > button"
+  const missing = () => until("!!document.querySelector('pre.app-html-block a')")
+  const expected = {
+    lines: ["brew install bash", 'curl -s "https://get.sdkman.io" | $(brew --prefix)/bin/bash'],
+    oneFile: false, reportExitCode: false,
+  }
+  await select(sources, 3)
+  await missing()
+  assert.deepEqual(await labels(sources + ".is-active"), ["SDKMAN"])
+  assert.deepEqual(await labels(notice), [zh ? "未检测到 SDKMAN\n如需安装 SDKMAN, 可点击安装按钮进行安装" :
+    "SDKMAN not found\nTo install SDKMAN, click the install button to proceed"])
+  assert.deepEqual(await labels(primary), [zh ? "安装" : "Install"])
+  await capture("missing")
+  // The isolated renderer disallows inline event handlers. Inspect the original translated markup.
+  assert.equal(await js("document.querySelector('pre.app-html-block a').getAttribute('onclick')"),
+    "openUrl('https://sdkman.io/')")
+  await click(refresh)
+  assert.deepEqual(await js("[sdkmanFixture.checks, sdkmanFixture.fetches]"), [0, 0])
+  await click(primary)
+  await until("sdkmanFixture.commands.length === 1")
+  assert.deepEqual(await js("sdkmanFixture.commands[0]"), expected)
+  assert.deepEqual(await labels(footer), [zh ? "取消" : "Cancel"])
+  assert.ok(await js("!!document.querySelector('.card-header > button:disabled .fa-spin')"))
+  await capture("running")
+  await select(tabs, 0)
+  await until("document.querySelectorAll('th.el-table__cell').length === 6")
+  await select(tabs, 1)
+  await until("!!document.querySelector('.xterm')")
+  assert.deepEqual(await labels(sources + ".is-active"), ["SDKMAN"])
+  assert.equal(await js("sdkmanFixture.commands.length"), 1)
+  await click(footer)
+  await missing()
+  await until("sdkmanFixture.stops === 1")
+  assert.deepEqual(await js("[sdkmanFixture.checks, sdkmanFixture.fetches]"), [0, 0])
+  await click(primary)
+  await until("sdkmanFixture.commands.length === 2")
+  assert.deepEqual(await js("sdkmanFixture.commands[1]"), expected)
+  await js("sdkmanFixture.finish()")
+  await until("!!document.querySelector('.el-card__footer .el-button--primary')")
+  assert.deepEqual(await labels(footer), [zh ? "确定" : "OK"])
+  assert.deepEqual(await js("[sdkmanFixture.checks, sdkmanFixture.fetches]"), [0, 0])
+  await capture("complete")
+  await click(footer)
+  await missing()
+  assert.deepEqual(await js("[sdkmanFixture.checks, sdkmanFixture.fetches]"), [1, 0])
+  await js("sdkmanFixture.broadcast()")
+  await until("document.querySelectorAll('.el-table__row').length === 2")
+  assert.deepEqual(await js("[sdkmanFixture.checks, sdkmanFixture.fetches]"), [1, 1])
+  assert.deepEqual(await labels(footer), [])
+  await capture("detected")
 }
 
 async function rustup({ lang, prefix, tabs, sources, boxes, labels, until, select, click, shot, js, hover, move }) {

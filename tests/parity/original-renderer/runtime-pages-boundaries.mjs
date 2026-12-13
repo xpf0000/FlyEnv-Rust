@@ -2,7 +2,7 @@
   name: "runtime-pages-capture",
   enforce: "pre",
   config(config) {
-    if (process.env.FLYENV_CAPTURE_MODULE === "rust")
+    if (["rust", "sdkman-missing"].includes(process.env.FLYENV_CAPTURE_MODULE))
       config.resolve.alias.unshift({ find: "@/util/XTerm", replacement: resolve("src/render/util/XTerm.ts") })
     config.resolve.alias.unshift(
       { find: "@/components/VersionManager/sdkman/setup", replacement: resolve("src/render/components/VersionManager/sdkman/setup.ts") },

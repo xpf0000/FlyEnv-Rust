@@ -12,7 +12,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=HERE.parents[3] / "FlyEnv")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
-    parser.add_argument("--module", choices=["rust"], help="Capture Rust and Rustup instead of the four original profiles")
+    parser.add_argument("--module", choices=["rust", "sdkman-missing"],
+                        help="Capture Rust and Rustup or Gradle without SDKMAN instead of the four original profiles")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Requires macOS and the pinned checkout's Electron dependencies")

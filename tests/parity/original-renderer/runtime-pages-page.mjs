@@ -14,7 +14,7 @@ export default {
     document.documentElement.lang = query.get("lang")
     document.documentElement.className = query.get("theme")
     AppStore().config.setup.theme = document.documentElement.className
-    window.Server.SdkmanHome = "/private/tmp/fixture/sdkman"
+    if (!profile.sdkmanMissing) window.Server.SdkmanHome = "/private/tmp/fixture/sdkman"
     window.populate(false)
     getCurrentInstance().appContext.app.use(PoperFix)
     return () => h(({ erlang: Erlang, zig: Zig, dotnet: DotNet, gradle: Gradle, rust: Rust })[profile.module])

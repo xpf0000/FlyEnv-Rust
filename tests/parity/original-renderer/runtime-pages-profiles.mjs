@@ -1,5 +1,6 @@
 // In-memory installed tools and catalog responses. No project file or binary is created.
-const module = new URLSearchParams(location.search).get("module")
+const query = new URLSearchParams(location.search)
+const module = query.get("module")
 const [label, executable, command, first, second] = {
   erlang: ["Erlang", "bin/erl", "erl -noshell -s server start", "15.2.7", "14.2.5"],
   zig: ["Zig", "zig", "./server", "0.15.2", "0.14.1"],
@@ -27,6 +28,7 @@ const packages = (source, versions) => versions.map((version, i) => ({
   version, flag: source, installed: !i,
 }))
 export default {
+  sdkmanMissing: module === "gradle" && query.has("sdkmanMissing"),
   module, rows, projects, path: [rows[1].bin.slice(0,rows[1].bin.lastIndexOf("/"))],
   brew: packages("brew", module === "erlang" ? ["27.3.4","26.2.5"] : [first]),
   port: packages("port", module === "dotnet" ? [] : [module === "erlang" ? "27.3.4" : first]),

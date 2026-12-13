@@ -1,7 +1,9 @@
 import profile from "@proof/service-profiles"
-import boundary, { BrewStore as shared, shell as recorder } from "./common-adapters.mjs"
+import { reactive } from "vue"
+import boundary, { AppStore as sharedApp, BrewStore as shared, shell as recorder } from "./common-adapters.mjs"
 import { ServiceActionStore, I18nT as translate } from "./service-adapters.mjs"
 export * from "./common-adapters.mjs"
+export const AppStore = () => profile.sdkmanMissing ? reactive(sharedApp()) : sharedApp()
 export const shell = {
   async showItemInFolder(file) { recorder.showItemInFolder(file) },
   openExternal(url) { return recorder.openExternal(url) },
@@ -10,7 +12,7 @@ export default {
   push: (...args) => boundary.push(...args),
   inspect: (...args) => boundary.inspect(...args),
   remove: (...args) => boundary.remove(...args),
-  ...(profile.module === "rust" ? rustIPC() : {}),
+  ...(profile.module === "rust" || profile.sdkmanMissing ? terminalIPC() : {}),
 }
 export { AppModuleSetup } from "./src/render/core/Module"
 export class ModuleCustomer {}
@@ -31,18 +33,31 @@ export const BrewStore = () => {
   const state = store.module(profile.module)
   if (!state.static) {
     Object.assign(state, {
-      static: profile.static, sdkman: profile.sdkman, installedFetched: true,
+      static: profile.static, sdkman: profile.sdkmanMissing ? [] : profile.sdkman, installedFetched: true,
       staticFetching: false, sdkmanFetching: false,
     })
+    if (profile.sdkmanMissing) state.fetchSdkman = () => {
+      if (!window.Server.SdkmanHome) throw Error("SDKMAN queried before detection")
+      window.sdkmanFixture.fetches++
+      state.sdkman = [...profile.sdkman]
+    }
   }
   return store
 }
 ServiceActionStore.isInEnv = row => profile.path.includes(row.bin.slice(0, row.bin.lastIndexOf("/")))
 ServiceActionStore.isInAppEnv = row => row.bin === profile.rows[0].bin
 
-// Keep RustupSetup and XTerm intact. These in-memory IPC replies never start a shell.
-function rustIPC() {
-  const state = window.rustFixture = { available: false, commands: [], stops: 0 }
+// Keep RustupSetup, SdkmanSetup and XTerm intact. These replies never start a shell.
+function terminalIPC() {
+  const state = { available: false, commands: [], stops: 0 }
+  if (profile.sdkmanMissing) {
+    window.sdkmanFixture = state
+    state.checks = state.fetches = 0
+    state.broadcast = () => {
+      window.Server.SdkmanHome = "/private/tmp/fixture/sdkman"
+      AppStore().envIndex++
+    }
+  } else window.rustFixture = state
   const channels = new Map()
   const bin = "/private/tmp/flyenv-projects/rust/bin/rustup"
   const toolchainList = profile.rows.map(({ path, version }, i) => ({
@@ -61,11 +76,15 @@ function rustIPC() {
       if (!key.startsWith("NodePty:data:")) throw Error(key)
       return { then(cb) { channels.set(key, cb) } }
     },
-    send(channel, arg, lines) {
+    send(channel, arg, lines, oneFile, reportExitCode) {
       const key = "fixture-" + (++id)
       return { key, then(cb) {
         const reply = data => queueMicrotask(() => cb(key, response(data)))
-        if (channel === "app-fork:rust") {
+        if (profile.sdkmanMissing && channel === "app-check-brewport") {
+          state.checks++
+          return reply(true)
+        }
+        if (!profile.sdkmanMissing && channel === "app-fork:rust") {
           if (arg === "checkRustup") return reply(state.available ? bin : "")
           if (arg === "rustupData") return reply({ toolchainList, targetList })
         }
@@ -76,9 +95,9 @@ function rustIPC() {
           return reply()
         }
         if (channel === "NodePty:exec") {
-          const command = lines.find(line => line.startsWith("rustup "))
+          const command = profile.sdkmanMissing ? lines.join(" && ") : lines.find(line => line.startsWith("rustup "))
           if (!command) throw Error("Unexpected terminal command")
-          state.commands.push(command)
+          state.commands.push(profile.sdkmanMissing ? { lines, oneFile, reportExitCode } : command)
           const stream = "NodePty:data:" + arg
           channels.get(stream)(stream, "$ " + command + "\r\n")
           state.finish = () => {

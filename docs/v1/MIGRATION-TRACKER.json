@@ -5095,12 +5095,14 @@
         "src/render/components/VersionManager/sdkman/setup.ts"
       ],
       "implementation": [],
-      "acceptance": "docs/v1/modules/sdkman.md",
+      "acceptance": "docs/v1/modules/sdkman-bootstrap.md",
       "depends": ["supported Bash", "SDKMAN publisher installer", "explicit shell profile ownership"],
       "strategy": "ADAPT",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "NOT_RUN"},
-      "reviews": {"pre": "docs/v1/reviews/sdkman-pre.md"},
+      "reviews": {"pre": "docs/v1/reviews/sdkman-bootstrap-pre.md"},
+      "reviewDecisions": {"pre": {"reviewer": "erlang_visual", "result": "APPROVED"}},
+      "findings": [{"stage": "pre", "resolution": "补齐已装但目录失败、任务互斥和首次安装结束后确认重查。"}],
       "evidence": []
     },
     {
