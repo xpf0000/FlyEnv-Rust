@@ -8,11 +8,12 @@ import { t } from "../../lang"
 export function TableSearch(p: {
   prefix: string
   compact?: boolean
+  height?: number
   disabled?: boolean
   value: string
   change(value: string): void
 }) {
-  return <View testID={p.prefix + "search-box"}
+  return <View testID={p.prefix + "search-box"} style={p.height ? { height: p.height } : undefined}
     class={"group flex-row items-center rounded border border-input pr-1 focus-within:border-primary " +
       (p.compact ? "w-[188px] h-[26px] shrink min-w-0" : "w-[200px] h-8")}>
     <Input testID={p.prefix + "search"} value={p.value} disabled={p.disabled}

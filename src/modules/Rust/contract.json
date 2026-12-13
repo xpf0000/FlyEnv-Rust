@@ -1,0 +1,59 @@
+{
+  "module": "rust",
+  "shared": "language-projects",
+  "RustupToolchain": {
+    "id": "string",
+    "name": "string",
+    "version": "string",
+    "isDefault": "boolean"
+  },
+  "RustupTarget": {
+    "name": "string",
+    "installed": "boolean"
+  },
+  "RustupSnapshot": {
+    "installed": "boolean",
+    "toolchains": "RustupToolchain[]",
+    "targets": "RustupTarget[]",
+    "targetToolchain?": "string",
+    "toolchainError?": "string",
+    "targetError?": "string"
+  },
+  "operations": {
+    "rustupCatalog": {
+      "args": "NoArgs",
+      "result": "RustupSnapshot"
+    },
+    "rustupReveal": {
+      "args": "ProjectId",
+      "result": "boolean"
+    },
+    "rustupOpen": {
+      "args": "RustupOpen",
+      "result": "RustupOpened"
+    }
+  },
+  "RustupActionKind": [
+    "bootstrap",
+    "install",
+    "uninstall",
+    "default",
+    "addTarget",
+    "removeTarget"
+  ],
+  "RustupOpen": {
+    "action": "RustupActionKind",
+    "version?": "string",
+    "id?": "string",
+    "target?": "string",
+    "confirmed": "boolean",
+    "resumeOnly": "boolean",
+    "rows": "u32",
+    "cols": "u32"
+  },
+  "RustupOpened": {
+    "id": "uint53",
+    "pid": "u32?",
+    "resumed": "boolean"
+  }
+}

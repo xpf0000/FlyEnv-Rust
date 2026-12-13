@@ -3,6 +3,10 @@
 mod discovery;
 mod dotnet_probe;
 mod dotnet_release;
+mod rust_release;
+mod rust_roots;
+mod rustup;
+mod rustup_actions;
 mod toolchain;
 mod zig_release;
 
@@ -40,6 +44,7 @@ pub enum Runtime {
     Erlang,
     Zig,
     DotNet,
+    Rust,
 }
 impl Runtime {
     pub const fn id(self) -> &'static str {
@@ -49,6 +54,7 @@ impl Runtime {
             Self::Erlang => "erlang",
             Self::Zig => "zig",
             Self::DotNet => "dotnet",
+            Self::Rust => "rust",
         }
     }
 }
@@ -85,6 +91,21 @@ pub mod dotnet {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
         type_flag: "dotnet",
+        capabilities: &[
+            "installations",
+            "versions",
+            "packageCatalog",
+            "projectServices",
+            "config",
+            "logs",
+            "terminal",
+        ],
+    };
+}
+pub mod rust {
+    use super::ModuleManifest;
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "rust",
         capabilities: &[
             "installations",
             "versions",
@@ -141,6 +162,8 @@ pub struct InterpreterModule {
     scan_owner: Mutex<()>,
     verified: Mutex<BTreeMap<PathBuf, Installed>>,
     preferences_lock: Mutex<()>,
+    rustup_catalog: rustup::Catalog,
+    rustup_actions: Option<rustup_actions::Actions>,
 }
 impl InterpreterModule {
     pub fn new(
@@ -165,6 +188,9 @@ impl InterpreterModule {
             Runtime::DotNet => Some(toolchain::create::<dotnet_release::DotNet>(
                 owner, &projects,
             )),
+            Runtime::Rust => Some(toolchain::create::<rust_release::RustRelease>(
+                owner, &projects,
+            )),
             _ => None,
         };
         Ok(Self {
@@ -177,6 +203,8 @@ impl InterpreterModule {
             scan_owner: Default::default(),
             verified: Default::default(),
             preferences_lock: Default::default(),
+            rustup_catalog: Default::default(),
+            rustup_actions: None,
         })
     }
 }
@@ -193,8 +221,27 @@ impl VersionPreferencesProvider for InterpreterModule {
     }
 }
 
+impl InterpreterModule {
+    pub fn with_rustup_terminals(
+        mut self,
+        terminals: Arc<flyenv_terminal::TerminalManager>,
+    ) -> Self {
+        if self.runtime == Runtime::Rust {
+            self.rustup_actions = Some(rustup_actions::Actions::new(terminals));
+        }
+        self
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EmptyRequest {}
+
 impl ProjectRuntime for InterpreterModule {
     fn known(&self, bin: &Path) -> Result<(String, PathBuf)> {
+        if let Some(actions) = &self.rustup_actions {
+            actions.guard_binding(bin)?;
+        }
         let rows = lock(&self.verified)?;
         let row = rows
             .get(bin)
@@ -223,7 +270,11 @@ impl ProjectRuntime for InterpreterModule {
         Ok(bin)
     }
     fn project_editor(&self) -> Option<ProjectEditor> {
-        (self.runtime == Runtime::Ruby).then_some(ProjectEditor::RubyMine)
+        match self.runtime {
+            Runtime::Ruby => Some(ProjectEditor::RubyMine),
+            Runtime::Rust => Some(ProjectEditor::RustRover),
+            _ => None,
+        }
     }
     fn aliases(&self, _: &LanguageProject) -> &[&str] {
         match self.runtime {
@@ -232,6 +283,7 @@ impl ProjectRuntime for InterpreterModule {
             Runtime::Erlang => &["erl"],
             Runtime::Zig => &["zig"],
             Runtime::DotNet => &["dotnet"],
+            Runtime::Rust => &["rustc"],
         }
     }
 }
@@ -244,6 +296,7 @@ impl SoftwareModule for InterpreterModule {
             Runtime::Erlang => erlang::MANIFEST,
             Runtime::Zig => zig::MANIFEST,
             Runtime::DotNet => dotnet::MANIFEST,
+            Runtime::Rust => rust::MANIFEST,
         }
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
@@ -266,6 +319,7 @@ impl SoftwareModule for InterpreterModule {
             ),
             Runtime::Zig => (BrewLookup::Versioned, "", "Zig programming language"),
             Runtime::DotNet => (BrewLookup::ExactSearch, "", ""),
+            Runtime::Rust => (BrewLookup::Direct, "", ""),
             Runtime::Erlang => (BrewLookup::Versioned, "", "The Erlang Programming Language"),
             Runtime::Perl => (
                 BrewLookup::Direct,
@@ -327,6 +381,25 @@ impl SoftwareModule for InterpreterModule {
         self.projects.owned_statuses()
     }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
-        self.projects.operations(self)
+        let mut operations = self.projects.operations(self);
+        if self.runtime == Runtime::Rust {
+            operations.push(ModuleOperation::new("rustupCatalog", |_: EmptyRequest| {
+                self.rustup_catalog.read(&self.cache)
+            }));
+            operations.push(ModuleOperation::new(
+                "rustupReveal",
+                |request: rustup::Reveal| self.rustup_catalog.reveal(request),
+            ));
+            operations.push(ModuleOperation::new(
+                "rustupOpen",
+                |request: rustup_actions::Request| {
+                    self.rustup_actions
+                        .as_ref()
+                        .ok_or_else(|| Error::new("terminal", "Rustup terminal is unavailable"))?
+                        .open(self, request)
+                },
+            ));
+        }
+        operations
     }
 }

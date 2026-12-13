@@ -43,6 +43,9 @@ pub enum ArchiveDigest {
 pub trait Publisher: Default + Send + Sync + 'static {
     const BIN: &'static str;
     const EXECUTABLE: &'static str = Self::BIN;
+    /// An additional executable needed for a complete installation. The primary
+    /// executable and receipt remain the identity for removing incomplete installs.
+    const INSTALL_MARKER: Option<&'static str> = None;
     const MAX_PACKAGE: u64 = 128 * 1024 * 1024;
     const DIRECTORY: &'static str = "packages";
     const STAGING_MARKER: Option<&'static str> = None;
@@ -234,7 +237,12 @@ impl<P: Publisher> Packages<P> {
             rows.push(ReleaseInfo {
                 url: P::url(&version),
                 version: version.clone(),
-                installed: state.is_some(),
+                installed: state.is_some()
+                    && P::INSTALL_MARKER.is_none_or(|name| {
+                        checked_private_file(&dir.join(name), &dir)
+                            .and_then(|path| Ok(path.metadata()?.mode() & 0o111 != 0))
+                            .unwrap_or(false)
+                    }),
                 removal_identity,
                 managed: state.is_some(),
             });

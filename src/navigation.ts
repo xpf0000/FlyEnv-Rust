@@ -132,7 +132,6 @@ export const modules: ModuleEntry[] = [
     icon: "roadrunner",
     service: true,
   },
-  { id: "rust", en: "Rust", zh: "Rust", group: "language", icon: "rust", service: true },
   {
     id: "swoole-cli",
     en: "Swoole CLI",

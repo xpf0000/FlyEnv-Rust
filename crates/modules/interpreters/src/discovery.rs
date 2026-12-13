@@ -14,7 +14,7 @@ impl Runtime {
     fn version_arg(self) -> &'static str {
         match self {
             Self::Ruby => "-v",
-            Self::Perl | Self::DotNet => "--version",
+            Self::Perl | Self::DotNet | Self::Rust => "--version",
             Self::Erlang => "-version",
             Self::Zig => "version",
         }
@@ -24,6 +24,7 @@ impl Runtime {
         let marker = match self {
             Self::DotNet => return dotnet_probe::sdk_version(line),
             Self::Ruby => "ruby ",
+            Self::Rust => "rustc ",
             Self::Perl => "v",
             Self::Erlang => "version ",
             Self::Zig => return zig_release::installed_key(line).map(|_| line.to_owned()),
@@ -156,18 +157,27 @@ impl InterpreterModule {
         let permit = self.scans.start()?;
         let name = match self.runtime {
             Runtime::Erlang => "erl",
+            Runtime::Rust => "rustc",
             _ => self.runtime.id(),
         };
-        let port_roots = [(Path::new("/opt/local/lib"), "MacPorts")];
+        let rust_toolchains = if self.runtime == Runtime::Rust {
+            rust_roots::toolchain_dirs(batch, &permit)?
+        } else {
+            Vec::new()
+        };
+        let system_roots = match self.runtime {
+            Runtime::Ruby | Runtime::Erlang => vec![(Path::new("/opt/local/lib"), "MacPorts")],
+            Runtime::Rust => rust_toolchains
+                .iter()
+                .map(|dir| (dir.as_path(), "Rustup"))
+                .collect(),
+            _ => Vec::new(),
+        };
         let layout = DiscoveryLayout {
             name,
             formula: self.runtime.id(),
             alternatives: &[],
-            system_roots: if matches!(self.runtime, Runtime::Ruby | Runtime::Erlang) {
-                &port_roots
-            } else {
-                &[]
-            },
+            system_roots: &system_roots,
         };
         let packages = self.projects.root().join("packages");
         let rows = discover_with_port_binaries(
@@ -180,7 +190,7 @@ impl InterpreterModule {
             match self.runtime {
                 Runtime::Ruby => Some(ruby_bin),
                 Runtime::Perl => Some(perl_bin),
-                Runtime::Erlang | Runtime::Zig | Runtime::DotNet => None,
+                Runtime::Erlang | Runtime::Zig | Runtime::DotNet | Runtime::Rust => None,
             },
         )?;
         let mut verified = BTreeMap::new();
@@ -191,6 +201,7 @@ impl InterpreterModule {
             Runtime::Erlang => "erl/-version/1",
             Runtime::Zig => "zig/version/2",
             Runtime::DotNet => "dotnet/--version/--info/1",
+            Runtime::Rust => "rustc/--version/1",
         };
         let home = self.projects.root().join("probe-home");
         if home.canonicalize()? != home {
@@ -201,7 +212,22 @@ impl InterpreterModule {
             Runtime::DotNet => dotnet_probe::version_key(version),
             _ => version_components(version),
         };
+        let dispatcher = if self.runtime == Runtime::Rust {
+            rust_roots::Dispatcher::detect()
+        } else {
+            None
+        };
         for row in rows {
+            // A rustup proxy can select a different compiler without changing
+            // its inode. Bind the real toolchain underneath RUSTUP_HOME instead.
+            if self.runtime == Runtime::Rust
+                && (row.bin.ends_with("rustup")
+                    || dispatcher
+                        .as_ref()
+                        .is_some_and(|proxy| proxy.matches(&row.bin)))
+            {
+                continue;
+            }
             // Discovery resolves symlinks before returning paths. An external target
             // found through managed storage still needs a matching receipt.
             if let Some(archive) = &self.archive
@@ -231,9 +257,18 @@ impl InterpreterModule {
                         if self.runtime == Runtime::DotNet {
                             return dotnet_probe::detect(&permit, command);
                         }
+                        // An Intel rustc moved into its managed directory can
+                        // require a second cold Rosetta translation after staging.
+                        let seconds = if self.runtime == Runtime::Rust
+                            && rust_release::translated_managed_release(bin, &packages)
+                        {
+                            24
+                        } else {
+                            5
+                        };
                         let out = permit.command_output(
                             command().arg(self.runtime.version_arg()),
-                            Duration::from_secs(5),
+                            Duration::from_secs(seconds),
                         )?;
                         self.runtime.parse(out)
                     },

@@ -838,6 +838,7 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "flyenv-terminal",
  "regex",
  "reqwest",
  "serde",

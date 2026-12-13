@@ -218,13 +218,17 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
             JsRuntimeModule::new(runtime, other.path(), cache, Default::default(), inactive)
                 .unwrap(),
         )
-    } else if matches!(module, "ruby" | "perl" | "erlang" | "zig" | "dotnet") {
+    } else if matches!(
+        module,
+        "ruby" | "perl" | "erlang" | "zig" | "dotnet" | "rust"
+    ) {
         use flyenv_interpreters::{InterpreterModule, Runtime};
         let runtime = match module {
             "ruby" => Runtime::Ruby,
             "erlang" => Runtime::Erlang,
             "zig" => Runtime::Zig,
             "dotnet" => Runtime::DotNet,
+            "rust" => Runtime::Rust,
             _ => Runtime::Perl,
         };
         Box::new(
@@ -262,6 +266,19 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         operations["createProject"] =
             json!({"args":start,"result":flyenv_terminal::Opened{id:7,pid:Some(17),resumed:false}});
         operations["openCreatedProject"] = json!({"args":reveal,"result":true});
+    }
+    #[cfg(target_os = "macos")]
+    if module == "rust" {
+        let request =
+            json!({"action":"bootstrap","confirmed":false,"resumeOnly":false,"rows":24,"cols":80});
+        assert!(
+            app.request("rust.ext.rustupOpen", &request.to_string())
+                .is_err()
+        );
+        operations["rustupCatalog"] = json!({"args":{},"result":{"installed":true,"toolchains":[{"id":"stable-aarch64-apple-darwin","name":"stable","version":"1.100.1","isDefault":true}],"targets":[{"name":"aarch64-apple-darwin","installed":true}],"targetToolchain":"stable-aarch64-apple-darwin"}});
+        operations["rustupReveal"] =
+            json!({"args":{"id":"stable-aarch64-apple-darwin"},"result":true});
+        operations["rustupOpen"] = json!({"args":request,"result":flyenv_terminal::Opened{id:8,pid:Some(18),resumed:false}});
     }
     let mut names = provider
         .operations()

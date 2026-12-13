@@ -16,6 +16,7 @@ fn cold_group_start_and_service_refresh_keep_both_bindings() {
         ("erlang", "erl", "Erlang emulator version "),
         ("zig", "zig", ""),
         ("dotnet", "dotnet", ""),
+        ("rust", "rustc", "rustc "),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap();

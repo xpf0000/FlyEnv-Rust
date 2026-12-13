@@ -7,7 +7,9 @@ use std::{
 };
 
 mod prefixed;
-pub use prefixed::{unpack_prefixed_xz, unpack_toolchain_xz};
+pub use prefixed::{
+    ArchiveLimits, unpack_prefixed_toolchain_xz, unpack_prefixed_xz, unpack_toolchain_xz,
+};
 
 const UNPACK_LIMIT: u64 = 512 * 1024 * 1024;
 const ENTRY_LIMIT: usize = 10_000;
@@ -162,9 +164,15 @@ fn decode(
     }
 }
 
+const XZ_MEMORY_LIMIT: u64 = 128 * 1024 * 1024;
+
 fn xz(file: File) -> Result<impl Read> {
-    let decoder = xz2::stream::Stream::new_stream_decoder(128 * 1024 * 1024, 0)
-        .map_err(|e| Error::new("archive", e))?;
+    xz_bounded(file, XZ_MEMORY_LIMIT)
+}
+
+fn xz_bounded(file: File, limit: u64) -> Result<impl Read> {
+    let decoder =
+        xz2::stream::Stream::new_stream_decoder(limit, 0).map_err(|e| Error::new("archive", e))?;
     Ok(xz2::read::XzDecoder::new_stream(
         BufReader::new(file),
         decoder,

@@ -92,7 +92,7 @@ export function Onboarding(p: { modules: AppModules }) {
                       <Image
                         src={icons[preset().id]}
                         style={{ objectFit: "contain" }}
-                        class={preset().id === "rust" ? "size-9 tint-foreground" : "size-9"}
+                        class={"monochrome" in preset() ? "size-9 tint-foreground" : "size-9"}
                       />
                       <View class="min-w-0 flex-1 gap-1">
                         <Text class="text-base font-semibold text-foreground">{preset().label}</Text>

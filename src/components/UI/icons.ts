@@ -9,6 +9,7 @@ import i_trash from "../../../assets/icons/trash.svg"
 import i_pycharm from "../../../assets/icons/pycharm.svg"
 import i_goland from "../../../assets/icons/goland.svg"
 import i_rubymine from "../../../assets/icons/rubymine.svg"
+import i_rustrover from "../../../assets/icons/rustrover.svg"
 import i_sublime from "../../../assets/icons/sublime.svg"
 import i_webstorm from "../../../assets/icons/webstorm.svg"
 import i_phpstorm from "../../../assets/icons/phpstorm.svg"
@@ -126,6 +127,7 @@ export const images = {
   goland: i_goland,
   sublime: i_sublime,
   rubymine: i_rubymine,
+  rustrover: i_rustrover,
   webstorm: i_webstorm,
   phpstorm: i_phpstorm,
   vscode: i_vscode,

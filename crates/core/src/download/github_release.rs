@@ -100,7 +100,7 @@ async fn metadata(request: RequestBuilder, expected: &str) -> Result<Vec<u8>> {
 fn parse_versions(
     app: &str,
     bytes: &[u8],
-    url: impl Fn(&str) -> String,
+    url_matches: impl Fn(&str, &str) -> bool,
     key: fn(&str) -> Option<Vec<u32>>,
 ) -> Result<Vec<String>> {
     let response: Catalog = serde_json::from_slice(bytes).map_err(|e| Error::new("metadata", e))?;
@@ -109,7 +109,7 @@ fn parse_versions(
     }
     let mut list = Vec::new();
     for entry in response.data {
-        if key(&entry.version).is_none() || entry.url != url(&entry.version) {
+        if key(&entry.version).is_none() || !url_matches(&entry.version, &entry.url) {
             return Err(Error::new(
                 "source",
                 format!("Unexpected {app} macOS release URL or architecture"),
@@ -139,6 +139,16 @@ pub fn catalog_with_key(
     url: impl Fn(&str) -> String,
     key: fn(&str) -> Option<Vec<u32>>,
 ) -> Result<Vec<String>> {
+    catalog_matching(root, app, key, |version, received| received == url(version))
+}
+
+/// Validate URLs supplied by the original feed before retaining release identifiers.
+pub fn catalog_matching(
+    root: &Path,
+    app: &str,
+    key: fn(&str) -> Option<Vec<u32>>,
+    url_matches: impl Fn(&str, &str) -> bool,
+) -> Result<Vec<String>> {
     if let Some(list) = cached_with(root, |v| key(v).is_some()) {
         return Ok(list);
     }
@@ -152,7 +162,12 @@ pub fn catalog_with_key(
         .post(CATALOG)
         .header("Content-Type", "application/json")
         .body(body.to_string());
-    let list = parse_versions(app, &request_io(metadata(request, CATALOG))?, url, key)?;
+    let list = parse_versions(
+        app,
+        &request_io(metadata(request, CATALOG))?,
+        url_matches,
+        key,
+    )?;
     if !list.is_empty()
         && !root.join(CACHE).is_symlink()
         && let Err(e) = flyenv_shared::preferences::write(root, CACHE, &list)
@@ -172,7 +187,12 @@ impl Source {
         )
     }
     pub fn versions(&self, bytes: &[u8]) -> Result<Vec<String>> {
-        parse_versions(self.app, bytes, |v| self.url(v), release_key)
+        parse_versions(
+            self.app,
+            bytes,
+            |version, received| received == self.url(version),
+            release_key,
+        )
     }
     pub fn catalog(&self, root: &Path) -> Result<Vec<String>> {
         catalog_for(root, self.app, |v| self.url(v))

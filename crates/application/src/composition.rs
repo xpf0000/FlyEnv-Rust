@@ -624,26 +624,33 @@ pub(crate) fn register(
     }
     #[cfg(target_os = "macos")]
     {
-        use flyenv_interpreters::{InterpreterModule, Runtime, dotnet, erlang, perl, ruby, zig};
+        use flyenv_interpreters::{
+            InterpreterModule, Runtime, dotnet, erlang, perl, ruby, rust, zig,
+        };
         for (runtime, manifest) in [
             (Runtime::Ruby, ruby::MANIFEST),
             (Runtime::Perl, perl::MANIFEST),
             (Runtime::Erlang, erlang::MANIFEST),
             (Runtime::Zig, zig::MANIFEST),
             (Runtime::DotNet, dotnet::MANIFEST),
+            (Runtime::Rust, rust::MANIFEST),
         ] {
             let directory = root.to_owned();
             let cache = cache.clone();
             let environment = environment.clone();
             let entitlement = Arc::clone(&project_entitlement);
+            let rustup_terminals = Arc::clone(&terminal.terminals);
             registry.register(manifest, move || {
-                Ok(Arc::new(InterpreterModule::new(
-                    runtime,
-                    &directory,
-                    cache.clone(),
-                    environment.clone(),
-                    Arc::clone(&entitlement),
-                )?))
+                Ok(Arc::new(
+                    InterpreterModule::new(
+                        runtime,
+                        &directory,
+                        cache.clone(),
+                        environment.clone(),
+                        Arc::clone(&entitlement),
+                    )?
+                    .with_rustup_terminals(rustup_terminals.clone()),
+                ))
             })?;
         }
     }

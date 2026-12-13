@@ -16,7 +16,7 @@ export const presets = [
   { id: "go", label: "Go", modules: ["golang", ...services] },
   { id: "dotnet", label: ".NET", modules: ["dotnet", ...services] },
   { id: "ruby", label: "Ruby", modules: ["ruby", "node", ...services] },
-  { id: "rust", label: "Rust", modules: ["rust", ...services] },
+  { id: "rust", monochrome: true, label: "Rust", modules: ["rust", ...services] },
 ] as const
 
 export type Preset = (typeof presets)[number]["id"]

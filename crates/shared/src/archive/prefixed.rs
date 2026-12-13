@@ -1,7 +1,22 @@
-use super::{ENTRY_LIMIT, Extraction, UNPACK_LIMIT, relative, visit_tar, xz};
+use super::{
+    ENTRY_LIMIT, Extraction, UNPACK_LIMIT, XZ_MEMORY_LIMIT, relative, visit_tar, xz_bounded,
+};
 use crate::{Error, Result};
 use std::{collections::BTreeSet, fs::File, path::Path};
 use tempfile::TempDir;
+
+#[derive(Clone, Copy)]
+pub struct ArchiveLimits {
+    pub entries: usize,
+    pub bytes: u64,
+    pub xz_memory: u64,
+}
+
+const STANDARD: ArchiveLimits = ArchiveLimits {
+    entries: ENTRY_LIMIT,
+    bytes: UNPACK_LIMIT,
+    xz_memory: XZ_MEMORY_LIMIT,
+};
 
 /// Strip one expected package directory, preserving executable bits. Symlinks
 /// are only reported as untrusted metadata. Callers must validate both paths
@@ -12,7 +27,7 @@ pub fn unpack_prefixed_xz(
     prefix: &str,
     on_link: impl FnMut(&Path, &Path) -> Result<()>,
 ) -> Result<TempDir> {
-    extract_prefixed(input, staging, prefix, ENTRY_LIMIT, || Ok(()), on_link)
+    extract_prefixed(input, staging, prefix, STANDARD, || Ok(()), on_link)
 }
 
 /// Header and standard-library trees in the Zig toolchain exceed 20,000 entries.
@@ -23,7 +38,27 @@ pub fn unpack_toolchain_xz(
     prefix: &str,
     check: impl FnMut() -> Result<()>,
 ) -> Result<TempDir> {
-    extract_prefixed(input, staging, prefix, 32_768, check, |_, _| {
+    unpack_prefixed_toolchain_xz(
+        input,
+        staging,
+        prefix,
+        ArchiveLimits {
+            entries: 32_768,
+            ..STANDARD
+        },
+        check,
+    )
+}
+
+/// Some official toolchains include a large standard library and documentation.
+pub fn unpack_prefixed_toolchain_xz(
+    input: &Path,
+    staging: &TempDir,
+    prefix: &str,
+    limits: ArchiveLimits,
+    check: impl FnMut() -> Result<()>,
+) -> Result<TempDir> {
+    extract_prefixed(input, staging, prefix, limits, check, |_, _| {
         Err(Error::new("archive", "Unexpected toolchain link"))
     })
 }
@@ -32,7 +67,7 @@ fn extract_prefixed(
     input: &Path,
     staging: &TempDir,
     prefix: &str,
-    entry_limit: usize,
+    limits: ArchiveLimits,
     mut check: impl FnMut() -> Result<()>,
     mut on_link: impl FnMut(&Path, &Path) -> Result<()>,
 ) -> Result<TempDir> {
@@ -43,39 +78,43 @@ fn extract_prefixed(
     let mut extract = Extraction {
         dest: tree.path(),
         seen: BTreeSet::new(),
-        remaining: UNPACK_LIMIT,
-        entry_limit,
+        remaining: limits.bytes,
+        entry_limit: limits.entries,
     };
-    visit_tar(xz(File::open(input)?)?, UNPACK_LIMIT, |entry| {
-        check()?;
-        let name = relative(&entry.path()?)?;
-        let path = name
-            .strip_prefix(prefix)
-            .map_err(|_| Error::new("archivePath", name.display()))?;
-        let kind = entry.header().entry_type();
-        if !kind.is_file() && entry.size() != 0 {
-            return Err(Error::new("archive", "Unexpected entry payload"));
-        }
-        if path.as_os_str().is_empty() {
-            if !kind.is_dir() {
-                return Err(Error::new("archivePath", name.display()));
+    visit_tar(
+        xz_bounded(File::open(input)?, limits.xz_memory)?,
+        limits.bytes,
+        |entry| {
+            check()?;
+            let name = relative(&entry.path()?)?;
+            let path = name
+                .strip_prefix(prefix)
+                .map_err(|_| Error::new("archivePath", name.display()))?;
+            let kind = entry.header().entry_type();
+            if !kind.is_file() && entry.size() != 0 {
+                return Err(Error::new("archive", "Unexpected entry payload"));
             }
-            extract.reserve(Path::new("."), 0)?;
-            return Ok(());
-        }
-        if kind.is_symlink() {
-            let link = extract.reserve(path, 0)?;
-            let target = entry
-                .link_name()?
-                .ok_or_else(|| Error::new("archive", "Missing symlink target"))?;
-            return on_link(&link, &target);
-        }
-        if !kind.is_file() && !kind.is_dir() {
-            return Err(Error::new("archive", "Unsupported tar entry"));
-        }
-        let executable = kind.is_file() && entry.header().mode()? & 0o111 != 0;
-        extract.entry(path, kind, entry.size(), entry, executable)
-    })?;
+            if path.as_os_str().is_empty() {
+                if !kind.is_dir() {
+                    return Err(Error::new("archivePath", name.display()));
+                }
+                extract.reserve(Path::new("."), 0)?;
+                return Ok(());
+            }
+            if kind.is_symlink() {
+                let link = extract.reserve(path, 0)?;
+                let target = entry
+                    .link_name()?
+                    .ok_or_else(|| Error::new("archive", "Missing symlink target"))?;
+                return on_link(&link, &target);
+            }
+            if !kind.is_file() && !kind.is_dir() {
+                return Err(Error::new("archive", "Unsupported tar entry"));
+            }
+            let executable = kind.is_file() && entry.header().mode()? & 0o111 != 0;
+            extract.entry(path, kind, entry.size(), entry, executable)
+        },
+    )?;
     Ok(tree)
 }
 

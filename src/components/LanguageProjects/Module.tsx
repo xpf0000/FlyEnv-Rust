@@ -21,6 +21,7 @@ import { CatalogOperations } from "../VersionManager/CatalogOperations"
 import { managedArchiveSource } from "../VersionManager/ManagedArchiveSource"
 import { type Manager, PackageSources } from "../VersionManager/PackageSources"
 import VersionManager from "../VersionManager/Index"
+import type { StaticSource } from "../VersionManager/Provider"
 
 type Options = {
   openLicense: () => void
@@ -34,11 +35,17 @@ type Options = {
   managers?: readonly Manager[]
   /** Set null for a managed source without the optional website button. */
   archiveHomepage?: string | null
+  archiveExecutable?: string
   issueVersion?: (issue: InstallationIssue) => string | undefined
   catalogHomepage?: string
   portPresenceOnly?: boolean
   staticSource?: (refreshInstalled: () => Promise<boolean>) => StaticController
-  additional?: (refreshInstalled: () => Promise<boolean>, current: () => boolean, forgetRemoved: (bin: string) => Promise<void>) => {
+  additional?: (
+    refreshInstalled: () => Promise<boolean>,
+    current: () => boolean,
+    forgetRemoved: (bin: string) => Promise<void>,
+    releases?: StaticSource,
+  ) => {
     tabs: ModuleTab[]
     beforeCreation?: boolean
     dirty?: () => boolean
@@ -57,7 +64,9 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
     provider.keepColumns = true
     provider.issueVersion = options.issueVersion
     const archive = options.archiveHomepage !== undefined
-      ? managedArchiveSource(metadata.typeFlag, metadata.label.en, client, table)
+      ? managedArchiveSource(metadata.typeFlag, metadata.label.en, client, table, options.archiveExecutable
+        ? { prefix: metadata.typeFlag, executable: options.archiveExecutable }
+        : undefined)
       : undefined
     const RemovalPrompt = archive?.removal.view
     const staticSource = archive?.source ?? options.staticSource?.(list.refreshAfterChange)
@@ -75,7 +84,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       catalogs, operations, static: staticSource,
       homepage: homepage ? { label: metadata.label.en, url: homepage } : undefined,
     } : undefined
-    const additional = options.additional?.(list.refreshAfterChange, current, table.forgetRemoved)
+    const additional = options.additional?.(list.refreshAfterChange, current, table.forgetRemoved, staticSource)
     const tab = signal("projects")
     let installedLoaded = false
     const loadInstalled = async () => {
