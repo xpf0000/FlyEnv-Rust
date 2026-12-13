@@ -1,4 +1,4 @@
-import { computed, Image, openUrl, Text, View } from "nsh"
+import { computed, Image, openUrl, signal, Text, View } from "nsh"
 import { Button, Popover } from "nsh/base"
 import { fail } from "../../core/Notification"
 import { t } from "../../lang"
@@ -10,23 +10,26 @@ import { inspectPorts, projectUrl } from "./ProjectPorts"
 
 export function ProjectLinks(p: { project: LanguageProject; running: boolean }) {
   const ports = computed(() => inspectPorts(p.project))
-  const link = (port: number, additional = false) => {
+  const expanded = signal(false)
+  const open = (port: number, additional: boolean) => {
+    expanded.set(false)
+    const current = projectUrl(p.project, port, additional)
+    if (current) void openUrl(current).catch(fail)
+  }
+  const link = (port: number) => {
     const url = "http://127.0.0.1:" + port
     return (
       <Button
         testID={"project-link-" + p.project.id + "-" + port}
         accessibilityLabel={url}
-        onPress={() => {
-          const current = projectUrl(p.project, port, additional)
-          if (current) void openUrl(current).catch(fail)
-        }}
-        class="h-7 min-w-0 flex-row items-center gap-2 rounded focus-visible:outline"
+        onPress={() => open(port, false)}
+        class="group h-7 min-w-0 flex-row items-center gap-2 rounded focus-visible:outline"
       >
         <Image
           src={linkIcon}
-          class={p.running ? "size-[18px] tint-success" : "size-[18px] tint-foreground"}
+          class={p.running ? "size-[18px] tint-success" : "size-[18px] tint-foreground group-hover:tint-[#fdab1f]"}
         />
-        <Text class={p.running ? "text-sm text-success" : font} style={{ numberOfLines: 1 }}>
+        <Text class={p.running ? "text-sm text-success" : font + " group-hover:text-[#fdab1f]"} style={{ numberOfLines: 1 }}>
           {url}
         </Text>
       </Button>
@@ -36,12 +39,15 @@ export function ProjectLinks(p: { project: LanguageProject; running: boolean }) 
     <View class="flex-row items-center gap-2 min-w-0">
       <Each of={ports().primary ? [ports().primary!] : []}>{(port) => link(port())}</Each>
       <If when={!ports().primary}>
-        <Text class="text-sm text-muted-foreground">{t("languageProjects.invalidPort")}</Text>
+        <Text class="text-xs text-foreground opacity-70">{t("languageProjects.invalidPort")}</Text>
       </If>
       <If when={ports().extra.length > 0}>
         <Popover
+          open={expanded()}
+          onOpenChange={({ open }) => expanded.set(open)}
           placement="bottom"
-          popupClass="rounded-md border border-border bg-popover p-3"
+          offset={12}
+          popupClass="rounded border border-border bg-popover dark:bg-editor py-[5px] shadow-md"
           trigger={
             <Button
               testID={"project-ports-" + p.project.id}
@@ -52,11 +58,22 @@ export function ProjectLinks(p: { project: LanguageProject; running: boolean }) 
             </Button>
           }
         >
-          <View class="w-[260px] gap-1">
+          <View class="w-[320px]">
             <Each of={ports().extra} key={(port) => port}>
-              {(port) => link(port(), true)}
+              {(port) => (
+                <Button
+                  testID={"project-link-" + p.project.id + "-" + port()}
+                  accessibilityLabel={"http://127.0.0.1:" + port()}
+                  onPress={() => open(port(), true)}
+                  class="group h-8 justify-center px-4 hover:bg-dropdown-focus focus-visible:bg-dropdown-focus"
+                >
+                  <Text class={font + " group-hover:text-primary"}>{"http://127.0.0.1:" + port()}</Text>
+                </Button>
+              )}
             </Each>
-            <Text class="text-xs text-muted-foreground">{t("languageProjects.additionalHint")}</Text>
+            <Text class="px-4 py-[5px] text-sm leading-[22px] text-muted-foreground opacity-60">
+              {t("languageProjects.additionalHint")}
+            </Text>
           </View>
         </Popover>
       </If>

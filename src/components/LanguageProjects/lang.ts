@@ -2,9 +2,10 @@ import { registerMessages } from "../../lang/index"
 
 registerMessages("languageProjects", {
   discardDocument: ["Discard changes to this project file?", "放弃对此项目文件的修改？"],
-  noServices: ["No service projects", "没有服务项目"],
+  noServices: ["Add a project and enable its service option to use this switch.", "请先添加项目并将其设为服务。"],
+  loading: ["Loading module data. Please wait.", "正在加载模块数据，请稍候。"],
+  busy: ["A service operation is in progress. Please wait.", "服务操作正在进行，请稍候。"],
   empty: ["No Data", "暂无数据"],
-  noMatch: ["No matching projects", "没有匹配的项目"],
   add: ["Add project", "添加项目"],
   editAction: ["Edit", "编辑"],
   edit: ["Edit project", "编辑项目"],

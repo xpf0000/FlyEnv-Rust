@@ -29,7 +29,7 @@ export function QuickProject(p: {
   const port = signal(p.savedPort ?? String(original.projectPort))
   const portEdited = signal(false)
   const invalidPort = signal(false)
-  const primary = computed(() => portEdited() ? projectPort(port()) : original.projectPort)
+  const preview = computed(() => projectPort(port()))
   const options = computed(() => [
     { value: "default", title: label("system") },
     ...p
@@ -63,15 +63,13 @@ export function QuickProject(p: {
     closed = true
   })
   const update = (patch: Partial<LanguageProject>) => {
-    warned = false
-    invalidPort.set(false)
     p.change()
     draft.update((row) => ({ ...row, ...patch }))
   }
   const submit = () => {
     if (closed || p.disabled || selecting() || composing()) return
     const next = draft()
-    const number = original.isService ? primary() : original.projectPort
+    const number = original.isService && portEdited() ? preview() : original.projectPort
     if (
       (!portEdited() || number === original.projectPort) &&
       next.binBin === original.binBin &&
@@ -109,7 +107,7 @@ export function QuickProject(p: {
     >
       <View class="px-3" style={{ width: p.linksWidth }}>
         <If when={original.isService}>
-          <Text class={font}>{primary() ? "http://127.0.0.1:" + primary() : "—"}</Text>
+          <Text class={font}>{preview() ? "http://127.0.0.1:" + preview() : "-"}</Text>
         </If>
       </View>
       <View class="w-[100px] px-[13px]">
@@ -123,6 +121,8 @@ export function QuickProject(p: {
             class={invalidPort() ? input + " border-form-error" : input}
             value={port()}
             onChange={({ value }) => {
+              warned = false
+              invalidPort.set(false)
               portEdited.set(true)
               port.set(value)
               update({})
@@ -151,11 +151,11 @@ export function QuickProject(p: {
           placement={left() ? "left" : "bottom"}
           align={left() ? "center" : "start"}
           offset={12}
-          popupClass="rounded border border-border bg-popover py-[6px] shadow-md"
+          popupClass="rounded border border-border bg-popover dark:bg-editor py-[6px] shadow-md"
           popupStyle={{ width: popupWidth() }}
           renderItem={item => <Text testID={"project-choice-" + encodeURIComponent(item.value)}
                   style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>{item.title}</Text>}
-          itemClass="h-[34px] justify-center px-5 text-sm text-foreground focus:bg-accent selected:text-primary selected:font-semibold"
+          itemClass="h-[34px] justify-center px-5 text-sm text-dialog-foreground focus:bg-dropdown-focus selected:text-primary selected:font-semibold"
           trigger={
             <View ref={trigger} class="h-8 flex-row items-center gap-2 rounded border border-input bg-card px-[10px]">
               <Text class={font + " min-w-0 flex-1"} style={{ numberOfLines: 1 }}>

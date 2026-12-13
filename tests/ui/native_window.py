@@ -48,6 +48,8 @@ def live_window(entry, home, *, env=None, startup_timeout=150, reject_log=(), pr
                                cwd=root, env=session_env, capture_output=expect_exit, timeout=100)
                 if expect_exit and result.returncode and "the host left" in (result.stdout + result.stderr):
                     return
+                if expect_exit and result.returncode:
+                    print((result.stdout + result.stderr)[-2000:], flush=True)
                 result.check_returncode()
             yield steps
             if reject_log:

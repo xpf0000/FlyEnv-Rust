@@ -144,3 +144,68 @@ assert.equal(await dispatched, true)
 assert.equal(outside.anyDispatch(), false)
 assert.equal(outside.owned("idle"), false)
 console.log("PASS one-shot Terminal dispatch is exclusive and never implies service ownership")
+
+const requests = [], errors = []
+let live = []
+const group = new ProjectRuns({
+  statuses: async () => live,
+  start: async (id, path) => {
+    requests.push(["start", id, path])
+    if (path !== "/projects/" + id) throw Error("registration changed")
+    const row = state(id, 1, 4300 + live.length)
+    live = [...live, row]
+    return row
+  },
+  stop: async (id, path) => {
+    requests.push(["stop", id, path])
+    live = live.filter(item => item.id !== id)
+    return state(id, 2, null)
+  },
+}, () => true, e => errors.push(e))
+const project = (id, projectPort) => ({
+  id, path: "/projects/" + id, isService: true, projectPort, additionalProjectPorts: [9001],
+})
+const rows = [project("x", 9000), project("dup", 9000), project("other", 9001),
+  project("legacy", 0), project("dirty", 0), {...project("changed", 9002), path:"/old"}]
+await group.refresh()
+assert.equal(await group.toggleGroup(rows), false)
+const chosen = ["x", "other", "legacy", "dirty"]
+assert.deepEqual(requests, [...chosen.map(id => ["start", id, "/projects/" + id]), ["start", "changed", "/old"]])
+assert.deepEqual(errors, ["registration changed"])
+assert.ok(chosen.every(id => group.owned(id)))
+live.push(state("dup", 1, 4312))
+await turn()
+await group.refresh()
+requests.length = 0
+assert.equal(await group.toggleGroup(rows), true)
+assert.deepEqual(requests, ["x","dup","other","legacy","dirty"].map(id => ["stop", id, "/projects/" + id]))
+for (const [action, result] of [
+  ["start", state("x", 1, -1)],
+  ["start", state("x", 1, 1.4)],
+  ["start", {...state("x", 1, 4521), error:"failed"}],
+  ["stop", state("x", 1, 0)],
+  ["stop", {...state("x", 1, 4376), state:"stopped"}],
+  ["stop", {...state("x", 1, null), error:"stop failed"}],
+]) {
+  const run = new ProjectRuns({
+    statuses:async () => [],
+    [action]:async () => result,
+  }, () => true, assert.fail)
+  await run.refresh()
+  assert.equal(await run.run("x", action, "/projects/x"), false)
+}
+console.log("PASS group binds saved paths, ignores extra and invalid port collisions, stops all owners and validates PID receipts")
+
+let current = true
+const waiting = Promise.withResolvers()
+const manual = new ProjectRuns({
+  statuses: async () => [],
+  start: async () => waiting.promise,
+  stop: async () => state("x", 2, null),
+}, () => current, assert.fail)
+await manual.refresh()
+const operation = manual.runFromRow("x", "start", "/projects/x", assert.fail)
+current = false
+waiting.resolve(state("x", 1, 4362))
+await operation
+console.log("PASS disposed module ignores late row feedback")

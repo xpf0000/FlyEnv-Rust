@@ -174,9 +174,9 @@ export function ProjectMenu(p: {
               disabled={p.count < 2 || p.disabled}
               class="h-[200px] w-6"
               trackClass="h-[200px] w-6 items-center"
-              indicatorClass="h-[200px] w-1.5 rounded-full bg-muted"
+              indicatorClass="h-[200px] w-1.5 rounded-full bg-[#e4e7ed]"
               rangeClass="rounded-full bg-primary"
-              thumbClass="size-5 rounded-full border-2 border-primary bg-card hover:size-6"
+              thumbClass="size-5 rounded-full border-2 border-primary bg-white hover:size-6"
               onChange={({ value }) => {
                 if (typeof value === "number") {
                   show(false)

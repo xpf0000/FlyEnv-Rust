@@ -243,15 +243,18 @@ export function projectWorkspace(
         !services().length ||
         (!runs.ready() && !hasRunning()),
       disabledReason: () =>
-        runs.groupBusy() || runs.anyDispatch()
-          ? "busy"
+        projects.fetching() ? "languageProjects.loading" :
+        projects.busy() || runs.groupBusy() || runs.anyDispatch()
+          ? "languageProjects.busy"
           : !runs.ready()
             ? "serviceStatusUnavailable"
             : !services().length
               ? options.noServices ?? "languageProjects.noServices"
               : undefined,
       toggle: () => {
-        void runs.toggleGroup(services())
+        void runs.toggleGroup(services()).then(ok => {
+          if (current() && ok) notify("success")
+        })
       },
     },
     monitor: runs.inUse,

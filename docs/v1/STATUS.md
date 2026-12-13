@@ -8,6 +8,7 @@
 | --- | --- |
 | PHP 项目 | [PHPJ1–5](modules/php-projects.md) 第一标签已接入。[实测](evidence/macos/php-projects.md)双 PHP HTTP、独立 FPM、侧栏启停、重开、快编换 CLI 和十组对照。[后审](reviews/php-projects-post.md)修正冷启动状态及 FPM 失败传播。终端授权、外部 PID、旧数据与托盘实点待验。 |
 | PHP 新建项目 | [PHPN1–6](modules/php-create.md) 两个普通入口、跨页恢复、冲突重试、真实离线 Composer、站点保存和 Nginx/FPM [实测](evidence/macos/php-create.md)。[后审](reviews/php-create-post.md)补晚取消、回执丢失、受管 PHAR 副本、站点默认 PHP 与静态确认。原生目录面板、代理设置和在线创建待验。|
+| 语言项目列表 | [LPL1–5](modules/language-project-list.md) 完成中英 38 个[正式窗口状态与真实 Node/Python 双版本服务](evidence/macos/language-project-list.md)。已修复侧栏缺路径、异常 PID、快编字符串预览和成功提示挡住退出的问题。[独立复核](reviews/language-project-list-post.md)通过已验路径，鼠标双击和真实 IME 等待验。 |
 | 语言新建项目 | [LCR1–7](modules/language-create.md) 三语言与站点已接。[实测](evidence/macos/language-create.md)正式 AppKit、42 组图、真实 PTY 和受控命令 36 模板、离线 Go。[后审](reviews/language-create-post.md)确认失败中断、终态和扫描修复。已补齐 Node 的五个页签入口。系统面板、Finder、应用代理联动和在线安装待验。 |
 | Node 版本 | [NV1–6](modules/node-versions.md) 与[前审](reviews/node-versions-pre.md)、[原版 34 图](evidence/macos/original/node-versions/measurements.md)。已接入版本页、下载、命令环境和管理器终端。[真实归档与隔离工具验证](evidence/macos/node-versions.md)通过，中英文四个正式窗口及[后审](reviews/node-versions-post.md)验证真实下载安装、目录冲突保留、HTTP 失败、切换及终端重挂。管理器在线装卸、应用代理、历史设置导入待验。 |
 | Node 依赖更新 | [NPD1–6](modules/node-package-updates.md) 已按原版模板迁移，通过[英中正式窗口和回环验证](evidence/macos/node-package-updates.md)，覆盖选择写入、阻止降级、冲突、迟到、失败保留及三类实际脚本。[后审](reviews/node-package-updates-post.md)记录修复。GitHub 标签、线上私有认证、代理和特殊范围待验。 |

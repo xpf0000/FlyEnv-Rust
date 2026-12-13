@@ -160,6 +160,8 @@ python3 scripts/measure-architecture.py \
 
 PHP 第五标签与站点更多菜单共用新建项目。按[目录授权、离线 Composer 和站点交接实测](v1/evidence/macos/php-create.md)准备私有 HOME、真实 PHP-FPM 和校验过的 Composer 2.8.7。测试不联网更新。普通新建站点按安装列表默认选择首个 PHP，静态站点需显式确认。
 
+语言项目共享列表按语言保留筛选，侧栏启停始终使用未过滤的完整登记。用 [列表和启停验证](v1/evidence/macos/language-project-list.md) 的正式入口脚本检查。退出测试要等应用完成回收再离开 live_window，避免把开发宿主 SIGINT 造成的进程退出计入产品结果。
+
 NodeJS、Python 和 Go 新建项目与站点分段共用语言任务。按[三个正式入口、模板目录和离线 Go 实测](v1/evidence/macos/language-create.md)传入程序绝对路径。普通 PTY 回归只运行替身，禁止在用户目录测试脚手架。新建成功后确定打开目录，只有 PHP 支持交接建站。
 
 Node 项目菜单的 package.json 打开后自动查依赖更新。项目、运行时目录能提供 .npmrc 源，隔离数据根不读个人认证。测试用显式回环源，运行 `python3 -B tests/ui/verify-node-updates.py --screenshots-dir "$OUTPUT"`。检查不会安装软件，写入必须勾选并确认，只改当前清单。见[隔离验证和文件边界](v1/evidence/macos/node-package-updates.md)。

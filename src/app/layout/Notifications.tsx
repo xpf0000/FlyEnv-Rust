@@ -71,7 +71,7 @@ export function Notification(p: { folded: boolean }) {
           />
         </Toast>
       }>
-        <View class="absolute top-4 right-0 items-center" style={{ left: p.folded ? -45 : -280 }}>
+        <View class="absolute top-4 right-0 items-center" style={{ left: p.folded ? -45 : -280, pointerEvents: "box-none" }}>
           <Toast accessibilityLabel={message(n())}
             class="h-[42px] flex-row items-center gap-2 px-4 rounded bg-success-alert">
             <View class="size-3.5 rounded-full bg-success-label justify-center items-center">

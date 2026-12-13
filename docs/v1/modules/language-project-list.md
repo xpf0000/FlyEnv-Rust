@@ -13,3 +13,7 @@
 现有路径 Projects.tsx、ProjectRow.tsx、ProjectLinks.tsx、QuickProject.tsx、ProjectMenu.tsx 逐段与原版对照。ProjectStore 持有各语言会话的过滤和登记，列表销毁清理临时浮层、排序预览和未提交编辑；异步操作按项目和修订复核。ProjectRuns 持有运行、派发及轮询，不因切页释放子进程。已完成的独立服务不因同组失败而撤销。终端派发、外部 PID 和 sudo 继续按[运行边界](../reviews/node-project-run-pre.md)分别验证，不凭本包推定支持。
 
 历史 bae40f9f 引入附加项目端口，4d6bb6e0 共用词典，36e08db5 共享语言项目。固定版 scripts/language-project-ports-test.ts 在 Node v24.14.0 下执行通过，覆盖 A–F 无改动、显式修复、停止和重启、取消，链接有效性、主端口去重和已登记 PID。885e2c2b^ 的 renderer-operation-boundaries-test.ts 373–388 另核对目录环境写入与计时，未在本包执行。只验 macOS。
+
+## LPL5 成功通知的操作边界
+
+原版 ASide.vue 和 ProjectItem.ts 使用 util/Element.ts 的 MessageSuccess，showClose、app-el-message。style/index.scss:367 及 Element Plus message.scss:10–39 将提示宽度限定为 max-content，居中，FlyEnv 最大 70vw。公共提示只在消息自身接受点击。原生 Notifications.tsx 的成功消息由 a6098ce 引入全宽居中容器。单行和侧栏加入反馈后，正式窗口出现退出键只触发 hover、确认回调未执行的情况。需在消息存在时点击未被消息覆盖的原版操作，并在测试工具停止宿主之前核验退出、PID 和临时资源回收。

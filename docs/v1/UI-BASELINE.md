@@ -79,3 +79,8 @@ macOS arm64 在隔离临时目录用 node --import tsx 运行 043533fa 的 scrip
 [原版 12 个状态](evidence/macos/original/composer/measurements.md)取自 PHP 和 Java 对应第四标签。版本管理器只有一个卡头，不叠加来源控件。Composer 列表的 PHP 列及系统 PHP 默认选项以实拍为准。
 
 [Composer 与 Maven 正常窗口](evidence/macos/composer.md)经空表重入与长路径复测，标题和来源布局修订见[后审](reviews/composer-post.md)。PHP 仍须恢复原版项目、服务、版本管理、Composer、新建项目顺序。共享目录组件按[原版实际宽度与关闭时序](evidence/macos/original/custom-path/measurements.md)调整。Homebrew 升级、清理与终端按[原版 16 个状态](evidence/macos/original/homebrew-upgrade/measurements.md)联验。
+
+## 语言项目直接迁移
+
+- [原版 Vue 运行与布局](evidence/macos/original/lang-projects/README.md)和[原生窗口](evidence/macos/language-project-list.md)。原版 c39c72d，应用从 736b010 加本包改动构建。LanguageProjects/index.vue、sort.vue 直接映射 Projects、ProjectRow、ProjectLinks、QuickProject 和 ProjectMenu。桌面 macOS 2×，英文浅色 1200×800 和中文深色 900×800，保持默认字体和原版侧栏宽度。七列实际宽 940，横向滚动后才能操作最后一列。排序弹层 98×265，滑杆高 200；原生阴影和文字裁切略有差异。操作、数据、额外系统版本和未验输入见[复核](reviews/language-project-list-post.md)。
+- Node 项目第三操作打开 [package.vue 对照](evidence/macos/node-package-updates.md)，6405f6d。相同侧栏和窗口设置，宽度 75%，头部高 55，两张卡片分别保留脚本执行和单表依赖选择。原版仅有主状态截图，其余以源码和交互实测为准。

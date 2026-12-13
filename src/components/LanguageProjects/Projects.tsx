@@ -1,7 +1,8 @@
-import { cleanup, computed, effect, Scroll, signal, Text, View, type JSX } from "nsh"
+import { cleanup, computed, effect, Image, Scroll, signal, Text, View, type JSX } from "nsh"
 import { Button, Input, Tooltip } from "nsh/base"
 import { fail, notify } from "../../core/Notification"
 import { Action, confirm, Glyph, IconButton, panel } from "../UI/index"
+import { icon } from "../UI/icons"
 import type { Installation } from "../../bridge"
 import { hasActiveLicense } from "../../store/License"
 import { t } from "../../lang/index"
@@ -42,7 +43,7 @@ export type ProjectsProps = {
 }
 
 export function Projects(p: ProjectsProps) {
-  const search = signal(""),
+  const search = p.store.search,
     draft = signal<{ project: LanguageProject; revision: string } | undefined>(undefined)
   const notice = signal(""),
     pendingRemove = signal(false),
@@ -148,8 +149,12 @@ export function Projects(p: ProjectsProps) {
     notice.set("")
     pendingRemove.set(true)
     try {
-      if ((await confirm(label("remove"), item.path)) && active)
-        await p.store.remove(snapshot.revision, item.id)
+      if ((await confirm(label("remove"), item.path)) && active &&
+          await p.store.remove(snapshot.revision, item.id)) {
+        // A status read already in flight may have seen the removed child.
+        if (p.runs.reading()) await p.runs.refresh()
+        await p.runs.refresh()
+      }
     } finally {
       if (active) pendingRemove.set(false)
     }
@@ -206,7 +211,7 @@ export function Projects(p: ProjectsProps) {
             </Tooltip>
           }
         >
-          <Glyph name={locked() ? "lock" : "folder-add"} size={locked() ? 20 : 24} />
+          <Glyph name={locked() ? "lock" : "folder-add"} size={20} />
         </Button>
       </View>
       <If when={!!notice() || (!!p.store.error() && !draft())}>
@@ -228,10 +233,10 @@ export function Projects(p: ProjectsProps) {
       <Scroll testID="project-scroll" bounces={false} horizontal class="min-h-0 flex-1">
         <View style={{ width: grid() }} class="h-full">
           <ProjectHeader linksWidth={300} pathWidth={pathWidth()} />
-          <If when={!items().length && !p.store.error()}>
+          <If when={!items().length && !p.store.error() && !p.store.fetching()}>
             <View class="h-[60px] items-center justify-center">
               <Text class="text-sm text-muted-foreground">
-                {p.store.busy() ? t("loading") : label(search().trim() ? "noMatch" : "empty")}
+                {label("empty")}
               </Text>
             </View>
           </If>
@@ -249,6 +254,7 @@ export function Projects(p: ProjectsProps) {
                     count={rows().length}
                     disabled={disabled()}
                     editing={!!quick()}
+                    sorting={order()?.id === item().id}
                     quick={quick()?.id === item().id}
                     begin={() => {
                       const saved = p.store.snapshot()
@@ -290,6 +296,11 @@ export function Projects(p: ProjectsProps) {
           </Scroll>
         </View>
       </Scroll>
+      <If when={p.store.fetching()}>
+        <View class="absolute left-0 right-0 top-[59px] bottom-0 items-center justify-center bg-card/90">
+          <Image src={icon("icon_refresh")} class="size-[34px] animate-spin tint-primary" />
+        </View>
+      </If>
       <If when={!!extra()}>{p.rowAction?.render(extra(), () => extra.set(""))}</If>
       <ProjectFileDrawer files={p.files} client={p.client} />
       <If when={!!draft()}>

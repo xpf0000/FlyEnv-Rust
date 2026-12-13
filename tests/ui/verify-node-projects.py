@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
         assert updated=={**first,"comment":"accepted edit"}
         steps(field("project-search","second")+'app.onDialog(()=>"Cancel")\n'+row_action("remove", second["id"])+wait("project-row-"+second["id"]))
         assert any(r["id"]==second["id"] for r in snapshot())
-        steps('app.onDialog(()=>"Confirm")\n'+row_action("remove", second["id"])+text("No matching projects")+
+        steps('app.onDialog(()=>"Confirm")\n'+row_action("remove", second["id"])+text("No Data")+
               'await app.clear("id:project-search")\nawait app.setViewport(860,640)\n'+text("accepted edit")+
               capture("node-projects-narrow.png"))
         assert len(snapshot())==2 and all(r["id"]!=second["id"] for r in snapshot())
@@ -130,7 +130,20 @@ with tempfile.TemporaryDirectory(prefix="flyenv-node-projects-") as tmp:
     record.update(projectPort="3001", additionalProjectPorts={"bad": True})
     doc.write_text(json.dumps(damaged))
     with live_window("App.tsx", home, env=env) as steps:
-        steps(enter + text("accepted edit") + row_action("edit", first["id"]) +
+        current = first["id"]
+        port = "project-quick-port-" + current
+        comment = "project-quick-comment-" + current
+        steps(enter + text("accepted edit") + field("project-search", "accepted edit") +
+              'await app.keyboard.press("tab")\n' * 3 + 'await app.keyboard.press("f2")\n' +
+              f'if (!app.count("id:{port}")) await app.keyboard.press("space")\n' +
+              wait(port) + text("http://127.0.0.1:3001") + capture("node-quick-legacy.png") +
+              field(comment, "new note") + f'await app.submit("id:{comment}")\n' +
+              text("Use decimal integers from 1 to 65535, with no duplicates or matches with the primary port.") +
+              wait(port) + capture("node-quick-invalid.png") +
+              field(port, "0") + text("-") + 'await app.keyboard.press("escape")\n' +
+              'await app.waitUntil(()=>app.enabled("id:project-add"))\n' + press("project-clear"))
+        assert snapshot() == damaged
+        steps(row_action("edit", first["id"]) +
               'await app.scroll("id:project-editor-fields",730)\n' +
               'expect(app.value("id:project-port")).toBe(' + json.dumps('"3001"') + ')\n' +
               'expect(app.enabled("id:project-port-add")).toBe(false)\n' + press("project-save") +

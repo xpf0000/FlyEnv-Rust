@@ -34,6 +34,8 @@ interface ProjectStorage {
 }
 
 export class ProjectStore {
+  readonly search = signal("")
+  readonly fetching = signal(false)
   readonly snapshot = signal<ProjectList | undefined>(undefined)
   readonly busy = signal(false)
   readonly error = signal("")
@@ -70,7 +72,8 @@ export class ProjectStore {
   load(force = false): Promise<boolean> {
     if (this.request) return this.request
     if (this.snapshot() && !force) return Promise.resolve(true)
-    return this.run(() => this.storage.read())
+    this.fetching.set(true)
+    return this.run(() => this.storage.read()).finally(() => this.fetching.set(false))
   }
 
   save(revision: string, project: LanguageProject, fullEdit = false) {

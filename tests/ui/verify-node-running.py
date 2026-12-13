@@ -113,6 +113,13 @@ http.createServer((req,res)=>res.end(JSON.stringify({
     (home/module).mkdir(exist_ok=True)
     (home/module/"initialized").touch()
     (home/module/"projects.json").write_text(json.dumps(projects))
+    aliases = home / module / "project-runtimes"
+    def check_launchers(count):
+        if args.python:
+            def settled():
+                return aliases.is_dir() and len(list(aliases.iterdir())) == count
+            until(settled)
+            print("Private Python launcher directories:", count, flush=True)
     with live_window("App.tsx",home,env=env) as steps:
         steps('await app.setViewport(1519,934)\n'+press("nav-"+module)+checked(ids[0],"Start"))
         steps(press("tab-service") + 'await app.waitUntil(() => app.texts().some(x => x.includes(' + json.dumps(versions[0]) + ')), {timeout: 15000})\n' + press("tab-projects"))
@@ -120,27 +127,49 @@ http.createServer((req,res)=>res.end(JSON.stringify({
               press("project-run-"+ids[0])+checked(ids[0],"Stop")+press("project-run-"+ids[1])+checked(ids[1],"Stop"))
         first=[response(0),response(1)]
         assert first[0]!=first[1]
+        check_launchers(2)
         if screenshots:
             screenshots.mkdir(parents=True, exist_ok=True)
             steps('await app.screenshot('+json.dumps(str((screenshots/f"{module}-running.png").resolve()))+')')
         steps(press("project-run-"+ids[0])+checked(ids[0],"Start")+checked(ids[1],"Stop"))
         until(lambda:stopped(ports[0]));assert response(1)==first[1]
+        check_launchers(1)
         # A broken executable launch leaves the other service and its PID intact.
         server=Path(projects[0]["path"])/script_name
         original=server.read_text()
         server.write_text('raise SystemExit(17)\n' if args.python else 'process.exit(17)\n')
         steps(press("project-run-"+ids[0])+'await app.waitUntil(()=>app.texts().some(v=>v.includes("17")),{timeout:15000})\n'+checked(ids[0],"Start"))
         assert response(1)==first[1] and stopped(ports[0])
+        check_launchers(1)
         server.write_text(original)
-        steps(press("switch-"+module)+checked(ids[0],"Start")+checked(ids[1],"Start"))
+        # A filtered-out sibling still determines the switch and participates in both actions.
+        steps('await app.type("id:project-search","project 0")\n'
+              + f'await app.waitUntil(()=>app.count("id:project-row-{ids[1]}")===0)\n'
+              + press("switch-"+module) + 'await app.waitFor("text:Success")\n')
+        steps(press("notice-close") + 'await app.waitUntil(()=>!app.count("id:notice-close"))\n')
         until(lambda:stopped(ports[1]))
-        steps(press("switch-"+module)+checked(ids[0],"Stop")+checked(ids[1],"Stop"))
+        check_launchers(0)
+        steps(press("switch-"+module)+checked(ids[0],"Stop")+'await app.waitFor("text:Success")\n'
+              +press("project-clear")+checked(ids[1],"Stop"))
         second=[response(0),response(1)]
         assert first[0]!=second[0] and first[1]!=second[1]
+        check_launchers(2)
         # Navigate away; ownership remains with the module. Confirmed application exit stops both groups.
         steps(press("nav-nginx")+'await app.waitFor("id:nginx-tabs")')
         assert [response(0),response(1)]==second
-        steps('app.onDialog(()=>"Confirm")\n'+press("sidebar-exit"),expect_exit=True)
+        # Keep the dialog handler attached through confirmation and host shutdown.
+        steps('expect(app.count("id:notice-close")).toBe(1)\nlet confirmed=false\napp.onDialog(()=>{confirmed=true;return "Confirm"})\n'
+              + press("sidebar-exit") + 'await app.waitUntil(()=>confirmed)\nawait app.wait(1500)\n',
+              expect_exit=True)
+        # Let the app complete its own shutdown before the development host's SIGINT.
+        def exited(pid):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return True
+            return False
+        until(lambda:all(stopped(port) for port in ports) and all(exited(pid) for pid in first+second))
+        check_launchers(0)
     for i,port in enumerate(ports):
         until(lambda:stopped(port))
         for pid in [first[i],second[i]]:
@@ -148,6 +177,5 @@ http.createServer((req,res)=>res.end(JSON.stringify({
             except ProcessLookupError:pass
             else:raise AssertionError(f"Owned {module} child {pid} remains")
     if args.python:
-        aliases = home / module / "project-runtimes"
         assert aliases.is_dir() and not any(aliases.iterdir()), list(aliases.iterdir())
     print(f"{module} {versions} HTTP {ports}; independent PIDs {first}, group restart {second}, all ports and processes closed.")

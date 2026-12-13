@@ -13,15 +13,25 @@ export class ProjectRuns extends ProcessRuns {
     private report: (error: string) => void,
     private dispatch?: (id: string, revision: string) => Promise<boolean>,
   ) {
+    const start: ProcessRunProvider["start"] = async (id, path) => {
+      const result = await provider.start(id, path)
+      if (result.state === "running" && (result.error || !Number.isSafeInteger(result.pid) || (result.pid ?? 0) < 1))
+        throw new Error(result.error || "Invalid project PID")
+      return result
+    }
+    const stop: ProcessRunProvider["stop"] = async (id, path) => {
+      const result = await provider.stop(id, path)
+      if (!current() || result.state !== "stopped" || result.pid != null || result.error)
+        throw new Error(result.error || "Project did not stop")
+      return result
+    }
     super({
       statuses: () => provider.statuses(),
-      start: (id, path) => provider.start(id, path),
-      stop: (id, path) => provider.stop(id, path),
+      start,
+      stop,
       restart: async (id, path) => {
-        const stopped = await provider.stop(id, path)
-        if (!current() || stopped.state !== "stopped" || stopped.pid || stopped.error)
-          throw new Error(stopped.error || "Project did not stop")
-        return provider.start(id, path)
+        await stop(id, path)
+        return start(id, path)
       },
     }, current)
   }
@@ -47,6 +57,13 @@ export class ProjectRuns extends ProcessRuns {
     return super.run(id, action, path)
   }
 
+  async runFromRow(id: string, action: ProcessAction, path: string, success: () => void) {
+    const ok = await this.run(id, action, path)
+    if (!this.current()) return
+    if (ok) success()
+    else this.report(this.rowError(id) || path)
+  }
+
   toggleGroup(items: LanguageProject[]) {
     const stopping = items.some(item => item.isService && this.owned(item.id))
     return this.runGroup(items, stopping ? "stop" : "start")
@@ -63,7 +80,7 @@ export class ProjectRuns extends ProcessRuns {
       return true
     })
     const results = await Promise.all(
-      targets.map((item) => this.run(item.id, stopping ? "stop" : "start")),
+      targets.map((item) => this.run(item.id, action, item.path)),
     )
     if (this.current()) {
       const failed = targets.find((_, i) => !results[i])

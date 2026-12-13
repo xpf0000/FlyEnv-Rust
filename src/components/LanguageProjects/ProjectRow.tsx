@@ -47,6 +47,7 @@ export function ProjectRow(p: {
   count: number
   disabled: boolean
   editing: boolean
+  sorting: boolean
   quick: boolean
   begin: () => void
   change: () => void
@@ -74,6 +75,8 @@ export function ProjectRow(p: {
       fail(error)
     }
   }
+  const run = (action: "start" | "stop" | "restart") =>
+    runs.runFromRow(id, action, p.item.path, () => notify("success"))
   const role = () => t(owned() ? "stop" : "start")
   const pid = () => runs.state(id)?.pid
   const begin = () => {
@@ -82,7 +85,8 @@ export function ProjectRow(p: {
   return (
     <View
       testID={"project-row-" + id}
-      class="group/project flex-row items-center border-b border-border hover:bg-muted"
+      class={"group/project flex-row items-center " +
+        (p.sorting ? "z-10 bg-muted dark:bg-[#32364a] shadow-md" : "border-b border-border hover:bg-muted")}
       style={{ height: p.quick ? 50.3 : 49.2 }}
       focusable
       onPress={({ clickCount }) => {
@@ -94,13 +98,13 @@ export function ProjectRow(p: {
     >
       <View class="pl-9 pr-3" style={{ width: p.pathWidth }}>
         <Button
-          class="min-w-0 rounded focus-visible:outline"
+          class="group min-w-0 rounded focus-visible:outline"
           testID={"project-path-" + id}
           accessibilityLabel={p.item.path}
           tooltip={<Tip text={p.item.path} />}
           onPress={() => p.open("Finder")}
         >
-          <Text class={font} style={clip}>
+          <Text class={font + " group-hover:text-[#fdab1f]"} style={clip}>
             {p.item.path}
           </Text>
         </Button>
@@ -117,7 +121,7 @@ export function ProjectRow(p: {
             <Text class={font + " w-[100px] px-3"} style={clip}>
               {p.item.isService ? (p.page.store.snapshot()?.portInputs.find((raw) => raw.id === p.item.id)?.quickPrimary ?? String(p.item.projectPort)) : ""}
             </Text>
-            <Text class={font + " w-[160px] px-3"} style={clip}>
+            <Text class={font + " w-[160px] px-3 cursor-pointer hover:text-[#fdab1f]"} style={clip}>
               {p.item.binVersion}
             </Text>
             <View class="min-w-0 flex-1 px-3">
@@ -126,12 +130,12 @@ export function ProjectRow(p: {
                 class={
                   p.item.comment
                     ? font
-                    : "text-sm text-muted-foreground opacity-0 group-hover/project:opacity-100"
+                    : "text-sm text-[#fdab1f] opacity-0 group-hover/project:opacity-100"
                 }
-                tooltip={
-                  <Tooltip delay={800} class="rounded border border-border bg-popover p-2">
+                tooltip={p.item.comment ?
+                  <Tooltip placement="top" delay={800} class="rounded border border-border bg-popover p-2">
                     <Text class={font}>{p.item.comment || label("quick")}</Text>
-                  </Tooltip>
+                  </Tooltip> : undefined
                 }
                 style={clip}
               >
@@ -157,7 +161,7 @@ export function ProjectRow(p: {
                         tooltip={<Tip text={role() + (pid() ? " · PID " + pid() : "")} />}
                         class="size-7 items-center justify-center rounded focus-visible:outline disabled:opacity-40"
                         disabled={p.disabled || (!runs.ready() && !owned())}
-                        onPress={() => void runs.run(id, owned() ? "stop" : "start", p.item.path)}
+                        onPress={() => void run(owned() ? "stop" : "start")}
                       >
                         <Image
                           src={icon(owned() ? "stop2" : "play")}
@@ -175,7 +179,7 @@ export function ProjectRow(p: {
                           tooltip={<Tip text={t("restart")} />}
                           class="size-7 items-center justify-center rounded focus-visible:outline disabled:opacity-40"
                           disabled={p.disabled || !runs.ready()}
-                          onPress={() => void runs.run(id, "restart", p.item.path)}
+                          onPress={() => void run("restart")}
                         >
                           <Image
                             src={icon("icon_refresh")}
