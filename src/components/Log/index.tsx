@@ -22,6 +22,8 @@ export function LogView(p: {
   editorId: string
   label: string
   header?: JSX.Element
+  fileCard?: boolean
+  missingFile?: boolean
   read(cursor?: LogCursor): Promise<LogChunk>
   reveal(): Promise<void>
   clear(cursor?: LogCursor): Promise<unknown>
@@ -41,10 +43,11 @@ export function LogView(p: {
   const tools = signal(false)
   const drawer = p.presentation === "drawer"
   const application = p.presentation === "application"
-  const toolWidth = drawer || p.header ? 52 : undefined
+  const fileCard = p.fileCard || !!p.header
+  const toolWidth = drawer || fileCard ? 52 : undefined
   const follow = signal(application)
   let contentHeight = -1
-  const loaded = signal(false)
+  const loaded = signal(!!p.missingFile)
   const clearing = signal(false)
   const readError = signal("")
   const available = () => loaded() && exists() && !readError() && !clearing()
@@ -143,11 +146,11 @@ export function LogView(p: {
   keymap.bind("mod+f", () => {
     if (available()) tools.set(true)
   })
-  void refresh(true)
-  const clock = setInterval(() => void refresh(), 850)
+  if (!p.missingFile) void refresh(true)
+  const clock = p.missingFile ? undefined : setInterval(() => void refresh(), 850)
   cleanup(() => {
     alive = false
-    clearInterval(clock)
+    if (clock !== undefined) clearInterval(clock)
   })
   return (
     <View class={drawer ? "flex-1 min-h-0" : panel} testID="log-panel">
@@ -228,7 +231,7 @@ export function LogView(p: {
       </If>
       <View class={drawer ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" :
         "flex-row items-center gap-3 border-t border-border px-5" +
-        (p.header ? " h-[69px]" : " py-5") + (application ? " bg-background" : "")}>
+        (fileCard ? " h-[69px]" : " py-5") + (application ? " bg-background" : "")}>
         <IconButton
           toolWidth={toolWidth}
           id="log-reveal"
@@ -259,7 +262,7 @@ export function LogView(p: {
           onPress={() => void clear()}
         />
         <View class="flex-1" />
-        <If when={!application && !drawer && !p.header}>
+        <If when={!application && !drawer && !fileCard}>
           <IconButton
             id="log-tools"
             name="more1"

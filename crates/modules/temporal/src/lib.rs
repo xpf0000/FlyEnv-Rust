@@ -1,0 +1,289 @@
+//! Temporal Server and the CLI dev server have separate installations, data and processes.
+#![cfg(target_os = "macos")]
+
+mod discovery;
+mod document;
+mod panel;
+mod panel_release;
+mod releases;
+mod runtime_config;
+mod service;
+
+use flyenv_core::{
+    download::{
+        Progress,
+        managed_zip::{Packages, Publisher},
+    },
+    service::OwnedService,
+    version_preferences,
+};
+use flyenv_module_api::{
+    download::ReleaseInfo,
+    module::{
+        ConfigProvider, InstallationProvider, LogProvider, ModuleManifest, ModuleOperation,
+        ServiceProvider, SoftwareModule, VersionProvider,
+    },
+    preferences::{VersionPreferences, VersionPreferencesProvider},
+    service::{Phase, ServiceAction},
+};
+use flyenv_platform::{
+    discovery_env::DiscoveryEnvironment,
+    scan::ScanControl,
+    version_cache::{Fingerprint, VersionCache},
+};
+use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
+use std::{
+    collections::BTreeMap,
+    fs,
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+pub use releases::{Cli, Server};
+
+mod server_manifest {
+    use super::ModuleManifest;
+
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "temporal",
+        capabilities: &["installations", "service", "config", "logs", "versions"],
+    };
+}
+mod cli_manifest {
+    use super::ModuleManifest;
+
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "temporal-cli",
+        capabilities: &["installations", "service", "config", "logs", "versions"],
+    };
+}
+pub use cli_manifest::MANIFEST as CLI_MANIFEST;
+pub use server_manifest::MANIFEST as SERVER_MANIFEST;
+
+pub trait Distribution: Publisher {
+    const MANIFEST: ModuleManifest;
+    const NAME: &'static str;
+    const VERSION_CACHE_KEY: &'static str;
+    const DEV_SERVER: bool;
+}
+impl Distribution for Server {
+    const MANIFEST: ModuleManifest = SERVER_MANIFEST;
+    const NAME: &'static str = "Temporal";
+    const VERSION_CACHE_KEY: &'static str = "temporal/version/1";
+    const DEV_SERVER: bool = false;
+}
+impl Distribution for Cli {
+    const MANIFEST: ModuleManifest = CLI_MANIFEST;
+    const NAME: &'static str = "Temporal CLI";
+    const VERSION_CACHE_KEY: &'static str = "temporal-cli/version/1";
+    const DEV_SERVER: bool = true;
+}
+
+pub struct TemporalModule<D: Distribution> {
+    owner: ManagedDirectory,
+    cache: Arc<VersionCache>,
+    environment: Arc<DiscoveryEnvironment>,
+    scans: ScanControl,
+    packages: Packages<D>,
+    verified: Mutex<BTreeMap<PathBuf, discovery::InstallationIdentity>>,
+    files: Mutex<()>,
+    operation: Arc<Mutex<()>>,
+    service: Arc<Mutex<OwnedService>>,
+    runtime: Mutex<Option<service::Runtime>>,
+    namespace: Mutex<Option<service::Bootstrap>>,
+    panel: Option<panel::Panel>,
+}
+
+impl<D: Distribution> TemporalModule<D> {
+    pub fn new(
+        root: &Path,
+        cache: Arc<VersionCache>,
+        environment: Arc<DiscoveryEnvironment>,
+    ) -> Result<Self> {
+        let owner = ManagedDirectory::open(root, D::MANIFEST.type_flag)?;
+        fs::set_permissions(&owner.path, fs::Permissions::from_mode(0o700))?;
+        let panel = if D::DEV_SERVER {
+            None
+        } else {
+            Some(panel::Panel::new(&owner)?)
+        };
+        owner.mark_initialized()?;
+        Ok(Self {
+            owner,
+            cache,
+            environment,
+            panel,
+            scans: Default::default(),
+            packages: Default::default(),
+            verified: Default::default(),
+            files: Default::default(),
+            operation: Default::default(),
+            service: Default::default(),
+            runtime: Default::default(),
+            namespace: Default::default(),
+        })
+    }
+
+    fn verified_installation(&self, bin: &Path) -> Result<discovery::InstallationIdentity> {
+        let installations = lock(&self.verified)?;
+        let expected = installations.get(bin).ok_or_else(|| {
+            Error::new(
+                "selection",
+                format!("Select a verified {} installation", D::NAME),
+            )
+        })?;
+        if bin.canonicalize().ok().as_deref() != Some(bin)
+            || Fingerprint::read(bin).ok().as_ref() != Some(&expected.fingerprint)
+        {
+            return Err(Error::new(
+                "selection",
+                format!(
+                    "{} installation changed. Refresh installed versions.",
+                    D::NAME
+                ),
+            ));
+        }
+        Ok(expected.clone())
+    }
+
+    fn selected_installation(&self) -> Result<Option<discovery::InstallationIdentity>> {
+        let pref = self.get_preferences()?;
+        if pref.selected.is_empty() {
+            return Ok(None);
+        }
+        self.verified_installation(Path::new(&pref.selected))
+            .map(Some)
+    }
+
+    fn stop_panel(&self) -> Result<()> {
+        self.panel.as_ref().map_or(Ok(()), panel::Panel::stop)
+    }
+
+    fn remove_package(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
+        self.packages.remove(
+            &self.owner,
+            &self.operation,
+            version,
+            identity,
+            |dir, verify| {
+                let active = self.status()?;
+                if matches!(
+                    active.state,
+                    Phase::Starting | Phase::Running | Phase::Stopping
+                ) && active.bin.as_ref().is_some_and(|bin| bin.starts_with(dir))
+                {
+                    if active.state != Phase::Running || identity.is_none() {
+                        return Err(Error::new(
+                            "running",
+                            format!("Stop {} before removing it", D::NAME),
+                        ));
+                    }
+                    verify()?;
+                    self.stop_panel()?;
+                    self.stop_service(ServiceAction::Stop)?;
+                }
+                Ok(())
+            },
+        )
+    }
+}
+
+impl<D: Distribution> SoftwareModule for TemporalModule<D> {
+    fn manifest(&self) -> ModuleManifest {
+        D::MANIFEST
+    }
+    fn installations(&self) -> Option<&dyn InstallationProvider> {
+        Some(self)
+    }
+    fn service(&self) -> Option<&dyn ServiceProvider> {
+        Some(self)
+    }
+    fn config(&self) -> Option<&dyn ConfigProvider> {
+        Some(self)
+    }
+    fn logs(&self) -> Option<&dyn LogProvider> {
+        Some(self)
+    }
+    fn versions(&self) -> Option<&dyn VersionProvider> {
+        Some(self)
+    }
+    fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
+        Some(self)
+    }
+
+    fn operations(&self) -> Vec<ModuleOperation<'_>> {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Empty {}
+        if D::DEV_SERVER {
+            vec![ModuleOperation::new("webUrl", |_: Empty| {
+                self.dev_web_url()
+            })]
+        } else {
+            vec![ModuleOperation::new("openPanel", |_: Empty| {
+                self.open_panel()
+            })]
+        }
+    }
+
+    fn shutdown(&self) -> Result<()> {
+        let package = self.packages.transfer.shutdown(Duration::from_secs(5));
+        let _operation = lock(&self.operation)?;
+        self.stop_panel()?;
+        self.stop_service(ServiceAction::Stop)?;
+        package
+    }
+}
+
+impl<D: Distribution> Drop for TemporalModule<D> {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
+    }
+}
+
+impl<D: Distribution> VersionPreferencesProvider for TemporalModule<D> {
+    fn get_preferences(&self) -> Result<VersionPreferences> {
+        version_preferences::read(&self.owner.path)
+    }
+
+    fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
+        let _files = lock(&self.files)?;
+        version_preferences::save(&self.owner.path, value, |path| {
+            self.verified_installation(path).map(|_| true)
+        })
+    }
+}
+
+impl<D: Distribution> VersionProvider for TemporalModule<D> {
+    fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
+        self.packages.catalog(&self.owner)
+    }
+    fn install(&self, version: &str) -> Result<Progress> {
+        self.packages.install(&self.owner, version)
+    }
+    fn progress(&self) -> Result<Progress> {
+        self.packages.transfer.snapshot()
+    }
+    fn cancel(&self) -> Result<Progress> {
+        self.packages.transfer.cancel()
+    }
+    fn requires_delete_phrase(&self) -> bool {
+        true
+    }
+
+    fn uninstall(&self, version: &str) -> Result<()> {
+        if let Some(warning) = self.remove_package(version, None)? {
+            Err(Error::new("cleanup", warning))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn uninstall_confirmed(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
+        let identity = identity
+            .ok_or_else(|| Error::new("ownership", "Refresh the release before removal"))?;
+        self.remove_package(version, Some(identity))
+    }
+}

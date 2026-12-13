@@ -35,6 +35,8 @@ export function Configuration(p: {
   drawer?: boolean
   editorId: string
   header?: JSX.Element
+  fileCard?: boolean
+  missingFile?: string
   language?: string
   documentation?: string
   common?: (setValid: (valid: boolean) => void) => JSX.Element
@@ -42,7 +44,8 @@ export function Configuration(p: {
 }) {
   const { file: config, dirty, draft, loading, saving } = p.document
   const compactTools = p.fileOnly || p.drawer
-  const grouped = compactTools || p.userFile || !!p.header
+  const fileCard = p.fileCard || p.userFile || !!p.header
+  const grouped = compactTools || fileCard
   const loadFile = () => p.document.load()
   const commonValid = signal(true)
   const canSave = () => mode() === "code" || commonValid()
@@ -75,7 +78,7 @@ export function Configuration(p: {
         if (alive && !modeChanged) mode.set(common ? "common" : "code")
       })
       .catch(fail)
-  if (!p.fileOnly && !p.userFile) void p.tools
+  if (!p.fileOnly && !p.userFile && !p.missingFile) void p.tools
     .defaults()
     .then((value) => {
       if (alive) defaultText.set(value)
@@ -115,7 +118,7 @@ export function Configuration(p: {
       pending.set(false)
     }
   }
-  if (!config() || ((p.drawer || p.userFile) && !dirty())) void loadFile()
+  if (!p.missingFile && (!config() || ((p.drawer || p.userFile) && !dirty()))) void loadFile()
   const showFind = () => {
     selectMode("code")
     find.set(true)
@@ -127,7 +130,7 @@ export function Configuration(p: {
     <View class={compactTools ? "min-h-0 flex-1" : panel}>
       {p.header}
       <If
-        when={!!config() || !!p.document.missing()}
+        when={!!config() || !!p.document.missing() || !!p.missingFile}
         else={
           <Empty
             label={t(loading() ? "loading" : "unavailable")}
@@ -177,9 +180,9 @@ export function Configuration(p: {
             testID={p.editorId}
             ref={editor}
             {...editorLook}
-            style={p.userFile || p.header ? {margin: 8} : undefined}
+            style={fileCard ? { margin: 8 } : undefined}
             fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
-            value={p.document.missing() || draft()}
+            value={p.missingFile || p.document.missing() || draft()}
             onChange={({ value }) => { if (config()) draft.set(value) }}
             readOnly={!config() || loading()}
             language={p.language ?? "ini"}
@@ -198,7 +201,7 @@ export function Configuration(p: {
           />
         </If>
       </If>
-      <View class={p.userFile || p.header ? "h-[69px] flex-row items-center gap-3 px-5 border-t border-border" :
+      <View class={fileCard ? "h-[69px] flex-row items-center gap-3 px-5 border-t border-border" :
         compactTools ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" : footer}>
         <If when={!!p.common}>
           <Tabs class="flex-row items-center">
@@ -252,7 +255,7 @@ export function Configuration(p: {
           <If when={!p.fileOnly && !p.userFile}>
             <IconButton
               fileTool
-              toolWidth={p.drawer ? 52 : undefined}
+              toolWidth={p.drawer || p.fileCard ? 52 : undefined}
               id="config-default"
               name="LoadDefault"
               label={t("configDefault")}
@@ -285,7 +288,8 @@ export function Configuration(p: {
           />
         </View>
         <If when={!!p.documentation}>
-          <IconButton fileTool id="config-documentation" name="http" size={20} label={p.documentation ?? ""}
+          <IconButton fileTool toolWidth={p.fileCard ? 52 : undefined}
+            id="config-documentation" name="http" size={20} label={p.documentation ?? ""}
             onPress={() => { if (p.documentation) void openUrl(p.documentation).catch(fail) }} />
         </If>
         <View class="flex-1" />

@@ -47,7 +47,8 @@ def verify_empty(base, output):
         with live_window("App.tsx", home, env=env, startup_timeout=1200) as step:
             step(f"await app.setViewport({width},800)\n" + press("nav-clickhouse") + wait("clickhouse-tabs")
                  + wait("tab-static") + capture(output, language+"-clickhouse-empty-default")
-                 + press("tab-service") + label("No Data") + capture(output, language+"-clickhouse-empty-service"))
+                 + press("tab-service") + label("暂无数据" if language == "zh" else "No Data")
+                 + capture(output, language+"-clickhouse-empty-service"))
 
 
 def free_ports():

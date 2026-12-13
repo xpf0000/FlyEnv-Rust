@@ -23,4 +23,4 @@
 - CH2 真包从缓存和在线安装与活实例卸载均已执行；发布过程中断、缓存损坏、真实 Homebrew/MacPorts 包发现和外部安装卸载保护组合仍需按专项证据记录。CH3 日志六路达到正常前端，未声称实点清空系统日志、跨出私有配置目录写入、或原版文件选择器均已验收。Intel Mac 实机未测。
 
 
-复核收录由 `dotnet_review` 完成，产品正常页快照、运行命令与散列见 [macOS 证据](../evidence/macos/clickhouse.md)。最终空表按原版两语的 `No Data` 和 60 点内容区复拍，已列出失败路径的验收边界。
+复核收录由 `dotnet_review` 完成，产品正常页快照、运行命令与散列见 [macOS 证据](../evidence/macos/clickhouse.md)。60 点空表内容区已复拍。后续用原版主窗口同一语言加载器和 ElConfigProvider 复验英文 `No Data`、中文 `暂无数据`，并从普通 AppKit 窗口复跑确认。

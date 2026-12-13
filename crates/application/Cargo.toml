@@ -61,6 +61,7 @@ regex = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 flyenv-clickhouse = { path = "../modules/clickhouse" }
+flyenv-temporal = { path = "../modules/temporal" }
 flyenv-gradle = { path = "../modules/gradle" }
 flyenv-composer = { path = "../modules/composer" }
 flyenv-consul = { path = "../modules/consul" }

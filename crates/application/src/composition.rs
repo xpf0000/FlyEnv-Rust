@@ -537,6 +537,30 @@ pub(crate) fn register(
     }
     #[cfg(target_os = "macos")]
     {
+        use flyenv_temporal::{CLI_MANIFEST, Cli, SERVER_MANIFEST, Server, TemporalModule};
+        let directory = root.to_owned();
+        let server_cache = cache.clone();
+        let server_environment = environment.clone();
+        registry.register(SERVER_MANIFEST, move || {
+            Ok(Arc::new(TemporalModule::<Server>::new(
+                &directory,
+                server_cache.clone(),
+                server_environment.clone(),
+            )?))
+        })?;
+        let directory = root.to_owned();
+        let cli_cache = cache.clone();
+        let cli_environment = environment.clone();
+        registry.register(CLI_MANIFEST, move || {
+            Ok(Arc::new(TemporalModule::<Cli>::new(
+                &directory,
+                cli_cache.clone(),
+                cli_environment.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();

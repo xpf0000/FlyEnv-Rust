@@ -1,0 +1,10 @@
+{
+  "module": "temporal",
+  "Empty": {},
+  "operations": {
+    "openPanel": {
+      "args": "Empty",
+      "result": "string"
+    }
+  }
+}

@@ -14,6 +14,8 @@ import { createMeilisearchModule } from "../modules/MeiliSearch/Module"
 import { createConsulModule } from "../modules/Consul/Module"
 import { createQdrantModule } from "../modules/Qdrant/Module"
 import { createClickHouseModule } from "../modules/ClickHouse/Module"
+import { createTemporalModule } from "../modules/Temporal/Module"
+import { createTemporalCliModule } from "../modules/TemporalCli/Module"
 import { createRnacosModule } from "../modules/Rnacos/Module"
 import { createEtcdModule } from "../modules/Etcd/Module"
 import { createTypesenseModule } from "../modules/Typesense/Module"
@@ -100,7 +102,7 @@ export const modules: AppModules = new AppModules(
       pending: () => java.pending() || maven.pending(),
       dispose: () => { java.dispose(); maven.dispose() },
     }
-  }, openLicense), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }, openLicense), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

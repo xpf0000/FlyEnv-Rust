@@ -1281,6 +1281,7 @@ dependencies = [
  "flyenv-sdkman",
  "flyenv-shared",
  "flyenv-startup-group",
+ "flyenv-temporal",
  "flyenv-terminal",
  "flyenv-tomcat",
  "flyenv-tools",
@@ -1826,6 +1827,21 @@ dependencies = [
  "getrandom 0.4.4",
  "serde",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "flyenv-temporal"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
  "tempfile",
 ]
 

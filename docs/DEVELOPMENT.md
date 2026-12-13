@@ -40,6 +40,8 @@ macOS arm64 可从签名校验后的解包应用运行 `python3 tests/ui/verify-
 
 ClickHouse 正常入口的验证使用 `tests/ui/verify-clickhouse.py`，需要两套官方 macOS 可执行文件。可提供原始预编译资产以覆盖 Static 安装，并提供 CH-UI 官方资产以覆盖真实面板打开、端口失败与重试。测试使用独立的数据根和回环端口。[验收命令与资产](v1/evidence/macos/clickhouse.md)
 
+Temporal 和 Temporal CLI 的普通 macOS 窗口验证使用 `tests/ui/verify-temporal.py`。输入官方 Server 和 CLI 可执行文件，以及适用的官方压缩包。可指定 `--online-install cli` 验证无归档缓存的下载。测试使用独立数据根、私有回环端口、实际 gRPC 工作流、Web UI 及 SQLite 重开。
+
 独立发行预检可把源码解包、构建目录和测试数据根放在一次性工作目录，完成后回收。旧预检被新包替换时，可在同一轮记录 SHA-256 和实际回执后删除重复归档。性能对照所需的基线、仍待比较的产物和用户数据按各自用途保留。
 
 V1 只执行 macOS 的实现和验收。Linux 早期工作区和发行包的命令与结果保存在历史证据中。[V1 任务边界](v1/GOAL.md) · [Linux 工作区记录](v1/evidence/linux/arm64-workspace.md) · [Ubuntu 发行记录](v1/evidence/linux/release-preflight-e89b50c.md)

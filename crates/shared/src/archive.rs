@@ -113,6 +113,69 @@ pub fn unpack_cancellable(
     Ok(tree)
 }
 
+/// Extract an archive that includes one known symbolic alias to a sibling file.
+/// The alias is materialized as a regular file after all archive entries pass
+/// validation. The extraction tree never contains a symbolic link.
+pub fn unpack_targz_with_file_alias(
+    input: &Path,
+    staging: &tempfile::TempDir,
+    max_bytes: u64,
+    alias: &Path,
+    sibling: &Path,
+    mut check: impl FnMut() -> Result<()>,
+) -> Result<tempfile::TempDir> {
+    let alias = relative(alias)?;
+    let sibling = relative(sibling)?;
+    if alias.file_name().is_none() || sibling.components().count() != 1 {
+        return Err(Error::new(
+            "archivePath",
+            "An archive alias must name a sibling file",
+        ));
+    }
+    let tree = tempfile::tempdir_in(staging.path())?;
+    let mut extract = Extraction {
+        dest: tree.path(),
+        seen: BTreeSet::new(),
+        remaining: max_bytes,
+        entry_limit: 32_768,
+    };
+    let decoder = flate2::read::GzDecoder::new(File::open(input)?);
+    let mut found = false;
+    visit_tar(decoder, max_bytes, |entry| {
+        check()?;
+        if !found
+            && entry.header().entry_type().is_symlink()
+            && entry.size() == 0
+            && entry.path()?.as_ref() == alias
+            && entry.link_name()?.as_deref() == Some(sibling.as_path())
+        {
+            found = true;
+            return Ok(());
+        }
+        regular_tar_entry(&mut extract, entry, true)
+    })?;
+    if found {
+        check()?;
+        let target = tree.path().join(alias.with_file_name(&sibling));
+        let source = File::open(target)?;
+        let metadata = source.metadata()?;
+        if !metadata.is_file() {
+            return Err(Error::new(
+                "archive",
+                "Archive alias target must be a regular file",
+            ));
+        }
+        extract.entry(
+            &alias,
+            tar::EntryType::Regular,
+            metadata.len(),
+            source,
+            false,
+        )?;
+    }
+    Ok(tree)
+}
+
 fn decode(
     input: &Path,
     dest: &Path,
@@ -187,17 +250,25 @@ fn decode_tar(
 ) -> Result<()> {
     visit_tar(decoded, extract.remaining, |entry| {
         check()?;
-        let ty = entry.header().entry_type();
-        if !ty.is_dir() && !ty.is_file() {
-            return Err(Error::new(
-                "archive",
-                "Only regular files and directories are supported",
-            ));
-        }
-        let path = entry.path()?.into_owned();
-        let executable = executable_bits && ty.is_file() && entry.header().mode()? & 0o111 != 0;
-        extract.entry(&path, ty, entry.size(), entry, executable)
+        regular_tar_entry(extract, entry, executable_bits)
     })
+}
+
+fn regular_tar_entry(
+    extract: &mut Extraction<'_>,
+    entry: tar::Entry<'_, impl Read>,
+    executable_bits: bool,
+) -> Result<()> {
+    let ty = entry.header().entry_type();
+    if !ty.is_dir() && !ty.is_file() {
+        return Err(Error::new(
+            "archive",
+            "Only regular files and directories are supported",
+        ));
+    }
+    let path = entry.path()?.into_owned();
+    let executable = executable_bits && ty.is_file() && entry.header().mode()? & 0o111 != 0;
+    extract.entry(&path, ty, entry.size(), entry, executable)
 }
 
 fn visit_tar<R: Read>(
@@ -223,6 +294,48 @@ fn visit_tar<R: Read>(
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn materializes_only_the_declared_file_alias() {
+        let scratch = tempfile::tempdir().unwrap();
+        let archive = scratch.path().join("package.tar.gz");
+        for target in ["base.yaml", "../base.yaml"] {
+            let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(
+                File::create(&archive).unwrap(),
+                flate2::Compression::fast(),
+            ));
+            let mut content = tar::Header::new_gnu();
+            content.set_entry_type(tar::EntryType::Regular);
+            content.set_size(3);
+            content.set_mode(0o644);
+            tar.append_data(&mut content, "config/base.yaml", &b"a:1"[..])
+                .unwrap();
+            let mut link = tar::Header::new_gnu();
+            link.set_entry_type(tar::EntryType::Symlink);
+            link.set_size(0);
+            link.set_mode(0o644);
+            tar.append_link(&mut link, "config/default.yaml", target)
+                .unwrap();
+            tar.into_inner().unwrap().finish().unwrap();
+            assert!(unpack(&archive, &scratch, Format::TarGz).is_err());
+            let result = unpack_targz_with_file_alias(
+                &archive,
+                &scratch,
+                1024,
+                Path::new("config/default.yaml"),
+                Path::new("base.yaml"),
+                || Ok(()),
+            );
+            if target == "base.yaml" {
+                let path = result.as_ref().unwrap().path().join("config/default.yaml");
+                assert!(!path.is_symlink());
+                assert_eq!(fs::read(path).unwrap(), b"a:1");
+            } else {
+                assert!(result.is_err());
+            }
+        }
+    }
+
     #[test]
     fn reads_regular_deflated_zip() {
         let temp = tempfile::tempdir().unwrap();

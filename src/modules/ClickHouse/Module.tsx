@@ -20,7 +20,7 @@ import type { Operations } from "./Wire"
 registerMessages("clickhouse", {
   openPanel: ["Open CH-UI", "打开 CH-UI"],
   logs: ["Log", "日志"],
-  empty: ["No Data", "No Data"],
+  empty: ["No Data", "暂无数据"],
 })
 
 export function createClickHouseModule() {

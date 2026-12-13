@@ -4,6 +4,8 @@
 
 固定 FlyEnv 4.21.2 提交 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。隔离 Electron 窗口为英文浅色 1200×800 与中文深色 900×800，2× 缩放。侧栏占位按原版分别为 280 和 45 点。原版的四页 Vue、公共 Service/VersionManager、Config/Log、Element Plus、Monaco、主题与 CSS 实际运行。用户六张旧参考图对应 Nginx 的公共界面，此处补齐两个 Temporal 模块独有状态。
 
+服务空表继承主窗口的 `ElConfigProvider` 和原版语言加载器。英文显示 `No Data`，简体中文显示 `暂无数据`。
+
 ## 复拍
 
 从 FlyEnv-Rust 根目录执行。相邻原版 checkout 已有 Electron 和 Vite 依赖。探针复用 `tests/parity/original-renderer` 的隔离宿主、固定 Git 对象、临时 APFS 克隆和截图流程。

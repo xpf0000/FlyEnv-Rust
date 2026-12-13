@@ -17,7 +17,7 @@ module.exports = async ({ root, w, js, until, wait }) => {
   const reply = (method, code) => js("temporalProbe.reply(" + JSON.stringify(method) + "," + code + ")")
   const model = value => until("visibleEditorValues().some(t=>t.includes(" + JSON.stringify(value) + "))")
   const live = (module, theme, lang, empty) => w.loadFile(path.join(root, "capture-build/index.html"), {
-    query: { module, theme, lang, empty: empty ? "1" : "0" },
+    query: { module, theme, lang, elementPlusLocale: "flyenv", empty: empty ? "1" : "0" },
   })
 
   const shot = async (name, width, lang, theme) => {
@@ -189,6 +189,7 @@ module.exports = async ({ root, w, js, until, wait }) => {
       await take("no-installation-default")
       await click(tabs, 0)
       await visible(".el-table__empty-text")
+      assert.deepEqual(await labels(".el-table__empty-text"), [lang === "en" ? "No Data" : "暂无数据"])
       assert.equal((await labels("th")).length, 7)
       assert.equal(await js("document.querySelectorAll('.el-table__row').length"), 0)
       assert.equal(await js("document.querySelectorAll(" + JSON.stringify(web) + ").length"), 0)

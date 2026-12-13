@@ -1,0 +1,10 @@
+{
+  "module": "temporal-cli",
+  "Empty": {},
+  "operations": {
+    "webUrl": {
+      "args": "Empty",
+      "result": "string?"
+    }
+  }
+}

@@ -2,6 +2,8 @@
 
 固定原版 FlyEnv 4.21.2 提交 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。在 macOS 15.0.1 arm64 的隔离 Electron 使用 2× 缩放。英文浅色 1200×800，中文深色 900×800。侧栏占位分别为 280 和 45 点，沿用共享探针的原版侧栏 CSS。六张用户 `ui-reference` 图属于 Nginx 的原版与新版共享静态表、Common 配置和日志，未发现 ClickHouse 专属画面。本次图来自固定源码中的真实 Vue、Element Plus、Monaco、Tailwind 和原版主题。
 
+服务空表继承主窗口的 `ElConfigProvider` 和原版语言加载器。英文显示 `No Data`，简体中文显示 `暂无数据`。
+
 ## 复拍
 
 从 FlyEnv-Rust 根目录执行。相邻 FlyEnv 需预先具备 Electron/Vite 依赖。探针读取固定 Git 对象，在临时目录解包并 APFS 克隆依赖，关闭时清理临时工作区。

@@ -142,23 +142,6 @@ export const modules: ModuleEntry[] = [
   },
   { id: "neo4j", en: "Neo4j", zh: "Neo4j", group: "dataBaseServer", icon: "neo4j", service: true },
   {
-    asideIndex: 50,
-    id: "temporal",
-    en: "Temporal",
-    zh: "Temporal",
-    group: "serviceGovernance",
-    icon: "temporal",
-    service: true,
-  },
-  {
-    id: "temporal-cli",
-    en: "Temporal CLI",
-    zh: "Temporal CLI",
-    group: "serviceGovernance",
-    icon: "temporal",
-    service: true,
-  },
-  {
     id: "dns",
     en: "DNS Server",
     zh: "DNS Server",
