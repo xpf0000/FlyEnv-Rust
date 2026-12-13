@@ -624,12 +624,13 @@ pub(crate) fn register(
     }
     #[cfg(target_os = "macos")]
     {
-        use flyenv_interpreters::{InterpreterModule, Runtime, erlang, perl, ruby, zig};
+        use flyenv_interpreters::{InterpreterModule, Runtime, dotnet, erlang, perl, ruby, zig};
         for (runtime, manifest) in [
             (Runtime::Ruby, ruby::MANIFEST),
             (Runtime::Perl, perl::MANIFEST),
             (Runtime::Erlang, erlang::MANIFEST),
             (Runtime::Zig, zig::MANIFEST),
+            (Runtime::DotNet, dotnet::MANIFEST),
         ] {
             let directory = root.to_owned();
             let cache = cache.clone();

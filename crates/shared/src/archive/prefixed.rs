@@ -46,7 +46,7 @@ fn extract_prefixed(
         remaining: UNPACK_LIMIT,
         entry_limit,
     };
-    visit_tar(xz(File::open(input)?)?, |entry| {
+    visit_tar(xz(File::open(input)?)?, UNPACK_LIMIT, |entry| {
         check()?;
         let name = relative(&entry.path()?)?;
         let path = name

@@ -1,57 +1,68 @@
 //! Managed archives share ownership and version binding with the project runner.
-use super::{InterpreterModule, zig_release::Zig};
-use flyenv_core::download::{
-    Progress,
-    managed_zip::{Packages, Publisher},
+use flyenv_core::{
+    download::{
+        Progress,
+        managed_zip::{Packages, Publisher},
+    },
+    language_projects::LanguageProjects,
 };
 use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider};
 use flyenv_shared::{Error, Result, managed::ManagedDirectory};
-use std::{path::Path, sync::Mutex};
+use std::{
+    path::Path,
+    sync::{Arc, Mutex, atomic::Ordering},
+    time::Duration,
+};
 
-pub(super) struct Toolchain<P: Publisher> {
+pub(super) trait Archive: VersionProvider {
+    fn owns(&self, root: &Path, bin: &Path) -> bool;
+    fn revision(&self) -> u64;
+    fn shutdown(&self) -> Result<()>;
+}
+
+struct Toolchain<P: Publisher> {
     owner: ManagedDirectory,
-    pub(super) packages: Packages<P>,
+    projects: Arc<LanguageProjects>,
+    packages: Packages<P>,
     operation: Mutex<()>,
 }
 
-impl<P: Publisher> Toolchain<P> {
-    pub(super) fn new(owner: &ManagedDirectory) -> Self {
-        Self {
-            owner: ManagedDirectory {
-                path: owner.path.clone(),
-                lease: owner.lease.clone(),
-            },
-            packages: Packages::default(),
-            operation: Mutex::new(()),
-        }
-    }
-    pub(super) fn owns(&self, root: &Path, bin: &Path) -> bool {
+pub(super) fn create<P: Publisher>(
+    owner: ManagedDirectory,
+    projects: &Arc<LanguageProjects>,
+) -> Box<dyn Archive> {
+    Box::new(Toolchain::<P> {
+        owner,
+        projects: Arc::clone(projects),
+        packages: Packages::default(),
+        operation: Mutex::new(()),
+    })
+}
+
+impl<P: Publisher> Archive for Toolchain<P> {
+    fn owns(&self, root: &Path, bin: &Path) -> bool {
         Packages::<P>::owned_bin(root, bin)
     }
-}
-
-impl InterpreterModule {
-    fn toolchain(&self) -> Result<&Toolchain<Zig>> {
-        self.archive
-            .as_ref()
-            .ok_or_else(|| Error::new("unsupported", "No managed downloads for this runtime"))
+    fn revision(&self) -> u64 {
+        self.packages.revision.load(Ordering::Acquire)
+    }
+    fn shutdown(&self) -> Result<()> {
+        self.packages.transfer.shutdown(Duration::from_secs(5))
     }
 }
 
-impl VersionProvider for InterpreterModule {
+impl<P: Publisher> VersionProvider for Toolchain<P> {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
-        let a = self.toolchain()?;
-        a.packages.catalog(&a.owner)
+        self.packages.catalog(&self.owner)
     }
     fn install(&self, version: &str) -> Result<Progress> {
-        let a = self.toolchain()?;
-        a.packages.install(&a.owner, version)
+        self.packages.install(&self.owner, version)
     }
     fn progress(&self) -> Result<Progress> {
-        self.toolchain()?.packages.transfer.snapshot()
+        self.packages.transfer.snapshot()
     }
     fn cancel(&self) -> Result<Progress> {
-        self.toolchain()?.packages.transfer.cancel()
+        self.packages.transfer.cancel()
     }
     fn requires_delete_phrase(&self) -> bool {
         true
@@ -63,19 +74,23 @@ impl VersionProvider for InterpreterModule {
         ))
     }
     fn uninstall_confirmed(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
-        let a = self.toolchain()?;
-        let Some(token) = identity.filter(|s| !s.is_empty() && Zig::valid(version)) else {
+        let Some(token) = identity.filter(|s| !s.is_empty() && P::valid(version)) else {
             return self.uninstall(version).map(|_| None);
         };
-        let bin = a
+        let bin = self
             .owner
             .path
-            .join(Zig::DIRECTORY)
-            .join(Zig::dirname(version))
-            .join(Zig::EXECUTABLE);
+            .join(P::DIRECTORY)
+            .join(P::dirname(version))
+            .join(P::EXECUTABLE);
         self.projects.with_runtime_idle(&bin, || {
-            a.packages
-                .remove(&a.owner, &a.operation, version, Some(token), |_, _| Ok(()))
+            self.packages.remove(
+                &self.owner,
+                &self.operation,
+                version,
+                Some(token),
+                |_, _| Ok(()),
+            )
         })
     }
 }

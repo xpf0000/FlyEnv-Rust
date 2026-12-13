@@ -27,7 +27,7 @@ function RowTip(p: { text: string }) {
     </Tooltip>
   )
 }
-const rowKey = (item: StaticVersion) => JSON.stringify([item.version, item.url])
+const rowKey = (item: StaticVersion) => JSON.stringify([item.version, item.url, item.occurrence ?? 0])
 const title = (item: StaticVersion) => item.name ?? item.version
 const command = (item: StaticVersion) => item.fetchCommand ?? item.url
 
@@ -103,7 +103,7 @@ export function StaticTable(p: { source: StaticSource }) {
       .find(
         (row) =>
           row.version === task.version &&
-          (task.url ? row.url === task.url : versions().get(row.version) === 1),
+          (task.url ? row.url === task.url && row.occurrence === task.occurrence : versions().get(row.version) === 1),
       )
   })
   const visible = signal<string[]>([])
@@ -132,7 +132,8 @@ export function StaticTable(p: { source: StaticSource }) {
     const id = () =>
       "package-" +
       item().version +
-      (versions().get(item().version)! > 1 ? "-" + encodeURIComponent(item().url) : "")
+      (versions().get(item().version)! > 1 ? "-" + encodeURIComponent(item().url) : "") +
+      (item().occurrence ? "-" + item().occurrence : "")
     return (
       <View
         class="flex-row items-center border-b border-border hover:bg-accent"

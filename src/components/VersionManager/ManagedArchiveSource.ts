@@ -17,7 +17,7 @@ export function managedArchiveSource(name: string, label: string, client: Client
       item.installDir.endsWith("/" + name + "/packages/" + (layout?.prefix ?? name) + "-" + version)
     // A missing dependency may prevent a probe. Never promote such a row to
     // an installation. Removal still requires the exact catalog receipt.
-    return list.installations().find(item => item.version === version && matches(item)) ??
+    return list.installations().find(matches) ??
       list.issues().find(matches)
   }
   const source = new StaticController({

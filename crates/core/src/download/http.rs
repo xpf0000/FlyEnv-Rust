@@ -1,7 +1,7 @@
 use super::{InstallContext, TransferState};
 use flyenv_shared::{Error, Result};
 use reqwest::{Client, Response};
-use sha2::{Digest, Sha256};
+use sha2::{Digest, Sha256, Sha512};
 use std::{
     path::Path,
     time::{Duration, Instant},
@@ -73,6 +73,17 @@ pub async fn write_verified(
     expected: &[&str],
     ctx: &InstallContext,
 ) -> Result<String> {
+    write_archive(response, dest, max_bytes, expected, None, ctx).await
+}
+
+pub(super) async fn write_archive(
+    response: Response,
+    dest: &Path,
+    max_bytes: u64,
+    expected: &[&str],
+    sha512: Option<&str>,
+    ctx: &InstallContext,
+) -> Result<String> {
     let mut response = response.error_for_status().map_err(network)?;
     let total = response.content_length();
     let too_large = || Error::new("size", "Package exceeds download limit");
@@ -82,6 +93,7 @@ pub async fn write_verified(
     let mut bytes = 0u64;
     let mut output = tokio::fs::File::create_new(dest).await?;
     let mut digest = Sha256::new();
+    let mut wide = sha512.map(|_| Sha512::new());
     let mut speed = 0.0;
     let mut sample = Instant::now();
     let mut last_bytes = 0;
@@ -94,6 +106,9 @@ pub async fn write_verified(
         }
         output.write_all(&chunk).await?;
         digest.update(&chunk);
+        if let Some(wide) = &mut wide {
+            wide.update(&chunk)
+        }
         let elapsed = sample.elapsed().as_secs_f64();
         if elapsed >= 0.2 || last_bytes == 0 {
             speed = (bytes - last_bytes) as f64 / elapsed.max(0.001);
@@ -122,6 +137,14 @@ pub async fn write_verified(
         return Err(Error::new(
             "checksum",
             "SHA-256 differs from publisher metadata",
+        ));
+    }
+    if let Some((digest, expected)) = wide.zip(sha512)
+        && !format!("{:x}", digest.finalize()).eq_ignore_ascii_case(expected)
+    {
+        return Err(Error::new(
+            "checksum",
+            "SHA-512 differs from publisher metadata",
         ));
     }
     ctx.update(|progress| progress.sha256 = Some(actual.clone()))?;

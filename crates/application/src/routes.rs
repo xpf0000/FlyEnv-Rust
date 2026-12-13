@@ -237,6 +237,12 @@ pub(crate) fn invoke(
                 source: flyenv_module_api::package_catalog::PackageSource,
             }
             let query: CatalogQuery = parse(body)?;
+            if module.empty_package_catalog(query.source) {
+                flyenv_core::package_manager::catalog::locate(query.source, false)?.ok_or_else(
+                    || Error::new("managerMissing", "Package manager is not installed"),
+                )?;
+                return encode(flyenv_module_api::package_catalog::PackageCatalog::default());
+            }
             encode(flyenv_core::package_manager::catalog::query(
                 &spec,
                 query.source,

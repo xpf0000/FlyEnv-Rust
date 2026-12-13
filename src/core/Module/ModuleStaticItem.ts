@@ -1,12 +1,13 @@
 import { signal } from "nsh"
 
 import type { Version, VersionRemoval, Download } from "../../bridge"
-export type Transfer = Download & { url?: string }
+export type Transfer = Download & { url?: string; occurrence?: number }
 export interface ModuleStaticItem extends Omit<Version, "managed"> {
   managed?: boolean
   name?: string
   disabled?: boolean
   fetchCommand?: string
+  occurrence?: number
 }
 
 export interface StaticOperations {
@@ -37,7 +38,7 @@ export class StaticController {
   private catalogRequest?: Promise<boolean>
   private views = 0
   private starting = false
-  private downloadTarget?: Pick<ModuleStaticItem, "version" | "url">
+  private downloadTarget?: Pick<ModuleStaticItem, "version" | "url" | "occurrence">
   private stopWatching?: () => void
   private generation = 0
   private event = 0
@@ -54,7 +55,13 @@ export class StaticController {
       .then(() => this.provider.catalog())
       .then((items) => {
         if (this.disposed) return false
-        this.catalog.set(items)
+        const occurrences = new Map<string, number>()
+        this.catalog.set(items.map(item => {
+          const key = JSON.stringify([item.version, item.url])
+          const occurrence = occurrences.get(key) ?? 0
+          occurrences.set(key, occurrence + 1)
+          return occurrence ? { ...item, occurrence } : item
+        }))
         this.loaded = items.length > 0
         return true
       })
@@ -97,7 +104,7 @@ export class StaticController {
   private update(next: Transfer) {
     const previous = this.transfer()
     const target = this.downloadTarget
-    this.transfer.set(target?.version === next.version ? { ...next, url: target.url } : next)
+    this.transfer.set(target?.version === next.version ? { ...next, url: target.url, occurrence: target.occurrence } : next)
     if (
       next.state === "installed" &&
       (previous?.state !== "installed" || previous.version !== next.version)
@@ -162,7 +169,7 @@ export class StaticController {
     if (this.active() || item.disabled || item.managed || item.installed) return
     const request = Object.freeze({ version: item.version })
     await this.change(async () => {
-      this.downloadTarget = { version: request.version, url: item.url }
+      this.downloadTarget = { version: request.version, url: item.url, occurrence: item.occurrence }
       this.starting = true
       this.release()
       try {

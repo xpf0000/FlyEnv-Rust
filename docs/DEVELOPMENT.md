@@ -184,6 +184,8 @@ Homebrew 更新和清理按[分层复测命令](v1/evidence/macos/homebrew-upgra
 
 语言项目编辑请按[抽屉和运行中修改验证](v1/evidence/macos/language-project-editor.md)在隔离目录运行。版本探测时允许并发读写，停服前再核对登记版本，实际重启时重验可执行文件。校验失败与已提交后的真实运行失败要分别验证磁盘和 PID。
 
+[.NET 双版本工作流](v1/evidence/macos/dotnet.md) 使用两个 Microsoft macOS SDK 执行版本查询和前台进程，DNT4 的实包用例支持预填已核验归档，产品仍向官方读取 SHA-512。静态目录与运行够用的 SDK 分开核对。
+
 [Gradle 双版本及 SDKMAN](v1/evidence/macos/gradle.md) 需要可用的 JAVA_HOME、两套本机预编译工具和单独的 GRADLE_USER_HOME。应用只执行 --version。verify-gradle-static.py 真实下载并在离线重开时移除临时探测缓存，使用无效 JAVA_HOME 验证失败行的受管卸载。verify-sdkman-gradle.py 使用私有管理器模拟命令。InstallationIssue.source 标识发现来源，失败项只能通过静态目录里的受管身份确认删除。
 
 [SDKMAN 首次安装](v1/evidence/macos/sdkman-bootstrap.md) 用 verify-sdkman-bootstrap.py 和私有 HOME、Homebrew、Bash、发行脚本夹具验证。真实 SDKMAN 安装会使用现有 Homebrew，确认后才进入共享受管终端。

@@ -216,6 +216,7 @@ fn project_environment_is_one_existing_file_for_each_language() {
     let app = AppContext::open(root.join("data")).unwrap();
     for module in [
         "node", "bun", "deno", "python", "java", "golang", "ruby", "perl", "erlang", "zig",
+        "dotnet",
     ] {
         let work = root.join(format!("{module} 项目"));
         fs::create_dir(&work).unwrap();

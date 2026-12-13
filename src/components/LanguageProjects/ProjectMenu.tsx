@@ -7,6 +7,7 @@ import type { LanguageProject, ProjectOpenTarget } from "./Wire"
 
 const label = (key: string) => t("languageProjects." + key)
 const targets: ProjectOpenTarget[] = ["Terminal", "VSCode", "PhpStorm", "WebStorm", "Sublime"]
+const commonEditors = targets.map(target => ({ target, key: "open-" + target }))
 const names: Partial<Record<ProjectOpenTarget, string>> = {
   IntelliJ: "IntelliJ IDEA",
   Sublime: "Sublime Text",
@@ -44,6 +45,10 @@ export function ProjectMenu(p: {
   finish: () => void
 }) {
   const id = p.project.id
+  const editors = () => p.editor ? [...commonEditors, {
+    target: p.editor,
+    key: (targets.includes(p.editor) ? "open-extra-" : "open-") + p.editor,
+  }] : commonEditors
   const visible = () => p.activeMenu() === id,
     sorting = signal<Bounds | undefined>(undefined)
   let sortRow!: ViewRef
@@ -137,16 +142,17 @@ export function ProjectMenu(p: {
           <If when={p.project.configPath.length > 0}>
             {item("configs", t("config"), "config", p.configs)}
           </If>
-          <Each of={p.editor ? [...targets, p.editor] : targets} key={(target) => target}>
-            {(target) =>
-              item(
-                "open-" + target(),
-                target() === "Terminal" ? label("openTerminal") : target() === "VSCode" ? label("openCode") :
-                  t("languageProjects.openWith", { app: names[target()] ?? target() }),
-                target() === "IntelliJ" ? "idea" : target().toLowerCase(),
-                () => p.open(target()),
+          <Each of={editors()} key={(entry) => entry.key}>
+            {(entry) => {
+              const target = entry().target
+              return item(
+                entry().key,
+                target === "Terminal" ? label("openTerminal") : target === "VSCode" ? label("openCode") :
+                  t("languageProjects.openWith", { app: names[target] ?? target }),
+                target === "IntelliJ" ? "idea" : target.toLowerCase(),
+                () => p.open(target),
               )
-            }
+            }}
           </Each>
           <View ref={sortRow}>{item("sort", label("sort"), "sort", () => void sort(), p.disabled)}</View>
           {item("remove", label("deleteTitle"), "trash", p.remove, p.disabled)}

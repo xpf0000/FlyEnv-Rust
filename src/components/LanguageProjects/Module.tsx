@@ -7,7 +7,7 @@ import { Projects, type RowAction } from "./Projects"
 import { ProjectRuns } from "./ProjectRuns"
 import { ProjectStore } from "./ProjectStore"
 import type { Operations, ProjectOpenTarget } from "./Wire"
-import { BackendError, type Installation } from "../../bridge"
+import { BackendError, type Installation, type InstallationIssue } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { ModuleDefinition } from "../../core/AppModules"
 import { lazyModule } from "../../core/Module/LazyService"
@@ -32,7 +32,9 @@ type Options = {
   inUse?: () => boolean
   catalogSessions?: TerminalSessions
   managers?: readonly Manager[]
-  archiveHomepage?: string
+  /** Set null for a managed source without the optional website button. */
+  archiveHomepage?: string | null
+  issueVersion?: (issue: InstallationIssue) => string | undefined
   catalogHomepage?: string
   portPresenceOnly?: boolean
   staticSource?: (refreshInstalled: () => Promise<boolean>) => StaticController
@@ -53,7 +55,8 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
     const { list, provider } = table
     // ServiceManager/base.vue always renders the six runtime columns.
     provider.keepColumns = true
-    const archive = options.archiveHomepage
+    provider.issueVersion = options.issueVersion
+    const archive = options.archiveHomepage !== undefined
       ? managedArchiveSource(metadata.typeFlag, metadata.label.en, client, table)
       : undefined
     const RemovalPrompt = archive?.removal.view

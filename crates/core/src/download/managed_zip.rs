@@ -1,6 +1,8 @@
 //! Identity checks and transfer lifecycle for module-owned macOS release archives.
 //! A module supplies the allowed source, layout, executable checks and stop policy.
-use super::{InstallContext, Progress, Transfer, client, parse_sha256, runtime, write_verified};
+use super::{
+    InstallContext, Progress, Transfer, client, http::write_archive, parse_sha256, runtime,
+};
 use crate::files::{checked_private_file, import_config};
 use flyenv_module_api::download::ReleaseInfo;
 use flyenv_platform::{command::check_active, version_cache::Fingerprint};
@@ -12,7 +14,7 @@ use flyenv_shared::{
 };
 use reqwest::{Client, Response};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use sha2::{Digest, Sha256, Sha512};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
@@ -30,6 +32,12 @@ use std::{
 pub struct SignedBinary {
     pub extension: &'static str,
     pub verify: fn(&InstallContext, &Path, &str, &str) -> Result<bool>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ArchiveDigest {
+    Sha256,
+    Sha512,
 }
 
 pub trait Publisher: Default + Send + Sync + 'static {
@@ -50,6 +58,7 @@ pub trait Publisher: Default + Send + Sync + 'static {
         unpack(archive, staging, Self::ARCHIVE.0)
     }
     const ARCHIVE: (Format, &'static str) = (Format::Zip, "zip");
+    const ARCHIVE_DIGEST: ArchiveDigest = ArchiveDigest::Sha256;
     const SIGNED_BINARY: Option<SignedBinary> = None;
     /// A bundled sample may have become user configuration since installation.
     const BUNDLED_CONFIG: Option<&'static str> = None;
@@ -58,7 +67,7 @@ pub trait Publisher: Default + Send + Sync + 'static {
     fn url(version: &str) -> String;
     fn catalog(cache: &Path) -> Result<Vec<String>>;
     fn valid(version: &str) -> bool;
-    /// Return the pinned asset and either its SHA-256 or the detached signature
+    /// Return the pinned asset and either its declared digest or the detached signature
     /// passed to SIGNED_BINARY.verify.
     fn verified_asset(
         &self,
@@ -375,6 +384,7 @@ fn cached_archive<P: Publisher>(
     let mut source = File::open(cache)?;
     let mut file = File::create_new(archive)?;
     let mut hash = Sha256::new();
+    let mut wide = (P::ARCHIVE_DIGEST == ArchiveDigest::Sha512).then(Sha512::new);
     let mut buffer = [0u8; 65536];
     let mut total = 0;
     loop {
@@ -388,13 +398,19 @@ fn cached_archive<P: Publisher>(
             break;
         }
         hash.update(&buffer[..count]);
+        if let Some(wide) = &mut wide {
+            wide.update(&buffer[..count]);
+        }
         file.write_all(&buffer[..count])?;
     }
     let digest = format!("{:x}", hash.finalize());
     if total <= P::MAX_PACKAGE
         && match P::SIGNED_BINARY {
             Some(signed) => (signed.verify)(ctx, archive, version, proof)?,
-            None => digest == proof,
+            None => match wide {
+                Some(wide) => format!("{:x}", wide.finalize()).eq_ignore_ascii_case(proof),
+                None => digest == proof,
+            },
         }
     {
         return Ok(Some(digest));
@@ -441,18 +457,28 @@ fn download<P: Publisher>(
     let rt = runtime()?;
     let (id, proof) = rt.block_on(ctx.cancellable(publisher.verified_asset(&http, version)))?;
     validate()?;
-    let expected = if P::SIGNED_BINARY.is_none() {
-        parse_sha256(&format!("sha256:{proof}"))?;
-        vec![proof.as_str()]
-    } else {
-        Vec::new()
-    };
+    let mut expected = Vec::new();
+    let mut sha512 = None;
+    if P::SIGNED_BINARY.is_none() {
+        match P::ARCHIVE_DIGEST {
+            ArchiveDigest::Sha256 => {
+                parse_sha256(&format!("sha256:{proof}"))?;
+                expected.push(proof.as_str());
+            }
+            ArchiveDigest::Sha512 => {
+                if proof.len() != 128 || !proof.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err(Error::new("checksum", "Malformed SHA-512 publisher digest"));
+                }
+                sha512 = Some(proof.as_str());
+            }
+        }
+    }
     if let Some(hash) = cached_archive::<P>(ctx, cached, archive, version, &proof, true)? {
         return Ok((proof, hash, true));
     }
     let hash = rt.block_on(ctx.cancellable(async {
         let response = P::asset(&http, id).await?;
-        write_verified(response, archive, P::MAX_PACKAGE, &expected, ctx).await
+        write_archive(response, archive, P::MAX_PACKAGE, &expected, sha512, ctx).await
     }))?;
     Ok((proof, hash, false))
 }

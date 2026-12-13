@@ -30,6 +30,7 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   moduleId?: string
   installations(): Item[]
   issues?(): InstallationIssue[]
+  issueVersion?(issue: InstallationIssue): string | undefined
   staleInstallations?(): Item[]
   scanError?(): string
   openInstallation?(bin: string): Promise<void>

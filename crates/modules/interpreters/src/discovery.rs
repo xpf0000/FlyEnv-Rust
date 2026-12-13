@@ -14,7 +14,7 @@ impl Runtime {
     fn version_arg(self) -> &'static str {
         match self {
             Self::Ruby => "-v",
-            Self::Perl => "--version",
+            Self::Perl | Self::DotNet => "--version",
             Self::Erlang => "-version",
             Self::Zig => "version",
         }
@@ -22,6 +22,7 @@ impl Runtime {
 
     fn banner(self, line: &str) -> Option<String> {
         let marker = match self {
+            Self::DotNet => return dotnet_probe::sdk_version(line),
             Self::Ruby => "ruby ",
             Self::Perl => "v",
             Self::Erlang => "version ",
@@ -47,7 +48,7 @@ impl Runtime {
         })
     }
 
-    fn parse(self, output: Output) -> Result<String> {
+    pub(super) fn parse(self, output: Output) -> Result<String> {
         let out = String::from_utf8_lossy(&output.stdout);
         let err = String::from_utf8_lossy(&output.stderr);
         if !output.status.success() {
@@ -105,11 +106,7 @@ impl InstallationProvider for InterpreterModule {
         })
     }
     fn installation_revision(&self) -> u64 {
-        self.archive.as_ref().map_or(0, |a| {
-            a.packages
-                .revision
-                .load(std::sync::atomic::Ordering::Acquire)
-        })
+        self.archive.as_ref().map_or(0, |a| a.revision())
     }
     fn scan_in_batch(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<Vec<Installation>> {
         self.scan_report_in_batch(dirs, batch)?.verified()
@@ -183,7 +180,7 @@ impl InterpreterModule {
             match self.runtime {
                 Runtime::Ruby => Some(ruby_bin),
                 Runtime::Perl => Some(perl_bin),
-                Runtime::Erlang | Runtime::Zig => None,
+                Runtime::Erlang | Runtime::Zig | Runtime::DotNet => None,
             },
         )?;
         let mut verified = BTreeMap::new();
@@ -193,6 +190,7 @@ impl InterpreterModule {
             Runtime::Perl => "perl/--version/1",
             Runtime::Erlang => "erl/-version/1",
             Runtime::Zig => "zig/version/2",
+            Runtime::DotNet => "dotnet/--version/--info/1",
         };
         let home = self.projects.root().join("probe-home");
         if home.canonicalize()? != home {
@@ -200,6 +198,7 @@ impl InterpreterModule {
         }
         let version_key = |version: &str| match self.runtime {
             Runtime::Zig => zig_release::installed_key(version),
+            Runtime::DotNet => dotnet_probe::version_key(version),
             _ => version_components(version),
         };
         for row in rows {
@@ -219,14 +218,21 @@ impl InterpreterModule {
                     || permit.check(),
                     |v: &String| version_key(v).is_some(),
                     |bin| {
-                        let out = permit.command_output(
-                            Command::new(bin)
-                                .arg(self.runtime.version_arg())
+                        let command = || {
+                            let mut command = Command::new(bin);
+                            command
                                 .env_clear()
                                 .current_dir(bin.parent().unwrap_or(&home))
                                 .env("HOME", &home)
                                 .env("TMPDIR", &home)
-                                .env("PATH", "/usr/bin:/bin"),
+                                .env("PATH", "/usr/bin:/bin");
+                            command
+                        };
+                        if self.runtime == Runtime::DotNet {
+                            return dotnet_probe::detect(&permit, command);
+                        }
+                        let out = permit.command_output(
+                            command().arg(self.runtime.version_arg()),
                             Duration::from_secs(5),
                         )?;
                         self.runtime.parse(out)

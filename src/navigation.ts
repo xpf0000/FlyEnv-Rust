@@ -116,7 +116,6 @@ export const modules: ModuleEntry[] = [
     icon: "http",
     service: false,
   },
-  { id: "dotnet", en: ".NET", zh: ".NET", group: "language", icon: "dotnet", service: true },
   {
     id: "flutter",
     en: "Flutter",

@@ -1,8 +1,8 @@
 import questionIcon from "../../../assets/icons/question.svg"
 import installedIcon from "../../../assets/icons/ok.svg"
 import { Clipboard, effect, Image, Scroll, signal, Text, untracked, View } from "nsh"
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tooltip } from "nsh/base"
-import { registerMessages, t } from "../../lang/index"
+import { Button, Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tooltip } from "nsh/base"
+import { locale, registerMessages, t } from "../../lang/index"
 import { fail, notify } from "../../core/Notification"
 import type { VersionManagerProvider } from "./Provider"
 import { Action, button, Empty, faint, font, Tip } from "../UI/index"
@@ -27,7 +27,10 @@ registerMessages("managerCatalog", {
   tap: ["Add official tap {tap}", "添加官方 tap {tap}"],
   tapMissing: ["The official Homebrew tap is missing.", "尚未添加官方 Homebrew tap。"],
   confirm: ["Run this package operation?\n{command}", "执行以下软件包操作？\n{command}"],
-  empty: ["No matching packages", "没有匹配的软件包"],
+  empty: ["No available version", "无可用版本"],
+  portNotFound: ["is not found.", "未检测到"],
+  portInstructions: ["Install Macports, you can click on this link", "如想安装 Macports, 可以点击此链接"],
+  portDocumentation: ["Follow the documentation to install.", "按照文档说明进行安装."],
   update: ["Update", "更新"],
   updateFailed: [
     "Some Homebrew update information could not be loaded. Refresh the list and try again.",
@@ -92,8 +95,11 @@ export function ManagerTable(p: {
         unsupported_platform: "unsupported",
       }) as Record<string, string>
     )[code] ?? "failed"
+  const missingPort = () => port() && p.catalog.error()?.code === "managerMissing"
   return (
     <View class="flex-1 min-h-0" onLayout={({ bounds }) => width.set(bounds.size.width)}>
+      <If when={missingPort()}><MacPortsHelp /></If>
+      <If when={!missingPort()}>
       <If when={p.catalog.error()}>
         <View class="gap-1 p-3 border-b border-border">
           <Text class="text-sm text-destructive">
@@ -133,7 +139,7 @@ export function ManagerTable(p: {
           <Text class="select-text px-3 py-1 text-sm text-muted-foreground">{warning()}</Text>
         )}
       </Each>
-      <Scroll class="flex-1">
+      <Scroll class={p.catalog.data()?.rows.length ? "flex-1 min-h-0" : "h-[53px] shrink-0"}>
         <Table accessibilityLabel={name()}>
           <TableHeader>
             <TableRow class="h-[53px] items-center border-b border-border">
@@ -287,7 +293,9 @@ export function ManagerTable(p: {
             </Each>
           </TableBody>
         </Table>
-        <If when={!p.catalog.data()?.rows.length && !p.catalog.error()}>
+      </Scroll>
+      <If when={!p.catalog.data()?.rows.length && !p.catalog.error()}>
+        <View class="flex-1 min-h-0 justify-center">
           <Empty
             label={t(
               p.catalog.loading()
@@ -297,10 +305,29 @@ export function ManagerTable(p: {
                   : "managerCatalog.empty",
             )}
           />
-        </If>
-      </Scroll>
+        </View>
+      </If>
+      </If>
     </View>
   )
+}
+
+function MacPortsHelp() {
+  const link = (id: string, label: string, url: string) =>
+    <Link testID={id} accessibilityLabel={label} href={url} class="focus-visible:outline">
+      <Text class="font-mono text-sm text-primary">{label}</Text>
+    </Link>
+  const text = font + " font-mono leading-6"
+  return <View class="flex-1 p-5" testID="macports-missing">
+    <View class="flex-row items-center gap-1">
+      <If when={locale() !== "en"}><Text class={text}>{t("managerCatalog.portNotFound")}</Text></If>
+      {link("macports-site", "Macports", "https://www.macports.org/")}
+      <If when={locale() === "en"}><Text class={text}>{t("managerCatalog.portNotFound")}</Text></If>
+    </View>
+    <Text class={text}>{t("managerCatalog.portInstructions")}</Text>
+    {link("macports-install-help", "https://www.macports.org/install.php", "https://www.macports.org/install.php")}
+    <Text class={text}>{t("managerCatalog.portDocumentation")}</Text>
+  </View>
 }
 
 export function UpdateWarning(p: { error: string }) {

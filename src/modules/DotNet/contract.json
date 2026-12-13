@@ -1,0 +1,5 @@
+{
+  "module": "dotnet",
+  "shared": "language-projects",
+  "operations": {}
+}

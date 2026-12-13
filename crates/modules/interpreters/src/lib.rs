@@ -1,6 +1,8 @@
 //! Per-runtime discovery and project bindings for the shared language project runner.
 #![cfg(target_os = "macos")]
 mod discovery;
+mod dotnet_probe;
+mod dotnet_release;
 mod toolchain;
 mod zig_release;
 
@@ -15,7 +17,7 @@ use flyenv_module_api::{
         ConfigProvider, InstallationProvider, LogProvider, ModuleManifest, ModuleOperation,
         SoftwareModule,
     },
-    package_catalog::{BrewLookup, CatalogSpec, PortQuery},
+    package_catalog::{BrewLookup, CatalogSpec, PackageSource, PortQuery},
     preferences::{VersionPreferences, VersionPreferencesProvider},
     service::ServiceStatus,
 };
@@ -37,6 +39,7 @@ pub enum Runtime {
     Perl,
     Erlang,
     Zig,
+    DotNet,
 }
 impl Runtime {
     pub const fn id(self) -> &'static str {
@@ -45,6 +48,7 @@ impl Runtime {
             Self::Perl => "perl",
             Self::Erlang => "erlang",
             Self::Zig => "zig",
+            Self::DotNet => "dotnet",
         }
     }
 }
@@ -66,6 +70,21 @@ pub mod zig {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
         type_flag: "zig",
+        capabilities: &[
+            "installations",
+            "versions",
+            "packageCatalog",
+            "projectServices",
+            "config",
+            "logs",
+            "terminal",
+        ],
+    };
+}
+pub mod dotnet {
+    use super::ModuleManifest;
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "dotnet",
         capabilities: &[
             "installations",
             "versions",
@@ -114,8 +133,8 @@ struct Installed {
 
 pub struct InterpreterModule {
     runtime: Runtime,
-    projects: LanguageProjects,
-    archive: Option<toolchain::Toolchain<zig_release::Zig>>,
+    projects: Arc<LanguageProjects>,
+    archive: Option<Box<dyn toolchain::Archive>>,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
@@ -134,8 +153,20 @@ impl InterpreterModule {
         let owner = ManagedDirectory::open(root, runtime.id())?;
         owner.create_subdirectory(Path::new("probe-home"))?;
         owner.mark_initialized()?;
-        let archive = (runtime == Runtime::Zig).then(|| toolchain::Toolchain::new(&owner));
-        let projects = LanguageProjects::with_entitlement(owner, entitlement);
+        let projects = Arc::new(LanguageProjects::with_entitlement(
+            ManagedDirectory {
+                path: owner.path.clone(),
+                lease: Arc::clone(&owner.lease),
+            },
+            entitlement,
+        ));
+        let archive = match runtime {
+            Runtime::Zig => Some(toolchain::create::<zig_release::Zig>(owner, &projects)),
+            Runtime::DotNet => Some(toolchain::create::<dotnet_release::DotNet>(
+                owner, &projects,
+            )),
+            _ => None,
+        };
         Ok(Self {
             runtime,
             projects,
@@ -200,6 +231,7 @@ impl ProjectRuntime for InterpreterModule {
             Runtime::Perl => &["perl"],
             Runtime::Erlang => &["erl"],
             Runtime::Zig => &["zig"],
+            Runtime::DotNet => &["dotnet"],
         }
     }
 }
@@ -211,6 +243,7 @@ impl SoftwareModule for InterpreterModule {
             Runtime::Perl => perl::MANIFEST,
             Runtime::Erlang => erlang::MANIFEST,
             Runtime::Zig => zig::MANIFEST,
+            Runtime::DotNet => dotnet::MANIFEST,
         }
     }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
@@ -219,7 +252,10 @@ impl SoftwareModule for InterpreterModule {
     fn versions(&self) -> Option<&dyn flyenv_module_api::module::VersionProvider> {
         self.archive
             .as_ref()
-            .map(|_| self as &dyn flyenv_module_api::module::VersionProvider)
+            .map(|source| source.as_ref() as &dyn flyenv_module_api::module::VersionProvider)
+    }
+    fn empty_package_catalog(&self, source: PackageSource) -> bool {
+        self.runtime == Runtime::DotNet && source == PackageSource::Port
     }
     fn package_catalog(&self) -> Option<CatalogSpec> {
         let (brew_lookup, category, port_description) = match self.runtime {
@@ -229,6 +265,7 @@ impl SoftwareModule for InterpreterModule {
                 "Powerful and clean object-oriented scripting language",
             ),
             Runtime::Zig => (BrewLookup::Versioned, "", "Zig programming language"),
+            Runtime::DotNet => (BrewLookup::ExactSearch, "", ""),
             Runtime::Erlang => (BrewLookup::Versioned, "", "The Erlang Programming Language"),
             Runtime::Perl => (
                 BrewLookup::Direct,
@@ -239,7 +276,7 @@ impl SoftwareModule for InterpreterModule {
         let package = self.runtime.id();
         Some(CatalogSpec {
             package,
-            port_package: Some(PortQuery {
+            port_package: (!port_description.is_empty()).then_some(PortQuery {
                 category,
                 dotted_version: self.runtime == Runtime::Perl,
                 exact: self.runtime == Runtime::Zig,
@@ -274,18 +311,15 @@ impl SoftwareModule for InterpreterModule {
         self.projects.accept_picked_file(project, kind, path)
     }
     fn config(&self) -> Option<&dyn ConfigProvider> {
-        Some(&self.projects)
+        Some(self.projects.as_ref())
     }
     fn logs(&self) -> Option<&dyn LogProvider> {
-        Some(&self.projects)
+        Some(self.projects.as_ref())
     }
     fn shutdown(&self) -> Result<()> {
         let stopped = self.projects.shutdown();
         if let Some(archive) = &self.archive {
-            archive
-                .packages
-                .transfer
-                .shutdown(std::time::Duration::from_secs(5))?;
+            archive.shutdown()?;
         }
         stopped
     }

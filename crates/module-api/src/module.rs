@@ -240,6 +240,10 @@ pub trait SoftwareModule: Send + Sync {
     fn package_catalog(&self) -> Option<crate::package_catalog::CatalogSpec> {
         None
     }
+    /// A source may show an empty catalog without permitting searches or package changes.
+    fn empty_package_catalog(&self, _source: crate::package_catalog::PackageSource) -> bool {
+        false
+    }
     /// Secondary catalogs may declare additional tap names. This grants no
     /// formula rights to the module's primary installation catalog.
     fn additional_taps(&self) -> &'static [&'static str] {

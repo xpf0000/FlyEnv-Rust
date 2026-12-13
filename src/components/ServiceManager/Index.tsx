@@ -446,7 +446,12 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                   issue().error.message || issue().error.code || t("serviceTable.invalid")
                 return (
                   <TableRow class={installedRow}>
-                    <TableCell style={versionStyle()} />
+                    <TableCell style={versionStyle()}>
+                      <If when={p.provider.issueVersion?.(issue())}>
+                        {(version) => <Text testID={"invalid-version-" + encodeURIComponent(issue().bin)}
+                          class={faint} style={{ numberOfLines: 1 }} tooltip={<Tip text={version()} />}>{version()}</Text>}
+                      </If>
+                    </TableCell>
                     <TableCell class="min-w-0 flex-1 px-3">
                       <Button
                         testID={"open-invalid-" + encodeURIComponent(issue().bin)}

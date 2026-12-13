@@ -85,6 +85,7 @@ macOS arm64 在隔离临时目录用 node --import tsx 运行 043533fa 的 scrip
 - [原版 Vue 运行与布局](evidence/macos/original/lang-projects/README.md)和[原生窗口](evidence/macos/language-project-list.md)。原版 c39c72d，应用从 736b010 加本包改动构建。LanguageProjects/index.vue、sort.vue 直接映射 Projects、ProjectRow、ProjectLinks、QuickProject 和 ProjectMenu。桌面 macOS 2×，英文浅色 1200×800 和中文深色 900×800，保持默认字体和原版侧栏宽度。七列实际宽 940，横向滚动后才能操作最后一列。排序弹层 98×265，滑杆高 200；原生阴影和文字裁切略有差异。操作、数据、额外系统版本和未验输入见[复核](reviews/language-project-list-post.md)。
 - Node 项目第三操作打开 [package.vue 对照](evidence/macos/node-package-updates.md)，6405f6d。相同侧栏和窗口设置，宽度 75%，头部高 55，两张卡片分别保留脚本执行和单表依赖选择。原版仅有主状态截图，其余以源码和交互实测为准。
 - [项目抽屉](evidence/macos/language-project-editor.md)从 ProjectEdit.vue 迁移，原版 550 右侧面板和 55 高标题栏，分组与输入顺序一致。颜色来自 light.scss、dark.scss 和 Element Plus 暗色变量。窗口中断言 8 组同态尺寸并检查 16 张额外状态，系统选择器与输入法另验。
+- [.NET](evidence/macos/dotnet.md) 复用 Vue 七列项目与六列服务，保留两个 VSCode 入口和重复 SDK 频道。MacPorts 空态居中，缺管理器时显示原版说明与链接。
 - [Gradle](evidence/macos/gradle.md) 依照 Index.vue 拆分服务与版本标签，ServiceManager/base.vue 保留六列，版本来源有 Static、Homebrew、MacPorts 和 SDKMAN。SDKMAN 按 sdkman/index.vue 的 150、120、120 固定列及自适应首列恢复 Maven 与 Gradle，共用版本页刷新。
 - [Zig](evidence/macos/zig.md) 依照 Index.vue 三个标签复用七列项目、六列服务、Static / Homebrew / MacPorts。版本表和管理器表头均用「是否安装」，勾的辅助说明保留「已安装」。原版与原生的同数据对照、真实包操作分开核验。
 - [Erlang](evidence/macos/erlang.md)直接沿用原版三页。ServiceManager/base.vue 的六列在 900×800 中文和 1200×800 英文都保留。环境、别名和备注来自私有 profile，版本表使用是否安装表头。区分 OTP 包号和 ERTS 模拟器版本。

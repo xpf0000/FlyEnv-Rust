@@ -96,16 +96,32 @@ pub fn unpack(
     staging: &tempfile::TempDir,
     format: Format,
 ) -> Result<tempfile::TempDir> {
+    unpack_cancellable(input, staging, format, UNPACK_LIMIT, || Ok(()))
+}
+
+pub fn unpack_cancellable(
+    input: &Path,
+    staging: &tempfile::TempDir,
+    format: Format,
+    max_bytes: u64,
+    check: impl FnMut() -> Result<()>,
+) -> Result<tempfile::TempDir> {
     let tree = tempfile::tempdir_in(staging.path())?;
-    decode(input, tree.path(), format)?;
+    decode(input, tree.path(), format, max_bytes, check)?;
     Ok(tree)
 }
 
-fn decode(input: &Path, dest: &Path, format: Format) -> Result<()> {
+fn decode(
+    input: &Path,
+    dest: &Path,
+    format: Format,
+    max_bytes: u64,
+    mut check: impl FnMut() -> Result<()>,
+) -> Result<()> {
     let mut extract = Extraction {
         dest,
         seen: BTreeSet::new(),
-        remaining: UNPACK_LIMIT,
+        remaining: max_bytes,
         entry_limit: if format == Format::TarGz {
             32_768
         } else {
@@ -117,6 +133,7 @@ fn decode(input: &Path, dest: &Path, format: Format) -> Result<()> {
         Format::Zip => {
             let mut archive = zip::ZipArchive::new(file).map_err(|e| Error::new("archive", e))?;
             for i in 0..archive.len() {
+                check()?;
                 let e = archive.by_index(i).map_err(|e| Error::new("archive", e))?;
                 let path = PathBuf::from(
                     e.name()
@@ -135,8 +152,13 @@ fn decode(input: &Path, dest: &Path, format: Format) -> Result<()> {
             }
             Ok(())
         }
-        Format::TarXz => decode_tar(&mut extract, xz(file)?, false),
-        Format::TarGz => decode_tar(&mut extract, flate2::read::GzDecoder::new(file), true),
+        Format::TarXz => decode_tar(&mut extract, xz(file)?, false, check),
+        Format::TarGz => decode_tar(
+            &mut extract,
+            flate2::read::GzDecoder::new(file),
+            true,
+            check,
+        ),
     }
 }
 
@@ -153,8 +175,10 @@ fn decode_tar(
     extract: &mut Extraction<'_>,
     decoded: impl Read,
     executable_bits: bool,
+    mut check: impl FnMut() -> Result<()>,
 ) -> Result<()> {
-    visit_tar(decoded, |entry| {
+    visit_tar(decoded, extract.remaining, |entry| {
+        check()?;
         let ty = entry.header().entry_type();
         if !ty.is_dir() && !ty.is_file() {
             return Err(Error::new(
@@ -170,10 +194,11 @@ fn decode_tar(
 
 fn visit_tar<R: Read>(
     decoded: R,
+    max_bytes: u64,
     mut visit: impl FnMut(tar::Entry<'_, io::Take<R>>) -> Result<()>,
 ) -> Result<()> {
     // Cap metadata and padding as well as regular-file payloads.
-    let mut archive = tar::Archive::new(decoded.take(UNPACK_LIMIT + 32 * 1024 * 1024));
+    let mut archive = tar::Archive::new(decoded.take(max_bytes.saturating_add(32 * 1024 * 1024)));
     for entry in archive.entries()? {
         visit(entry?)?;
     }
