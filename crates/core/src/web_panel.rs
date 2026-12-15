@@ -1,5 +1,6 @@
 //! Bind an HTTP health probe to its supervised child before sending authentication.
 use flyenv_shared::{Error, Result};
+use socket2::{Domain, Protocol, Socket, Type};
 use std::{
     fs, io,
     net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
@@ -14,11 +15,25 @@ pub fn reserve_listener(
     peer: SocketAddr,
     owned: impl IntoIterator<Item = (u32, SocketAddr, SocketAddr)>,
 ) -> io::Result<Option<TcpListener>> {
-    let occupied = match TcpListener::bind(bind) {
+    let reserve = |reuse| -> io::Result<TcpListener> {
+        // TcpListener::bind enables SO_REUSEADDR on Unix. An exclusive socket
+        // must fail here when a different process owns part of a wildcard bind.
+        let socket = Socket::new(Domain::for_address(bind), Type::STREAM, Some(Protocol::TCP))?;
+        socket.set_reuse_address(reuse)?;
+        if bind.is_ipv6() {
+            socket.set_only_v6(!bind.ip().is_unspecified())?;
+        }
+        socket.bind(&bind.into())?;
+        socket.listen(1)?;
+        Ok(TcpListener::from(socket))
+    };
+    let occupied = match reserve(false) {
         Ok(listener) => return Ok(Some(listener)),
         Err(error) if error.kind() == io::ErrorKind::AddrInUse => error,
         Err(error) => return Err(error),
     };
+    #[cfg(target_os = "macos")]
+    let usage = tcp_port_usage(bind);
     for (pid, previous, connected) in owned {
         if previous.port() != bind.port() {
             continue;
@@ -27,15 +42,95 @@ pub fn reserve_listener(
         let overlapping = connected.ip() == peer.ip()
             || (previous.ip().is_unspecified() && (same_family || previous.is_ipv6()))
             || (bind.ip().is_unspecified() && (same_family || bind.is_ipv6()));
-        if overlapping
-            && (owned_connection_at(pid, peer).is_ok()
-                || (bind.ip().is_unspecified() && owned_connection_at(pid, connected).is_ok()))
-        {
+        if !overlapping {
+            continue;
+        }
+        #[cfg(target_os = "macos")]
+        if !usage.as_ref().is_some_and(|usage| {
+            !usage.listeners.is_empty() && usage.listeners.iter().all(|owner| *owner == Some(pid))
+        }) {
+            continue;
+        }
+        // Darwin already checked every listener overlapping the new bind.
+        // Confirm the running endpoint still belongs to this PID even when
+        // the new bind broadens from one address family to both.
+        #[cfg(target_os = "macos")]
+        let proof_endpoint = connected;
+        #[cfg(not(target_os = "macos"))]
+        let proof_endpoint = peer;
+        if owned_connection_at(pid, proof_endpoint).is_ok() {
             return Ok(None);
         }
     }
+    #[cfg(target_os = "macos")]
+    if usage.is_some_and(|usage| usage.listeners.is_empty() && usage.retiring) {
+        return reserve(true).map(Some);
+    }
     Err(occupied)
 }
+
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct PortUsage {
+    listeners: Vec<Option<u32>>,
+    retiring: bool,
+}
+
+/// An active LISTEN in either family can overlap an IPv6 wildcard.
+#[cfg(target_os = "macos")]
+fn tcp_port_usage(candidate: SocketAddr) -> Option<PortUsage> {
+    use std::net::{IpAddr, Ipv6Addr};
+
+    let mut command = Command::new("/usr/sbin/netstat");
+    command.args(["-anv", "-p", "tcp"]);
+    let table =
+        flyenv_platform::command::command_output(&mut command, Duration::from_secs(2)).ok()?;
+    if !table.status.success() {
+        return None;
+    }
+    let mut usage = PortUsage::default();
+    for line in String::from_utf8_lossy(&table.stdout).lines() {
+        let mut fields = line.split_whitespace();
+        let (wildcard, dual_stack) = match fields.next() {
+            Some("tcp4") => (IpAddr::V4(Ipv4Addr::UNSPECIFIED), false),
+            Some("tcp6") => (IpAddr::V6(Ipv6Addr::UNSPECIFIED), false),
+            Some("tcp46") => (IpAddr::V6(Ipv6Addr::UNSPECIFIED), true),
+            _ => continue,
+        };
+        let Some((host, port)) = fields.nth(2).and_then(|local| local.rsplit_once('.')) else {
+            continue;
+        };
+        if port.parse::<u16>().ok() != Some(candidate.port()) {
+            continue;
+        }
+        let state = fields.nth(1);
+        if !matches!(state, Some("LISTEN" | "TIME_WAIT")) {
+            continue;
+        }
+        let addr = if host == "*" {
+            wildcard
+        } else {
+            let host = host.split_once('%').map_or(host, |(ip, _)| ip);
+            host.parse::<IpAddr>().ok()?
+        };
+        let same_family = addr.is_ipv4() == candidate.is_ipv4();
+        let shares_endpoint = addr == candidate.ip()
+            || (addr.is_unspecified() && (same_family || dual_stack))
+            || (candidate.ip().is_unspecified() && (same_family || candidate.is_ipv6()));
+        if shares_endpoint {
+            if state == Some("LISTEN") {
+                // Netstat's four byte and buffer counters precede its PID column.
+                usage
+                    .listeners
+                    .push(fields.nth(4).and_then(|pid| pid.parse().ok()));
+            } else {
+                usage.retiring = true;
+            }
+        }
+    }
+    Some(usage)
+}
+
 pub fn owned_connection(pid: u32, port: u16) -> Result<TcpStream> {
     owned_connection_at(pid, SocketAddr::from((Ipv4Addr::LOCALHOST, port)))
 }

@@ -26,7 +26,16 @@
 
 对照原版 Vue 的同尺寸实拍，五个顶级页、卡片入口、七列表头和运行中的地球位置一致。交互断言实测地球热区约 36×26 点，与自定义目录按钮相隔约 12 点，并用独立浏览器证实打开的地址。服务表分隔线在原生窗口约高 1 点，共享原生按钮边界和字重有细微差异。单编辑器起点与原版一致，底栏从 y710 开始，高 69 点。原版 Env Monaco 可见 minimap，当前原生 Env 视图未显示该区域，真实日志视图的 minimap 可见。原版夹具运行行显示截短的 `1.0.0`，新版服务行保留受管归档完整的 `1.0.0-beta3`。
 
-本组证据涵盖所列 arm64 版本各自的数据目录与同版本重开。Intel 实机、共享同一数据库的跨版本原地切换、旧资料副本与回滚单独保留验证。归档仅收录所选 28 张截图和命令摘要。
+本组 AppKit 证据涵盖所列 arm64 版本各自的数据目录与同版本重开。Intel 实机、共享同一索引的跨版本成功迁移以及旧资料副本仍待验证。归档收录所选 28 张截图和命令摘要。
+
+## 真实端口与切版失败复测
+
+两份官方缓存通过生产版本 provider 安装并核收据。两项后端实机回归在 macOS arm64 退出 0，用时 33.25 秒。
+
+- 原来运行在 IPv4 回环时，不相关的同号 IPv6 监听阻止重启改绑具体 IPv6 或双栈通配地址。原 PID 继续返回 HTTP 200。同地址 IPv4 重启仍成功，另一监听保持存在。
+- 真实 HTTP 连接进入 `TIME_WAIT` 后，可以立即同端口重开。无其他监听者时，IPv4 回环可以在同端口重启为双栈，两族地址都由同一新 PID 返回健康响应。
+- 原来运行在 IPv6 回环时，不相关的同号 IPv4 监听也会阻止双栈改绑。旧 IPv6 实例与健康响应保留。
+- 0.4.10 写入真实索引后，beta3 因无效 TLS 配置退出。不同数据目录时恢复旧服务并按原 ID 读回文档。共用目录时两版保持停止，原偏好和索引保留。显式重开 0.4.10 可读到同一文档，测试监听全部回收。
 
 ## 复跑命令
 
@@ -36,6 +45,9 @@ CARGO_TARGET_DIR=SHARED_TARGET CARGO_INCREMENTAL=0 \
 CARGO_TARGET_DIR=SHARED_TARGET CARGO_INCREMENTAL=0 \
   python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 \
   --beta-archive ZINCSEARCH_BETA_ARCHIVE --screenshots-dir FULL_OUTPUT
+FLYENV_TEST_ZINCSEARCH_STABLE_ARCHIVE=STABLE_ARCHIVE \
+  FLYENV_TEST_ZINCSEARCH_BETA_ARCHIVE=BETA_ARCHIVE \
+  cargo +stable test --offline --locked -p flyenv-zincsearch --test live -- --ignored --nocapture
 ```
 
 本地网络需能读取 GitHub 发行 API 和归档。缓存复跑以 `--stable-archive ZINCSEARCH_STABLE_ARCHIVE` 代替 `--online 0.4.10`，命令会预核对所给缓存的整包 SHA-256。

@@ -435,18 +435,30 @@ fn startup_diagnostic(
                 .any(|field| key.contains(field))
     };
     let output = String::from_utf8_lossy(detail);
+    let credentials = settings
+        .environment
+        .iter()
+        .filter(|(key, _)| sensitive(key))
+        .collect::<Vec<_>>();
     for line in output
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty())
     {
-        if settings.environment.iter().any(|(key, value)| {
-            sensitive(key) && (line.contains(key) || (!value.is_empty() && line.contains(value)))
-        }) {
+        if credentials
+            .iter()
+            .any(|(key, _)| line.contains(key.as_str()))
+        {
             continue;
         }
+        let mut line = line.to_owned();
+        for (_, value) in &credentials {
+            if !value.is_empty() {
+                line = line.replace(value.as_str(), "[redacted]");
+            }
+        }
         error.message.push('\n');
-        error.message.push_str(line);
+        error.message.push_str(&line);
     }
     error
 }

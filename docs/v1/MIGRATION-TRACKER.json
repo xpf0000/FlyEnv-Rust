@@ -7184,8 +7184,8 @@
           "result": "APPROVED"
         },
         "post": {
-          "reviewer": "dotnet_review",
-          "result": "RECHECK_PENDING"
+          "reviewer": "zinc_reciprocal",
+          "result": "APPROVED"
         }
       },
       "findings": [
@@ -7196,6 +7196,10 @@
         {
           "stage": "post",
           "resolution": "两版真实独占服务、认证写读、两路日志、同版本重开及终止回收。"
+        },
+        {
+          "stage": "post",
+          "resolution": "官方两版真实回归覆盖停机重开、独立目录失败恢复、共用目录留停和真实索引保留。"
         }
       ],
       "evidence": [
@@ -7242,8 +7246,8 @@
           "result": "APPROVED"
         },
         "post": {
-          "reviewer": "dotnet_review",
-          "result": "RECHECK_PENDING"
+          "reviewer": "zinc_reciprocal",
+          "result": "APPROVED"
         }
       },
       "findings": [
@@ -7254,6 +7258,10 @@
         {
           "stage": "post",
           "resolution": "真实地球按钮让两个系统浏览器标签分别进入官方 Web UI 登录页。"
+        },
+        {
+          "stage": "post",
+          "resolution": "macOS 官方 0.4.10 复测同号双向碰撞、TIME_WAIT 后重开与合法同端口双栈换址。"
         }
       ],
       "evidence": [
