@@ -7696,6 +7696,191 @@
       }
     },
     {
+      "id": "GT1",
+      "owner": "Git 普通窗口及四行诊断表",
+      "source": [
+        "src/render/components/Git/Module.ts",
+        "src/render/components/Git/Index.vue",
+        "src/render/components/Git/General.vue",
+        "src/render/components/Git/aside.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/git.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/git-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "git_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "原版英浅 1200 与中深 900，单 Git 分段、四行和列宽、技术标签、刷新中与缺安装已在 14 张原版截图中核对。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/git/README.md"
+      ]
+    },
+    {
+      "id": "GT2",
+      "owner": "Git 登录用户环境及独立命令",
+      "source": [
+        "src/render/components/Git/setup.ts",
+        "src/fork/module/Git/index.ts",
+        "src/shared/EnvSyncLocal.ts",
+        "src/main/core/EnvSyncCoordinator.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/git.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/git-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "git_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "固定 worker 只读命令、SSH stderr、LFS 缺失和私有 .zprofile 更新均实测，诊断同代次读取。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/git/README.md"
+      ]
+    },
+    {
+      "id": "GT3",
+      "owner": "Git 官方及包管理器安装入口",
+      "source": [
+        "src/render/components/Git/General.vue",
+        "src/render/components/Git/setup.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/git.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/git-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "git_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "原版官网、三个来源和两种可用性、精确 brew / port / xcode-select 入口由隔离 Vue 及 IPC 确认。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/git/README.md"
+      ]
+    },
+    {
+      "id": "GT4",
+      "owner": "Git 安装 PTY 终态和回页",
+      "source": [
+        "src/render/components/Git/setup.ts",
+        "src/render/util/XTerm.ts",
+        "src/main/core/NodePTY.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/git.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/git-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "git_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "原版同 PTY 回页、完成和确认探测以及取消后的迟到旧终态已由隔离终端复现。生产安装保持真正单操作所有权。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/git/README.md"
+      ]
+    },
+    {
+      "id": "GT5",
+      "owner": "Git 的通用消费者",
+      "source": [
+        "src/fork/module/Git/index.ts",
+        "src/main/core/MCPTools.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/git.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/git-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "git_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "原版对普通版本和 MCP 返回已确认，Git 无专属服务、托盘、配置、日志或安装版本目录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/git/README.md"
+      ]
+    },
+    {
       "id": "HTP1",
       "owner": "Http Serve 原版主界面、Add 与目录拖放",
       "source": [

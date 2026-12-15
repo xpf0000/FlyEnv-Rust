@@ -1,0 +1,10 @@
+checkCommand:  { stdout: ' git version 2.49.0\n', stderr: 'unused' }
+checkCommand:  { stdout: ' git version 2.49.0\n', stderr: 'unused' }
+checkCommand:  { stdout: ' /private/tmp/git fixture/bin/git\n', stderr: '' }
+checkCommand:  { stdout: '', stderr: ' OpenSSH fixture\n' }
+checkCommand:  { stdout: ' /private/tmp/git fixture/bin/git\n', stderr: '' }
+checkCommand:  { stdout: '', stderr: ' OpenSSH fixture\n' }
+checkCommand:  { stdout: 'git version 2.39.5 (Apple Git-154)\n', stderr: '' }
+checkCommand:  { stdout: '/usr/bin/git\n', stderr: '' }
+checkCommand:  { stdout: '', stderr: 'OpenSSH_9.8p1, LibreSSL 3.3.6\n' }
+PASS scoped read-only pinned Git source check {"platform":"macOS","arch":"arm64","installed":true,"items":[{"label":"Git Version","ok":true,"value":"git --version","message":"git version 2.39.5 (Apple Git-154)"},{"label":"Git Path","ok":true,"value":"which git","message":"/usr/bin/git"},{"label":"SSH","ok":true,"value":"ssh -V","message":"OpenSSH_9.8p1, LibreSSL 3.3.6"},{"label":"Git LFS","ok":false,"value":"git-lfs --version","message":"Command failed: \"git-lfs\" --version\nzsh:1: command not found: git-lfs\n"}]}
