@@ -8414,6 +8414,185 @@
           "artifact": "docs/v1/evidence/macos/server-package-rows.md"
         }
       }
+    },
+    {
+      "id": "SWC1",
+      "owner": "Swoole CLI 正常入口",
+      "source": [
+        "src/render/components/SwooleCli/Module.ts",
+        "src/render/components/SwooleCli/Index.vue",
+        "src/render/components/SwooleCli/aside.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/swoole-cli.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/swoole-cli-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "swoole_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "原版 Project 单数，项目聚合开关，安装表无独立 FPM 启停。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/swoole-cli/README.md"
+      ]
+    },
+    {
+      "id": "SWC2",
+      "owner": "Swoole CLI 发现和版本",
+      "source": [
+        "src/fork/module/SwooleCli/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/swoole-cli.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/swoole-cli-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "swoole_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "保持用户目录、标准根、缓存、带 ini 和无 ini 的命令顺序与 PHP 回退。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/swoole-cli/README.md"
+      ]
+    },
+    {
+      "id": "SWC3",
+      "owner": "Swoole CLI 静态安装",
+      "source": [
+        "src/fork/module/SwooleCli/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/swoole-cli.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/swoole-cli-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "swoole_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "仅 Static，实测 5.1.8 可运行和 6.2.5 加载失败。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/swoole-cli/README.md"
+      ]
+    },
+    {
+      "id": "SWC4",
+      "owner": "Swoole CLI 项目",
+      "source": [
+        "src/render/components/SwooleCli/ProjectEdit.vue",
+        "src/render/components/SwooleCli/project.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/swoole-cli.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/swoole-cli-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "swoole_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "六预设、旧项目推断、明确 Custom 及真实项目进程分别验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/swoole-cli/README.md"
+      ]
+    },
+    {
+      "id": "SWC5",
+      "owner": "Swoole CLI 文件和消费者",
+      "source": [
+        "src/render/components/SwooleCli/Index.vue",
+        "src/fork/module/SwooleCli/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/swoole-cli.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/swoole-cli-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "swoole_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "区分版本 MCP、项目配置日志、项目环境编辑和启动环境。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/swoole-cli/README.md"
+      ]
     }
   ]
 }
