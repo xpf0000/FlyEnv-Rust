@@ -93,6 +93,8 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const width = signal(900)
   const scrollX = signal(0)
   const rowColumn = p.provider.rowColumn
+  const fixedColumns = !!rowColumn || (!p.embedded && !!p.provider.keepColumns)
+  const loadingIcon = fixedColumns ? "Loading" : "icon_refresh"
   const componentWidth = 90 * (p.provider.componentColumns?.length ?? 0)
   const wide = () => p.provider.keepColumns || width() >= 830 + componentWidth
   const showComponents = () => componentWidth > 0 && width() >= 550 + componentWidth
@@ -159,15 +161,22 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         (p.provider.environment ? 100 : 0) +
         (p.provider.aliases ? 120 : 0)
       : 0)
-  const gridWidth = () => Math.max(width() - 2, 140 + 80 + (rowColumn?.width ?? 0) + optionalWidth() +
+  const gridWidth = () => Math.max(width() - 2, versionStyle().width + 80 + (rowColumn?.width ?? 0) + optionalWidth() +
     (p.provider.service ? serviceWidth() : 0) + actionsWidth())
-  const fixed = (length: number): ViewStyle => rowColumn ? {
+  const fixedOffset = () => Math.min(0, width() - 2 + scrollX() - gridWidth())
+  const fixed = (length: number): ViewStyle => fixedColumns ? {
     width: length,
     zIndex: 1,
-    transform: [{ translateX: Math.min(0, width() - 2 + scrollX() - gridWidth()) }],
+    transform: [{ translateX: fixedOffset() }],
   } : { width: length }
-  const fixedSurface = rowColumn ? " bg-card" : ""
-  const fixedRowSurface = rowColumn ? " bg-card group-hover/installed:bg-muted" : ""
+  const fixedEdge = (leading: boolean) => (
+    <If when={fixedColumns && leading && fixedOffset() < 0}>
+      <View class="absolute -left-[10px] inset-y-0 w-[10px]"
+        style={{ pointerEvents: "none", backgroundImage: "linear-gradient(to right, transparent, rgba(0, 0, 0, 0.08))" }} />
+    </If>
+  )
+  const fixedSurface = fixedColumns ? " relative self-stretch justify-center bg-card" : ""
+  const fixedRowSurface = fixedColumns ? fixedSurface + " group-hover/installed:bg-muted" : ""
   const tableHeading = "text-sm font-semibold text-muted-foreground"
   const installedRow = "group/installed min-h-[53px] items-center border-b border-border hover:bg-muted"
 
@@ -210,7 +219,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
             onPress={() => void repairProfiles()} />
         </View>
       </If>
-      <ServiceTableViewport width={rowColumn ? gridWidth() : undefined} onScroll={scrollX.set}>
+      <ServiceTableViewport width={fixedColumns ? gridWidth() : undefined} onScroll={scrollX.set}>
       <Scroll class="min-h-0 flex-1" bounces={false}>
         <If when={!!p.provider.scanError?.()}>
           <Text class="select-text px-3 py-2 text-sm text-destructive">
@@ -255,7 +264,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                   </TableHead>
                 </If>
                 <If when={!!p.provider.aliases}>
-                  <TableHead class="w-[120px] px-3">
+                  <TableHead testID="service-alias-heading" class="w-[120px] px-3">
                     <Text
                       class={tableHeading}
                       tooltip={<Tip text={t("serviceTable.aliasTips")} fileTool />}
@@ -266,11 +275,13 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                 </If>
               </If>
               <If when={!!p.provider.service}>
-                <TableHead style={fixed(serviceWidth())} class={"pl-3" + fixedSurface}>
+                <TableHead testID="service-controls-heading" style={fixed(serviceWidth())} class={"pl-3" + fixedSurface}>
+                  {fixedEdge(true)}
                   <Text class={tableHeading}>{t("service")}</Text>
                 </TableHead>
               </If>
-              <TableHead style={fixed(actionsWidth())} class={"items-center" + fixedSurface}>
+              <TableHead testID="service-actions-heading" style={fixed(actionsWidth())} class={"items-center" + fixedSurface}>
+                {fixedEdge(!p.provider.service)}
                 <Text class={tableHeading}>{t("action")}</Text>
               </TableHead>
             </TableRow>
@@ -416,11 +427,12 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                     </If>
                     <If when={!!p.provider.service}>
                       <TableCell style={fixed(serviceWidth())} class={servicePadding() + fixedRowSurface}>
+                        {fixedEdge(true)}
                         <View class={rowControlsOnly() ? "flex-row items-center gap-3" : row}>
                           <RowButton
-                            name={working() ? "icon_refresh" : live() ? "stop2" : "play"}
+                            name={working() ? loadingIcon : live() ? "stop2" : "play"}
                             compact={rowControlsOnly()}
-                            size={rowControlsOnly() && working() ? 14 : 22}
+                            size={(fixedColumns || rowControlsOnly()) && working() ? 14 : 22}
                             revealOnHover={!working() && !live() && (rowControlsOnly() || !selected())}
                             id={"service-" + (live() ? "stop" : "start") + "-" + testSuffix()}
                             disabled={disabled()}
@@ -447,6 +459,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                       </TableCell>
                     </If>
                     <TableCell style={fixed(actionsWidth())} class={"items-center" + fixedRowSurface}>
+                      {fixedEdge(!p.provider.service)}
                       <If when={!!moduleId} else={
                         <RowButton id={"details-" + testSuffix()} name="more1"
                           label={t("details")} onPress={() => openDetail(item())} />
@@ -500,7 +513,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         class={(p.provider.keepColumns ? "h-8 self-start max-w-full" : "h-10") +
                           " justify-center rounded active:opacity-70 focus-visible:outline"}
                       >
-                        <Text class="text-sm text-destructive" style={{ numberOfLines: 1 }}>
+                        <Text class={p.provider.issueVersion?.(issue()) ? font : "text-sm text-destructive"} style={{ numberOfLines: 1 }}>
                           {issue().installDir}
                         </Text>
                       </Button>
@@ -517,6 +530,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                     <TableCell style={{ width: optionalWidth() - (rowColumn ? noteWidth() : 0) }} />
                     <If when={!!p.provider.service}>
                       <TableCell style={fixed(serviceWidth())} class={servicePadding() + fixedRowSurface}>
+                        {fixedEdge(true)}
                         <RowButton
                           compact={rowControlsOnly()}
                           name="play"
@@ -526,7 +540,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         />
                       </TableCell>
                     </If>
-                    <TableCell style={fixed(actionsWidth())} class={fixedRowSurface} />
+                    <TableCell style={fixed(actionsWidth())} class={fixedRowSurface}>
+                      {fixedEdge(!p.provider.service)}
+                    </TableCell>
                   </TableRow>
                 )
               }}
@@ -570,7 +586,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               </If>
             }
           />}>
-            {rowColumn ? <View style={{ width: width() - 2 }}>{p.emptyState?.()}</View> : p.emptyState?.()}
+            {fixedColumns ? <View style={{ width: width() - 2 }}>{p.emptyState?.()}</View> : p.emptyState?.()}
           </If>
         </If>
       </Scroll>
@@ -672,7 +688,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
             </View>
           </Scroll>
           <View class="flex-row justify-end">
-            <Action label={t("close")} onPress={closeDetail} />
+            <Action id="service-close-detail" label={t("close")} onPress={closeDetail} />
           </View>
         </View>
       </Dialog>

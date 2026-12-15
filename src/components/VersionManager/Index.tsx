@@ -56,6 +56,7 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
     else if (value === "static") void p.provider.static?.refresh()
     else if (value) void p.provider.catalogs?.load(value, true)
   }
+  const showSources = () => !p.provider.title || options().length > 1 || !!p.provider.extra
   return (
     <View class={panel}>
       <Header
@@ -75,22 +76,26 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
           />
         }
       >
-        <If when={!p.provider.title || options().length > 1 || !!p.provider.extra}>
-          <Segments
-            id="version-source"
-            joined="small" onCard
-            value={(extra() ? p.provider.extra?.id : source()) ?? ""}
-            onChange={choose}
-            items={[
-              ...options().map((value) => ({ value, title: titles[value] })),
-              ...(p.provider.extra ? [{ value: p.provider.extra.id, title: p.provider.extra.title }] : []),
-            ]}
-          />
+        <If when={showSources()}>
+          <View class="justify-center">
+            <Segments
+              id="version-source"
+              joined="small" onCard
+              value={(extra() ? p.provider.extra?.id : source()) ?? ""}
+              onChange={choose}
+              items={[
+                ...options().map((value) => ({ value, title: titles[value] })),
+                ...(p.provider.extra ? [{ value: p.provider.extra.id, title: p.provider.extra.title }] : []),
+              ]}
+            />
+          </View>
         </If>
         <If when={p.provider.homepage}>
           <IconButton
+            id="catalog-homepage"
             name="http"
             size={20}
+            toolWidth={showSources() ? 24 : undefined}
             label={p.provider.homepage!.label}
             onPress={() => void openUrl(p.provider.homepage!.url).catch(fail)}
           />

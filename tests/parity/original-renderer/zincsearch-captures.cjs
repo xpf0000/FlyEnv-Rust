@@ -3,6 +3,8 @@ const fs = require("node:fs")
 const path = require("node:path")
 
 module.exports = async ({ root, w, js, until, wait }) => {
+  const sharedWidths = process.env.FLYENV_CAPTURE_MODE === "shared-widths"
+  const height = sharedWidths ? 600 : 800
   const tabs = ".soft-index-panel>.el-radio-group .el-radio-button"
   const web = ".main-block .card-header .left button.button"
   const click = (selector, index = 0) =>
@@ -27,27 +29,39 @@ module.exports = async ({ root, w, js, until, wait }) => {
         clientWidth:e.clientWidth,scrollWidth:e.scrollWidth,disabled:e.disabled || undefined}
     })`)
     const viewport = await js("[innerWidth,innerHeight,devicePixelRatio]")
-    assert.deepEqual(viewport.slice(0,2), [width, 800])
+    assert.deepEqual(viewport.slice(0,2), [width, height])
     const png = (await w.webContents.capturePage()).toPNG()
     assert.equal(png.readUInt32BE(16), width * viewport[2])
-    assert.equal(png.readUInt32BE(20), 800 * viewport[2])
+    assert.equal(png.readUInt32BE(20), height * viewport[2])
     console.log("ZINCSEARCH_LAYOUT " + JSON.stringify({name, lang, theme, viewport, boxes}))
     fs.writeFileSync(path.join(root, "original-" + name + ".png"), png)
   }
-  for (const [width, lang, theme] of [[1200, "en", "light"], [900, "zh", "dark"]]) {
-    w.setContentSize(width, 800)
+  const windows = sharedWidths
+    ? [[800, "en", "light"], [960, "en", "light"], [960, "zh", "dark"]]
+    : [[1200, "en", "light"], [900, "zh", "dark"]]
+  for (const [width, lang, theme] of windows) {
+    w.setContentSize(width, height)
     w.webContents.sendInputEvent({ type: "mouseMove", x: 2, y: 2 })
-    const take = name => shot(lang + "-zincsearch-" + name, width, lang, theme)
+    const label = sharedWidths ? width + "-" + lang : lang
+    const take = name => shot(label + "-zincsearch-" + name, width, lang, theme)
     const tabNames = lang === "en" ? ["Service", "Version", "Configuration", "Log", "Error Log"]
       : ["服务", "版本管理", "配置文件", "日志", "错误日志"]
     const fileTools = ".module-config .el-card__footer button"
 
     await live(theme, lang, false)
-    await until("document.querySelectorAll('.el-table__row').length===2")
+    const expectedRows = sharedWidths ? 1 : 2
+    await until("document.querySelectorAll('.el-table__row').length===" + expectedRows)
     assert.deepEqual(await labels(tabs), tabNames)
     assert.equal(await js("document.querySelector('.aside').classList.contains('fold')"), width < 960)
     assert.equal((await labels("th")).length, 7)
     assert.ok(!await js(visible(web)))
+    if (sharedWidths) {
+      await take("service")
+      await click(tabs, 1)
+      await until("document.querySelectorAll('.el-table-v2__row').length===5")
+      await take("static")
+      continue
+    }
     await take("service-stopped")
 
     await click(".el-table__row:first-child button.status.start")

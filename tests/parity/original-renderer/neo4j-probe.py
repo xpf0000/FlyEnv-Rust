@@ -12,6 +12,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=Path("../FlyEnv"))
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--static-dimensions", action="store_true",
+                        help="Measure the original Static table at supported narrow widths")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Requires macOS and the pinned checkout's Electron dependencies")
@@ -29,14 +31,18 @@ def main():
             'export default { module: "neo4j", rows: [], path: [], brew: [], port: [] }\n'
         )
         for suffix in ("page.mjs", "adapters.mjs", "captures.cjs", "boundaries.mjs"):
-            (base / f"composer-{suffix}").symlink_to(HERE / f"neo4j-{suffix}")
+            fixture = "static-dimensions.cjs" if args.static_dimensions and suffix == "captures.cjs" else f"neo4j-{suffix}"
+            (base / f"composer-{suffix}").symlink_to(HERE / fixture)
         composer.RESOURCES = base
         output = args.screenshots_dir.resolve()
         composer.capture(args.original_checkout.resolve(), output, capture_module="neo4j")
         transcript = output / "neo4j-renderer.log"
         (output / "composer-renderer.log").rename(transcript)
         lines = transcript.read_text().splitlines(keepends=True)
-        for name, prefix in (("layout.jsonl", "NEO4J_LAYOUT "), ("requests.jsonl", "NEO4J_REQUESTS ")):
+        reports = (("layout.jsonl", "STATIC_DIM "),) if args.static_dimensions else (
+            ("layout.jsonl", "NEO4J_LAYOUT "), ("requests.jsonl", "NEO4J_REQUESTS ")
+        )
+        for name, prefix in reports:
             (output / name).write_text("".join(line.removeprefix(prefix) for line in lines if line.startswith(prefix)))
 
 

@@ -16,6 +16,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=Path("../FlyEnv"))
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--shared-widths", action="store_true",
+                        help="Capture the two shared tables at 800 and 960 point window widths")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Requires macOS and the pinned checkout's Electron dependencies")
@@ -45,11 +47,13 @@ def main():
             'export default { module: "zincsearch", rows: [], path: [], brew: [], port: [] }\n'
             f"export const environmentTemplate = {json.dumps(template)}\n"
             f"export const fixtureRoot = {json.dumps(FIXTURE_ROOT)}\n"
+            f"export const sharedWidths = {json.dumps(args.shared_widths)}\n"
         )
         for suffix in ("page.mjs", "adapters.mjs", "captures.cjs", "boundaries.mjs"):
             (base / f"composer-{suffix}").symlink_to(HERE / f"zincsearch-{suffix}")
         composer.RESOURCES = base
-        composer.capture(original, output, capture_module="zincsearch")
+        composer.capture(original, output, capture_module="zincsearch",
+                         capture_mode="shared-widths" if args.shared_widths else None)
         log_path = output / "composer-renderer.log"
         log = log_path.read_text().splitlines(keepends=True)
         for filename, prefix in (("layout.jsonl", "ZINCSEARCH_LAYOUT "), ("requests.jsonl", "ZINCSEARCH_REQUESTS ")):

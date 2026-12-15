@@ -83,12 +83,9 @@ function TransferStatus(p: { data: Transfer }) {
 }
 
 export function StaticTable(p: { source: StaticSource }) {
-  const width = signal(900)
-  const compact = () => width() < 760
-  const heading = () => compact() ? faint : "text-sm font-semibold text-muted-foreground"
-  const actionWidth = () => (compact() ? 80 : 120)
-  const statusWidth = () => (compact() ? 64 : 120)
-  const versionWidth = () => (compact() ? Math.min(110, width() * 0.2) : 200)
+  const heading = "text-sm font-semibold text-muted-foreground"
+  const versionColumn = "w-[200px] shrink-0 pl-3"
+  const centeredColumn = "w-[120px] shrink-0 items-center"
   const versions = computed(() => {
     const counts = new Map<string, number>()
     p.source.catalog().forEach((row) => counts.set(row.version, (counts.get(row.version) ?? 0) + 1))
@@ -136,45 +133,42 @@ export function StaticTable(p: { source: StaticSource }) {
       (item().occurrence ? "-" + item().occurrence : "")
     return (
       <View
-        class="flex-row items-center border-b border-border hover:bg-accent"
+        class="flex-row items-center border-b border-border pr-[6px] hover:bg-accent"
         style={{ height: 59 }}
       >
-        <View class="flex-1 min-w-0 pr-2" style={{ paddingLeft: compact() ? 8 : 36 }}>
-          <Button
-            testID={"copy-" + id()}
-            onPress={() => void copy(item())}
-            accessibilityLabel={t("copy") + " " + title(item())}
-            tooltip={<RowTip text={command(item())} />}
-            class="flex-row items-center gap-2 min-w-0 h-8 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Image src={link} class="size-[18px] shrink-0 tint-foreground" />
-            <Text class={font + " flex-1"} style={{ numberOfLines: 1 }}>
-              {title(item())}
-            </Text>
-          </Button>
-          <If when={compact() && hasTask()}>
-            <TransferStatus data={transfer()!} />
+        <View class="flex-1 min-w-0">
+          <View class="min-w-0 pl-9 pr-2">
+            <Button
+              testID={"copy-" + id()}
+              onPress={() => void copy(item())}
+              accessibilityLabel={t("copy") + " " + title(item())}
+              tooltip={<RowTip text={command(item())} />}
+              class="flex-row items-center gap-2 min-w-0 h-8 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Image src={link} class="size-[18px] shrink-0 tint-foreground" />
+              <Text class={font + " flex-1"} style={{ numberOfLines: 1 }}>
+                {title(item())}
+              </Text>
+            </Button>
+          </View>
+        </View>
+        <View class="flex-1 min-w-0">
+          <If when={hasTask()}>
+            <View class="min-w-0 pr-3"><TransferStatus data={transfer()!} /></View>
           </If>
         </View>
-        <If when={!compact()}>
-          <View class="flex-1 min-w-0 pr-3">
-            <If when={hasTask()}>
-              <TransferStatus data={transfer()!} />
-            </If>
-          </View>
-        </If>
-        <View style={{ width: versionWidth(), paddingLeft: compact() ? 0 : 6 }} tooltip={<RowTip text={item().version} />}>
+        <View class={versionColumn} tooltip={<RowTip text={item().version} />}>
           <Text class={font} style={{ numberOfLines: 1 }}>
             {item().version}
           </Text>
         </View>
-        <View class="items-center" style={{ width: statusWidth() }}>
+        <View class={centeredColumn}>
           <If when={item().installed}>
             <Image src={installed} class="size-[18px] tint-success"
               accessibilityLabel={t("installed") + " " + title(item())} />
           </If>
         </View>
-        <View class="items-center" style={{ width: actionWidth() }}>
+        <View class={centeredColumn}>
           <If when={!!item().version && item().installed && item().managed === false}>
             <View tooltip={<RowTip text={t("versionTable.unmanagedTip")} />}>
               <Text class={faint} accessibilityLabel={t("versionTable.unmanagedTip")}>
@@ -202,22 +196,20 @@ export function StaticTable(p: { source: StaticSource }) {
     )
   }
   return (
-    <View class="flex-1 min-h-0" onLayout={({ bounds }) => width.set(bounds.size.width)}>
-      <View class="flex-row items-center border-b border-border" style={{ height: 59 }}>
-        <View class="flex-1" style={{ paddingLeft: compact() ? 8 : 36 }}>
-          <Text class={heading()}>{t("versionTable.library")}</Text>
+    <View class="flex-1 min-h-0">
+      <View class="flex-row items-center border-b border-border pr-[6px]" style={{ height: 59 }}>
+        <View testID="static-library-column" class="flex-1 min-w-0">
+          <Text class={heading + " ml-9"} style={{ numberOfLines: 1 }}>{t("versionTable.library")}</Text>
         </View>
-        <If when={!compact()}>
-          <View class="flex-1" />
-        </If>
-        <View style={{ width: versionWidth(), paddingLeft: compact() ? 0 : 6 }}>
-          <Text class={heading()}>{t("version")}</Text>
+        <View class="flex-1 min-w-0" />
+        <View testID="static-version-column" class={versionColumn}>
+          <Text class={heading}>{t("version")}</Text>
         </View>
-        <View class="items-center" style={{ width: statusWidth() }}>
-          <Text class={heading()}>{t("isInstalled")}</Text>
+        <View testID="static-installed-column" class={centeredColumn}>
+          <Text class={heading}>{t("isInstalled")}</Text>
         </View>
-        <View class="items-center" style={{ width: actionWidth() }}>
-          <Text class={heading()}>{t("action")}</Text>
+        <View testID="static-action-column" class={centeredColumn}>
+          <Text class={heading}>{t("action")}</Text>
         </View>
       </View>
       <If when={p.source.catalog().length > 0}>

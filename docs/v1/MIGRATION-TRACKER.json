@@ -165,6 +165,7 @@
         "post": "docs/v1/reviews/version-static-post.md"
       },
       "evidence": [
+        "docs/v1/evidence/macos/shared-tables/README.md",
         "docs/v1/evidence/macos/static-table.log",
         "docs/v1/evidence/macos/static-table.md"
       ],
@@ -306,6 +307,7 @@
         "post": "docs/v1/reviews/service-table-post.md"
       },
       "evidence": [
+        "docs/v1/evidence/macos/shared-tables/README.md",
         "docs/v1/evidence/macos/service-table.md",
         "docs/v1/evidence/macos/redis-concurrent-services.log",
         "docs/v1/evidence/macos/release-preflight-1044e6e.md"

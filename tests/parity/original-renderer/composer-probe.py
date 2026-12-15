@@ -22,7 +22,7 @@ def profile(module, versions):
                 static=[dict(name=module.title()+"-"+v, version=v, installed=i == 0, url="") for i,v in enumerate(versions)])
 
 
-def capture(original, output, *, capture_module=None):
+def capture(original, output, *, capture_module=None, capture_mode=None):
     output.mkdir(parents=True, exist_ok=True)
     snapshots = {"composer": profile("composer", ["2.8.7", "2.7.9"]),
                  "maven": profile("maven", ["3.9.9", "3.9.6"])}
@@ -56,6 +56,8 @@ def capture(original, output, *, capture_module=None):
                    CFFIXED_USER_HOME=str(home), PATH="/usr/bin:/bin")
         if capture_module:
             env["FLYENV_CAPTURE_MODULE"] = capture_module
+        if capture_mode:
+            env["FLYENV_CAPTURE_MODE"] = capture_mode
         subprocess.run([electron, "vite.proof.mjs"], cwd=root, check=True,
                        env={**env, "ELECTRON_RUN_AS_NODE": "1"})
         result = subprocess.run([electron, f"--user-data-dir={home/'userData'}",

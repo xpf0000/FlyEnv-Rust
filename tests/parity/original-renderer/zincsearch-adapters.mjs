@@ -1,7 +1,7 @@
 import { computed, createApp, reactive, ref } from "vue"
 import ElementPlus from "element-plus"
 import Icon from "./src/render/components/VueSvgIcon/use.vue"
-import { fixtureRoot, environmentTemplate } from "./bun-deno-profiles.mjs"
+import { fixtureRoot, environmentTemplate, sharedWidths } from "./bun-deno-profiles.mjs"
 import { AppStore as baseStore, I18nT as translate } from "./fixture-adapters.mjs"
 
 export { AppModuleSetup } from "./src/render/core/Module"
@@ -37,8 +37,10 @@ const record = window.zincsearchProbe = {
 const appPath = fixtureRoot + "/app/" + flag
 const root = fixtureRoot + "/server/" + flag
 const executable = "zincsearch"
-const installed = reactive((empty ? [] : [versions[0], "0.4.10"]).map((assetVersion, index) => {
-  const path = (index ? fixtureRoot + "/existing/" + flag : appPath) + "/" + assetVersion
+const installedVersions = empty ? [] : sharedWidths ? ["0.4.10"] : [versions[0], "0.4.10"]
+const installed = reactive(installedVersions.map((assetVersion, index) => {
+  const path = sharedWidths ? "/private/tmp/flyenv-shared-tables-fixture/fixture"
+    : (index ? fixtureRoot + "/existing/" + flag : appPath) + "/" + assetVersion
   // The pinned fork captures only the numeric portion of the executable's version line.
   const version = assetVersion.split("-", 1)[0]
   return { path, version, bin: path + "/" + executable, enable: true, run: false, running: false, typeFlag: flag }
@@ -48,8 +50,8 @@ function onlineCatalog() {
   return versions.map((version, i) => {
     const asset = "zincsearch_" + version + "_darwin_arm64.tar.gz"
     const url = "https://github.com/zincsearch/zincsearch/releases/download/v" + version + "/" + asset
-    return { version, url, name: "ZincSearch-" + version, installed: !empty && !i,
-      downloaded: !empty && !i, fetchCommand: () => url, copyCommand: () => record.copied.push(url) }
+    return { version, url, name: "ZincSearch-" + version, installed: !empty && !i && !sharedWidths,
+      downloaded: !empty && !i && !sharedWidths, fetchCommand: () => url, copyCommand: () => record.copied.push(url) }
   })
 }
 
@@ -73,8 +75,9 @@ export const BrewStore = () => ({
 })
 const storeSources = reactive({})
 export const ServiceActionStore = { pathSeting: {}, allPath: [],
-  isInEnv: row => row?.bin === installed[1]?.bin, isInAppEnv: row => row?.bin === installed[0]?.bin }
-export const installedVersionNote = row => row?.bin === installed[0]?.bin ? "Local" : ""
+  isInEnv: row => !sharedWidths && row?.bin === installed[1]?.bin,
+  isInAppEnv: row => !sharedWidths && row?.bin === installed[0]?.bin }
+export const installedVersionNote = row => !sharedWidths && row?.bin === installed[0]?.bin ? "Local" : ""
 export const installedVersionNoteKey = row => row.bin
 export const setInstalledVersionNote = readonly
 export const homebrewDelete = readonly

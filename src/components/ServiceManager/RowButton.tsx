@@ -5,7 +5,7 @@ import { icon } from "../UI/icons"
 
 export function RowButton(p: {
   id?: string
-  name: "play" | "stop2" | "icon_refresh" | "more1"
+  name: "play" | "stop2" | "icon_refresh" | "more1" | "Loading"
   label: string
   size?: number
   compact?: boolean
