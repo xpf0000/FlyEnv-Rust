@@ -1,5 +1,7 @@
 # Git macOS 独立前置审查
 
+独立审查人 git_pre，主清单对照见文末 GT1 至 GT5。
+
 范围为 FlyEnv 正常入口 `/git`、固定原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。原版 `master` 无工作树修改。调查时 Rust `main` 为 `c1132ebed5a274fe3e1e013ff59a0f71d03c71df`，已有多组独立修改。执行平台 macOS 15.0.1 arm64。先独立读固定版本源码、历史和测试；本记录的行为清单形成时未读主清单。
 
 ## 正常入口与诊断

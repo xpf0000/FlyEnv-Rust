@@ -1254,6 +1254,7 @@ dependencies = [
  "flyenv-cron",
  "flyenv-elasticsearch",
  "flyenv-etcd",
+ "flyenv-git",
  "flyenv-golang",
  "flyenv-gradle",
  "flyenv-hosts",
@@ -1432,6 +1433,19 @@ dependencies = [
  "serde_yaml_ng",
  "sha2 0.10.9",
  "tempfile",
+]
+
+[[package]]
+name = "flyenv-git"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "flyenv-terminal",
+ "nix 0.32.0",
+ "serde",
 ]
 
 [[package]]

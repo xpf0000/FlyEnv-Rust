@@ -1,0 +1,16 @@
+{
+  "module": "git",
+  "Empty": {},
+  "Managers": { "brew": "boolean", "port": "boolean" },
+  "Detection": { "generation": "string", "installed": "boolean", "version": "string", "managers": "Managers" },
+  "Check": { "generation": "string" },
+  "CommandRow": { "label": "string", "ok": "boolean", "value": "string", "message": "string" },
+  "Source": ["official", "brew", "port"],
+  "Install": { "source": "Source", "confirmed": "boolean", "resumeOnly": "boolean", "cols": "u32", "rows": "u32" },
+  "InstallOpened": { "id": "uint53", "pid": "u32?", "resumed": "boolean" },
+  "operations": {
+    "checkInstalled": { "args": "Empty", "result": "Detection" },
+    "check": { "args": "Check", "result": "CommandRow[]" },
+    "openTerminal": { "args": "Install", "result": "InstallOpened" }
+  }
+}

@@ -151,5 +151,4 @@ export const modules: ModuleEntry[] = [
     service: true,
     platforms: ["macOS", "Linux"],
   },
-  { id: "git", en: "Git", zh: "Git", group: "other", icon: "github", service: false },
 ]

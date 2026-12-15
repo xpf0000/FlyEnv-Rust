@@ -7765,34 +7765,54 @@
         "src/render/components/Git/General.vue",
         "src/render/components/Git/aside.vue"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/modules/Git/General.tsx",
+        "src/modules/Git/Module.tsx"
+      ],
       "acceptance": "docs/v1/modules/git.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/git-pre.md"
+        "pre": "docs/v1/reviews/git-pre.md",
+        "post": "docs/v1/reviews/git-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "git_pre",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "git_post",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "原版英浅 1200 与中深 900，单 Git 分段、四行和列宽、技术标签、刷新中与缺安装已在 14 张原版截图中核对。"
+        },
+        {
+          "stage": "post",
+          "resolution": "按原版单元格嵌套内边距修复首列，实测长路径悬浮、标题和双语终态。"
         }
       ],
       "evidence": [
-        "docs/v1/evidence/macos/original/git/README.md"
-      ]
+        "docs/v1/evidence/macos/original/git/README.md",
+        "docs/v1/evidence/macos/git.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-git.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/git.md"
+        }
+      }
     },
     {
       "id": "GT2",
@@ -7803,34 +7823,53 @@
         "src/shared/EnvSyncLocal.ts",
         "src/main/core/EnvSyncCoordinator.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/git/src/diagnostics.rs"
+      ],
       "acceptance": "docs/v1/modules/git.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/git-pre.md"
+        "pre": "docs/v1/reviews/git-pre.md",
+        "post": "docs/v1/reviews/git-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "git_pre",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "git_post",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "固定 worker 只读命令、SSH stderr、LFS 缺失和私有 .zprofile 更新均实测，诊断同代次读取。"
+        },
+        {
+          "stage": "post",
+          "resolution": "刷新读到新登录环境。系统代理偏好合并待验。"
         }
       ],
       "evidence": [
-        "docs/v1/evidence/macos/original/git/README.md"
-      ]
+        "docs/v1/evidence/macos/original/git/README.md",
+        "docs/v1/evidence/macos/git.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-git.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/git.md"
+        }
+      }
     },
     {
       "id": "GT3",
@@ -7839,34 +7878,54 @@
         "src/render/components/Git/General.vue",
         "src/render/components/Git/setup.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/git/src/lib.rs",
+        "crates/core/src/package_manager/homebrew.rs"
+      ],
       "acceptance": "docs/v1/modules/git.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/git-pre.md"
+        "pre": "docs/v1/reviews/git-pre.md",
+        "post": "docs/v1/reviews/git-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "git_pre",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "git_post",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "原版官网、三个来源和两种可用性、精确 brew / port / xcode-select 入口由隔离 Vue 及 IPC 确认。"
+        },
+        {
+          "stage": "post",
+          "resolution": "Official 和 Homebrew 的同前缀运行服务冲突均受保护。真实管理器写入和 Xcode 提示待验。"
         }
       ],
       "evidence": [
-        "docs/v1/evidence/macos/original/git/README.md"
-      ]
+        "docs/v1/evidence/macos/original/git/README.md",
+        "docs/v1/evidence/macos/git.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-git.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/git.md"
+        }
+      }
     },
     {
       "id": "GT4",
@@ -7876,34 +7935,54 @@
         "src/render/util/XTerm.ts",
         "src/main/core/NodePTY.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/modules/Git/InstallTerminal.ts",
+        "src/modules/Git/Module.tsx"
+      ],
       "acceptance": "docs/v1/modules/git.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/git-pre.md"
+        "pre": "docs/v1/reviews/git-pre.md",
+        "post": "docs/v1/reviews/git-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "git_pre",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "git_post",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "原版同 PTY 回页、完成和确认探测以及取消后的迟到旧终态已由隔离终端复现。生产安装保持真正单操作所有权。"
+        },
+        {
+          "stage": "post",
+          "resolution": "回页不重复安装，终态刷新排队，读失败从同一会话继续。"
         }
       ],
       "evidence": [
-        "docs/v1/evidence/macos/original/git/README.md"
-      ]
+        "docs/v1/evidence/macos/original/git/README.md",
+        "docs/v1/evidence/macos/git.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-git.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/git.md"
+        }
+      }
     },
     {
       "id": "GT5",

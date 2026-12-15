@@ -1,5 +1,5 @@
 #[cfg(target_os = "macos")]
-use super::catalog::installation::{Installation, formula_command};
+use super::catalog::installation::{Installation, formula_command, identify};
 use flyenv_module_api::service::{Phase, ServiceStatus};
 use flyenv_shared::Error;
 #[cfg(unix)]
@@ -181,13 +181,33 @@ impl HomebrewCoordinator {
         confirmation: Confirmation,
         prepare: impl FnOnce() -> flyenv_shared::Result<CommandSpec>,
     ) -> flyenv_shared::Result<Opened> {
+        self.open_prerequisite_with_brew(terminals, options, owner, confirmation, || {
+            Ok((prepare()?, None))
+        })
+    }
+
+    /// A provider that runs Homebrew before its own command shares the selected
+    /// installation's service and launch gate with the normal package catalog.
+    #[cfg(target_os = "macos")]
+    pub fn open_prerequisite_with_brew(
+        &self,
+        terminals: &TerminalManager,
+        options: SessionOptions,
+        owner: &str,
+        confirmation: Confirmation,
+        prepare: impl FnOnce() -> flyenv_shared::Result<(CommandSpec, Option<PathBuf>)>,
+    ) -> flyenv_shared::Result<Opened> {
         self.admit(
             terminals,
             options,
             owner,
             Admission::Prerequisite,
             confirmation,
-            || Ok((prepare()?, None)),
+            || {
+                let (command, brew) = prepare()?;
+                let installation = brew.as_deref().map(identify).transpose()?;
+                Ok((command, installation))
+            },
         )
     }
 

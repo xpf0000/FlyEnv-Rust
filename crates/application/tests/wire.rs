@@ -593,6 +593,26 @@ fn serialize_bridge_contracts() {
         let mut samples = json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"golang":go_ops,"bun":language_projects::samples(&app,root.path(),"bun"),"deno":language_projects::samples(&app,root.path(),"deno"),"ruby":language_projects::samples(&app,root.path(),"ruby"),"perl":language_projects::samples(&app,root.path(),"perl"),"erlang":language_projects::samples(&app,root.path(),"erlang"),"zig":language_projects::samples(&app,root.path(),"zig"),"dotnet":language_projects::samples(&app,root.path(),"dotnet"),"rust":language_projects::samples(&app,root.path(),"rust"),"java":java_ops,"sdkman":{"installManager":{"args":{"confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(42))},"catalog":{"args":{"candidate":"java"},"result":{"available":true,"entries":[{"identifier":"8.0.472-amzn","version":"8.0.472","vendor":"Corretto","installed":true,"local":true,"current":true}]}},"open":{"args":{"candidate":"maven","identifier":"3.9.11","action":"install","confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(41))}},"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"rabbitmq":rabbitmq::samples(&app,root.path()),"elasticsearch":elasticsearch::samples(&app, root.path()),"meilisearch":meilisearch::samples(&app, root.path()),"memcached":memcached::samples(&app, root.path()),"consul":consul::samples(&app,root.path()),"clickhouse":clickhouse_samples(&app),"temporal":temporal_samples(&app),"temporal-cli":temporal_cli_samples(&app),"neo4j":neo4j_samples(&app,root.path()),"zincsearch":zincsearch_samples(&app),"qdrant":qdrant::samples(&app,root.path()),"rnacos":rnacos::samples(&app,root.path()),"minio":minio::samples(&app,root.path()),"tomcat":tomcat::samples(&app),"mailpit":{"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("mailpit.ext.webUrl","{}").unwrap()).unwrap()}},"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}});
         samples["modules"]["rustfs"] = rustfs::samples(&app, root.path());
         samples["modules"]["httpserver"] = http_serve::samples(&app, root.path());
+        samples["modules"]["git"] = json!({
+            "checkInstalled": {
+                "args": {},
+                "result": {
+                    "generation": "1", "installed": true, "version": "git version 2.49.0",
+                    "managers": {"brew": true, "port": false}
+                }
+            },
+            "check": {
+                "args": {"generation": "1"},
+                "result": [
+                    {"label":"Git Version","ok":true,"value":"git --version","message":"git version 2.49.0"},
+                    {"label":"Git LFS","ok":false,"value":"git-lfs --version","message":"git-lfs: command not found"}
+                ]
+            },
+            "openTerminal": {
+                "args": {"source":"brew","confirmed":true,"resumeOnly":false,"cols":80,"rows":24},
+                "result": opened(Some(43))
+            }
+        });
         std::fs::write(dest, serde_json::to_vec(&samples).unwrap()).unwrap();
     }
 }

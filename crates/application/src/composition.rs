@@ -278,6 +278,8 @@ pub(crate) fn register(
     let python_check = Arc::clone(&scaffold_check);
     let go_terminals = Arc::clone(&terminals);
     let sdkman_terminals = Arc::clone(&terminals);
+    #[cfg(target_os = "macos")]
+    let git_terminals = Arc::clone(&terminals);
     let node_entitlement = Arc::clone(&project_entitlement);
     let node_cache = Arc::clone(&cache);
     let node_environment = Arc::clone(&environment);
@@ -608,6 +610,18 @@ pub(crate) fn register(
         let directory = root.to_owned();
         registry.register(flyenv_http_serve::MANIFEST, move || {
             Ok(Arc::new(flyenv_http_serve::HttpServe::new(&directory)?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let discovery = Arc::clone(&environment);
+        let packages = Arc::clone(&terminal.packages);
+        registry.register(flyenv_git::MANIFEST, move || {
+            Ok(Arc::new(flyenv_git::GitModule::new(
+                Arc::clone(&discovery),
+                Arc::clone(&git_terminals),
+                Arc::clone(&packages),
+            )))
         })?;
     }
     #[cfg(target_os = "macos")]
