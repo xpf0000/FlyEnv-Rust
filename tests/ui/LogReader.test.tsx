@@ -3,7 +3,7 @@ import { expect, open, test } from "nsh/test"
 import { logDecorations } from "../../src/components/Log/Ini"
 
 test("an empty file keeps its editor and file actions, then follows new content", async () => {
-  const app = await open("./LogReaderProbe.tsx", { platform: "macos", width: 900, height: 540 })
+  const app = await open("./LogReaderProbe.tsx", { platform: "macos", width: 900, height: 600 })
   await app.waitFor("text:No Logs")
   await app.waitFor("id:fixture-log")
   await app.waitFor("id:log-overview")
@@ -15,8 +15,12 @@ test("an empty file keeps its editor and file actions, then follows new content"
   await app.waitUntil(() => !app.texts().includes("No Logs"))
   await app.waitFor("id:fixture-log")
   await app.waitFor("id:log-overview")
-  for (const id of ["log-reveal", "log-refresh", "log-clear"])
+  const commands = ["log-reveal", "log-refresh", "log-clear"]
+  for (const id of commands) {
     expect(app.accessibility("id:" + id)?.disabled).toBe(false)
+    expect(app.layout("id:" + id)?.width).toBe(52)
+  }
+  expect(app.shows("id:log-tools")).toBe(false)
   await app.press("id:log-reveal")
   await app.waitFor("text:Revealed error.log")
   await app.press("id:append")
@@ -30,7 +34,8 @@ test("an empty file keeps its editor and file actions, then follows new content"
   await app.waitFor("id:fixture-log")
   await app.keyboard.press("mod+f")
   await app.waitFor("id:log-search")
-  await app.press("id:log-tools")
+  await app.press("id:log-tools-close")
+  await app.waitFor("id:log-search", { state: "gone" })
   app.onDialog(() => "Cancel")
   await app.press("id:log-clear")
   await app.waitFor("text:[warn] 非空日志")

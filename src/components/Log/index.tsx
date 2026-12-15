@@ -43,7 +43,7 @@ export function LogView(p: {
   const tools = signal(false)
   const drawer = p.presentation === "drawer"
   const application = p.presentation === "application"
-  const fileCard = p.fileCard || !!p.header
+  const fileCard = p.fileCard || !!p.header || (!drawer && !application)
   const toolWidth = drawer || fileCard ? 52 : undefined
   const follow = signal(application)
   let contentHeight = -1
@@ -227,6 +227,8 @@ export function LogView(p: {
               }}
             />
           </If>
+          <IconButton id="log-tools-close" name="close" label={t("close")}
+            onPress={() => tools.set(false)} />
         </View>
       </If>
       <View class={drawer ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" :
@@ -261,16 +263,6 @@ export function LogView(p: {
           disabled={!available()}
           onPress={() => void clear()}
         />
-        <View class="flex-1" />
-        <If when={!application && !drawer && !fileCard}>
-          <IconButton
-            id="log-tools"
-            name="more1"
-            label={t("logTools")}
-            disabled={!available()}
-            onPress={() => tools.set(!tools())}
-          />
-        </If>
       </View>
     </View>
   )
