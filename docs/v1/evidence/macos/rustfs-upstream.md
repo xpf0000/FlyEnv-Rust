@@ -25,6 +25,10 @@
 
 两版均在含空格、中文和单引号的独立安装及数据目录启动，传单字面 `server .`，cwd 为选择的数据目录。Access/Secret 文件原始输入为相对于真实 bin 的路径，在启动边界归属到 bin 父目录并传绝对文件路径。密钥内容只写入私有权限的测试文件，通过环境变量传文件位置；运行 argv 中没有凭据。shell 环境清理，macOS sandbox 只允许两个独立回环入站端口，关闭 Console 的第二阶段只允许 S3 端口；禁用网络外发并限制写权限到私有根。没有设置 disk check 绕过。上游源码公开行为与实测对应。 [Console 配置](https://docs.rustfs.com/en/administration/console) [状态接口](https://docs.rustfs.com/en/operations/status-check) [环境与命令行](https://docs.rustfs.com/en/reference/cli)
 
+## 大归档安装取消
+
+独立后审在 macOS arm64 调用 RustFS 实际安装 provider，使用已签验的 1.1.0-preview.1 官方 ZIP。暂存二进制解出 9,860,413 字节时取消，约 8 ms 进入 `Cancelled`。检查暂存目录、安装目录、收据均未留下，既有文件保留。用原缓存重试后验证官方包和受管收据，随后正常卸载。共享测试 `cancels_during_a_single_large_archive_entry` 分别覆盖 ZIP 和 TAR.GZ，要求取消时已写入真正的文件内容且暂存树清理。每块继续使用现有任务取消检查，条目路径、长度和 ZIP 校验仍由原解包器验证。
+
 ## 复跑步骤
 
 1. 使用表中与机器架构相符的标签下载 ZIP。用 `shasum -a 256` 核摘要、`unzip -l` 核唯一根成员、`file` 核 Mach-O 架构、实际 `rustfs --version` 核首行身份。创建独立临时根及私有安装、数据、`HOME`、`TMPDIR`，使用 `mktemp -d` 和 `umask 077`。两版各自从空目录起跑。

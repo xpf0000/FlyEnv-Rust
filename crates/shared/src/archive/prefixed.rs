@@ -112,7 +112,7 @@ fn extract_prefixed(
                 return Err(Error::new("archive", "Unsupported tar entry"));
             }
             let executable = kind.is_file() && entry.header().mode()? & 0o111 != 0;
-            extract.entry(path, kind, entry.size(), entry, executable)
+            extract.entry(path, kind, entry.size(), entry, executable, &mut check)
         },
     )?;
     Ok(tree)

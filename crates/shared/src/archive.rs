@@ -2,7 +2,7 @@ use crate::{Error, Result};
 use std::{
     collections::BTreeSet,
     fs::{self, File},
-    io::{self, BufReader, Read},
+    io::{self, BufReader, Read, Write},
     path::{Component, Path, PathBuf},
 };
 
@@ -62,6 +62,7 @@ impl Extraction<'_> {
         size: u64,
         reader: impl Read,
         executable: bool,
+        check: &mut impl FnMut() -> Result<()>,
     ) -> Result<()> {
         let name = self.reserve(path, size)?;
         let path = self.dest.join(name);
@@ -83,7 +84,22 @@ impl Extraction<'_> {
         #[cfg(not(unix))]
         let _ = executable;
         let mut out = options.open(&path)?;
-        let actual = io::copy(&mut reader.take(size.saturating_add(1)), &mut out)?;
+        // Read through EOF to exercise the ZIP reader's CRC check while
+        // retaining the declared-length limit and cancellation between chunks.
+        let mut input = reader.take(size.saturating_add(1));
+        let mut buffer = [0; 64 * 1024];
+        let mut actual = 0;
+        loop {
+            check()?;
+            let count = match input.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(count) => count,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error.into()),
+            };
+            out.write_all(&buffer[..count])?;
+            actual += count as u64;
+        }
         if actual != size {
             return Err(Error::new("archive", "Unexpected uncompressed file length"));
         }
@@ -152,7 +168,7 @@ pub fn unpack_targz_with_file_alias(
             found = true;
             return Ok(());
         }
-        regular_tar_entry(&mut extract, entry, true)
+        regular_tar_entry(&mut extract, entry, true, &mut check)
     })?;
     if found {
         check()?;
@@ -171,6 +187,7 @@ pub fn unpack_targz_with_file_alias(
             metadata.len(),
             source,
             false,
+            &mut check,
         )?;
     }
     Ok(tree)
@@ -213,7 +230,7 @@ fn decode(
                 } else {
                     tar::EntryType::Regular
                 };
-                extract.entry(&path, kind, e.size(), e, false)?;
+                extract.entry(&path, kind, e.size(), e, false, &mut check)?;
             }
             Ok(())
         }
@@ -250,7 +267,7 @@ fn decode_tar(
 ) -> Result<()> {
     visit_tar(decoded, extract.remaining, |entry| {
         check()?;
-        regular_tar_entry(extract, entry, executable_bits)
+        regular_tar_entry(extract, entry, executable_bits, &mut check)
     })
 }
 
@@ -258,6 +275,7 @@ fn regular_tar_entry(
     extract: &mut Extraction<'_>,
     entry: tar::Entry<'_, impl Read>,
     executable_bits: bool,
+    check: &mut impl FnMut() -> Result<()>,
 ) -> Result<()> {
     let ty = entry.header().entry_type();
     if !ty.is_dir() && !ty.is_file() {
@@ -268,7 +286,7 @@ fn regular_tar_entry(
     }
     let path = entry.path()?.into_owned();
     let executable = executable_bits && ty.is_file() && entry.header().mode()? & 0o111 != 0;
-    extract.entry(&path, ty, entry.size(), entry, executable)
+    extract.entry(&path, ty, entry.size(), entry, executable, check)
 }
 
 fn visit_tar<R: Read>(
@@ -293,7 +311,6 @@ fn visit_tar<R: Read>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
 
     #[test]
     fn materializes_only_the_declared_file_alias() {
@@ -355,6 +372,52 @@ mod tests {
     }
 
     #[test]
+    fn cancels_during_a_single_large_archive_entry() {
+        const SIZE: u64 = 4 * 1024 * 1024;
+        let temp = tempfile::tempdir().unwrap();
+        let staging = tempfile::tempdir_in(temp.path()).unwrap();
+        let archive = temp.path().join("one-file");
+        for format in [Format::Zip, Format::TarGz] {
+            let file = File::create(&archive).unwrap();
+            let mut payload = io::repeat(b'x').take(SIZE);
+            match format {
+                Format::Zip => {
+                    let mut zip = zip::ZipWriter::new(file);
+                    let options = zip::write::SimpleFileOptions::default()
+                        .compression_method(zip::CompressionMethod::Deflated);
+                    zip.start_file("payload", options).unwrap();
+                    io::copy(&mut payload, &mut zip).unwrap();
+                    zip.finish().unwrap();
+                }
+                Format::TarGz => {
+                    let gzip = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+                    let mut tar = tar::Builder::new(gzip);
+                    let mut header = tar::Header::new_gnu();
+                    header.set_mode(0o644);
+                    header.set_size(SIZE);
+                    tar.append_data(&mut header, "payload", payload).unwrap();
+                    tar.into_inner().unwrap().finish().unwrap();
+                }
+                Format::TarXz => unreachable!(),
+            }
+            let result = unpack_cancellable(&archive, &staging, format, SIZE, || {
+                let tree = fs::read_dir(staging.path())?.next().transpose()?.unwrap();
+                let path = tree.path().join("payload");
+                match path.metadata() {
+                    Ok(meta) if (1..SIZE).contains(&meta.len()) => {
+                        Err(Error::new("cancelled", "Cancelled during payload copy"))
+                    }
+                    Ok(_) => Ok(()),
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+                    Err(error) => Err(error.into()),
+                }
+            });
+            assert_eq!(result.unwrap_err().code, "cancelled");
+            assert_eq!(fs::read_dir(staging.path()).unwrap().count(), 0);
+        }
+    }
+
+    #[test]
     fn rejects_paths_links_and_duplicate_files() {
         for name in [
             "/escape",
@@ -393,6 +456,7 @@ mod tests {
                 5,
                 &b"hello"[..],
                 false,
+                &mut || Ok(()),
             )
             .unwrap();
         assert!(
@@ -403,6 +467,7 @@ mod tests {
                     5,
                     &b"again"[..],
                     false,
+                    &mut || Ok(()),
                 )
                 .is_err()
         );
