@@ -9,7 +9,7 @@ import { t } from "../../lang/index"
 import { newProject, ProjectStore } from "./ProjectStore"
 import { ProjectFileDrawer, type ProjectFileClient } from "./ProjectFiles"
 import type { ProjectDocuments } from "./ProjectDocuments"
-import { ProjectEditor } from "./ProjectEditor"
+import { ProjectEditor, type LaunchPresets } from "./ProjectEditor"
 import type { ProjectRuns } from "./ProjectRuns"
 import { ProjectHeader, ProjectRow } from "./ProjectRow"
 import type { LanguageProject, ProjectOpenTarget } from "./Wire"
@@ -36,6 +36,7 @@ export type ProjectsProps = {
   title: string
   runtimeLabel: string
   rowAction?: RowAction
+  presets?: LaunchPresets
   scanError: () => string
   installations: () => Installation[]
   scan: () => Promise<boolean>
@@ -305,6 +306,7 @@ export function Projects(p: ProjectsProps) {
       <ProjectFileDrawer files={p.files} client={p.client} />
       <If when={!!draft()}>
         <ProjectEditor
+          presets={p.presets}
           moduleId={p.moduleId}
           runtimeLabel={p.runtimeLabel}
           project={draft()!.project}

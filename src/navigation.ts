@@ -125,14 +125,6 @@ export const modules: ModuleEntry[] = [
     service: true,
   },
   {
-    id: "swoole-cli",
-    en: "Swoole CLI",
-    zh: "Swoole CLI",
-    group: "language",
-    icon: "swoole_cli",
-    service: true,
-  },
-  {
     id: "dns",
     en: "DNS Server",
     zh: "DNS Server",

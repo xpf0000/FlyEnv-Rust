@@ -139,6 +139,11 @@ impl Transfer {
 }
 
 impl InstallContext {
+    /// Config files written in staging may need paths at their final location.
+    pub fn destination(&self) -> &Path {
+        &self.destination
+    }
+
     pub fn ensure_active(&self) -> Result<()> {
         if *self.cancel.borrow() {
             Err(cancelled())

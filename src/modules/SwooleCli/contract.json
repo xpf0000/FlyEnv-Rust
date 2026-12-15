@@ -1,0 +1,9 @@
+{
+  "module": "swoole-cli",
+  "shared": "language-projects",
+  "InspectProject": {"path":"string","script":"string"},
+  "ProjectMarkers": {"preset":"string","files":"string[]"},
+  "operations": {
+    "inspectProject": {"args":"InspectProject","result":"ProjectMarkers"}
+  }
+}

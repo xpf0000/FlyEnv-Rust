@@ -751,12 +751,13 @@ pub(crate) fn register(
     #[cfg(target_os = "macos")]
     {
         use flyenv_interpreters::{
-            InterpreterModule, Runtime, dotnet, erlang, perl, ruby, rust, zig,
+            InterpreterModule, Runtime, dotnet, erlang, perl, ruby, rust, swoole_cli, zig,
         };
         for (runtime, manifest) in [
             (Runtime::Ruby, ruby::MANIFEST),
             (Runtime::Perl, perl::MANIFEST),
             (Runtime::Erlang, erlang::MANIFEST),
+            (Runtime::SwooleCli, swoole_cli::MANIFEST),
             (Runtime::Zig, zig::MANIFEST),
             (Runtime::DotNet, dotnet::MANIFEST),
             (Runtime::Rust, rust::MANIFEST),

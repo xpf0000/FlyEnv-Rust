@@ -4,6 +4,7 @@ import { platform, signal } from "nsh"
 import { ProjectDocuments } from "./ProjectDocuments"
 import { confirm } from "../UI/index"
 import { Projects, type RowAction } from "./Projects"
+import type { LaunchPresets } from "./ProjectEditor"
 import { ProjectRuns } from "./ProjectRuns"
 import { ProjectStore } from "./ProjectStore"
 import type { Operations, ProjectOpenTarget } from "./Wire"
@@ -28,6 +29,7 @@ type Options = {
   title: () => string
   runtimeLabel: () => string
   rowAction?: RowAction
+  presets?: LaunchPresets
   editor?: ProjectOpenTarget
   creation?: {tab: ModuleTab; busy(): boolean; dispose(): void}
   inUse?: () => boolean
@@ -155,7 +157,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
 export function projectWorkspace(
   idModule: string,
   current: () => boolean,
-  options: Pick<Options, "openLicense" | "title" | "runtimeLabel" | "rowAction" | "editor"> & { noServices?: string },
+  options: Pick<Options, "openLicense" | "title" | "runtimeLabel" | "rowAction" | "editor" | "presets"> & { noServices?: string },
   list: { installations(): Installation[]; scanError(): string; scan(): Promise<boolean> },
   client = new ModuleClient<Installation, Operations>(idModule),
 ) {
@@ -177,7 +179,7 @@ export function projectWorkspace(
         return result
       },
       save: async (revision, project, fullEdit) => {
-        const args = { revision, project, fullEdit }
+        const args = { revision, project: options.presets?.generate(project) ?? project, fullEdit }
         const result = await client.specific("saveProject", args).catch(async error => {
           if (!current() || !(error instanceof BackendError) || error.code !== "shellPermission") throw error
           const path = error.message
@@ -221,6 +223,7 @@ export function projectWorkspace(
       title={options.title()}
       runtimeLabel={options.runtimeLabel()}
       rowAction={options.rowAction}
+      presets={options.presets}
       editor={options.editor}
       open={(revision, id, target) => client.specific("openProject", { revision, id, target })}
       installations={list.installations}

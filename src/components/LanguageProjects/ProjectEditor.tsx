@@ -1,5 +1,5 @@
 import { cleanup, computed, effect, Image, keymap, Scroll, signal, Text, View, windowSize } from "nsh"
-import { Button, Select, Sheet } from "nsh/base"
+import { Button, Select, Sheet, Tab, Tabs } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { Action, confirm, Glyph } from "../UI"
@@ -12,7 +12,18 @@ import { portInputs, prepareProject, startFile } from "./ProjectDraft"
 import { Block, Browse, CheckLine, FormInput, label, Mode, outlined } from "./ProjectFields"
 import { FileEntries } from "./ProjectFileEntries"
 
+export type LaunchPresets = {
+  items: { value: string; title: string }[]
+  scriptTitle: string
+  scriptPlaceholder: string
+  needsScript(project: LanguageProject): boolean
+  editable(project: LanguageProject): boolean
+  generate(project: LanguageProject): LanguageProject
+  inspect(project: LanguageProject, changedDirectory: boolean): Promise<LanguageProject>
+}
+
 export function ProjectEditor(p: {
+  presets?: LaunchPresets
   moduleId: string
   runtimeLabel: string
   project: LanguageProject
@@ -26,7 +37,9 @@ export function ProjectEditor(p: {
 }) {
   const read = (item: LanguageProject, saved?: ProjectList) =>
     portInputs(item, saved?.portInputs.find((raw) => raw.id === item.id))
-  const draft = signal({ ...p.project })
+  const presets = p.presets
+  const generate = (row: LanguageProject) => presets?.generate(row) ?? row
+  const draft = signal(generate({ ...p.project }))
   const revision = signal(p.revision)
   const ports = signal(read(p.project, p.store.snapshot()))
   const errors = signal({ path: false, launch: false, primary: false, additional: false })
@@ -47,22 +60,63 @@ export function ProjectEditor(p: {
     p.touched()
     message.set("")
     errors.set({ path: false, launch: false, primary: false, additional: false })
-    draft.update((item) => ({ ...item, ...change }))
+    if (presets && ("launchScript" in change || "launchPreset" in change || "path" in change)) {
+      inspection++
+      pending = undefined
+    }
+    draft.update(item => generate({ ...item, ...change }))
+  }
+  let lastDirectory = p.project.path.trim()
+  let inspection = 0
+  let pending: Promise<void> | undefined
+  const inspect = (directory = false) => {
+    const row = draft()
+    const path = row.path.trim()
+    if (!presets || !path || (directory && path === lastDirectory)) return pending
+    const current = ++inspection
+    const changed = directory && path !== lastDirectory
+    // A directory scan may finish after the user has continued editing unrelated fields.
+    // A later explicit script or preset choice owns the form from that point onward.
+    if (!directory) lastDirectory = path
+    pending = presets.inspect(row, changed).then(next => {
+      if (!active || current !== inspection || draft().path !== row.path) return
+      const existing = draft().configPath
+      const additions = next.configPath.slice(row.configPath.length)
+        .filter(file => !existing.some(item => item.path === file.path))
+      lastDirectory = path
+      message.set("")
+      draft.set(generate({
+        ...draft(), path: next.path, launchPreset: next.launchPreset,
+        launchScript: next.launchScript, configPath: [...existing, ...additions],
+      }))
+    }).catch(error => {
+      if (active && current === inspection && draft().path === row.path) message.set(String(error))
+    }).finally(() => {
+      if (current === inspection) pending = undefined
+    })
+    return pending
   }
   const setPorts = (patch: Partial<ReturnType<typeof portInputs>>) => {
     if (busy()) return
     p.touched()
     ports.update((value) => ({ ...value, ...patch }))
+    if (presets && patch.primary !== undefined)
+      update({ projectPort: Number(patch.primary) || 3000 })
     errors.update((value) => ({ ...value, primary: false, additional: false }))
   }
-  const choose = async (key: "path" | "runFile" | "pidPath" | "envFile") => {
+  const choose = async (key: "path" | "launchScript" | "runFile" | "pidPath" | "envFile") => {
     if (busy()) return
-    const before = draft()
     choosing.set(true)
     try {
+      if (pending) await pending
+      if (!active) return
+      const before = draft()
       const value = await (key === "path" ? FlyEnv.chooseProjectDirectory() : FlyEnv.chooseProjectLaunchFile())
-      if (active && value && draft() === before)
-        update(key === "runFile" ? startFile(before, value, true) : { [key]: value })
+      if (active && value && draft().path === before.path && draft()[key] === before[key]) {
+        if (key === "launchScript") update({ launchScript: value, path: before.path || value.slice(0, value.lastIndexOf("/")) || "/" })
+        else update(key === "runFile" ? startFile(draft(), value, true) : { [key]: value })
+        if (key === "path" || key === "launchScript") await inspect(key === "path")
+      }
     } catch (error) {
       if (active) message.set(String(error))
     } finally {
@@ -70,19 +124,19 @@ export function ProjectEditor(p: {
     }
   }
   const pickEntry = async (kind: "configPath" | "logPath", index: number) => {
-    const before = draft()
-    const root = before.path.trim()
-    const row = before[kind][index]
+    const root = draft().path.trim()
+    const row = draft()[kind][index]
+    const current = () => active && draft().path.trim() === root && draft()[kind][index] === row
     if (!root || !row || busy()) return
     choosing.set(true)
     try {
       const file = await FlyEnv.chooseProjectFile(p.moduleId, root, kind)
-      if (active && file && draft() === before) {
+      if (file && current()) {
         const name = row.name.trim() || file.path.split("/").pop() || ""
-        update({ [kind]: before[kind].map((item, i) => i === index ? { ...file, name } : item) })
+        update({ [kind]: draft()[kind].map((item, i) => i === index ? { ...file, name } : item) })
       }
     } catch (error) {
-      if (active && draft() === before) message.set(String(error))
+      if (current()) message.set(String(error))
     } finally {
       if (active) choosing.set(false)
     }
@@ -101,6 +155,17 @@ export function ProjectEditor(p: {
   }
   const save = async () => {
     if (busy()) return
+    if (presets) {
+      choosing.set(true)
+      try {
+        if (pending) await pending
+        if (!active) return
+        await inspect(draft().path.trim() !== lastDirectory)
+      } finally {
+        choosing.set(false)
+      }
+      if (!active || message()) return
+    }
     const result = prepareProject(draft(), ports().primary, ports().additional)
     errors.set(result.errors)
     if (result.item && await p.store.save(revision(), result.item, true) && active) p.close()
@@ -112,7 +177,10 @@ export function ProjectEditor(p: {
     const fresh = saved.items.find((item) => item.id === draft().id)
     if (draft().id && !fresh) return p.close()
     if (fresh) {
-      draft.set({ ...fresh })
+      inspection++
+      pending = undefined
+      lastDirectory = fresh.path.trim()
+      draft.set(generate({ ...fresh }))
       ports.set(read(fresh, saved))
     }
     message.set("")
@@ -122,7 +190,7 @@ export function ProjectEditor(p: {
   return (
     <Sheet open side="right" accessibilityLabel={title()} closeOnBackdropPress={false}
       onOpenChange={({ open }) => { if (!open && canClose()) p.close() }}
-      popupStyle={{ width: Math.min(550, windowSize().width) }} popupClass="bg-form-surface" backdropClass="bg-black/50">
+      popupStyle={{ width: Math.min(presets ? 600 : 550, windowSize().width) }} popupClass="bg-form-surface" backdropClass="bg-black/50">
       <View class="flex-1 min-h-0">
         <View class="h-[55px] flex-row items-center justify-between bg-form-nav pl-3 pr-5">
           <Button testID="project-cancel" accessibilityLabel={t("close")} disabled={busy()}
@@ -158,14 +226,14 @@ export function ProjectEditor(p: {
               <View class="mt-4 mb-4 flex-row items-end">
                 <View class="flex-1 min-w-0">
                   <FormInput composition={composing.set} id="project-directory" placeholder={label("directory")} value={draft().path}
-                    change={(path) => update({ path })} disabled={busy()} error={errors().path} />
+                    change={(path) => update({ path })} onBlur={() => void inspect(true)} disabled={busy()} error={errors().path} />
                 </View>
                 <Browse directory id="project-choose" disabled={busy()} choose={() => void choose("path")} />
               </View>
-              <CheckLine id="project-service" title={label("service")} value={draft().isService}
-                disabled={busy()} change={() => update({ isService: !draft().isService })} />
+              <If when={!presets}><CheckLine id="project-service" title={label("service")} value={draft().isService}
+                disabled={busy()} change={() => update({ isService: !draft().isService })} /></If>
             </Block>
-            <Block title={label("version")}>
+            <Block title={presets ? p.runtimeLabel : label("version")}>
               <If when={!!p.scanError()}>
                 <View class="flex-row items-center gap-2">
                   <Text class="flex-1 text-sm text-destructive">{p.scanError()}</Text>
@@ -188,8 +256,59 @@ export function ProjectEditor(p: {
                     <Text class="text-disabled">⌄</Text>
                   </View>
                 } />
+              <If when={!!presets}>
+                <Tabs class="mt-4 h-6 self-start flex-row rounded overflow-hidden border border-form-border bg-dialog">
+                  <Each of={presets?.items ?? []} key={item => item.value}>{item =>
+                    <Tab testID={"project-preset-" + item().value} accessibilityLabel={item().title}
+                      selected={item().value === draft().launchPreset} disabled={busy()}
+                      onPress={() => { update({ launchPreset: item().value }); void inspect() }}
+                      class={"justify-center border-r border-form-border px-[11px] " +
+                        (item().value === draft().launchPreset ? "bg-primary" : "hover:bg-accent")}>
+                      <Text class={item().value === draft().launchPreset ? "text-xs text-primary-foreground" : "text-xs text-foreground"}>
+                        {item().title}
+                      </Text>
+                    </Tab>
+                  }</Each>
+                </Tabs>
+              </If>
             </Block>
+            <If when={!!presets?.needsScript(draft())}>
+              <Block title={presets?.scriptTitle ?? ""}>
+                <View class="flex-row items-end">
+                  <View class="min-w-0 flex-1">
+                    <FormInput composition={composing.set} id="project-script" placeholder={presets?.scriptPlaceholder ?? ""}
+                      value={draft().launchScript ?? ""} disabled={busy()}
+                      change={launchScript => update({ launchScript })} onBlur={() => void inspect()} />
+                  </View>
+                  <Browse id="project-script-choose" disabled={busy()} choose={() => void choose("launchScript")} />
+                </View>
+              </Block>
+            </If>
             <If when={draft().isService}>
+              <If when={!presets} else={<>
+                <Block title={label("portSetting")}>
+                  <View class="flex-row items-center gap-10">
+                    <Text class="w-[100px] text-base text-foreground">{label("tcpPort")}</Text>
+                    <View class="flex-1">
+                      <FormInput composition={composing.set} id="project-port" numeric placeholder={label("tcpPort")} disabled={busy()}
+                        value={ports().primary} error={errors().primary} change={primary => setPorts({ primary })} />
+                    </View>
+                  </View>
+                </Block>
+                <Block title={label("runSetting")}>
+                  <If when={presets?.editable(draft())} else={
+                    <Scroll class="h-[120px] rounded-lg border border-form-line overflow-hidden">
+                      <View selectable testID="project-command" accessibilityLabel={label("runCommand")} class="p-[10px]">
+                        <Text class="text-base text-foreground">{draft().runCommand}</Text>
+                      </View>
+                    </Scroll>
+                  }>
+                    <FormInput composition={composing.set} multiline id="project-command" placeholder={label("runCommand")}
+                      value={draft().runCommand} change={runCommand => update({ runCommand })}
+                      error={errors().launch} disabled={busy()} />
+                  </If>
+                </Block>
+              </>}>
               <Block title={label("runSetting")}>
                 <View class="mb-4 h-[22.5px] flex-row items-center justify-between">
                   <Text class="text-[15px] font-semibold text-foreground dark:text-form-line">{label("mode")}</Text>
@@ -256,6 +375,7 @@ export function ProjectEditor(p: {
                   <Text accessibilityLiveRegion="assertive" class="mt-2 text-base leading-6 text-red-500">{label("invalidPorts")}</Text>
                 </If>
               </Block>
+              </If>
               <Block title={label("environment")}>
                 <Mode id="project-env-mode" items={["none", "specify", "file"]} value={draft().envVarType} disabled={busy()}
                   change={(v) => { if (v === "none" || v === "specify" || v === "file") update({ envVarType: v }) }} />
@@ -277,6 +397,12 @@ export function ProjectEditor(p: {
               </Block>
               <FileEntries composition={composing.set} id="project-config" root={draft().path.trim()} kind="configPath" pick={(i) => void pickEntry("configPath", i)}
                 files={draft().configPath} set={(configPath) => update({ configPath })} disabled={busy()} />
+              <If when={!presets} else={
+                <Block title={label("sudo")}>
+                  <CheckLine standalone id="project-sudo" title={label("sudo")} value={draft().isSudo} disabled={busy()}
+                    change={() => update({ isSudo: !draft().isSudo })} />
+                </Block>
+              }>
               <FileEntries composition={composing.set} id="project-log" root={draft().path.trim()} kind="logPath" pick={(i) => void pickEntry("logPath", i)}
                 files={draft().logPath} set={(logPath) => update({ logPath })} disabled={busy()} />
               <Block title={label("pid")}>
@@ -288,6 +414,7 @@ export function ProjectEditor(p: {
                   <Browse id="project-pid-choose" disabled={busy()} choose={() => void choose("pidPath")} />
                 </View>
               </Block>
+              </If>
             </If>
           </View>
         </Scroll>

@@ -73,6 +73,10 @@ pub struct LanguageProject {
     // Terminal intent is per click. Legacy true values must not affect later launches.
     #[serde(skip_deserializing)]
     run_in_terminal: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    launch_preset: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    launch_script: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -301,6 +305,18 @@ pub trait ProjectRuntime {
         &[]
     }
     #[cfg(unix)]
+    fn interactive_sudo(&self) -> bool {
+        false
+    }
+    #[cfg(unix)]
+    fn project_defaults(
+        &self,
+        _bin: &Path,
+        _variables: &mut std::collections::BTreeMap<String, String>,
+    ) -> Result<()> {
+        Ok(())
+    }
+    #[cfg(unix)]
     fn configure_environment(
         &self,
         _bin: &Path,
@@ -323,6 +339,7 @@ pub trait ProjectRuntime {
 pub type ProjectEntitlement = std::sync::Arc<dyn Fn() -> Result<bool> + Send + Sync>;
 
 pub struct LanguageProjects {
+    prepare_row: Option<fn(&mut Value)>,
     active_license: ProjectEntitlement,
     owner: flyenv_shared::managed::ManagedDirectory,
     project_lock: std::sync::Mutex<()>,
@@ -340,10 +357,17 @@ impl LanguageProjects {
         Self {
             owner,
             active_license,
+            prepare_row: None,
             project_lock: Default::default(),
             picked_files: Default::default(),
             runs: Default::default(),
         }
+    }
+    /// Normalize a module's legacy rows in memory. The on-disk revision stays
+    /// authoritative until a user edit is validated and committed.
+    pub fn with_row_preparation(mut self, prepare: fn(&mut Value)) -> Self {
+        self.prepare_row = Some(prepare);
+        self
     }
     pub fn root(&self) -> &Path {
         &self.owner.path
@@ -377,7 +401,11 @@ impl LanguageProjects {
     }
     fn project_snapshot(&self, path: &Path) -> Result<Snapshot> {
         let doc = files::read_config(path, &self.owner.path)?;
-        let rows = serde_json::from_str(&doc.text).map_err(|e| Error::new("projects", e))?;
+        let mut rows: Vec<Value> =
+            serde_json::from_str(&doc.text).map_err(|e| Error::new("projects", e))?;
+        if let Some(prepare) = self.prepare_row {
+            rows.iter_mut().for_each(prepare);
+        }
         Ok(Snapshot {
             revision: doc.revision,
             rows,

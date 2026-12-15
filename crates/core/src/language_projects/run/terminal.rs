@@ -23,7 +23,7 @@ impl LanguageProjects {
         if !valid_project_id(&project.id) {
             return Err(Error::new("projects", "Invalid stored project ID"));
         }
-        project.check_launch()?;
+        project.check_launch(runtime.interactive_sudo())?;
         let owner = self.runs.find(&project.id)?;
         // Never queue a second dispatch behind an in-flight start, stop, edit, or dispatch.
         let _operation = owner
@@ -54,7 +54,7 @@ impl LanguageProjects {
                 lock(&owner.launch)?.runtime =
                     runtime.inherited_runtime(path.as_deref().map(std::ffi::OsStr::new))?;
             }
-            project.check_launch()?;
+            project.check_launch(runtime.interactive_sudo())?;
         }
         flyenv_platform::command::check_active()?;
         let cache = self
@@ -97,7 +97,8 @@ fn terminal_script(
         "cd {} || exit $?",
         quoted(&project.path.to_string_lossy())
     )];
-    let variables = super::variables::read(project)?;
+    let bin = project.verified_runtime(runtime)?;
+    let variables = super::variables::for_runtime(project, runtime, bin)?;
     let path = variables.get("PATH").cloned();
     for (name, value) in variables {
         // A leading digit is valid in an environment block but not a shell export.
@@ -106,7 +107,7 @@ fn terminal_script(
         }
         lines.push(format!("export {name}={}", quoted(&value)));
     }
-    if let Some(bin) = project.verified_runtime(runtime)? {
+    if let Some(bin) = bin {
         let dir = bin
             .parent()
             .ok_or_else(|| Error::new("selection", "Invalid runtime path"))?;
@@ -120,6 +121,11 @@ fn terminal_script(
     if command.contains('\0') {
         return Err(Error::new("argument", "Invalid terminal command"));
     }
+    let command = if project.is_sudo && runtime.interactive_sudo() {
+        format!("/usr/bin/sudo -- /bin/zsh -lc {}", quoted(&command))
+    } else {
+        command
+    };
     let literal = command
         .replace('\\', "\\\\")
         .replace('"', "\\\"")
@@ -140,6 +146,19 @@ fn recorded_terminal_scripts_keep_literal_data_and_guard_the_runtime() {
 
     struct Runtime(PathBuf);
     impl ProjectRuntime for Runtime {
+        fn interactive_sudo(&self) -> bool {
+            true
+        }
+        fn project_defaults(
+            &self,
+            _: &Path,
+            variables: &mut std::collections::BTreeMap<String, String>,
+        ) -> Result<()> {
+            variables
+                .entry("NOTE".into())
+                .or_insert_with(|| "from runtime".to_owned());
+            Ok(())
+        }
         fn known(&self, _: &Path) -> Result<(String, PathBuf)> {
             unreachable!()
         }
@@ -237,4 +256,11 @@ fn recorded_terminal_scripts_keep_literal_data_and_guard_the_runtime() {
     row["envFile"] = json!("missing");
     row["commandType"] = json!("command");
     launch(&row, "first line\nsecond \\ line\n").unwrap();
+    // Inspect the privileged command as text only. It must never enter the managed runner.
+    row["isSudo"] = json!(true);
+    let project: LanguageProject = serde_json::from_value(row).unwrap();
+    assert!(project.check_launch(false).is_err());
+    let (script, _) = terminal_script(&project, &runtime).unwrap();
+    assert!(script.contains("/usr/bin/sudo -- /bin/zsh -lc "));
+    assert!(script.contains("from runtime"));
 }

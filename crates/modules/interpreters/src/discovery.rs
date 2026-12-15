@@ -14,7 +14,7 @@ impl Runtime {
     fn version_arg(self) -> &'static str {
         match self {
             Self::Ruby => "-v",
-            Self::Perl | Self::DotNet | Self::Rust => "--version",
+            Self::Perl | Self::DotNet | Self::Rust | Self::SwooleCli => "--version",
             Self::Erlang => "-version",
             Self::Zig => "version",
         }
@@ -22,6 +22,7 @@ impl Runtime {
 
     fn banner(self, line: &str) -> Option<String> {
         let marker = match self {
+            Self::SwooleCli => return swoole_probe::parse(line),
             Self::DotNet => return dotnet_probe::sdk_version(line),
             Self::Ruby => "ruby ",
             Self::Rust => "rustc ",
@@ -176,7 +177,15 @@ impl InterpreterModule {
         let layout = DiscoveryLayout {
             name,
             formula: self.runtime.id(),
-            alternatives: &[],
+            alternatives: if self.runtime == Runtime::SwooleCli {
+                &[
+                    "swoole-cli",
+                    "bin/swoole-cli",
+                    "runtime/swoole-cli/swoole-cli",
+                ]
+            } else {
+                &[]
+            },
             system_roots: &system_roots,
         };
         let packages = self.projects.root().join("packages");
@@ -190,12 +199,17 @@ impl InterpreterModule {
             match self.runtime {
                 Runtime::Ruby => Some(ruby_bin),
                 Runtime::Perl => Some(perl_bin),
-                Runtime::Erlang | Runtime::Zig | Runtime::DotNet | Runtime::Rust => None,
+                Runtime::Erlang
+                | Runtime::Zig
+                | Runtime::DotNet
+                | Runtime::Rust
+                | Runtime::SwooleCli => None,
             },
         )?;
         let mut verified = BTreeMap::new();
         let mut report = InstallationScan::default();
         let rule = match self.runtime {
+            Runtime::SwooleCli => "swoole-cli/ri-swoole/1",
             Runtime::Ruby => "ruby/-v/1",
             Runtime::Perl => "perl/--version/1",
             Runtime::Erlang => "erl/-version/1",
@@ -236,24 +250,26 @@ impl InterpreterModule {
             {
                 continue;
             }
-            let version = self
-                .cache
-                .probe_with_fingerprint(
+            let command = |bin: &Path| {
+                let mut command = Command::new(bin);
+                command
+                    .env_clear()
+                    .current_dir(bin.parent().unwrap_or(&home))
+                    .env("HOME", &home)
+                    .env("TMPDIR", &home)
+                    .env("PATH", "/usr/bin:/bin");
+                command
+            };
+            let detected = if self.runtime == Runtime::SwooleCli {
+                swoole_probe::probe(&self.cache, &permit, &row.bin, rule, || command(&row.bin))
+            } else {
+                self.cache.probe_with_fingerprint(
                     &row.bin,
                     rule,
                     || permit.check(),
                     |v: &String| version_key(v).is_some(),
                     |bin| {
-                        let command = || {
-                            let mut command = Command::new(bin);
-                            command
-                                .env_clear()
-                                .current_dir(bin.parent().unwrap_or(&home))
-                                .env("HOME", &home)
-                                .env("TMPDIR", &home)
-                                .env("PATH", "/usr/bin:/bin");
-                            command
-                        };
+                        let command = || command(bin);
                         if self.runtime == Runtime::DotNet {
                             return dotnet_probe::detect(&permit, command);
                         }
@@ -273,17 +289,18 @@ impl InterpreterModule {
                         self.runtime.parse(out)
                     },
                 )
-                .map(|(version, identity)| {
-                    verified.insert(
-                        row.bin.clone(),
-                        Installed {
-                            version: version.clone(),
-                            dir: row.install_dir.clone(),
-                            identity,
-                        },
-                    );
-                    version
-                });
+            };
+            let version = detected.map(|(version, identity)| {
+                verified.insert(
+                    row.bin.clone(),
+                    Installed {
+                        version: version.clone(),
+                        dir: row.install_dir.clone(),
+                        identity,
+                    },
+                );
+                version
+            });
             report.record(
                 Installation {
                     components: Default::default(),

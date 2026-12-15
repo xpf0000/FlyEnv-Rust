@@ -29,6 +29,7 @@ export function FormInput(p: {
   accessibilityLabel?: string
   disabled: boolean
   error?: boolean
+  onBlur?: () => void
   multiline?: boolean
   small?: boolean
   numeric?: boolean
@@ -42,7 +43,7 @@ export function FormInput(p: {
       placeholder={p.placeholder}
       disabled={p.disabled}
       onCompositionChange={({ composing }) => p.composition(composing)}
-      onBlur={() => p.composition(false)}
+      onBlur={() => { p.composition(false); p.onBlur?.() }}
       autoCorrect={false}
       autoCapitalize="none"
       multiline={p.multiline}
@@ -67,9 +68,9 @@ export function Browse(p: { id: string; disabled: boolean; choose: () => void; d
   )
 }
 
-export function CheckLine(p: { id: string; title: string; value: boolean; disabled: boolean; change: () => void }) {
+export function CheckLine(p: { standalone?: boolean; id: string; title: string; value: boolean; disabled: boolean; change: () => void }) {
   return (
-    <View class="mt-4 h-8 flex-row items-center justify-between">
+    <View class={"h-8 flex-row items-center justify-between" + (p.standalone ? "" : " mt-4")}>
       <Text class={heading}>{p.title}</Text>
       <Switch testID={p.id} accessibilityLabel={p.title} checked={p.value} disabled={p.disabled} onChange={p.change}
         class="justify-center disabled:opacity-50"

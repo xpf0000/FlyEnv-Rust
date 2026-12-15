@@ -48,3 +48,16 @@ pub(super) fn read(project: &LanguageProject) -> Result<BTreeMap<String, String>
     }
     Ok(variables)
 }
+
+#[cfg(unix)]
+pub(super) fn for_runtime(
+    project: &LanguageProject,
+    runtime: &dyn super::ProjectRuntime,
+    bin: Option<&std::path::Path>,
+) -> Result<BTreeMap<String, String>> {
+    let mut variables = read(project)?;
+    if let Some(bin) = bin {
+        runtime.project_defaults(bin, &mut variables)?;
+    }
+    Ok(variables)
+}

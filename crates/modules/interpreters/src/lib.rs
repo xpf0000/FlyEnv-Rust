@@ -7,6 +7,9 @@ mod rust_release;
 mod rust_roots;
 mod rustup;
 mod rustup_actions;
+mod swoole_probe;
+mod swoole_project;
+mod swoole_release;
 mod toolchain;
 mod zig_release;
 
@@ -42,6 +45,7 @@ pub enum Runtime {
     Ruby,
     Perl,
     Erlang,
+    SwooleCli,
     Zig,
     DotNet,
     Rust,
@@ -52,6 +56,7 @@ impl Runtime {
             Self::Ruby => "ruby",
             Self::Perl => "perl",
             Self::Erlang => "erlang",
+            Self::SwooleCli => "swoole-cli",
             Self::Zig => "zig",
             Self::DotNet => "dotnet",
             Self::Rust => "rust",
@@ -65,6 +70,20 @@ pub mod ruby {
         capabilities: &[
             "installations",
             "packageCatalog",
+            "projectServices",
+            "config",
+            "logs",
+            "terminal",
+        ],
+    };
+}
+pub mod swoole_cli {
+    use super::ModuleManifest;
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "swoole-cli",
+        capabilities: &[
+            "installations",
+            "versions",
             "projectServices",
             "config",
             "logs",
@@ -176,14 +195,22 @@ impl InterpreterModule {
         let owner = ManagedDirectory::open(root, runtime.id())?;
         owner.create_subdirectory(Path::new("probe-home"))?;
         owner.mark_initialized()?;
-        let projects = Arc::new(LanguageProjects::with_entitlement(
+        let mut projects = LanguageProjects::with_entitlement(
             ManagedDirectory {
                 path: owner.path.clone(),
                 lease: Arc::clone(&owner.lease),
             },
             entitlement,
-        ));
+        );
+        if runtime == Runtime::SwooleCli {
+            swoole_release::recover(&owner)?;
+            projects = projects.with_row_preparation(swoole_project::prepare);
+        }
+        let projects = Arc::new(projects);
         let archive = match runtime {
+            Runtime::SwooleCli => Some(toolchain::create::<swoole_release::SwooleCli>(
+                owner, &projects,
+            )),
             Runtime::Zig => Some(toolchain::create::<zig_release::Zig>(owner, &projects)),
             Runtime::DotNet => Some(toolchain::create::<dotnet_release::DotNet>(
                 owner, &projects,
@@ -269,6 +296,15 @@ impl ProjectRuntime for InterpreterModule {
         }
         Ok(bin)
     }
+    fn interactive_sudo(&self) -> bool {
+        self.runtime == Runtime::SwooleCli
+    }
+    fn project_defaults(&self, bin: &Path, vars: &mut BTreeMap<String, String>) -> Result<()> {
+        if self.runtime == Runtime::SwooleCli {
+            swoole_project::defaults(bin, vars)?;
+        }
+        Ok(())
+    }
     fn project_editor(&self) -> Option<ProjectEditor> {
         match self.runtime {
             Runtime::Ruby => Some(ProjectEditor::RubyMine),
@@ -281,6 +317,7 @@ impl ProjectRuntime for InterpreterModule {
             Runtime::Ruby => &["ruby"],
             Runtime::Perl => &["perl"],
             Runtime::Erlang => &["erl"],
+            Runtime::SwooleCli => &["swoole-cli"],
             Runtime::Zig => &["zig"],
             Runtime::DotNet => &["dotnet"],
             Runtime::Rust => &["rustc"],
@@ -294,6 +331,7 @@ impl SoftwareModule for InterpreterModule {
             Runtime::Ruby => ruby::MANIFEST,
             Runtime::Perl => perl::MANIFEST,
             Runtime::Erlang => erlang::MANIFEST,
+            Runtime::SwooleCli => swoole_cli::MANIFEST,
             Runtime::Zig => zig::MANIFEST,
             Runtime::DotNet => dotnet::MANIFEST,
             Runtime::Rust => rust::MANIFEST,
@@ -317,6 +355,7 @@ impl SoftwareModule for InterpreterModule {
                 "lang ruby",
                 "Powerful and clean object-oriented scripting language",
             ),
+            Runtime::SwooleCli => return None,
             Runtime::Zig => (BrewLookup::Versioned, "", "Zig programming language"),
             Runtime::DotNet => (BrewLookup::ExactSearch, "", ""),
             Runtime::Rust => (BrewLookup::Direct, "", ""),
@@ -382,6 +421,12 @@ impl SoftwareModule for InterpreterModule {
     }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         let mut operations = self.projects.operations(self);
+        if self.runtime == Runtime::SwooleCli {
+            operations.push(ModuleOperation::new(
+                "inspectProject",
+                swoole_project::inspect,
+            ));
+        }
         if self.runtime == Runtime::Rust {
             operations.push(ModuleOperation::new("rustupCatalog", |_: EmptyRequest| {
                 self.rustup_catalog.read(&self.cache)

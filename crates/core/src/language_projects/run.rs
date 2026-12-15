@@ -324,14 +324,14 @@ impl LanguageProjects {
 }
 
 impl LanguageProject {
-    fn check_launch(&self) -> Result<()> {
+    fn check_launch(&self, allow_interactive_sudo: bool) -> Result<()> {
         if !self.is_service {
             return Err(Error::new(
                 "argument",
                 "Enable service mode for this project",
             ));
         }
-        if self.is_sudo || !self.pid_path.is_empty() {
+        if (self.is_sudo && !allow_interactive_sudo) || !self.pid_path.is_empty() {
             return Err(Error::new(
                 "unsupported_config",
                 "This runner supports ordinary projects without an external PID file",
@@ -363,7 +363,7 @@ impl LanguageProject {
     fn launch_plan(&self, runtime: &dyn ProjectRuntime) -> Result<LaunchPlan<'_>> {
         use rustix::fs::{Access, access};
         use std::{env, os::unix::fs::PermissionsExt, process::Command};
-        self.check_launch()?;
+        self.check_launch(false)?;
         access(&self.path, Access::EXEC_OK)
             .map_err(|_| Error::new("permission", "Cannot enter the project directory"))?;
         let file = match self.command_type {
@@ -390,10 +390,6 @@ impl LanguageProject {
                 Some((path, executable))
             }
         };
-        let mut env: BTreeMap<_, _> = env::vars_os().collect();
-        for (name, value) in variables::read(self)? {
-            env.insert(name.into(), value.into());
-        }
         if !self.bin_bin.is_empty() {
             let parent = Path::new(&self.bin_bin)
                 .parent()
@@ -403,6 +399,10 @@ impl LanguageProject {
             })?;
         }
         let bin = self.verified_runtime(runtime)?;
+        let mut env: BTreeMap<_, _> = env::vars_os().collect();
+        for (name, value) in variables::for_runtime(self, runtime, bin)? {
+            env.insert(name.into(), value.into());
+        }
         let command = match file {
             None => {
                 // Keep the configured command literal. Never interpolate a directory or env value into it.

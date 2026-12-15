@@ -15,12 +15,16 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         .unwrap()
     };
     let empty = call("projects", json!({}));
-    let save = json!({"revision":empty["revision"],"fullEdit":true,"shellDirectory":root.canonicalize().unwrap(),"project":{
+    let mut save = json!({"revision":empty["revision"],"fullEdit":true,"shellDirectory":root.canonicalize().unwrap(),"project":{
         "id":"","comment":"wire fixture","path":root,"binBin":"","binVersion":"","binPath":"",
         "isService":true,"commandType":"command","runCommand":"exec /bin/sleep 20","runFile":"",
         "projectPort":3000,"additionalProjectPorts":[3010],"configPath":[{"name":"Package","path":"package.json"}],
         "logPath":[],"pidPath":"","isSudo":false,"envVarType":"none","envVar":"","envFile":"","runInTerminal":false
     }});
+    if module == "swoole-cli" {
+        save["project"]["launchPreset"] = json!("custom");
+        save["project"]["launchScript"] = json!("server.php");
+    }
     let saved = call("saveProject", save.clone());
     assert!(!saved["items"][0]["id"].as_str().unwrap().is_empty());
     let registered = json!({"id":saved["items"][0]["id"],"revision":saved["revision"]});
@@ -220,12 +224,13 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         )
     } else if matches!(
         module,
-        "ruby" | "perl" | "erlang" | "zig" | "dotnet" | "rust"
+        "ruby" | "perl" | "erlang" | "swoole-cli" | "zig" | "dotnet" | "rust"
     ) {
         use flyenv_interpreters::{InterpreterModule, Runtime};
         let runtime = match module {
             "ruby" => Runtime::Ruby,
             "erlang" => Runtime::Erlang,
+            "swoole-cli" => Runtime::SwooleCli,
             "zig" => Runtime::Zig,
             "dotnet" => Runtime::DotNet,
             "rust" => Runtime::Rust,
@@ -279,6 +284,16 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         operations["rustupReveal"] =
             json!({"args":{"id":"stable-aarch64-apple-darwin"},"result":true});
         operations["rustupOpen"] = json!({"args":request,"result":flyenv_terminal::Opened{id:8,pid:Some(18),resumed:false}});
+    }
+    if module == "swoole-cli" {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("server.php"), "").unwrap();
+        std::fs::write(dir.path().join("artisan"), "").unwrap();
+        let query = json!({"path":dir.path(),"script":"server.php"});
+        let result = call("inspectProject", query.clone());
+        assert_eq!(result["preset"], "laravel-octane");
+        assert_eq!(result["files"], json!(["server.php"]));
+        operations["inspectProject"] = json!({"args":query,"result":result});
     }
     let mut names = provider
         .operations()

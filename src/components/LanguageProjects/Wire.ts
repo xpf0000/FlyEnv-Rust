@@ -28,6 +28,8 @@ export interface LanguageProject {
   envVar: string
   envFile: string
   runInTerminal: boolean
+  launchPreset?: string
+  launchScript?: string
 }
 export interface ProjectPortInputs {
   id: string
