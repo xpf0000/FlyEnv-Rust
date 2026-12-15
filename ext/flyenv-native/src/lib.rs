@@ -1,4 +1,6 @@
 mod highlight;
+#[cfg(target_os = "macos")]
+mod http_serve_drop;
 use flyenv_application::AppContext;
 use nsh_core::prelude::*;
 use serde_json::json;
@@ -54,6 +56,12 @@ fn subscribe(route: String, listener: Callback<String>, cx: CallCx<'_>) -> Stop 
 
 #[module]
 impl FlyEnv {
+    /// Observe Http Serve state while its window is visible.
+    #[cfg(target_os = "macos")]
+    pub fn watch_http_serve(#[args(snapshot)] listener: Callback<String>, cx: CallCx<'_>) -> Stop {
+        subscribe("httpserver.ext.list".into(), listener, cx)
+    }
+
     /// Subscribe to the download owned by one registered module.
     pub fn watch_transfer(
         module_id: String,
@@ -375,6 +383,69 @@ impl FlyEnv {
         .map_err(|e| failure("worker", e))?
     }
 
+    /// Register a directory returned by the system folder picker and start serving it.
+    #[cfg(target_os = "macos")]
+    pub async fn choose_http_serve_directory() -> Result<bool, String> {
+        let Some(path) = pick_paths(nsh_core::file_dialog::OpenDialog::folders())
+            .await?
+            .and_then(|mut paths| paths.pop())
+        else {
+            return Ok(false);
+        };
+        blocking(move || http_serve_drop::add_directories(&[path]))
+            .await
+            .map_err(|e| failure("worker", e))??;
+        Ok(true)
+    }
+
+    /// Reveal a directory currently registered by Http Serve.
+    pub async fn open_http_serve_directory(path: String) -> Result<(), String> {
+        let response = Self::request(
+            "httpserver.ext.rootPath".into(),
+            json!({"path":path}).to_string(),
+        )
+        .await?;
+        let folder: std::path::PathBuf =
+            serde_json::from_str(&response).map_err(|e| failure("json", e))?;
+        open_path(folder).await.map_err(|e| failure("open", e))
+    }
+
+    /// Export the PNG for a current, module-authorized Http Serve link.
+    pub async fn save_http_serve_qr(path: String, url: String) -> Result<(), String> {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+
+        let parsed = url::Url::parse(&url).map_err(|e| failure("url", e))?;
+        let name = match (parsed.host_str(), parsed.port()) {
+            (Some(host), Some(port)) => format!("{host}-{port}"),
+            _ => return Err(failure("url", "Missing Http Serve address")),
+        };
+        let dialog = nsh_core::file_dialog::SaveDialog::new()
+            .file_name(name)
+            .filter(nsh_core::file_dialog::FileFilter::new("PNG Image", ["png"]));
+        let Some(destination) = pick_save_path(dialog).await? else {
+            return Ok(());
+        };
+        let response = Self::request(
+            "httpserver.ext.qr".into(),
+            json!({"path": path, "url": url, "export": true}).to_string(),
+        )
+        .await?;
+        let source: String = serde_json::from_str(&response).map_err(|e| failure("json", e))?;
+        let encoded = source
+            .strip_prefix("data:image/png;base64,")
+            .ok_or_else(|| failure("qr", "Invalid QR image"))?;
+        let bytes = STANDARD.decode(encoded).map_err(|e| failure("qr", e))?;
+        let saved = destination.clone();
+        blocking(move || {
+            context()?
+                .export_media_snapshot(&destination, &bytes)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        reveal_path(saved).await.map_err(|e| failure("reveal", e))
+    }
+
     /// Execute one application request off the UI thread and return its serialized result.
     pub async fn request(route: String, body: String) -> Result<String, String> {
         blocking(move || {
@@ -390,4 +461,6 @@ impl FlyEnv {
 #[native_module("flyenv-native")]
 fn native(registry: &mut Registry) {
     registry.setup(highlight::register).module::<FlyEnv>();
+    #[cfg(target_os = "macos")]
+    registry.register::<http_serve_drop::HttpServeDrop>();
 }

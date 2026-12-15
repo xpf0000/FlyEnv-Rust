@@ -1,3 +1,4 @@
+import { FlyEnv } from "flyenv-native"
 import { platform } from "nsh"
 import { Application } from "nsh/desktop"
 import { AppModules, buildNavigation } from "../core/AppModules"
@@ -17,6 +18,7 @@ import { createClickHouseModule } from "../modules/ClickHouse/Module"
 import { createNeo4jModule } from "../modules/Neo4j/Module"
 import { createZincSearchModule } from "../modules/ZincSearch/Module"
 import { createRustFSModule } from "../modules/RustFS/Module"
+import { createHttpServeModule } from "../modules/HttpServe/Module"
 import { createTemporalModule } from "../modules/Temporal/Module"
 import { createTemporalCliModule } from "../modules/TemporalCli/Module"
 import { createRnacosModule } from "../modules/Rnacos/Module"
@@ -94,6 +96,12 @@ export const modules: AppModules = new AppModules(
   buildNavigation([startup.definition, createCronModule(), createToolsModule(), hosts,
     ...createPhpModules(() => modules.activeId(), sessions, openLicense, platform.os === "macos" ?
       (current, php) => createComposerTab(sessions, current, php) : undefined, platform.os === "macos" ? creator : undefined),
+    createHttpServeModule({
+      choose: () => FlyEnv.chooseHttpServeDirectory(),
+      watch: listener => FlyEnv.watchHttpServe(listener),
+      openDirectory: path => FlyEnv.openHttpServeDirectory(path),
+      saveQr: ({ path, url }) => FlyEnv.saveHttpServeQr(path, url),
+    }),
     createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions, openLicense, templates?.node), createPythonModule(sessions, openLicense, templates?.python), createGoModule(sessions, openLicense, templates?.golang), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createErlangModule(sessions, openLicense), createZigModule(sessions, openLicense), createDotNetModule(sessions, openLicense), createRustModule(sessions, openLicense), createGradleModule(sessions, (current, installed) => createSdkmanPage("gradle", current, sessions, installed)), createJavaModule((refreshJava, current) => {
     if (platform.os === "windows") return createMavenTab(sessions, current)
     const java = createSdkmanPage("java", current, sessions, refreshJava)

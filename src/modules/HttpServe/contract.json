@@ -1,0 +1,44 @@
+{
+  "module": "httpserver",
+  "Empty": {},
+  "ServedDirectory": {
+    "path": "string",
+    "run": "boolean",
+    "port": "u32",
+    "host": "string[]?"
+  },
+  "Target": {
+    "path": "string"
+  },
+  "LinkTarget": {
+    "path": "string",
+    "url": "string",
+    "export?": "boolean"
+  },
+  "operations": {
+    "list": {
+      "args": "Empty",
+      "result": "ServedDirectory[]"
+    },
+    "start": {
+      "args": "Target",
+      "result": "ServedDirectory[]"
+    },
+    "stop": {
+      "args": "Target",
+      "result": "ServedDirectory[]"
+    },
+    "remove": {
+      "args": "Target",
+      "result": "ServedDirectory[]"
+    },
+    "qr": {
+      "args": "LinkTarget",
+      "result": "string"
+    },
+    "rootPath": {
+      "args": "Target",
+      "result": "string"
+    }
+  }
+}

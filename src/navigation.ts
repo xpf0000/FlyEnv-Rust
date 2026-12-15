@@ -109,14 +109,6 @@ export const modules: ModuleEntry[] = [
     service: false,
   },
   {
-    asideIndex: 16, id: "httpserver",
-    en: "Http Serve",
-    zh: "Http Serve",
-    group: "webServer",
-    icon: "http",
-    service: false,
-  },
-  {
     id: "flutter",
     en: "Flutter",
     zh: "Flutter",

@@ -7949,35 +7949,56 @@
         "src/render/components/HttpServe/aside.vue",
         "src/render/components/HttpServe/List.vue"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/modules/HttpServe/Index.tsx",
+        "src/modules/HttpServe/List.tsx",
+        "ext/flyenv-native/src/http_serve_drop.rs"
+      ],
       "acceptance": "docs/v1/modules/http-serve.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/http-serve-pre.md"
+        "pre": "docs/v1/reviews/http-serve-pre.md",
+        "post": "docs/v1/reviews/http-serve-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "http_serve_pre",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "http_post",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "旧 Add 修复、整表拖入、目录选择与空态在实际 Vue 窗口预验。"
+        },
+        {
+          "stage": "post",
+          "resolution": "Rust AppKit 目标和系统选择使用单一受管注册接口，通用注册调用拒绝。正常测试拖放在三种宽度通过，系统选择和 Finder 操作待验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/http-serve/README.md",
-        "docs/v1/evidence/macos/original/http-serve/runtime.json"
-      ]
+        "docs/v1/evidence/macos/original/http-serve/runtime.json",
+        "docs/v1/evidence/macos/http-serve/README.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-http-serve.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/http-serve/README.md"
+        }
+      }
     },
     {
       "id": "HTP2",
@@ -7987,35 +8008,56 @@
         "src/render/store/app.ts",
         "src/main/core/ConfigManager.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/modules/HttpServe/Module.tsx",
+        "src/modules/HttpServe/List.tsx",
+        "crates/modules/http-serve/src/lib.rs"
+      ],
       "acceptance": "docs/v1/modules/http-serve.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/http-serve-pre.md"
+        "pre": "docs/v1/reviews/http-serve-pre.md",
+        "post": "docs/v1/reviews/http-serve-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "http_serve_pre",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "http_post",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "已捕捉运行、停止、恢复、确认和移除，内存顺序与重开顺序分别保留原行为。"
+        },
+        {
+          "stage": "post",
+          "resolution": "正常运行、切页、两种停止文案、确认取消、重开顺序、失效根重试及删除保留内容通过。旧版目录兼容由 W9 跟踪。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/http-serve/README.md",
-        "docs/v1/evidence/macos/original/http-serve/runtime.json"
-      ]
+        "docs/v1/evidence/macos/original/http-serve/runtime.json",
+        "docs/v1/evidence/macos/http-serve/README.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-http-serve.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/http-serve/README.md"
+        }
+      }
     },
     {
       "id": "HTP3",
@@ -8024,35 +8066,56 @@
         "src/main/core/HttpServer.ts",
         "src/shared/network.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/http-serve/src/http.rs",
+        "crates/modules/http-serve/src/root.rs",
+        "crates/modules/http-serve/src/interfaces.rs"
+      ],
       "acceptance": "docs/v1/modules/http-serve.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/http-serve-pre.md"
+        "pre": "docs/v1/reviews/http-serve-pre.md",
+        "post": "docs/v1/reviews/http-serve-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "http_serve_pre",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "http_post",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "两目录、实际 HTTP、Range、去扩展名、CORS、动态端口及网卡顺序均通过原版专项。"
+        },
+        {
+          "stage": "post",
+          "resolution": "真实回环并行目录、Range、HEAD、CORS、静态索引、尾斜线和根目录权限已复验。实体局域网及少数网卡前缀待验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/http-serve/README.md",
-        "docs/v1/evidence/macos/original/http-serve/runtime.json"
-      ]
+        "docs/v1/evidence/macos/original/http-serve/runtime.json",
+        "docs/v1/evidence/macos/http-serve/README.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-http-serve.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/http-serve/README.md"
+        }
+      }
     },
     {
       "id": "HTP4",
@@ -8063,22 +8126,31 @@
         "src/main/Application.ts",
         "src/main/core/lazy/OptionalRuntimes.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/http-serve/src/runtime.rs",
+        "src/modules/HttpServe/Module.tsx",
+        "crates/application/src/lib.rs"
+      ],
       "acceptance": "docs/v1/modules/http-serve.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/http-serve-pre.md"
+        "pre": "docs/v1/reviews/http-serve-pre.md",
+        "post": "docs/v1/reviews/http-serve-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "http_serve_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "http_post",
           "result": "APPROVED"
         }
       },
@@ -8086,12 +8158,24 @@
         {
           "stage": "pre",
           "resolution": "冷启动边界、两个历史脚本、实际独立关闭和 stopAll 已验证。"
+        },
+        {
+          "stage": "post",
+          "resolution": "真实 keep-alive、同根启动与移除并发、独立停止、偏好失败重试和应用退出关闭已复验。通过同代次读回跨页完成的首次添加。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/http-serve/README.md",
-        "docs/v1/evidence/macos/original/http-serve/runtime.json"
-      ]
+        "docs/v1/evidence/macos/original/http-serve/runtime.json",
+        "docs/v1/evidence/macos/http-serve/README.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-http-serve.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/http-serve/README.md"
+        }
+      }
     },
     {
       "id": "HTP5",
@@ -8102,35 +8186,56 @@
         "src/render/components/Host/ListTable.vue",
         "src/render/components/Host/Tomcat/ListTable.vue"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/components/UI/UrlQr.tsx",
+        "crates/modules/http-serve/src/qr.rs",
+        "ext/flyenv-native/src/lib.rs"
+      ],
       "acceptance": "docs/v1/modules/http-serve.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/http-serve-pre.md"
+        "pre": "docs/v1/reviews/http-serve-pre.md",
+        "post": "docs/v1/reviews/http-serve-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "http_serve_pre",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "http_post",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "每条有效 URL 的二维码、遮罩和 PNG 保存边界匹配两个原版消费入口。"
+        },
+        {
+          "stage": "post",
+          "resolution": "Apple Vision 从真实窗截图解码，两个 PNG 尺寸在后端核实。原生下载另存面板和浏览器标签待验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/http-serve/README.md",
-        "docs/v1/evidence/macos/original/http-serve/runtime.json"
-      ]
+        "docs/v1/evidence/macos/original/http-serve/runtime.json",
+        "docs/v1/evidence/macos/http-serve/README.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-http-serve.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/http-serve/README.md"
+        }
+      }
     },
     {
       "id": "surface.app-log",

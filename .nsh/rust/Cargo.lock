@@ -1257,6 +1257,7 @@ dependencies = [
  "flyenv-golang",
  "flyenv-gradle",
  "flyenv-hosts",
+ "flyenv-http-serve",
  "flyenv-interpreters",
  "flyenv-java",
  "flyenv-js-runtime",
@@ -1478,6 +1479,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "flyenv-http-serve"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "cap-std",
+ "flyenv-module-api",
+ "flyenv-shared",
+ "futures-util",
+ "http-body-util",
+ "httpdate",
+ "hyper",
+ "hyper-util",
+ "mime_guess",
+ "nix 0.32.0",
+ "percent-encoding",
+ "png",
+ "qrcode",
+ "rustix",
+ "serde",
+ "serde_json",
+ "socket2",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "flyenv-interpreters"
 version = "0.1.0"
 dependencies = [
@@ -1630,10 +1657,12 @@ dependencies = [
 name = "flyenv-native"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "flyenv-application",
  "nsh-base",
  "nsh-core",
  "serde_json",
+ "url",
 ]
 
 [[package]]
@@ -2728,6 +2757,7 @@ dependencies = [
  "http",
  "http-body",
  "httparse",
+ "httpdate",
  "itoa",
  "pin-project-lite",
  "smallvec",
@@ -3357,6 +3387,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "mime"
+version = "0.3.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
+
+[[package]]
+name = "mime_guess"
+version = "2.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f7c44f8e672c00fe5308fa235f821cb4198414e1c77935c1ab6948d3fd78550e"
+dependencies = [
+ "mime",
+ "unicase",
+]
+
+[[package]]
 name = "minimal-lexical"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3495,6 +3541,7 @@ dependencies = [
  "cfg-if",
  "cfg_aliases 0.2.2",
  "libc",
+ "memoffset",
 ]
 
 [[package]]
@@ -4936,6 +4983,12 @@ name = "pxfm"
 version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
+
+[[package]]
+name = "qrcode"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "quick-error"
@@ -6672,6 +6725,12 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "unicase"
+version = "2.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
 name = "unicode-bidi"

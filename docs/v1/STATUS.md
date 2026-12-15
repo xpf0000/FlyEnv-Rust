@@ -2,7 +2,7 @@
 
 本次 V1 只实现并验收 macOS，以固定原版在 macOS 的实际行为为准。第三方系统软件构建由原版已集成的包管理器处理。Windows 和 Linux 的既有证据保留为历史记录。[任务边界](GOAL.md)
 
-固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 46 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 的 Static 固定列及 Service 横滚已在合法 800／960 点、英中与同态原版实测。其余公共界面与系统交互待验。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
+固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 47 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 的 Static 固定列及 Service 横滚已在合法 800／960 点、英中与同态原版实测。共享 Configuration 的缩略图和源码视口保留已在正常 Nginx AppKit 复验。其余公共界面与系统交互按清单推进。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
@@ -16,7 +16,7 @@
 | Neo4j | [NEO1–6](modules/neo4j.md) 原版四页、Java 列及 34 张新版 AppKit 图已核对。官方 Community 5.26.35 与 2026.11.0 的真实 Bolt 写读、重开、约 11 秒 TERM、通配／IPv6、实例外 PID 拒绝及运行中卸载保留数据已验证。外部已装路径、冷归档、托盘、旧数据和 Intel Mac 待验。[实机](evidence/macos/neo4j.md) · [独立后审](reviews/neo4j-post.md) |
 | ZincSearch | [ZNS1–6](modules/zincsearch.md) 五个原版页面接入。正常 AppKit 实测 0.4.10 冷下载、beta3 官方缓存、两版认证写读、同版本重开、双日志及活卸载保留索引。同号 IPv4／IPv6 冲突、合法双栈换址、TIME_WAIT 立即重开及两种切版失败已通过官方包复测。旧资料、跨版本共库迁移、托盘、MCP 和 Intel Mac 待验。[实机](evidence/macos/zincsearch.md) · [独立后审](reviews/zincsearch-post.md) |
 | RustFS | [RFS1–6](modules/rustfs.md) 五个正常入口，中英两份官方 arm64 缓存、S3 认证写读、配置重启与禁用 Console、重开对象持久化、运行中卸载和保留数据均已通过。独立后审补了实包 TLS 就绪、IPv6 动态端口、大归档取消和原版相对路径。解包后真实系统面板两次复验通过，浏览器标签、冷下载、旧卷、托盘、MCP 和 Intel 运行继续验收。[实机](evidence/macos/rustfs.md) · [独立后审](reviews/rustfs-post.md) |
-| Http Serve | [HTP1–5](modules/http-serve.md) 原版的 Add、拖入、运行卡、二维码和有序持久化已完成独立前审。固定原版的 34 组原生窗口状态、两个历史断言和真实 HTTP 并发目录/关闭已复现。正常 TSX 入口和受管静态服务待接入。[前审](reviews/http-serve-pre.md) · [原版](evidence/macos/original/http-serve/README.md) |
+| Http Serve | [HTP1–5](modules/http-serve.md) 已按原版接入 macOS。正常窗口三种合法宽度、AppKit 拖放、真实双目录及跨页首次新增、二维码解码、失效路径恢复、重开和关闭已验证。系统 Picker、Finder、浏览器和 QR 另存继续实点。[实机](evidence/macos/http-serve/README.md) · [后审](reviews/http-serve-post.md) |
 | Git | [GT1–5](modules/git.md) 已按固定 Vue、Git worker、登录 shell 与旧 PTY 历史独立前审。14 张同状态原版窗口、真实只读诊断及隔离用户重读 .zprofile 已验证。正在接入正常 TSX 入口及受管安装终端。[前审](reviews/git-pre.md) · [原版](evidence/macos/original/git/README.md) |
 | Gradle | [GRD1–6](modules/gradle.md) 已接入两个标签、四个来源。[实机](evidence/macos/gradle.md)验证两版 Gradle、私有 GRADLE_HOME 与别名、真实包、无 Java 离线卸载及 SDKMAN 操作。[后审](reviews/gradle-post.md)后继续 [SDKMAN 首装](modules/sdkman-bootstrap.md)。 |
 | SDKMAN 首装 | 原版 [Gradle 缺失页、运行与确认](evidence/macos/original/sdkman-missing/README.md) 已按组件对齐。通过[双语窗口、受管终端、跨页取消与重新检测](evidence/macos/sdkman-bootstrap.md)，实机包写操作与独立发行脚本待验证。 |

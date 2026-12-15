@@ -605,6 +605,13 @@ pub(crate) fn register(
     }
     #[cfg(target_os = "macos")]
     {
+        let directory = root.to_owned();
+        registry.register(flyenv_http_serve::MANIFEST, move || {
+            Ok(Arc::new(flyenv_http_serve::HttpServe::new(&directory)?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
         use flyenv_temporal::{CLI_MANIFEST, Cli, SERVER_MANIFEST, Server, TemporalModule};
         let directory = root.to_owned();
         let server_cache = cache.clone();

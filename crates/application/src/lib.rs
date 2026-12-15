@@ -328,6 +328,12 @@ impl AppContext {
         })
     }
 
+    pub fn add_selected_directories(&self, module: &str, paths: &[PathBuf]) -> Result<()> {
+        self.admission.request(false, || {
+            self.modules.get(module)?.add_selected_directories(paths)
+        })
+    }
+
     pub fn picked_creation_directory(
         &self,
         module: &str,
@@ -387,6 +393,12 @@ impl AppContext {
     pub fn export_config_snapshot(&self, path: &std::path::Path, text: &str) -> Result<()> {
         self.admission.request(false, || {
             flyenv_core::files::export_config(path, &self.root, text)
+        })
+    }
+
+    pub fn export_media_snapshot(&self, path: &std::path::Path, bytes: &[u8]) -> Result<()> {
+        self.admission.request(false, || {
+            flyenv_core::files::export_bytes(path, &self.root, bytes)
         })
     }
 

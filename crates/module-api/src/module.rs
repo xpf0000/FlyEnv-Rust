@@ -195,6 +195,13 @@ pub trait SoftwareModule: Send + Sync {
             "console credentials",
         ))
     }
+    /// Register directories supplied by the native picker or native drop event.
+    fn add_selected_directories(&self, _paths: &[PathBuf]) -> Result<()> {
+        Err(flyenv_shared::Error::new(
+            "unsupported_capability",
+            "sharing selected directories",
+        ))
+    }
     fn picked_creation_directory(&self, _path: &Path) -> Result<PathBuf> {
         Err(flyenv_shared::Error::new(
             "unsupported_capability",

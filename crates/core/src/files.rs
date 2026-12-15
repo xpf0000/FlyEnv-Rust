@@ -202,6 +202,11 @@ pub fn export_config(path: &Path, root: &Path, text: &str) -> Result<()> {
     if text.len() as u64 > MAX_CONFIG {
         return Err(Error::new("size", "Configuration exceeds 8 MiB"));
     }
+    export_bytes(path, root, text.as_bytes())
+}
+
+/// Write an export chosen in a native save dialog, preserving overwrite protections.
+pub fn export_bytes(path: &Path, root: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path
         .parent()
         .ok_or_else(|| Error::new("path", "Missing destination directory"))?
@@ -229,7 +234,7 @@ pub fn export_config(path: &Path, root: &Path, text: &str) -> Result<()> {
         Err(e) => return Err(e.into()),
     };
     let mut out = tempfile::NamedTempFile::new_in(parent)?;
-    out.write_all(text.as_bytes())?;
+    out.write_all(bytes)?;
     if let Some(permissions) = existing {
         out.as_file().set_permissions(permissions)?;
         out.as_file().sync_all()?;
