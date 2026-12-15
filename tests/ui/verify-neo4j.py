@@ -81,6 +81,25 @@ def table_columns(language):
             '  if (position < 0) throw new Error(`Neo4j column missing or out of order: ${heading}`)\n}\n')
 
 
+def grouped_file_tools():
+    return """
+const ids = ["config-reveal", "config-save", "config-default", "config-import",
+             "config-export", "config-documentation"]
+const buttons = ids.map(id => app.layout("id:" + id))
+if (buttons.some(button => !button)) throw new Error(JSON.stringify(buttons))
+const first = buttons[0]!
+const horizontal = [0, 51, 102, 166, 217, 281]
+for (const [index, button] of buttons.entries()) {
+  expect(button!.width).toBe(52)
+  expect(button!.height).toBe(32)
+  expect(Math.abs(button!.y - first.y)).toBeLessThan(1)
+  expect(Math.abs(button!.x - first.x - horizontal[index]!)).toBeLessThan(1)
+}
+expect(app.enabled("id:config-reveal")).toBe(false)
+expect(app.enabled("id:config-documentation")).toBe(true)
+"""
+
+
 def verify_empty(home, env, shots):
     set_preferences(home)
     for language, locale, theme, width in APPEARANCES:
@@ -93,7 +112,7 @@ def verify_empty(home, env, shots):
             steps(press("tab-service") + label("No Data" if language == "en" else "暂无数据")
                   + table_columns(language) + absent("neo4j-web") + shot("service"))
             steps(press("tab-config") + wait("neo4j-config-editor") + enabled("config-save", False)
-                  + enabled("config-default", False) + shot("config"))
+                  + enabled("config-default", False) + grouped_file_tools() + shot("config"))
             steps(press("tab-logs") + wait("neo4j-log-editor") + absent("tab-neo4j.log")
                   + enabled("log-clear", False) + shot("log"))
         print(f"{language} Neo4j empty Static, service, configuration and logs at {width}×800.", flush=True)

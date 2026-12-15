@@ -46,6 +46,8 @@ export function Configuration(p: {
   const compactTools = p.fileOnly || p.drawer
   const fileCard = p.fileCard || p.userFile || !!p.header
   const grouped = compactTools || fileCard
+  const fileToolWidth = grouped ? 52 : undefined
+  const showDefault = () => !p.fileOnly && !p.userFile
   const loadFile = () => p.document.load()
   const commonValid = signal(true)
   const canSave = () => mode() === "code" || commonValid()
@@ -215,7 +217,8 @@ export function Configuration(p: {
                   onPress={() => selectMode(kind())}
                   class={
                     (grouped ? "h-[30px] w-[42px] " : "h-7 w-10 ") +
-                    "items-center justify-center rounded border focus-visible:ring-2 focus-visible:ring-ring " +
+                    "items-center justify-center border focus-visible:ring-2 focus-visible:ring-ring " +
+                    (fileCard ? (kind() === "code" ? "rounded-l " : "rounded-r border-l-0 ") : "rounded ") +
                     (mode() === kind() ? "bg-primary border-primary" : "bg-card border-border")
                   }
                 >
@@ -232,30 +235,34 @@ export function Configuration(p: {
         <View class={p.fileOnly ? "flex-row gap-3" : "flex-row"}>
           <IconButton
             fileTool
-            toolWidth={grouped ? 52 : undefined}
+            toolWidth={fileToolWidth}
+            joined={fileCard ? "first" : undefined}
+            id="config-reveal"
             name="FolderOpened"
             label={t("configReveal")}
             disabled={unavailable()}
             onPress={() => void p.tools.reveal().catch(fail)}
           />
-          <View>
+          <IconButton
+            fileTool
+            toolWidth={fileToolWidth}
+            joined={fileCard ? (showDefault() ? "middle" : "last") : undefined}
+            id="config-save"
+            name="Save"
+            label={t("save")}
+            disabled={unavailable() || !canSave()}
+            onPress={() => void saveFile()}
+            accessory={
+              <If when={dirty()}>
+                <View class="absolute top-1 right-1 rounded-full size-1.5 bg-destructive" style={{ pointerEvents: "none" }} />
+              </If>
+            }
+          />
+          <If when={showDefault()}>
             <IconButton
               fileTool
-              toolWidth={grouped ? 52 : undefined}
-              id="config-save"
-              name="Save"
-              label={t("save")}
-              disabled={unavailable() || !canSave()}
-              onPress={() => void saveFile()}
-            />
-            <If when={dirty()}>
-              <View class="absolute top-1 right-1 rounded-full size-1.5 bg-destructive" />
-            </If>
-          </View>
-          <If when={!p.fileOnly && !p.userFile}>
-            <IconButton
-              fileTool
-              toolWidth={p.drawer || p.fileCard ? 52 : undefined}
+              toolWidth={p.drawer || fileCard ? 52 : undefined}
+              joined={fileCard ? "last" : undefined}
               id="config-default"
               name="LoadDefault"
               label={t("configDefault")}
@@ -270,7 +277,8 @@ export function Configuration(p: {
         <View class="flex-row">
           <IconButton
             fileTool
-            toolWidth={grouped ? 52 : undefined}
+            toolWidth={fileToolWidth}
+            joined={fileCard ? "first" : undefined}
             id="config-import"
             name="custom"
             label={t("configImport")}
@@ -279,7 +287,8 @@ export function Configuration(p: {
           />
           <IconButton
             fileTool
-            toolWidth={grouped ? 52 : undefined}
+            toolWidth={fileToolWidth}
+            joined={fileCard ? "last" : undefined}
             id="config-export"
             name="SaveAs"
             label={t("configExport")}
@@ -288,7 +297,7 @@ export function Configuration(p: {
           />
         </View>
         <If when={!!p.documentation}>
-          <IconButton fileTool toolWidth={p.fileCard ? 52 : undefined}
+          <IconButton fileTool toolWidth={fileCard ? 52 : undefined}
             id="config-documentation" name="http" size={20} label={p.documentation ?? ""}
             onPress={() => { if (p.documentation) void openUrl(p.documentation).catch(fail) }} />
         </If>

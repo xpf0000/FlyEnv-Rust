@@ -226,6 +226,7 @@
         "post": "docs/v1/reviews/conf-tools-post.md"
       },
       "evidence": [
+        "docs/v1/evidence/macos/conf-groups/README.md",
         "docs/v1/evidence/macos/config-exchange.log",
         "docs/v1/evidence/macos/config-views.log",
         "docs/v1/evidence/macos/config-system-panel.md",

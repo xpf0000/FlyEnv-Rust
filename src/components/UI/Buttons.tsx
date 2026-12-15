@@ -1,4 +1,4 @@
-import { Image, Text } from "nsh"
+import { Image, Text, type JSX } from "nsh"
 import { Button, Link, Tooltip } from "nsh/base"
 import { icon } from "./icons"
 import { button } from "./styles"
@@ -25,6 +25,8 @@ export function IconButton(p: {
   size?: number
   fileTool?: boolean
   toolWidth?: number
+  joined?: "first" | "middle" | "last"
+  accessory?: JSX.Element
   label: string
   onPress: () => void
   disabled?: boolean
@@ -37,10 +39,18 @@ export function IconButton(p: {
       tooltip={<Tip text={p.label} fileTool={p.fileTool} />}
       onPress={p.onPress}
       disabled={p.disabled}
-      style={p.toolWidth ? { width: p.toolWidth } : undefined}
-      class={button + (p.fileTool ? " w-12 h-8 border border-border bg-card" : " size-8")}
+      style={p.toolWidth || p.joined ? {
+        width: p.toolWidth,
+        ...(p.joined && p.joined !== "first"
+          ? { marginLeft: -1, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 } : {}),
+        ...(p.joined && p.joined !== "last"
+          ? { borderTopRightRadius: 0, borderBottomRightRadius: 0 } : {}),
+      } : undefined}
+      class={button + (p.fileTool ? " w-12 h-8 border border-border bg-card" : " size-8") +
+        (p.joined ? " hover:z-10 active:z-10 focus-visible:z-10" : "")}
     >
       <Glyph name={p.name} success={p.success} size={p.size} />
+      {p.accessory}
     </Button>
   )
 }
