@@ -7439,13 +7439,14 @@
         },
         {
           "stage": "post",
-          "resolution": "两套官方 arm64 缓存正常窗口安装、完整版本、截断解包取消和缓存重试通过；冷下载与 Intel 真机待验。"
+          "resolution": "官方 arm64 缓存的正常窗口安装、完整版本、截断解包取消和缓存重试通过。生产后端实跑稳定版冷目录、下载、摘要及精确卸载。AppKit 冷装与 Intel 运行继续验收。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/rustfs/README.md",
         "docs/v1/evidence/macos/rustfs-upstream.md",
-        "docs/v1/evidence/macos/rustfs.md"
+        "docs/v1/evidence/macos/rustfs.md",
+        "docs/v1/evidence/macos/rustfs/cold-stable-arm64.txt"
       ],
       "platformRuns": {
         "macos": {

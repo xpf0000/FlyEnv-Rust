@@ -1,0 +1,7 @@
+Private Rust provider harness. macOS 15.0.1 arm64. Exit code: 0.
+Command: cargo run --offline --manifest-path PRIVATE_HARNESS/Cargo.toml
+SHA-256: 4b8c7cf06c9b1c640bf48efdb92f0ab6857cac2836f591f3642c81d2d2f0813f
+Real catalog found stable 1.0.7 in a new app root with no cached archive
+Installing bytes=100487074 total=Some(100487074) seconds=647
+Installed bytes=100487074 total=Some(100487074) seconds=653
+Cold official macOS arm64 SHA matches, binary reported "rustfs 1.0.7\nbuild time   : 2026-11-26 03:58:03 +00:00\nbuild profile: release\nbuild os     : macos-aarch64\nbuild target : aarch64-apple-darwin\nrust version : rustc 1.100.0 (0ef1bc386 2026-11-09)\nrust channel : stable-aarch64-apple-darwin\ngit branch   : \ngit commit   : 03c8a1733d57a6ffc3095f63f765d396f5d04a3a\ngit tag      : 1.0.7\ngit status   :\n\n", managed uninstall confirmed
