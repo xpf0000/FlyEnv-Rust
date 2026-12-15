@@ -1,0 +1,69 @@
+{
+  "module": "mkcert",
+  "rows": [
+    {
+      "typeFlag": "mkcert",
+      "version": "1.4.4",
+      "path": "/private/tmp/flyenv-mkcert/app/mkcert/1.4.4",
+      "bin": "/private/tmp/flyenv-mkcert/app/mkcert/1.4.4/mkcert",
+      "note": "Managed",
+      "enable": true,
+      "error": null
+    },
+    {
+      "typeFlag": "mkcert",
+      "version": "1.4.3",
+      "path": "/private/tmp/flyenv-mkcert/app/mkcert/1.4.3",
+      "bin": "/private/tmp/flyenv-mkcert/app/mkcert/1.4.3/mkcert",
+      "note": "External",
+      "enable": true,
+      "error": null
+    },
+    {
+      "typeFlag": "mkcert",
+      "version": null,
+      "path": "/private/tmp/flyenv-mkcert/app/mkcert/unavailable",
+      "bin": "/private/tmp/flyenv-mkcert/app/mkcert/unavailable/mkcert",
+      "note": "",
+      "enable": false,
+      "error": "mkcert version unavailable"
+    }
+  ],
+  "path": [],
+  "static": [
+    {
+      "typeFlag": "mkcert",
+      "name": "mkcert-1.4.4",
+      "version": "1.4.4",
+      "url": "https://github.com/FiloSottile/mkcert/releases/download/v1.4.4/mkcert-v1.4.4-darwin-arm64",
+      "appDir": "/private/tmp/flyenv-mkcert/app/mkcert/1.4.4",
+      "bin": "/private/tmp/flyenv-mkcert/app/mkcert/1.4.4/mkcert",
+      "installed": true,
+      "downloaded": true,
+      "downing": false
+    }
+  ],
+  "brew": [
+    {
+      "name": "mkcert",
+      "version": "1.4.4",
+      "installed": false
+    }
+  ],
+  "hosts": [
+    {
+      "id": 1,
+      "name": "shop.test",
+      "useSSL": false
+    },
+    {
+      "id": 2,
+      "name": "api.test",
+      "useSSL": true,
+      "ssl": {
+        "cert": "/private/tmp/flyenv-mkcert/demo/api.crt",
+        "key": "/private/tmp/flyenv-mkcert/demo/api.key"
+      }
+    }
+  ]
+}
