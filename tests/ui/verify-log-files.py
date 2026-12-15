@@ -15,6 +15,7 @@ await app.press("id:tab-accessLog")
 await app.waitFor("text:No Logs")
 await app.waitFor("id:nginx-access-log")
 await app.waitFor("id:log-overview")
+expect(app.texts().some(text => text.includes("Operation failed"))).toBe(false)
 const buttons = ["id:log-reveal", "id:log-refresh", "id:log-clear"]
 const enabled = value => buttons.every(id => app.enabled(id) === value)
 await app.waitUntil(() => enabled(false))
@@ -58,6 +59,10 @@ def main():
     with tempfile.TemporaryDirectory(prefix="flyenv-log-test-") as directory:
         (Path(directory) / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
         root = Path(directory)
+        (root / "settings.json").write_text(json.dumps({
+            "locale": "en", "theme": "light", "accent": "#409eff",
+            "editorConfig": {"theme": "auto", "fontSize": 16, "lineHeight": 2},
+        }))
         logs = root / "nginx/common/logs"
         stop = threading.Event()
 

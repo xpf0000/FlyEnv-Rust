@@ -1,22 +1,33 @@
-import { Canvas, computed, token } from "nsh"
+import { Canvas, computed, PanResponder, signal, View } from "nsh"
+import { registerMessages, t } from "../../lang"
 import { drawOverviewRows, previewLineHeight as rowHeight } from "../UI/OverviewCanvas"
 
 // Each preview row has room for 64 fixed-width glyphs in the 80 pt rail.
 const columns = 64
 
+registerMessages("logOverview", {
+  label: ["Log overview", "日志缩略图"],
+  line: ["Line {line} of {total}", "第 {line} 行，共 {total} 行"],
+})
+
 export function LogOverview(p: {
   lines: string[]
   first: number
-  last: number
-  jump(line: number): void
+  scroll: { top: number; viewport: number; total: number }
+  jump(line: number, column: number): void
+  scrollTo(top: number): void
 }) {
+  const height = signal(0)
+  const hover = signal(false)
+  const dragging = signal(false)
+  let drag: { top: number; scrollPerPoint: number } | undefined
+
   const starts = computed(() => {
     const offsets = new Uint32Array(p.lines.length + 1)
     for (let i = 0; i < p.lines.length; i++)
       offsets[i + 1] = offsets[i] + Math.max(1, Math.ceil(p.lines[i].length / columns))
     return offsets
   })
-  let stride = 1
   const lineAt = (previewRow: number) => {
     const offsets = starts()
     let low = 0, high = offsets.length - 1
@@ -27,30 +38,82 @@ export function LogOverview(p: {
     }
     return low
   }
-  return (
-    <Canvas
-      testID="log-overview"
-      accessible={false}
-      class="w-20 shrink-0 bg-editor"
-      onPress={({ position }) => p.jump(lineAt(Math.floor(position.y / rowHeight) * stride))}
-      draw={(ctx, size) => {
+  const sampling = computed(() => {
+    const offsets = starts()
+    const total = offsets[offsets.length - 1]
+    const capacity = Math.max(1, Math.floor(height() / rowHeight))
+    const stride = Math.max(1, Math.ceil(total / capacity))
+    const rows = Math.ceil(total / stride)
+    return { rows, stride }
+  })
+  const metrics = computed(() => {
+    const track = sampling().rows * rowHeight
+    const maxScroll = Math.max(0, p.scroll.total - p.scroll.viewport)
+    // The editor reports physical rows after soft wrapping. Use that extent
+    // for dragging, even when one log line fills several screen rows.
+    const thumb = maxScroll > 0
+      ? Math.min(track, Math.max(4, (p.scroll.viewport / p.scroll.total) * track))
+      : track
+    const travel = track - thumb
+    const top = maxScroll ? Math.min(1, Math.max(0, p.scroll.top / maxScroll)) * travel : 0
+    return { maxScroll, thumb, travel, top }
+  })
+  const release = () => {
+    drag = undefined
+    dragging.set(false)
+  }
+  const responder = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderGrant: () => {
+      const { maxScroll, travel } = metrics()
+      if (!travel) return
+      drag = { top: p.scroll.top, scrollPerPoint: maxScroll / travel }
+      dragging.set(true)
+    },
+    onPanResponderMove: (_, { dy }) => {
+      if (!drag) return
+      p.scrollTo(Math.min(metrics().maxScroll, Math.max(0, drag.top + dy * drag.scrollPerPoint)))
+    },
+    onPanResponderRelease: release,
+    onPanResponderTerminate: release,
+  })
+
+  return <View testID="log-overview" class="relative w-20 shrink-0 overflow-hidden bg-editor"
+    role="scrollbar" accessible
+    accessibilityLabel={t("logOverview.label")}
+    accessibilityValue={{
+      min: 0, max: metrics().maxScroll, now: p.scroll.top,
+      text: t("logOverview.line", { line: p.first + 1, total: p.lines.length }),
+    }}
+    onLayout={({ bounds }) => height.set(bounds.size.height)}
+    onMouseEnter={() => hover.set(true)} onMouseLeave={() => hover.set(false)}
+    onPress={({ position, clickCount }) => {
+      if (!clickCount || !p.lines.length) return
+      const { top, thumb, travel } = metrics()
+      const { stride } = sampling()
+      if (travel && position.y >= top && position.y < top + thumb) return
+      const offsets = starts()
+      const row = Math.min(offsets[p.lines.length] - 1, Math.max(0, Math.floor(position.y / rowHeight) * stride))
+      const line = lineAt(row)
+      const column = (row - offsets[line]) * columns
+      const code = p.lines[line].charCodeAt(column)
+      p.jump(line, column > 0 && code >= 0xdc00 && code <= 0xdfff ? column - 1 : column)
+    }}>
+    <Canvas accessible={false} class="absolute inset-0" style={{ pointerEvents: "none" }}
+      draw={ctx => {
+        if (!p.lines.length) return
         const offsets = starts()
-        const total = offsets[offsets.length - 1]
-        const capacity = Math.max(1, Math.floor(size.height / rowHeight))
-        stride = Math.max(1, Math.ceil(total / capacity))
-        const first = Math.min(p.first, p.lines.length - 1)
-        const last = Math.min(p.last + 1, p.lines.length)
-        const top = Math.floor(offsets[first] / stride) * rowHeight
-        ctx.fillStyle = token("log-text")
-        ctx.globalAlpha = 0.12
-        ctx.fillRect(0, top, size.width, Math.ceil(offsets[last] / stride) * rowHeight - top)
-        drawOverviewRows(ctx, Math.ceil(total / stride), index => {
+        const { rows, stride } = sampling()
+        drawOverviewRows(ctx, rows, index => {
           const row = index * stride
           const line = lineAt(row)
           const start = (row - offsets[line]) * columns
           return p.lines[line].slice(start, start + columns)
         })
-      }}
-    />
-  )
+      }} />
+    <If when={metrics().travel > 0 && (hover() || dragging())}>
+      <View testID="log-overview-thumb" accessible={false} class="absolute inset-x-0 bg-log-text/20"
+        style={{ top: metrics().top, height: metrics().thumb }} {...responder.panHandlers} />
+    </If>
+  </View>
 }

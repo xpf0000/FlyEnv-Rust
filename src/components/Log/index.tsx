@@ -47,6 +47,7 @@ export function LogView(p: {
   const toolWidth = drawer || fileCard ? 52 : undefined
   const follow = signal(application)
   let contentHeight = -1
+  const scroll = signal({ top: 0, viewport: 0, total: 0 })
   const loaded = signal(!!p.missingFile)
   const clearing = signal(false)
   const readError = signal("")
@@ -173,6 +174,7 @@ export function LogView(p: {
                   softWrap
                   decorations={colors()}
                   onScroll={({ offset, contentSize, size }) => {
+                    scroll.set({ top: offset.y, viewport: size.height, total: contentSize.height })
                     if (application) {
                       const atEnd = offset.y + size.height >= contentSize.height - 1
                       if (atEnd || contentHeight === contentSize.height) follow.set(atEnd)
@@ -194,8 +196,9 @@ export function LogView(p: {
                 <LogOverview
                   lines={lines()}
                   first={visible().start.line}
-                  last={visible().end.line}
-                  jump={(line) => editor?.revealPosition({ line, column: 0 }, true)}
+                  scroll={scroll()}
+                  scrollTo={top => editor?.setScrollOffset({ x: 0, y: top })}
+                  jump={(line, column) => editor?.revealPosition({ line, column }, true)}
                 />
               </View>
             </If>

@@ -48,6 +48,40 @@ test("an empty file keeps its editor and file actions, then follows new content"
 })
 
 
+test("dragging the log overview scrolls a read-only editor with real soft wrapping", async () => {
+  const app = await open("./LogReaderProbe.tsx", { platform: "macos", width: 900, height: 600 })
+  await app.press("id:load-wrapped")
+  await app.waitFor("id:fixture-log")
+  await app.waitFor("id:log-overview")
+  await app.waitUntil(() => app.texts().some(text => text.includes("fixture-0")))
+  const first = () => Number(app.accessibility("id:log-overview")?.value?.match(/\d+/)?.[0] ?? 0)
+  expect(first()).toBe(1)
+  await app.hover("id:log-overview")
+  await app.waitFor("id:log-overview-thumb")
+  await app.drag("id:log-overview-thumb", { y: 125 })
+  await app.waitUntil(() => first() > 35)
+  expect(app.texts().some(text => text.includes("fixture-0"))).toBe(false)
+  await app.drag("id:log-overview-thumb", { y: -125 })
+  await app.waitUntil(() => first() <= 3)
+  expect(app.texts().some(text => text.includes("fixture-0"))).toBe(true)
+})
+
+
+test("a single wrapped log line can scroll within the same logical line", async () => {
+  const app = await open("./LogReaderProbe.tsx", { platform: "macos", width: 900, height: 600 })
+  await app.press("id:long-line")
+  await app.waitFor("id:log-overview")
+  await app.hover("id:log-overview")
+  await app.waitFor("id:log-overview-thumb")
+  const top = () => app.layout("id:log-overview-thumb")?.y ?? -1
+  const initial = top()
+  await app.drag("id:log-overview-thumb", { y: 110 })
+  await app.waitUntil(() => top() > initial + 80)
+  await app.press("id:log-overview", { position: { x: 12, y: 230 } })
+  await app.waitUntil(() => top() > initial + 180)
+  expect(app.accessibility("id:log-overview")?.value?.match(/\d+/g)).toEqual(["1", "1"])
+})
+
 test("visible INI decorations use logical lines and UTF-16 columns", () => {
   const lines = ["ignored", '測🟢 42 [warn] "3" 1', " ; comment", "[section]", "port = 8000"]
   const marks = logDecorations(lines, { start: { line: 1, column: 4 }, end: { line: 4, column: 11 } })

@@ -94,6 +94,8 @@ export default function EditorSettings() {
     if (mounted) families.set(result.families)
   }).catch(error => { if (mounted) fail(error) })
   const text = signal(example)
+  const scroll = signal({ top: 0, viewport: 0, total: 0 })
+  let left = 0
   let editor!: EditorRef
   const { lines, visible, colors, update: readVisible } = visibleIni(text, () => editor)
   return (
@@ -121,8 +123,13 @@ export default function EditorSettings() {
             {...editorLook} fontFamily={editorFamily()} fontSize={editorSize().fontSize}
             lineHeight={editorSize().lineHeight} value={text()} onChange={({ value }) => text.set(value)}
             language="ini" scrollBeyondLastLine={false} lineNumbers ref={editor}
-            highlighting={false} decorations={colors()} onScroll={() => void readVisible()} />
-          <LogOverview lines={lines()} first={visible().start.line} last={visible().end.line}
+            highlighting={false} decorations={colors()} onScroll={({ offset, size, contentSize }) => {
+              left = offset.x
+              scroll.set({ top: offset.y, viewport: size.height, total: contentSize.height })
+              void readVisible()
+            }} />
+          <LogOverview lines={lines()} first={visible().start.line} scroll={scroll()}
+            scrollTo={top => editor?.setScrollOffset({ x: left, y: top })}
             jump={line => editor?.revealPosition({ line, column: 0 }, true)} />
         </View>
       </View>

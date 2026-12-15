@@ -38,6 +38,14 @@ function Probe() {
             refused = !refused
           }}
         />
+        <Action id="load-wrapped" label="Load wrapped fixture" onPress={() => {
+          content = Array.from({ length: 340 }, (_, index) =>
+            "[warn] fixture-" + index + (index % 7 ? " brief" : " 包含重复长文字".repeat(40)),
+          ).join("\n")
+        }} />
+        <Action id="long-line" label="One line" onPress={() => {
+          content = "[warn] " + "wrapped text ".repeat(1500)
+        }} />
         <Text>{action()}</Text>
       </View>
       <LogView

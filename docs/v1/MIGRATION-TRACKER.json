@@ -80,6 +80,8 @@
       ],
       "implementation": [
         "src/components/Log/index.tsx",
+        "src/components/Log/Overview.tsx",
+        "src/modules/Setup/EditorSettings.tsx",
         "src/modules/Nginx/Files.tsx",
         "src/modules/Redis/Module.tsx"
       ],
@@ -101,6 +103,7 @@
       },
       "evidence": [
         "docs/v1/evidence/macos/log-files.log",
+        "docs/v1/evidence/macos/log-toolbar/README.md",
         "docs/v1/evidence/macos/log-error.png",
         "docs/v1/evidence/macos/release-preflight-1044e6e.md",
         "docs/v1/evidence/macos/release-preflight-9fcd5da.md"
