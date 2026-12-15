@@ -1,0 +1,10 @@
+macOS arm64, native picker. Diagnostic and regular runs exited 0.
+Diagnostic private PIDs 52796, 52882. Regular private PIDs 52996, 53131.
+Two real selections, three native cancellations, one app reopen in each successful run.
+
+ZIP CRC verified; 621 license files in the archive.
+ZIP: 25370561 bytes SHA-256 c412f512a098689dac765a574a9cd3f031a124896d423d3c4c5d2187f7980724
+Unpacked com.flyenv.native.poc 0.1.0 build 1, valid ad-hoc signature, arm64 executable; 51366704 bytes SHA-256 f9a78b6a98895de56346e3b0fbeef04cc554892378de8403ca34dad315255f3e.
+ZIP CRC verified; 621 license files in the archive.
+ZIP: 25370561 bytes SHA-256 c412f512a098689dac765a574a9cd3f031a124896d423d3c4c5d2187f7980724
+Unpacked com.flyenv.native.poc 0.1.0 build 1, valid ad-hoc signature, arm64 executable; 51366704 bytes SHA-256 f9a78b6a98895de56346e3b0fbeef04cc554892378de8403ca34dad315255f3e.

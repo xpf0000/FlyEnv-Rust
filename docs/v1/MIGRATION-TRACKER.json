@@ -7548,8 +7548,8 @@
           "result": "APPROVED"
         },
         "post": {
-          "reviewer": "rustfs_backend_check",
-          "result": "RECHECK_PENDING"
+          "reviewer": "rustfs_picker",
+          "result": "APPROVED"
         }
       },
       "findings": [
@@ -7559,19 +7559,20 @@
         },
         {
           "stage": "post",
-          "resolution": "私有自选卷和默认卷的 cwd、相对凭据、无效路径、跨重开映射和真实对象验证；实际系统面板待验。"
+          "resolution": "私有自选卷和默认卷的 cwd、相对凭据、无效路径、跨重开映射和真实对象已验证。解包后真实系统目录面板独立复跑两次，分别持久化两个安装所选设置，三次取消保持原配置。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/rustfs/README.md",
         "docs/v1/evidence/macos/rustfs-upstream.md",
-        "docs/v1/evidence/macos/rustfs.md"
+        "docs/v1/evidence/macos/rustfs.md",
+        "docs/v1/evidence/macos/release-preflight-c1132eb.md"
       ],
       "platformRuns": {
         "macos": {
-          "command": "python3 -B tests/ui/verify-rustfs.py --archive-dir OFFICIAL_ARCHIVE_DIR --screenshots-dir OUTPUT",
+          "command": "python3 -B tests/ui/verify-packaged-rustfs-picker.py --app UNPACKED_APP --archive OFFICIAL_ARCHIVE",
           "exitCode": 0,
-          "artifact": "docs/v1/evidence/macos/rustfs.md"
+          "artifact": "docs/v1/evidence/macos/release-preflight-c1132eb.md"
         }
       }
     },

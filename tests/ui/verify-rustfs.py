@@ -13,6 +13,7 @@ import socket
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import time
 
 
 def source_root():
@@ -241,10 +242,12 @@ def verify_running(binary, data, api, console, credentials):
     return pid
 
 
-def install(step, binary, version, output):
+def install(step, binary, version, output, *, online):
     action = "package-" + version
     step(press("tab-versions") + wait("tab-static") + no_sources() + enabled(action) + press(action))
-    for _ in range(6):
+    deadline = time.monotonic() + (1500 if online else 150)
+    transferred = 0
+    while time.monotonic() < deadline:
         step(f'const value = () => app.accessibility("id:{action}")?.label ?? ""\n'
              'const retry = () => value().startsWith("Retry ")\n'
              'try { await app.waitUntil(() => value().startsWith("Uninstall ") || retry(), {timeout:18000}) } catch {}\n'
@@ -259,6 +262,17 @@ def install(step, binary, version, output):
             assert "Mach-O 64-bit executable arm64" in subprocess.check_output(
                 ["/usr/bin/file", "-b", binary], text=True, timeout=5)
             return
+        if online:
+            for partial in binary.parent.parent.glob(".transfer-*/download.zip"):
+                if not partial.is_file():
+                    continue
+                try:
+                    size = partial.stat().st_size
+                except FileNotFoundError:
+                    continue
+                if size > transferred:
+                    transferred = size
+                    print(f"RustFS {version} fetched {size:,} bytes into the private stage", flush=True)
     raise TimeoutError(f"RustFS {version} was not published into its managed directory.")
 
 
@@ -310,7 +324,7 @@ def release_workflow(base, env, output, version, archive):
         with live_window("App.tsx", home, env=env, startup_timeout=1200) as step:
             step(viewport(width) + ENTER)
             if language == "en":
-                install(step, binary, version, output)
+                install(step, binary, version, output, online=archive is None)
                 step(config_page() + selected("code") + wait(CODE) + edit_text(code)
                      + press("config-save") + save_notice(language) + shot("config-code"))
                 assert conf.read_text() == code

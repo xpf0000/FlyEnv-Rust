@@ -13,7 +13,8 @@ if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--launch" {
     let bundle = URL(fileURLWithPath: CommandLine.arguments[2]).resolvingSymlinksInPath()
     let fixture = URL(fileURLWithPath: CommandLine.arguments[3]).resolvingSymlinksInPath()
     guard isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-site-tls-")
-            || isPrivateFixture(fixture, prefix: "flyenv-release-mongodb-"),
+            || isPrivateFixture(fixture, prefix: "flyenv-release-mongodb-")
+            || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
           let id = Bundle(url: bundle)?.bundleIdentifier, id == "com.flyenv.native.poc"
     else { exit(2) }
     let existing = Set(NSRunningApplication.runningApplications(withBundleIdentifier: id).map(\.processIdentifier))
@@ -314,7 +315,8 @@ func confirmPanel(accepting titles: [String], matching destination: (AXUIElement
 
 func choosePrivateFolder() -> Int32 {
     let requested = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
-    guard isPrivateFixture(requested.deletingLastPathComponent()),
+    let fixture = requested.deletingLastPathComponent()
+    guard isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
           requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
           (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }

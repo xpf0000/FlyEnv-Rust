@@ -16,7 +16,7 @@ macOS arm64。英文浅色 1200×800，简体中文深色 900×800。两份官�
 
 侧栏真实显示原有宽形 SVG，停止和运行颜色各自保留。数据标签英中与原版的起点分别相差 0.5 点和 0 点，Common 恢复固定 24 点的底部留白。底栏按钮各组同原 Vue 顺序和连边，NSH 与原版的分隔线颜色、阴影和字缘略有差异。 [像素记录](rustfs/native-final-paired.log)
 
-本轮 AppKit 自选卷从持久化夹具进入实际后端。Native NSOpenPanel 选择与取消、浏览器标签实见、无缓存冷下载、Intel 实机、显式 mTLS、两版共用卷迁移、旧版数据副本、托盘和 MCP 消费者仍各自待验。
+普通开发窗口的自选卷由持久化夹具进入后端。随后用独立解包的本地预检应用两轮实点系统选择器，分别选择两个不同安装的实际目录，三次取消保留原配置，重开恢复。同一操作的首轮 AX 面板识别超时，两个复跑均退出 0。浏览器标签、无缓存冷下载、Intel 运行、显式 mTLS、两版共用卷迁移、旧版数据副本、托盘和 MCP 消费者继续验证。 [实际系统面板](release-preflight-c1132eb.md)
 
 ```sh
 python3 -B tests/ui/verify-rustfs.py --archive-dir OFFICIAL_ARCHIVE_DIR --screenshots-dir OUTPUT
