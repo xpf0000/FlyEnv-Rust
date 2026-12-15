@@ -7330,6 +7330,236 @@
       }
     },
     {
+      "id": "RFS1",
+      "owner": "RustFS 五页、侧栏及 Service 数据目录行",
+      "source": [
+        "src/render/components/Rustfs/Module.ts",
+        "src/render/components/Rustfs/Index.vue",
+        "src/render/components/Rustfs/aside.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/rustfs.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/rustfs-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "原版五页、无装与有装初始页、双语空态及工具顺序已在 Electron 实测。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/rustfs/README.md",
+        "docs/v1/evidence/macos/rustfs-upstream.md"
+      ]
+    },
+    {
+      "id": "RFS2",
+      "owner": "RustFS Static 和本机发现",
+      "source": [
+        "src/render/components/Rustfs/Index.vue",
+        "src/fork/module/RustFS/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/rustfs.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/rustfs-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "原版目录与真实官方归档按 tag、架构和摘要核对。arm64 稳定及预发行二进制已独立运行，Intel 校验到归档。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/rustfs/README.md",
+        "docs/v1/evidence/macos/rustfs-upstream.md"
+      ]
+    },
+    {
+      "id": "RFS3",
+      "owner": "RustFS Code/Common 和配置草稿",
+      "source": [
+        "src/render/components/Rustfs/Config.vue",
+        "src/render/components/Conf/common.vue",
+        "src/fork/module/RustFS/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/rustfs.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/rustfs-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "原版 20 字段、五组、模式草稿、空种子及隐藏默认动作已经核对。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/rustfs/README.md",
+        "docs/v1/evidence/macos/rustfs-upstream.md"
+      ]
+    },
+    {
+      "id": "RFS4",
+      "owner": "RustFS per-bin 目录和实际数据卷",
+      "source": [
+        "src/render/components/Rustfs/Index.vue",
+        "src/render/components/Rustfs/setup.ts",
+        "src/render/components/Rustfs/aside.vue",
+        "src/fork/module/RustFS/index.ts",
+        "scripts/rustfs-start-test.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/rustfs.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/rustfs-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "d6feaa21 的当前目录与单个点参数在两个 ARM 发行包验证；选取目标和运行快照按真实安装绑定。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/rustfs/README.md",
+        "docs/v1/evidence/macos/rustfs-upstream.md"
+      ]
+    },
+    {
+      "id": "RFS5",
+      "owner": "RustFS 实例、Console 与两条日志",
+      "source": [
+        "src/render/components/Rustfs/Index.vue",
+        "src/render/components/Rustfs/Logs.vue",
+        "src/fork/module/RustFS/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/rustfs.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/rustfs-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "两份官方二进制独立验证两回环监听、S3 鉴权与写读、Console 浏览器导航、停机和重开。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/rustfs/README.md",
+        "docs/v1/evidence/macos/rustfs-upstream.md"
+      ]
+    },
+    {
+      "id": "RFS6",
+      "owner": "RustFS 公共消费者、关机与受管移除",
+      "source": [
+        "src/render/components/Rustfs/Module.ts",
+        "src/render/components/Rustfs/aside.vue",
+        "src/render/components/Rustfs/setup.ts",
+        "src/fork/module/RustFS/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/rustfs.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/rustfs-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rustup_page",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "统一运行协议与 per-bin 数据目录，受管包删除保留数据、配置与日志。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/rustfs/README.md",
+        "docs/v1/evidence/macos/rustfs-upstream.md"
+      ]
+    },
+    {
       "id": "surface.app-log",
       "owner": "Application journal / AppLog drawer",
       "source": [
