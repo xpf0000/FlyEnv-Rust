@@ -19,6 +19,7 @@ import { createNeo4jModule } from "../modules/Neo4j/Module"
 import { createZincSearchModule } from "../modules/ZincSearch/Module"
 import { createRustFSModule } from "../modules/RustFS/Module"
 import { createHttpServeModule } from "../modules/HttpServe/Module"
+import { createMkCertModule } from "../modules/MkCert/Module"
 import { createGitModule } from "../modules/Git/Module"
 import { createTemporalModule } from "../modules/Temporal/Module"
 import { createTemporalCliModule } from "../modules/TemporalCli/Module"
@@ -97,7 +98,7 @@ const creator: ReturnType<typeof projectCreation> = projectCreation(hosts.fromPr
 
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([startup.definition, createCronModule(), createToolsModule(), createGitModule(), hosts,
+  buildNavigation([startup.definition, createCronModule(), createToolsModule(), createGitModule(), hosts, createMkCertModule(sessions),
     ...createPhpModules(() => modules.activeId(), sessions, openLicense, platform.os === "macos" ?
       (current, php) => createComposerTab(sessions, current, php) : undefined, platform.os === "macos" ? creator : undefined),
     createHttpServeModule({

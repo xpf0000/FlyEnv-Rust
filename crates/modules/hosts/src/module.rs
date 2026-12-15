@@ -98,6 +98,21 @@ impl HostModule {
         Ok(bindings)
     }
 
+    pub fn sites(&self) -> Result<SiteList> {
+        self.sites.list()
+    }
+
+    pub fn save_site(
+        &self,
+        revision: &str,
+        id: Option<&str>,
+        draft: SiteDraft,
+    ) -> Result<SiteList> {
+        let _edit = lock(&self.mutation)?;
+        let saved = self.sites.save(revision, id, draft)?;
+        Ok(self.apply(saved))
+    }
+
     fn apply(&self, mut result: SiteList) -> SiteList {
         let feedback = match (self.apply)() {
             Ok((warnings, staged)) => {
@@ -157,11 +172,7 @@ impl SoftwareModule for HostModule {
             }),
             ModuleOperation::new("sites", |_: Empty| self.sites.list_with_cleanup_status()),
             ModuleOperation::new("saveSite", |args: Save| {
-                let _edit = lock(&self.mutation)?;
-                let saved = self
-                    .sites
-                    .save(&args.revision, args.id.as_deref(), args.site)?;
-                Ok(self.apply(saved))
+                self.save_site(&args.revision, args.id.as_deref(), args.site)
             }),
             ModuleOperation::new("removeSite", |args: Remove| {
                 let _edit = lock(&self.mutation)?;

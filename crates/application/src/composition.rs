@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+mod mkcert;
 use crate::registry::ModuleRegistry;
 use flyenv_hosts::Sites;
 use flyenv_nginx::{MANIFEST, NginxModule};
@@ -112,6 +114,47 @@ pub(crate) fn register(
     let caddy_store = site_store.clone();
     let hosts_root = root.to_owned();
     let hosts_registry = shared.clone();
+    #[cfg(target_os = "macos")]
+    let host_slot = Arc::new(Mutex::new(None::<Weak<flyenv_hosts::HostModule>>));
+    #[cfg(target_os = "macos")]
+    {
+        let slot = host_slot.clone();
+        let modules = shared.clone();
+        let hosts = move || {
+            let closing = || Error::new("closing", "Sites are unavailable");
+            let registry = modules.get().and_then(Weak::upgrade).ok_or_else(closing)?;
+            registry.get(flyenv_hosts::MANIFEST.type_flag)?;
+            lock(&slot)?
+                .as_ref()
+                .and_then(Weak::upgrade)
+                .ok_or_else(closing)
+        };
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
+        let terminals = terminals.clone();
+        registry.register(flyenv_mkcert::MANIFEST, move || {
+            let read = hosts.clone();
+            let write = hosts.clone();
+            let source = directory.canonicalize()?;
+            let dest = source.clone();
+            Ok(Arc::new(flyenv_mkcert::MkCertModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+                terminals.clone(),
+                Arc::new(move || {
+                    Ok(read()?
+                        .sites()?
+                        .items
+                        .iter()
+                        .map(|site| mkcert::target(&source, site))
+                        .collect())
+                }),
+                Arc::new(move |site| mkcert::enable(&dest, write()?.as_ref(), site)),
+            )?))
+        })?;
+    }
     registry.register(flyenv_hosts::MANIFEST, move || {
         let sites = open_sites(&site_store, &hosts_root)?;
         let nginx = nginx_instance.clone();
@@ -253,7 +296,12 @@ pub(crate) fn register(
             }
             Ok(bindings)
         }));
-        Ok(Arc::new(host_module))
+        let host_module = Arc::new(host_module);
+        #[cfg(target_os = "macos")]
+        {
+            *lock(&host_slot)? = Some(Arc::downgrade(&host_module));
+        }
+        Ok(host_module)
     })?;
     let directory = root.to_owned();
     #[cfg(target_os = "macos")]

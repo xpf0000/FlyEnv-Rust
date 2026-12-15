@@ -1267,6 +1267,7 @@ dependencies = [
  "flyenv-meilisearch",
  "flyenv-memcached",
  "flyenv-minio",
+ "flyenv-mkcert",
  "flyenv-module-api",
  "flyenv-mongodb",
  "flyenv-mysql-family",
@@ -1624,6 +1625,22 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "tempfile",
+]
+
+[[package]]
+name = "flyenv-mkcert"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "flyenv-terminal",
+ "regex",
+ "reqwest",
+ "rustix",
+ "serde",
  "tempfile",
 ]
 

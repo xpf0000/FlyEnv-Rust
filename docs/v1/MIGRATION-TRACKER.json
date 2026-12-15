@@ -9022,6 +9022,337 @@
         "docs/v1/evidence/macos/roadrunner.md"
       ],
       "platformRuns": {}
+    },
+    {
+      "id": "MKC1",
+      "owner": "MkCert 普通入口",
+      "source": [
+        "src/render/components/MkCert/Module.ts",
+        "src/render/components/MkCert/aside.vue",
+        "src/render/components/MkCert/Index.vue",
+        "src/render/components/MkCert/Certs.vue"
+      ],
+      "implementation": [
+        "src/modules/MkCert/Module.tsx",
+        "src/modules/MkCert/Certs.tsx"
+      ],
+      "acceptance": "docs/v1/modules/mkcert.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/mkcert-pre.md",
+        "post": "docs/v1/reviews/mkcert-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mkcert_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mkcert_visual",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "仅三个页签，站点组顺序 23。"
+        },
+        {
+          "stage": "post",
+          "resolution": "版本下拉宽度随路径调整，共享暗色主题差异待核。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/mkcert/README.md",
+        "docs/v1/evidence/macos/mkcert.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "MKCERT_TEST_BIN=\"$BIN\" python3 -B tests/ui/verify-mkcert.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/mkcert.md"
+        }
+      }
+    },
+    {
+      "id": "MKC2",
+      "owner": "MkCert 安装发现",
+      "source": [
+        "src/fork/module/MkCert/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/mkcert/src/provider.rs"
+      ],
+      "acceptance": "docs/v1/modules/mkcert.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IMPLEMENTED",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/mkcert-pre.md",
+        "post": "docs/v1/reviews/mkcert-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mkcert_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mkcert_post",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "用户显式选择后用同一 bin 执行。"
+        },
+        {
+          "stage": "post",
+          "resolution": "验证失败重试、成功缓存和替换检测。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/mkcert/README.md",
+        "docs/v1/evidence/macos/mkcert.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "MKCERT_TEST_BIN=\"$BIN\" FLYENV_MKCERT_BINARY=\"$BIN\" cargo test --offline --locked -p flyenv-mkcert --lib -- --include-ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/mkcert.md"
+        }
+      }
+    },
+    {
+      "id": "MKC3",
+      "owner": "MkCert 官方单文件安装",
+      "source": [
+        "src/fork/module/MkCert/index.ts",
+        "src/render/components/MkCert/Index.vue"
+      ],
+      "implementation": [
+        "crates/modules/mkcert/src/releases.rs",
+        "crates/modules/mkcert/src/provider.rs"
+      ],
+      "acceptance": "docs/v1/modules/mkcert.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/mkcert-pre.md",
+        "post": "docs/v1/reviews/mkcert-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mkcert_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mkcert_post",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "原版静态单文件和 Homebrew。"
+        },
+        {
+          "stage": "post",
+          "resolution": "arm64 冷网和缓存通过。MCP 暂未接入。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/mkcert/README.md",
+        "docs/v1/evidence/macos/mkcert.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "MKCERT_TEST_BIN=\"$BIN\" FLYENV_MKCERT_BINARY=\"$BIN\" cargo test --offline --locked -p flyenv-mkcert --lib -- --include-ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/mkcert.md"
+        }
+      }
+    },
+    {
+      "id": "MKC4",
+      "owner": "MkCert 终端与 CA",
+      "source": [
+        "src/render/components/MkCert/MkCertStore.ts",
+        "src/render/components/MkCert/Certs.vue"
+      ],
+      "implementation": [
+        "crates/modules/mkcert/src/task.rs",
+        "src/modules/MkCert/Task.ts"
+      ],
+      "acceptance": "docs/v1/modules/mkcert.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/mkcert-pre.md",
+        "post": "docs/v1/reviews/mkcert-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mkcert_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mkcert_post",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "用户显式操作后启动终端。"
+        },
+        {
+          "stage": "post",
+          "resolution": "真实信任未执行，替身验证取消、重连和收尾。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/mkcert/README.md",
+        "docs/v1/evidence/macos/mkcert.md"
+      ],
+      "platformRuns": {}
+    },
+    {
+      "id": "MKC5",
+      "owner": "MkCert 站点批量签发",
+      "source": [
+        "src/render/components/MkCert/MkCertStore.ts",
+        "src/fork/module/MkCert/batch.ts",
+        "src/render/components/MkCert/Certs.vue"
+      ],
+      "implementation": [
+        "crates/modules/mkcert/src/task.rs",
+        "crates/modules/mkcert/src/batch.rs"
+      ],
+      "acceptance": "docs/v1/modules/mkcert.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IMPLEMENTED",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/mkcert-pre.md",
+        "post": "docs/v1/reviews/mkcert-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mkcert_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mkcert_post",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "去重域名和逐站路径冲突，分离准备与执行。"
+        },
+        {
+          "stage": "post",
+          "resolution": "忽略失效快照，保护非凭据文件及根证书。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/mkcert/README.md",
+        "docs/v1/evidence/macos/mkcert.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "MKCERT_TEST_BIN=\"$BIN\" python3 -B tests/ui/verify-mkcert.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/mkcert.md"
+        }
+      }
+    },
+    {
+      "id": "MKC6",
+      "owner": "MkCert 确认 HTTPS",
+      "source": [
+        "src/render/components/MkCert/MkCertStore.ts",
+        "src/render/components/MkCert/Certs.vue"
+      ],
+      "implementation": [
+        "crates/application/src/composition/mkcert.rs",
+        "crates/modules/hosts/src/module.rs"
+      ],
+      "acceptance": "docs/v1/modules/mkcert.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IMPLEMENTED",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/mkcert-pre.md",
+        "post": "docs/v1/reviews/mkcert-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mkcert_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mkcert_post",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "重新检查凭据与站点。"
+        },
+        {
+          "stage": "post",
+          "resolution": "AutoSSL 变更、文件置换和过期列表已测。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/mkcert/README.md",
+        "docs/v1/evidence/macos/mkcert.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "MKCERT_TEST_BIN=\"$BIN\" python3 -B tests/ui/verify-mkcert.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/mkcert.md"
+        }
+      }
     }
   ]
 }

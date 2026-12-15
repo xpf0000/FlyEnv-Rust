@@ -75,4 +75,5 @@ flyenv-rnacos = { path = "../modules/rnacos" }
 flyenv-zincsearch = { path = "../modules/zincsearch" }
 flyenv-rustfs = { path = "../modules/rustfs" }
 flyenv-http-serve = { path = "../modules/http-serve" }
+flyenv-mkcert = { path = "../modules/mkcert" }
 flyenv-git = { path = "../modules/git" }

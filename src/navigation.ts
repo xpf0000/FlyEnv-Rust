@@ -29,7 +29,6 @@ export const groups = [
   { id: "other", en: "Other", zh: "其他" },
 ]
 export const modules: ModuleEntry[] = [
-  { id: "mkcert", en: "MkCert", zh: "MkCert", group: "site", icon: "sslmake", service: false },
   {
     id: "antigravity",
     en: "Antigravity CLI",

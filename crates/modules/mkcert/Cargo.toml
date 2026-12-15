@@ -1,0 +1,20 @@
+[package]
+name = "flyenv-mkcert"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[target.'cfg(target_os = "macos")'.dependencies]
+flyenv-core = { path = "../../core" }
+flyenv-module-api = { path = "../../module-api" }
+flyenv-platform = { path = "../../platform" }
+flyenv-shared = { path = "../../shared" }
+flyenv-terminal = { path = "../../terminal" }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "stream"] }
+rustix = { version = "1", features = ["fs"] }
+serde = { version = "1", features = ["derive"] }
+tempfile = "3"
+
+[dev-dependencies]
+serde_json = "1"

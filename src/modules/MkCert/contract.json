@@ -1,0 +1,26 @@
+{
+  "module":"mkcert",
+  "Empty":{},
+  "Selected":{"bin":"string"},
+  "Site":{"revision":"string","id":"string","name":"string","cert":"string","key":"string"},
+  "Location":["caroot","cert","key"],
+  "Reveal":{"kind":"Location","bin":"string","id":"string"},
+  "Mode":["install","generate"],
+  "Selection":{"id":"string","revision":"string"},
+  "Plan":{"mode":"Mode","bin":"string","targets":"Selection[]"},
+  "Start":{"ticket":"uint53","confirmed":"boolean","cols":"u32","rows":"u32","resumeOnly":"boolean"},
+  "Opened":{"id":"uint53","pid":"u32?","resumed":"boolean"},
+  "Finish":{"id":"uint53","cancel":"boolean"},
+  "Session":{"id":"uint53"},
+  "Outcome":{"id":"string","cert":"string","key":"string","ok":"boolean","error":"string?"},
+  "operations":{
+    "sites":{"args":"Empty","result":"Site[]"},
+    "caRoot":{"args":"Selected","result":"string"},
+    "reveal":{"args":"Reveal","result":"boolean"},
+    "prepare":{"args":"Plan","result":"uint53"},
+    "discard":{"args":"Session","result":"boolean"},
+    "openTerminal":{"args":"Start","result":"Opened"},
+    "finish":{"args":"Finish","result":"Outcome[]"},
+    "confirm":{"args":"Session","result":"Outcome[]"}
+  }
+}
