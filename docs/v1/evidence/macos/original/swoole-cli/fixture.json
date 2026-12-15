@@ -1,0 +1,138 @@
+{
+  "module": "swoole-cli",
+  "rows": [
+    {
+      "typeFlag": "swoole-cli",
+      "version": "6.2.5",
+      "path": "/private/tmp/flyenv-swoole/app/swoole-cli/6.2.5",
+      "bin": "/private/tmp/flyenv-swoole/app/swoole-cli/6.2.5/swoole-cli",
+      "note": "Managed",
+      "enable": true,
+      "error": null
+    },
+    {
+      "typeFlag": "swoole-cli",
+      "version": "6.1.7",
+      "path": "/private/tmp/flyenv-swoole/app/swoole-cli/6.1.7",
+      "bin": "/private/tmp/flyenv-swoole/app/swoole-cli/6.1.7/swoole-cli",
+      "note": "External",
+      "enable": true,
+      "error": null
+    },
+    {
+      "typeFlag": "swoole-cli",
+      "version": null,
+      "path": "/private/tmp/flyenv-swoole/app/swoole-cli/unavailable",
+      "bin": "/private/tmp/flyenv-swoole/app/swoole-cli/unavailable/swoole-cli",
+      "note": "",
+      "enable": false,
+      "error": "Swoole CLI version unavailable"
+    }
+  ],
+  "projects": [
+    {
+      "id": "swoole-1",
+      "typeFlag": "swoole-cli",
+      "path": "/private/tmp/flyenv-swoole/projects/Native project",
+      "comment": "Local API",
+      "isService": true,
+      "binBin": "/private/tmp/flyenv-swoole/app/swoole-cli/6.2.5/swoole-cli",
+      "binVersion": "6.2.5",
+      "binPath": "/private/tmp/flyenv-swoole/app/swoole-cli/6.2.5",
+      "runCommand": "swoole-cli server.php 38081",
+      "runFile": "",
+      "commandType": "command",
+      "projectPort": 38081,
+      "configPath": [
+        {
+          "name": "Swoole CLI",
+          "path": "/private/tmp/flyenv-swoole/projects/Native project/server.php"
+        }
+      ],
+      "additionalProjectPorts": [],
+      "logPath": [],
+      "pidPath": "",
+      "isSudo": false,
+      "envVarType": "specify",
+      "envVar": "APP_ENV=development",
+      "envFile": "",
+      "runInTerminal": false,
+      "swooleCliPreset": "native",
+      "swooleCliScriptPath": "/private/tmp/flyenv-swoole/projects/Native project/server.php",
+      "state": {
+        "isRun": true,
+        "running": false
+      }
+    },
+    {
+      "id": "swoole-2",
+      "typeFlag": "swoole-cli",
+      "path": "/private/tmp/flyenv-swoole/projects/Octane project",
+      "comment": "Framework app",
+      "isService": true,
+      "binBin": "/private/tmp/flyenv-swoole/app/swoole-cli/6.1.7/swoole-cli",
+      "binVersion": "6.1.7",
+      "binPath": "/private/tmp/flyenv-swoole/app/swoole-cli/6.1.7",
+      "runCommand": "swoole-cli artisan octane:start --server=swoole --host=127.0.0.1 --port=38082",
+      "runFile": "",
+      "commandType": "command",
+      "projectPort": 38082,
+      "configPath": [
+        {
+          "name": "Swoole CLI",
+          "path": "/private/tmp/flyenv-swoole/projects/Octane project/config/octane.php"
+        }
+      ],
+      "additionalProjectPorts": [],
+      "logPath": [],
+      "pidPath": "",
+      "isSudo": false,
+      "envVarType": "none",
+      "envVar": "",
+      "envFile": "",
+      "runInTerminal": false,
+      "swooleCliPreset": "laravel-octane",
+      "swooleCliScriptPath": "",
+      "state": {
+        "isRun": false,
+        "running": false
+      }
+    }
+  ],
+  "path": [],
+  "static": [
+    {
+      "typeFlag": "swoole-cli",
+      "name": "Swoole CLI-6.2.5",
+      "version": "6.2.5",
+      "url": "https://github.com/swoole/swoole-cli/releases/download/v6.2.5.0/swoole-cli-v6.2.5-macos-arm64.tar.xz",
+      "appDir": "/private/tmp/flyenv-swoole/app/swoole-cli/6.2.5",
+      "bin": "/private/tmp/flyenv-swoole/app/swoole-cli/6.2.5/swoole-cli",
+      "installed": true,
+      "downloaded": true,
+      "downing": false
+    },
+    {
+      "typeFlag": "swoole-cli",
+      "name": "Swoole CLI-6.2.4",
+      "version": "6.2.4",
+      "url": "https://github.com/swoole/swoole-cli/releases/download/v6.2.4.0/swoole-cli-v6.2.4-macos-arm64.tar.xz",
+      "appDir": "/private/tmp/flyenv-swoole/app/swoole-cli/6.2.4",
+      "bin": "/private/tmp/flyenv-swoole/app/swoole-cli/6.2.4/swoole-cli",
+      "installed": false,
+      "downloaded": false,
+      "downing": false
+    },
+    {
+      "typeFlag": "swoole-cli",
+      "name": "Swoole CLI-6.1.7",
+      "version": "6.1.7",
+      "url": "https://github.com/swoole/swoole-cli/releases/download/v6.1.7.0/swoole-cli-v6.1.7-macos-arm64.tar.xz",
+      "appDir": "/private/tmp/flyenv-swoole/app/swoole-cli/6.1.7",
+      "bin": "/private/tmp/flyenv-swoole/app/swoole-cli/6.1.7/swoole-cli",
+      "installed": true,
+      "downloaded": true,
+      "downing": false
+    }
+  ]
+}
