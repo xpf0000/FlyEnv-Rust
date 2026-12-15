@@ -62,7 +62,7 @@ V1 只执行 macOS 的实现和验收。Linux 早期工作区和发行包的命�
 | 外观与语言 | `nsh test tests/ui/Appearance.test.tsx --target macos` | 检查共享控件和翻译；磁盘偏好及跨进程恢复由下一行覆盖。 |
 | 跨层工作流 | `python3 scripts/verify-workflow.py` | macOS、网络、Homebrew。验证真实下载、保存后的磁盘内容、HTTP 200 和正文、access.log、只读 brew 命令、重启后偏好；会更新工作树中的部分截图。 |
 
-Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json`、`ohmyrust gate --cwd "$PWD" --strict --json`、`ohmyrust deps --cwd "$PWD" --json`。若严格质量门报错，先定位文件。已知 NSH 0.8.1 生成的 runner 含无 reason 的 allow 属性；历史工作树检查与干净检出结果分别保存在 Gate 6。此次修改的结果以实际命令输出为准。需要重建时可复用同一绝对路径的 CARGO_TARGET_DIR，统一设置后再调用 cargo 和 nsh，减少重复编译。[质量门对照](GATE-6.md) · [打包命令](../README.md)
+Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json`、`ohmyrust deps --cwd "$PWD" --json`，按上表运行受影响包的 Clippy 和测试。当前 `ohmyrust gate --cwd "$PWD" --strict --json` 会启动未过滤的 `cargo test`，仅在工作区集成或发行验收时运行。若严格质量门报错，先定位文件。已知 NSH 0.8.1 生成的 runner 含无 reason 的 allow 属性；历史工作树检查与干净检出结果分别保存在 Gate 6。此次修改的结果以实际命令输出为准。需要重建时可复用同一绝对路径的 CARGO_TARGET_DIR，统一设置后再调用 cargo 和 nsh，减少重复编译。[质量门对照](GATE-6.md) · [打包命令](../README.md)
 
 ## 下一项任务从哪里开始
 
