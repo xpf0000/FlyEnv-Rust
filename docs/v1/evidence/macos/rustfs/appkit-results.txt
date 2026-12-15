@@ -1,0 +1,14 @@
+macOS arm64, final normal AppKit run, exit 0, 56 screenshots captured.
+
+RustFS en: first visit Static, empty Service, blank Code, Common and both missing log pages
+RustFS zh: first visit Static, empty Service, blank Code, Common and both missing log pages
+RustFS 1.1.0-preview.1: official archive cache, private API 59360 and Console 59361
+RustFS en 1.1.0-preview.1: owned PID 37324; Console root navigates to HTML; anonymous and incorrect credentials rejected
+RustFS 1.1.0-preview.1: config-save restarted the same volume as PID 37390, Console disabled; explicit Stop released both endpoints
+RustFS zh 1.1.0-preview.1: owned PID 37504; Console root navigates to HTML; anonymous and incorrect credentials rejected
+RustFS 1.1.0-preview.1: authenticated identical object after app reopen; uninstall while running retained configuration, logs and volume
+RustFS 1.0.7: official archive cache, private API 61060 and Console 61061
+RustFS en 1.0.7: owned PID 37729; Console root navigates to HTML; anonymous and incorrect credentials rejected
+RustFS 1.0.7: config-save restarted the same volume as PID 37803, Console disabled; explicit Stop released both endpoints
+RustFS zh 1.0.7: owned PID 37913; Console root navigates to HTML; anonymous and incorrect credentials rejected
+RustFS 1.0.7: authenticated identical object after app reopen; uninstall while running retained configuration, logs and volume

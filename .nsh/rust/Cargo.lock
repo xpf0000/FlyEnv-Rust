@@ -1279,6 +1279,7 @@ dependencies = [
  "flyenv-rabbitmq",
  "flyenv-redis",
  "flyenv-rnacos",
+ "flyenv-rustfs",
  "flyenv-sdkman",
  "flyenv-shared",
  "flyenv-startup-group",
@@ -1804,6 +1805,20 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "flyenv-rustfs"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "native-tls",
+ "reqwest",
+ "serde",
  "tempfile",
 ]
 

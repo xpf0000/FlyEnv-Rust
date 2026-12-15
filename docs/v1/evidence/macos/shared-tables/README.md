@@ -16,3 +16,5 @@
 python3 -B tests/parity/original-renderer/zincsearch-probe.py --original-checkout ../FlyEnv --shared-widths --screenshots-dir ORIGINAL_OUTPUT
 python3 -B tests/ui/verify-shared-tables.py --screenshots-dir NATIVE_OUTPUT
 ```
+
+同一 macOS 构建还通过原生 Static suite 2/2、ServiceTable suite 3/3、Nginx 真实 Common 三场景，并用已有本机 Nginx 与 Redis 在隔离根完成 HTTP 200、RESP PONG、配置读取、分别停机和端口清理。Redis 在 Nginx 停止后保持响应。

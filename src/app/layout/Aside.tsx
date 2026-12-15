@@ -78,7 +78,11 @@ export default function Aside(p: {
                   ? "tint-primary"
                   : "tint-foreground"
             }
-            style={{ width: v().asideIcon?.size ?? 18, height: v().asideIcon?.size ?? 18 }}
+            style={{
+              width: v().asideIcon?.size ?? 18,
+              height: v().asideIcon?.size ?? 18,
+              objectFit: v().asideIcon?.contain ? "contain" : undefined,
+            }}
           />
         </View>
         <If when={!p.folded}>

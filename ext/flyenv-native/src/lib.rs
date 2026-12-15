@@ -209,6 +209,19 @@ impl FlyEnv {
             .map(|path| path.to_string_lossy().into_owned()))
     }
 
+    /// A directory setting stores only the path picked in the folder dialog.
+    pub async fn choose_config_directory(current: String) -> Result<Option<String>, String> {
+        let mut dialog = nsh_core::file_dialog::OpenDialog::folders();
+        let path = std::path::Path::new(&current);
+        if path.is_absolute() {
+            dialog = dialog.directory(path);
+        }
+        Ok(pick_paths(dialog)
+            .await?
+            .and_then(|paths| paths.into_iter().next())
+            .map(|path| path.to_string_lossy().into_owned()))
+    }
+
     /// Bind only the actual path returned by the operating system picker.
     pub async fn choose_project_file(
         module_id: String,

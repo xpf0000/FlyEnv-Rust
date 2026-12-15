@@ -1,0 +1,17 @@
+{
+  "module": "rustfs",
+  "Empty": {},
+  "Target": {
+    "bin": "string"
+  },
+  "operations": {
+    "getDataDir": {
+      "args": "Target",
+      "result": "string"
+    },
+    "webUrl": {
+      "args": "Empty",
+      "result": "string?"
+    }
+  }
+}

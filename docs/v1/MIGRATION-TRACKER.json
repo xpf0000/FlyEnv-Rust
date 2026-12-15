@@ -7348,22 +7348,30 @@
         "src/render/components/Rustfs/Index.vue",
         "src/render/components/Rustfs/aside.vue"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/modules/RustFS/Module.tsx",
+        "src/modules/RustFS/DataDirectory.tsx"
+      ],
       "acceptance": "docs/v1/modules/rustfs.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/rustfs-pre.md"
+        "pre": "docs/v1/reviews/rustfs-pre.md",
+        "post": "docs/v1/reviews/rustfs-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rustfs_native_check",
           "result": "APPROVED"
         }
       },
@@ -7371,12 +7379,24 @@
         {
           "stage": "pre",
           "resolution": "原版五页、无装与有装初始页、双语空态及工具顺序已在 Electron 实测。"
+        },
+        {
+          "stage": "post",
+          "resolution": "原生双语正常入口覆盖五个标签、Static 默认页、服务空态、真实进程状态与宽形 SVG。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/rustfs/README.md",
-        "docs/v1/evidence/macos/rustfs-upstream.md"
-      ]
+        "docs/v1/evidence/macos/rustfs-upstream.md",
+        "docs/v1/evidence/macos/rustfs.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-rustfs.py --archive-dir OFFICIAL_ARCHIVE_DIR --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/rustfs.md"
+        }
+      }
     },
     {
       "id": "RFS2",
@@ -7385,35 +7405,55 @@
         "src/render/components/Rustfs/Index.vue",
         "src/fork/module/RustFS/index.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/rustfs/src/releases.rs",
+        "crates/modules/rustfs/src/discovery.rs"
+      ],
       "acceptance": "docs/v1/modules/rustfs.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/rustfs-pre.md"
+        "pre": "docs/v1/reviews/rustfs-pre.md",
+        "post": "docs/v1/reviews/rustfs-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rustfs_backend_check",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "原版目录与真实官方归档按 tag、架构和摘要核对。arm64 稳定及预发行二进制已独立运行，Intel 校验到归档。"
+        },
+        {
+          "stage": "post",
+          "resolution": "两套官方 arm64 缓存正常窗口安装、完整版本、截断解包取消和缓存重试通过；冷下载与 Intel 真机待验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/rustfs/README.md",
-        "docs/v1/evidence/macos/rustfs-upstream.md"
-      ]
+        "docs/v1/evidence/macos/rustfs-upstream.md",
+        "docs/v1/evidence/macos/rustfs.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-rustfs.py --archive-dir OFFICIAL_ARCHIVE_DIR --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/rustfs.md"
+        }
+      }
     },
     {
       "id": "RFS3",
@@ -7423,22 +7463,31 @@
         "src/render/components/Conf/common.vue",
         "src/fork/module/RustFS/index.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "src/modules/RustFS/Common.tsx",
+        "src/modules/RustFS/ConfigFields.ts",
+        "crates/modules/rustfs/src/document.rs"
+      ],
       "acceptance": "docs/v1/modules/rustfs.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/rustfs-pre.md"
+        "pre": "docs/v1/reviews/rustfs-pre.md",
+        "post": "docs/v1/reviews/rustfs-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rustfs_native_check",
           "result": "APPROVED"
         }
       },
@@ -7446,12 +7495,24 @@
         {
           "stage": "pre",
           "resolution": "原版 20 字段、五组、模式草稿、空种子及隐藏默认动作已经核对。"
+        },
+        {
+          "stage": "post",
+          "resolution": "真实应用验证 20 项 Common、两模式同草稿、末次修改立即写入、未知等号和注释保留以及重开仍选 Common。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/rustfs/README.md",
-        "docs/v1/evidence/macos/rustfs-upstream.md"
-      ]
+        "docs/v1/evidence/macos/rustfs-upstream.md",
+        "docs/v1/evidence/macos/rustfs.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-rustfs.py --archive-dir OFFICIAL_ARCHIVE_DIR --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/rustfs.md"
+        }
+      }
     },
     {
       "id": "RFS4",
@@ -7463,35 +7524,56 @@
         "src/fork/module/RustFS/index.ts",
         "scripts/rustfs-start-test.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/rustfs/src/storage.rs",
+        "crates/modules/rustfs/src/settings.rs",
+        "src/modules/RustFS/DataDirectory.tsx"
+      ],
       "acceptance": "docs/v1/modules/rustfs.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/rustfs-pre.md"
+        "pre": "docs/v1/reviews/rustfs-pre.md",
+        "post": "docs/v1/reviews/rustfs-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rustfs_backend_check",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "d6feaa21 的当前目录与单个点参数在两个 ARM 发行包验证；选取目标和运行快照按真实安装绑定。"
+        },
+        {
+          "stage": "post",
+          "resolution": "私有自选卷和默认卷的 cwd、相对凭据、无效路径、跨重开映射和真实对象验证；实际系统面板待验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/rustfs/README.md",
-        "docs/v1/evidence/macos/rustfs-upstream.md"
-      ]
+        "docs/v1/evidence/macos/rustfs-upstream.md",
+        "docs/v1/evidence/macos/rustfs.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-rustfs.py --archive-dir OFFICIAL_ARCHIVE_DIR --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/rustfs.md"
+        }
+      }
     },
     {
       "id": "RFS5",
@@ -7501,22 +7583,31 @@
         "src/render/components/Rustfs/Logs.vue",
         "src/fork/module/RustFS/index.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/rustfs/src/service.rs",
+        "crates/modules/rustfs/src/document.rs",
+        "src/modules/RustFS/Documents.tsx"
+      ],
       "acceptance": "docs/v1/modules/rustfs.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/rustfs-pre.md"
+        "pre": "docs/v1/reviews/rustfs-pre.md",
+        "post": "docs/v1/reviews/rustfs-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rustfs_backend_check",
           "result": "APPROVED"
         }
       },
@@ -7524,12 +7615,24 @@
         {
           "stage": "pre",
           "resolution": "两份官方二进制独立验证两回环监听、S3 鉴权与写读、Console 浏览器导航、停机和重开。"
+        },
+        {
+          "stage": "post",
+          "resolution": "两版实际鉴权、对象写读、日志、TLS readiness、动态 IPv6 和合法热重启通过；系统浏览器标签和 mTLS 独立待验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/rustfs/README.md",
-        "docs/v1/evidence/macos/rustfs-upstream.md"
-      ]
+        "docs/v1/evidence/macos/rustfs-upstream.md",
+        "docs/v1/evidence/macos/rustfs.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-rustfs.py --archive-dir OFFICIAL_ARCHIVE_DIR --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/rustfs.md"
+        }
+      }
     },
     {
       "id": "RFS6",
@@ -7540,35 +7643,56 @@
         "src/render/components/Rustfs/setup.ts",
         "src/fork/module/RustFS/index.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/modules/rustfs/src/lib.rs",
+        "crates/application/src/composition.rs",
+        "crates/application/tests/wire/rustfs.rs"
+      ],
       "acceptance": "docs/v1/modules/rustfs.md",
       "depends": [],
       "strategy": "ADAPT",
       "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/rustfs-pre.md"
+        "pre": "docs/v1/reviews/rustfs-pre.md",
+        "post": "docs/v1/reviews/rustfs-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "rustup_page",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rustfs_backend_check",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "统一运行协议与 per-bin 数据目录，受管包删除保留数据、配置与日志。"
+        },
+        {
+          "stage": "post",
+          "resolution": "两版本正常窗口活卸载保留原卷、配置及日志；实际托盘、共享 MCP 和旧资料未联验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/rustfs/README.md",
-        "docs/v1/evidence/macos/rustfs-upstream.md"
-      ]
+        "docs/v1/evidence/macos/rustfs-upstream.md",
+        "docs/v1/evidence/macos/rustfs.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-rustfs.py --archive-dir OFFICIAL_ARCHIVE_DIR --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/rustfs.md"
+        }
+      }
     },
     {
       "id": "HTP1",

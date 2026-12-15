@@ -592,6 +592,19 @@ pub(crate) fn register(
     }
     #[cfg(target_os = "macos")]
     {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
+        registry.register(flyenv_rustfs::MANIFEST, move || {
+            Ok(Arc::new(flyenv_rustfs::RustFsModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
         use flyenv_temporal::{CLI_MANIFEST, Cli, SERVER_MANIFEST, Server, TemporalModule};
         let directory = root.to_owned();
         let server_cache = cache.clone();

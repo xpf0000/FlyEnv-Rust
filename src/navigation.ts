@@ -159,13 +159,5 @@ export const modules: ModuleEntry[] = [
     service: true,
     platforms: ["macOS", "Linux"],
   },
-  {
-    id: "rustfs",
-    en: "RustFS",
-    zh: "RustFS",
-    group: "objectStorage",
-    icon: "rustfs",
-    service: true,
-  },
   { id: "git", en: "Git", zh: "Git", group: "other", icon: "github", service: false },
 ]
