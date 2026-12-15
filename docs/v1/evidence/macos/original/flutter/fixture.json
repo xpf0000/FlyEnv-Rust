@@ -1,0 +1,271 @@
+{
+  "module": "flutter",
+  "rows": [
+    {
+      "typeFlag": "flutter",
+      "version": "3.41.9",
+      "path": "/private/tmp/flyenv-flutter/app/flutter/3.41.9",
+      "bin": "/private/tmp/flyenv-flutter/app/flutter/3.41.9/bin/flutter",
+      "note": "Managed",
+      "enable": true,
+      "error": null
+    },
+    {
+      "typeFlag": "flutter",
+      "version": "3.38.0",
+      "path": "/private/tmp/flyenv-flutter/app/flutter/3.38.0",
+      "bin": "/private/tmp/flyenv-flutter/app/flutter/3.38.0/bin/flutter",
+      "note": "External",
+      "enable": true,
+      "error": null
+    },
+    {
+      "typeFlag": "flutter",
+      "version": null,
+      "path": "/private/tmp/flyenv-flutter/app/flutter/unavailable",
+      "bin": "/private/tmp/flyenv-flutter/app/flutter/unavailable/bin/flutter",
+      "note": "",
+      "enable": false,
+      "error": "Flutter version unavailable"
+    }
+  ],
+  "projects": [
+    {
+      "id": "flutter-1",
+      "typeFlag": "flutter",
+      "path": "/private/tmp/flyenv-flutter/projects/demo_app",
+      "comment": "Preview",
+      "isService": true,
+      "binBin": "/private/tmp/flyenv-flutter/app/flutter/3.41.9/bin/flutter",
+      "binVersion": "3.41.9",
+      "binPath": "/private/tmp/flyenv-flutter/app/flutter/3.41.9",
+      "runCommand": "flutter run",
+      "runFile": "",
+      "commandType": "command",
+      "projectPort": 0,
+      "configPath": [],
+      "additionalProjectPorts": [],
+      "logPath": [],
+      "pidPath": "",
+      "isSudo": false,
+      "envVarType": "none",
+      "envVar": "",
+      "envFile": "",
+      "runInTerminal": false,
+      "state": {
+        "isRun": true,
+        "running": false
+      }
+    },
+    {
+      "id": "flutter-2",
+      "typeFlag": "flutter",
+      "path": "/private/tmp/flyenv-flutter/projects/mobile",
+      "comment": "Mobile",
+      "isService": true,
+      "binBin": "/private/tmp/flyenv-flutter/app/flutter/3.38.0/bin/flutter",
+      "binVersion": "3.38.0",
+      "binPath": "/private/tmp/flyenv-flutter/app/flutter/3.38.0",
+      "runCommand": "flutter run",
+      "runFile": "",
+      "commandType": "command",
+      "projectPort": 0,
+      "configPath": [],
+      "additionalProjectPorts": [],
+      "logPath": [],
+      "pidPath": "",
+      "isSudo": false,
+      "envVarType": "none",
+      "envVar": "",
+      "envFile": "",
+      "runInTerminal": false,
+      "state": {
+        "isRun": false,
+        "running": false
+      }
+    }
+  ],
+  "path": [],
+  "static": [
+    {
+      "typeFlag": "flutter",
+      "name": "Flutter-3.41.9",
+      "version": "3.41.9",
+      "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.41.9-stable.zip",
+      "appDir": "/private/tmp/flyenv-flutter/app/flutter/3.41.9",
+      "bin": "/private/tmp/flyenv-flutter/app/flutter/3.41.9/bin/flutter",
+      "installed": true,
+      "downloaded": true,
+      "downing": false,
+      "channel": "stable"
+    },
+    {
+      "typeFlag": "flutter",
+      "name": "Flutter-3.42.0-0.1.pre",
+      "version": "3.42.0-0.1.pre",
+      "url": "https://storage.googleapis.com/flutter_infra_release/releases/beta/macos/flutter_macos_arm64_3.42.0-0.1.pre-beta.zip",
+      "appDir": "/private/tmp/flyenv-flutter/app/flutter/3.42.0-0.1.pre",
+      "bin": "/private/tmp/flyenv-flutter/app/flutter/3.42.0-0.1.pre/bin/flutter",
+      "installed": false,
+      "downloaded": false,
+      "downing": false,
+      "channel": "beta"
+    },
+    {
+      "typeFlag": "flutter",
+      "name": "Flutter-3.38.0",
+      "version": "3.38.0",
+      "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.38.0-stable.zip",
+      "appDir": "/private/tmp/flyenv-flutter/app/flutter/3.38.0",
+      "bin": "/private/tmp/flyenv-flutter/app/flutter/3.38.0/bin/flutter",
+      "installed": true,
+      "downloaded": true,
+      "downing": false,
+      "channel": "stable"
+    }
+  ],
+  "responses": {
+    "flutterSdkInfo": {
+      "ok": true,
+      "flutterBin": "/private/tmp/flyenv-flutter/app/flutter/3.41.9/bin/flutter",
+      "source": "flyenv",
+      "searchDirs": [
+        "/private/tmp/flyenv-flutter/app/flutter/3.41.9"
+      ],
+      "flutterVersion": "3.41.9",
+      "dartVersion": "3.11.5",
+      "channel": "stable",
+      "engineRevision": "a123b45",
+      "buildDate": "2026-04-30"
+    },
+    "flutterDoctor": {
+      "flutterBin": "/private/tmp/flyenv-flutter/app/flutter/3.41.9/bin/flutter",
+      "items": [
+        {
+          "title": "Flutter (Channel stable, 3.41.9)",
+          "status": "ok",
+          "details": []
+        },
+        {
+          "title": "Android toolchain",
+          "status": "warning",
+          "details": []
+        },
+        {
+          "title": "Xcode",
+          "status": "error",
+          "details": []
+        },
+        {
+          "title": "Connected device",
+          "status": "ok",
+          "details": []
+        }
+      ],
+      "summary": {
+        "ok": 2,
+        "total": 4,
+        "warning": 1,
+        "error": 1
+      },
+      "raw": "Flutter (Channel stable, 3.41.9)\nAndroid toolchain\nXcode\nConnected device"
+    },
+    "androidDevices": {
+      "adbPath": "/private/tmp/flyenv-flutter/Android/sdk/platform-tools/adb",
+      "devices": [
+        {
+          "id": "emulator-5554",
+          "status": "device",
+          "meta": "model:Pixel_8"
+        },
+        {
+          "id": "emulator-5556",
+          "status": "offline",
+          "meta": ""
+        }
+      ],
+      "summary": {
+        "total": 2,
+        "online": 1,
+        "offline": 1
+      }
+    },
+    "androidReadiness": {
+      "summary": {
+        "total": 7,
+        "passed": 5,
+        "failed": 2
+      },
+      "env": {
+        "ANDROID_HOME": "/private/tmp/flyenv-flutter/Android/sdk",
+        "JAVA_HOME": "/private/tmp/flyenv-flutter/jdk"
+      },
+      "checks": [
+        {
+          "key": "sdk",
+          "label": "Android SDK",
+          "value": "/private/tmp/flyenv-flutter/Android/sdk",
+          "ok": true,
+          "hint": "Set ANDROID_HOME or ANDROID_SDK_ROOT to your SDK path"
+        },
+        {
+          "key": "platform-tools",
+          "label": "platform-tools",
+          "value": "/private/tmp/flyenv-flutter/Android/sdk/platform-tools",
+          "ok": true,
+          "hint": "Install Android platform-tools from SDK Manager"
+        },
+        {
+          "key": "adb",
+          "label": "ADB",
+          "value": "/private/tmp/flyenv-flutter/Android/sdk/platform-tools/adb",
+          "ok": true,
+          "hint": "Ensure adb is installed and available in PATH"
+        },
+        {
+          "key": "cmdline-tools",
+          "label": "cmdline-tools",
+          "value": "Not found",
+          "ok": false,
+          "hint": "Install Android cmdline-tools (latest) from SDK Manager"
+        },
+        {
+          "key": "build-tools",
+          "label": "build-tools",
+          "value": "1 installed",
+          "ok": true,
+          "hint": "Install at least one Android build-tools version"
+        },
+        {
+          "key": "java",
+          "label": "JDK (java)",
+          "value": "17.0.15",
+          "ok": true,
+          "hint": "Install JDK and set JAVA_HOME"
+        },
+        {
+          "key": "gradle",
+          "label": "Gradle",
+          "value": "Not found",
+          "ok": false,
+          "hint": "Optional globally, but useful for local Android workflows"
+        }
+      ]
+    },
+    "flutterReadProjectConfig": {
+      "ok": true,
+      "projectName": "demo_app",
+      "orgName": "com.example",
+      "packageNames": {
+        "android": "com.example.demo",
+        "ios": "com.example.demo"
+      },
+      "dependencies": [
+        {
+          "name": "http",
+          "version": "^1.2.0"
+        }
+      ]
+    }
+  }
+}
