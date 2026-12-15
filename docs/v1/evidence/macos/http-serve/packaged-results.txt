@@ -1,0 +1,22 @@
+ZIP CRC verified; 631 license files in the archive.
+ZIP: 25669730 bytes SHA-256 87e9e008e541c9509e6421fbbcf75288d0ba70147d2e608885c8583251b96c61
+Unpacked com.flyenv.native.poc 0.1.0 build 1, valid ad-hoc signature, arm64 executable; 51998800 bytes SHA-256 ec0d69e8b468ba692c1521f88e90d2f5524516b2eac2397f221d346c0e586c7c.
+
+native-pickers-retry.log
+Cancelled the native AppKit folder-panel
+Confirmed the exact private directory using the native AppKit chooser
+Cancelled the native AppKit folder-panel
+Confirmed the exact private directory using the native AppKit chooser
+PASS PID 88297 actual AppKit folder selections from empty state and Add, two Cancels, independent HTTP 62786/62792
+
+native-qr-final.log
+PASS PID 90566 native Start from stored private paths; independent HTTP 49996/49995
+Could not focus the local link or open its QR card with native Down Arrow.
+PASS PID 90566 stopped port 49995; neighbor 49996 still answers
+PASS PID 90619 reopened both paths stopped; exact persisted folders unchanged
+
+native-qr-pointer.log
+PASS PID 90818 native Start from stored private paths; independent HTTP 50082/50081
+Could not focus the local link or open its QR card with native Down Arrow.
+PASS PID 90818 stopped port 50081; neighbor 50082 still answers
+PASS PID 90859 reopened both paths stopped; exact persisted folders unchanged

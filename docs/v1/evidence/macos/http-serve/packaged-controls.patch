@@ -1,0 +1,247 @@
+--- packaged-application.swift
++++ http-serve-packaged.swift
+@@ -8,0 +9,4 @@
++}
++
++func isHttpServeFixture(_ root: URL) -> Bool {
++    isPrivateFixture(root, prefix: "flyenv-release-http-serve-")
+@@ -17 +21 @@
+-            || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
++            || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-") || isHttpServeFixture(fixture),
+@@ -268 +272,5 @@
+-    guard waitFor({ filePanel(accepting: titles) != nil }) else { return 10 }
++    guard waitFor({ filePanel(accepting: titles) != nil }) else {
++        let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
++        fputs("Could not identify an AppKit panel for \(titles); application windows: \(windows.count).\n", stderr)
++        return 10
++    }
+@@ -270 +278,8 @@
+-    guard postKeyToPrivateWindow(5, flags: [.maskCommand, .maskShift]) else { return 10 }
++    if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
++        _ = application.activate(options: [])
++    }
++    guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }),
++          postKeyToPrivateWindow(5, flags: [.maskCommand, .maskShift]) else {
++        fputs("The identified AppKit panel did not accept foreground Go to Folder.\n", stderr)
++        return 19
++    }
+@@ -319 +334 @@
+-    guard isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
++    guard isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-") || isHttpServeFixture(fixture),
+@@ -771,0 +787,216 @@
++
++func privateControl(_ predicate: (AXUIElement) -> Bool) -> AXUIElement? {
++    let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
++    return findElement(in: windows, children: ["AXChildren", "AXSheets", "AXContents", "AXVisibleChildren"],
++                       matching: predicate)
++}
++
++func privateFrame(_ node: AXUIElement) -> CGRect? {
++    guard let pos = attribute(node, "AXPosition"), let size = attribute(node, "AXSize"),
++          CFGetTypeID(pos) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID()
++    else { return nil }
++    var origin = CGPoint.zero
++    var extent = CGSize.zero
++    guard AXValueGetValue(unsafeBitCast(pos, to: AXValue.self), .cgPoint, &origin),
++          AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &extent),
++          extent.width > 0, extent.height > 0 else { return nil }
++    return CGRect(origin: origin, size: extent)
++}
++
++func pressPrivateStop() -> Int32 {
++    let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
++    guard isHttpServeFixture(folder.deletingLastPathComponent()),
++          folder.lastPathComponent.hasPrefix("FlyEnv-Positive-")
++    else { return 6 }
++    func isStop(_ node: AXUIElement) -> Bool {
++        attribute(node, "AXIdentifier") as? String == "http-serve-stop"
++            && attribute(node, "AXEnabled") as? Bool != false
++    }
++    var control: AXUIElement?
++    guard waitFor({
++        if let exact = privateControl({ isStop($0) && matchesLabel($0, folder.path) }) {
++            control = exact
++            return true
++        }
++        guard let ownFolder = privateControl({
++            attribute($0, "AXIdentifier") as? String == "http-serve-folder"
++                && matchesLabel($0, folder.path)
++        }), let row = privateFrame(ownFolder) else {
++            control = privateControl(isStop)
++            return control != nil
++        }
++        control = privateControl {
++            guard isStop($0), let candidate = privateFrame($0) else { return false }
++            return abs(candidate.midY - row.midY) < 40 && candidate.minX > row.minX
++        }
++        if control == nil { control = privateControl(isStop) }
++        return control != nil
++    }), let control else {
++        fputs("The running private directory card had no identifiable Stop control.\n", stderr)
++        return 5
++    }
++    return AXUIElementPerformAction(control, "AXPress" as CFString) == .success ? 0 : 4
++}
++
++func topVisibleWindow(at point: CGPoint) -> pid_t? {
++    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
++        as? [[String: Any]] ?? []
++    for window in windows {
++        guard window[kCGWindowLayer as String] as? Int == 0,
++              let bounds = window[kCGWindowBounds as String] as? NSDictionary,
++              let frame = CGRect(dictionaryRepresentation: bounds),
++              frame.contains(point) else { continue }
++        return window[kCGWindowOwnerPID as String] as? pid_t
++    }
++    return nil
++}
++
++func openPrivateLocalhostQR() -> Int32 {
++    guard let url = URL(string: identifier), url.scheme == "http", url.host == "localhost",
++          url.port != nil, url.path == "/" else { return 6 }
++    func frontmost() -> Bool { NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }
++    if !frontmost() { _ = application.activate(options: []) }
++
++    var link: AXUIElement?
++    guard waitFor({
++        link = privateControl {
++            matchesLabel($0, identifier) && attribute($0, "AXRole") as? String == "AXLink"
++        }
++        return link != nil && frontmost()
++    }), let link, CGPreflightPostEventAccess() else { return 6 }
++
++    func downloadVisible() -> Bool {
++        privateControl {
++            attribute($0, "AXIdentifier") as? String == "url-qr-save"
++                && attribute($0, "AXEnabled") as? Bool != false
++        } != nil
++    }
++    if downloadVisible() { return 0 }
++    if let frame = privateFrame(link) {
++        let point = CGPoint(x: frame.midX, y: frame.midY)
++        let owner = topVisibleWindow(at: point)
++        print("Link frame \\(frame), top window PID at link: \\(String(describing: owner))")
++        if topVisibleWindow(at: point) == pid, frontmost(),
++           let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
++                              mouseCursorPosition: point, mouseButton: .left) {
++            CGWarpMouseCursorPosition(point)
++            move.post(tap: .cghidEventTap)
++            if waitFor(downloadVisible) {
++                print("Native pointer hover revealed the QR download action")
++                return 0
++            }
++        }
++    }
++
++    // A packaged popover is also reachable by the visible Link's keyboard hint.
++    _ = AXUIElementSetAttributeValue(link, "AXFocused" as CFString, kCFBooleanTrue)
++    guard waitFor({
++        if attribute(link, "AXFocused") as? Bool == true { return true }
++        guard let focus = attribute(app, "AXFocusedUIElement"), CFGetTypeID(focus) == AXUIElementGetTypeID()
++        else { return false }
++        return CFEqual(focus, link)
++    }), postKeyToPrivateWindow(125), waitFor(downloadVisible) else {
++        fputs("Could not focus the local link or open its QR card with native Down Arrow.\n", stderr)
++        return 5
++    }
++    print("Native Down Arrow on the local link revealed the QR download action")
++    return 0
++}
++
++func qrFolder(_ file: URL) -> URL? {
++    let folder = file.deletingLastPathComponent()
++    let fixture = folder.deletingLastPathComponent()
++    guard isHttpServeFixture(fixture), folder.lastPathComponent == "FlyEnv-QR-Export-" + fixture.lastPathComponent,
++          file.pathExtension == "png", file.deletingPathExtension().lastPathComponent.hasPrefix("localhost-"),
++          (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { return nil }
++    return folder
++}
++
++func showPrivateQRFolder() -> Int32 {
++    let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
++    guard let folder = qrFolder(file) else { return 6 }
++    let navigation = showInSavePanel(folder)
++    guard navigation == 0 else { return navigation }
++    return waitFor {
++        filePanel(accepting: ["Save"]).map { panelShowsFolder($0, folder) } == true
++    } ? 0 : 13
++}
++
++func confirmPrivateQRSave() -> Int32 {
++    let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
++    guard let folder = qrFolder(file) else { return 6 }
++    let navigation = showInSavePanel(folder)
++    guard navigation == 0 else { return navigation }
++    return confirmPanel(accepting: ["Save"], matching: { panel in
++        panelShowsFolder(panel, folder) && findElement(in: [panel]) { node in
++            attribute(node, "AXRole") as? String == "AXTextField"
++                && (matchesLabel(node, file.lastPathComponent)
++                    || matchesLabel(node, file.deletingPathExtension().lastPathComponent))
++        } != nil
++    }) ? 0 : 13
++}
++
++func watchPrivateQRFinder() -> Int32 {
++    let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
++    guard let folder = qrFolder(file),
++          let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
++    else { return 6 }
++    let finderApp = AXUIElementCreateApplication(finder.processIdentifier)
++    AXUIElementSetMessagingTimeout(finderApp, 0.6)
++    let previous = Set(attribute(finderApp, "AXWindows") as? [AXUIElement] ?? [])
++    print("Ready to observe Finder")
++    fflush(stdout)
++    let end = Date().addingTimeInterval(22)
++    while Date() < end && !application.isTerminated {
++        for window in (attribute(finderApp, "AXWindows") as? [AXUIElement] ?? []) {
++            let exact = ["AXDocument", "AXURL"].contains { fileURL(window, $0) == folder }
++            let newMatchesTitle = !previous.contains(window) && matchesLabel(window, folder.lastPathComponent)
++            guard (exact || newMatchesTitle) && fileSelected(file, in: window) else { continue }
++            print("Finder selected the exported PNG in the private directory")
++            if !previous.contains(window), let button = attribute(window, "AXCloseButton"),
++               CFGetTypeID(button) == AXUIElementGetTypeID(),
++               AXUIElementPerformAction(unsafeBitCast(button, to: AXUIElement.self), "AXPress" as CFString) == .success {
++                print("Closed the new private Finder window")
++            }
++            return 0
++        }
++        Thread.sleep(forTimeInterval: 0.12)
++    }
++    return 8
++}
++
++
++func decidePrivateQROverwrite() -> Int32 {
++    let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
++    guard qrFolder(file) != nil, FileManager.default.fileExists(atPath: file.path) else { return 6 }
++    let label = action == "replace-private-qr" ? "Replace" : "Cancel"
++    var button: AXUIElement?
++    guard waitFor({
++        guard let panel = filePanel(accepting: ["Replace"]),
++              findElement(in: [panel], matching: { node in
++                  ["AXTitle", "AXValue", "AXDescription"].contains {
++                      (attribute(node, $0) as? String)?.contains(file.lastPathComponent) == true
++                  }
++              }) != nil,
++              let replace = findElement(in: [panel], matching: { node in
++                  attribute(node, "AXRole") as? String == "AXButton" && matchesLabel(node, "Replace")
++              }), let parent = attribute(replace, "AXParent"), CFGetTypeID(parent) == AXUIElementGetTypeID()
++        else { return false }
++        button = label == "Replace" ? replace : cancelButton(in: unsafeBitCast(parent, to: AXUIElement.self))
++        return button != nil
++    }), let button else { return 14 }
++    return AXUIElementPerformAction(button, "AXPress" as CFString) == .success ? 0 : 4
++}
++
++if ["replace-private-qr", "cancel-private-qr-overwrite"].contains(action) { exit(decidePrivateQROverwrite()) }
++
++if action == "wait-private-panel-closed" {
++    exit(waitFor({ filePanel(accepting: ["Open", "Choose", "Select", "Save"]) == nil }) ? 0 : 5)
++}
++
++if action == "press-http-stop" { exit(pressPrivateStop()) }
++if action == "open-private-localhost-qr" { exit(openPrivateLocalhostQR()) }
++if action == "show-private-qr-folder" { exit(showPrivateQRFolder()) }
++if action == "save-private-qr" { exit(confirmPrivateQRSave()) }
++if action == "watch-private-qr-finder" { exit(watchPrivateQRFinder()) }
++

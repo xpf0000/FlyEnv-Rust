@@ -7986,12 +7986,17 @@
         {
           "stage": "post",
           "resolution": "Rust AppKit 目标和系统选择使用单一受管注册接口，通用注册调用拒绝。正常测试拖放在三种宽度通过，系统选择和 Finder 操作待验。"
+        },
+        {
+          "stage": "post",
+          "resolution": "实际验签包在空态及顶部 Add 使用真实 NSOpenPanel，选两目录及两次取消后保留实际设置和监听。真实 Finder 拖放待验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/http-serve/README.md",
         "docs/v1/evidence/macos/original/http-serve/runtime.json",
-        "docs/v1/evidence/macos/http-serve/README.md"
+        "docs/v1/evidence/macos/http-serve/README.md",
+        "docs/v1/evidence/macos/release-preflight-8017d89.md"
       ],
       "platformRuns": {
         "macos": {
@@ -8045,12 +8050,17 @@
         {
           "stage": "post",
           "resolution": "正常运行、切页、两种停止文案、确认取消、重开顺序、失效根重试及删除保留内容通过。旧版目录兼容由 W9 跟踪。"
+        },
+        {
+          "stage": "post",
+          "resolution": "解包应用真实单独停一个监听、邻根持续 GET，两个独立回合重开恢复已保存路径为停机，源文件保留。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/http-serve/README.md",
         "docs/v1/evidence/macos/original/http-serve/runtime.json",
-        "docs/v1/evidence/macos/http-serve/README.md"
+        "docs/v1/evidence/macos/http-serve/README.md",
+        "docs/v1/evidence/macos/release-preflight-8017d89.md"
       ],
       "platformRuns": {
         "macos": {
@@ -8223,12 +8233,17 @@
         {
           "stage": "post",
           "resolution": "Apple Vision 从真实窗截图解码，两个 PNG 尺寸在后端核实。原生下载另存面板和浏览器标签待验。"
+        },
+        {
+          "stage": "post",
+          "resolution": "解包应用里真实回环链接可辨，独立助手的指针及 AX 焦点试验未到达下载按钮，SavePanel、保存、覆盖和 Finder 待验。"
         }
       ],
       "evidence": [
         "docs/v1/evidence/macos/original/http-serve/README.md",
         "docs/v1/evidence/macos/original/http-serve/runtime.json",
-        "docs/v1/evidence/macos/http-serve/README.md"
+        "docs/v1/evidence/macos/http-serve/README.md",
+        "docs/v1/evidence/macos/release-preflight-8017d89.md"
       ],
       "platformRuns": {
         "macos": {
