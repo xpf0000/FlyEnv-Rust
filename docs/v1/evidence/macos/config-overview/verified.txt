@@ -1,0 +1,29 @@
+macOS arm64, NSH 0.8.1. All five commands exited 0.
+
+final-probe.log
+first visible before and after actual editor drag 71 141
+first visible after keyboard End 701
+folded source stays folded and horizontal scroll stays at 144 281
+✓ 1 test: 1 passed, 0 failed (2m 57s)
+
+normal-final.log
+NGINX_MINIMAP {"locale":"en","editor":{"x":303,"y":87,"width":781,"height":615,"hidden":false,"clipped":false},"rail":{"x":1084,"y":87,"width":85,"height":615,"hidden":false,"clipped":false},"clicked":81,"dragged":155,"end":705}
+✓ 1 test: 1 passed, 0 failed (3.9s)
+NGINX_MINIMAP {"locale":"zh-CN","editor":{"x":68,"y":87,"width":723,"height":615,"hidden":false,"clipped":false},"rail":{"x":791,"y":87,"width":78,"height":615,"hidden":false,"clipped":false},"clicked":81,"dragged":155,"end":705}
+✓ 1 test: 1 passed, 0 failed (3.6s)
+
+nginx-workflow.log
+✓ 1 test: 1 passed, 0 failed (6.4s)
+Verified the common field and all surrounding file contents on disk.
+✓ 1 test: 1 passed, 0 failed (3.7s)
+✓ 1 test: 1 passed, 0 failed (5.8s)
+
+redis-workflow.log
+✓ 1 test: 1 passed, 0 failed (2.8s)
+✓ 1 test: 1 passed, 0 failed (7.3s)
+✓ 1 test: 1 passed, 0 failed (39.2s)
+Verified RESP PONG on 60364, concurrent HTTP 200 on 60379, Redis CONFIG GET timeout = 23, continued Redis after Nginx stopped, both logs and both closed ports.
+
+config-actions.log
+✓ tests/ui/ConfigActionsReview.test.tsx › configuration exchange shares a draft and discards obsolete picker replies (6.2s)
+✓ 1 test: 1 passed, 0 failed (6.7s)

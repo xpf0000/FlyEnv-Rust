@@ -1,8 +1,8 @@
 import { Canvas, computed, token } from "nsh"
+import { drawOverviewRows, previewLineHeight as rowHeight } from "../UI/OverviewCanvas"
 
 // Each preview row has room for 64 fixed-width glyphs in the 80 pt rail.
 const columns = 64
-const rowHeight = 2
 
 export function LogOverview(p: {
   lines: string[]
@@ -44,15 +44,12 @@ export function LogOverview(p: {
         ctx.fillStyle = token("log-text")
         ctx.globalAlpha = 0.12
         ctx.fillRect(0, top, size.width, Math.ceil(offsets[last] / stride) * rowHeight - top)
-        ctx.font = "2px monospace"
-        ctx.textBaseline = "top"
-        ctx.fillStyle = token("log-text")
-        ctx.globalAlpha = 0.55
-        for (let row = 0; row < total; row += stride) {
+        drawOverviewRows(ctx, Math.ceil(total / stride), index => {
+          const row = index * stride
           const line = lineAt(row)
           const start = (row - offsets[line]) * columns
-          ctx.fillText(p.lines[line].slice(start, start + columns), 0, row / stride * rowHeight)
-        }
+          return p.lines[line].slice(start, start + columns)
+        })
       }}
     />
   )

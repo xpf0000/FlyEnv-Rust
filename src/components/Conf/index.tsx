@@ -1,9 +1,10 @@
 import { configColors, configSyntax } from "./Highlight"
+import { ConfigurationOverview, type OverviewScroll } from "./Overview"
 import { editorConfig } from "../../store/Preferences"
 import { visibleIni } from "../Log/VisibleIni"
 import { editorFamily, editorSize } from "../../store/Editor"
 import { cleanup, colorScheme, effect, keymap, openUrl, platform, signal, Text, View, type JSX } from "nsh"
-import { Editor, Tab, Tabs, type EditorRef } from "nsh/base"
+import { Editor, Tab, Tabs, type EditorFoldRange, type EditorRef } from "nsh/base"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 import {
@@ -12,7 +13,6 @@ import {
   editorLook,
   faint,
   Field,
-  footer,
   Glyph,
   Tip,
   IconButton,
@@ -44,9 +44,9 @@ export function Configuration(p: {
 }) {
   const { file: config, dirty, draft, loading, saving } = p.document
   const compactTools = p.fileOnly || p.drawer
-  const fileCard = p.fileCard || p.userFile || !!p.header
-  const grouped = compactTools || fileCard
-  const fileToolWidth = grouped ? 52 : undefined
+  const hasFileHeader = p.fileCard || p.userFile || !!p.header
+  const fileCard = !compactTools || hasFileHeader
+  const extraCommands = !compactTools && !hasFileHeader
   const showDefault = () => !p.fileOnly && !p.userFile
   const loadFile = () => p.document.load()
   const commonValid = signal(true)
@@ -54,7 +54,19 @@ export function Configuration(p: {
   const saveFile = () => !unavailable() && canSave() && p.document.save()
   let editor!: EditorRef
   const syntax = () => configSyntax(p.language, editorConfig().theme, colorScheme())
-  const ini = visibleIni(draft, () => editor, (lines, range) => configColors(lines, range, syntax()))
+  const display = () => p.missingFile || p.document.missing() || draft()
+  const ini = visibleIni(display, () => editor, (lines, range) => configColors(lines, range, syntax()))
+  const scroll = signal<OverviewScroll>({
+    offset: { x: 0, y: 0 },
+    size: { width: 0, height: 0 },
+    contentSize: { width: 0, height: 0 },
+  })
+  const editorWidth = signal(0)
+  const folds = signal<EditorFoldRange[]>([])
+  const updateScroll = (value: OverviewScroll) => {
+    scroll.set(value)
+    void ini.update()
+  }
   const find = signal(false),
     query = signal(""),
     replacement = signal(""),
@@ -140,13 +152,7 @@ export function Configuration(p: {
           />
         }
       >
-        <If
-          when={mode() === "code"}
-          else={p.common?.((valid) => {
-            inputEpoch++
-            commonValid.set(valid)
-          })}
-        >
+        <View class="flex-1 min-h-0" style={{ display: mode() === "code" ? "flex" : "none" }}>
           <If when={find()}>
             <View class="flex-row flex-wrap items-center gap-1 p-2">
               <Field
@@ -178,33 +184,51 @@ export function Configuration(p: {
               <IconButton name="close" label={t("close")} onPress={() => find.set(false)} />
             </View>
           </If>
-          <Editor
-            testID={p.editorId}
-            ref={editor}
-            {...editorLook}
-            style={fileCard ? { margin: 8 } : undefined}
-            fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
-            value={p.missingFile || p.document.missing() || draft()}
-            onChange={({ value }) => { if (config()) draft.set(value) }}
-            readOnly={!config() || loading()}
-            language={p.language ?? "ini"}
-            highlighting={syntax() === "native"} decorations={syntax() === "native" ? [] : ini.colors()}
-            onLayout={() => void ini.update()} onScroll={() => void ini.update()}
-            tabSize={4}
-            lineNumbers
-            activeLine
-            search={{ query: find() ? query() : "" }}
-            onSearchChange={({ result }) => matches.set(result.count)}
-            onFindWithSelection={({ query: q }) => {
-              showFind()
-              query.set(q)
-            }}
-            accessibilityLabel={t("config")}
-          />
+          <View class={"flex-1 min-h-0 flex-row" + (fileCard ? " m-2" : "")}
+            onLayout={({ bounds }) => editorWidth.set(bounds.size.width)}>
+            <Editor
+              testID={p.editorId}
+              ref={value => {
+                editor = value
+                folds.set([])
+              }}
+              {...editorLook}
+              fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
+              value={display()}
+              onChange={({ value }) => { if (config()) draft.set(value) }}
+              readOnly={!config() || loading()}
+              language={p.language ?? "ini"}
+              highlighting={syntax() === "native"} decorations={syntax() === "native" ? [] : ini.colors()}
+              onLayout={() => void ini.update()} onScroll={updateScroll}
+              onFoldChange={({ folds: ranges }) => folds.set(ranges)}
+              softWrap={false}
+              scrollBeyondLastLine={false}
+              tabSize={4}
+              lineNumbers
+              activeLine
+              search={{ query: find() ? query() : "" }}
+              onSearchChange={({ result }) => matches.set(result.count)}
+              onFindWithSelection={({ query: q }) => {
+                showFind()
+                query.set(q)
+              }}
+              accessibilityLabel={t("config")}
+            />
+            <ConfigurationOverview lines={ini.lines()} folds={folds()} firstVisible={ini.visible().start.line}
+              scroll={scroll()} lineHeight={editorSize().lineHeight} fontSize={editorSize().fontSize}
+              editorWidth={editorWidth()}
+              scrollTo={y => editor?.setScrollOffset({ x: scroll().offset.x, y })} />
+          </View>
+        </View>
+        <If when={mode() === "common"}>
+          {p.common?.((valid) => {
+            inputEpoch++
+            commonValid.set(valid)
+          })}
         </If>
       </If>
       <View class={fileCard ? "h-[69px] flex-row items-center gap-3 px-5 border-t border-border" :
-        compactTools ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" : footer}>
+        "h-[60px] flex-row items-center gap-3 bg-form-nav px-5"}>
         <If when={!!p.common}>
           <Tabs class="flex-row items-center">
             <Each of={["code", "common"]}>
@@ -216,7 +240,7 @@ export function Configuration(p: {
                   tooltip={<Tip fileTool text={t(kind())} />}
                   onPress={() => selectMode(kind())}
                   class={
-                    (grouped ? "h-[30px] w-[42px] " : "h-7 w-10 ") +
+                    "h-[30px] w-[42px] " +
                     "items-center justify-center border focus-visible:ring-2 focus-visible:ring-ring " +
                     (fileCard ? (kind() === "code" ? "rounded-l " : "rounded-r border-l-0 ") : "rounded ") +
                     (mode() === kind() ? "bg-primary border-primary" : "bg-card border-border")
@@ -235,7 +259,7 @@ export function Configuration(p: {
         <View class={p.fileOnly ? "flex-row gap-3" : "flex-row"}>
           <IconButton
             fileTool
-            toolWidth={fileToolWidth}
+            toolWidth={52}
             joined={fileCard ? "first" : undefined}
             id="config-reveal"
             name="FolderOpened"
@@ -245,7 +269,7 @@ export function Configuration(p: {
           />
           <IconButton
             fileTool
-            toolWidth={fileToolWidth}
+            toolWidth={52}
             joined={fileCard ? (showDefault() ? "middle" : "last") : undefined}
             id="config-save"
             name="Save"
@@ -277,7 +301,7 @@ export function Configuration(p: {
         <View class="flex-row">
           <IconButton
             fileTool
-            toolWidth={fileToolWidth}
+            toolWidth={52}
             joined={fileCard ? "first" : undefined}
             id="config-import"
             name="custom"
@@ -287,7 +311,7 @@ export function Configuration(p: {
           />
           <IconButton
             fileTool
-            toolWidth={fileToolWidth}
+            toolWidth={52}
             joined={fileCard ? "last" : undefined}
             id="config-export"
             name="SaveAs"
@@ -302,7 +326,7 @@ export function Configuration(p: {
             onPress={() => { if (p.documentation) void openUrl(p.documentation).catch(fail) }} />
         </If>
         <View class="flex-1" />
-        <If when={!grouped}><Action label={t("search")} onPress={showFind} disabled={!config()} /></If>
+        <If when={extraCommands}><Action label={t("search")} onPress={showFind} disabled={!config()} /></If>
         <If when={!!p.check}>
           <IconButton
             id="config-check"
@@ -312,7 +336,7 @@ export function Configuration(p: {
             onPress={() => p.check?.run()}
           />
         </If>
-        <If when={!grouped || !!p.userFile?.reloadNeeded()}>
+        <If when={extraCommands || !!p.userFile?.reloadNeeded()}>
           <IconButton
             id="config-reload"
             name="Refresh"

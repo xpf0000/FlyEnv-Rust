@@ -81,6 +81,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-redis-appkit-") as home:
 await app.waitFor("id:redis-tabs")
 await app.press("id:tab-config")
 await app.waitFor("id:redis-config-editor")
+await app.waitFor("id:config-overview")
 ''', env)
     assert not (root / "nginx").exists(), "Opening Redis must not construct the Nginx backend"
     suite("activate Nginx before configuring its owned prefix", '''

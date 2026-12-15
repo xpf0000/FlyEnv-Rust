@@ -7696,6 +7696,66 @@
       }
     },
     {
+      "id": "conf.shared.overview",
+      "owner": "共享 Configuration Code 和缩略图",
+      "source": [
+        "src/render/components/Conf/index.vue",
+        "src/render/components/Conf/setup.ts",
+        "src/render/util/Editor.ts"
+      ],
+      "implementation": [
+        "src/components/Conf/index.tsx",
+        "src/components/Conf/Overview.tsx",
+        "src/components/UI/OverviewCanvas.ts"
+      ],
+      "acceptance": "docs/v1/modules/conf-tools.md",
+      "depends": [
+        "shared configuration draft",
+        "NSH Editor viewport"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/shared-tables-pre.md",
+        "post": "docs/v1/reviews/config-overview-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "rust_projects",
+          "result": "RECHECK_PENDING"
+        },
+        "post": {
+          "reviewer": "http_visual",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "核对固定 ConfSetup 和 Monaco。所有普通 Code 入口均有缩略图、关闭软折行，切 Common 时保留编辑器实例。"
+        },
+        {
+          "stage": "post",
+          "resolution": "同源码中英原生窗口通过。点击、拖动、折叠保留、x144 横滚、Common 往返均验证。NSH 原生滚动条位置、Sticky Scroll、语法与原版仍有差异。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/config-overview/README.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-nginx-minimap.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/config-overview/README.md"
+        }
+      }
+    },
+    {
       "id": "GT1",
       "owner": "Git 普通窗口及四行诊断表",
       "source": [

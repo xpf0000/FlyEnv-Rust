@@ -59,7 +59,8 @@ await app.press("id:config-save")
 await app.waitUntil(() => app.texts().some(v => v.startsWith("Saved")))
 await app.press("id:notice-close")
 await app.press("id:tab-code")
-await app.waitFor("id:nginx-config-editor")''', env, "restore common view and save the default template")
+await app.waitFor("id:nginx-config-editor")
+await app.waitFor("id:config-overview")''', env, "restore common view and save the default template")
     assert config.read_text() == template, "Default template was not persisted"
     if args.common_fields_only:
         # Values visible in the supplied Common screenshot, isolated from application defaults.

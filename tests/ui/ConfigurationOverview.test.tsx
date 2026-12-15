@@ -1,0 +1,28 @@
+import { expect, open, test } from "nsh/test"
+
+test("configuration overview click and drag move the same Editor viewport", async () => {
+  const app = await open("./ConfigurationOverviewProbe.tsx", { platform: "macos", width: 960, height: 640 })
+  const id = "id:config-overview"
+  const line = () => Number(app.accessibility(id)?.value?.match(/\d+/)?.[0] ?? 0)
+  await app.waitUntil(() => line() === 1)
+  expect(app.layout(id)!.width).toBeGreaterThan(64)
+  await app.press(id, { position: { x: 12, y: 160 } })
+  await app.waitUntil(() => line() > 50)
+  const start = line()
+  await app.hover(id)
+  await app.waitFor("id:config-overview-thumb")
+  await app.drag("id:config-overview-thumb", { y: 60 })
+  await app.waitUntil(() => line() > start + 20)
+  console.log("first visible before and after actual editor drag", start, line())
+  await app.press(id, { position: { x: 12, y: 260 } })
+  await app.keyboard.press("end")
+  await app.waitUntil(() => line() >= 690)
+  console.log("first visible after keyboard End", line())
+  await app.press("id:overview-probe-fold")
+  await app.waitFor("text:Fixture horizontal 144 folds 1")
+  await app.waitUntil(() => line() === 1)
+  await app.press(id, { position: { x: 12, y: 160 } })
+  await app.waitUntil(() => line() >= 270)
+  expect(app.count("text:Fixture horizontal 144 folds 1")).toBe(1)
+  console.log("folded source stays folded and horizontal scroll stays at 144", line())
+})

@@ -48,6 +48,8 @@ macOS arm64 在隔离临时目录用 node --import tsx 运行 043533fa 的 scrip
 - `Conf/index.vue` 页脚三组依次为源码/常用、定位/保存/加载默认、加载自定义/另存自定义，缺少默认配置时禁用对应操作。打开源文件是定位动作。加载默认及导入先更新编辑内容；导入限制 5 MiB，取消选择不改变草稿。另存写入选定文件。公共 Conf 管文档会话及草稿，模块定义指令与解析位置，原版 Common 编辑经 500 ms debounce 更新编辑器。切换视图、快速改值后立即保存或切页需覆盖最后一次输入。
 - `Conf/setup.ts` 对未变化内容跳过保存；真实写入成功后更新状态，当前版本属于运行中的服务且空闲时延后请求重启，有失败重试上限。验收分别观察文件内容与原进程/新版监督策略的真实结果，写失败不能宣告已保存。原版正则处理会归一化换行；新版应覆盖 CRLF、注释、同名嵌套指令、外部冲突，保留已有安全解析与配置检查。窗口底部不应出现每条指令的额外提交步骤。
 
+原版 Code 由 Conf/setup.ts 创建无软折行的 Monaco，Code 与 Common 切换使用 v-show 保留编辑器。同一源码、字号与窗口状态的 macOS AppKit 实拍已核对右侧缩略图、8 点卡片内边距、共享底栏动作、拖动、折叠及横向滚动保留。Native 使用原生编辑器滚动条，轨道位置与 Monaco 的独立右侧滚动条相差 14 点。Sticky Scroll 和语法渲染仍有差别。 [实拍与命令](evidence/macos/config-overview/README.md) · [独立复核](reviews/config-overview-post.md)
+
 ## Version / Static
 
 - `VersionManager/index.vue` 按平台和模块能力选源，Nginx 在参考 macOS 上展示三种源。官网与刷新分居表头两端；加载时刷新禁用并提供反馈。Homebrew 和 MacPorts 使用各自的包目录、操作和终端。需区分系统未安装包管理器、查询失败和空结果。在共享 VersionManager 和源 provider 实现，源切换后迟到回调不能覆盖当前源。
