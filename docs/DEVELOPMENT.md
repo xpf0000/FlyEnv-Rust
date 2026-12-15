@@ -34,6 +34,8 @@
 
 在仓库根运行以下命令。macOS 原生测试需要图形登录会话；运行桌面用例前可执行 `export FLYENV_POC_HOME="$(mktemp -d)"`。每个并行应用实例使用独立目录，重启持久化测试则复用同一目录。完整 E2E 脚本自行创建目录和临时回环端口。
 
+按实际 diff 和调用链选择回归。模块专属改动验证该模块的正常入口，以及本次触及的注册、桥接或依赖接口。共享实现改动先跑直接覆盖，再选受影响的实际消费者复验相应场景。例如共享配置布局调整时，可验证 Nginx 配置与 Redis 配置两个入口。只有影响 Nginx 或 Redis 的完整工作流，或进入约定的集成与发行验收时，才跑对应的完整实机套件。
+
 macOS arm64 可从签名校验后的解包应用运行 `python3 tests/ui/verify-packaged-nginx.py --app "$app" --nginx "$nginx" --check-folder-cancel --check-scan-folders --check-config-panels --check-config-export --check-config-import --check-app-log-reveal`，以及 `python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl "$pg17_ctl" "$pg18_ctl"`。文件面板用例需要已解锁的图形会话和辅助功能授权，原生目录选择通过 LaunchServices 启动本次的测试应用并使用独立数据根。[包内实际运行记录](v1/evidence/macos/release-preflight-eae1a62.md)
 
 为 Nginx 包内检查加上 `--check-package-sources`，可用现有 Homebrew、MacPorts 和 Homebrew 已下载的 API 索引验证两个版本目录以及原生确认面板的取消流程。运行期间使用 Homebrew 索引的临时副本。[系统包管理器实测](v1/evidence/macos/package-catalog-ui.md#签名包的系统包管理器确认)
@@ -49,7 +51,8 @@ V1 只执行 macOS 的实现和验收。Linux 早期工作区和发行包的命�
 | 变更范围 | 可复现命令 | 前提与观察点 |
 |---|---|---|
 | 模块注册与依赖边界 | `python3 scripts/check-architecture.py`、`python3 scripts/check-architecture.py --self-test`、`nsh test tests/architecture/Registry.test.tsx --target macos` | 确认 Rust 依赖方向、TS 导入、模块 ID 与 capability 一致。 |
-| Rust 业务或扩展 | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked` | 默认集会跳过依赖真实环境的用例，留意 ignored 数。 |
+| 单模块 Rust 业务或扩展 | `cargo fmt --all --check`、`cargo clippy --locked -p <crate> --all-targets -- -D warnings`、`cargo test --locked -p <crate>`，涉及应用入口时加 `cargo test --locked -p flyenv-application --test <suite>` | 复验当前实现和相关应用入口，环境依赖用例按需执行。 |
+| Rust 工作区集成和发行验收 | `cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked` | 记录工作区结果和依赖真实环境而未运行的用例。 |
 | Nginx 服务与下载 | `cargo test -p flyenv-application --locked --test workflow -- --include-ignored --nocapture --test-threads=1` | 完整运行需本机已有可扫描到的 Nginx、版本接口与包源可达。验证临时前缀内的实际监听、HTTP、日志、取消与回收。 |
 | 正式 Redis 配置、日志与数据恢复 | `python3 tests/ui/verify-redis-major.py --redis7 /path/to/v7/bin/redis-server --redis8 /path/to/v8/bin/redis-server --screenshots-dir "$(mktemp -d)"` | macOS arm64、redis-cli、两个实际可执行版本。正常 App.tsx 使用临时数据根、私有 RDB 和回环端口。 |
 | Redis 第二模块与隔离 | `python3 scripts/verify-redis.py --screenshots-dir "$(mktemp -d)"` | macOS 图形会话、PATH 中可用的 redis-server 和 nginx。脚本启用验证注册，以独立数据根和端口测试 RESP、HTTP、配置、日志和终端。 |
