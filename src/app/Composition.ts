@@ -43,6 +43,8 @@ import { createDenoModule } from "../modules/Deno/Module"
 import { createRubyModule } from "../modules/Ruby/Module"
 import { createRustModule } from "../modules/Rust/Module"
 import { createDotNetModule } from "../modules/DotNet/Module"
+import { createRoadRunnerModule } from "../modules/RoadRunner/Module"
+import { projectRuntimes } from "../modules/PHP/ProjectRuntimes"
 import { createSwooleCliModule } from "../modules/SwooleCli/Module"
 import { createZigModule } from "../modules/Zig/Module"
 import { createErlangModule } from "../modules/Erlang/Module"
@@ -104,7 +106,7 @@ export const modules: AppModules = new AppModules(
       openDirectory: path => FlyEnv.openHttpServeDirectory(path),
       saveQr: ({ path, url }) => FlyEnv.saveHttpServeQr(path, url),
     }),
-    createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions, openLicense, templates?.node), createPythonModule(sessions, openLicense, templates?.python), createGoModule(sessions, openLicense, templates?.golang), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createErlangModule(sessions, openLicense), createSwooleCliModule(openLicense), createZigModule(sessions, openLicense), createDotNetModule(sessions, openLicense), createRustModule(sessions, openLicense), createGradleModule(sessions, (current, installed) => createSdkmanPage("gradle", current, sessions, installed)), createJavaModule((refreshJava, current) => {
+    createApacheModule(), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(), createRedisModule(sessions), createNodeModule(sessions, openLicense, templates?.node), createPythonModule(sessions, openLicense, templates?.python), createGoModule(sessions, openLicense, templates?.golang), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createErlangModule(sessions, openLicense), createRoadRunnerModule(openLicense, async () => projectRuntimes(await siteVersions())), createSwooleCliModule(openLicense), createZigModule(sessions, openLicense), createDotNetModule(sessions, openLicense), createRustModule(sessions, openLicense), createGradleModule(sessions, (current, installed) => createSdkmanPage("gradle", current, sessions, installed)), createJavaModule((refreshJava, current) => {
     if (platform.os === "windows") return createMavenTab(sessions, current)
     const java = createSdkmanPage("java", current, sessions, refreshJava)
     const maven = createMavenTab(sessions, current, refreshMaven =>

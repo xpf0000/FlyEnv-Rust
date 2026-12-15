@@ -342,6 +342,12 @@ fn save_checked_config(
         unix
     };
     if formatted == old {
+        // A project may recreate its missing configuration without changing
+        // the registration itself. Still run the staged action and detect races.
+        ready()?;
+        if check(path, root)? != target || digest(&read_bounded(&target)?) != revision {
+            return Err(Error::new("conflict", "Configuration changed during save"));
+        }
         return Ok(ConfigFile {
             path: path.to_owned(),
             text: formatted,
@@ -715,6 +721,23 @@ fn read_log_chunk(
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn unchanged_registration_still_runs_preparation_and_rechecks_the_revision() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let path = root.join("projects.json");
+        fs::write(&path, "[]").unwrap();
+        let doc = read_config(&path, &root).unwrap();
+        let save = |ready| save_private_config_after(&path, &root, "[]", &doc.revision, ready);
+        assert!(save(|| Err(Error::new("failed", "prepare"))).is_err());
+        let result = save_private_config_after(&path, &root, "[]", &doc.revision, || {
+            fs::write(&path, "[{}]")?;
+            Ok(())
+        });
+        assert!(result.is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "[{}]");
+    }
 
     #[test]
     fn independent_roots_preserve_utf16be_bom_and_reload_conflicts() {

@@ -3,6 +3,9 @@
 mod discovery;
 mod dotnet_probe;
 mod dotnet_release;
+mod roadrunner_probe;
+mod roadrunner_project;
+mod roadrunner_release;
 mod rust_release;
 mod rust_roots;
 mod rustup;
@@ -45,6 +48,7 @@ pub enum Runtime {
     Ruby,
     Perl,
     Erlang,
+    RoadRunner,
     SwooleCli,
     Zig,
     DotNet,
@@ -56,6 +60,7 @@ impl Runtime {
             Self::Ruby => "ruby",
             Self::Perl => "perl",
             Self::Erlang => "erlang",
+            Self::RoadRunner => "roadrunner",
             Self::SwooleCli => "swoole-cli",
             Self::Zig => "zig",
             Self::DotNet => "dotnet",
@@ -70,6 +75,20 @@ pub mod ruby {
         capabilities: &[
             "installations",
             "packageCatalog",
+            "projectServices",
+            "config",
+            "logs",
+            "terminal",
+        ],
+    };
+}
+pub mod roadrunner {
+    use super::ModuleManifest;
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "roadrunner",
+        capabilities: &[
+            "installations",
+            "versions",
             "projectServices",
             "config",
             "logs",
@@ -206,8 +225,14 @@ impl InterpreterModule {
             swoole_release::recover(&owner)?;
             projects = projects.with_row_preparation(swoole_project::prepare);
         }
+        if runtime == Runtime::RoadRunner {
+            projects = projects.with_row_preparation(roadrunner_project::prepare);
+        }
         let projects = Arc::new(projects);
         let archive = match runtime {
+            Runtime::RoadRunner => Some(toolchain::create::<roadrunner_release::RoadRunner>(
+                owner, &projects,
+            )),
             Runtime::SwooleCli => Some(toolchain::create::<swoole_release::SwooleCli>(
                 owner, &projects,
             )),
@@ -297,7 +322,19 @@ impl ProjectRuntime for InterpreterModule {
         Ok(bin)
     }
     fn interactive_sudo(&self) -> bool {
-        self.runtime == Runtime::SwooleCli
+        matches!(self.runtime, Runtime::RoadRunner | Runtime::SwooleCli)
+    }
+    fn save_project_config(
+        &self,
+        row: &LanguageProject,
+        full_edit: bool,
+        revision: Option<&str>,
+    ) -> Result<()> {
+        if self.runtime == Runtime::RoadRunner {
+            let item = serde_json::to_value(row).map_err(|e| Error::new("projects", e))?;
+            roadrunner_project::save(&self.projects, &item, full_edit, revision)?;
+        }
+        Ok(())
     }
     fn project_defaults(&self, bin: &Path, vars: &mut BTreeMap<String, String>) -> Result<()> {
         if self.runtime == Runtime::SwooleCli {
@@ -317,6 +354,7 @@ impl ProjectRuntime for InterpreterModule {
             Runtime::Ruby => &["ruby"],
             Runtime::Perl => &["perl"],
             Runtime::Erlang => &["erl"],
+            Runtime::RoadRunner => &["rr"],
             Runtime::SwooleCli => &["swoole-cli"],
             Runtime::Zig => &["zig"],
             Runtime::DotNet => &["dotnet"],
@@ -331,6 +369,7 @@ impl SoftwareModule for InterpreterModule {
             Runtime::Ruby => ruby::MANIFEST,
             Runtime::Perl => perl::MANIFEST,
             Runtime::Erlang => erlang::MANIFEST,
+            Runtime::RoadRunner => roadrunner::MANIFEST,
             Runtime::SwooleCli => swoole_cli::MANIFEST,
             Runtime::Zig => zig::MANIFEST,
             Runtime::DotNet => dotnet::MANIFEST,
@@ -355,7 +394,7 @@ impl SoftwareModule for InterpreterModule {
                 "lang ruby",
                 "Powerful and clean object-oriented scripting language",
             ),
-            Runtime::SwooleCli => return None,
+            Runtime::SwooleCli | Runtime::RoadRunner => return None,
             Runtime::Zig => (BrewLookup::Versioned, "", "Zig programming language"),
             Runtime::DotNet => (BrewLookup::ExactSearch, "", ""),
             Runtime::Rust => (BrewLookup::Direct, "", ""),
@@ -421,6 +460,14 @@ impl SoftwareModule for InterpreterModule {
     }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         let mut operations = self.projects.operations(self);
+        if self.runtime == Runtime::RoadRunner {
+            operations.push(ModuleOperation::new("inspectProject", |query| {
+                roadrunner_project::inspect(&self.projects, query)
+            }));
+            operations.push(ModuleOperation::new("createConfig", |query| {
+                roadrunner_project::create(&self.projects, query)
+            }));
+        }
         if self.runtime == Runtime::SwooleCli {
             operations.push(ModuleOperation::new(
                 "inspectProject",

@@ -25,6 +25,12 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         save["project"]["launchPreset"] = json!("custom");
         save["project"]["launchScript"] = json!("server.php");
     }
+    if module == "roadrunner" {
+        save["project"]["launchPreset"] = json!("custom");
+        save["project"]["launchManaged"] = json!(false);
+        save["project"]["launchPhpBin"] = json!("");
+        save["project"]["launchPhpVersion"] = json!("");
+    }
     let saved = call("saveProject", save.clone());
     assert!(!saved["items"][0]["id"].as_str().unwrap().is_empty());
     let registered = json!({"id":saved["items"][0]["id"],"revision":saved["revision"]});
@@ -224,12 +230,13 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         )
     } else if matches!(
         module,
-        "ruby" | "perl" | "erlang" | "swoole-cli" | "zig" | "dotnet" | "rust"
+        "ruby" | "perl" | "erlang" | "roadrunner" | "swoole-cli" | "zig" | "dotnet" | "rust"
     ) {
         use flyenv_interpreters::{InterpreterModule, Runtime};
         let runtime = match module {
             "ruby" => Runtime::Ruby,
             "erlang" => Runtime::Erlang,
+            "roadrunner" => Runtime::RoadRunner,
             "swoole-cli" => Runtime::SwooleCli,
             "zig" => Runtime::Zig,
             "dotnet" => Runtime::DotNet,
@@ -294,6 +301,18 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         assert_eq!(result["preset"], "laravel-octane");
         assert_eq!(result["files"], json!(["server.php"]));
         operations["inspectProject"] = json!({"args":query,"result":result});
+    }
+    if module == "roadrunner" {
+        let dir = tempfile::tempdir().unwrap();
+        let query = json!({"path":dir.path(),"script":""});
+        let state = call("inspectProject", query.clone());
+        assert_eq!(state["revision"], "missing");
+        let change = json!({"path":dir.path(),"script": state["path"],"preset":"fileserver",
+            "managed":true,"phpBin":"","port":38427,"revision":state["revision"]});
+        let result = call("createConfig", change.clone());
+        assert_eq!(result["port"], 38427);
+        operations["inspectProject"] = json!({"args":query,"result":state});
+        operations["createConfig"] = json!({"args":change,"result":result});
     }
     let mut names = provider
         .operations()

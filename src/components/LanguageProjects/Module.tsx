@@ -38,6 +38,7 @@ type Options = {
   /** Set null for a managed source without the optional website button. */
   archiveHomepage?: string | null
   archiveExecutable?: string
+  archivePrefix?: string
   issueVersion?: (issue: InstallationIssue) => string | undefined
   catalogHomepage?: string
   portPresenceOnly?: boolean
@@ -67,7 +68,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
     provider.issueVersion = options.issueVersion
     const archive = options.archiveHomepage !== undefined
       ? managedArchiveSource(metadata.typeFlag, metadata.label.en, client, table, options.archiveExecutable
-        ? { prefix: metadata.typeFlag, executable: options.archiveExecutable }
+        ? { prefix: options.archivePrefix ?? metadata.typeFlag, executable: options.archiveExecutable }
         : undefined)
       : undefined
     const RemovalPrompt = archive?.removal.view
@@ -179,7 +180,7 @@ export function projectWorkspace(
         return result
       },
       save: async (revision, project, fullEdit) => {
-        const args = { revision, project: options.presets?.generate(project) ?? project, fullEdit }
+        const args = { revision, project: options.presets?.forSave?.(project, fullEdit) ?? options.presets?.generate(project) ?? project, fullEdit }
         const result = await client.specific("saveProject", args).catch(async error => {
           if (!current() || !(error instanceof BackendError) || error.code !== "shellPermission") throw error
           const path = error.message

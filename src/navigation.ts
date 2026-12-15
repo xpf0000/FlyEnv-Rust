@@ -117,14 +117,6 @@ export const modules: ModuleEntry[] = [
     service: true,
   },
   {
-    id: "roadrunner",
-    en: "RoadRunner",
-    zh: "RoadRunner",
-    group: "language",
-    icon: "roadrunner",
-    service: true,
-  },
-  {
     id: "dns",
     en: "DNS Server",
     zh: "DNS Server",

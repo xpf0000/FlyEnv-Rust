@@ -30,6 +30,10 @@ export interface LanguageProject {
   runInTerminal: boolean
   launchPreset?: string
   launchScript?: string
+  launchManaged?: boolean
+  launchPhpBin?: string
+  launchPhpVersion?: string
+  launchRevision?: string
 }
 export interface ProjectPortInputs {
   id: string

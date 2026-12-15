@@ -39,3 +39,5 @@
 6. 885e2c2b 删除前 043533fa 的 bin-version-cache-test.ts、site-data-directory-test.ts、macos-custom-terminal-test.ts 断言和 42dce943、96a8f0bf、bae40f9f 补入回归。已有 renderer-operation-boundaries-test.ts:448 覆盖步骤名称，不代表每次启动必写。NTP 插件处原版套件失败独立登记。只按变更影响复测关联契约与真实 RoadRunner 行为。
 
 以上为前审认定，UI 视觉、真实包、启停换端口、重启恢复、失败传播、MCP 及共享集成尚待实现和后审分别核实。
+
+独立审查人 roadrunner_pre。主线接受 RR1 至 RR6 的补充、限制与端口同步更正。

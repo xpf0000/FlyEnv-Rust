@@ -77,6 +77,15 @@ pub struct LanguageProject {
     launch_preset: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     launch_script: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    launch_managed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    launch_php_bin: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    launch_php_version: Option<String>,
+    // Optimistic lock for the editor's config file, never a stored permission.
+    #[serde(default, skip_serializing)]
+    launch_revision: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -308,6 +317,14 @@ pub trait ProjectRuntime {
     fn interactive_sudo(&self) -> bool {
         false
     }
+    fn save_project_config(
+        &self,
+        _project: &LanguageProject,
+        _full_edit: bool,
+        _revision: Option<&str>,
+    ) -> Result<()> {
+        Ok(())
+    }
     #[cfg(unix)]
     fn project_defaults(
         &self,
@@ -418,7 +435,7 @@ impl LanguageProjects {
         id: &str,
         full_edit: bool,
         shell_directory: Option<&Path>,
-        change: impl FnOnce(&mut Snapshot) -> Result<()>,
+        change: impl FnOnce(&mut Snapshot) -> Result<Option<String>>,
     ) -> Result<ProjectList> {
         let guard = lock(&self.project_lock)?;
         let path = self.project_file()?;
@@ -435,7 +452,7 @@ impl LanguageProjects {
             rows: snapshot.rows.clone(),
         }
         .result()?;
-        change(&mut snapshot)?;
+        let config_revision = change(&mut snapshot)?;
         let text =
             serde_json::to_string_pretty(&snapshot.rows).map_err(|e| Error::new("projects", e))?;
         let mut next = snapshot.result()?;
@@ -477,13 +494,24 @@ impl LanguageProjects {
         let mut warning = None;
         let persist = || {
             let _guard = lock(&self.project_lock)?;
-            let save = || files::save_private_config(&path, &self.owner.path, &text, &revision);
+            let configure = |item: &LanguageProject| {
+                runtime.save_project_config(item, full_edit, config_revision.as_deref())
+            };
+            let save = || {
+                files::save_private_config_after(&path, &self.owner.path, &text, &revision, || {
+                    if let Some(item) = updated {
+                        configure(item)?;
+                    }
+                    Ok(())
+                })
+            };
             let mut pending = None;
             let saved = if id.is_empty() {
                 // Stage the registration before touching user files. The original
                 // macOS file warning is nonfatal but must never imply shell trust.
                 files::save_private_config_after(&path, &self.owner.path, &text, &revision, || {
                     let item = binding.ok_or_else(|| Error::new("projects", "Missing project"))?;
+                    configure(item)?;
                     match self.write_environment(runtime, item) {
                         Ok(()) => {
                             pending =
@@ -640,7 +668,7 @@ impl LanguageProjects {
                 } else {
                     s.rows.insert(0, row);
                 }
-                Ok(())
+                Ok(project.launch_revision)
             },
         )
     }
@@ -705,7 +733,7 @@ impl LanguageProjects {
                 self.update_projects(runtime, request.revision, &request.id, false, None, |s| {
                     let i = s.position(&request.id)?;
                     s.rows.remove(i);
-                    Ok(())
+                    Ok(None)
                 })
             }),
         ]

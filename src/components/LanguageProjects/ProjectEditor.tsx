@@ -14,12 +14,25 @@ import { FileEntries } from "./ProjectFileEntries"
 
 export type LaunchPresets = {
   items: { value: string; title: string }[]
+  selectPreset?(row: LanguageProject, preset: string): LanguageProject
+  forSave?(row: LanguageProject, fullEdit: boolean): LanguageProject
+  secondary?: {
+    title(): string
+    placeholder(): string
+    versions(): Promise<Installation[]>
+    show(row: LanguageProject): boolean
+  }
+  config?: {
+    title(): string
+    managed(row: LanguageProject): boolean
+    create(row: LanguageProject): Promise<LanguageProject>
+  }
   scriptTitle: string
   scriptPlaceholder: string
   needsScript(project: LanguageProject): boolean
   editable(project: LanguageProject): boolean
   generate(project: LanguageProject): LanguageProject
-  inspect(project: LanguageProject, changedDirectory: boolean): Promise<LanguageProject>
+  inspect(project: LanguageProject, changedDirectory: boolean, explicitPreset?: boolean): Promise<LanguageProject>
 }
 
 export function ProjectEditor(p: {
@@ -55,6 +68,7 @@ export function ProjectEditor(p: {
     if (canClose())
       return keymap.bind("escape", p.close, { when: "always" })
   })
+  let manualPort = false
   const update = (change: Partial<LanguageProject>) => {
     if (p.store.busy()) return
     p.touched()
@@ -64,29 +78,39 @@ export function ProjectEditor(p: {
       inspection++
       pending = undefined
     }
+    if (presets?.config && !("launchPreset" in change) && ("path" in change || "launchScript" in change)) {
+      change.launchRevision = undefined
+      manualPort = false
+      if ("launchScript" in change) change.launchManaged = presets.config.managed(draft())
+    }
     draft.update(item => generate({ ...item, ...change }))
   }
   let lastDirectory = p.project.path.trim()
   let inspection = 0
   let pending: Promise<void> | undefined
-  const inspect = (directory = false) => {
+  const inspect = (directory = false, explicitPreset = false) => {
     const row = draft()
     const path = row.path.trim()
     if (!presets || !path || (directory && path === lastDirectory)) return pending
+    if (presets.config && !directory && row.launchRevision !== undefined) return pending
+    const primary = ports().primary
     const current = ++inspection
     const changed = directory && path !== lastDirectory
     // A directory scan may finish after the user has continued editing unrelated fields.
     // A later explicit script or preset choice owns the form from that point onward.
-    if (!directory) lastDirectory = path
-    pending = presets.inspect(row, changed).then(next => {
+    pending = presets.inspect(row, changed, explicitPreset).then(next => {
       if (!active || current !== inspection || draft().path !== row.path) return
       const existing = draft().configPath
       const additions = next.configPath.slice(row.configPath.length)
         .filter(file => !existing.some(item => item.path === file.path))
       lastDirectory = path
       message.set("")
+      const readPort = presets.config && !manualPort && primary === ports().primary && next.projectPort !== row.projectPort
+      if (readPort) ports.update(value => ({ ...value, primary: String(next.projectPort) }))
       draft.set(generate({
         ...draft(), path: next.path, launchPreset: next.launchPreset,
+        ...(presets.config ? { launchRevision: next.launchRevision, launchManaged: next.launchManaged } : {}),
+        ...(readPort ? { projectPort: next.projectPort } : {}),
         launchScript: next.launchScript, configPath: [...existing, ...additions],
       }))
     }).catch(error => {
@@ -100,8 +124,10 @@ export function ProjectEditor(p: {
     if (busy()) return
     p.touched()
     ports.update((value) => ({ ...value, ...patch }))
-    if (presets && patch.primary !== undefined)
+    if (presets && patch.primary !== undefined) {
+      manualPort = true
       update({ projectPort: Number(patch.primary) || 3000 })
+    }
     errors.update((value) => ({ ...value, primary: false, additional: false }))
   }
   const choose = async (key: "path" | "launchScript" | "runFile" | "pidPath" | "envFile") => {
@@ -141,6 +167,47 @@ export function ProjectEditor(p: {
       if (active) choosing.set(false)
     }
   }
+  const secondary = presets?.secondary
+  const versions = signal<Installation[]>([])
+  const versionError = signal("")
+  const loadVersions = async () => {
+    if (!secondary) return
+    versionError.set("")
+    try {
+      const rows = await secondary.versions()
+      if (active) {
+        versions.set(rows)
+        if (draft().launchPhpBin) draft.update(row => ({ ...row,
+          launchPhpVersion: rows.find(item => item.bin === row.launchPhpBin)?.version ?? "" }))
+      }
+    } catch (error) {
+      if (active) versionError.set(String(error))
+    }
+  }
+  if (secondary) void loadVersions()
+  if (presets?.config && draft().path) void inspect()
+  const createConfig = async () => {
+    if (!presets?.config || busy()) return
+    choosing.set(true)
+    try {
+      if (pending) await pending
+      if (!active) return
+      if (draft().launchRevision === undefined) await inspect()
+      if (!active || message()) return
+      const port = Number(ports().primary)
+      if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        errors.update(value => ({ ...value, primary: true }))
+        message.set(label("invalidPorts"))
+        return
+      }
+      const next = await presets.config.create({ ...draft(), projectPort: port })
+      if (active) update(next)
+    } catch (error) {
+      if (active) message.set(String(error))
+    } finally {
+      if (active) choosing.set(false)
+    }
+  }
   const choices = computed(() => [
     { value: "default", title: label("system") },
     ...p.installations().filter((row) => row.version && row.bin)
@@ -168,6 +235,7 @@ export function ProjectEditor(p: {
     }
     const result = prepareProject(draft(), ports().primary, ports().additional)
     errors.set(result.errors)
+    if (presets && result.errors.additional) message.set(label("invalidPorts"))
     if (result.item && await p.store.save(revision(), result.item, true) && active) p.close()
   }
   const reload = async () => {
@@ -176,12 +244,20 @@ export function ProjectEditor(p: {
     const saved = p.store.snapshot()!
     const fresh = saved.items.find((item) => item.id === draft().id)
     if (draft().id && !fresh) return p.close()
+    if (presets?.config && (!fresh || saved.revision === revision())) {
+      draft.update(row => ({ ...row, launchRevision: undefined }))
+      await inspect()
+      revision.set(saved.revision)
+      return
+    }
     if (fresh) {
+      manualPort = false
       inspection++
       pending = undefined
       lastDirectory = fresh.path.trim()
       draft.set(generate({ ...fresh }))
       ports.set(read(fresh, saved))
+      if (presets?.config) void inspect()
     }
     message.set("")
     errors.set({ path: false, launch: false, primary: false, additional: false })
@@ -213,7 +289,7 @@ export function ProjectEditor(p: {
             <Text accessibilityLiveRegion="assertive" class="flex-1 text-sm text-destructive">
               {message() || p.store.error()}
             </Text>
-            <If when={!!p.store.error()}>
+            <If when={!!p.store.error() || (!!presets?.config && !!message())}>
               <Action id="project-reload" label={label("reload")} onPress={() => void reload()} disabled={busy()} />
             </If>
           </View>
@@ -261,7 +337,10 @@ export function ProjectEditor(p: {
                   <Each of={presets?.items ?? []} key={item => item.value}>{item =>
                     <Tab testID={"project-preset-" + item().value} accessibilityLabel={item().title}
                       selected={item().value === draft().launchPreset} disabled={busy()}
-                      onPress={() => { update({ launchPreset: item().value }); void inspect() }}
+                      onPress={() => {
+                        update(presets?.selectPreset?.(draft(), item().value) ?? { launchPreset: item().value })
+                        void inspect(!!presets?.config && draft().path.trim() !== lastDirectory, true)
+                      }}
                       class={"justify-center border-r border-form-border px-[11px] " +
                         (item().value === draft().launchPreset ? "bg-primary" : "hover:bg-accent")}>
                       <Text class={item().value === draft().launchPreset ? "text-xs text-primary-foreground" : "text-xs text-foreground"}>
@@ -272,7 +351,7 @@ export function ProjectEditor(p: {
                 </Tabs>
               </If>
             </Block>
-            <If when={!!presets?.needsScript(draft())}>
+            <If when={!presets?.config && !!presets?.needsScript(draft())}>
               <Block title={presets?.scriptTitle ?? ""}>
                 <View class="flex-row items-end">
                   <View class="min-w-0 flex-1">
@@ -282,6 +361,35 @@ export function ProjectEditor(p: {
                   </View>
                   <Browse id="project-script-choose" disabled={busy()} choose={() => void choose("launchScript")} />
                 </View>
+              </Block>
+            </If>
+            <If when={!!secondary?.show(draft())}>
+              <Block title={secondary?.title() ?? ""}>
+                <Select testID="project-secondary-runtime" accessibilityLabel={secondary?.title()}
+                  onOpenChange={({ open }) => selecting.set(open)}
+                  items={[{ value: "default", title: label("system") }, ...versions().map(row =>
+                    ({ value: row.bin, title: row.version + "-" + row.bin }))]}
+                  value={draft().launchPhpBin || "default"}
+                  onChange={({ value }) => {
+                    const row = versions().find(item => item.bin === value)
+                    if (value === "default" || row) update({ launchPhpBin: row?.bin ?? "", launchPhpVersion: row?.version ?? "" })
+                  }}
+                  disabled={busy()} cover={false} offset={12}
+                  popupClass="rounded border border-border bg-popover dark:bg-editor py-[6px] shadow-md"
+                  itemClass="h-[34px] justify-center px-5 text-sm text-dialog-foreground focus:bg-dropdown-focus selected:text-primary selected:font-semibold"
+                  trigger={
+                    <View class="h-8 w-full flex-row items-center gap-2 rounded border border-form-border bg-dialog px-3 hover:border-primary">
+                      <Text class={"flex-1 text-sm " + (draft().launchPhpBin ? "text-foreground" : "text-disabled")}
+                        style={{ numberOfLines: 1 }}>
+                        {draft().launchPhpBin ? (draft().launchPhpVersion ? draft().launchPhpVersion + "-" : "") + draft().launchPhpBin : secondary?.placeholder()}
+                      </Text>
+                      <Text class="text-disabled">⌄</Text>
+                    </View>
+                  } />
+                <If when={!!versionError()}>
+                  <Text class="text-sm text-destructive">{versionError()}</Text>
+                  <Action label={t("retry")} onPress={() => void loadVersions()} disabled={busy()} />
+                </If>
               </Block>
             </If>
             <If when={draft().isService}>
@@ -295,6 +403,21 @@ export function ProjectEditor(p: {
                     </View>
                   </View>
                 </Block>
+                <If when={!!presets?.config && !!presets?.needsScript(draft())}>
+                  <Block title={presets?.config?.title() ?? ""} action={
+                    <Button testID="project-config-create" accessibilityLabel={label("addAction")} class="size-6 items-center justify-center"
+                      onPress={() => void createConfig()} disabled={busy()}><Glyph name="Plus" size={14} /></Button>
+                  }>
+                    <View class="flex-row items-end">
+                      <View class="min-w-0 flex-1">
+                        <FormInput composition={composing.set} id="project-script" placeholder={presets?.scriptPlaceholder ?? ""}
+                          value={draft().launchScript ?? ""} disabled={busy()}
+                          change={launchScript => update({ launchScript })} onBlur={() => void inspect()} />
+                      </View>
+                      <Browse id="project-script-choose" disabled={busy()} choose={() => void choose("launchScript")} />
+                    </View>
+                  </Block>
+                </If>
                 <Block title={label("runSetting")}>
                   <If when={presets?.editable(draft())} else={
                     <Scroll class="h-[120px] rounded-lg border border-form-line overflow-hidden">
@@ -395,8 +518,10 @@ export function ProjectEditor(p: {
                   </View>
                 </If>
               </Block>
+              <If when={!presets?.config}>
               <FileEntries composition={composing.set} id="project-config" root={draft().path.trim()} kind="configPath" pick={(i) => void pickEntry("configPath", i)}
                 files={draft().configPath} set={(configPath) => update({ configPath })} disabled={busy()} />
+              </If>
               <If when={!presets} else={
                 <Block title={label("sudo")}>
                   <CheckLine standalone id="project-sudo" title={label("sudo")} value={draft().isSudo} disabled={busy()}

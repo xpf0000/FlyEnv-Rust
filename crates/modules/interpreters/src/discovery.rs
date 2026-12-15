@@ -14,7 +14,9 @@ impl Runtime {
     fn version_arg(self) -> &'static str {
         match self {
             Self::Ruby => "-v",
-            Self::Perl | Self::DotNet | Self::Rust | Self::SwooleCli => "--version",
+            Self::Perl | Self::DotNet | Self::Rust | Self::SwooleCli | Self::RoadRunner => {
+                "--version"
+            }
             Self::Erlang => "-version",
             Self::Zig => "version",
         }
@@ -22,6 +24,7 @@ impl Runtime {
 
     fn banner(self, line: &str) -> Option<String> {
         let marker = match self {
+            Self::RoadRunner => return roadrunner_probe::parse(line),
             Self::SwooleCli => return swoole_probe::parse(line),
             Self::DotNet => return dotnet_probe::sdk_version(line),
             Self::Ruby => "ruby ",
@@ -157,6 +160,7 @@ impl InterpreterModule {
     fn discover(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<InstallationScan> {
         let permit = self.scans.start()?;
         let name = match self.runtime {
+            Runtime::RoadRunner => "rr",
             Runtime::Erlang => "erl",
             Runtime::Rust => "rustc",
             _ => self.runtime.id(),
@@ -203,12 +207,14 @@ impl InterpreterModule {
                 | Runtime::Zig
                 | Runtime::DotNet
                 | Runtime::Rust
+                | Runtime::RoadRunner
                 | Runtime::SwooleCli => None,
             },
         )?;
         let mut verified = BTreeMap::new();
         let mut report = InstallationScan::default();
         let rule = match self.runtime {
+            Runtime::RoadRunner => "rr/--version/version/1",
             Runtime::SwooleCli => "swoole-cli/ri-swoole/1",
             Runtime::Ruby => "ruby/-v/1",
             Runtime::Perl => "perl/--version/1",
@@ -270,6 +276,9 @@ impl InterpreterModule {
                     |v: &String| version_key(v).is_some(),
                     |bin| {
                         let command = || command(bin);
+                        if self.runtime == Runtime::RoadRunner {
+                            return roadrunner_probe::detect(&permit, command);
+                        }
                         if self.runtime == Runtime::DotNet {
                             return dotnet_probe::detect(&permit, command);
                         }

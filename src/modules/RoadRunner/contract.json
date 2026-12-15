@@ -1,0 +1,11 @@
+{
+  "module": "roadrunner",
+  "shared": "language-projects",
+  "InspectProject": {"path":"string","script":"string"},
+  "ConfigState": {"path":"string","port":"u32","revision":"string"},
+  "ConfigChange": {"path":"string","script":"string","preset":"string","managed":"boolean","phpBin":"string","port":"u32","revision":"string"},
+  "operations": {
+    "inspectProject": {"args":"InspectProject","result":"ConfigState"},
+    "createConfig": {"args":"ConfigChange","result":"ConfigState"}
+  }
+}

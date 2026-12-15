@@ -3,7 +3,7 @@
   "ProjectFile": {"name":"string","path":"string","selection?":"string"},
   "CommandType": ["command","file"],
   "EnvironmentType": ["none","specify","file"],
-  "LanguageProject": {"id":"string","path":"string","comment":"string","binBin":"string","binVersion":"string","binPath":"string","isService":"boolean","commandType":"CommandType","runCommand":"string","runFile":"string","projectPort":"u32","additionalProjectPorts":"u32[]","configPath":"ProjectFile[]","logPath":"ProjectFile[]","pidPath":"string","isSudo":"boolean","envVarType":"EnvironmentType","envVar":"string","envFile":"string","runInTerminal":"boolean","launchPreset?":"string","launchScript?":"string"},
+  "LanguageProject": {"id":"string","path":"string","comment":"string","binBin":"string","binVersion":"string","binPath":"string","isService":"boolean","commandType":"CommandType","runCommand":"string","runFile":"string","projectPort":"u32","additionalProjectPorts":"u32[]","configPath":"ProjectFile[]","logPath":"ProjectFile[]","pidPath":"string","isSudo":"boolean","envVarType":"EnvironmentType","envVar":"string","envFile":"string","runInTerminal":"boolean","launchPreset?":"string","launchScript?":"string","launchManaged?":"boolean","launchPhpBin?":"string","launchPhpVersion?":"string","launchRevision?":"string"},
   "ProjectPortInputs": {"id":"string","primary":"string","additional":"string[]?","quickPrimary":"string"},
   "ProjectList": {"revision":"string","items":"LanguageProject[]","portInputs":"ProjectPortInputs[]","environmentError?":"string"},
   "SaveProject": {"revision":"string","project":"LanguageProject","fullEdit?":"boolean","shellDirectory?":"string"},

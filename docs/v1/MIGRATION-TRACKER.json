@@ -8698,6 +8698,330 @@
           "artifact": "docs/v1/evidence/macos/swoole-cli.md"
         }
       }
+    },
+    {
+      "id": "RR1",
+      "owner": "RoadRunner 普通入口",
+      "source": [
+        "src/render/components/RoadRunner/Module.ts",
+        "src/render/components/RoadRunner/aside.vue",
+        "src/render/components/RoadRunner/Index.vue"
+      ],
+      "implementation": [
+        "src/modules/RoadRunner/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/roadrunner.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IMPLEMENTED",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/roadrunner-pre.md",
+        "post": "docs/v1/reviews/roadrunner-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "roadrunner_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rr_ui_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "仅三段、项目组侧栏和静态来源。"
+        },
+        {
+          "stage": "post",
+          "resolution": "双语 AppKit 已运行，托盘联验继续。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/roadrunner/README.md",
+        "docs/v1/evidence/macos/roadrunner.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-roadrunner.py --binary BINARY --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/roadrunner.md"
+        }
+      }
+    },
+    {
+      "id": "RR2",
+      "owner": "RoadRunner 发现与缓存",
+      "source": [
+        "src/fork/module/RoadRunner/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/interpreters/src/roadrunner_probe.rs",
+        "crates/modules/interpreters/src/discovery.rs"
+      ],
+      "acceptance": "docs/v1/modules/roadrunner.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IMPLEMENTED",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/roadrunner-pre.md",
+        "post": "docs/v1/reviews/roadrunner-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "roadrunner_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rr_post",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "rr 命令后备探测与成功缓存。"
+        },
+        {
+          "stage": "post",
+          "resolution": "实包与后备命令、缓存失效路径有专项证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/roadrunner/README.md",
+        "docs/v1/evidence/macos/roadrunner.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_ROADRUNNER_ARCHIVE=$ARCHIVE cargo test --offline --locked -p flyenv-interpreters --lib roadrunner -- --include-ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/roadrunner.md"
+        }
+      }
+    },
+    {
+      "id": "RR3",
+      "owner": "RoadRunner 官方预编译包",
+      "source": [
+        "src/fork/module/RoadRunner/index.ts",
+        "src/render/components/RoadRunner/Index.vue"
+      ],
+      "implementation": [
+        "crates/modules/interpreters/src/roadrunner_release.rs"
+      ],
+      "acceptance": "docs/v1/modules/roadrunner.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IMPLEMENTED",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/roadrunner-pre.md",
+        "post": "docs/v1/reviews/roadrunner-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "roadrunner_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rr_post",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "OneEnv 目录匹配官方 URL，按架构固定已核验摘要。"
+        },
+        {
+          "stage": "post",
+          "resolution": "冷网与官方缓存均通过，其他版本的上游校验值待验。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/roadrunner/README.md",
+        "docs/v1/evidence/macos/roadrunner.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_ROADRUNNER_ARCHIVE=$ARCHIVE cargo test --offline --locked -p flyenv-interpreters --lib roadrunner -- --include-ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/roadrunner.md"
+        }
+      }
+    },
+    {
+      "id": "RR4",
+      "owner": "RoadRunner 预设编辑器",
+      "source": [
+        "src/render/components/RoadRunner/ProjectEdit.vue",
+        "src/render/components/RoadRunner/project.ts"
+      ],
+      "implementation": [
+        "src/modules/RoadRunner/Project.ts",
+        "src/components/LanguageProjects/ProjectEditor.tsx"
+      ],
+      "acceptance": "docs/v1/modules/roadrunner.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/roadrunner-pre.md",
+        "post": "docs/v1/reviews/roadrunner-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "roadrunner_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rr_ui_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按原版保留五个预设与 PHP 独立选择器。"
+        },
+        {
+          "stage": "post",
+          "resolution": "快编保留旧命令，手选预设和新目录的发现并存。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/roadrunner/README.md",
+        "docs/v1/evidence/macos/roadrunner.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-roadrunner.py --binary BINARY --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/roadrunner.md"
+        }
+      }
+    },
+    {
+      "id": "RR5",
+      "owner": "RoadRunner 配置与项目运行",
+      "source": [
+        "src/render/components/RoadRunner/ProjectEdit.vue",
+        "src/render/components/RoadRunner/project.ts"
+      ],
+      "implementation": [
+        "crates/modules/interpreters/src/roadrunner_project.rs",
+        "crates/core/src/language_projects/mod.rs"
+      ],
+      "acceptance": "docs/v1/modules/roadrunner.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/roadrunner-pre.md",
+        "post": "docs/v1/reviews/roadrunner-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "roadrunner_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rr_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "仅新增、编辑和快改同步端口。"
+        },
+        {
+          "stage": "post",
+          "resolution": "修正未改注册时跳过配置写入，旧 Custom 和 Octane 只同步端口。跨文件部分失败待验。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/roadrunner/README.md",
+        "docs/v1/evidence/macos/roadrunner.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-roadrunner.py --binary BINARY --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/roadrunner.md"
+        }
+      }
+    },
+    {
+      "id": "RR6",
+      "owner": "RoadRunner 独立 MCP 服务",
+      "source": [
+        "src/fork/module/RoadRunner/index.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/roadrunner.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/roadrunner-pre.md",
+        "post": "docs/v1/reviews/roadrunner-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "roadrunner_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "rr_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "独立 8080 服务与项目入口分开。"
+        },
+        {
+          "stage": "post",
+          "resolution": "MCP 服务未实现，不能用项目启停替代。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/roadrunner/README.md",
+        "docs/v1/evidence/macos/roadrunner.md"
+      ],
+      "platformRuns": {}
     }
   ]
 }

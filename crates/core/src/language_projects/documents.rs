@@ -81,7 +81,7 @@ impl LanguageProjects {
         Ok((path, selection))
     }
 
-    pub(super) fn permit_user_file(&self, path: &Path, config: bool) -> Result<()> {
+    pub fn permit_user_file(&self, path: &Path, config: bool) -> Result<()> {
         if self
             .owner
             .path
