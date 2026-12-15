@@ -7568,6 +7568,198 @@
       ]
     },
     {
+      "id": "HTP1",
+      "owner": "Http Serve 原版主界面、Add 与目录拖放",
+      "source": [
+        "src/render/components/HttpServe/Module.ts",
+        "src/render/components/HttpServe/Index.vue",
+        "src/render/components/HttpServe/aside.vue",
+        "src/render/components/HttpServe/List.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/http-serve.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/http-serve-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "http_serve_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "旧 Add 修复、整表拖入、目录选择与空态在实际 Vue 窗口预验。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/http-serve/README.md",
+        "docs/v1/evidence/macos/original/http-serve/runtime.json"
+      ]
+    },
+    {
+      "id": "HTP2",
+      "owner": "Http Serve 活动条目、持久化和确认删除",
+      "source": [
+        "src/render/components/HttpServe/List.vue",
+        "src/render/store/app.ts",
+        "src/main/core/ConfigManager.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/http-serve.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/http-serve-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "http_serve_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "已捕捉运行、停止、恢复、确认和移除，内存顺序与重开顺序分别保留原行为。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/http-serve/README.md",
+        "docs/v1/evidence/macos/original/http-serve/runtime.json"
+      ]
+    },
+    {
+      "id": "HTP3",
+      "owner": "Http Serve 静态文件、动态端口及网卡",
+      "source": [
+        "src/main/core/HttpServer.ts",
+        "src/shared/network.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/http-serve.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/http-serve-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "http_serve_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "两目录、实际 HTTP、Range、去扩展名、CORS、动态端口及网卡顺序均通过原版专项。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/http-serve/README.md",
+        "docs/v1/evidence/macos/original/http-serve/runtime.json"
+      ]
+    },
+    {
+      "id": "HTP4",
+      "owner": "Http Serve 按目录监管和关闭",
+      "source": [
+        "src/main/core/HttpServer.ts",
+        "src/main/core/IPCHandler.ts",
+        "src/main/Application.ts",
+        "src/main/core/lazy/OptionalRuntimes.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/http-serve.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/http-serve-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "http_serve_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "冷启动边界、两个历史脚本、实际独立关闭和 stopAll 已验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/http-serve/README.md",
+        "docs/v1/evidence/macos/original/http-serve/runtime.json"
+      ]
+    },
+    {
+      "id": "HTP5",
+      "owner": "Http Serve 和原版 Host 共用 QR",
+      "source": [
+        "src/render/components/Host/Qrcode/Index.vue",
+        "src/render/components/HttpServe/List.vue",
+        "src/render/components/Host/ListTable.vue",
+        "src/render/components/Host/Tomcat/ListTable.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/http-serve.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/http-serve-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "http_serve_pre",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "每条有效 URL 的二维码、遮罩和 PNG 保存边界匹配两个原版消费入口。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/http-serve/README.md",
+        "docs/v1/evidence/macos/original/http-serve/runtime.json"
+      ]
+    },
+    {
       "id": "surface.app-log",
       "owner": "Application journal / AppLog drawer",
       "source": [

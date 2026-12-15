@@ -1,0 +1,41 @@
+{
+  "stockBindingCall": [
+    [
+      0,
+      "function"
+    ],
+    [
+      0,
+      "function"
+    ],
+    [
+      0,
+      "function"
+    ],
+    [
+      0,
+      "function"
+    ],
+    [
+      0,
+      "function"
+    ]
+  ],
+  "independentRoots": true,
+  "defaultIndex": true,
+  "htmlRedirect": 301,
+  "htmlShort": 200,
+  "ranged": 206,
+  "head": 200,
+  "missing404": true,
+  "MIME": true,
+  "directoryListingHtmlAndJson": true,
+  "rawPHP": true,
+  "directSymlink404": true,
+  "missingRootStartSucceedsAndReturns404": true,
+  "physicalOrdering": true,
+  "virtualFallback": true,
+  "localhostOnlyWithoutCandidates": true,
+  "stopClosesSocket": true,
+  "stopAllClosesSockets": true
+}
