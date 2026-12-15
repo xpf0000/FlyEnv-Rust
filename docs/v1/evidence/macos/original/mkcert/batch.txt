@@ -1,0 +1,12 @@
+✔ the visible terminal signs sites independently and commits only complete pairs (1442.513583ms)
+✔ unexecuted, conflicting and identical certificate paths never replace existing files (1.665375ms)
+✔ a failed second install restores the previous pair or removes the first new file (2.77275ms)
+✔ the controller preserves a running terminal across navigation and only enables signed sites (103.109958ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1714.694584
