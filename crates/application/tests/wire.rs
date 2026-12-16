@@ -600,6 +600,8 @@ fn serialize_bridge_contracts() {
         samples["modules"]["httpserver"] = http_serve::samples(&app, root.path());
         #[cfg(target_os = "macos")]
         {
+            assert!(app.request("numa.ext.webUrl", r#"{"port":5380}"#).is_err());
+            samples["modules"]["numa"] = json!({"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("numa.ext.webUrl","{}").unwrap()).unwrap()}});
             let mut dns = json!({});
             for (name, args) in [
                 ("state", json!({})),

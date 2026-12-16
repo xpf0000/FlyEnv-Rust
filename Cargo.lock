@@ -689,6 +689,7 @@ dependencies = [
  "flyenv-neo4j",
  "flyenv-nginx",
  "flyenv-node",
+ "flyenv-numa",
  "flyenv-php",
  "flyenv-platform",
  "flyenv-postgresql",
@@ -1191,6 +1192,20 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "flyenv-numa"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "reqwest",
+ "serde",
+ "tempfile",
+ "toml_edit",
 ]
 
 [[package]]

@@ -142,23 +142,36 @@ impl OwnedService {
     /// Stateful services can finish flushing before the ordinary group cleanup.
     #[cfg(unix)]
     pub fn begin_graceful_stop(&mut self) -> io::Result<bool> {
-        self.begin_signal_stop(OwnedProcess::terminate_member)
+        self.begin_signal_stop(OwnedProcess::terminate_member, false)
     }
 
     #[cfg(unix)]
     pub fn begin_interrupt_stop(&mut self) -> io::Result<bool> {
-        self.begin_signal_stop(OwnedProcess::interrupt_member)
+        self.begin_signal_stop(OwnedProcess::interrupt_member, false)
+    }
+
+    /// An explicit user retry after a timeout rechecks group membership before
+    /// signalling the same foreground PID. Polling never resends a signal.
+    #[cfg(target_os = "macos")]
+    pub fn retry_graceful_stop(&mut self) -> io::Result<bool> {
+        self.begin_signal_stop(OwnedProcess::terminate_member, true)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn retry_interrupt_stop(&mut self) -> io::Result<bool> {
+        self.begin_signal_stop(OwnedProcess::interrupt_member, true)
     }
 
     #[cfg(unix)]
     fn begin_signal_stop(
         &mut self,
         signal: fn(&OwnedProcess, u32) -> io::Result<()>,
+        retry: bool,
     ) -> io::Result<bool> {
         let Some(pid) = self.status.pid.filter(|&pid| self.owns_group_member(pid)) else {
             return Ok(false);
         };
-        if self.status.state != Phase::Stopping {
+        if retry || self.status.state != Phase::Stopping {
             signal(
                 self.child.as_ref().expect("membership requires a child"),
                 pid,
@@ -223,5 +236,59 @@ impl Drop for ServiceOperation<'_> {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .applying_config = false;
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod retry_tests {
+    use super::*;
+    use std::{
+        fs,
+        process::Command,
+        thread,
+        time::{Duration, Instant},
+    };
+
+    #[test]
+    fn explicit_retry_rechecks_owner_and_resends_after_ignored_term() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let receipt = root.join("pid");
+        let mut cmd = Command::new("/bin/sh");
+        cmd.current_dir(root).args([
+            "-c",
+            r#"trap 'if test -f first; then exit 0; else touch first; fi' TERM
+touch ready
+while true; do sleep 0.05; done"#,
+        ]);
+        let mut service = OwnedService::default();
+        service.starting(Path::new("/bin/sh"));
+        service.attach(
+            OwnedProcess::start_group(
+                cmd,
+                fs::File::create(root.join("out")).unwrap(),
+                fs::File::create(root.join("err")).unwrap(),
+                &receipt,
+            )
+            .unwrap(),
+        );
+        let wait = |mut check: Box<dyn FnMut() -> bool + '_>| {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !check() {
+                assert!(Instant::now() < deadline);
+                thread::sleep(Duration::from_millis(25));
+            }
+        };
+        wait(Box::new(|| root.join("ready").exists() && receipt.exists()));
+        let pid = fs::read_to_string(receipt).unwrap().trim().parse().unwrap();
+        service.ready(pid);
+        assert!(service.begin_graceful_stop().unwrap());
+        wait(Box::new(|| root.join("first").exists()));
+        assert_eq!(service.observe("fixture").unwrap().state, Phase::Stopping);
+        assert!(service.retry_graceful_stop().unwrap());
+        wait(Box::new(|| {
+            service.observe("fixture").unwrap().state == Phase::Stopped
+        }));
+        assert!(!service.retry_graceful_stop().unwrap());
     }
 }

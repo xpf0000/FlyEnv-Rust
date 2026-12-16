@@ -107,7 +107,6 @@ export const modules: ModuleEntry[] = [
     icon: "cloudflare",
     service: false,
   },
-  { id: "numa", en: "Numa", zh: "Numa", group: "dnsServer", icon: "numa", service: true },
   { id: "ftp-srv", en: "ftp-srv", zh: "ftp-srv", group: "ftpServer", icon: "ftp", service: true },
   {
     id: "pure-ftpd",
