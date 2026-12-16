@@ -1,0 +1,264 @@
+[
+  {
+    "lang": "en",
+    "answer": 0,
+    "allowed": false,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "Cancel",
+          "Allow Once",
+          "Always Allow"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "Allow MCP tool \"start_service\"?",
+        "detail": "flag: php\nversion: 8.3\n\nThis tool will be set to Auto in MCP → Tools. You can change it there at any time."
+      }
+    ]
+  },
+  {
+    "lang": "en",
+    "answer": 1,
+    "allowed": true,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "Cancel",
+          "Allow Once",
+          "Always Allow"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "Allow MCP tool \"start_service\"?",
+        "detail": "flag: php\nversion: 8.3\n\nThis tool will be set to Auto in MCP → Tools. You can change it there at any time."
+      }
+    ]
+  },
+  {
+    "lang": "en",
+    "answer": 2,
+    "allowed": true,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "Cancel",
+          "Allow Once",
+          "Always Allow"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "Allow MCP tool \"start_service\"?",
+        "detail": "flag: php\nversion: 8.3\n\nThis tool will be set to Auto in MCP → Tools. You can change it there at any time."
+      },
+      {
+        "approval": {
+          "start_service": "auto"
+        }
+      },
+      "start_service"
+    ]
+  },
+  {
+    "lang": "en",
+    "answer": "closed",
+    "allowed": false,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "Cancel",
+          "Allow Once",
+          "Always Allow"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "Allow MCP tool \"start_service\"?",
+        "detail": "flag: php\nversion: 8.3\n\nThis tool will be set to Auto in MCP → Tools. You can change it there at any time."
+      }
+    ]
+  },
+  {
+    "lang": "en",
+    "answer": "write-error",
+    "allowed": true,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "Cancel",
+          "Allow Once",
+          "Always Allow"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "Allow MCP tool \"start_service\"?",
+        "detail": "flag: php\nversion: 8.3\n\nThis tool will be set to Auto in MCP → Tools. You can change it there at any time."
+      },
+      {
+        "approval": {
+          "start_service": "auto"
+        }
+      }
+    ]
+  },
+  {
+    "lang": "en",
+    "answer": "dialog-error",
+    "allowed": false,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "Cancel",
+          "Allow Once",
+          "Always Allow"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "Allow MCP tool \"start_service\"?",
+        "detail": "flag: php\nversion: 8.3\n\nThis tool will be set to Auto in MCP → Tools. You can change it there at any time."
+      }
+    ]
+  },
+  {
+    "lang": "zh",
+    "answer": 0,
+    "allowed": false,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "取消",
+          "仅本次允许",
+          "始终允许"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "允许 MCP 工具「start_service」执行吗?",
+        "detail": "flag: php\nversion: 8.3\n\n该工具将在「MCP → 工具」中设为「自动执行」,你可以随时在那里修改。"
+      }
+    ]
+  },
+  {
+    "lang": "zh",
+    "answer": 1,
+    "allowed": true,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "取消",
+          "仅本次允许",
+          "始终允许"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "允许 MCP 工具「start_service」执行吗?",
+        "detail": "flag: php\nversion: 8.3\n\n该工具将在「MCP → 工具」中设为「自动执行」,你可以随时在那里修改。"
+      }
+    ]
+  },
+  {
+    "lang": "zh",
+    "answer": 2,
+    "allowed": true,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "取消",
+          "仅本次允许",
+          "始终允许"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "允许 MCP 工具「start_service」执行吗?",
+        "detail": "flag: php\nversion: 8.3\n\n该工具将在「MCP → 工具」中设为「自动执行」,你可以随时在那里修改。"
+      },
+      {
+        "approval": {
+          "start_service": "auto"
+        }
+      },
+      "start_service"
+    ]
+  },
+  {
+    "lang": "zh",
+    "answer": "closed",
+    "allowed": false,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "取消",
+          "仅本次允许",
+          "始终允许"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "允许 MCP 工具「start_service」执行吗?",
+        "detail": "flag: php\nversion: 8.3\n\n该工具将在「MCP → 工具」中设为「自动执行」,你可以随时在那里修改。"
+      }
+    ]
+  },
+  {
+    "lang": "zh",
+    "answer": "write-error",
+    "allowed": true,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "取消",
+          "仅本次允许",
+          "始终允许"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "允许 MCP 工具「start_service」执行吗?",
+        "detail": "flag: php\nversion: 8.3\n\n该工具将在「MCP → 工具」中设为「自动执行」,你可以随时在那里修改。"
+      },
+      {
+        "approval": {
+          "start_service": "auto"
+        }
+      }
+    ]
+  },
+  {
+    "lang": "zh",
+    "answer": "dialog-error",
+    "allowed": false,
+    "actions": [
+      {
+        "type": "warning",
+        "buttons": [
+          "取消",
+          "仅本次允许",
+          "始终允许"
+        ],
+        "defaultId": 0,
+        "cancelId": 0,
+        "title": "FlyEnv MCP",
+        "message": "允许 MCP 工具「start_service」执行吗?",
+        "detail": "flag: php\nversion: 8.3\n\n该工具将在「MCP → 工具」中设为「自动执行」,你可以随时在那里修改。"
+      }
+    ]
+  }
+]
