@@ -600,6 +600,24 @@ fn serialize_bridge_contracts() {
         samples["modules"]["httpserver"] = http_serve::samples(&app, root.path());
         #[cfg(target_os = "macos")]
         {
+            let mut dns = json!({});
+            for (name, args) in [
+                ("state", json!({})),
+                ("control", json!({"action":"stop"})),
+                ("history", json!({})),
+                ("clearHistory", json!({})),
+            ] {
+                let reply = app
+                    .request(&format!("dns.ext.{name}"), &args.to_string())
+                    .unwrap();
+                let result: Value = serde_json::from_str(&reply).unwrap();
+                dns[name] = json!({"args":args,"result":result});
+            }
+            assert!(
+                app.request("dns.ext.control", r#"{"action":"start","port":9053}"#)
+                    .is_err()
+            );
+            samples["modules"]["dns"] = dns;
             let denied =
                 json!({"ticket":1,"confirmed":false,"resumeOnly":false,"cols":80,"rows":24});
             assert!(

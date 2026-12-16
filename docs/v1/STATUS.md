@@ -2,7 +2,7 @@
 
 本次 V1 只实现并验收 macOS，以固定原版在 macOS 的实际行为为准。第三方系统软件构建由原版已集成的包管理器处理。Windows 和 Linux 的既有证据保留为历史记录。[任务边界](GOAL.md)
 
-固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 52 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 的 Static 固定列及 Service 横滚已在合法 800／960 点、英中与同态原版实测。共享 Configuration 的缩略图和源码视口保留已在正常 Nginx AppKit 复验。其余公共界面与系统交互按清单推进。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
+固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 53 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 的 Static 固定列及 Service 横滚已在合法 800／960 点、英中与同态原版实测。共享 Configuration 的缩略图和源码视口保留已在正常 Nginx AppKit 复验。其余公共界面与系统交互按清单推进。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
@@ -19,7 +19,8 @@
 | Http Serve | [HTP1–5](modules/http-serve.md) 已按原版接入 macOS。正常窗口三种合法宽度、AppKit 拖放、真实双目录及跨页首次新增、二维码解码、失效路径恢复、重开和关闭已验证。[解包实测](evidence/macos/release-preflight-8017d89.md)通过两处 NSOpenPanel 选择及取消。Finder、浏览器和 QR 另存待验。[实机](evidence/macos/http-serve/README.md) · [后审](reviews/http-serve-post.md) |
 | 公共日志卡 | Nginx 正常 Error Log 和 Log 通过真实文件缺失、空、增量、定位、刷新、取消与清空。三个默认动作及 Cmd+F 已按原版工具顺序复测。软折行缩略图拖动与单行内点击通过，长行字宽、标尺及项目抽屉继续验收。[独立后审](reviews/log-overview-post.md)[实机](evidence/macos/log-toolbar/README.md) · [前审](reviews/log-toolbar-pre.md) |
 | Flutter | [FLT1–6](modules/flutter.md) 五页已接入。官方 arm64 SDK 缓存安装和移除、真实项目创建与编辑、pub.dev、双语窗口、隔离环境修复已有[证据](evidence/macos/flutter.md)。原生抽屉创建、注册及保存已过，真机与[后审](reviews/flutter-post.md)待跟进。 |
-| DNS Server | [主清单](modules/dns.md)及[前审](reviews/dns-pre.md)已核对，待实现 UDP 服务、站点联动与原版两页。 |
+| DNS Server | [DNS1–5](modules/dns.md) 服务及配置已接入。[实测](evidence/macos/dns.md)双语窗口、UDP 高端口重启、通配符和回退。正式 UDP 53 权限拒绝，运行中界面与托盘待验。[后审](reviews/dns-post.md) |
+| Numa | [原版四页](modules/numa.md)与[前审](reviews/numa-pre.md)已核对，待应用内安装启停。 |
 | MkCert | [MKC1–6](modules/mkcert.md) 已接入，官方单文件冷网、缓存及[双语原生窗口](evidence/macos/mkcert.md)实测通过，覆盖部分失败、重试、确认前换密钥和重开。系统信任安装、Finder 和 MCP 待验。 |
 | RoadRunner | [RR1–6](modules/roadrunner.md) 已验证官方 arm64 冷下载和缓存、[双语窗口和真实 HTTP](evidence/macos/roadrunner.md)、运行换端口、重开、配置冲突与无变更重建、取消及确认卸载。[后审](reviews/roadrunner-post.md)记录跨文件失败、外部授权、PHP 框架与独立 MCP 服务待验。 |
 | Swoole CLI | [SWC1–5](modules/swoole-cli.md) 固定原版命令与解析 14 项通过。macOS arm64 官方 5.1.8 实际可运行，6.2.5 因系统缺少 _strchrnul 加载失败。Rust 受管包下载及缓存命中、六文件和卸载通过。双语 AppKit 已启动实际 HTTP 项目，停止后释放端口。旧数据冷启动、坏文件隔离、双语抽屉复测通过。系统选择、实际提权和 MCP 待验。[实测](evidence/macos/swoole-cli.md) · [后审](reviews/swoole-cli-post.md) · [前审](reviews/swoole-cli-pre.md) |

@@ -14,6 +14,7 @@ type NavRow = {
   asideIcon?: ModuleDefinition["asideIcon"]
   header?: boolean
   isService?: boolean
+  asideSwitch?: boolean
   service?: ModuleDefinition["service"]
 }
 const label = (row: NavRow) => (locale() === "zh-CN" ? row.label.zh : row.label.en)
@@ -98,7 +99,7 @@ export default function Aside(p: {
           </Text>
         </If>
       </Button>
-      <If when={!!v().isService && !p.folded}>
+      <If when={!!(v().isService || v().asideSwitch) && !p.folded}>
         <View
           tooltip={v().service && !v().service?.disabled() ? undefined :
             <Tooltip

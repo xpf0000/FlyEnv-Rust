@@ -20,6 +20,7 @@ import { createZincSearchModule } from "../modules/ZincSearch/Module"
 import { createRustFSModule } from "../modules/RustFS/Module"
 import { createHttpServeModule } from "../modules/HttpServe/Module"
 import { createFlutterModule } from "../modules/Flutter/Module"
+import { createDnsModule } from "../modules/DNS/Module"
 import { createMkCertModule } from "../modules/MkCert/Module"
 import { createGitModule } from "../modules/Git/Module"
 import { createTemporalModule } from "../modules/Temporal/Module"
@@ -99,7 +100,7 @@ const creator: ReturnType<typeof projectCreation> = projectCreation(hosts.fromPr
 
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([startup.definition, createCronModule(), createToolsModule(), createGitModule(), hosts, createMkCertModule(sessions),
+  buildNavigation([startup.definition, createCronModule(), createToolsModule(), createGitModule(), hosts, createMkCertModule(sessions), createDnsModule(),
     ...createPhpModules(() => modules.activeId(), sessions, openLicense, platform.os === "macos" ?
       (current, php) => createComposerTab(sessions, current, php) : undefined, platform.os === "macos" ? creator : undefined),
     createHttpServeModule({

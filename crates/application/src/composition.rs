@@ -155,6 +155,8 @@ pub(crate) fn register(
             )?))
         })?;
     }
+    #[cfg(target_os = "macos")]
+    let dns_sites = site_store.clone();
     registry.register(flyenv_hosts::MANIFEST, move || {
         let sites = open_sites(&site_store, &hosts_root)?;
         let nginx = nginx_instance.clone();
@@ -656,6 +658,46 @@ pub(crate) fn register(
     #[cfg(target_os = "macos")]
     {
         let directory = root.to_owned();
+        let dns_directory = directory.clone();
+        registry.register(flyenv_dns::MANIFEST, move || {
+            let root = dns_directory.clone();
+            let chinese = crate::settings::get(&root)
+                .map_err(|e| Error::new("settings", e))?
+                .is_chinese();
+            let store = dns_sites.clone();
+            let snapshot = Mutex::new(None);
+            let source = root.join("hosts/host.json");
+            let names: flyenv_dns::Sites = Arc::new(move || {
+                let mut cache = lock(&snapshot)?;
+                if !source.is_symlink() && !source.try_exists()? {
+                    *cache = None;
+                    return Ok(Arc::default());
+                }
+                let checked =
+                    flyenv_core::files::checked_private_file(&source, source.parent().unwrap())?;
+                let stamp = flyenv_platform::version_cache::Fingerprint::read(&checked)?;
+                if let Some((id, names)) = &*cache
+                    && id == &stamp
+                {
+                    return Ok(Arc::clone(names));
+                }
+                let list = open_sites(&store, &root)?.list()?;
+                let names = Arc::new(
+                    list.items
+                        .iter()
+                        .flat_map(|row| row.draft.names())
+                        .map(|s| s.trim_end_matches('.').to_ascii_lowercase())
+                        .collect(),
+                );
+                *cache = Some((stamp, Arc::clone(&names)));
+                Ok(names)
+            });
+            Ok(Arc::new(flyenv_dns::Dns::new(
+                &dns_directory,
+                chinese,
+                names,
+            )?))
+        })?;
         registry.register(flyenv_http_serve::MANIFEST, move || {
             Ok(Arc::new(flyenv_http_serve::HttpServe::new(&directory)?))
         })?;

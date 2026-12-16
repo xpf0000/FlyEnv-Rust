@@ -46,7 +46,7 @@ export function lazyModule(metadata: Metadata, create: (current: () => boolean) 
       ? async (action, interactive) => current() && !!await get().groupControl?.(action, interactive) : undefined,
     startupTargets: metadata.capabilities?.some(cap => cap === "service" || cap === "projectServices")
       ? async () => current() ? (get().startupTargets?.() ?? []) : [] : undefined,
-    service: metadata.capabilities?.some(cap => cap === "service" || cap === "projectServices") ? {
+    service: metadata.asideSwitch || metadata.capabilities?.some(cap => cap === "service" || cap === "projectServices") ? {
       running: () => !!runtime()?.service?.running(),
       disabled: () => loading() || (ready() && !!runtime()?.service?.disabled()),
       disabledReason: () => loading() ? "loading" : runtime()?.service?.disabledReason?.(),

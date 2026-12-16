@@ -27,6 +27,7 @@ export interface ModuleDefinition {
   asideIcon?: { size: number; originalColors?: boolean; contain?: boolean }
   asideIndex: number
   isService: boolean
+  asideSwitch?: boolean
   isTray?: boolean
   platforms?: readonly string[]
   capabilities?: readonly Capability[]
@@ -71,7 +72,7 @@ function validateDefinition(item: ModuleDefinition) {
   const declared = item.capabilities ?? []
   if (new Set(declared).size !== declared.length || declared.some(cap => !capabilities.includes(cap)))
     throw new Error("Invalid capabilities for " + item.typeFlag)
-  if (item.service && (!item.isService || (!declared.includes("service") && !declared.includes("projectServices"))))
+  if (item.service && !item.asideSwitch && (!item.isService || (!declared.includes("service") && !declared.includes("projectServices"))))
     throw new Error("Missing service declaration for " + item.typeFlag)
 }
 

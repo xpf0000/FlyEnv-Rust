@@ -1,0 +1,20 @@
+[package]
+name = "flyenv-dns"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+base64 = "0.22"
+flyenv-core = { path = "../../core" }
+flyenv-module-api = { path = "../../module-api" }
+flyenv-shared = { path = "../../shared" }
+hickory-proto = { version = "0.25", default-features = false, features = ["std"] }
+flyenv-platform = { path = "../../platform" }
+reqwest = { version = "0.12", default-features = false, features = ["native-tls","stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros","net","rt","sync","time"] }
+
+[dev-dependencies]
+tempfile = "3"

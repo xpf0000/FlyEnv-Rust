@@ -1,0 +1,14 @@
+{
+  "module": "dns",
+  "Empty": {},
+  "Status": {"running": "boolean", "warning": "string?", "bind": "string?", "addresses": "string[]"},
+  "Action": ["start", "stop", "restart"],
+  "Control": {"action": "Action"},
+  "LogEntry": {"host": "string", "ip": "string", "ttl": "u32"},
+  "operations": {
+    "state": {"args": "Empty", "result": "Status"},
+    "control": {"args": "Control", "result": "Status"},
+    "history": {"args": "Empty", "result": "LogEntry[]"},
+    "clearHistory": {"args": "Empty", "result": "boolean"}
+  }
+}
