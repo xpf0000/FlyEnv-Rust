@@ -1,0 +1,49 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { CommandShortcutsManager as current, releaseShortcuts } from "../render/manager"
+import { useBridge } from "../../../bridge"
+
+const folder = { id: "dir", name: "demo", path: "/demo", commands: [] }
+const data = { version: 1, folders: [folder] }
+
+test("ordinary page returns reuse the catalog, removal drops late replies and cancels the second dispatch", async () => {
+  const methods: string[] = []
+  const check = Promise.withResolvers<boolean>()
+  useBridge((method: string) => {
+    methods.push(method)
+    return method === "read" ? data : check.promise
+  })
+  const prior = current
+  assert(await prior.load())
+  assert(await prior.load())
+  const opening = prior.openFolderPath("dir")
+  releaseShortcuts()
+  check.resolve(true)
+  assert.equal(await opening, false)
+  assert.deepEqual(methods, ["read", "validateDirectory"])
+  const pending = Promise.withResolvers<unknown>()
+  useBridge(() => pending.promise)
+  const reading = current.load()
+  await Promise.resolve()
+  releaseShortcuts()
+  useBridge(() => data)
+  assert(await current.load())
+  pending.resolve({ version: 1, folders: [] })
+  assert(await reading)
+  assert.deepEqual(current.folders, [folder])
+})
+
+test("invalid bridge acknowledgements cannot open paths or report a successful handoff", async () => {
+  for (const reply of [false, null, {}, true]) {
+    releaseShortcuts()
+    const calls: string[] = []
+    useBridge((method: string) => {
+      calls.push(method)
+      return method === "read" ? data : reply
+    })
+    assert(await current.load())
+    assert.equal(await current.openFolderTerminal("dir"), reply === true)
+    assert.equal(await current.openFolderPath("dir"), reply === true)
+    assert.equal(calls.includes("openPath"), reply === true)
+  }
+})

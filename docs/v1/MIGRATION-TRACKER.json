@@ -22603,6 +22603,1037 @@
           "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
         }
       }
+    },
+    {
+      "id": "CS01",
+      "owner": "command-shortcuts 安装",
+      "source": [
+        "plugins/command-shortcuts/plugin.json"
+      ],
+      "implementation": [
+        "crates/application/src/plugins/shortcuts.rs"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对安装。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_SHORTCUTS_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/command-shortcuts-0.1.3.flyenv-plugin\" cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins::shortcuts licensing::market_flow::approved_shortcuts",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS02",
+      "owner": "command-shortcuts 入口",
+      "source": [
+        "plugins/command-shortcuts/render/Module.ts",
+        "plugins/command-shortcuts/render/aside.vue"
+      ],
+      "implementation": [
+        "src/plugins/Registry.tsx"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对入口。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-command-shortcuts.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS03",
+      "owner": "command-shortcuts 目录",
+      "source": [
+        "plugins/command-shortcuts/shared.ts"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/shared.ts"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "REUSE",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对目录。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-command-shortcuts.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS04",
+      "owner": "command-shortcuts 初始化",
+      "source": [
+        "plugins/command-shortcuts/render/manager.ts",
+        "plugins/command-shortcuts/render/controller.ts"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/manager.ts"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对初始化。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-command-shortcuts.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS05",
+      "owner": "command-shortcuts 写入",
+      "source": [
+        "plugins/command-shortcuts/render/controller.ts"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/controller.ts"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对写入。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-command-shortcuts.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS06",
+      "owner": "command-shortcuts 目录表单",
+      "source": [
+        "plugins/command-shortcuts/render/FolderDialog.vue"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/FolderDialog.tsx"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对目录表单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-command-shortcuts.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS07",
+      "owner": "command-shortcuts 命令表单",
+      "source": [
+        "plugins/command-shortcuts/render/CommandDialog.vue"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/CommandDialog.tsx"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对命令表单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-command-shortcuts.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS08",
+      "owner": "command-shortcuts 删除",
+      "source": [
+        "plugins/command-shortcuts/render/Index.vue"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/Index.tsx"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对删除。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-command-shortcuts.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS09",
+      "owner": "command-shortcuts 列表",
+      "source": [
+        "plugins/command-shortcuts/render/Index.vue",
+        "plugins/command-shortcuts/render/FolderCard.vue"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/FolderCard.tsx"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对列表。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-command-shortcuts.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS10",
+      "owner": "command-shortcuts 头像",
+      "source": [
+        "plugins/command-shortcuts/render/avatar.ts",
+        "plugins/command-shortcuts/render/FolderAvatar.vue"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/avatar.ts"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "REUSE",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对头像。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-command-shortcuts.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS11",
+      "owner": "command-shortcuts 目录排序",
+      "source": [
+        "plugins/command-shortcuts/render/Index.vue"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/Reorder.tsx"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对目录排序。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-command-shortcuts.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS12",
+      "owner": "command-shortcuts 命令排序",
+      "source": [
+        "plugins/command-shortcuts/render/FolderCard.vue"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/Reorder.tsx"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对命令排序。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-command-shortcuts.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS13",
+      "owner": "command-shortcuts 路径",
+      "source": [
+        "plugins/command-shortcuts/render/path.ts"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/path.ts"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对路径。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/parity/command-shortcuts-window/replay.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS14",
+      "owner": "command-shortcuts 预设",
+      "source": [
+        "plugins/command-shortcuts/render/controller.ts"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/controller.ts"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对预设。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/parity/command-shortcuts-window/replay.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS15",
+      "owner": "command-shortcuts 交接",
+      "source": [
+        "plugins/command-shortcuts/render/manager.ts"
+      ],
+      "implementation": [
+        "src/plugins/CommandShortcuts/render/manager.ts"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对交接。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/parity/command-shortcuts-window/replay.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS16",
+      "owner": "command-shortcuts 校验",
+      "source": [
+        "plugins/command-shortcuts/fork/terminal.ts"
+      ],
+      "implementation": [
+        "crates/application/src/plugins/shortcuts.rs"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对校验。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_SHORTCUTS_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/command-shortcuts-0.1.3.flyenv-plugin\" cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins::shortcuts licensing::market_flow::approved_shortcuts",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS17",
+      "owner": "command-shortcuts 转义",
+      "source": [
+        "plugins/command-shortcuts/fork/launch.ts"
+      ],
+      "implementation": [
+        "crates/application/src/plugins/shortcuts.rs"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对转义。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_SHORTCUTS_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/command-shortcuts-0.1.3.flyenv-plugin\" cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins::shortcuts licensing::market_flow::approved_shortcuts",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "CS18",
+      "owner": "command-shortcuts 归属",
+      "source": [
+        "plugins/command-shortcuts/fork/index.ts",
+        "plugins/command-shortcuts/fork/launch.ts"
+      ],
+      "implementation": [
+        "crates/application/src/plugins/shortcuts.rs"
+      ],
+      "acceptance": "docs/v1/modules/command-shortcuts.md",
+      "depends": [
+        "PH15",
+        "PH16",
+        "PH17"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/command-shortcuts-pre.md",
+        "post": "docs/v1/reviews/command-shortcuts-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "shortcuts_parity_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "mcp_generation_review",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 CS 独立清单核对归属。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已复测读写、撤销和交接异常。实窗差异及待验系统交接见证据。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/command-shortcuts.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_SHORTCUTS_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/command-shortcuts-0.1.3.flyenv-plugin\" cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins::shortcuts licensing::market_flow::approved_shortcuts",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
     }
   ]
 }

@@ -12,6 +12,8 @@ mod retrieve;
 #[cfg(target_os = "macos")]
 mod runtime;
 #[cfg(target_os = "macos")]
+mod shortcuts;
+#[cfg(target_os = "macos")]
 pub(crate) mod workers;
 use crate::registry::ModuleRegistry;
 use flyenv_shared::Result;
@@ -87,7 +89,10 @@ impl Catalog {
             self.root.inspect(|dir| {
                 let mut report = inspect::scan(dir, registry)?;
                 #[cfg(target_os = "macos")]
-                self.runtime.annotate(dir, &mut report)?;
+                {
+                    self.runtime.annotate(dir, &mut report)?;
+                    shortcuts::annotate(dir, &mut report)?;
+                }
                 Ok(report)
             })
         }

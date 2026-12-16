@@ -173,6 +173,12 @@ impl AppContext {
                 routes::encode(self.app_log.clear(&query.id)?)
             }
             #[cfg(target_os = "macos")]
+            ("plugins", "shortcuts") => routes::encode(self.plugins.shortcuts(
+                &self.modules,
+                &self.root,
+                routes::parse(body)?,
+            )?),
+            #[cfg(target_os = "macos")]
             ("plugins", "memory") => {
                 routes::encode(self.plugins.memory(&self.modules, routes::parse(body)?)?)
             }

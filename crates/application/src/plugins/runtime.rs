@@ -47,6 +47,7 @@ pub(crate) struct MemoryRequest {
 }
 pub(super) struct Runtime {
     pub(super) registry: Arc<Registry>,
+    pub(super) shortcuts: std::sync::RwLock<()>,
     active: Mutex<Option<Installation>>,
     audit: Mutex<super::audit::Audit>,
     root: PathBuf,
@@ -62,6 +63,7 @@ impl Runtime {
             .unwrap_or_else(|| root.to_owned());
         Self {
             registry: Arc::new(Registry::beneath(executable.clone(), root.clone())),
+            shortcuts: Default::default(),
             active: Mutex::new(None),
             audit: Mutex::default(),
             root,
@@ -116,6 +118,10 @@ impl Runtime {
         id: &str,
         change: impl FnOnce() -> Result<bool>,
     ) -> Result<bool> {
+        if id == super::shortcuts::ID {
+            let _change = self.shortcuts.write().map_err(|_| unavailable())?;
+            return change();
+        }
         if id != ID {
             return change();
         }

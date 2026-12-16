@@ -1,5 +1,6 @@
 //! PH08–11 via AppContext. Only the child sees the registry override and synthetic identity.
 mod mcp_flow;
+mod shortcut_flow;
 use super::{Authority, verify};
 use crate::AppContext;
 use flyenv_shared::{Error, Result};
@@ -87,21 +88,29 @@ fn marketplace_install_reinstall_upgrade_and_uninstall() -> Result<()> {
         fs::create_dir(base.join("data"))?;
         if base.join("memory-package").is_file() {
             memory_flow(&base, &url)?;
+        } else if base.join("shortcuts-package").is_file() {
+            shortcut_flow::verify(&base, &url)?;
         } else {
             flow(&base, &url)?;
         }
         fs::write(base.join("completed"), "")?;
         return Ok(());
     }
-    isolated(None)
+    isolated(None, None)
 }
 #[test]
 #[ignore = "Requires the pinned macOS official ai-memory archive and native worker"]
 fn approved_memory_package_and_host_lifecycle() -> Result<()> {
     let package = env::var_os("FLYENV_TEST_MEMORY_ARCHIVE").expect("pinned archive");
-    isolated(Some(Path::new(&package)))
+    isolated(Some(Path::new(&package)), None)
 }
-fn isolated(package: Option<&Path>) -> Result<()> {
+#[test]
+#[ignore = "Requires the pinned macOS official command-shortcuts archive"]
+fn approved_shortcuts_package_and_host_lifecycle() -> Result<()> {
+    let package = env::var_os("FLYENV_TEST_SHORTCUTS_ARCHIVE").expect("pinned archive");
+    isolated(None, Some(Path::new(&package)))
+}
+fn isolated(package: Option<&Path>, shortcuts: Option<&Path>) -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let base = tmp.path().canonicalize()?;
     let home = base.join("home");
@@ -130,6 +139,9 @@ fn isolated(package: Option<&Path>) -> Result<()> {
             "licensing::market_flow::marketplace_install_reinstall_upgrade_and_uninstall",
             "--nocapture",
         ]);
+    if let Some(file) = shortcuts {
+        fs::copy(file, base.join("shortcuts-package"))?;
+    }
     if let Some(package) = package {
         fs::copy(package, base.join("memory-package"))?;
         child.env(

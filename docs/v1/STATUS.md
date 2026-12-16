@@ -33,6 +33,8 @@
 | Podman | [POD1–31](modules/podman.md) 已接入机器、Compose、镜像和容器。见[双语窗口、26 项模板、隔离终端及真实 CLI 探测](evidence/macos/podman.md)。真实虚拟机与引擎变更待验。 |
 | MCP | [MCP1–31](modules/mcp.md) 四页、内置目录和本机传输接入。已验证[双语原生窗口、真实回环审批与服务互斥](evidence/macos/mcp.md)。[后审](reviews/mcp-post.md)仍有各软件实际安装、项目服务、动态插件和私有审计待办。 |
 | 插件宿主 | [PH01–25](modules/plugin-host.md) 已完成独立核差。[市场和安装实测](evidence/macos/plugin-market.md)覆盖 32 项 Rust 断言、双语窗口、隔离许可与更新回滚。[后审](reviews/plugin-market-post.md)尚待复验。[PH19–20、AM01–11](evidence/macos/ai-memory-engine.md)已实测本地官方包、专属进程、原版回执互读及模拟归档。[AI Memory](modules/ai-memory.md) 已完成备份双向恢复、重连与规则安装的隔离测试，[维护后审](reviews/ai-memory-maintenance-post.md)已复验三项修正。[普通入口和 PH21–25](evidence/macos/ai-memory.md)有 58 张双语实窗、五工具真实回环和跨代授权复验。仍需未知写入、图形降级和原生保存恢复面板。历史身份、代理与重启仍待验。 |
+| 快捷命令 | [CS01–18](modules/command-shortcuts.md) 已接入原生入口和本地存储。[官方包、控制器和双语实窗](evidence/macos/command-shortcuts.md)及[后审修正](reviews/command-shortcuts-post.md)覆盖损坏重试、两级排序、停用和迟到结果。待隔离桌面验证 Finder 与 Terminal 交接及市场 UI 热切换。 |
+| NTP Server 插件 | [NTP01–18](modules/ntp-plugin.md) 已按原版通过[独立前审](reviews/ntp-plugin-pre.md)。接下来按官方发布、配置、服务生命周期和原窗接入，仅在私有回环验证。 |
 | Pure-FTPd | [PFT1–2](modules/ftp.md) [双语窗口、真实私有账户与模拟通信](evidence/macos/pure-ftpd.md) 已验版本和模板、账户文件、退出重试。待授权环境验证签名 Helper 和受管 job。 |
 | MkCert | [MKC1–6](modules/mkcert.md) 已接入，官方单文件冷网、缓存及[双语原生窗口](evidence/macos/mkcert.md)实测通过，覆盖部分失败、重试、确认前换密钥和重开。系统信任安装、Finder 和 MCP 待验。 |
 | RoadRunner | [RR1–6](modules/roadrunner.md) 已验证官方 arm64 冷下载和缓存、[双语窗口和真实 HTTP](evidence/macos/roadrunner.md)、运行换端口、重开、配置冲突与无变更重建、取消及确认卸载。[后审](reviews/roadrunner-post.md)记录跨文件失败、外部授权、PHP 框架与独立 MCP 服务待验。 |
@@ -94,8 +96,8 @@
 | Tomcat | 9.0.120 与 10.1.63 已在四个普通窗口用 Java 21、25 完成编辑、真实 JSP、日志、停止和重开。正式 Rust provider 实测晚失败恢复旧 JVM，端口冲突保留服务。独立原版截图、Homebrew 实际写入、站点与外部目录待验。[窗口及后端](evidence/macos/tomcat.md) · [原版前审](reviews/tomcat-service-pre.md) |
 | Memcached | 1.6.42 的正常窗口、配置检查、真实 TCP SET/GET、诊断日志与退出重开通过。外部占用候选端口时原缓存还可读取。已完成固定原版服务表的同状态对照，原版适用的 macOS 软件源继续迁移。[实测](evidence/macos/memcached-service.md) |
 | Cron | 正常窗口创建、执行、重开及删除私有任务。真实退出码 7 的输出和错误均可查回，实际工作目录有回执。原版日历规则和表达式兼容已复验。Unix 调度从正常页面确认启用、停用和恢复刷新，使用私有 crontab 进程验证旧包装脚本、工作目录、失败回滚及回执丢失。真实 macOS crontab 和定时触发待验。[实测](evidence/macos/cron.md) · [调度夹具](evidence/macos/cron-unix-scheduler.md) |
-| 现有插件目录 | 本地只读路由已按固定原版 13 个清单核对安装资格、重复记录、已知模块和 API/平台约束。正式设置页已通过本地列表、损坏存储时保留上次结果和修复后重试。市场、签名安装和第三方运行待实现。[夹具](evidence/macos/plugin-catalog.md) · [正常窗口](evidence/macos/setup-local.md) |
-| 官方插件原版复跑 | Command Shortcuts 的 29 项及真实 API 1 包安装、禁用重开与卸载通过。AI Memory 的 226 项及真实 API 2 回环 MCP/渲染 IPC 和重开通过。正式宿主和两个插件的独立前审及接入继续。[快捷命令](reviews/plugin-command-shortcuts-pre.md) · [AI Memory](reviews/plugin-ai-memory-pre.md) |
+| 现有插件目录 | 本地只读路由已按固定原版 13 个清单核对安装资格、重复记录、已知模块和 API/平台约束。正式设置页已通过本地列表、损坏存储时保留上次结果和修复后重试。市场和安装后续结果见上方插件宿主。任意第三方运行仍未开放。[夹具](evidence/macos/plugin-catalog.md) · [正常窗口](evidence/macos/setup-local.md) |
+| 官方插件原版复跑 | Command Shortcuts 的 29 项及真实 API 1 包安装、禁用重开与卸载通过。AI Memory 的 226 项及真实 API 2 回环 MCP/渲染 IPC 和重开通过。两个原生适配的后续进展见上方。[快捷命令](reviews/plugin-command-shortcuts-pre.md) · [AI Memory](reviews/plugin-ai-memory-pre.md) |
 | 离线许可证 | 使用原版发布公钥核对本机绑定。正式设置窗口验证拒绝无效代码、清空输入、重试及未知状态。合成隔离凭据使 Cron 与启动组第二项在重开后保留，目录锁故障同时传播至两模块。原版 user.json 的显式导入已通过私有副本，真实选择器、账号在线状态和其他消费者待验。[独立复验](reviews/license-offline-post.md) · [正常窗口](evidence/macos/setup-local.md) |
 | 工具箱 | 正式窗口已验证反向搜索、Unicode Base64、URL 参数和 URI 编解码。收藏侧栏与原分类都可打开同一工具，关闭重开和取消收藏已通过双窗口实测。原版 JSON 核心已在 Chromium 隔离复跑七类输入，并记录清空旧输出、合法零值和 TOML 整数边界。原版自定义工具已复跑旧文件、按 ID 编辑与删除关联收藏。JSON、自定义工具及资料导入的独立前审和正式接入继续。[窗口实测](evidence/macos/tools.md) · [独立后审](reviews/tools-converters-post.md) · [视觉后审](reviews/tools-converters-visual-post.md) · [收藏复测](evidence/macos/tools-favorites.md) · [JSON 调查](reviews/tools-json-pre.md) · [自定义工具调查](reviews/tools-custom-links-pre.md) |
 | 其余工具的原版复跑 | 时间戳已覆盖两种时区，Hash Text 已核对 Keccak-512，代码库已通过真实 IndexedDB 和两次原版 Electron 启动。迁移验收记录涵盖秒与毫秒、四种摘要编码及旧资料读写失败。[工具验收](modules/tools.md) |

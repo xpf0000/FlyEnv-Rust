@@ -1,7 +1,7 @@
 import { Image, Text, View } from "nsh"
 import CircleCloseFilled from "./CircleCloseFilled.svg"
 import InfoFilled from "./InfoFilled.svg"
-import WarningFilled from "./WarningFilled.svg"
+import WarningFilled from "../../../../assets/icons/element-plus/WarningFilled.svg"
 
 const variants = {
   error: { icon: CircleCloseFilled, tint: "tint-error-label", text: "text-error-label", background: "bg-error-alert" },

@@ -1,6 +1,6 @@
 // Adapt the original reactiveBind and private IPC boundary to NSH signals.
 // No registry-provided script, module name or route is evaluated here.
-import { Clipboard, signal } from "nsh"
+import { Clipboard } from "nsh"
 import { FlyEnv } from "flyenv-native"
 import { request } from "../../../bridge"
 import { mcpConnection } from "../../../bridge/McpConnection"
@@ -9,18 +9,8 @@ import { locale } from "../../../lang"
 import { MemoryController, type MemoryControllerDeps } from "./controller"
 import { MemoryT as T } from "./lang"
 
-export function reactiveBind<T extends object>(instance: T, fields: readonly (keyof T)[]): T {
-  for (const key of fields) {
-    const slot = signal<T[keyof T]>(instance[key])
-    Object.defineProperty(instance, key, {
-      enumerable: true,
-      configurable: true,
-      get: () => slot(),
-      set: (value: T[keyof T]) => slot.set(value),
-    })
-  }
-  return instance
-}
+export { reactiveBind } from "../../reactiveBind"
+import { reactiveBind } from "../../reactiveBind"
 export function callMemory<T>(method: string, ...args: unknown[]): Promise<T> {
   return request<T>("plugins.memory", { method, args })
 }
