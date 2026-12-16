@@ -308,19 +308,29 @@ impl AppContext {
                 settings::save(&self.root, routes::parse(body)?)
                     .map_err(|e| Error::new("settings", e))?,
             ),
-            ("terminal", "catalogOpen") => self.terminal.catalog_open(body, |id, target| {
-                use flyenv_module_api::package_catalog::{CatalogChange, OfficialBrew};
-                let module = registry.get(id)?;
-                let mut spec = module
-                    .package_catalog()
-                    .ok_or_else(|| Error::new("unsupported_capability", "packageCatalog"))?;
-                if target.action == CatalogChange::Tap
-                    && let Some(&tap) = module.additional_taps().iter().find(|s| **s == target.name)
-                {
-                    spec.official_brew = Some(OfficialBrew { tap, families: &[] });
-                }
-                Ok(spec)
-            }),
+            ("terminal", "catalogOpen") => {
+                use flyenv_module_api::package_catalog::{
+                    CatalogChange, CatalogOpen, OfficialBrew,
+                };
+                flyenv_platform::command::check_active()?;
+                let request: CatalogOpen = routes::parse(body)?;
+                let id = request.module.clone();
+                let id = id.as_str();
+                self.plugins.with_registry(&self.modules, id, |registry| {
+                    let module = registry.get(id)?;
+                    let mut spec = module
+                        .package_catalog()
+                        .ok_or_else(|| Error::new("unsupported_capability", "packageCatalog"))?;
+                    let target = &request.target;
+                    if target.action == CatalogChange::Tap
+                        && let Some(&tap) =
+                            module.additional_taps().iter().find(|s| **s == target.name)
+                    {
+                        spec.official_brew = Some(OfficialBrew { tap, families: &[] });
+                    }
+                    self.terminal.catalog_open(request, spec)
+                })
+            }
             ("terminal", op) => self.terminal.request(op, body, |id| {
                 registry
                     .get(composition::terminal_owner(id))

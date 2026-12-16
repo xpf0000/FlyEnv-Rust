@@ -892,6 +892,7 @@ dependencies = [
  "flyenv-ntp-server",
  "flyenv-numa",
  "flyenv-ollama",
+ "flyenv-opensearch",
  "flyenv-php",
  "flyenv-platform",
  "flyenv-podman",
@@ -1592,6 +1593,27 @@ dependencies = [
  "sha2 0.10.9",
  "tar",
  "tempfile",
+]
+
+[[package]]
+name = "flyenv-opensearch"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "getrandom 0.4.4",
+ "libc",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2 0.10.9",
+ "tempfile",
+ "uuid",
+ "x509-cert",
 ]
 
 [[package]]

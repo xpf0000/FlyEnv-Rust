@@ -103,16 +103,10 @@ impl TerminalRuntime {
 
     pub(crate) fn catalog_open(
         &self,
-        body: &str,
-        lookup: impl FnOnce(
-            &str,
-            &flyenv_module_api::package_catalog::CatalogTarget,
-        ) -> Result<flyenv_module_api::package_catalog::CatalogSpec>,
+        req: flyenv_module_api::package_catalog::CatalogOpen,
+        spec: flyenv_module_api::package_catalog::CatalogSpec,
     ) -> Result<String> {
-        use flyenv_module_api::package_catalog::CatalogOpen;
         flyenv_platform::command::check_active()?;
-        let req: CatalogOpen = parse(body)?;
-        let spec = lookup(&req.module, &req.target)?;
         if !spec.row_actions {
             return Err(Error::new(
                 "unsupported_capability",

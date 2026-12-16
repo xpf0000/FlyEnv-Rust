@@ -1,4 +1,5 @@
 import AiMemoryIcon from "../../../assets/icons/ai-memory.svg"
+import OpenSearchIcon from "../../../assets/icons/opensearch.svg"
 import FrpcIcon from "../../../assets/icons/frpc.svg"
 import FrpsIcon from "../../../assets/icons/frps.svg"
 import KafkaIcon from "../../../assets/icons/kafka.svg"
@@ -124,6 +125,7 @@ import LoadDefault from "../../../assets/icons/load-default.svg"
 import logo from "../../../assets/flyenv.png"
 export const images = {
   "ai-memory": AiMemoryIcon,
+  opensearch: OpenSearchIcon,
   frpc: FrpcIcon,
   frps: FrpsIcon,
   kafka: KafkaIcon,

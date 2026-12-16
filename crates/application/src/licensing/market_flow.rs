@@ -3,6 +3,7 @@ mod frp_flow;
 mod kafka_flow;
 mod mcp_flow;
 mod ntp_flow;
+mod opensearch_flow;
 mod shortcut_flow;
 use super::{Authority, verify};
 use crate::AppContext;
@@ -89,7 +90,9 @@ fn marketplace_install_reinstall_upgrade_and_uninstall() -> Result<()> {
         );
         assert_eq!(fs::read_to_string(base.join("isolated"))?, url);
         fs::create_dir(base.join("data"))?;
-        if base.join("frpc-package").is_file() {
+        if base.join("opensearch-package").is_file() {
+            opensearch_flow::verify(&base, &url)?;
+        } else if base.join("frpc-package").is_file() {
             frp_flow::verify(&base, &url)?;
         } else if base.join("kafka-package").is_file() {
             kafka_flow::verify(&base, &url)?;
@@ -126,19 +129,19 @@ fn approved_ntp_package_and_host_lifecycle() -> Result<()> {
     isolated(None, None, Some(Path::new(&package)))
 }
 fn isolated(package: Option<&Path>, shortcuts: Option<&Path>, ntp: Option<&Path>) -> Result<()> {
-    sandbox(package, shortcuts, ntp, None, None)
+    sandbox(package, shortcuts, ntp, None, None, None)
 }
 #[test]
 #[ignore = "Requires the pinned Kafka archive and a verified Kafka binary directory with Java 17+"]
 fn approved_kafka_package_and_host_lifecycle() -> Result<()> {
     let package = env::var_os("FLYENV_TEST_KAFKA_ARCHIVE").expect("pinned archive");
-    sandbox(None, None, None, Some(Path::new(&package)), None)
+    sandbox(None, None, None, Some(Path::new(&package)), None, None)
 }
 #[test]
 #[ignore = "Requires pinned frpc and frps plugins and the private official binary pair"]
 fn approved_frp_package_and_host_lifecycle() -> Result<()> {
     let dir = env::var_os("FLYENV_TEST_FRP_PLUGINS").expect("pinned plugins");
-    sandbox(None, None, None, None, Some(Path::new(&dir)))
+    sandbox(None, None, None, None, Some(Path::new(&dir)), None)
 }
 fn sandbox(
     package: Option<&Path>,
@@ -146,6 +149,7 @@ fn sandbox(
     ntp: Option<&Path>,
     kafka: Option<&Path>,
     frp: Option<&Path>,
+    opensearch: Option<&Path>,
 ) -> Result<()> {
     let tmp = tempfile::Builder::new()
         .prefix(if kafka.is_some() {
@@ -161,7 +165,11 @@ fn sandbox(
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let addr = listener.local_addr()?;
     fs::write(base.join("isolated"), format!("http://{addr}"))?;
-    let mut child = Command::new(env::current_exe()?);
+    let mut child = if let Some(file) = opensearch {
+        opensearch_flow::child(&base, file)?
+    } else {
+        Command::new(env::current_exe()?)
+    };
     child
         .current_dir(&base)
         .env_clear()
@@ -181,6 +189,12 @@ fn sandbox(
             "licensing::market_flow::marketplace_install_reinstall_upgrade_and_uninstall",
             "--nocapture",
         ]);
+    if opensearch.is_some() {
+        child.env(
+            "PATH",
+            env::join_paths([base.join("guard"), "/usr/bin".into(), "/bin".into()]).unwrap(),
+        );
+    }
     if let Some(dir) = frp {
         for (id, version) in [("frpc", "0.4.9"), ("frps", "0.3.1")] {
             fs::copy(

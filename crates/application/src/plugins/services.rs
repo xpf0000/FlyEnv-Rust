@@ -8,11 +8,16 @@ use flyenv_ntp_server::NtpModule;
 use flyenv_platform::{discovery_env::DiscoveryEnvironment, version_cache::VersionCache};
 use flyenv_shared::{Error, Result};
 use serde_json::Value;
+use std::sync::atomic::{AtomicUsize as WriterCount, Ordering as Order};
 use std::{
     path::Path,
     sync::{Arc, LazyLock, OnceLock, RwLock},
 };
 
+const OPENSEARCH: &str = flyenv_opensearch::MANIFEST.type_flag;
+static OPENSEARCH_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("opensearch.json")).expect("reviewed OpenSearch manifest")
+});
 const FRPC: &str = flyenv_frp::frpc::MANIFEST.type_flag;
 const FRPS: &str = flyenv_frp::frps::MANIFEST.type_flag;
 static FRPC_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
@@ -37,7 +42,7 @@ fn unavailable() -> Error {
 }
 
 #[derive(Clone)]
-struct KafkaDependencies {
+struct ServiceDependencies {
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     java: JavaInstallations,
@@ -49,16 +54,31 @@ pub(super) struct Services {
     frps: Slot,
     ntp: Slot,
     kafka: Slot,
-    dependencies: OnceLock<KafkaDependencies>,
+    opensearch: Slot,
+    dependencies: OnceLock<ServiceDependencies>,
 }
 
 #[derive(Default)]
-pub(super) struct Slot(RwLock<OnceLock<Result<ModuleRegistry>>>);
+pub(super) struct Slot(RwLock<OnceLock<Result<ModuleRegistry>>>, Arc<WriterCount>);
+
+// Long-running plugin requests hold a reader until their last process is
+// registered. Signal withdrawal before queuing a writer behind those readers.
+struct Withdrawal<'a>(&'a WriterCount);
+impl Drop for Withdrawal<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Order::AcqRel);
+    }
+}
 
 impl Slot {
+    fn withdrawing(&self) -> Withdrawal<'_> {
+        self.1.fetch_add(1, Order::AcqRel);
+        Withdrawal(&self.1)
+    }
     // Close admission before retiring this installation. If shutdown or the
     // disk transaction fails, the current registry remains reachable for retry.
     pub(super) fn replacing(&self, change: impl FnOnce() -> Result<bool>) -> Result<bool> {
+        let _withdrawal = self.withdrawing();
         let mut slot = self.0.write().map_err(|_| unavailable())?;
         if let Some(Ok(registry)) = slot.get() {
             registry.shutdown()?;
@@ -69,6 +89,7 @@ impl Slot {
     }
 
     fn shutdown(&self) -> Result<()> {
+        let _withdrawal = self.withdrawing();
         let slot = self.0.write().map_err(|_| unavailable())?;
         if let Some(Ok(registry)) = slot.get() {
             registry.shutdown()?;
@@ -83,6 +104,7 @@ impl Services {
             FRPC => Some(&self.frpc),
             FRPS => Some(&self.frps),
             NTP => Some(&self.ntp),
+            OPENSEARCH => Some(&self.opensearch),
             KAFKA => Some(&self.kafka),
             _ => None,
         }
@@ -101,6 +123,7 @@ impl Services {
                 FRPC => &*FRPC_PACKAGE,
                 FRPS => &*FRPS_PACKAGE,
                 NTP => &*NTP_PACKAGE,
+                OPENSEARCH if self.dependencies.get().is_some() => &*OPENSEARCH_PACKAGE,
                 KAFKA if self.dependencies.get().is_some() => &*KAFKA_PACKAGE,
                 _ => continue,
             };
@@ -125,6 +148,7 @@ impl Services {
         for (id, slot) in [
             (NTP, &self.ntp),
             (KAFKA, &self.kafka),
+            (OPENSEARCH, &self.opensearch),
             (FRPC, &self.frpc),
             (FRPS, &self.frps),
         ] {
@@ -153,8 +177,8 @@ fn frp_registry<const CLIENT: bool>(
 }
 impl Catalog {
     // Configured only by the full application composition. Keep the dependencies
-    // in memory without opening Kafka's directory until an authorized request.
-    pub(crate) fn configure_kafka(
+    // in memory without opening plugin data until an authorized request.
+    pub(crate) fn configure_plugin_services(
         &self,
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
@@ -163,7 +187,7 @@ impl Catalog {
         self.runtime
             .services
             .dependencies
-            .set(KafkaDependencies {
+            .set(ServiceDependencies {
                 cache,
                 environment,
                 java,
@@ -180,6 +204,29 @@ impl Catalog {
                 let mut registry = ModuleRegistry::default();
                 registry.register(flyenv_ntp_server::MANIFEST, move || {
                     Ok(Arc::new(NtpModule::new(&root)?))
+                })?;
+                Ok(registry)
+            }
+            OPENSEARCH => {
+                let deps = self
+                    .runtime
+                    .services
+                    .dependencies
+                    .get()
+                    .ok_or_else(unavailable)?
+                    .clone();
+                let mut registry = ModuleRegistry::with_environment(deps.environment.clone());
+                let writers = self.runtime.services.opensearch.1.clone();
+                registry.register(flyenv_opensearch::MANIFEST, move || {
+                    let pending = writers.clone();
+                    Ok(Arc::new(
+                        flyenv_opensearch::OpenSearchModule::new(
+                            &root,
+                            deps.cache.clone(),
+                            deps.environment.clone(),
+                        )?
+                        .with_withdrawal(move || pending.load(Order::Acquire) > 0),
+                    ))
                 })?;
                 Ok(registry)
             }
@@ -243,6 +290,7 @@ impl Catalog {
         if authorized(report, id) || gate.0.read().map_err(|_| unavailable())?.get().is_none() {
             return Ok(());
         }
+        let _withdrawal = gate.withdrawing();
         let mut slot = gate.0.write().map_err(|_| unavailable())?;
         if let Some(Ok(registry)) = slot.get()
             && !authorized(&self.inspect_report(builtins)?, id)
@@ -322,6 +370,22 @@ mod tests {
     }
 
     #[test]
+    fn withdrawal_visible_before_waiting_for_active_request_and_cleared_on_failure() {
+        let gate = Slot::default();
+        let active = gate.0.read().unwrap();
+        std::thread::scope(|scope| {
+            let result = scope.spawn(|| gate.replacing(|| Err(unavailable())));
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+            while gate.1.load(Order::Acquire) == 0 {
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::yield_now();
+            }
+            drop(active);
+            assert!(result.join().unwrap().is_err());
+            assert_eq!(gate.1.load(Order::Acquire), 0);
+        });
+    }
+    #[test]
     fn shutdown_attempts_both_services_and_failed_replacement_keeps_its_owner() -> Result<()> {
         let services = Services::default();
         let ntp = install(&services, NTP, true)?;
@@ -351,7 +415,7 @@ mod tests {
         assert!(catalog.service_registry(KAFKA).is_err());
         let ntp = catalog.service_registry(NTP)?;
         assert!(ntp.loaded(NTP).is_none());
-        catalog.configure_kafka(
+        catalog.configure_plugin_services(
             Arc::new(VersionCache::new(temp.path().to_owned())),
             Arc::default(),
             Arc::new(|_| panic!("Java must remain lazy")),

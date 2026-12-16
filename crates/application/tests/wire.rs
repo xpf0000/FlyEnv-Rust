@@ -815,6 +815,17 @@ fn serialize_bridge_contracts() {
         frpc.as_object_mut()
             .unwrap()
             .extend(task.as_object().unwrap().clone());
+        samples["modules"]["opensearch"] = json!({
+            "documentTarget":{"args":{"bin":"/engine"},"result":{"id":"engine","log":"example.log","caCert":"/ca.crt","caKey":"/ca.key"}},
+            "fetchDevModeState":{"args":{"bin":"/engine"},"result":true},
+            "applyDevMode":{"args":{"bin":"/engine","enable":false},"result":false},
+            "configureLocalTLS":{"args":{"bin":"/engine","caCert":"/ca.crt","caKey":"/ca.key"},"result":{"backup":"/backup","directory":"/generated","caCert":"/ca.crt"}},
+            "openTlsDirectory":{"args":{"bin":"/engine","directory":"/generated"},"result":true},
+            "prepareDashboards":{"args":{"bin":"/engine","pid":234},"result":"ready"},
+            "openDashboards":{"args":{"bin":"/engine","pid":234,"generation":"ready"},"result":"http://127.0.0.1:5601"},
+            "dashboardProgress":{"args":{},"result":"starting"},
+            "stopDashboards":{"args":{},"result":true}
+        });
         samples["modules"]["frpc"] = frpc;
         samples["modules"]["frps"] = task;
         samples["modules"]["frps"]["getDashboard"] =

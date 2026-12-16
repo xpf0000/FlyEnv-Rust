@@ -704,7 +704,7 @@ pub(crate) fn register(
             Ok(list.items.to_vec())
         });
         let kafka_java = query_java.clone();
-        plugins.configure_kafka(
+        plugins.configure_plugin_services(
             cache.clone(),
             environment.clone(),
             Arc::new(move |query| {

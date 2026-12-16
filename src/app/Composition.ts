@@ -145,7 +145,7 @@ export const modules: AppModules = new AppModules(
 )
 modules.reset("nginx")
 if (platform.os === "macos") market.observeLocal(report => {
-  registerPlugins(modules, report)
+  registerPlugins(modules, report, sessions)
   void mcp.refreshToolCatalog()
 }, id => beginPluginChange(modules, id))
 

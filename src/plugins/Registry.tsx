@@ -1,3 +1,5 @@
+import { createOpenSearchModule } from "./OpenSearch/Module"
+import type { TerminalSessions } from "../components/Terminal/Sessions"
 import { createFrpcModule, createFrpsModule } from "./Frp/Module"
 import { createKafkaModule } from "./Kafka/Module"
 import { createNtpModule } from "./NtpServer/Module"
@@ -36,7 +38,8 @@ const adapters: ModuleDefinition[] = [
     page: () => <ShortcutsPage />,
   },
 ]
-const services = new Map<string, (modules: AppModules) => ModuleDefinition>([
+const services = new Map<string, (modules: AppModules, sessions: TerminalSessions) => ModuleDefinition>([
+  ["opensearch", (_, sessions) => createOpenSearchModule(sessions)],
   ["frpc", () => createFrpcModule()],
   ["frps", () => createFrpsModule()],
   ["ntp-server", () => createNtpModule()],
@@ -50,13 +53,13 @@ export function beginPluginChange(modules: AppModules, id: string) {
   if (owner) return modules.beginReplacement(owner)
 }
 
-export function registerPlugins(modules: AppModules, report: PluginCatalog) {
+export function registerPlugins(modules: AppModules, report: PluginCatalog, sessions: TerminalSessions) {
   for (const [id, create] of services) {
     const enabled = report.items.some(item => item.id === id && item.module === id &&
       item.executable && item.enabledPreference !== false)
     const owner = modules.get(id)
     if (!enabled && owner) modules.revoke(owner)
-    else if (enabled && !owner) modules.register(create(modules))
+    else if (enabled && !owner) modules.register(create(modules, sessions))
   }
   for (const adapter of adapters) {
     const id = adapter.typeFlag

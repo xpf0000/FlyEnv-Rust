@@ -1,0 +1,23 @@
+{
+  "module": "opensearch",
+  "Empty": {},
+  "Selected": { "bin": "string" },
+  "Target": { "id": "string", "log": "string", "caCert": "string", "caKey": "string" },
+  "Switch": { "bin": "string", "enable": "boolean" },
+  "Directory": { "bin": "string", "directory": "string" },
+  "Certificate": { "bin": "string", "caCert": "string", "caKey": "string" },
+  "LocalTlsResult": { "directory": "string", "backup": "string", "caCert": "string" },
+  "Running": { "bin": "string", "pid": "u32" },
+  "Open": { "bin": "string", "pid": "u32", "generation": "string" },
+  "operations": {
+    "documentTarget": { "args": "Selected", "result": "Target" },
+    "fetchDevModeState": { "args": "Selected", "result": "boolean" },
+    "applyDevMode": { "args": "Switch", "result": "boolean" },
+    "configureLocalTLS": { "args": "Certificate", "result": "LocalTlsResult" },
+    "openTlsDirectory": { "args": "Directory", "result": "boolean" },
+    "prepareDashboards": { "args": "Running", "result": "string" },
+    "openDashboards": { "args": "Open", "result": "string" },
+    "dashboardProgress": { "args": "Empty", "result": "string" },
+    "stopDashboards": { "args": "Empty", "result": "boolean" }
+  }
+}

@@ -37,6 +37,7 @@
 | NTP Server 插件 | [NTP01–18](modules/ntp-plugin.md) 和 PH18 已接入。[官方包、三模式 UDP、停用重装和 40 张双语窗口](evidence/macos/ntp-plugin.md)实测通过。[后审](reviews/ntp-plugin-post.md)已复验目录替换和热撤销。[视觉复核](reviews/ntp-plugin-visual.md)已复拍中文七列。整体状态损坏后停止已实测。待复跑未固定摘要窗口。 |
 | Kafka 插件 | [KAF01–21](modules/kafka-plugin.md) 接入。Apache 4.4.0 安装与缓存重装、Java 25 真实生命周期、Java 21 两语言 48 张实窗、主题重读与配置隔离见[实测](evidence/macos/kafka-plugin.md)、[后审](reviews/kafka-plugin-post.md)和[视觉核差](reviews/kafka-plugin-visual.md)。同页手动刷新失败保留旧行、受管卸载完整窗口和全局交接仍待验证。 |
 | FRP 插件 | [FRP01–17](modules/frp-plugin.md)已接入。官方 0.72.1 两端同包下载、缓存重装、真实回环、三次收发与过期代次、日志换链及 72 张双语实窗见[实测](evidence/macos/frp-plugin.md)、[后审](reviews/frp-plugin-post.md)与[视觉复核](reviews/frp-plugin-visual.md)。旧根迁移、环境模板范围、证书选择器、托盘及分组仍需跟进。 |
+| OpenSearch 插件 | [OSP01–27](modules/opensearch-plugin.md)已接入。真实 3.9.0 Java 与 Dashboards 复用、单停及联停，临时 CA 签发和双语 32 个窗口状态[实测](evidence/macos/opensearch-plugin.md)。公共 Homebrew 缺失页面、实际安装中断、托盘和旧数据仍待验。|
 | OpenSearch 插件 | [OSP01–27 前审](reviews/opensearch-plugin-pre.md)通过。[主清单](modules/opensearch-plugin.md)限定 Homebrew 和本地扫描，待原版窗口、迁移和实测。 |
 | Pure-FTPd | [PFT1–2](modules/ftp.md) [双语窗口、真实私有账户与模拟通信](evidence/macos/pure-ftpd.md) 已验版本和模板、账户文件、退出重试。待授权环境验证签名 Helper 和受管 job。 |
 | MkCert | [MKC1–6](modules/mkcert.md) 已接入，官方单文件冷网、缓存及[双语原生窗口](evidence/macos/mkcert.md)实测通过，覆盖部分失败、重试、确认前换密钥和重开。系统信任安装、Finder 和 MCP 待验。 |
