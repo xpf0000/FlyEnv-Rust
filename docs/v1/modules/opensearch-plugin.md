@@ -13,6 +13,8 @@
 | fork/OpenSearch/{dashboards,coordination}.ts | 复核 YAML 嵌套与点号、端口范围、TLS、鉴权、版本。原后端只核对回环和响应，额外核对受监管主服务归属为 ADAPT，面板另查监听 PID。复用精确同版 Homebrew Dashboards，缺失仅通过原版 brew 流程，优先内置 Node，bin/use_node 指向的外部 Node 要求 v22，复核 CLI。私有回环配置、5601 起选端口、进程及监听归属和 /api/status。同一 Dashboards runtime 队列串行、合并请求、代次、跨进程生命周期锁和按版本安装锁。可单停面板，主服务停止、插件停用和退出时撤销在途任务并回收。 |
 | tests/{startup,tls}.test.ts 及 885e2c2b 删除前 043533fa 的 scripts/opensearch-dashboards-*-test.ts | 逐条核对 backend、coordination、lifecycle、process、renderer、runtime 断言。本机 macOS 已有 Homebrew 两个 3.9.0 包和 Node 22，验证在独立临时目录进行。 |
 
-逐项细节采用[独立前审 OSP01–27](../reviews/opensearch-plugin-pre.md)，含 817241a3 版本缓存回归。待补原版窗口基准、实现和验证。
+逐项细节采用[独立前审 OSP01–27](../reviews/opensearch-plugin-pre.md)，含 817241a3 版本缓存回归。[原版双语窗口 58 图](../evidence/macos/original/opensearch-plugin/README.md)已核验。待实现和验证。
 
 原版窗口观察到 Config.vue 开发模式重启提示取消后有未接收的 Promise 拒绝。迁移时保留已保存内容，取消不重启，显式处理取消。
+
+原版 TLS 配置成功后源码仍旧，切换文件后才更新。新实现仅在无用户草稿时显式重载，保留编辑冲突检测。
