@@ -1,0 +1,95 @@
+{
+  "module": "n8n",
+  "Empty": {},
+  "Reset": {
+    "target": "string",
+    "confirmed": "boolean"
+  },
+  "User": {
+    "id": "string",
+    "email": "string",
+    "firstName": "string",
+    "lastName": "string",
+    "roleSlug": "string",
+    "disabled": "boolean",
+    "isPending": "boolean"
+  },
+  "UserSnapshot": {
+    "revision": "string",
+    "rows": "User[]"
+  },
+  "UserChange": {
+    "revision": "string",
+    "action": "string",
+    "id": "string",
+    "email": "string",
+    "firstName": "string",
+    "lastName": "string",
+    "roleSlug": "string",
+    "password": "string",
+    "disabled": "boolean"
+  },
+  "UserDirectory": {
+    "path": "string"
+  },
+  "NpmVersion": {
+    "version": "string",
+    "mVersion": "string",
+    "url": "string"
+  },
+  "NpmAction": {
+    "version": "string",
+    "installed": "boolean",
+    "confirmed": "boolean",
+    "resumeOnly": "boolean",
+    "cols": "u32",
+    "rows": "u32"
+  },
+  "NpmOpened": {
+    "id": "uint53",
+    "pid": "u32?",
+    "resumed": "boolean"
+  },
+  "operations": {
+    "webUrl": {
+      "args": "Empty",
+      "result": "string?"
+    },
+    "resetOwnerTarget": {
+      "args": "Empty",
+      "result": "string"
+    },
+    "resetOwnerDB": {
+      "args": "Reset",
+      "result": "boolean"
+    },
+    "getDataDir": {
+      "args": "Empty",
+      "result": "string"
+    },
+    "scanDataDir": {
+      "args": "Empty",
+      "result": "string[]"
+    },
+    "setDataDir": {
+      "args": "UserDirectory",
+      "result": "boolean"
+    },
+    "userList": {
+      "args": "Empty",
+      "result": "UserSnapshot"
+    },
+    "userChange": {
+      "args": "UserChange",
+      "result": "boolean"
+    },
+    "fetchAllOnlineVersion": {
+      "args": "Empty",
+      "result": "NpmVersion[]"
+    },
+    "openTerminal": {
+      "args": "NpmAction",
+      "result": "NpmOpened"
+    }
+  }
+}

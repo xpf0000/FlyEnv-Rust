@@ -46,7 +46,6 @@ export const modules: ModuleEntry[] = [
     icon: "mcp",
     service: true,
   },
-  { id: "n8n", en: "n8n", zh: "n8n", group: "ai", icon: "n8n", service: true },
   { id: "openclaw", en: "OpenClaw", zh: "OpenClaw", group: "ai", icon: "openclaw", service: false },
   {
     id: "podman",

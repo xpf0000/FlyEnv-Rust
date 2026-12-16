@@ -333,6 +333,19 @@ pub(crate) fn register(
     #[cfg(target_os = "macos")]
     let git_terminals = Arc::clone(&terminals);
     #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let terminals = terminals.clone();
+        registry.register(flyenv_n8n::MANIFEST, move || {
+            Ok(Arc::new(flyenv_n8n::N8n::new(
+                &directory,
+                cache.clone(),
+                terminals.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
     let ai_search = Arc::new(flyenv_ai_cli::SearchPath::default());
     #[cfg(target_os = "macos")]
     for client in flyenv_ai_cli::CLIENTS {

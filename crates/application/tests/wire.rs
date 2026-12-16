@@ -2,6 +2,9 @@
 #[cfg(target_os = "macos")]
 #[path = "wire/ai_cli.rs"]
 mod ai_cli;
+#[cfg(target_os = "macos")]
+#[path = "wire/n8n.rs"]
+mod n8n;
 
 #[cfg(target_os = "macos")]
 #[path = "wire/brew.rs"]
@@ -669,6 +672,7 @@ fn serialize_bridge_contracts() {
                 tunnels[name] = json!({"args":args,"result":false});
             }
             samples["modules"]["cloudflare-tunnel"] = tunnels;
+            samples["modules"]["n8n"] = n8n::samples();
             for (name, values) in ai_cli::samples().as_object().unwrap() {
                 samples["modules"][name] = values.clone();
             }

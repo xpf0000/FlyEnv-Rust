@@ -76,6 +76,7 @@ flyenv-numa = { path = "../modules/numa" }
 flyenv-ollama = { path = "../modules/ollama" }
 flyenv-cloudflare-tunnel = { path = "../modules/cloudflare-tunnel" }
 flyenv-pure-ftpd = { path = "../modules/pure-ftpd" }
+flyenv-n8n = { path = "../modules/n8n" }
 flyenv-ai-cli = { path = "../modules/ai-cli" }
 flyenv-ftp-srv = { path = "../modules/ftp-srv" }
 flyenv-cloudflared = { path = "../modules/cloudflared" }
