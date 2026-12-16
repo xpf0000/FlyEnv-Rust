@@ -5,6 +5,7 @@ export type Transfer = Download & { url?: string; occurrence?: number }
 export interface ModuleStaticItem extends Omit<Version, "managed"> {
   managed?: boolean
   name?: string
+  displayVersion?: string
   disabled?: boolean
   fetchCommand?: string
   occurrence?: number

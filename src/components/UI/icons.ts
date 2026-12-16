@@ -72,6 +72,7 @@ import i_switch from "../../../assets/icons/switch.svg"
 import i_mysql from "../../../assets/icons/mysql.svg"
 import i_etcd from "../../../assets/icons/etcd.svg"
 import i_qdrant from "../../../assets/icons/qdrant.svg"
+import i_flutter from "../../../assets/icons/flutter.svg"
 import i_swoole_cli from "../../../assets/icons/swoole_cli.svg"
 import i_rustfs from "../../../assets/icons/rustfs.svg"
 import i_hermes from "../../../assets/icons/hermes.svg"
@@ -194,6 +195,7 @@ export const images = {
   mysql: i_mysql,
   etcd: i_etcd,
   qdrant: i_qdrant,
+  flutter: i_flutter,
   swoole_cli: i_swoole_cli,
   rustfs: i_rustfs,
   hermes: i_hermes,

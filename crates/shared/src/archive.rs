@@ -193,6 +193,68 @@ pub fn unpack_targz_with_file_alias(
     Ok(tree)
 }
 
+/// An authenticated SDK may contain framework links. Report their bytes to
+/// the caller for policy validation without ever extracting through a link.
+#[cfg(target_os = "macos")]
+pub fn unpack_toolchain_zip(
+    input: &Path,
+    staging: &tempfile::TempDir,
+    prefix: &str,
+    entries: usize,
+    bytes: u64,
+    mut check: impl FnMut() -> Result<()>,
+    mut on_link: impl FnMut(&Path, &Path) -> Result<()>,
+) -> Result<tempfile::TempDir> {
+    let tree = tempfile::tempdir_in(staging.path())?;
+    let mut extract = Extraction {
+        dest: tree.path(),
+        seen: BTreeSet::new(),
+        remaining: bytes,
+        entry_limit: entries,
+    };
+    let mut archive =
+        zip::ZipArchive::new(File::open(input)?).map_err(|e| Error::new("archive", e))?;
+    if archive.len() > entries {
+        return Err(Error::new("archive", "Too many SDK entries"));
+    }
+    for index in 0..archive.len() {
+        check()?;
+        let entry = archive
+            .by_index(index)
+            .map_err(|e| Error::new("archive", e))?;
+        let path = relative(Path::new(
+            entry
+                .name()
+                .map_err(|e| Error::new("archivePath", e))?
+                .as_ref(),
+        ))?;
+        if !path.starts_with(prefix) {
+            return Err(Error::new("archivePath", path.display()));
+        }
+        if entry.is_symlink() {
+            let size = entry.size();
+            extract.reserve(&path, size)?;
+            let mut link = String::new();
+            if size > 1024 || entry.take(size + 1).read_to_string(&mut link)? as u64 != size {
+                return Err(Error::new("archivePath", "Invalid SDK link"));
+            }
+            extract.remaining -= size;
+            on_link(&path, &relative(Path::new(&link))?)?;
+            continue;
+        }
+        let kind = if entry.is_dir() {
+            tar::EntryType::Directory
+        } else if entry.is_file() {
+            tar::EntryType::Regular
+        } else {
+            return Err(Error::new("archive", "Unexpected SDK entry"));
+        };
+        let executable = entry.unix_mode().is_some_and(|mode| mode & 0o111 != 0);
+        extract.entry(&path, kind, entry.size(), entry, executable, &mut check)?;
+    }
+    Ok(tree)
+}
+
 fn decode(
     input: &Path,
     dest: &Path,

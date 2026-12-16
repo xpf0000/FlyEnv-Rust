@@ -48,8 +48,13 @@ if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--launch" {
 
 guard CommandLine.arguments.count == 5,
       let pid = Int32(CommandLine.arguments[1]) else { exit(2) }
+let flutterPicker = CommandLine.arguments[3] == "choose-private-folder"
+    && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        .deletingLastPathComponent(), prefix: "flyenv-flutter-")
 guard let application = NSRunningApplication(processIdentifier: pid),
-      application.bundleIdentifier == CommandLine.arguments[2] else {
+      flutterPicker ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
+                    : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
     exit(2)
 }
@@ -316,11 +321,15 @@ func confirmPanel(accepting titles: [String], matching destination: (AXUIElement
 func choosePrivateFolder() -> Int32 {
     let requested = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let fixture = requested.deletingLastPathComponent()
-    guard isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
+    guard flutterPicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
           requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
           (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    let titles = ["Open", "Choose", "Select"]
+    if flutterPicker {
+        _ = application.activate(options: [])
+        guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
+    }
+    let titles = ["Open", "Choose", "Select"] + (flutterPicker ? ["打开", "选取", "选择"] : [])
     let navigation = navigatePanel(to: requested, accepting: titles)
     guard navigation == 0 else { return navigation }
     guard confirmPanel(accepting: titles, matching: { panel in

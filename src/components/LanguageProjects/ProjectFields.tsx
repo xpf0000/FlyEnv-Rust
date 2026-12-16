@@ -33,6 +33,7 @@ export function FormInput(p: {
   multiline?: boolean
   small?: boolean
   numeric?: boolean
+  compactWidth?: boolean
 }) {
   return (
     <Input
@@ -48,7 +49,7 @@ export function FormInput(p: {
       autoCapitalize="none"
       multiline={p.multiline}
       keyboardType={p.numeric ? "numeric" : undefined}
-      class={"text-base text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-form-line disabled:opacity-50 " +
+      class={(p.compactWidth ? "w-[156px] text-sm " : "text-base ") + "text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-form-line disabled:opacity-50 " +
         (p.multiline ? "h-[120px] rounded-lg p-[10px] " : p.small ? "h-8 " : "h-[42px] ") +
         (p.error
           ? (p.multiline ? "border-2 " : "border-b-2 ") + "border-form-error"

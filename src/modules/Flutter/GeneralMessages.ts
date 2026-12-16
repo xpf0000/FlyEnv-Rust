@@ -1,0 +1,25 @@
+import { registerMessages } from "../../lang"
+
+registerMessages("flutterGeneral", {
+  sdkDetails: ["SDK Details", "SDK 详情"],
+  sdkNotFound: ["Flutter SDK not found. Add a version in the Version tab.", "未找到 Flutter SDK。请在版本标签页中添加版本。"],
+  searchDirs: ["Search Dirs", "搜索目录"],
+  scanned: ["{count} scanned", "已扫描 {count} 个"],
+  show: ["Show", "显示"],
+  hide: ["Hide", "隐藏"],
+  copyPaths: ["Copy paths", "复制路径"],
+  environment: ["Environment", "环境变量"],
+  doctorSnapshot: ["Doctor Snapshot", "Doctor 概览"],
+  doctorClickRefresh: ["Click refresh to run flutter doctor.", "点击刷新以运行 flutter doctor。"],
+  commandCenter: ["Command Center", "命令中心"],
+  idle: ["Idle", "空闲"],
+  consoleOutput: ["Console Output", "控制台输出"],
+  ready: ["Ready. Run a command above to see output here.", "就绪。运行上方命令查看输出。"],
+  copiedToClipboard: ["Copied to clipboard", "已复制到剪贴板"],
+  notFound: ["Not found", "未找到"],
+  sourcePath: ["System PATH", "系统 PATH"],
+  sourceDefault: ["Default SDK location", "默认 SDK 位置"],
+  sourceCustom: ["Configured custom path", "自定义配置路径"],
+  sourceFlyenv: ["FlyEnv managed SDK", "FlyEnv 管理的 SDK"],
+  sourceUnknown: ["Unknown", "未知"],
+})

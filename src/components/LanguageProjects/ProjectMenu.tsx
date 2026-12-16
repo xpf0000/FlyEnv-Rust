@@ -29,7 +29,7 @@ export function ProjectMenu(p: {
   disabled: boolean
   editing: boolean
   editor?: ProjectOpenTarget
-  action?: { id: string; title: string; icon: string }
+  action?: { id: string; title: string; icon: string; replaceEdit?: boolean }
   extra: () => void
   open: (target: ProjectOpenTarget) => void
   edit: () => void
@@ -131,8 +131,8 @@ export function ProjectMenu(p: {
       >
         <View style={{ width: locale() === "zh-CN" ? 256 : 232 }} onMouseEnter={clear} onMouseLeave={hideLater}>
           {item("open", label("open"), "folder", () => p.open("Finder"))}
-          {item("edit", label("editAction"), "edit", p.edit, p.disabled)}
-          <If when={!!p.action}>{item(p.action!.id, p.action!.title, p.action!.icon, p.extra)}</If>
+          <If when={!p.action?.replaceEdit}>{item("edit", label("editAction"), "edit", p.edit, p.disabled)}</If>
+          <If when={!!p.action}>{item(p.action!.id, p.action!.title, p.action!.icon, p.extra, p.action!.replaceEdit && p.disabled)}</If>
           <If when={p.project.isService}>
             {item("terminal", label("terminal"), "play", p.terminal, p.disabled || p.terminalDisabled)}
           </If>

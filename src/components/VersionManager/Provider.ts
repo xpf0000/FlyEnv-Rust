@@ -8,6 +8,11 @@ import type { Manager, PackageSources } from "./PackageSources"
 export type { StaticVersion, Transfer }
 export type PackageCommand = "shell" | "version" | "install" | "uninstall"
 export interface StaticSource {
+  channels?: {
+    items: { value: string; title: string }[]
+    selected(): string
+    select(value: string): void
+  }
   catalog(): StaticVersion[]
   transfer(): Transfer | null
   loading(): boolean

@@ -230,12 +230,21 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         )
     } else if matches!(
         module,
-        "ruby" | "perl" | "erlang" | "roadrunner" | "swoole-cli" | "zig" | "dotnet" | "rust"
+        "ruby"
+            | "perl"
+            | "erlang"
+            | "flutter"
+            | "roadrunner"
+            | "swoole-cli"
+            | "zig"
+            | "dotnet"
+            | "rust"
     ) {
         use flyenv_interpreters::{InterpreterModule, Runtime};
         let runtime = match module {
             "ruby" => Runtime::Ruby,
             "erlang" => Runtime::Erlang,
+            "flutter" => Runtime::Flutter,
             "roadrunner" => Runtime::RoadRunner,
             "swoole-cli" => Runtime::SwooleCli,
             "zig" => Runtime::Zig,
@@ -313,6 +322,63 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
         assert_eq!(result["port"], 38427);
         operations["inspectProject"] = json!({"args":query,"result":state});
         operations["createConfig"] = json!({"args":change,"result":result});
+    }
+    if module == "flutter" {
+        // Avoid automatic SDK probing, device discovery and writes to a user profile.
+        assert!(
+            app.request(
+                "flutter.ext.androidAutoFix",
+                r#"{"confirmed":false,"action":"all"}"#
+            )
+            .is_err()
+        );
+        assert!(
+            app.request("flutter.ext.openDirectory", r#"{"path":"relative"}"#)
+                .is_err()
+        );
+        assert!(
+            app.request(
+                "flutter.ext.advancedAction",
+                r#"{"action":"shell","arg":""}"#
+            )
+            .is_err()
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().canonicalize().unwrap();
+        std::fs::write(project.join("pubspec.yaml"), "name: fixture\n").unwrap();
+        let read = json!({"projectDir":project,"checkOutdated":false,"flutterBin":""});
+        let state = call("readProjectConfig", read.clone());
+        operations["readProjectConfig"] = json!({"args":read,"result":state});
+        let files = json!({"android":"","ios":"","web":"","windows":"","macos":"","linux":""});
+        let settings = json!({"projectName":"fixture","orgName":"","dependencies":[],"packageNames":state["packageNames"],"firebaseFiles":files,"appIcons":files});
+        let apply = json!({"projectDir":project,"revision":state["revision"],"flutterBin":"","settings":settings,"checkOutdated":false});
+        let create = json!({"parentDir":project,"template":"app","settings":settings,"checkOutdated":false,"flutterBin":""});
+        std::fs::create_dir(project.join("fixture")).unwrap();
+        assert!(
+            app.request("flutter.ext.createFlutterProject", &create.to_string())
+                .is_err()
+        );
+        let reply =
+            json!({"projectPath":project,"logs":[],"warnings":[],"output":"","outdated":[]});
+        operations["createFlutterProject"] = json!({"args":create,"result":reply});
+        operations["applyProjectConfig"] = json!({"args":apply,"result":reply});
+        for (op, args) in [
+            ("pubDevSearch", json!({"query":""})),
+            ("pubPackageVersions", json!({"package":""})),
+        ] {
+            operations[op] = json!({"args":args,"result":call(op,args.clone())});
+        }
+        let invalid = json!({"action":"run","projectDir":""});
+        operations["quickAction"] =
+            json!({"args":invalid,"result":call("quickAction",invalid.clone())});
+        operations["openDirectory"] = json!({"args":{"path":"/project"},"result":true});
+        operations["sdkInfo"] = json!({"args":{},"result":{"ok":false,"message":"missing","flutterBin":"","source":"unknown","searchDirs":[],"flutterVersion":"","dartVersion":"","channel":"","engineRevision":"","buildDate":"","raw":""}});
+        operations["doctor"] = json!({"args":{},"result":{"ok":true,"message":"","flutterBin":"/flutter","source":"path","items":[{"status":"ok","title":"Flutter","details":[]}],"summary":{"total":1,"ok":1,"warning":0,"error":0,"unknown":0},"raw":"[✓] Flutter"}});
+        operations["advancedAction"] = json!({"args":{"action":"channel-list","arg":""},"result":{"ok":true,"action":"channel-list","source":"path","searchDirs":[],"cwd":"","command":"flutter channel","message":"","output":"stable"}});
+        operations["androidReadiness"] = json!({"args":{},"result":{"ok":true,"message":"","env":{"ANDROID_HOME":"","ANDROID_SDK_ROOT":"","JAVA_HOME":""},"checks":[{"key":"sdk","label":"Android SDK","ok":false,"value":"Not found","hint":""}],"summary":{"total":1,"passed":0,"failed":1}}});
+        operations["androidDevices"] = json!({"args":{},"result":{"ok":false,"message":"missing","adbPath":"","devices":[],"targetDevice":"","summary":{"total":0,"online":0,"offline":0,"unauthorized":0,"other":0}}});
+        operations["androidDeviceAction"] = json!({"args":{"action":"info","deviceId":"fixture"},"result":{"ok":false,"action":"info","adbPath":"","targetDevice":"","message":"missing","state":"","details":""}});
+        operations["androidAutoFix"] = json!({"args":{"action":"all","confirmed":true},"result":{"ok":false,"message":"missing","sdkDir":"","platformToolsDir":"","results":[]}});
     }
     let mut names = provider
         .operations()

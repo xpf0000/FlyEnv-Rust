@@ -7,15 +7,17 @@ use flyenv_core::{
     language_projects::LanguageProjects,
 };
 use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider};
-use flyenv_shared::{Error, Result, managed::ManagedDirectory};
+use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
 use std::{
-    path::Path,
-    sync::{Arc, Mutex, atomic::Ordering},
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, Weak, atomic::Ordering},
     time::Duration,
 };
 
 pub(super) trait Archive: VersionProvider {
     fn owns(&self, root: &Path, bin: &Path) -> bool;
+    fn lease(&self, bin: &Path) -> Result<Arc<()>>;
     fn revision(&self) -> u64;
     fn shutdown(&self) -> Result<()>;
 }
@@ -25,6 +27,7 @@ struct Toolchain<P: Publisher> {
     projects: Arc<LanguageProjects>,
     packages: Packages<P>,
     operation: Mutex<()>,
+    users: Mutex<BTreeMap<PathBuf, Weak<()>>>,
 }
 
 pub(super) fn create<P: Publisher>(
@@ -36,12 +39,26 @@ pub(super) fn create<P: Publisher>(
         projects: Arc::clone(projects),
         packages: Packages::default(),
         operation: Mutex::new(()),
+        users: Mutex::default(),
     })
 }
 
 impl<P: Publisher> Archive for Toolchain<P> {
     fn owns(&self, root: &Path, bin: &Path) -> bool {
         Packages::<P>::owned_bin(root, bin)
+    }
+    // Share a token across overlapping commands on the same executable. A
+    // completed command needs no explicit cleanup on failure or cancellation.
+    fn lease(&self, bin: &Path) -> Result<Arc<()>> {
+        let mut users = lock(&self.users)?;
+        users.retain(|_, token| token.strong_count() > 0);
+        let token = users.entry(bin.to_owned()).or_default();
+        if let Some(active) = token.upgrade() {
+            return Ok(active);
+        }
+        let active = Arc::new(());
+        *token = Arc::downgrade(&active);
+        Ok(active)
     }
     fn revision(&self) -> u64 {
         self.packages.revision.load(Ordering::Acquire)
@@ -84,6 +101,11 @@ impl<P: Publisher> VersionProvider for Toolchain<P> {
             .join(P::dirname(version))
             .join(P::EXECUTABLE);
         self.projects.with_runtime_idle(&bin, || {
+            // Keep admission closed until removal has committed or failed.
+            let users = lock(&self.users)?;
+            if users.get(&bin).and_then(Weak::upgrade).is_some() {
+                return Err(Error::new("running", "A command is using this runtime"));
+            }
             self.packages.remove(
                 &self.owner,
                 &self.operation,

@@ -173,6 +173,60 @@ fn home(root: &Path) -> Result<Option<PathBuf>> {
     Ok(home)
 }
 
+/// Serialize explicit SDK exports with command bindings and project shell hooks.
+/// Development data roots use the same private profile as command_env::change.
+#[cfg(target_os = "macos")]
+pub fn update_zsh_profile(
+    root: &Path,
+    confirmed: bool,
+    update: impl FnOnce(&str) -> Result<String>,
+) -> Result<()> {
+    if !confirmed {
+        return Err(Error::new("shellPermission", "Update .zshrc"));
+    }
+    let _edit = lock(&shell::EDIT)?;
+    let root = root.canonicalize()?;
+    let profile = home(&root)?;
+    let owner = Transaction::open(&root)?;
+    let directory = match profile {
+        Some(home) => home,
+        None => owner.create_subdirectory(Path::new("profiles"))?,
+    };
+    owner.mark_initialized()?;
+    let path = directory.join(".zshrc");
+    let doc = shell::read(&path)?;
+    let current = doc.as_ref().map_or("", |file| file.text.as_str());
+    let normalized = current.replace("\r\n", "\n");
+    let crlf = normalized != current;
+    if normalized.contains(['\r', '\0']) || crlf && normalized.replace('\n', "\r\n") != current {
+        return Err(Error::new(
+            "profile",
+            "Unsupported or mixed .zshrc line endings",
+        ));
+    }
+    let appended = update(&normalized)?;
+    if !appended.starts_with(&normalized) || appended.contains(['\r', '\0']) {
+        return Err(Error::new(
+            "profile",
+            "Expected an append-only shell profile change",
+        ));
+    }
+    if appended == normalized {
+        return Ok(());
+    }
+    let text = if crlf {
+        appended.replace('\n', "\r\n")
+    } else {
+        appended
+    };
+    shell::write(&path, &text, doc.as_ref())
+}
+
+#[cfg(target_os = "macos")]
+pub fn quote_profile_path(path: &Path) -> Result<String> {
+    profiles::path_entry(path)
+}
+
 /// Keep path and alias changes serialized with the final runtime removal.
 pub fn while_unbound<T>(root: &Path, bin: &Path, remove: impl FnOnce() -> Result<T>) -> Result<T> {
     let _edit = lock(&shell::EDIT)?;
@@ -379,4 +433,30 @@ mod tests {
         assert!(!root.join(DIR).join("profiles").exists());
         assert_eq!(snapshot(root).unwrap().revision, before.revision);
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn zsh_sdk_exports_only_append_to_the_private_profile_after_confirmation() {
+    use std::{fs, os::unix::fs::symlink};
+    let root = tempfile::tempdir().unwrap();
+    let apply = |ok| update_zsh_profile(root.path(), ok, |s| Ok(format!("{s}export A=1\n")));
+    assert!(apply(false).is_err());
+    assert!(!root.path().join(DIR).exists());
+    apply(true).unwrap();
+    let dir = root.path().join(DIR).join("profiles");
+    let path = dir.join(".zshrc");
+    assert!(!dir.join(".bashrc").exists());
+    fs::write(&path, "# user\r\n").unwrap();
+    apply(true).unwrap();
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "# user\r\nexport A=1\r\n"
+    );
+    assert!(update_zsh_profile(root.path(), true, |_| Ok(String::new())).is_err());
+    fs::write(&path, "# user\r\n# local\n").unwrap();
+    assert!(apply(true).is_err());
+    fs::rename(&path, dir.join("other")).unwrap();
+    symlink(dir.join("other"), &path).unwrap();
+    assert!(apply(true).is_err());
 }

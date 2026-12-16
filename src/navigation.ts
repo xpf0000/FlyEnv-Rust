@@ -108,14 +108,6 @@ export const modules: ModuleEntry[] = [
     service: false,
   },
   {
-    id: "flutter",
-    en: "Flutter",
-    zh: "Flutter",
-    group: "language",
-    icon: "code_library",
-    service: true,
-  },
-  {
     id: "dns",
     en: "DNS Server",
     zh: "DNS Server",

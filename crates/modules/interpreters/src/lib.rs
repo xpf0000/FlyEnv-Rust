@@ -3,6 +3,14 @@
 mod discovery;
 mod dotnet_probe;
 mod dotnet_release;
+mod flutter_android;
+mod flutter_archive;
+mod flutter_commands;
+mod flutter_files;
+mod flutter_probe;
+mod flutter_project;
+mod flutter_pub;
+mod flutter_release;
 mod roadrunner_probe;
 mod roadrunner_project;
 mod roadrunner_release;
@@ -48,6 +56,7 @@ pub enum Runtime {
     Ruby,
     Perl,
     Erlang,
+    Flutter,
     RoadRunner,
     SwooleCli,
     Zig,
@@ -59,6 +68,7 @@ impl Runtime {
         match self {
             Self::Ruby => "ruby",
             Self::Perl => "perl",
+            Self::Flutter => "flutter",
             Self::Erlang => "erlang",
             Self::RoadRunner => "roadrunner",
             Self::SwooleCli => "swoole-cli",
@@ -75,6 +85,20 @@ pub mod ruby {
         capabilities: &[
             "installations",
             "packageCatalog",
+            "projectServices",
+            "config",
+            "logs",
+            "terminal",
+        ],
+    };
+}
+pub mod flutter {
+    use super::ModuleManifest;
+    pub const MANIFEST: ModuleManifest = ModuleManifest {
+        type_flag: "flutter",
+        capabilities: &[
+            "installations",
+            "versions",
             "projectServices",
             "config",
             "logs",
@@ -188,10 +212,13 @@ struct Installed {
     version: String,
     dir: PathBuf,
     identity: Fingerprint,
+    flutter_metadata: Option<Vec<Option<Fingerprint>>>,
 }
 
 pub struct InterpreterModule {
     runtime: Runtime,
+    android: flutter_android::Android,
+    flutter_action: Mutex<()>,
     projects: Arc<LanguageProjects>,
     archive: Option<Box<dyn toolchain::Archive>>,
     cache: Arc<VersionCache>,
@@ -230,6 +257,9 @@ impl InterpreterModule {
         }
         let projects = Arc::new(projects);
         let archive = match runtime {
+            Runtime::Flutter => Some(toolchain::create::<flutter_release::Flutter>(
+                owner, &projects,
+            )),
             Runtime::RoadRunner => Some(toolchain::create::<roadrunner_release::RoadRunner>(
                 owner, &projects,
             )),
@@ -247,6 +277,12 @@ impl InterpreterModule {
         };
         Ok(Self {
             runtime,
+            android: if runtime == Runtime::Flutter {
+                flutter_android::Android::new(root)
+            } else {
+                Default::default()
+            },
+            flutter_action: Default::default(),
             projects,
             archive,
             cache,
@@ -300,6 +336,9 @@ impl ProjectRuntime for InterpreterModule {
             .ok_or_else(|| Error::new("selection", "Select a verified runtime"))?;
         if bin.canonicalize().ok().as_deref() != Some(bin)
             || Fingerprint::read(bin).ok().as_ref() != Some(&row.identity)
+            || row.flutter_metadata.as_ref().is_some_and(|expected| {
+                flutter_probe::metadata(bin).as_ref().ok() != Some(expected)
+            })
         {
             return Err(Error::new(
                 "selection",
@@ -351,6 +390,7 @@ impl ProjectRuntime for InterpreterModule {
     }
     fn aliases(&self, _: &LanguageProject) -> &[&str] {
         match self.runtime {
+            Runtime::Flutter => &["flutter", "dart"],
             Runtime::Ruby => &["ruby"],
             Runtime::Perl => &["perl"],
             Runtime::Erlang => &["erl"],
@@ -366,6 +406,7 @@ impl ProjectRuntime for InterpreterModule {
 impl SoftwareModule for InterpreterModule {
     fn manifest(&self) -> ModuleManifest {
         match self.runtime {
+            Runtime::Flutter => flutter::MANIFEST,
             Runtime::Ruby => ruby::MANIFEST,
             Runtime::Perl => perl::MANIFEST,
             Runtime::Erlang => erlang::MANIFEST,
@@ -394,7 +435,7 @@ impl SoftwareModule for InterpreterModule {
                 "lang ruby",
                 "Powerful and clean object-oriented scripting language",
             ),
-            Runtime::SwooleCli | Runtime::RoadRunner => return None,
+            Runtime::SwooleCli | Runtime::RoadRunner | Runtime::Flutter => return None,
             Runtime::Zig => (BrewLookup::Versioned, "", "Zig programming language"),
             Runtime::DotNet => (BrewLookup::ExactSearch, "", ""),
             Runtime::Rust => (BrewLookup::Direct, "", ""),
@@ -460,6 +501,30 @@ impl SoftwareModule for InterpreterModule {
     }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         let mut operations = self.projects.operations(self);
+        if self.runtime == Runtime::Flutter {
+            operations.extend([
+                ModuleOperation::new("readProjectConfig", |args| self.read_flutter(args)),
+                ModuleOperation::new("applyProjectConfig", |args| self.apply_flutter(args)),
+                ModuleOperation::new("createFlutterProject", |args| self.create_flutter(args)),
+                ModuleOperation::new("pubDevSearch", flutter_pub::search),
+                ModuleOperation::new("pubPackageVersions", flutter_pub::versions),
+                ModuleOperation::new("doctor", |_: EmptyRequest| self.doctor()),
+                ModuleOperation::new("advancedAction", |args| self.advanced_action(args)),
+                ModuleOperation::new("quickAction", |args| self.quick_action(args)),
+                ModuleOperation::new("openDirectory", |args| self.open_flutter_directory(args)),
+                ModuleOperation::new("androidReadiness", |_: EmptyRequest| {
+                    self.android.readiness()
+                }),
+                ModuleOperation::new("androidDevices", |_: EmptyRequest| self.android.devices()),
+                ModuleOperation::new("androidDeviceAction", |args| {
+                    self.android.device_action(args)
+                }),
+                ModuleOperation::new("androidAutoFix", |args| self.android.fix(args)),
+            ]);
+            operations.push(ModuleOperation::new("sdkInfo", |_: EmptyRequest| {
+                self.flutter_sdk_info()
+            }));
+        }
         if self.runtime == Runtime::RoadRunner {
             operations.push(ModuleOperation::new("inspectProject", |query| {
                 roadrunner_project::inspect(&self.projects, query)

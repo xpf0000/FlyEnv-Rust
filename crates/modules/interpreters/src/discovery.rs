@@ -14,9 +14,12 @@ impl Runtime {
     fn version_arg(self) -> &'static str {
         match self {
             Self::Ruby => "-v",
-            Self::Perl | Self::DotNet | Self::Rust | Self::SwooleCli | Self::RoadRunner => {
-                "--version"
-            }
+            Self::Flutter
+            | Self::Perl
+            | Self::DotNet
+            | Self::Rust
+            | Self::SwooleCli
+            | Self::RoadRunner => "--version",
             Self::Erlang => "-version",
             Self::Zig => "version",
         }
@@ -24,6 +27,7 @@ impl Runtime {
 
     fn banner(self, line: &str) -> Option<String> {
         let marker = match self {
+            Self::Flutter => return flutter_probe::parse(line),
             Self::RoadRunner => return roadrunner_probe::parse(line),
             Self::SwooleCli => return swoole_probe::parse(line),
             Self::DotNet => return dotnet_probe::sdk_version(line),
@@ -128,7 +132,7 @@ impl InstallationProvider for InterpreterModule {
 impl InterpreterModule {
     // Group starts and list refreshes must not supersede each other's scan permits.
     // Wait outside the global scan slots and keep the caller's cancellation and deadline.
-    fn with_scan_owner<T>(&self, run: impl FnOnce() -> Result<T>) -> Result<T> {
+    pub(super) fn with_scan_owner<T>(&self, run: impl FnOnce() -> Result<T>) -> Result<T> {
         let limit = scan::deadline();
         scan::with_deadline(limit, || {
             loop {
@@ -193,27 +197,33 @@ impl InterpreterModule {
             system_roots: &system_roots,
         };
         let packages = self.projects.root().join("packages");
-        let rows = discover_with_port_binaries(
-            layout,
-            self.archive.as_ref().map(|_| packages.as_path()),
-            dirs,
-            &permit,
-            &self.environment,
-            batch,
-            match self.runtime {
-                Runtime::Ruby => Some(ruby_bin),
-                Runtime::Perl => Some(perl_bin),
-                Runtime::Erlang
-                | Runtime::Zig
-                | Runtime::DotNet
-                | Runtime::Rust
-                | Runtime::RoadRunner
-                | Runtime::SwooleCli => None,
-            },
-        )?;
+        let rows = if self.runtime == Runtime::Flutter {
+            self.flutter_candidates(dirs, batch, &permit)?.0
+        } else {
+            discover_with_port_binaries(
+                layout,
+                self.archive.as_ref().map(|_| packages.as_path()),
+                dirs,
+                &permit,
+                &self.environment,
+                batch,
+                match self.runtime {
+                    Runtime::Ruby => Some(ruby_bin),
+                    Runtime::Perl => Some(perl_bin),
+                    Runtime::Flutter
+                    | Runtime::Erlang
+                    | Runtime::Zig
+                    | Runtime::DotNet
+                    | Runtime::Rust
+                    | Runtime::RoadRunner
+                    | Runtime::SwooleCli => None,
+                },
+            )?
+        };
         let mut verified = BTreeMap::new();
         let mut report = InstallationScan::default();
         let rule = match self.runtime {
+            Runtime::Flutter => "flutter/--version/1",
             Runtime::RoadRunner => "rr/--version/version/1",
             Runtime::SwooleCli => "swoole-cli/ri-swoole/1",
             Runtime::Ruby => "ruby/-v/1",
@@ -266,7 +276,23 @@ impl InterpreterModule {
                     .env("PATH", "/usr/bin:/bin");
                 command
             };
-            let detected = if self.runtime == Runtime::SwooleCli {
+            let mut flutter_metadata = None;
+            let detected = if self.runtime == Runtime::Flutter {
+                self.flutter_lease(&row.bin)
+                    .and_then(|_lease| {
+                        flutter_probe::probe(
+                            &self.cache,
+                            &permit,
+                            &row.bin,
+                            rule,
+                            command(&row.bin),
+                        )
+                    })
+                    .map(|(cached, identity)| {
+                        flutter_metadata = Some(cached.metadata);
+                        (cached.version, identity)
+                    })
+            } else if self.runtime == Runtime::SwooleCli {
                 swoole_probe::probe(&self.cache, &permit, &row.bin, rule, || command(&row.bin))
             } else {
                 self.cache.probe_with_fingerprint(
@@ -306,6 +332,7 @@ impl InterpreterModule {
                         version: version.clone(),
                         dir: row.install_dir.clone(),
                         identity,
+                        flutter_metadata,
                     },
                 );
                 version

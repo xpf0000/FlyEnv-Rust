@@ -3,7 +3,7 @@ import type { StartupTarget } from "../../core/Module/StartupTargets"
 import { platform, signal } from "nsh"
 import { ProjectDocuments } from "./ProjectDocuments"
 import { confirm } from "../UI/index"
-import { Projects, type RowAction } from "./Projects"
+import { Projects, type HeaderAction, type RowAction } from "./Projects"
 import type { LaunchPresets } from "./ProjectEditor"
 import { ProjectRuns } from "./ProjectRuns"
 import { ProjectStore } from "./ProjectStore"
@@ -28,6 +28,7 @@ type Options = {
   openLicense: () => void
   title: () => string
   runtimeLabel: () => string
+  headerAction?: HeaderAction
   rowAction?: RowAction
   presets?: LaunchPresets
   editor?: ProjectOpenTarget
@@ -158,7 +159,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
 export function projectWorkspace(
   idModule: string,
   current: () => boolean,
-  options: Pick<Options, "openLicense" | "title" | "runtimeLabel" | "rowAction" | "editor" | "presets"> & { noServices?: string },
+  options: Pick<Options, "openLicense" | "title" | "runtimeLabel" | "headerAction" | "rowAction" | "editor" | "presets"> & { noServices?: string },
   list: { installations(): Installation[]; scanError(): string; scan(): Promise<boolean> },
   client = new ModuleClient<Installation, Operations>(idModule),
 ) {
@@ -223,6 +224,7 @@ export function projectWorkspace(
       moduleId={idModule}
       title={options.title()}
       runtimeLabel={options.runtimeLabel()}
+      headerAction={options.headerAction}
       rowAction={options.rowAction}
       presets={options.presets}
       editor={options.editor}

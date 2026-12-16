@@ -2,7 +2,7 @@ import { Clipboard, computed, Image, List, signal, Text, View } from "nsh"
 import { Button, Progress, Tooltip } from "nsh/base"
 import { t, registerMessages } from "../../lang/index"
 import { fail, notify } from "../../core/Notification"
-import { Action, button, Empty, faint, font, footer } from "../UI/index"
+import { Action, button, Empty, faint, font, footer, Segments } from "../UI/index"
 import type { StaticSource, StaticVersion, Transfer } from "./Provider"
 import link from "./link.svg"
 import installed from "../../../assets/icons/ok.svg"
@@ -157,9 +157,9 @@ export function StaticTable(p: { source: StaticSource }) {
             <View class="min-w-0 pr-3"><TransferStatus data={transfer()!} /></View>
           </If>
         </View>
-        <View class={versionColumn} tooltip={<RowTip text={item().version} />}>
+        <View class={versionColumn} tooltip={<RowTip text={item().displayVersion ?? item().version} />}>
           <Text class={font} style={{ numberOfLines: 1 }}>
-            {item().version}
+            {item().displayVersion ?? item().version}
           </Text>
         </View>
         <View class={centeredColumn}>
@@ -197,6 +197,12 @@ export function StaticTable(p: { source: StaticSource }) {
   }
   return (
     <View class="flex-1 min-h-0">
+      <If when={!!p.source.channels}>
+        <View class="py-3 pl-3 shrink-0">
+          <Segments joined="small" onCard id="static-channels" items={p.source.channels!.items}
+            value={p.source.channels!.selected()} onChange={p.source.channels!.select} />
+        </View>
+      </If>
       <View class="flex-row items-center border-b border-border pr-[6px]" style={{ height: 59 }}>
         <View testID="static-library-column" class="flex-1 min-w-0">
           <Text class={heading + " ml-9"} style={{ numberOfLines: 1 }}>{t("versionTable.library")}</Text>

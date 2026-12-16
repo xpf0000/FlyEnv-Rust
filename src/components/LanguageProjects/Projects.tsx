@@ -17,11 +17,19 @@ import "./lang"
 
 const label = (name: string) => t("languageProjects." + name)
 
+export type HeaderAction = {
+  id: string
+  title: () => string
+  icon: string
+  render: (store: ProjectStore, close: () => void) => JSX.Element
+}
+
 export type RowAction = {
+  replaceEdit?: boolean
   id: string
   title: string
   icon: string
-  render: (id: string, close: () => void) => JSX.Element
+  render: (id: string, close: () => void, store: ProjectStore) => JSX.Element
 }
 
 export type ProjectsProps = {
@@ -35,6 +43,7 @@ export type ProjectsProps = {
   moduleId: string
   title: string
   runtimeLabel: string
+  headerAction?: HeaderAction
   rowAction?: RowAction
   presets?: LaunchPresets
   scanError: () => string
@@ -50,6 +59,7 @@ export function Projects(p: ProjectsProps) {
     pendingRemove = signal(false),
     width = signal(882)
   const quick = signal<{ id: string; revision: string } | undefined>(undefined)
+  const creating = signal(false)
   const extra = signal("")
   const activeMenu = signal("")
   const order = signal<{ id: string; index: number; revision: string } | undefined>(undefined)
@@ -200,6 +210,10 @@ export function Projects(p: ProjectsProps) {
             }}
           />
         </If>
+        <If when={!!p.headerAction && (!atLimit() || licensed() === true)}>
+          <IconButton id={p.headerAction!.id} label={p.headerAction!.title()} name={p.headerAction!.icon}
+            size={16} disabled={disabled()} onPress={() => creating.set(true)} />
+        </If>
         <Button
           testID="project-add"
           accessibilityLabel={label(locked() ? "limit" : "add")}
@@ -302,7 +316,8 @@ export function Projects(p: ProjectsProps) {
           <Image src={icon("icon_refresh")} class="size-[34px] animate-spin tint-primary" />
         </View>
       </If>
-      <If when={!!extra()}>{p.rowAction?.render(extra(), () => extra.set(""))}</If>
+      <If when={creating()}>{p.headerAction?.render(p.store, () => creating.set(false))}</If>
+      <If when={!!extra()}>{p.rowAction?.render(extra(), () => extra.set(""), p.store)}</If>
       <ProjectFileDrawer files={p.files} client={p.client} />
       <If when={!!draft()}>
         <ProjectEditor

@@ -12,7 +12,7 @@ root = Path(__file__).resolve().parents[2]
 
 
 @contextmanager
-def live_window(entry, home, *, env=None, startup_timeout=150, reject_log=(), private_profile=False):
+def live_window(entry, home, *, env=None, startup_timeout=150, reject_log=(), private_profile=False, background=True):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -27,7 +27,7 @@ def live_window(entry, home, *, env=None, startup_timeout=150, reject_log=(), pr
         session_env.pop("FLYENV_POC_HOME")
     with tempfile.TemporaryFile(mode="w+") as log:
         host = subprocess.Popen(
-            ["nsh", "run", entry, "--background", "--window-size", "1200x800", "--target", "macos", "--port", str(port)],
+            ["nsh", "run", entry, *(["--background"] if background else []), "--window-size", "1200x800", "--target", "macos", "--port", str(port)],
             cwd=root, env=session_env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
         )
         try:
