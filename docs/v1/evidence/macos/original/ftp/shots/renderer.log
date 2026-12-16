@@ -1,0 +1,4 @@
+FTP_PASS en-1200-light-pure-ftpd ["getPort","getAllFtp","addFtp","getPort","getAllFtp"]
+FTP_PASS en-1200-light-ftp-srv ["getPort","getAllFtp","addFtp","getPort","getAllFtp","startService","stopService"]
+FTP_PASS zh-900-dark-pure-ftpd ["getPort","getAllFtp","addFtp","getPort","getAllFtp"]
+FTP_PASS zh-900-dark-ftp-srv ["getPort","getAllFtp","addFtp","getPort","getAllFtp","startService","stopService"]

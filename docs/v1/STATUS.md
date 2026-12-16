@@ -24,6 +24,7 @@
 | Ollama | [OLL1–6](modules/ollama.md) 五页接入。0.35.1 缓存安装、官方模型缓存 pull、重开、rm 和活卸载[已验](evidence/macos/ollama.md)。冷下载遭上游客户端拒绝，代理、取消、全局 AI 浮钮等[待验](reviews/ollama-post.md)。 |
 | Cloudflared | [CFD1–2](modules/cloudflared.md) [双语窗口](evidence/macos/cloudflared.md) 已验官方 arm64 安装、重开与卸载，Homebrew 实装待验。 |
 | Cloudflare Tunnel | [CFT1–3](modules/cloudflared.md) [双语窗口与隔离监管](evidence/macos/cloudflare-tunnel.md) 已验本地编辑、延迟停止和重试。未连接真实账户，待授权隔离验收及旧数据迁移。 |
+| ftp-srv 与 Pure-FTPd | [原版清单](modules/ftp.md)、[独立盲前审](reviews/ftp-pre.md)和[48 张原版 Vue 状态](evidence/macos/original/ftp/README.md)已核对。先接入内建监听与账户页，Pure-FTPd 单独走包管理器和 Helper。 |
 | MkCert | [MKC1–6](modules/mkcert.md) 已接入，官方单文件冷网、缓存及[双语原生窗口](evidence/macos/mkcert.md)实测通过，覆盖部分失败、重试、确认前换密钥和重开。系统信任安装、Finder 和 MCP 待验。 |
 | RoadRunner | [RR1–6](modules/roadrunner.md) 已验证官方 arm64 冷下载和缓存、[双语窗口和真实 HTTP](evidence/macos/roadrunner.md)、运行换端口、重开、配置冲突与无变更重建、取消及确认卸载。[后审](reviews/roadrunner-post.md)记录跨文件失败、外部授权、PHP 框架与独立 MCP 服务待验。 |
 | Swoole CLI | [SWC1–5](modules/swoole-cli.md) 固定原版命令与解析 14 项通过。macOS arm64 官方 5.1.8 实际可运行，6.2.5 因系统缺少 _strchrnul 加载失败。Rust 受管包下载及缓存命中、六文件和卸载通过。双语 AppKit 已启动实际 HTTP 项目，停止后释放端口。旧数据冷启动、坏文件隔离、双语抽屉复测通过。系统选择、实际提权和 MCP 待验。[实测](evidence/macos/swoole-cli.md) · [后审](reviews/swoole-cli-post.md) · [前审](reviews/swoole-cli-pre.md) |
