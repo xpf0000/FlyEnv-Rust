@@ -366,6 +366,18 @@ pub(crate) fn register(
     #[cfg(target_os = "macos")]
     {
         let directory = root.to_owned();
+        let ai_search = ai_search.clone();
+        let cache = cache.clone();
+        let terminals = terminals.clone();
+        registry.register(flyenv_ai_cli::openclaw::MANIFEST, move || {
+            Ok(Arc::new(flyenv_ai_cli::openclaw::OpenClaw::new(
+                &directory, ai_search.clone(), cache.clone(), terminals.clone(),
+            )))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
         let cache = cache.clone();
         let terminals = terminals.clone();
         registry.register(flyenv_ai_cli::hermes::MANIFEST, move || {

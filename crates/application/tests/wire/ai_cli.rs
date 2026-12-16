@@ -252,6 +252,7 @@ esac
         }
         data[flag] = sample;
     }
+    data["openclaw"] = openclaw(&app, &home, &drain);
     data["hermes"] = hermes(&app, &home, drain);
     app.shutdown().unwrap();
     fs::write(out, serde_json::to_vec(&data).unwrap()).unwrap()
@@ -383,5 +384,101 @@ esac
     for action in ["update", "reset", "uninstall"] {
         reject(action);
     }
+    sample
+}
+
+fn openclaw(app: &AppContext, home: &std::path::Path, drain: impl Fn(&Value)) -> Value {
+    for (name, body) in [
+        (
+            "openclaw",
+            r#"#!/bin/sh
+case "$1 $2" in
+ '--version ') test ! -e bad-version || exit 73; echo "OpenClaw 2026.7.1-2";;
+ 'gateway status')
+   test ! -e broken || exit 77
+   echo 'Dashboard: http://127.0.0.1:18789/'
+   if test -e bootstrapped; then echo 'Connectivity probe: ok';else echo 'RPC probe: failed';fi;;
+ 'gateway start') touch starting;exit 1;;
+ 'gateway stop') test ! -e refuse || exit 1; rm bootstrapped;;
+ 'update ') echo updated > "$HOME/done";;
+ *) exit 90;;
+esac
+"#,
+        ),
+        (
+            "launchctl",
+            r#"#!/bin/sh
+set -eu
+test -e starting
+test "$1" = bootstrap
+test "$2" = "gui/$(id -u)"
+test "$3" = "$HOME/Library/LaunchAgents/ai.openclaw.gateway.plist"
+touch bootstrapped
+"#,
+        ),
+    ] {
+        let bin = home.join("bin").join(name);
+        fs::write(&bin, body).unwrap();
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let mut sample = json!({});
+    let mut invoke = |name: &str, args: Value| {
+        let result: Value = serde_json::from_str(
+            &app.request(&format!("openclaw.ext.{name}"), &args.to_string())
+                .unwrap(),
+        )
+        .unwrap();
+        sample[name] = json!({"args":args,"result":result});
+        result
+    };
+    assert_eq!(
+        invoke("checkInstalled", json!({"force":true})),
+        "OpenClaw 2026.7.1-2"
+    );
+    assert_eq!(
+        invoke("getConfigPath", json!({}))[0]["name"],
+        "openclaw.json"
+    );
+    assert_eq!(
+        invoke("gatewayStatus", json!({"force":false}))["stopped"],
+        true
+    );
+    assert_eq!(
+        invoke("setGateway", json!({"running":true}))["running"],
+        true
+    );
+    assert_eq!(
+        invoke("gatewayStatus", json!({"force":false}))["dashboard"],
+        "http://127.0.0.1:18789/"
+    );
+    fs::write(home.join("refuse"), "").unwrap();
+    assert!(
+        app.request("openclaw.ext.setGateway", r#"{"running":false}"#)
+            .is_err()
+    );
+    fs::remove_file(home.join("refuse")).unwrap();
+    assert_eq!(
+        invoke("setGateway", json!({"running":false}))["running"],
+        false
+    );
+    fs::write(home.join("broken"), "").unwrap();
+    assert!(
+        app.request("openclaw.ext.gatewayStatus", r#"{"force":true}"#)
+            .is_err()
+    );
+    let mut req = json!({"action":"command","item":"openclaw update; echo extra","terminal":{"confirmed":true,"resumeOnly":false,"cols":90,"rows":24}});
+    assert!(
+        app.request("openclaw.ext.openTerminal", &req.to_string())
+            .is_err()
+    );
+    req["item"] = json!("openclaw update");
+    let opened = invoke("openTerminal", req);
+    drain(&opened["id"]);
+    assert!(home.join("done").exists());
+    fs::write(home.join("bad-version"), "").unwrap();
+    assert!(
+        app.request("openclaw.ext.checkInstalled", r#"{"force":true}"#)
+            .is_err()
+    );
     sample
 }

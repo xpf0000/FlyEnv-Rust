@@ -2,6 +2,8 @@
 #![cfg(target_os = "macos")]
 mod cli;
 pub mod hermes;
+mod gateway_task;
+pub mod openclaw;
 mod logs;
 mod plugins;
 mod skills;

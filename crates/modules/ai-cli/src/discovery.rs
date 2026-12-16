@@ -84,6 +84,20 @@ pub(super) fn named_command(name: &str, paths: &Paths) -> Result<PathBuf> {
         .unwrap_or_else(|| name.into()))
 }
 
+// Probe, status and managed commands must agree on the executable in use.
+pub(super) fn gateway_binary(name: &str, paths: &Paths) -> Result<PathBuf> {
+    if paths.fixture {
+        return fixture_bin(paths, name);
+    }
+    Ok(paths
+        .search
+        .iter()
+        .map(|p| p.join(name))
+        .chain(candidates(&paths.home, name))
+        .find(|file| file.is_absolute() && executable(file))
+        .unwrap_or_else(|| name.into()))
+}
+
 fn display(client: Client, text: &str) -> String {
     let text = text.trim();
     match client {
@@ -128,12 +142,14 @@ fn display(client: Client, text: &str) -> String {
 pub(super) enum Tool {
     Coding(Client),
     Hermes,
+    OpenClaw,
 }
 impl Tool {
     fn binary(self) -> (&'static str, &'static str) {
         match self {
             Self::Coding(client) => binary(client),
             Self::Hermes => ("hermes", "ai-cli/hermes/1"),
+            Self::OpenClaw => ("openclaw", "ai-cli/openclaw/1"),
         }
     }
 }
@@ -168,7 +184,7 @@ impl Probe<'_> {
         let text = String::from_utf8_lossy(&value);
         Ok(match self.tool {
             Tool::Coding(client) => display(client, &text),
-            Tool::Hermes => text.trim().into(),
+            Tool::Hermes | Tool::OpenClaw => text.trim().into(),
         })
     }
     fn first(&self, attempts: impl IntoIterator<Item = PathBuf>) -> Result<String> {
@@ -192,6 +208,12 @@ impl Probe<'_> {
                 },
             );
             self.permit.check()?;
+            if matches!(self.tool, Tool::OpenClaw) {
+                return result
+                    .ok()
+                    .filter(|value| !value.trim().is_empty())
+                    .ok_or_else(|| Error::new("cli", "OpenClaw version unavailable"));
+            }
             if let Ok(value) = result {
                 return Ok(value);
             }
@@ -220,7 +242,18 @@ pub(super) fn probe(
     scan::with_deadline(scan::deadline(), || {
         let permit = scans.start()?;
         let name = tool.binary().0;
-        let (search, attempts) = if paths.fixture {
+        let (search, attempts) = if matches!(tool, Tool::OpenClaw) && !paths.fixture {
+            let file = gateway_binary(name, paths)?;
+            let search = env::join_paths(&paths.search).map_err(io::Error::other)?;
+            (
+                search,
+                if file.is_absolute() {
+                    vec![file]
+                } else {
+                    vec![]
+                },
+            )
+        } else if paths.fixture {
             let file = fixture_bin(paths, name)?;
             (paths.home.join("bin").into_os_string(), vec![file])
         } else {

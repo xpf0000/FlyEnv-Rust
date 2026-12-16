@@ -1,0 +1,60 @@
+{
+  "module": "openclaw",
+  "Empty": {},
+  "Check": {
+    "force": "boolean"
+  },
+  "ConfigPath": {
+    "index": "u32",
+    "name": "string",
+    "path": "string"
+  },
+  "Install": {
+    "confirmed": "boolean",
+    "resumeOnly": "boolean",
+    "cols": "u32",
+    "rows": "u32"
+  },
+  "InstallOpened": {
+    "id": "uint53",
+    "pid": "u32?",
+    "resumed": "boolean"
+  },
+  "Gateway": {
+    "installed": "boolean",
+    "running": "boolean",
+    "stopped": "boolean",
+    "dashboard": "string",
+    "status": "string"
+  },
+  "Change": {
+    "running": "boolean"
+  },
+  "Task": {
+    "action": "string",
+    "item": "string",
+    "terminal": "Install"
+  },
+  "operations": {
+    "checkInstalled": {
+      "args": "Check",
+      "result": "string"
+    },
+    "getConfigPath": {
+      "args": "Empty",
+      "result": "ConfigPath[]"
+    },
+    "gatewayStatus": {
+      "args": "Check",
+      "result": "Gateway"
+    },
+    "setGateway": {
+      "args": "Change",
+      "result": "Gateway"
+    },
+    "openTerminal": {
+      "args": "Task",
+      "result": "InstallOpened"
+    }
+  }
+}
