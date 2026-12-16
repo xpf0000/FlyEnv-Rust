@@ -60,10 +60,11 @@ export function createState(current: () => boolean, client: Client, changed?: (i
     }
   }
   async function tools() {
+    if (!live()) return
     const epoch = ++toolsEpoch
     try {
       const next = await limit(client.specific("listTools", {}), 30000)
-      if (live() && epoch === toolsEpoch) catalog.set(next)
+      if (live() && epoch === toolsEpoch && Array.isArray(next)) catalog.set(next)
     } catch (error) {
       if (epoch === toolsEpoch) report(error)
     }
@@ -129,7 +130,11 @@ export function createState(current: () => boolean, client: Client, changed?: (i
   }
   const save = (patch: Patch) => write(() => client.specific("setConfig", patch))
   const enabled = (names: string[], value: boolean) =>
-    write(() => limit(client.specific("setToolsEnabled", { names, enabled: value }), 30000))
+    write(async () => {
+      const next = await limit(client.specific("setToolsEnabled", { names, enabled: value }), 30000)
+      if (!Array.isArray(next?.enabledTools)) throw new Error("invalid tool settings")
+      return next
+    })
 
   async function control(target: boolean, grouped = false): Promise<boolean> {
     if (!live() || starting() || loading() || !config()) return false
@@ -203,6 +208,18 @@ export function createState(current: () => boolean, client: Client, changed?: (i
     if (!live() || starting() || loading() || statusPending) return
     void status()
   }
+  async function refreshToolCatalog() {
+    if (!live()) return
+    // A plugin change can also update the enabled list. Fetch the catalog
+    // independently, but never supersede initial settings or an ongoing write.
+    await Promise.all([tools(), queue.then(() => !loading() && configuration())])
+  }
+  function refresh() {
+    if (!live()) return
+    if (!starting()) void status()
+    // Let a settings write already in progress publish first.
+    void queue.then(() => configuration())
+  }
   function dispose() {
     disposed = true
     for (const [id, expire] of timers) { clearTimeout(id); expire() }
@@ -210,7 +227,7 @@ export function createState(current: () => boolean, client: Client, changed?: (i
   }
   return {
     client, config, catalog, bridgePath, running, starting, loading, saving, adding, offline,
-    initialize, configuration, tools, bridge, save, enabled, control, oneClick, tick, dispose,
+    initialize, refresh, refreshToolCatalog, configuration, tools, bridge, save, enabled, control, oneClick, tick, dispose,
     service: {
       running, disabled: () => starting() || loading(),
       disabledReason: () => starting() ? "busy" : loading() ? "loading" : undefined,

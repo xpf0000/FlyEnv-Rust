@@ -58,6 +58,37 @@ impl Runtime {
             .get("arguments")
             .cloned()
             .unwrap_or_else(|| json!({}));
+        if CATALOG.tool(name).is_none() {
+            let authorize = |prompt: Option<&dyn Fn() -> bool>| {
+                check_active()?;
+                let cfg = self.config()?;
+                if self.epoch.load(Ordering::Acquire) != epoch {
+                    return Err(Error::new("cancelled", "MCP authorization changed"));
+                }
+                if !cfg.enabled_tools.iter().any(|item| item == name) {
+                    return Err(Error::new("tool_disabled", "Plugin tool disabled"));
+                }
+                if let Some(current) = prompt
+                    && cfg.approval.get(name).is_none_or(|p| p != "auto")
+                {
+                    self.approve_current(name, &args, epoch, current)
+                        .map_err(|_| Error::new("cancelled", "Approval cancelled"))?;
+                }
+                Ok(())
+            };
+            if let Some((result, record)) = self.backend.plugin_call(name, &args, &authorize)? {
+                self.append_audit(record);
+                let failed = result["isError"].as_bool().unwrap_or_else(|| {
+                    result["outcome"].as_str().is_some_and(|s| {
+                        !matches!(
+                            s,
+                            "" | "success" | "partial" | "deleted" | "already_deleted"
+                        )
+                    })
+                });
+                return Ok(text(result, failed));
+            }
+        }
         let outcome = self.invoke(name, &args, epoch);
         let error = outcome.as_ref().err().map(|e| e.message.clone());
         let (data, failed) = match outcome {
@@ -126,7 +157,20 @@ impl Runtime {
                 json!({"protocolVersion":version,"serverInfo":{"name":"flyenv","version":"1.0.0"},"capabilities":{"tools":{},"resources":{}}})
             }
             "ping" => json!({}),
-            "tools/list" => json!({"tools":CATALOG.enabled_tools(&cfg.enabled_tools)}),
+            "tools/list" => {
+                let mut tools: Vec<Value> = CATALOG
+                    .enabled_tools(&cfg.enabled_tools)
+                    .into_iter()
+                    .map(|tool| json!(tool))
+                    .collect();
+                for tool in self.backend.plugin_tools().unwrap_or_default() {
+                    if cfg.enabled_tools.iter().any(|n| tool["name"] == *n) {
+                        tools.push(json!({"name":tool["name"],"description":tool["description"],"inputSchema":tool["inputSchema"],
+                            "annotations":{"readOnlyHint":tool["readOnly"],"destructiveHint":tool["risky"],"openWorldHint":false}}));
+                    }
+                }
+                json!({"tools":tools})
+            }
             "tools/call" => self.call(params, epoch)?,
             "resources/list" => json!({"resources":CATALOG.enabled_resources(&cfg.enabled_tools)}),
             "resources/read" => self.resource(params, epoch)?,

@@ -25,6 +25,7 @@ pub(crate) fn register(
     cache: Arc<flyenv_platform::version_cache::VersionCache>,
     terminals: Arc<flyenv_terminal::TerminalManager>,
     license: Arc<crate::licensing::Authority>,
+    plugins: Arc<crate::plugins::Catalog>,
 ) -> Result<(Arc<ModuleRegistry>, crate::terminal::TerminalRuntime)> {
     let shared = Arc::new(std::sync::OnceLock::<std::sync::Weak<ModuleRegistry>>::new());
     let watched = shared.clone();
@@ -1211,7 +1212,7 @@ pub(crate) fn register(
         }))))
     })?;
     #[cfg(target_os = "macos")]
-    mcp::register(&mut registry, root, shared.clone(), &terminal)?;
+    mcp::register(&mut registry, root, shared.clone(), &terminal, plugins)?;
     let registry = Arc::new(registry);
     let _ = shared.set(Arc::downgrade(&registry));
     Ok((registry, terminal))

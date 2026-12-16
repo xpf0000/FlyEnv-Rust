@@ -77,12 +77,13 @@ fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str
     client
         .set_read_timeout(Some(Duration::from_secs(2)))
         .unwrap();
-    write!(
-        client,
+    // Send the small fixture in one buffer. A server may reject headers
+    // before a subsequent write of the body reaches the socket.
+    let request = format!(
         "{method} {path} HTTP/1.1\r\nHost: {address}\r\n{headers}Content-Length: {}\r\n\r\n{body}",
         body.len()
-    )
-    .unwrap();
+    );
+    client.write_all(request.as_bytes()).unwrap();
     client
 }
 fn request(address: SocketAddr, method: &str, headers: &str, body: &str) -> String {

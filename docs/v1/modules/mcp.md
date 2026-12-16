@@ -25,3 +25,7 @@ MCPRuntime、MCPConfigManager、MCPServer、MCPLifecycle、MCPAudit 和 PluginMC
 - 51 个查询标志中 Git 原版返回空数组，其他 50 个已注册安装查询。无 flags 时只看有效缓存，指定 flags 时走既有查询接口。49 个在线标志中 27 个通用版本提供者、Git 空表、n8n 的专属 npm 查询。n8n 安装目前须经现有 npm 页面完成，不将打开终端当作安装成功。
 - 尚缺 20 个通用静态版本接口。原版有非 Windows 目标的为 caddy、perl、rabbitmq、tomcat、elasticsearch、frankenphp、java、mailpit、meilisearch、minio、typesense。apache、mongodb、postgresql、python、redis、ruby、mariadb、memcached、mysql 的原版检查只发现 Windows 目标，待核实 macOS 实际目录响应。保持包管理器原有职责，不在本项目为这些软件增加编译逻辑。只返回确有来源的 mVersion、bin、downloaded。
 - 服务与项目服务分开。RoadRunner、Swoole CLI 的项目绑定，数据库多实例，托盘入口、应用退出及站点系统写入仍需真实联验。插件目录和 AI Memory 工具的完整路径取决于 PH01–25。现有 18 个内置定义不代表 18 种调用的所有分支均已完成。
+
+### MCP16–17 增量
+
+[原生插件接入](plugin-host.md)已通过 AI Memory 五工具目录、启停撤销、真实回环、安装代次、会话与文件日志分离。控制台使用同一 MCP 实例刷新工具目录，获取失败保持上一次 UI 列表，协议端不能执行失效工具。oneClick 的可选 expectedUrl 与 expectedToken 用于保证准备和写入使用同一配置。此前未传这两个字段的调用保持原行为。

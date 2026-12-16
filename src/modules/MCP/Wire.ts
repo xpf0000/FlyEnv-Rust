@@ -50,6 +50,8 @@ export interface Enable {
 }
 export interface Client {
   client: string
+  expectedUrl?: string
+  expectedToken?: string
 }
 export interface Prompt {
   id: string

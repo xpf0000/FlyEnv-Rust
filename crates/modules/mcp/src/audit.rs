@@ -50,16 +50,19 @@ impl Runtime {
         if name != "read_resource" && CATALOG.tool(name).is_none() {
             return;
         }
+        sanitize(&mut args);
+        let mut record = json!({"time":chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis,true),"tool":name,"args":args,"success":success});
+        if let Some(error) = error {
+            record["error"] = Value::String(error)
+        }
+        self.append_audit(record);
+    }
+    pub(super) fn append_audit(&self, record: Value) {
         let Ok(path) = self.log("audit") else { return };
         if let Some(dir) = path.parent()
             && !dir.exists()
         {
             let _ = std::fs::DirBuilder::new().mode(0o700).create(dir);
-        }
-        sanitize(&mut args);
-        let mut record = json!({"time":chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis,true),"tool":name,"args":args,"success":success});
-        if let Some(error) = error {
-            record["error"] = Value::String(error)
         }
         let _ = files::append_log_line(&path, &self.root, &record.to_string());
     }

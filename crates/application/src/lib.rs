@@ -23,7 +23,7 @@ use terminal::TerminalRuntime;
 
 pub struct AppContext {
     app_log: app_log::AppLog,
-    plugins: plugins::Catalog,
+    plugins: Arc<plugins::Catalog>,
     probe_cache: Option<Arc<flyenv_platform::version_cache::VersionCache>>,
     root: PathBuf,
     modules: Arc<ModuleRegistry>,
@@ -43,9 +43,15 @@ impl AppContext {
             root.clone(),
         ));
         let terminals = Arc::default();
-        let (modules, terminal) =
-            composition::register(&root, cache.clone(), terminals, Arc::clone(&license))?;
-        let mut app = Self::from_shared_registry(root, modules, terminal, license);
+        let plugins = Arc::new(plugins::Catalog::new(&root));
+        let (modules, terminal) = composition::register(
+            &root,
+            cache.clone(),
+            terminals,
+            Arc::clone(&license),
+            plugins.clone(),
+        )?;
+        let mut app = Self::from_shared_registry(root, modules, terminal, license, plugins);
         app.probe_cache = Some(cache);
         if let Some(env) = &app.modules.environment {
             env.prewarm();
@@ -66,7 +72,8 @@ impl AppContext {
         let modules = Arc::new(modules);
         let watched = modules.clone();
         let terminal = TerminalRuntime::new(Arc::default(), move || watched.owned_services());
-        Self::from_shared_registry(root, modules, terminal, license)
+        let plugins = Arc::new(plugins::Catalog::new(&root));
+        Self::from_shared_registry(root, modules, terminal, license, plugins)
     }
 
     fn from_shared_registry(
@@ -74,10 +81,11 @@ impl AppContext {
         modules: Arc<ModuleRegistry>,
         terminal: TerminalRuntime,
         license: Arc<licensing::Authority>,
+        plugins: Arc<plugins::Catalog>,
     ) -> Self {
         Self {
             app_log: app_log::AppLog::new(&root),
-            plugins: plugins::Catalog::new(&root),
+            plugins,
             probe_cache: None,
             root,
             terminal: Arc::new(terminal),

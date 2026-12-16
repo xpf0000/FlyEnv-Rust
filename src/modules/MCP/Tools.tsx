@@ -5,14 +5,14 @@ import { panel, Segments, Toggle } from "../../components/UI"
 import { locale } from "../../lang"
 import { label } from "./lang"
 import type { State } from "./State"
-import { groupMcpTools, resolveMcpToolGroup } from "./toolGroups"
+import { groupMcpTools, pluginMcpToolDescription, resolveMcpToolGroup } from "./toolGroups"
 import type { Tool } from "./Wire"
 
 const heading = "mb-4 text-sm font-medium leading-[24.5px] text-foreground"
 const warning = "text-xs text-orange-500 leading-4 mb-4"
 function description(tool: Tool) {
   if (!tool.pluginId) return label("toolDescriptions." + tool.name)
-  return locale() === "zh-CN" && tool.descriptionZh ? tool.descriptionZh : tool.description
+  return pluginMcpToolDescription(tool, locale())
 }
 
 function ToolRow(p: { state: State; tool: Tool; approval?: boolean }) {

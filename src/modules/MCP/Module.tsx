@@ -1,5 +1,7 @@
+import { buildHttpClientConfigSnippet, buildStdioClientConfigSnippet } from "./Snippets"
 import { signal } from "nsh"
 import type { Installation } from "../../bridge"
+import { provideMcpConnection } from "../../bridge/McpConnection"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { LogView } from "../../components/Log"
 import ModulePage from "../../components/ModulePage/Index"
@@ -14,12 +16,24 @@ import type { Change, Operations } from "./Wire"
 
 export function createMcpModule(changed?: (item: Change) => void) {
   const runtime = signal<State | undefined>(undefined)
+  const client = new ModuleClient<Installation, Operations>("mcp")
+  provideMcpConnection({
+    buildHttpClientConfigSnippet, buildStdioClientConfigSnippet,
+    getConfig: () => client.specific("getConfig", {}),
+    status: () => client.specific("status", {}),
+    start: () => client.specific("start", {}),
+    bridgePath: () => client.specific("getBridgePath", {}),
+    enableTools: names => client.specific("setToolsEnabled", {names, enabled: true}),
+    register: (clientId, settings) => client.specific("oneClick", {
+      client: clientId, expectedUrl: settings?.serverUrl, expectedToken: settings?.token,
+    }),
+    refresh: () => runtime()?.refresh(),
+  })
   const definition = lazyService({
     typeFlag: "mcp", moduleType: "ai", label: { en: "FlyEnv MCP Server", zh: "FlyEnv MCP 服务" },
     icon: "mcp", asideIcon: { size: 22, contain: true }, asideIndex: 106,
     isService: true, isTray: true, platforms: ["macOS"], capabilities: ["service", "logs"],
   }, current => {
-    const client = new ModuleClient<Installation, Operations>("mcp")
     const state = createState(current, client, changed)
     runtime.set(state)
     const tab = signal("service")
@@ -41,6 +55,7 @@ export function createMcpModule(changed?: (item: Change) => void) {
   })
   return {
     ...definition,
+    refreshToolCatalog: () => runtime()?.refreshToolCatalog() ?? Promise.resolve(),
     prewarm: () => { void definition.initialize?.() },
     participatesInGroup: () => !runtime()?.config()?.independentService,
   }

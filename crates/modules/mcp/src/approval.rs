@@ -103,6 +103,15 @@ impl Queue {
 }
 impl Runtime {
     pub(super) fn approve(&self, name: &str, args: &Value, epoch: u64) -> Result<()> {
+        self.approve_current(name, args, epoch, &|| true)
+    }
+    pub(super) fn approve_current(
+        &self,
+        name: &str,
+        args: &Value,
+        epoch: u64,
+        current: &dyn Fn() -> bool,
+    ) -> Result<()> {
         check_active()?;
         let answer = self.queue.wait(name, args)?;
         check_active()?;
@@ -113,7 +122,11 @@ impl Runtime {
         }
         let result = match answer.choice.as_str() {
             "always" => {
-                let _ = self.always(name);
+                // An outstanding prompt cannot grant a replacement installation
+                // automatic permission. Dispatch separately checks its captured token.
+                if current() {
+                    let _ = self.always(name);
+                }
                 Ok(())
             }
             "once" => Ok(()),

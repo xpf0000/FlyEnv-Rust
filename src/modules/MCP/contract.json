@@ -36,7 +36,7 @@
     "descriptionZh": "string"
   },
   "Enable": { "names": "string[]", "enabled": "boolean" },
-  "Client": { "client": "string" },
+  "Client": { "client": "string", "expectedUrl?": "string", "expectedToken?": "string" },
   "Prompt": { "id": "string", "name": "string", "detail": "string" },
   "Answer": { "id": "string", "answer": "string" },
   "operations": {

@@ -202,6 +202,7 @@ fn macos_catalog_flags_match_registered_capabilities() -> Result<()> {
         )),
         Arc::default(),
         Arc::new(crate::licensing::Authority::new(root)),
+        Arc::new(crate::plugins::Catalog::new(root)),
     )?;
     let manifests: BTreeMap<_, _> = registry
         .manifests()

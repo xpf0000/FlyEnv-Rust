@@ -55,6 +55,7 @@ export interface Actions {
 }
 
 export function Card(p: { item: MarketItem; installed?: boolean; actions: Actions }) {
+  const enabled = () => p.item.enabled && market.report().items.some(row => row.id === p.item.id && row.executable)
   const busy = () => market.busyById().has(p.item.id)
   const warning = () => !market.licensed() || actionFor(p.item) === "Update"
   const third = () => p.installed ? !!p.item.source && p.item.source !== "official" : !p.item.official
@@ -82,7 +83,7 @@ export function Card(p: { item: MarketItem; installed?: boolean; actions: Action
         <If when={p.installed} else={
           <Text class="text-xs leading-4 text-foreground opacity-50 mt-1">{(p.item.author || "FlyEnv") + (third() ? " · v" + p.item.version : "")}</Text>
         }>
-          <View class="mt-1.5"><Status active={false} text={tr(p.item.enabled ? "PreferenceOnly" : "Disabled")} /></View>
+          <View class="mt-1.5"><Status active={enabled()} text={tr(enabled() ? "Enabled" : p.item.enabled ? "PreferenceOnly" : "Disabled")} /></View>
           <Text class="text-xs leading-4 text-foreground opacity-40 mt-1">{p.item.id}</Text>
         </If>
         <If when={!!description()}>

@@ -212,7 +212,16 @@ impl Runtime {
         .map(|_| ())
     }
     pub(super) fn enable(&self, r: Enable) -> Result<Value> {
-        if r.names.is_empty() || r.names.iter().any(|n| !self.known(n)) {
+        let mut external = None;
+        if r.names.is_empty()
+            || r.names.iter().any(|n| {
+                CATALOG.tool(n).is_none()
+                    && !external
+                        .get_or_insert_with(|| self.backend.plugin_tools().unwrap_or_default())
+                        .iter()
+                        .any(|tool| tool["name"] == *n)
+            })
+        {
             return Err(invalid());
         }
         self.change(|cfg| {

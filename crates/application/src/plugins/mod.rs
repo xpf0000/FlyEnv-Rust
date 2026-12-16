@@ -2,6 +2,8 @@
 #[cfg(target_os = "macos")]
 mod archive;
 #[cfg(target_os = "macos")]
+mod audit;
+#[cfg(target_os = "macos")]
 mod changes;
 #[cfg(target_os = "macos")]
 pub(crate) mod memory;

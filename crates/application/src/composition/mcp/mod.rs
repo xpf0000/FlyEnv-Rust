@@ -9,6 +9,7 @@ type Shared = Arc<OnceLock<Weak<ModuleRegistry>>>;
 struct Adapter {
     root: PathBuf,
     modules: Shared,
+    plugins: Arc<crate::plugins::Catalog>,
     services: services::Services,
 }
 impl Adapter {
@@ -20,6 +21,21 @@ impl Adapter {
     }
 }
 impl flyenv_mcp::Backend for Adapter {
+    fn plugin_tools(&self) -> Result<Vec<Value>> {
+        self.registry()
+            .and_then(|modules| self.plugins.tools(&modules))
+    }
+    fn plugin_call(
+        &self,
+        name: &str,
+        args: &Value,
+        authorize: &flyenv_mcp::PluginAuthorization<'_>,
+    ) -> Result<Option<(Value, Value)>> {
+        let modules = self.registry()?;
+        modules.admission.external(false, || {
+            Ok(self.plugins.invoke_tool(&modules, name, args, authorize))
+        })
+    }
     fn revision(&self, name: &str, _args: &Value) -> Result<Option<String>> {
         let registry = self.registry()?;
         registry.admission.external(false, || match name {
@@ -82,6 +98,7 @@ pub(super) fn register(
     root: &Path,
     modules: Shared,
     terminal: &crate::terminal::TerminalRuntime,
+    plugins: Arc<crate::plugins::Catalog>,
 ) -> Result<()> {
     let root = root.to_owned();
     let packages = terminal.packages.clone();
@@ -97,6 +114,7 @@ pub(super) fn register(
             root: root.clone(),
             modules: modules.clone(),
             services,
+            plugins: plugins.clone(),
         };
         Ok(Arc::new(flyenv_mcp::Mcp::new(&root, Arc::new(backend))?))
     })

@@ -1,5 +1,7 @@
 //! Only the bundled native implementation of an approved package may run.
 //! A matching filename, display name or module ID alone confers no capability.
+mod args;
+mod tools;
 use super::{
     Catalog, Report,
     disk::Scope,
@@ -46,6 +48,7 @@ pub(crate) struct MemoryRequest {
 pub(super) struct Runtime {
     pub(super) registry: Arc<Registry>,
     active: Mutex<Option<Installation>>,
+    audit: Mutex<super::audit::Audit>,
     root: PathBuf,
     executable: PathBuf,
 }
@@ -60,6 +63,7 @@ impl Runtime {
         Self {
             registry: Arc::new(Registry::beneath(executable.clone(), root.clone())),
             active: Mutex::new(None),
+            audit: Mutex::default(),
             root,
             executable,
         }
@@ -99,6 +103,7 @@ impl Runtime {
             for item in &mut report.items {
                 if item.id == ID && item.eligibility == "capabilitiesUnverified" {
                     item.executable = true;
+                    self.register_tools();
                 }
             }
         }
@@ -173,6 +178,10 @@ impl Catalog {
         Ok(descriptor)
     }
     pub(crate) fn memory(&self, modules: &ModuleRegistry, request: MemoryRequest) -> Result<Value> {
+        if request.method == "diagnostics" && request.args.is_empty() {
+            self.authorized(modules)?;
+            return Ok(lock(&self.runtime.audit)?.list(ID));
+        }
         if matches!(
             request.method.as_str(),
             "readPreferences"

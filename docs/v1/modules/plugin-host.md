@@ -33,3 +33,7 @@
 ### PH19–20 专属进程接入约定
 
 固定原版 PluginWorkerRegistry、PluginWorkerRuntime、DataRootLease、ForkItem 与 test/plugin-worker-lifecycle.test.ts。macOS 的 fs-native-extensions/src/apple.c 使用 flock。宿主只向受审的内置 Rust 适配器发送结构化请求，不装载包里的 JS。模块与安装代次决定进场资格，真实数据根决定唯一进程所有者。先建门禁再等待关闭，页面卸载不关闭进程。初始化超时、停机失败与已派发结果未知分开处理，确认实际退出前不交接目录。失败回滚只允许原代次重新惰性启动。AI Memory 正常操作按范围排序，维护先排空，关闭后拒绝新工作。用临时数据根、进程竞争、异常退出、旧捕获、拒绝未初始化、输入异常及原版锁互操作测试。
+
+### PH21–25 原生插件接入
+
+[回环实测](../evidence/macos/ai-memory.md)和[后审](../reviews/plugin-mcp-post.md)。目录归应用实例所有，UI 与 HTTP 从同一已验证安装读取原生适配器声明。按需启动 worker，审批前捕获代次，审批后和排队前重验，不向 MCP 暴露桌面方法。旧安装的确认不能替新安装保存授权。插件工具记忆会话诊断上限 200 行，文件审计只保留受限投影。当前真实包与动态工具仅覆盖固定 AI Memory。任意远端 Vue 和 fork 不会被执行。

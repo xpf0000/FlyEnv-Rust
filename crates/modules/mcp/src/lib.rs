@@ -31,7 +31,19 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "mcp",
     capabilities: &["service", "logs"],
 };
+/// None rechecks current permission. Some also asks for approval if required,
+/// checking the captured installation before granting persistent permission.
+pub type PluginAuthorization<'a> = dyn Fn(Option<&dyn Fn() -> bool>) -> Result<()> + 'a;
 pub trait Backend: Send + Sync {
+    fn plugin_tools(&self) -> Result<Vec<Value>>;
+    /// Return the tool result and its separate content-free persistent projection.
+    /// The callback checks permission both before confirmation and at dispatch.
+    fn plugin_call(
+        &self,
+        name: &str,
+        args: &Value,
+        authorize: &PluginAuthorization<'_>,
+    ) -> Result<Option<(Value, Value)>>;
     fn revision(&self, name: &str, args: &Value) -> Result<Option<String>>;
     fn invoke(&self, name: &str, args: &Value, mask: bool, expected: Option<&str>)
     -> Result<Value>;
@@ -45,6 +57,10 @@ struct Empty {}
 #[serde(deny_unknown_fields)]
 struct Client {
     client: String,
+    #[serde(rename = "expectedUrl")]
+    expected_url: Option<String>,
+    #[serde(rename = "expectedToken")]
+    expected_token: Option<String>,
 }
 
 #[derive(Default)]
@@ -101,16 +117,27 @@ struct Runtime {
 impl Runtime {
     fn known(&self, name: &str) -> bool {
         CATALOG.tool(name).is_some()
+            || self
+                .backend
+                .plugin_tools()
+                .is_ok_and(|tools| tools.iter().any(|tool| tool["name"] == name))
     }
     fn cancel(&self) {
         self.epoch.fetch_add(1, Ordering::AcqRel);
         self.queue.cancel()
     }
-    fn tools(&self) -> Vec<Value> {
-        CATALOG.ui.iter().map(|name|{
+    fn tools(&self) -> Result<Vec<Value>> {
+        let mut tools:Vec<Value>=CATALOG.ui.iter().map(|name|{
             let risky=CATALOG.risky.contains(name);
             json!({"name":name,"risky":risky,"readOnly":!risky,"pluginId":"","pluginName":"","description":"","descriptionZh":""})
-        }).collect()
+        }).collect();
+        for mut tool in self.backend.plugin_tools()? {
+            if let Some(fields) = tool.as_object_mut() {
+                fields.remove("inputSchema");
+            }
+            tools.push(tool);
+        }
+        Ok(tools)
     }
     fn register(&self, r: Client) -> Result<bool> {
         let cfg = self.config()?;
@@ -125,6 +152,16 @@ impl Runtime {
             host.to_owned()
         };
         let url = format!("http://{host}:{}", cfg.port);
+        match (&r.expected_url, &r.expected_token) {
+            (None, None) => (),
+            (Some(server), Some(token)) if server == &url && token == &cfg.token => (),
+            _ => {
+                return Err(Error::new(
+                    "mcp_config_changed",
+                    "MCP connection settings changed",
+                ));
+            }
+        }
         self.backend.register_client(&r.client, &url, &cfg.token)
     }
 }
@@ -248,7 +285,7 @@ impl SoftwareModule for Mcp {
             ModuleOperation::new("stop", |_: Empty| {
                 self.status_value(Some(ServiceAction::Stop))
             }),
-            ModuleOperation::new("listTools", move |_: Empty| Ok(rt.tools())),
+            ModuleOperation::new("listTools", move |_: Empty| rt.tools()),
             ModuleOperation::new("setToolsEnabled", move |r: config::Enable| rt.enable(r)),
             ModuleOperation::new("getBridgePath", move |_: Empty| bridge::ensure(&rt.root)),
             ModuleOperation::new("oneClick", move |r: Client| rt.register(r)),

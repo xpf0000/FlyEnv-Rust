@@ -6,6 +6,7 @@ import { registerMessages, t } from "../../lang"
 const tr = (key: string) => t("plugins." + key)
 const eligibility = {
   metadataVerified: ["Install record verified", "已核对安装记录"],
+  executable: ["Native adapter enabled", "原生适配器已启用"],
   capabilitiesUnverified: ["Runtime capabilities unverified", "运行能力待验证"],
   notInstalled: ["No active install record", "无有效安装记录"],
   inactiveVersion: ["Another version is registered", "安装记录指向其他版本"],
@@ -37,7 +38,7 @@ export function Item(p: { item: PluginItem }) {
       </View>
       <Text class={faint}>{p.item.relativePath}</Text>
       <View class={row + " flex-wrap gap-2"}>
-        <Text class={font}>{tr(Object.hasOwn(eligibility, p.item.eligibility) ? p.item.eligibility : "unverified")}</Text>
+        <Text class={font}>{tr(p.item.executable ? "executable" : Object.hasOwn(eligibility, p.item.eligibility) ? p.item.eligibility : "unverified")}</Text>
         <If when={p.item.enabledPreference !== null}>
           <Text class={faint}>{tr(p.item.enabledPreference ? "enabledPreference" : "disabledPreference")}</Text>
         </If>

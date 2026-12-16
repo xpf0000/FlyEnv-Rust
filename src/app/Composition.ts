@@ -1,3 +1,5 @@
+import { market } from "../modules/Setup/Plugins/controller"
+import { registerPlugins } from "../plugins/Registry"
 import { FlyEnv } from "flyenv-native"
 import { platform } from "nsh"
 import { Application } from "nsh/desktop"
@@ -111,6 +113,11 @@ const templates = platform.os === "macos" ? {
 const creator: ReturnType<typeof projectCreation> = projectCreation(hosts.fromProject, hosts.projectEditor,
   undefined, undefined, templates ? Object.values(templates) : [])
 
+const mcp = createMcpModule(change => {
+    const owner = modules.get(change.module)
+    if (change.kind === "installed") owner?.refreshInstalled?.()
+    else owner?.tick?.()
+  })
 export const modules: AppModules = new AppModules(
   osName,
   buildNavigation([startup.definition, createCronModule(), createToolsModule(), createGitModule(), hosts, createMkCertModule(sessions), createDnsModule(),
@@ -133,14 +140,14 @@ export const modules: AppModules = new AppModules(
       pending: () => java.pending() || maven.pending(),
       dispose: () => { java.dispose(); maven.dispose() },
     }
-  }, openLicense), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createZincSearchModule(), createCloudflaredModule(sessions), createTunnelModule(), ...createAiCliModules(), createN8nModule(), createHermesModule(), createOpenClawModule(), createPodmanModule(), createMcpModule(change => {
-    const owner = modules.get(change.module)
-    if (change.kind === "installed") owner?.refreshInstalled?.()
-    else owner?.tick?.()
-  }), createPureFtpdModule(sessions), createFtpSrvModule(), createOllamaModule(sessions), createNumaModule(sessions), createCliProxyAPIModule(sessions), createRustFSModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createNeo4jModule(() => { if (modules.select("java")) sessions.hide() }), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }, openLicense), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createZincSearchModule(), createCloudflaredModule(sessions), createTunnelModule(), ...createAiCliModules(), createN8nModule(), createHermesModule(), createOpenClawModule(), createPodmanModule(), mcp, createPureFtpdModule(sessions), createFtpSrvModule(), createOllamaModule(sessions), createNumaModule(sessions), createCliProxyAPIModule(sessions), createRustFSModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createNeo4jModule(() => { if (modules.select("java")) sessions.hide() }), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")
+if (platform.os === "macos") market.observeLocal(report => {
+  registerPlugins(modules, report)
+  void mcp.refreshToolCatalog()
+})
 
 export const closeSessions = () => waitForShutdown(() => request("application.shutdown", {}))
 export const requestExit = createExitHandler(

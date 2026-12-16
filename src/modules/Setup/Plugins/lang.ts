@@ -33,6 +33,7 @@ registerMessages("pluginMarket", {
   UninstallConfirm: ["Remove this plugin and its installed plugin files?", "确定移除该插件及其插件文件吗？"],
   ShowDetails: ["Show local plugin details", "查看本地插件详情"],
   HideDetails: ["Hide local plugin details", "收起本地插件详情"],
+  Enabled: ["Enabled", "已启用"],
   PreferenceOnly: ["Enabled in settings · Execution unavailable", "已保存启用偏好 · 当前无法运行"],
   OK: ["OK", "确定"],
   Disabled: ["Disabled", "已禁用"],

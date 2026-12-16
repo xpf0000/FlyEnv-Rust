@@ -1,4 +1,5 @@
 //! PH08–11 via AppContext. Only the child sees the registry override and synthetic identity.
+mod mcp_flow;
 use super::{Authority, verify};
 use crate::AppContext;
 use flyenv_shared::{Error, Result};
@@ -437,6 +438,7 @@ fn memory_flow(base: &Path, url: &str) -> Result<()> {
         read(&app)?["data"]["results"][0]["id"],
         stored["data"]["id"]
     );
+    mcp_flow::verify(&app, &root, &sample)?;
     let manifest = root.join("plugins/ai-memory/0.1.5/plugin.json");
     let raw = fs::read_to_string(&manifest)?;
     fs::write(&manifest, format!("{raw} "))?;

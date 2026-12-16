@@ -1,3 +1,5 @@
+import type { MCPHttpClientFlag } from "../../bridge/McpSnippets"
+export { getMcpServerUrl, type MCPHttpClientFlag } from "../../bridge/McpSnippets"
 // Source: FlyEnv c39c72d src/shared/mcpClientConfig.ts. Codex emits three
 // fixed dotted TOML keys in the same order as j-toml, without a Node runtime.
 function optionalBearerHeaders(token: string) {
@@ -7,29 +9,6 @@ function optionalBearerHeaders(token: string) {
 
 function toml(value: string) {
   return /['\x00-\x1f\x7f]/.test(value) ? JSON.stringify(value) : "'" + value + "'"
-}
-
-export type MCPHttpClientFlag =
-  'claudeCode' | 'codex' | 'openCode' | 'kimi' | 'antigravity' | 'copilotCli'
-
-type MCPServerUrlOptions = {
-  host?: string
-  port: number
-  allowRemote: boolean
-}
-
-function effectiveHost(host: string | undefined, allowRemote: boolean): string {
-  if (!allowRemote) {
-    return '127.0.0.1'
-  }
-  if (!host || host === '0.0.0.0' || host === '::' || host === '[::]') {
-    return '127.0.0.1'
-  }
-  return host.includes(":") && !host.startsWith("[") ? "[" + host + "]" : host
-}
-
-export function getMcpServerUrl(options: MCPServerUrlOptions): string {
-  return `http://${effectiveHost(options.host, options.allowRemote)}:${options.port}`
 }
 
 export function buildHttpClientConfigSnippet(

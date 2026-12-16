@@ -54,6 +54,19 @@ export function createPluginMarket() {
   const acknowledgedSources = new Set<string>()
   const inFlight = new Map<string, Promise<void>>()
   let refreshSeq = 0
+  let onLocal: ((snapshot: PluginCatalog) => void) | undefined
+  function publish(snapshot: PluginCatalog) {
+    report.set(snapshot)
+    onLocal?.(snapshot)
+  }
+  function observeLocal(listener: (snapshot: PluginCatalog) => void) {
+    onLocal = listener
+    // Startup reads only local state. A later market refresh owns the next snapshot.
+    const seq = refreshSeq
+    void bounded(request<PluginCatalog>("plugins.catalog")).then(snapshot => {
+      if (seq === refreshSeq && listener === onLocal) publish(snapshot)
+    }).catch(() => {})
+  }
 
   function shared(key: string, operation: () => Promise<void>, fresh = false) {
     const existing = inFlight.get(key)
@@ -85,7 +98,7 @@ export function createPluginMarket() {
           read(request<MarketItem[]>("plugins.market"), value => catalog.set(value)),
           read(request<MarketItem[]>("plugins.installed"), value => installed.set(value)),
           read(request<string[]>("plugins.sources"), value => sources.set(value)),
-          read(request<PluginCatalog>("plugins.catalog"), value => report.set(value)),
+          read(request<PluginCatalog>("plugins.catalog"), publish),
           read(hasActiveLicense(), value => licensed.set(value)),
         ])
       } finally {
@@ -146,7 +159,7 @@ export function createPluginMarket() {
     return mutate(item.id, () => request<boolean>("plugins.uninstall", {id: item.id}))
   }
 
-  return { catalog, installed, report, sources, loading, busyById, sourceBusy, error,
+  return { observeLocal, catalog, installed, report, sources, loading, busyById, sourceBusy, error,
     licensed, restartRequired, acknowledgedSources, refresh, source, install, toggle, uninstall }
 }
 
