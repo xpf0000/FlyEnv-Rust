@@ -25,6 +25,7 @@
 | Cloudflared | [CFD1–2](modules/cloudflared.md) [双语窗口](evidence/macos/cloudflared.md) 已验官方 arm64 安装、重开与卸载，Homebrew 实装待验。 |
 | Cloudflare Tunnel | [CFT1–3](modules/cloudflared.md) [双语窗口与隔离监管](evidence/macos/cloudflare-tunnel.md) 已验本地编辑、延迟停止和重试。未连接真实账户，待授权隔离验收及旧数据迁移。 |
 | ftp-srv | [FTS1–3](modules/ftp.md) [内建监听与双语窗口](evidence/macos/ftp-srv.md) 已测回环被动传输、账户编辑与删除，默认端口与外部客户端未验。 |
+| AI 编码 | [六个 CLI 原版范围](modules/ai-cli.md) [独立前审](reviews/ai-cli-pre.md) 和 [106 张 Vue 图](evidence/macos/original/ai-cli/README.md) 已核对。先迁移探测、服务卡与安装终端，子页逐项集成。 |
 | Pure-FTPd | [PFT1–2](modules/ftp.md) [双语窗口、真实私有账户与模拟通信](evidence/macos/pure-ftpd.md) 已验版本和模板、账户文件、退出重试。待授权环境验证签名 Helper 和受管 job。 |
 | MkCert | [MKC1–6](modules/mkcert.md) 已接入，官方单文件冷网、缓存及[双语原生窗口](evidence/macos/mkcert.md)实测通过，覆盖部分失败、重试、确认前换密钥和重开。系统信任安装、Finder 和 MCP 待验。 |
 | RoadRunner | [RR1–6](modules/roadrunner.md) 已验证官方 arm64 冷下载和缓存、[双语窗口和真实 HTTP](evidence/macos/roadrunner.md)、运行换端口、重开、配置冲突与无变更重建、取消及确认卸载。[后审](reviews/roadrunner-post.md)记录跨文件失败、外部授权、PHP 框架与独立 MCP 服务待验。 |
