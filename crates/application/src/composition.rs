@@ -667,6 +667,25 @@ pub(crate) fn register(
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        registry.register(flyenv_cliproxyapi::MANIFEST, move || {
+            let settings_dir = directory.clone();
+            Ok(Arc::new(flyenv_cliproxyapi::CliProxyApiModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+                Arc::new(move || {
+                    crate::settings::get(&settings_dir)
+                        .map(|settings| settings.is_chinese())
+                        .map_err(|e| Error::new("settings", e))
+                }),
+            )?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
         registry.register(flyenv_numa::MANIFEST, move || {
             Ok(Arc::new(flyenv_numa::NumaModule::new(
                 &directory,

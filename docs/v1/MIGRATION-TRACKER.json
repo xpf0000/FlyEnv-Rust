@@ -13611,6 +13611,613 @@
           "artifact": "docs/v1/evidence/macos/n8n.md"
         }
       }
+    },
+    {
+      "id": "CPA1",
+      "owner": "cliproxyapi 侧栏",
+      "source": [
+        "src/render/components/CliProxyAPI/Module.ts",
+        "src/render/components/CliProxyAPI/aside.vue"
+      ],
+      "implementation": [
+        "src/modules/CliProxyAPI/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/cliproxyapi.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cliproxyapi-pre.md",
+        "post": "docs/v1/reviews/cliproxyapi-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cliproxy_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cliproxy_visual",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按独立清单 CPA1 核对侧栏，边界见模块清单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cliproxyapi/README.md",
+        "docs/v1/evidence/macos/cliproxyapi.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-cliproxyapi.py --archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cliproxyapi.md"
+        }
+      }
+    },
+    {
+      "id": "CPA2",
+      "owner": "cliproxyapi 页签",
+      "source": [
+        "src/render/components/CliProxyAPI/Index.vue"
+      ],
+      "implementation": [
+        "src/modules/CliProxyAPI/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/cliproxyapi.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cliproxyapi-pre.md",
+        "post": "docs/v1/reviews/cliproxyapi-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cliproxy_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cliproxy_visual",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按独立清单 CPA2 核对页签，边界见模块清单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cliproxyapi/README.md",
+        "docs/v1/evidence/macos/cliproxyapi.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-cliproxyapi.py --archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cliproxyapi.md"
+        }
+      }
+    },
+    {
+      "id": "CPA3",
+      "owner": "cliproxyapi 版本发现",
+      "source": [
+        "src/fork/module/CliProxyAPI/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/cliproxyapi/src/discovery.rs"
+      ],
+      "acceptance": "docs/v1/modules/cliproxyapi.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cliproxyapi-pre.md",
+        "post": "docs/v1/reviews/cliproxyapi-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cliproxy_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cliproxy_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按独立清单 CPA3 核对版本发现，边界见模块清单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cliproxyapi/README.md",
+        "docs/v1/evidence/macos/cliproxyapi.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-cliproxyapi --lib -- --include-ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cliproxyapi.md"
+        }
+      }
+    },
+    {
+      "id": "CPA4",
+      "owner": "cliproxyapi 服务表与管理入口",
+      "source": [
+        "src/render/components/CliProxyAPI/Index.vue"
+      ],
+      "implementation": [
+        "src/modules/CliProxyAPI/Module.tsx",
+        "crates/modules/cliproxyapi/src/service.rs"
+      ],
+      "acceptance": "docs/v1/modules/cliproxyapi.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cliproxyapi-pre.md",
+        "post": "docs/v1/reviews/cliproxyapi-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cliproxy_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cliproxy_visual",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按独立清单 CPA4 核对服务表与管理入口，边界见模块清单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cliproxyapi/README.md",
+        "docs/v1/evidence/macos/cliproxyapi.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-cliproxyapi.py --archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cliproxyapi.md"
+        }
+      }
+    },
+    {
+      "id": "CPA5",
+      "owner": "cliproxyapi 发行包和 Homebrew",
+      "source": [
+        "src/render/components/CliProxyAPI/Index.vue",
+        "src/fork/module/CliProxyAPI/index.ts"
+      ],
+      "implementation": [
+        "src/modules/CliProxyAPI/Module.tsx",
+        "crates/modules/cliproxyapi/src/releases.rs",
+        "crates/modules/cliproxyapi/src/lib.rs"
+      ],
+      "acceptance": "docs/v1/modules/cliproxyapi.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cliproxyapi-pre.md",
+        "post": "docs/v1/reviews/cliproxyapi-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cliproxy_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cliproxy_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按独立清单 CPA5 核对发行包和 Homebrew，边界见模块清单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cliproxyapi/README.md",
+        "docs/v1/evidence/macos/cliproxyapi.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-cliproxyapi --lib -- --include-ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cliproxyapi.md"
+        }
+      }
+    },
+    {
+      "id": "CPA6",
+      "owner": "cliproxyapi 初始化",
+      "source": [
+        "src/render/components/CliProxyAPI/Config.vue",
+        "src/render/components/CliProxyAPI/Env.vue",
+        "src/fork/module/CliProxyAPI/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/cliproxyapi/src/document.rs",
+        "crates/modules/cliproxyapi/src/tests.rs"
+      ],
+      "acceptance": "docs/v1/modules/cliproxyapi.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cliproxyapi-pre.md",
+        "post": "docs/v1/reviews/cliproxyapi-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cliproxy_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cliproxy_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按独立清单 CPA6 核对初始化，边界见模块清单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cliproxyapi/README.md",
+        "docs/v1/evidence/macos/cliproxyapi.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-cliproxyapi --lib -- --include-ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cliproxyapi.md"
+        }
+      }
+    },
+    {
+      "id": "CPA7",
+      "owner": "cliproxyapi 配置与环境编辑",
+      "source": [
+        "src/render/components/CliProxyAPI/Config.vue",
+        "src/render/components/CliProxyAPI/Env.vue"
+      ],
+      "implementation": [
+        "src/modules/CliProxyAPI/Documents.tsx",
+        "crates/modules/cliproxyapi/src/document.rs"
+      ],
+      "acceptance": "docs/v1/modules/cliproxyapi.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cliproxyapi-pre.md",
+        "post": "docs/v1/reviews/cliproxyapi-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cliproxy_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cliproxy_visual",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按独立清单 CPA7 核对配置与环境编辑，边界见模块清单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cliproxyapi/README.md",
+        "docs/v1/evidence/macos/cliproxyapi.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-cliproxyapi.py --archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cliproxyapi.md"
+        }
+      }
+    },
+    {
+      "id": "CPA8",
+      "owner": "cliproxyapi 环境解析",
+      "source": [
+        "src/fork/module/CliProxyAPI/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/cliproxyapi/src/service.rs"
+      ],
+      "acceptance": "docs/v1/modules/cliproxyapi.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cliproxyapi-pre.md",
+        "post": "docs/v1/reviews/cliproxyapi-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cliproxy_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cliproxy_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按独立清单 CPA8 核对环境解析，边界见模块清单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cliproxyapi/README.md",
+        "docs/v1/evidence/macos/cliproxyapi.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-cliproxyapi --lib -- --include-ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cliproxyapi.md"
+        }
+      }
+    },
+    {
+      "id": "CPA9",
+      "owner": "cliproxyapi 监管",
+      "source": [
+        "src/fork/module/CliProxyAPI/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/cliproxyapi/src/service.rs"
+      ],
+      "acceptance": "docs/v1/modules/cliproxyapi.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cliproxyapi-pre.md",
+        "post": "docs/v1/reviews/cliproxyapi-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cliproxy_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cliproxy_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按独立清单 CPA9 核对监管，边界见模块清单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cliproxyapi/README.md",
+        "docs/v1/evidence/macos/cliproxyapi.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-cliproxyapi --lib -- --include-ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cliproxyapi.md"
+        }
+      }
+    },
+    {
+      "id": "CPA10",
+      "owner": "cliproxyapi 日志",
+      "source": [
+        "src/render/components/CliProxyAPI/Logs.vue",
+        "src/fork/module/CliProxyAPI/index.ts"
+      ],
+      "implementation": [
+        "src/modules/CliProxyAPI/Documents.tsx",
+        "crates/modules/cliproxyapi/src/document.rs"
+      ],
+      "acceptance": "docs/v1/modules/cliproxyapi.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cliproxyapi-pre.md",
+        "post": "docs/v1/reviews/cliproxyapi-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cliproxy_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cliproxy_visual",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按独立清单 CPA10 核对日志，边界见模块清单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cliproxyapi/README.md",
+        "docs/v1/evidence/macos/cliproxyapi.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-cliproxyapi.py --archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cliproxyapi.md"
+        }
+      }
+    },
+    {
+      "id": "CPA11",
+      "owner": "cliproxyapi 接口",
+      "source": [
+        "src/fork/module/CliProxyAPI/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/cliproxyapi/src/lib.rs",
+        "src/modules/CliProxyAPI/Wire.ts"
+      ],
+      "acceptance": "docs/v1/modules/cliproxyapi.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cliproxyapi-pre.md",
+        "post": "docs/v1/reviews/cliproxyapi-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cliproxy_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cliproxy_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按独立清单 CPA11 核对接口，边界见模块清单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cliproxyapi/README.md",
+        "docs/v1/evidence/macos/cliproxyapi.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-cliproxyapi --lib -- --include-ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cliproxyapi.md"
+        }
+      }
     }
   ]
 }

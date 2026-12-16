@@ -1,0 +1,10 @@
+{
+  "module": "cliproxyapi",
+  "Empty": {},
+  "operations": {
+    "webUrl": {
+      "args": "Empty",
+      "result": "string?"
+    }
+  }
+}

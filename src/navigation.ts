@@ -29,14 +29,6 @@ export const groups = [
   { id: "other", en: "Other", zh: "其他" },
 ]
 export const modules: ModuleEntry[] = [
-  {
-    id: "cliproxyapi",
-    en: "CLIProxyAPI",
-    zh: "CLIProxyAPI",
-    group: "ai",
-    icon: "cliproxyapi",
-    service: true,
-  },
   { id: "hermes", en: "Hermes", zh: "Hermes", group: "ai", icon: "hermes", service: false },
   {
     id: "mcp",

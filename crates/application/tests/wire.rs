@@ -606,7 +606,9 @@ fn serialize_bridge_contracts() {
         samples["modules"]["httpserver"] = http_serve::samples(&app, root.path());
         #[cfg(target_os = "macos")]
         {
+            assert!(app.request("cliproxyapi.ext.webUrl", r#"{"port":5380}"#).is_err());
             assert!(app.request("numa.ext.webUrl", r#"{"port":5380}"#).is_err());
+            samples["modules"]["cliproxyapi"] = json!({"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("cliproxyapi.ext.webUrl","{}").unwrap()).unwrap()}});
             samples["modules"]["numa"] = json!({"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("numa.ext.webUrl","{}").unwrap()).unwrap()}});
             let target = json!({"bin":"/fixture/ollama","generation":3,"pid":123});
             let change = json!({"target":target,"action":"pull","name":"qwen3:0.6b","resumeOnly":false,"rows":24,"cols":80});
