@@ -1,0 +1,51 @@
+{
+  "source": "https://example.invalid/plugins.json",
+  "official": [
+    {
+      "id": "example.notes",
+      "name": "Example Notes",
+      "version": "1.0.0",
+      "apiVersion": 2,
+      "description": {"en": "Keep project notes in the local workspace.", "zh": "在本地工作区保存项目笔记。"}
+    },
+    {
+      "id": "local.clock",
+      "name": "Local Clock",
+      "version": "2.1.0",
+      "installed": "2.0.0",
+      "enabled": true,
+      "author": "Example Labs",
+      "description": {"en": "Display the time in selected regions.", "zh": "显示选定地区的时间。"}
+    },
+    {
+      "id": "theme.preview",
+      "name": "Theme Preview",
+      "version": "1.2.3",
+      "installed": "1.2.3",
+      "enabled": false,
+      "description": {"en": "Preview custom editor colors.", "zh": "预览自定义编辑器配色。"}
+    },
+    {
+      "id": "future.panel",
+      "name": "Future Panel",
+      "version": "3.0.0",
+      "apiVersion": 3,
+      "compatible": false
+    }
+  ],
+  "thirdParty": [
+    {
+      "id": "sample.board",
+      "name": "Sample Board",
+      "version": "1.1.0",
+      "author": "Example Labs",
+      "description": {"en": "Organize tasks in a board.", "zh": "通过看板整理任务。"}
+    },
+    {
+      "id": "demo.timer",
+      "name": "Demo Timer",
+      "version": "1.0.2",
+      "description": {"en": "Track elapsed time.", "zh": "记录已用时间。"}
+    }
+  ]
+}
