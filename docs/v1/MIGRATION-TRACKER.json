@@ -9386,7 +9386,7 @@
         },
         "post": {
           "reviewer": "flt_visual",
-          "result": "RECHECK_PENDING"
+          "result": "APPROVED"
         }
       },
       "findings": [
@@ -9680,7 +9680,7 @@
         },
         {
           "stage": "post",
-          "resolution": "保留模板依赖和苹果测试目标后缀，待复核。"
+          "resolution": "保留模板依赖和苹果测试目标后缀，真实项目创建和编辑通过。"
         }
       ],
       "evidence": [
