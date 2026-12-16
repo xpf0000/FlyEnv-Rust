@@ -811,6 +811,7 @@ dependencies = [
  "flyenv-php",
  "flyenv-platform",
  "flyenv-postgresql",
+ "flyenv-pure-ftpd",
  "flyenv-python",
  "flyenv-qdrant",
  "flyenv-rabbitmq",
@@ -1442,6 +1443,27 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+]
+
+[[package]]
+name = "flyenv-pure-ftpd"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "getrandom 0.4.4",
+ "hmac",
+ "libc",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sha2 0.11.3",
+ "socket2",
+ "tempfile",
+ "zeroize",
 ]
 
 [[package]]

@@ -1,0 +1,16 @@
+{
+  "module":"pure-ftpd",
+  "Empty":{},
+  "User":{"user":"string","pass":"string","dir":"string"},
+  "State":{"users":"User[]","revision":"string","port":"u32","addresses":"string[]"},
+  "Save":{"bin":"string","item":"User","revision":"string","editing":"boolean"},
+  "Remove":{"bin":"string","user":"string","revision":"string"},
+  "Target":{"user":"string","revision":"string"},
+  "operations":{
+    "accounts":{"args":"Empty","result":"State"},
+    "save":{"args":"Save","result":"boolean"},
+    "remove":{"args":"Remove","result":"boolean"},
+    "open":{"args":"Target","result":"boolean"},
+    "password":{"args":"Empty","result":"string"}
+  }
+}

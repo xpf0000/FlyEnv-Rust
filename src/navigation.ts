@@ -90,13 +90,4 @@ export const modules: ModuleEntry[] = [
     icon: "podman",
     service: false,
   },
-  {
-    id: "pure-ftpd",
-    en: "Pure-FTPd",
-    zh: "Pure-FTPd",
-    group: "ftpServer",
-    icon: "ftp",
-    service: true,
-    platforms: ["macOS", "Linux"],
-  },
 ]

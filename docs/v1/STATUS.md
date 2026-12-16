@@ -2,7 +2,7 @@
 
 本次 V1 只实现并验收 macOS，以固定原版在 macOS 的实际行为为准。第三方系统软件构建由原版已集成的包管理器处理。Windows 和 Linux 的既有证据保留为历史记录。[任务边界](GOAL.md)
 
-固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 58 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 的 Static 固定列及 Service 横滚已在合法 800／960 点、英中与同态原版实测。共享 Configuration 的缩略图和源码视口保留已在正常 Nginx AppKit 复验。其余公共界面与系统交互按清单推进。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
+固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 59 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 的 Static 固定列及 Service 横滚已在合法 800／960 点、英中与同态原版实测。共享 Configuration 的缩略图和源码视口保留已在正常 Nginx AppKit 复验。其余公共界面与系统交互按清单推进。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
@@ -24,7 +24,8 @@
 | Ollama | [OLL1–6](modules/ollama.md) 五页接入。0.35.1 缓存安装、官方模型缓存 pull、重开、rm 和活卸载[已验](evidence/macos/ollama.md)。冷下载遭上游客户端拒绝，代理、取消、全局 AI 浮钮等[待验](reviews/ollama-post.md)。 |
 | Cloudflared | [CFD1–2](modules/cloudflared.md) [双语窗口](evidence/macos/cloudflared.md) 已验官方 arm64 安装、重开与卸载，Homebrew 实装待验。 |
 | Cloudflare Tunnel | [CFT1–3](modules/cloudflared.md) [双语窗口与隔离监管](evidence/macos/cloudflare-tunnel.md) 已验本地编辑、延迟停止和重试。未连接真实账户，待授权隔离验收及旧数据迁移。 |
-| ftp-srv | [FTS1–3](modules/ftp.md) [内建监听与双语窗口](evidence/macos/ftp-srv.md) 已测回环被动传输、账户编辑与删除，默认端口与外部客户端未验。 |\n| Pure-FTPd | [原版清单](modules/ftp.md) [独立盲前审](reviews/ftp-pre.md) [原版 Vue](evidence/macos/original/ftp/README.md) 已核对，包管理器和 Helper 分开验证。 |
+| ftp-srv | [FTS1–3](modules/ftp.md) [内建监听与双语窗口](evidence/macos/ftp-srv.md) 已测回环被动传输、账户编辑与删除，默认端口与外部客户端未验。 |
+| Pure-FTPd | [PFT1–2](modules/ftp.md) [双语窗口、真实私有账户与模拟通信](evidence/macos/pure-ftpd.md) 已验版本和模板、账户文件、退出重试。待授权环境验证签名 Helper 和受管 job。 |
 | MkCert | [MKC1–6](modules/mkcert.md) 已接入，官方单文件冷网、缓存及[双语原生窗口](evidence/macos/mkcert.md)实测通过，覆盖部分失败、重试、确认前换密钥和重开。系统信任安装、Finder 和 MCP 待验。 |
 | RoadRunner | [RR1–6](modules/roadrunner.md) 已验证官方 arm64 冷下载和缓存、[双语窗口和真实 HTTP](evidence/macos/roadrunner.md)、运行换端口、重开、配置冲突与无变更重建、取消及确认卸载。[后审](reviews/roadrunner-post.md)记录跨文件失败、外部授权、PHP 框架与独立 MCP 服务待验。 |
 | Swoole CLI | [SWC1–5](modules/swoole-cli.md) 固定原版命令与解析 14 项通过。macOS arm64 官方 5.1.8 实际可运行，6.2.5 因系统缺少 _strchrnul 加载失败。Rust 受管包下载及缓存命中、六文件和卸载通过。双语 AppKit 已启动实际 HTTP 项目，停止后释放端口。旧数据冷启动、坏文件隔离、双语抽屉复测通过。系统选择、实际提权和 MCP 待验。[实测](evidence/macos/swoole-cli.md) · [后审](reviews/swoole-cli-post.md) · [前审](reviews/swoole-cli-pre.md) |

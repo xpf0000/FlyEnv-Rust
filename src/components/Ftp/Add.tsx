@@ -110,7 +110,7 @@ export function FtpDialog(p: {
       const saved = await p.save({ user: original?.user ?? user().trim(), pass: pass().trim(), dir: dir() }, !!original)
       if (active && saved === "directory") { missing.set(true); return }
       if (active && saved) {
-        notify("success")
+        if (saved === true) notify("success")
         dispose()
         p.close()
       }

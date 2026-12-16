@@ -11066,6 +11066,129 @@
           "artifact": "docs/v1/evidence/macos/ftp-srv.md"
         }
       }
+    },
+    {
+      "id": "PFT1",
+      "owner": "PureFtpd 安装与配置",
+      "source": [
+        "src/render/components/FTP/Index.vue",
+        "src/render/components/FTP/Module.ts",
+        "src/render/components/FTP/Config.vue",
+        "src/fork/module/PureFtpd/index.ts"
+      ],
+      "implementation": [
+        "src/modules/PureFtpd/Module.tsx",
+        "crates/modules/pure-ftpd/src/discovery.rs",
+        "crates/modules/pure-ftpd/src/config.rs"
+      ],
+      "acceptance": "docs/v1/modules/ftp.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ftp-pre.md",
+        "post": "docs/v1/reviews/ftp-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "ftp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ftpsrv_visual",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "头部版本标记和指纹缓存，按来源提供两个包管理器。"
+        },
+        {
+          "stage": "post",
+          "resolution": "根据已验证安装目录选 pure-pw，读取时限长并拒绝 FIFO。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/ftp/README.md",
+        "docs/v1/evidence/macos/pure-ftpd.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-pure-ftpd.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/pure-ftpd.md"
+        }
+      }
+    },
+    {
+      "id": "PFT2",
+      "owner": "PureFtpd 服务与账户",
+      "source": [
+        "src/render/components/FTP/Service.vue",
+        "src/render/components/FTP/Add.vue",
+        "src/render/components/FTP/ftp.ts",
+        "src/fork/module/PureFtpd/index.ts"
+      ],
+      "implementation": [
+        "src/components/Ftp/Service.tsx",
+        "src/components/Ftp/Add.tsx",
+        "crates/modules/pure-ftpd/src/lib.rs",
+        "crates/modules/pure-ftpd/src/service.rs",
+        "crates/modules/pure-ftpd/src/helper.rs",
+        "crates/modules/pure-ftpd/src/helper/wire.rs",
+        "crates/modules/pure-ftpd/src/users.rs",
+        "crates/modules/pure-ftpd/src/tests.rs"
+      ],
+      "acceptance": "docs/v1/modules/ftp.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ftp-pre.md",
+        "post": "docs/v1/reviews/ftp-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "ftp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "pure_recheck",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "普通账户快照交给固定三项 Helper 动作。"
+        },
+        {
+          "stage": "post",
+          "resolution": "先确认归属再停止和刷新，区分本地提交与在线刷新。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/ftp/README.md",
+        "docs/v1/evidence/macos/pure-ftpd.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_PURE_FTPD_BIN=/opt/homebrew/Cellar/pure-ftpd/1.0.52/sbin/pure-ftpd cargo test --offline --locked -p flyenv-pure-ftpd --lib -- --include-ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/pure-ftpd.md"
+        }
+      }
     }
   ]
 }

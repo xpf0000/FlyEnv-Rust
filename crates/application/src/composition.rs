@@ -667,6 +667,19 @@ pub(crate) fn register(
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        registry.register(flyenv_pure_ftpd::MANIFEST, move || {
+            Ok(Arc::new(flyenv_pure_ftpd::PureFtpd::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
         let ftp_root = root.to_owned();
         registry.register(flyenv_ftp_srv::MANIFEST, move || {
             Ok(Arc::new(flyenv_ftp_srv::FtpSrv::new(&ftp_root)?))

@@ -22,12 +22,13 @@ registerMessages("ftp", {
 })
 
 export type User = { user: string; pass: string; dir: string }
-export type Outcome = boolean | "directory"
+export type Outcome = boolean | "directory" | "savedWithWarning"
 type Action = "start" | "stop" | "restart"
 type Props = {
   pure: boolean
   version?: () => JSX.Element
   disabled: boolean
+  stopping?: boolean
   running: boolean
   busy: boolean
   users: User[]
@@ -35,7 +36,7 @@ type Props = {
   addresses: string[]
   control(action: Action): void
   save(user: User, editing: boolean): Promise<Outcome>
-  remove(user: User): Promise<boolean>
+  remove(user: User): Promise<Outcome>
   password(): Promise<string>
   open(user: User): Promise<boolean>
 }
@@ -113,7 +114,7 @@ export function FtpService(p: Props) {
         return
       }
       removing.set(true)
-      if (await p.remove(item) && active) notify("success")
+      if (await p.remove(item) === true && active) notify("success")
     } catch {
       if (active) notify("operationFailed", undefined, true)
     } finally {
@@ -155,9 +156,9 @@ export function FtpService(p: Props) {
     <View class="shrink-0 flex-row items-center justify-between py-[13px] px-3 border-b border-border">
       <View class="shrink-0 flex-row items-center">
         <If when={p.busy} else={
-          <If when={p.running} else={<Control action="start" disabled={p.disabled} control={p.control} />}>
-            <Control action="stop" disabled={p.disabled} control={p.control} />
-            <Control action="restart" disabled={p.disabled} control={p.control} />
+          <If when={p.running || p.stopping} else={<Control action="start" disabled={p.disabled} control={p.control} />}>
+            <Control action="stop" disabled={false} control={p.control} />
+            <If when={p.running}><Control action="restart" disabled={p.disabled} control={p.control} /></If>
           </If>
         }><Spinner /></If>
         <If when={p.running}>
