@@ -84,10 +84,23 @@ fn marketplace_install_reinstall_upgrade_and_uninstall() -> Result<()> {
         );
         assert_eq!(fs::read_to_string(base.join("isolated"))?, url);
         fs::create_dir(base.join("data"))?;
-        flow(&base, &url)?;
+        if base.join("memory-package").is_file() {
+            memory_flow(&base, &url)?;
+        } else {
+            flow(&base, &url)?;
+        }
         fs::write(base.join("completed"), "")?;
         return Ok(());
     }
+    isolated(None)
+}
+#[test]
+#[ignore = "Requires the pinned macOS official ai-memory archive and native worker"]
+fn approved_memory_package_and_host_lifecycle() -> Result<()> {
+    let package = env::var_os("FLYENV_TEST_MEMORY_ARCHIVE").expect("pinned archive");
+    isolated(Some(Path::new(&package)))
+}
+fn isolated(package: Option<&Path>) -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let base = tmp.path().canonicalize()?;
     let home = base.join("home");
@@ -116,6 +129,13 @@ fn marketplace_install_reinstall_upgrade_and_uninstall() -> Result<()> {
             "licensing::market_flow::marketplace_install_reinstall_upgrade_and_uninstall",
             "--nocapture",
         ]);
+    if let Some(package) = package {
+        fs::copy(package, base.join("memory-package"))?;
+        child.env(
+            "FLYENV_PLUGIN_WORKER_BIN",
+            env::var_os("FLYENV_TEST_WORKER_BIN").expect("native worker"),
+        );
+    }
     let done = AtomicBool::new(false);
     thread::scope(|scope| -> Result<()> {
         let server = scope.spawn(|| serve(listener, &base, &done));
@@ -344,5 +364,89 @@ fn flow(base: &Path, url: &str) -> Result<()> {
             "{name}"
         );
     }
+    app.shutdown()
+}
+
+fn memory_flow(base: &Path, url: &str) -> Result<()> {
+    let root = base.join("data");
+    let app = open(&root)?;
+    let package = fs::read(base.join("memory-package"))?;
+    let digest = format!("{:x}", Sha256::digest(&package));
+    let artifact = format!("{url}/demo.flyenv-plugin");
+    let catalog = json!({"plugins":[{"id":"ai-memory","name":"AI Memory","apiVersion":2,"version":"0.1.5",
+        "artifact":{"url":artifact,"sha256":digest}}]});
+    fs::write(base.join("demo.flyenv-plugin"), package)?;
+    fs::write(base.join("registry.json"), catalog.to_string())?;
+    let request = json!({"id":"ai-memory","version":"0.1.5","apiVersion":2,"source":"official","sha256":digest,"artifactUrl":artifact});
+    let read = |app: &AppContext| {
+        call(
+            app,
+            "plugins.memory",
+            json!({"method":"search","args":[{"scope":"global"}]}),
+        )
+    };
+    assert!(read(&app).is_err());
+    assert_eq!(
+        call(
+            &app,
+            "settings.activateOfflineLicense",
+            json!({"code":PROOF.trim()})
+        )?,
+        "active"
+    );
+    assert_eq!(call(&app, "plugins.install", request.clone())?, true);
+    assert!(!root.join("plugin-data").exists());
+    assert_eq!(
+        call(&app, "plugins.catalog", json!({}))?["items"][0]["executable"],
+        true
+    );
+    let sample: Value = serde_json::from_str(include_str!(
+        "../../../plugin-worker/src/memory/record/original.json"
+    ))
+    .unwrap();
+    let stored = call(
+        &app,
+        "plugins.memory",
+        json!({"method":"store","args":[sample["draft"]]}),
+    )?;
+    assert_eq!(stored["data"]["id"], sample["update"]["id"]);
+    assert_eq!(read(&app)?["data"]["results"].as_array().unwrap().len(), 1);
+    let toggle = |enabled| {
+        call(
+            &app,
+            "plugins.toggle",
+            json!({"id":"ai-memory","enabled":enabled}),
+        )
+    };
+    assert_eq!(toggle(false)?, true);
+    assert!(read(&app).is_err());
+    assert_eq!(toggle(true)?, true);
+    assert_eq!(
+        read(&app)?["data"]["results"][0]["id"],
+        stored["data"]["id"]
+    );
+    assert_eq!(call(&app, "plugins.install", request)?, true);
+    assert_eq!(
+        read(&app)?["data"]["results"][0]["id"],
+        stored["data"]["id"]
+    );
+    app.shutdown()?;
+    drop(app);
+    let app = open(&root)?;
+    assert_eq!(
+        read(&app)?["data"]["results"][0]["id"],
+        stored["data"]["id"]
+    );
+    let manifest = root.join("plugins/ai-memory/0.1.5/plugin.json");
+    let raw = fs::read_to_string(&manifest)?;
+    fs::write(&manifest, format!("{raw} "))?;
+    assert!(read(&app).is_err());
+    fs::write(&manifest, raw)?;
+    assert_eq!(
+        call(&app, "plugins.uninstall", json!({"id":"ai-memory"}))?,
+        true
+    );
+    assert!(read(&app).is_err());
+    assert!(root.join("plugin-data/ai-memory/global/records").is_dir());
     app.shutdown()
 }

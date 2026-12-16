@@ -20477,33 +20477,54 @@
         "src/main/core/PluginWorkerRegistry.ts",
         "src/fork/runtime/DataRootLease.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/application/src/plugins/workers.rs",
+        "crates/application/src/plugins/workers/root.rs",
+        "crates/plugin-worker/src/lease.rs"
+      ],
       "acceptance": "docs/v1/modules/plugin-host.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/plugin-host-pre.md"
+        "pre": "docs/v1/reviews/plugin-host-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "pod_front_review",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "按独立清单逐项核对独占根。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
         }
       ],
-      "evidence": [],
-      "platformRuns": {}
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins:: licensing::market_flow",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
     },
     {
       "id": "PH20",
@@ -20512,33 +20533,54 @@
         "src/fork/runtime/PluginWorkerRuntime.ts",
         "src/main/core/ForkItem.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/application/src/plugins/workers/process.rs",
+        "crates/plugin-worker/src/main.rs",
+        "crates/application/src/plugins/runtime.rs"
+      ],
       "acceptance": "docs/v1/modules/plugin-host.md",
       "depends": [],
       "strategy": "ADAPT",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/plugin-host-pre.md"
+        "pre": "docs/v1/reviews/plugin-host-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "pod_front_review",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "按独立清单逐项核对进程回收。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
         }
       ],
-      "evidence": [],
-      "platformRuns": {}
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins:: licensing::market_flow",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
     },
     {
       "id": "PH21",
@@ -20707,6 +20749,1332 @@
         {
           "stage": "pre",
           "resolution": "按独立清单逐项核对审计。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM01",
+      "owner": "ai-memory 安装",
+      "source": [
+        "plugins/ai-memory/plugin.json"
+      ],
+      "implementation": [
+        "crates/application/src/plugins/runtime.rs"
+      ],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对安装。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins:: licensing::market_flow",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
+    },
+    {
+      "id": "AM02",
+      "owner": "ai-memory 进程",
+      "source": [
+        "plugins/ai-memory/fork/index.ts"
+      ],
+      "implementation": [
+        "crates/plugin-worker/src/main.rs",
+        "crates/plugin-worker/src/lease.rs"
+      ],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对进程。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins:: licensing::market_flow",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
+    },
+    {
+      "id": "AM03",
+      "owner": "ai-memory 调用",
+      "source": [
+        "plugins/ai-memory/plugin.json",
+        "plugins/ai-memory/fork/index.ts"
+      ],
+      "implementation": [
+        "crates/plugin-worker/src/memory/mod.rs"
+      ],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对调用。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
+    },
+    {
+      "id": "AM04",
+      "owner": "ai-memory 范围",
+      "source": [
+        "plugins/ai-memory/fork/ProjectRegistry.ts"
+      ],
+      "implementation": [
+        "crates/plugin-worker/src/memory/projects.rs"
+      ],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对范围。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
+    },
+    {
+      "id": "AM05",
+      "owner": "ai-memory 输入",
+      "source": [
+        "plugins/ai-memory/core/validation.ts"
+      ],
+      "implementation": [
+        "crates/plugin-worker/src/memory/validation.rs"
+      ],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对输入。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
+    },
+    {
+      "id": "AM06",
+      "owner": "ai-memory 写入",
+      "source": [
+        "plugins/ai-memory/fork/RecordStore.ts"
+      ],
+      "implementation": [
+        "crates/plugin-worker/src/memory/record.rs",
+        "crates/plugin-worker/src/memory/record/document.rs"
+      ],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对写入。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
+    },
+    {
+      "id": "AM07",
+      "owner": "ai-memory 读取",
+      "source": [
+        "plugins/ai-memory/fork/RegularFile.ts"
+      ],
+      "implementation": [
+        "crates/plugin-worker/src/memory/record/disk.rs",
+        "crates/plugin-worker/src/memory/record.rs"
+      ],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对读取。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
+    },
+    {
+      "id": "AM08",
+      "owner": "ai-memory 删除",
+      "source": [
+        "plugins/ai-memory/fork/Deletion.ts"
+      ],
+      "implementation": [
+        "crates/plugin-worker/src/memory/record/deletion.rs"
+      ],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对删除。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
+    },
+    {
+      "id": "AM09",
+      "owner": "ai-memory 并发缓存",
+      "source": [
+        "plugins/ai-memory/fork/ScopeCoordinator.ts",
+        "plugins/ai-memory/fork/ScopeCache.ts"
+      ],
+      "implementation": [
+        "crates/plugin-worker/src/memory/cache.rs",
+        "crates/plugin-worker/src/memory/coordinator.rs"
+      ],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对并发缓存。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
+    },
+    {
+      "id": "AM10",
+      "owner": "ai-memory 排名",
+      "source": [
+        "plugins/ai-memory/core/search.ts"
+      ],
+      "implementation": [
+        "crates/plugin-worker/src/memory/search/rank.rs"
+      ],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对排名。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
+    },
+    {
+      "id": "AM11",
+      "owner": "ai-memory 分页",
+      "source": [
+        "plugins/ai-memory/core/search.ts"
+      ],
+      "implementation": [
+        "crates/plugin-worker/src/memory/search/cursor.rs",
+        "crates/plugin-worker/src/memory/search.rs"
+      ],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "FIXTURE_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-engine-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "memory_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对分页。"
+        },
+        {
+          "stage": "post",
+          "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
+    },
+    {
+      "id": "AM12",
+      "owner": "ai-memory 入口",
+      "source": [
+        "plugins/ai-memory/render/Module.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对入口。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM13",
+      "owner": "ai-memory 查找",
+      "source": [
+        "plugins/ai-memory/render/Index.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对查找。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM14",
+      "owner": "ai-memory 控制器",
+      "source": [
+        "plugins/ai-memory/render/controller.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对控制器。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM15",
+      "owner": "ai-memory 浏览",
+      "source": [
+        "plugins/ai-memory/render/MemoryUniverse.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对浏览。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM16",
+      "owner": "ai-memory 渲染",
+      "source": [
+        "plugins/ai-memory/render/MemoryUniverse.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "REDESIGN",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对渲染。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM17",
+      "owner": "ai-memory 编辑",
+      "source": [
+        "plugins/ai-memory/render/MemoryEditor.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对编辑。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM18",
+      "owner": "ai-memory 操作",
+      "source": [
+        "plugins/ai-memory/render/MemoryOperation.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对操作。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM19",
+      "owner": "ai-memory 调用审计",
+      "source": [
+        "plugins/ai-memory/render/MemoryCalls.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对调用审计。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM20",
+      "owner": "ai-memory 连接",
+      "source": [
+        "plugins/ai-memory/render/MemoryConnect.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对连接。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM21",
+      "owner": "ai-memory 客户端",
+      "source": [
+        "plugins/ai-memory/render/connect-service.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对客户端。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM22",
+      "owner": "ai-memory 手动配置",
+      "source": [
+        "plugins/ai-memory/render/connect-controller.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对手动配置。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM23",
+      "owner": "ai-memory 规则",
+      "source": [
+        "plugins/ai-memory/fork/rules-installer.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对规则。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM24",
+      "owner": "ai-memory 规则保护",
+      "source": [
+        "plugins/ai-memory/fork/rules-installer.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对规则保护。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM25",
+      "owner": "ai-memory 维护",
+      "source": [
+        "plugins/ai-memory/render/MemorySetup.vue"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对维护。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM26",
+      "owner": "ai-memory 维护排队",
+      "source": [
+        "plugins/ai-memory/fork/MemoryWorkspace.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对维护排队。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM27",
+      "owner": "ai-memory 备份",
+      "source": [
+        "plugins/ai-memory/fork/memory-backup.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对备份。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM28",
+      "owner": "ai-memory 恢复",
+      "source": [
+        "plugins/ai-memory/fork/memory-backup.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对恢复。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM29",
+      "owner": "ai-memory 重关联",
+      "source": [
+        "plugins/ai-memory/fork/ProjectRegistry.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对重关联。"
+        }
+      ],
+      "evidence": [],
+      "platformRuns": {}
+    },
+    {
+      "id": "AM30",
+      "owner": "ai-memory 合并",
+      "source": [
+        "plugins/ai-memory/fork/ProjectMerge.ts"
+      ],
+      "implementation": [],
+      "acceptance": "docs/v1/modules/ai-memory.md",
+      "depends": [
+        "PH19",
+        "PH20"
+      ],
+      "strategy": "ADAPT",
+      "status": "MISSING",
+      "platforms": {
+        "macos": "NOT_RUN",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ai-memory-pre.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "pod_front_review",
+          "result": "APPROVED"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 AM 独立清单核对合并。"
         }
       ],
       "evidence": [],

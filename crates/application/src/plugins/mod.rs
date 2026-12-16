@@ -5,6 +5,10 @@ mod archive;
 mod changes;
 #[cfg(target_os = "macos")]
 mod retrieve;
+#[cfg(target_os = "macos")]
+mod runtime;
+#[cfg(target_os = "macos")]
+pub(crate) mod workers;
 use crate::registry::ModuleRegistry;
 use flyenv_shared::Result;
 use serde::Serialize;
@@ -49,6 +53,8 @@ struct Diagnostic {
 pub(crate) struct Catalog {
     #[cfg(target_os = "macos")]
     operations: changes::Operations,
+    #[cfg(target_os = "macos")]
+    runtime: runtime::Runtime,
     #[cfg(unix)]
     root: disk::Anchor,
 }
@@ -61,6 +67,8 @@ impl Catalog {
                 root: disk::Anchor::new(root),
                 #[cfg(target_os = "macos")]
                 operations: Default::default(),
+                #[cfg(target_os = "macos")]
+                runtime: runtime::Runtime::new(root),
             }
         }
         #[cfg(not(unix))]
@@ -72,7 +80,12 @@ impl Catalog {
     pub(crate) fn read(&self, registry: &ModuleRegistry) -> Result<Report> {
         #[cfg(unix)]
         {
-            self.root.inspect(|dir| inspect::scan(dir, registry))
+            self.root.inspect(|dir| {
+                let mut report = inspect::scan(dir, registry)?;
+                #[cfg(target_os = "macos")]
+                self.runtime.annotate(dir, &mut report)?;
+                Ok(report)
+            })
         }
         #[cfg(not(unix))]
         {

@@ -16,8 +16,11 @@ rustup toolchain install stable --profile minimal --component clippy --component
 curl -fsSLo /tmp/nsh-install.sh https://nsh.dev/install.sh
 NSH_VERSION=v0.8.1 sh /tmp/nsh-install.sh
 nsh check
-nsh run --target macos
+cargo build --locked -p flyenv-plugin-worker
+FLYENV_PLUGIN_WORKER_BIN="${CARGO_TARGET_DIR:-$PWD/target}/debug/flyenv-plugin-worker" nsh run --target macos
 ```
+
+调试时用 `FLYENV_PLUGIN_WORKER_BIN` 指向本地构建的插件进程，路径必须为绝对路径。修改进程代码后重新运行上面的 Cargo 构建命令。该变量仅在启用 Rust 调试断言时生效。发行应用从包内的 `Contents/Helpers/flyenv-plugin-worker` 启动专属进程。
 
 目录内的 rust-toolchain.toml 选用 rustup stable。PATH 中若有 MacPorts 等来源的旧 rustc，应把 rustup 放在前面。生成的 .nsh/ 包含类型声明与 runner workspace。仓库同时提交业务 Cargo.lock 与 .nsh/rust/Cargo.lock，以复用验证过的依赖版本。可在资源有限的机器上设置 CARGO_BUILD_JOBS=2，或用绝对路径 CARGO_TARGET_DIR 在同一 checkout 的构建之间复用缓存。无需配置全局 RUSTC_WRAPPER。
 
@@ -26,7 +29,7 @@ nsh package --target macos -o dist
 python3 scripts/archive-macos.py
 ```
 
-发行应用位于 `dist/FlyEnv Native PoC.app`。归档脚本验证签名，再将本机架构的应用、FlyEnv 许可证、Rust 依赖授权清单和可用的许可证文本整理为 ZIP。此次产物为 macOS arm64，使用 ad hoc 签名。源码图标和原版素材的授权见 [FlyEnv BSD 许可证](docs/LICENSE-FlyEnv.txt)。本地发行与 Apple Developer ID 签名、公证及商店发布是独立步骤。
+使用 `dist/FlyEnv-Native-PoC-macOS-arm64.zip` 解包后的应用进行本机发行验收。NSH 生成的 `dist/FlyEnv Native PoC.app` 是归档输入。归档脚本验证其 ad hoc 签名，按锁文件构建 FlyEnv 自有的 Release 插件进程，在临时副本内先签名进程再签名应用，验证两者后生成 ZIP。原输入保持不变。归档内的 `Licenses` 收录 FlyEnv 许可证、Rust 依赖清单、独立的插件进程依赖清单和可用的许可证文本。源码图标和原版素材的授权见 [FlyEnv BSD 许可证](docs/LICENSE-FlyEnv.txt)。本地发行与 Apple Developer ID 签名、公证及商店发布是独立步骤。
 
 ## 使用
 

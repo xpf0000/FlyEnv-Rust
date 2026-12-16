@@ -4,6 +4,7 @@ members = [
     "crates/core",
     "crates/module-api",
     "crates/application",
+    "crates/plugin-worker",
     "crates/modules/*",
     "crates/platform",
     "crates/shared",

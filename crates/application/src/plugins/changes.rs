@@ -215,15 +215,20 @@ impl Catalog {
                     let package = relative(&stage)?
                         .join(package.strip_prefix(stage.path()).map_err(|_| conflict())?);
                     require_license(license)?;
-                    self.commit_package(registry, stage, &package, &item)
+                    self.runtime.replacing(&item.id, || {
+                        self.commit_package(registry, stage, &package, &item)
+                    })
                 }
                 "toggle" => {
                     let input: Toggle = parse(body)?;
-                    self.edit(registry, &input.id, Some(input.enabled))
+                    self.runtime.replacing(&input.id, || {
+                        self.edit(registry, &input.id, Some(input.enabled))
+                    })
                 }
                 "uninstall" => {
                     let input: Uninstall = parse(body)?;
-                    self.edit(registry, &input.id, None)
+                    self.runtime
+                        .replacing(&input.id, || self.edit(registry, &input.id, None))
                 }
                 _ => Err(Error::new("method", method)),
             },

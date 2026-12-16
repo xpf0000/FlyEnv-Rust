@@ -165,6 +165,10 @@ impl AppContext {
                 routes::encode(self.app_log.clear(&query.id)?)
             }
             #[cfg(target_os = "macos")]
+            ("plugins", "memory") => {
+                routes::encode(self.plugins.memory(&self.modules, routes::parse(body)?)?)
+            }
+            #[cfg(target_os = "macos")]
             ("plugins", "sources" | "market" | "installed") => {
                 #[derive(serde::Deserialize)]
                 #[serde(deny_unknown_fields)]
@@ -468,12 +472,20 @@ impl AppContext {
         let active_terminals = terminal.clone();
         #[cfg(target_os = "macos")]
         let ingress = modules.clone();
+        #[cfg(target_os = "macos")]
+        let workers = self.plugins.workers();
+        #[cfg(target_os = "macos")]
+        let pending_workers = workers.clone();
         let cache = self.probe_cache.clone();
         self.admission.shutdown(
             std::time::Duration::from_secs(30),
             move || {
                 #[cfg(target_os = "macos")]
                 composition::stop_ingress(&ingress);
+                #[cfg(target_os = "macos")]
+                if let Err(e) = pending_workers.close_all() {
+                    tracing::warn!("Plugin shutdown: {e}");
+                }
                 // Closing the PTY releases an admitted writer blocked on its child.
                 if let Err(error) = active_terminals.shutdown() {
                     tracing::warn!("Interrupting terminal input: {error}");
@@ -492,7 +504,10 @@ impl AppContext {
                 {
                     tracing::warn!("Version cache flush: {error}");
                 }
-                module_result.and(terminal_result)
+                let result = module_result.and(terminal_result);
+                #[cfg(target_os = "macos")]
+                let result = result.and(workers.close_all());
+                result
             },
         )
     }

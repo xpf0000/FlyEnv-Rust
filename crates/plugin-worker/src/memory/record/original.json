@@ -1,0 +1,96 @@
+{
+  "draft": {
+    "scope": "global",
+    "type": "decision",
+    "topic": "memory/storage",
+    "title": "Central storage",
+    "summary": "Use one private directory per project.",
+    "tags": [
+      "memory"
+    ],
+    "content": "﻿原始文字\n🙂",
+    "source": {
+      "kind": "user_statement",
+      "agent": "fixture",
+      "description": "Constructed acceptance sample"
+    },
+    "request_id": "01829ea8-4141-432d-9501-a64afe835fbd",
+    "status": "active",
+    "pinned": false
+  },
+  "update": {
+    "scope": "global",
+    "id": "a6388677-eda6-8141-91f0-10ad9c38f11a",
+    "expected_revision": 1,
+    "request_id": "6291b9dc-8582-4c34-9746-bb8641e6bc81",
+    "reason": "Review finding",
+    "changes": {
+      "title": "Reviewed"
+    }
+  },
+  "doc": {
+    "schema_version": 1,
+    "current": {
+      "type": "decision",
+      "topic": "memory/storage",
+      "title": "Reviewed",
+      "summary": "Use one private directory per project.",
+      "tags": [
+        "memory"
+      ],
+      "source": {
+        "kind": "user_statement",
+        "agent": "fixture",
+        "description": "Constructed acceptance sample"
+      },
+      "status": "active",
+      "pinned": false,
+      "id": "a6388677-eda6-8141-91f0-10ad9c38f11a",
+      "revision": 2,
+      "created_at": "2026-12-16T08:04:41.729Z",
+      "updated_at": "2026-12-16T08:04:41.766Z",
+      "change_reason": "Review finding",
+      "body_ref": "a6388677-eda6-8141-91f0-10ad9c38f11a/f22ca9a8-6d07-449d-8ff9-7201129cb8a8.md",
+      "body_sha256": "63c8b283ce28cef0dd94b9c9fa1eaceba37be62494b77bc782509856f31ee869",
+      "body_bytes": 20,
+      "receipt": {
+        "operation": "update",
+        "request_id": "6291b9dc-8582-4c34-9746-bb8641e6bc81",
+        "request_digest": "2b5a3006ab95060025dd909b896e5f43b716ff767a04dbf91f36bfdd1d107ced",
+        "result_revision": 2
+      }
+    },
+    "history": [
+      {
+        "type": "decision",
+        "topic": "memory/storage",
+        "title": "Central storage",
+        "summary": "Use one private directory per project.",
+        "tags": [
+          "memory"
+        ],
+        "source": {
+          "kind": "user_statement",
+          "agent": "fixture",
+          "description": "Constructed acceptance sample"
+        },
+        "status": "active",
+        "pinned": false,
+        "id": "a6388677-eda6-8141-91f0-10ad9c38f11a",
+        "revision": 1,
+        "created_at": "2026-12-16T08:04:41.729Z",
+        "updated_at": "2026-12-16T08:04:41.729Z",
+        "change_reason": "initial",
+        "body_ref": "a6388677-eda6-8141-91f0-10ad9c38f11a/f22ca9a8-6d07-449d-8ff9-7201129cb8a8.md",
+        "body_sha256": "63c8b283ce28cef0dd94b9c9fa1eaceba37be62494b77bc782509856f31ee869",
+        "body_bytes": 20,
+        "receipt": {
+          "operation": "store",
+          "request_id": "01829ea8-4141-432d-9501-a64afe835fbd",
+          "request_digest": "589aa5244e98aa0e46aa817e3feac9b55751349b14179a591e71b01c9c90c5cd",
+          "result_revision": 1
+        }
+      }
+    ]
+  }
+}

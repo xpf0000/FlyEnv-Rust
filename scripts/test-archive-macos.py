@@ -1,0 +1,77 @@
+"""Exercise the real macOS archive on private copies, without building or launching NSH."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+
+
+release = runpy.run_path(str(Path(__file__).with_name("archive-macos.py")))
+APP = release["APP"]
+HELPER = Path("Contents/Helpers") / release["WORKER"]
+
+
+def runtime_info(binary, private):
+    root = private.resolve() / "plugin-data" / "ai-memory"
+    root.mkdir(parents=True, mode=0o700)
+    requests = [
+        {"id": 1, "method": "initialize", "args": {
+            "pluginId": "ai-memory", "moduleId": "ai-memory", "dataRoot": str(root),
+            "installGeneration": "test", "workerGeneration": "archive-probe"}},
+        {"id": 2, "method": "runtimeInfo", "args": []},
+        {"id": 3, "method": "close", "args": None},
+    ]
+    data = "".join(json.dumps(item) + "\n" for item in requests)
+    output = subprocess.check_output([binary], cwd=private, env={}, text=True, input=data, timeout=15)
+    assert list(map(json.loads, output.splitlines())) == [
+        {"id": 1, "result": True},
+        {"id": 2, "result": {"outcome": "success", "data": {"dataRoot": str(root)}}},
+        {"id": 3, "result": True},
+    ]
+
+
+def test_archive(app, worker):
+    with tempfile.TemporaryDirectory(prefix="flyenv-private-archive-") as directory:
+        private = Path(directory)
+        source = private / APP
+        subprocess.run(["ditto", app, source], check=True)
+        output = release["archive"](private, worker)
+        release["verify"](source)
+        assert not (source / HELPER).exists()
+        unpacked = private / "unpacked"
+        subprocess.run(["ditto", "-x", "-k", output, unpacked], check=True)
+        binary = unpacked / APP / HELPER
+        release["verify"](unpacked / APP)
+        release["verify"](binary)
+        runtime_info(binary, private)
+        licenses = unpacked / "Licenses"
+        graph = (licenses / "Rust-dependencies.txt").read_text().splitlines()
+        subset = (licenses / "Rust-plugin-worker-dependencies.txt").read_text().splitlines()
+        assert len(graph) == len(set(graph)) and set(subset) <= set(graph)
+        assert {"rustix", "unicode-normalization", "serde_json", "uuid"} <= {
+            line.split()[0] for line in subset}
+        assert any(licenses.glob("rustix-*/LICENSE*"))
+        digest = hashlib.sha256(output.read_bytes()).digest()
+        linked = private / "worker-link"
+        linked.symlink_to(worker)
+        try:
+            release["archive"](private, linked)
+        except ValueError as error:
+            assert "executable worker" in str(error)
+        else:
+            raise AssertionError("a symlink was accepted as a release helper")
+        assert hashlib.sha256(output.read_bytes()).digest() == digest
+        assert not list(private.glob(".flyenv-release-*"))
+        print(f"Signed helper and bundle verified after extraction, runtimeInfo passed. "
+              f"{len(subset)} worker dependencies among {len(graph)} packages. "
+              "Invalid helper rejected and prior archive preserved.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--app", required=True, type=Path, help="ad hoc signed NSH input")
+    parser.add_argument("--worker", required=True, type=Path, help="locally built native worker")
+    args = parser.parse_args()
+    test_archive(args.app.resolve(), args.worker.resolve())

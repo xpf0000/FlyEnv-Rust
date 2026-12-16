@@ -29,3 +29,7 @@
 [PH01–14 实测](../evidence/macos/plugin-market.md) 与[后审问题](../reviews/plugin-market-post.md)。原版 Setup/Plugins 迁至同名目录。控制器拥有刷新代次和每个插件的忙状态，关闭页面后不再导航。应用根保有安装队列，相同操作共享在途结果。下载、校验和暂存失败不改清单，发布失败回退移动，回退失败保留恢复目录。仅替换有身份凭据的版本。卸载后目录仍含其他文件时，记录目录设备与 inode，只允许在身份相同且目标空缺时新增版本。
 
 尚无运行时的条目明确显示启用偏好与无法执行。PH15–20 接入前不得在运行时注册未验证的插件。后续按 PH21–25 验证动态工具并与 [AI Memory](ai-memory.md) 联测。
+
+### PH19–20 专属进程接入约定
+
+固定原版 PluginWorkerRegistry、PluginWorkerRuntime、DataRootLease、ForkItem 与 test/plugin-worker-lifecycle.test.ts。macOS 的 fs-native-extensions/src/apple.c 使用 flock。宿主只向受审的内置 Rust 适配器发送结构化请求，不装载包里的 JS。模块与安装代次决定进场资格，真实数据根决定唯一进程所有者。先建门禁再等待关闭，页面卸载不关闭进程。初始化超时、停机失败与已派发结果未知分开处理，确认实际退出前不交接目录。失败回滚只允许原代次重新惰性启动。AI Memory 正常操作按范围排序，维护先排空，关闭后拒绝新工作。用临时数据根、进程竞争、异常退出、旧捕获、拒绝未初始化、输入异常及原版锁互操作测试。
