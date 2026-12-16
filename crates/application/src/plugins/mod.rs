@@ -98,7 +98,7 @@ impl Catalog {
                 {
                     self.runtime.annotate(dir, &mut report)?;
                     shortcuts::annotate(dir, &mut report)?;
-                    services::annotate(dir, &mut report)?;
+                    self.runtime.services.annotate(dir, &mut report)?;
                 }
                 Ok(report)
             })
@@ -125,8 +125,8 @@ impl Catalog {
         run: impl FnOnce(&ModuleRegistry) -> Result<T>,
     ) -> Result<T> {
         #[cfg(target_os = "macos")]
-        if id == services::ID {
-            return self.service_request(builtins, run);
+        if let Some(slot) = self.runtime.services.slot(id) {
+            return self.service_request(builtins, id, slot, run);
         }
         let _ = id;
         run(builtins)

@@ -440,14 +440,17 @@ impl AppContext {
         path: &std::path::Path,
     ) -> Result<PathBuf> {
         self.admission.request(false, || {
-            let module = self.modules.get(module_id)?;
-            if module.installations().is_none() || module.preferences().is_none() {
-                return Err(Error::new("unsupported_capability", "scan directories"));
-            }
-            if !path.is_absolute() || !path.is_dir() {
-                return Err(Error::new("argument", "Choose an existing directory"));
-            }
-            Ok(path.canonicalize()?)
+            self.plugins
+                .with_registry(&self.modules, module_id, |registry| {
+                    let module = registry.get(module_id)?;
+                    if module.installations().is_none() || module.preferences().is_none() {
+                        return Err(Error::new("unsupported_capability", "scan directories"));
+                    }
+                    if !path.is_absolute() || !path.is_dir() {
+                        return Err(Error::new("argument", "Choose an existing directory"));
+                    }
+                    Ok(path.canonicalize()?)
+                })
         })
     }
 

@@ -1,3 +1,4 @@
+import { createKafkaModule } from "./Kafka/Module"
 import { createNtpModule } from "./NtpServer/Module"
 import type { AppModules, ModuleDefinition } from "../core/AppModules"
 import type { PluginCatalog } from "../bridge"
@@ -34,20 +35,26 @@ const adapters: ModuleDefinition[] = [
     page: () => <ShortcutsPage />,
   },
 ]
+const services = new Map<string, (modules: AppModules) => ModuleDefinition>([
+  ["ntp-server", () => createNtpModule()],
+  ["kafka", modules => createKafkaModule(() => { modules.openRelated("java") })],
+])
+
 export function beginPluginChange(modules: AppModules, id: string) {
   // Market IDs are data, not authority to evict a built-in module.
-  if (id !== "ntp-server" && !adapters.some(adapter => adapter.typeFlag === id)) return
+  if (!services.has(id) && !adapters.some(adapter => adapter.typeFlag === id)) return
   const owner = modules.get(id)
   if (owner) return modules.beginReplacement(owner)
 }
 
 export function registerPlugins(modules: AppModules, report: PluginCatalog) {
-  const ntp = "ntp-server"
-  const enabled = report.items.some(item => item.id === ntp && item.module === ntp &&
-    item.executable && item.enabledPreference !== false)
-  const owner = modules.get(ntp)
-  if (!enabled && owner) modules.revoke(owner)
-  else if (enabled && !owner) modules.register(createNtpModule())
+  for (const [id, create] of services) {
+    const enabled = report.items.some(item => item.id === id && item.module === id &&
+      item.executable && item.enabledPreference !== false)
+    const owner = modules.get(id)
+    if (!enabled && owner) modules.revoke(owner)
+    else if (enabled && !owner) modules.register(create(modules))
+  }
   for (const adapter of adapters) {
     const id = adapter.typeFlag
     const active = report.items.some(

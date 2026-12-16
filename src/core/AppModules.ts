@@ -157,8 +157,14 @@ export class AppModules {
   }
 
   select(id: string): boolean {
+    return this.isVisible(id) && this.openRelated(id)
+  }
+
+  // Links inside a page may open a dependency hidden from the sidebar.
+  // Do not change the user's visibility preference or bypass a failed load.
+  openRelated(id: string): boolean {
     const item = this.get(id)
-    if (!item || this.replacing.has(item) || (item.moduleType !== "settings" && (this.visibility?.state() === "failed" || this.showItem()[id] === false))) return false
+    if (!item || this.replacing.has(item) || (item.moduleType !== "settings" && this.visibility?.state() === "failed")) return false
     this.activeId.set(id)
     return true
   }

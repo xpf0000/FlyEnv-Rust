@@ -120,8 +120,8 @@ impl Runtime {
         id: &str,
         change: impl FnOnce() -> Result<bool>,
     ) -> Result<bool> {
-        if id == super::services::ID {
-            return self.services.replacing(change);
+        if let Some(slot) = self.services.slot(id) {
+            return slot.replacing(change);
         }
         if id == super::shortcuts::ID {
             let _change = self.shortcuts.write().map_err(|_| unavailable())?;

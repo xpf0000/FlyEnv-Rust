@@ -1,0 +1,93 @@
+{
+  "module": "kafka",
+  "Empty": {},
+  "JavaListing": {
+    "refresh?": "boolean?"
+  },
+  "JavaCandidate": {
+    "home": "string",
+    "major": "u32",
+    "version": "string"
+  },
+  "JavaBinding": {
+    "javaHome": "string",
+    "javaMajor": "u32"
+  },
+  "JavaBindings": {
+    "candidates": "JavaCandidate[]",
+    "bindings": "Record<string,JavaBinding>"
+  },
+  "SetJavaBinding": {
+    "bin": "string",
+    "javaHome": "string"
+  },
+  "Transfer": {
+    "version": "string"
+  },
+  "TransferState": [
+    "idle",
+    "downloading",
+    "verifying",
+    "installing",
+    "installed",
+    "cancelled",
+    "error"
+  ],
+  "Progress": {
+    "state": "TransferState",
+    "version": "string",
+    "bytes": "uint53",
+    "total": "uint53?",
+    "speed": "number",
+    "percent": "number?",
+    "error": "string?",
+    "sha256": "string?",
+    "warning": "string?",
+    "metadataSource": "string?"
+  },
+  "TopicTarget": {
+    "bin": "string",
+    "javaHome": "string"
+  },
+  "CreateTopic": {
+    "bin": "string",
+    "javaHome": "string",
+    "name": "string",
+    "partitions": "u32"
+  },
+  "DeleteTopic": {
+    "bin": "string",
+    "javaHome": "string",
+    "name": "string"
+  },
+  "operations": {
+    "javaBindings": {
+      "args": "JavaListing",
+      "result": "JavaBindings"
+    },
+    "setJavaBinding": {
+      "args": "SetJavaBinding",
+      "result": "JavaBinding"
+    },
+    "transfers": {
+      "args": "Empty",
+      "result": "Progress[]"
+    },
+    "cancelTransfer": {
+      "args": "Transfer",
+      "result": "Progress"
+    },
+    "fetchTopics": {
+      "args": "TopicTarget",
+      "result": "string[]"
+    },
+    "createTopic": {
+      "args": "CreateTopic",
+      "result": "boolean"
+    },
+    "deleteTopic": {
+      "args": "DeleteTopic",
+      "result": "boolean"
+    }
+  }
+}

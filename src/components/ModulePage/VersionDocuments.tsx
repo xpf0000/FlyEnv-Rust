@@ -8,9 +8,10 @@ import { DocumentController } from "../../core/Module/DocumentController"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 
-interface Target { kind: string; bin?: string; logs?: Record<string, string> }
+interface Target { kind: string; cacheKey?: string; bin?: string; logs?: Record<string, string> }
 interface LogDisplay { id: string; label(): string; name?: string }
 export interface FileOwner {
+  refreshOnOpen?: boolean
   current(): Installation | undefined
   target(bin: string): Promise<Target>
   read(target: string): Promise<ConfigFile>
@@ -45,7 +46,8 @@ export class VersionDocuments {
   busy = () => Array.from(this.documents.values()).some(document => document.saving())
 
   document(target: Target) {
-    let document = this.documents.get(target.kind)
+    const key = target.cacheKey ?? target.kind
+    let document = this.documents.get(key)
     if (!document) {
       document = new DocumentController({
         read: () => this.owner.read(target.kind),
@@ -55,7 +57,7 @@ export class VersionDocuments {
         saved: file => notify("saved", file.path),
         fail,
       })
-      this.documents.set(target.kind, document)
+      this.documents.set(key, document)
     }
     return document
   }
@@ -132,6 +134,7 @@ function BoundFile(p: PageProps & {target: Target}) {
       clear={cursor => p.owner.clearConfirmed ? p.owner.clearConfirmed(kind, cursor) : p.owner.clear(kind)} fail={fail} />
   }
   const document = p.files.document(target)
+  if (p.owner.refreshOnOpen && document.file() && !document.dirty()) void document.load()
   const common = p.files.display.common
   return <Configuration drawer={p.files.display.drawer} tools={p.owner.tools(target.kind)} editorId={p.files.display.configId}
     document={document} check={p.owner.check} language={p.files.display.language} documentation={p.files.display.documentation}

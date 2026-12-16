@@ -789,6 +789,17 @@ fn serialize_bridge_contracts() {
             version: "0.0.3".into(),
             ..Default::default()
         };
+        let target = json!({"bin":"/kafka/bin/kafka-server-start.sh","javaHome":"/jdk"});
+        let binding = json!({"javaHome":"/jdk","javaMajor":21});
+        samples["modules"]["kafka"] = json!({
+            "javaBindings":{"args":{"refresh":true},"result":{"candidates":[{"home":"/jdk","major":21,"version":"21.0.2"}],"bindings":{"/kafka/bin/kafka-server-start.sh":binding}}},
+            "setJavaBinding":{"args":target,"result":binding},
+            "fetchTopics":{"args":target,"result":["example"]},
+            "createTopic":{"args":{"bin":target["bin"],"javaHome":"/jdk","name":"example","partitions":1},"result":true},
+            "deleteTopic":{"args":{"bin":target["bin"],"javaHome":"/jdk","name":"example"},"result":true},
+            "transfers":{"args":{},"result":[stopped]},
+            "cancelTransfer":{"args":{"version":"0.0.3"},"result":stopped}
+        });
         samples["modules"]["ntp-server"] = json!({
             "transfers":{"args":{},"result":[stopped]},
             "cancelTransfer":{"args":{"version":"0.0.3"},"result":stopped}

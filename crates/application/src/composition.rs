@@ -679,7 +679,7 @@ pub(crate) fn register(
         let cache = cache.clone();
         let environment = environment.clone();
         let java_registry = shared.clone();
-        let java = Arc::new(move |query| {
+        let query_java = Arc::new(move |mode| {
             let registry = java_registry
                 .get()
                 .and_then(Weak::upgrade)
@@ -694,10 +694,7 @@ pub(crate) fn register(
             let list = registry.installed(
                 "java",
                 &dirs,
-                match query {
-                    flyenv_neo4j::JavaQuery::Load => crate::installed::QueryMode::Load,
-                    flyenv_neo4j::JavaQuery::Refresh => crate::installed::QueryMode::Refresh,
-                },
+                mode,
                 &Default::default(),
                 registry.observe_environment(),
             )?;
@@ -705,6 +702,23 @@ pub(crate) fn register(
                 return Err(error);
             }
             Ok(list.items.to_vec())
+        });
+        let kafka_java = query_java.clone();
+        plugins.configure_kafka(
+            cache.clone(),
+            environment.clone(),
+            Arc::new(move |query| {
+                kafka_java(match query {
+                    flyenv_kafka::JavaQuery::Load => crate::installed::QueryMode::Load,
+                    flyenv_kafka::JavaQuery::Refresh => crate::installed::QueryMode::Refresh,
+                })
+            }),
+        )?;
+        let java = Arc::new(move |query| {
+            query_java(match query {
+                flyenv_neo4j::JavaQuery::Load => crate::installed::QueryMode::Load,
+                flyenv_neo4j::JavaQuery::Refresh => crate::installed::QueryMode::Refresh,
+            })
         });
         registry.register(flyenv_neo4j::MANIFEST, move || {
             Ok(Arc::new(flyenv_neo4j::Neo4jModule::new(

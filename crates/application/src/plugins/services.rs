@@ -3,7 +3,9 @@
 //! register an extension on the built-in registry.
 use super::{Catalog, Report, disk::Scope, state};
 use crate::registry::ModuleRegistry;
-use flyenv_ntp_server::{MANIFEST, NtpModule};
+use flyenv_kafka::{JavaInstallations, KafkaModule};
+use flyenv_ntp_server::NtpModule;
+use flyenv_platform::{discovery_env::DiscoveryEnvironment, version_cache::VersionCache};
 use flyenv_shared::{Error, Result};
 use serde_json::Value;
 use std::{
@@ -11,9 +13,13 @@ use std::{
     sync::{Arc, LazyLock, OnceLock, RwLock},
 };
 
-pub(super) const ID: &str = MANIFEST.type_flag;
-static PACKAGE: LazyLock<Value> = LazyLock::new(|| {
+const NTP: &str = flyenv_ntp_server::MANIFEST.type_flag;
+const KAFKA: &str = flyenv_kafka::MANIFEST.type_flag;
+static NTP_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("ntp-server.json")).expect("reviewed official manifest")
+});
+static KAFKA_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("kafka.json")).expect("reviewed official manifest")
 });
 fn unavailable() -> Error {
     Error::new(
@@ -22,28 +28,26 @@ fn unavailable() -> Error {
     )
 }
 
-pub(super) fn annotate(dir: &Scope, report: &mut Report) -> Result<()> {
-    let Some(item) = report.items.iter_mut().find(|item| {
-        item.id == ID
-            && item.module == ID
-            && item.enabled_preference != Some(false)
-            && item.eligibility == "metadataVerified"
-    }) else {
-        return Ok(());
-    };
-    if state::load(dir)?["plugins"][ID]["source"] == "official" {
-        let raw = dir.text(
-            &Path::new(&item.relative_path).join("plugin.json"),
-            1024 * 1024,
-        )?;
-        item.executable = serde_json::from_str::<Value>(&raw).is_ok_and(|v| v == *PACKAGE);
-    }
-    Ok(())
+#[derive(Clone)]
+struct KafkaDependencies {
+    cache: Arc<VersionCache>,
+    environment: Arc<DiscoveryEnvironment>,
+    java: JavaInstallations,
 }
 
 #[derive(Default)]
-pub(super) struct Services(RwLock<OnceLock<Result<ModuleRegistry>>>);
-impl Services {
+pub(super) struct Services {
+    ntp: Slot,
+    kafka: Slot,
+    dependencies: OnceLock<KafkaDependencies>,
+}
+
+#[derive(Default)]
+pub(super) struct Slot(RwLock<OnceLock<Result<ModuleRegistry>>>);
+
+impl Slot {
+    // Close admission before retiring this installation. If shutdown or the
+    // disk transaction fails, the current registry remains reachable for retry.
     pub(super) fn replacing(&self, change: impl FnOnce() -> Result<bool>) -> Result<bool> {
         let mut slot = self.0.write().map_err(|_| unavailable())?;
         if let Some(Ok(registry)) = slot.get() {
@@ -53,7 +57,8 @@ impl Services {
         slot.take();
         Ok(result)
     }
-    pub(super) fn shutdown(&self) -> Result<()> {
+
+    fn shutdown(&self) -> Result<()> {
         let slot = self.0.write().map_err(|_| unavailable())?;
         if let Some(Ok(registry)) = slot.get() {
             registry.shutdown()?;
@@ -61,7 +66,104 @@ impl Services {
         Ok(())
     }
 }
+
+impl Services {
+    pub(super) fn slot(&self, id: &str) -> Option<&Slot> {
+        match id {
+            NTP => Some(&self.ntp),
+            KAFKA => Some(&self.kafka),
+            _ => None,
+        }
+    }
+
+    pub(super) fn annotate(&self, dir: &Scope, report: &mut Report) -> Result<()> {
+        let records = std::cell::OnceCell::new();
+        for item in &mut report.items {
+            if item.module != item.id
+                || item.enabled_preference == Some(false)
+                || item.eligibility != "metadataVerified"
+            {
+                continue;
+            }
+            let expected = match item.id.as_str() {
+                NTP => &*NTP_PACKAGE,
+                KAFKA if self.dependencies.get().is_some() => &*KAFKA_PACKAGE,
+                _ => continue,
+            };
+            let state = records
+                .get_or_init(|| state::load(dir))
+                .as_ref()
+                .map_err(Clone::clone)?;
+            if state["plugins"][&item.id]["source"] != "official" {
+                continue;
+            }
+            let raw = dir.text(
+                &Path::new(&item.relative_path).join("plugin.json"),
+                1024 * 1024,
+            )?;
+            item.executable = serde_json::from_str::<Value>(&raw).is_ok_and(|v| &v == expected);
+        }
+        Ok(())
+    }
+    fn shutdown(&self) -> Result<()> {
+        // Evaluate both independently, retaining the first failure.
+        self.ntp.shutdown().and(self.kafka.shutdown())
+    }
+}
+
 impl Catalog {
+    // Configured only by the full application composition. Keep the dependencies
+    // in memory without opening Kafka's directory until an authorized request.
+    pub(crate) fn configure_kafka(
+        &self,
+        cache: Arc<VersionCache>,
+        environment: Arc<DiscoveryEnvironment>,
+        java: JavaInstallations,
+    ) -> Result<()> {
+        self.runtime
+            .services
+            .dependencies
+            .set(KafkaDependencies {
+                cache,
+                environment,
+                java,
+            })
+            .map_err(|_| Error::new("duplicate_module", KAFKA))
+    }
+
+    fn service_registry(&self, id: &str) -> Result<ModuleRegistry> {
+        let root = self.runtime.root.clone();
+        match id {
+            NTP => {
+                let mut registry = ModuleRegistry::default();
+                registry.register(flyenv_ntp_server::MANIFEST, move || {
+                    Ok(Arc::new(NtpModule::new(&root)?))
+                })?;
+                Ok(registry)
+            }
+            KAFKA => {
+                let deps = self
+                    .runtime
+                    .services
+                    .dependencies
+                    .get()
+                    .ok_or_else(unavailable)?
+                    .clone();
+                let mut registry = ModuleRegistry::with_environment(deps.environment.clone());
+                registry.register(flyenv_kafka::MANIFEST, move || {
+                    Ok(Arc::new(KafkaModule::new(
+                        &root,
+                        deps.cache.clone(),
+                        deps.environment.clone(),
+                        deps.java.clone(),
+                    )?))
+                })?;
+                Ok(registry)
+            }
+            _ => Err(unavailable()),
+        }
+    }
+
     // Even when the state file cannot be decoded, the user may stop an
     // already-owned process. Never activate an adapter through this path.
     pub(crate) fn stop_owned<T>(
@@ -69,32 +171,40 @@ impl Catalog {
         id: &str,
         stop: impl FnOnce(&ModuleRegistry) -> Result<T>,
     ) -> Option<Result<T>> {
-        if id != ID {
-            return None;
-        }
-        let gate = self.runtime.services.0.read().ok()?;
+        let gate = self.runtime.services.slot(id)?.0.read().ok()?;
         let registry = gate.get()?.as_ref().ok()?;
-        registry.loaded(ID)?;
+        registry.loaded(id)?;
         Some(stop(registry))
     }
     pub(crate) fn shutdown_services(&self) -> Result<()> {
         self.runtime.services.shutdown()
     }
-    // An external removal or invalid manifest must not orphan a live service.
-    // Recheck under the writer gate so an old scan cannot retire a new install.
+
     pub(super) fn reconcile_services(
         &self,
         builtins: &ModuleRegistry,
         report: &Report,
     ) -> Result<()> {
-        let authorized = |r: &Report| r.items.iter().any(|row| row.id == ID && row.executable);
-        let gate = &self.runtime.services.0;
-        if authorized(report) || gate.read().map_err(|_| unavailable())?.get().is_none() {
+        let services = &self.runtime.services;
+        self.reconcile_service(builtins, report, NTP, &services.ntp)
+            .and(self.reconcile_service(builtins, report, KAFKA, &services.kafka))
+    }
+
+    // An external removal or invalid manifest must not orphan a live service.
+    // Recheck under the writer gate so an old scan cannot retire a new install.
+    fn reconcile_service(
+        &self,
+        builtins: &ModuleRegistry,
+        report: &Report,
+        id: &str,
+        gate: &Slot,
+    ) -> Result<()> {
+        if authorized(report, id) || gate.0.read().map_err(|_| unavailable())?.get().is_none() {
             return Ok(());
         }
-        let mut slot = gate.write().map_err(|_| unavailable())?;
+        let mut slot = gate.0.write().map_err(|_| unavailable())?;
         if let Some(Ok(registry)) = slot.get()
-            && !authorized(&self.inspect_report(builtins)?)
+            && !authorized(&self.inspect_report(builtins)?, id)
         {
             registry.shutdown()?;
             slot.take();
@@ -104,25 +214,115 @@ impl Catalog {
     pub(super) fn service_request<T>(
         &self,
         builtins: &ModuleRegistry,
+        id: &str,
+        gate: &Slot,
         run: impl FnOnce(&ModuleRegistry) -> Result<T>,
     ) -> Result<T> {
-        let slot = self.runtime.services.0.read().map_err(|_| unavailable())?;
+        let slot = gate.0.read().map_err(|_| unavailable())?;
         let report = self.inspect_report(builtins)?;
-        if !report
-            .items
-            .iter()
-            .any(|row| row.id == ID && row.executable)
-        {
+        if !authorized(&report, id) {
             drop(slot);
-            self.reconcile_services(builtins, &report)?;
+            self.reconcile_service(builtins, &report, id, gate)?;
             return Err(unavailable());
         }
-        let selected = slot.get_or_init(|| {
-            let mut registry = ModuleRegistry::default();
-            let root = self.runtime.root.clone();
-            registry.register(MANIFEST, move || Ok(Arc::new(NtpModule::new(&root)?)))?;
-            Ok(registry)
-        });
+        let selected = slot.get_or_init(|| self.service_registry(id));
         run(selected.as_ref().map_err(Clone::clone)?)
+    }
+}
+
+fn authorized(report: &Report, id: &str) -> bool {
+    report
+        .items
+        .iter()
+        .any(|row| row.id == id && row.executable)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flyenv_module_api::module::{ModuleManifest, SoftwareModule};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct Probe {
+        id: &'static str,
+        calls: Arc<AtomicUsize>,
+        fail: bool,
+    }
+    impl SoftwareModule for Probe {
+        fn manifest(&self) -> ModuleManifest {
+            ModuleManifest {
+                type_flag: self.id,
+                capabilities: &[],
+            }
+        }
+        fn shutdown(&self) -> Result<()> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            if self.fail {
+                Err(Error::new("stopping", self.id))
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    fn install(services: &Services, id: &'static str, fail: bool) -> Result<Arc<AtomicUsize>> {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let module = Arc::new(Probe {
+            id,
+            fail,
+            calls: calls.clone(),
+        });
+        let mut registry = ModuleRegistry::default();
+        registry.register(module.manifest(), move || Ok(module.clone()))?;
+        registry.get(id)?;
+        let gate = services.slot(id).unwrap().0.read().unwrap();
+        assert!(gate.set(Ok(registry)).is_ok());
+        Ok(calls)
+    }
+
+    #[test]
+    fn shutdown_attempts_both_services_and_failed_replacement_keeps_its_owner() -> Result<()> {
+        let services = Services::default();
+        let ntp = install(&services, NTP, true)?;
+        let kafka = install(&services, KAFKA, false)?;
+        assert!(
+            services
+                .ntp
+                .replacing(|| panic!("must not commit"))
+                .is_err()
+        );
+        assert!(services.ntp.0.read().unwrap().get().is_some());
+        assert_eq!(services.shutdown().unwrap_err().message, NTP);
+        assert_eq!(ntp.load(Ordering::SeqCst), 2);
+        assert_eq!(kafka.load(Ordering::SeqCst), 1);
+        let _request = services.ntp.0.read().unwrap();
+        assert!(services.kafka.replacing(|| Err(unavailable())).is_err());
+        assert!(services.kafka.0.read().unwrap().get().is_some());
+        services.kafka.replacing(|| Ok(true))?;
+        assert!(services.kafka.0.read().unwrap().get().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn kafka_requires_composition_and_neither_factory_opens_data_until_authorized() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let catalog = Catalog::new(temp.path());
+        assert!(catalog.service_registry(KAFKA).is_err());
+        let ntp = catalog.service_registry(NTP)?;
+        assert!(ntp.loaded(NTP).is_none());
+        catalog.configure_kafka(
+            Arc::new(VersionCache::new(temp.path().to_owned())),
+            Arc::default(),
+            Arc::new(|_| panic!("Java must remain lazy")),
+        )?;
+        let kafka = catalog.service_registry(KAFKA)?;
+        assert!(kafka.loaded(KAFKA).is_none());
+        let result = catalog.with_registry(&ModuleRegistry::default(), KAFKA, |_| -> Result<()> {
+            panic!("missing install")
+        });
+        assert_eq!(result.unwrap_err().code, "plugin_unavailable");
+        assert!(!temp.path().join(KAFKA).exists());
+        assert!(!temp.path().join(NTP).exists());
+        Ok(())
     }
 }

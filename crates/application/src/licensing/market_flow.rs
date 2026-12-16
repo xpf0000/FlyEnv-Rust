@@ -1,4 +1,5 @@
 //! PH08–11 via AppContext. Only the child sees the registry override and synthetic identity.
+mod kafka_flow;
 mod mcp_flow;
 mod ntp_flow;
 mod shortcut_flow;
@@ -87,7 +88,9 @@ fn marketplace_install_reinstall_upgrade_and_uninstall() -> Result<()> {
         );
         assert_eq!(fs::read_to_string(base.join("isolated"))?, url);
         fs::create_dir(base.join("data"))?;
-        if base.join("ntp-package").is_file() {
+        if base.join("kafka-package").is_file() {
+            kafka_flow::verify(&base, &url)?;
+        } else if base.join("ntp-package").is_file() {
             ntp_flow::verify(&base, &url)?;
         } else if base.join("memory-package").is_file() {
             memory_flow(&base, &url)?;
@@ -120,7 +123,27 @@ fn approved_ntp_package_and_host_lifecycle() -> Result<()> {
     isolated(None, None, Some(Path::new(&package)))
 }
 fn isolated(package: Option<&Path>, shortcuts: Option<&Path>, ntp: Option<&Path>) -> Result<()> {
-    let tmp = tempfile::tempdir()?;
+    sandbox(package, shortcuts, ntp, None)
+}
+#[test]
+#[ignore = "Requires the pinned Kafka archive and a verified Kafka binary directory with Java 17+"]
+fn approved_kafka_package_and_host_lifecycle() -> Result<()> {
+    let package = env::var_os("FLYENV_TEST_KAFKA_ARCHIVE").expect("pinned archive");
+    sandbox(None, None, None, Some(Path::new(&package)))
+}
+fn sandbox(
+    package: Option<&Path>,
+    shortcuts: Option<&Path>,
+    ntp: Option<&Path>,
+    kafka: Option<&Path>,
+) -> Result<()> {
+    let tmp = tempfile::Builder::new()
+        .prefix(if kafka.is_some() {
+            "测试 Kafka "
+        } else {
+            ".tmp"
+        })
+        .tempdir()?;
     let base = tmp.path().canonicalize()?;
     let home = base.join("home");
     fs::create_dir(&home)?;
@@ -148,6 +171,14 @@ fn isolated(package: Option<&Path>, shortcuts: Option<&Path>, ntp: Option<&Path>
             "licensing::market_flow::marketplace_install_reinstall_upgrade_and_uninstall",
             "--nocapture",
         ]);
+    if let Some(file) = kafka {
+        fs::copy(file, base.join("kafka-package"))?;
+        child.env(
+            "FLYENV_TEST_KAFKA_BIN",
+            env::var_os("FLYENV_TEST_KAFKA_BIN").expect("Kafka launcher"),
+        );
+        child.env("LANG", "en_US.UTF-8");
+    }
     if let Some(file) = ntp {
         fs::copy(file, base.join("ntp-package"))?;
         child.env("NO_PROXY", "127.0.0.1,localhost,::1");

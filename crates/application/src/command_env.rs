@@ -84,11 +84,15 @@ impl AppContext {
             .request(false, || command_env::reveal_interpreter(&self.root, id))
     }
 
-    fn change_alias(&self, p: AliasRequest) -> Result<command_env::Snapshot> {
-        let resolve = || self.modules.command_item(&p.module, &p.bin);
+    fn change_alias(
+        &self,
+        registry: &crate::registry::ModuleRegistry,
+        p: &AliasRequest,
+    ) -> Result<command_env::Snapshot> {
+        let resolve = || registry.command_item(&p.module, &p.bin);
         let selection = resolve()?;
         let item = &selection.item;
-        let module = self.modules.get(&p.module)?;
+        let module = registry.get(&p.module)?;
         let provider = module
             .installations()
             .ok_or_else(|| Error::new("unsupported_capability", "installations"))?;
@@ -155,29 +159,38 @@ impl AppContext {
             }
             "setCommandPath" => {
                 let p: CommandPathRequest = routes::parse(body)?;
-                let resolve = || self.modules.command_item(&p.module, &p.bin);
-                let selection = resolve()?;
-                let item = &selection.item;
-                let module = self.modules.get(&p.module)?;
-                let provider = module
-                    .installations()
-                    .ok_or_else(|| Error::new("unsupported_capability", "installations"))?;
-                command_env::change(
-                    &self.root,
-                    &p.revision,
-                    ProfileApproval {
-                        confirmed: p.confirmed,
-                    },
-                    Change::Path {
-                        flag: module.manifest().type_flag,
-                        item,
-                        enabled: p.enabled,
-                        python: provider.needs_python_shims(),
-                    },
-                    || selection.check_scan(resolve()?),
-                )?
+                self.plugins
+                    .with_registry(&self.modules, &p.module, |registry| {
+                        let resolve = || registry.command_item(&p.module, &p.bin);
+                        let selection = resolve()?;
+                        let item = &selection.item;
+                        let module = registry.get(&p.module)?;
+                        let provider = module
+                            .installations()
+                            .ok_or_else(|| Error::new("unsupported_capability", "installations"))?;
+                        command_env::change(
+                            &self.root,
+                            &p.revision,
+                            ProfileApproval {
+                                confirmed: p.confirmed,
+                            },
+                            Change::Path {
+                                flag: module.manifest().type_flag,
+                                item,
+                                enabled: p.enabled,
+                                python: provider.needs_python_shims(),
+                            },
+                            || selection.check_scan(resolve()?),
+                        )
+                    })?
             }
-            "changeAlias" => self.change_alias(routes::parse(body)?)?,
+            "changeAlias" => {
+                let p: AliasRequest = routes::parse(body)?;
+                self.plugins
+                    .with_registry(&self.modules, &p.module, |registry| {
+                        self.change_alias(registry, &p)
+                    })?
+            }
             "repairProfiles" => {
                 let p: ProfileRequest = routes::parse(body)?;
                 command_env::change(

@@ -71,10 +71,25 @@ const createNtpModule = () => {
     },
   }
 }
+dependencies.set("./Kafka/Module", { createKafkaModule: openJava => ({ ...base, typeFlag: "kafka", openJava }) })
 dependencies.set("./NtpServer/Module", { createNtpModule })
 for (const path of ["./AIMemory/render/Index", "./CommandShortcuts/render/manager", "./CommandShortcuts/render/Index"])
   dependencies.set(path, {})
 const { beginPluginChange, registerPlugins } = load("plugins/Registry.tsx")
+{
+  const java = { ...base, typeFlag: "java" }
+  const profile = new AppModules("macOS", [setup, java])
+  profile.applyVisibility({ java: false })
+  registerPlugins(profile, { items: [{ id: "kafka", module: "kafka", executable: true }] })
+  assert(profile.select("kafka"))
+  assert(!profile.select("java"))
+  profile.get("kafka").openJava()
+  assert.equal(profile.selected(), java)
+  assert(!profile.isVisible("java"))
+  assert(!profile.navigation().includes(java))
+  assert(profile.select("kafka"))
+  assert(!profile.select("java"))
+}
 const catalog = () => ({
   items: active ? [{ id, module: id, executable: true, enabledPreference: true, version: "0.1.7" }] : [],
 })
