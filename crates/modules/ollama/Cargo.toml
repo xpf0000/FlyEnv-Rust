@@ -1,0 +1,19 @@
+[package]
+name = "flyenv-ollama"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+flyenv-core = { path = "../../core" }
+flyenv-module-api = { path = "../../module-api" }
+flyenv-platform = { path = "../../platform" }
+flyenv-shared = { path = "../../shared" }
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "stream"] }
+tempfile = "3"
+flyenv-terminal = {path = "../../terminal"}
+sha2 = "0.10"
+serde_json = "1"
+tar = "0.4"
+flate2 = {version = "1", default-features = false, features = ["zlib-rs"]}
+serde = { version = "1", features = ["derive"] }

@@ -1,0 +1,18 @@
+{
+  "module": "ollama",
+  "Empty": {},
+  "Model": {"name": "string", "size": "string"},
+  "Group": {"name": "string", "children": "Model[]"},
+  "Hardware": {"ramMib": "u32", "vramMib": "u32"},
+  "Action": ["pull", "remove"],
+  "Target": {"bin":"string","pid":"u32","generation":"uint53"},
+  "LocalRequest": {"target":"Target?"},
+  "Change": {"action": "Action", "name": "string", "target": "Target", "rows": "u32", "cols": "u32", "resumeOnly": "boolean"},
+  "Opened": {"id": "uint53", "pid": "u32?", "resumed": "boolean"},
+  "operations": {
+    "localModels": {"args": "LocalRequest", "result": "Model[]"},
+    "modelLibrary": {"args": "Empty", "result": "Group[]"},
+    "hardware": {"args": "Empty", "result": "Hardware"},
+    "modelOpen": {"args": "Change", "result": "Opened"}
+  }
+}

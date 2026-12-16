@@ -690,6 +690,7 @@ dependencies = [
  "flyenv-nginx",
  "flyenv-node",
  "flyenv-numa",
+ "flyenv-ollama",
  "flyenv-php",
  "flyenv-platform",
  "flyenv-postgresql",
@@ -1206,6 +1207,24 @@ dependencies = [
  "serde",
  "tempfile",
  "toml_edit",
+]
+
+[[package]]
+name = "flyenv-ollama"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "flyenv-terminal",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tar",
+ "tempfile",
 ]
 
 [[package]]

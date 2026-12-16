@@ -650,6 +650,21 @@ pub(crate) fn register(
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        let model_terminals = Arc::clone(&terminal.terminals);
+        registry.register(flyenv_ollama::MANIFEST, move || {
+            Ok(Arc::new(flyenv_ollama::OllamaModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+                model_terminals.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
         registry.register(flyenv_zincsearch::MANIFEST, move || {
             Ok(Arc::new(flyenv_zincsearch::ZincSearchModule::new(
                 &directory,

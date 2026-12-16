@@ -17,6 +17,7 @@ interface FieldsProps<K extends string> {
   choices?: Partial<Record<K, {value: string; title: string}[]>>
   drawer?: boolean
   userFile?: boolean
+  blankPlaceholder?: boolean
   file?: { names: ReadonlySet<K>; choose(current: string): Promise<string | null> }
   masked?: K
 }
@@ -117,7 +118,8 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
                         <Field
                           id={"common-" + name()}
                           masked={p.masked === name()}
-                          placeholder={name()}
+                          label={name()}
+                          placeholder={p.blankPlaceholder ? "" : name()}
                           value={value(name())}
                           disabled={readOnly(name()) || !parsed().entries.has(name())}
                           onChange={(v) => change(name(), v)}

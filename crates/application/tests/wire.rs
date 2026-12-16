@@ -602,6 +602,30 @@ fn serialize_bridge_contracts() {
         {
             assert!(app.request("numa.ext.webUrl", r#"{"port":5380}"#).is_err());
             samples["modules"]["numa"] = json!({"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("numa.ext.webUrl","{}").unwrap()).unwrap()}});
+            let target = json!({"bin":"/fixture/ollama","generation":3,"pid":123});
+            let change = json!({"target":target,"action":"pull","name":"qwen3:0.6b","resumeOnly":false,"rows":24,"cols":80});
+            assert!(
+                app.request("ollama.ext.modelOpen", &change.to_string())
+                    .is_err()
+            );
+            assert!(
+                app.request("ollama.ext.modelLibrary", r#"{"url":"other"}"#)
+                    .is_err()
+            );
+            assert!(
+                app.request(
+                    "ollama.ext.localModels",
+                    &json!({"target":target}).to_string()
+                )
+                .is_err()
+            );
+            let model = json!({"name":"qwen3:0.6b","size":"523 MB"});
+            samples["modules"]["ollama"] = json!({
+               "modelOpen":{"args":change,"result":opened(Some(42))},
+               "localModels":{"args":{"target":target},"result":[model]},
+               "modelLibrary":{"args":{},"result":[{"name":"qwen3","children":[model]}]},
+               "hardware":{"args":{},"result":{"ramMib":16384,"vramMib":16384}}
+            });
             let mut dns = json!({});
             for (name, args) in [
                 ("state", json!({})),

@@ -73,6 +73,7 @@ flyenv-js-runtime = { path = "../modules/js-runtime" }
 flyenv-qdrant = { path = "../modules/qdrant" }
 flyenv-rnacos = { path = "../modules/rnacos" }
 flyenv-numa = { path = "../modules/numa" }
+flyenv-ollama = { path = "../modules/ollama" }
 flyenv-zincsearch = { path = "../modules/zincsearch" }
 flyenv-rustfs = { path = "../modules/rustfs" }
 flyenv-dns = { path = "../modules/dns" }
