@@ -40,10 +40,13 @@ def run(base, shots, locale, width, theme):
         assert defaults == json.loads(config.with_name("dns.default.json").read_text())
         assert defaults["resolveIP"]["phpmyadmin.test"] == "127.0.0.1"
         assert defaults["resolveServer"][0] == ("1.1.1.1" if locale == "en" else "223.5.5.5")
-        config.write_text(json.dumps(dict(defaults, bind="127.0.0.1", extra="keep"), indent=2))
         step(press("tab-config") + wait("dns-config-editor") + shot("config")
              + press("tab-common") + wait("common-bind") + shot("common")
-             + press("common-bind") + label("0.0.0.0") + shot("bind")
+             + press("common-bind") + shot("bind") + 'await app.press("role:option[0.0.0.0]")\n'
+             + press("tab-service") + wait("dns-start"))
+        config.write_text(json.dumps(dict(defaults, bind="127.0.0.1", extra="keep"), indent=2))
+        step(press("tab-config") + press("tab-common") + wait("common-bind") + label("127.0.0.1")
+             + press("common-bind") + label("0.0.0.0") + shot("bind-custom")
              + 'await app.press("text:0.0.0.0")\nawait app.waitUntil(()=>app.enabled("id:config-save"))\n'
              + press("config-save") + wait("notice-close") + press("notice-close"))
         saved = json.loads(config.read_text())

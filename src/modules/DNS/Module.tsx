@@ -110,18 +110,27 @@ export function createDnsModule() {
       return () => { visible = false }
     }
 
+    const reloadNeeded = signal(false)
     const document = new DocumentController({
-      read: client.readConfig, save: client.saveConfig, fail,
+      read: async () => {
+        const file = await client.readConfig()
+        reloadNeeded.set(false)
+        return file
+      },
+      save: client.saveConfig,
+      fail: error => { reloadNeeded.set(true); fail(error) },
       discard: () => confirm(t("reload"), t("discard")),
-      saved: file => { notify("saved", file.path); void refresh() },
+      saved: file => { reloadNeeded.set(false); notify("saved", file.path); void refresh() },
     })
     const tabs = [
       { id: "service", title: () => t("service"), page: () =>
         <Service status={status()} busy={busy()} observe={observe} control={control}
           rows={history()} clearing={clearing()} clear={clear} /> },
-      { id: "config", title: () => t("config"), page: () =>
-        <Configuration document={document} editorId="dns-config-editor" tools={client.configTools} language="json"
-          common={setValid => <Common document={document} addresses={status()?.addresses ?? []} setValid={setValid} />} /> },
+      { id: "config", title: () => t("config"), page: () => {
+        if (document.file() && !document.dirty()) void document.load()
+        return <Configuration fileCard reloadNeeded={reloadNeeded} document={document} editorId="dns-config-editor" tools={client.configTools} language="json"
+          common={setValid => <Common document={document} addresses={status()?.addresses ?? []} setValid={setValid} />} />
+      } },
     ]
     return {
       page: () => <ModulePage id="dns-tabs" tabs={tabs} selected={tab()} onChange={tab.set} />,

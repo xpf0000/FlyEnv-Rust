@@ -27,7 +27,7 @@ function edit(text: string, name: "bind", value: string | null) {
 }
 
 export function Common(p: { document: DocumentController; addresses: string[]; setValid(valid: boolean): void }) {
-  return <CommonFields<"bind"> document={p.document} setValid={p.setValid} names={["bind"]}
+  return <CommonFields<"bind"> userFile document={p.document} setValid={p.setValid} names={["bind"]}
     defaults={{ bind: "0.0.0.0" }} inspect={inspect} edit={edit} hint={() => "Bind IP Address"}
     choices={{ bind: ["0.0.0.0", ...p.addresses].map(value => ({ value, title: value })) }} />
 }

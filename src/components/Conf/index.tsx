@@ -36,6 +36,7 @@ export function Configuration(p: {
   editorId: string
   header?: JSX.Element
   fileCard?: boolean
+  reloadNeeded?: () => boolean
   missingFile?: string
   language?: string
   documentation?: string
@@ -336,7 +337,7 @@ export function Configuration(p: {
             onPress={() => p.check?.run()}
           />
         </If>
-        <If when={extraCommands || !!p.userFile?.reloadNeeded()}>
+        <If when={extraCommands || !!p.reloadNeeded?.() || !!p.userFile?.reloadNeeded()}>
           <IconButton
             id="config-reload"
             name="Refresh"
