@@ -1,5 +1,5 @@
 import { signal } from "nsh"
-import type { Download, Installation } from "../bridge"
+import type { Download, Installation, Version } from "../bridge"
 import type { ModuleClient } from "../bridge/ModuleClient"
 import type { serviceInstallationTable } from "../components/ServiceManager/Installations"
 import { managedArchiveSource } from "../components/VersionManager/ManagedArchiveSource"
@@ -61,6 +61,7 @@ function progress(client: Client) {
 export function parallelArchiveSource(client: Client, table: Table, options: {
   module: string
   label: string
+  refreshCatalog?(): Promise<Version[]>
   name(version: string): string
   matches(directory: string, bin: string, version: string): boolean
 }) {
@@ -105,7 +106,7 @@ export function parallelArchiveSource(client: Client, table: Table, options: {
       void catalog.refresh()
       return () => {}
     },
-    refresh: () => catalog.refresh(),
+    refresh: () => catalog.refresh(options.refreshCatalog),
     forRow: item => rows().get(item.version) ?? idle,
     active: () => !!active(),
     busy: () => catalog.busy() || Array.from(rows().values()).some(row => row.busy()),

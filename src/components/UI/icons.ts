@@ -1,4 +1,6 @@
 import AiMemoryIcon from "../../../assets/icons/ai-memory.svg"
+import FrpcIcon from "../../../assets/icons/frpc.svg"
+import FrpsIcon from "../../../assets/icons/frps.svg"
 import KafkaIcon from "../../../assets/icons/kafka.svg"
 import NtpIcon from "../../../assets/icons/ntp-server.svg"
 import Check from "../../../assets/icons/element-plus/Check.svg"
@@ -122,6 +124,8 @@ import LoadDefault from "../../../assets/icons/load-default.svg"
 import logo from "../../../assets/flyenv.png"
 export const images = {
   "ai-memory": AiMemoryIcon,
+  frpc: FrpcIcon,
+  frps: FrpsIcon,
   kafka: KafkaIcon,
   "ntp-server": NtpIcon,
   Reading, Check,

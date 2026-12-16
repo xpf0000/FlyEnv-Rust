@@ -71,6 +71,7 @@ const createNtpModule = () => {
     },
   }
 }
+dependencies.set("./Frp/Module", {})
 dependencies.set("./Kafka/Module", { createKafkaModule: openJava => ({ ...base, typeFlag: "kafka", openJava }) })
 dependencies.set("./NtpServer/Module", { createNtpModule })
 for (const path of ["./AIMemory/render/Index", "./CommandShortcuts/render/manager", "./CommandShortcuts/render/Index"])

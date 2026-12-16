@@ -1,0 +1,168 @@
+{
+  "module": "frpc",
+  "Empty": {},
+  "Transfer": {
+    "version": "string"
+  },
+  "TransferState": [
+    "idle",
+    "downloading",
+    "verifying",
+    "installing",
+    "installed",
+    "cancelled",
+    "error"
+  ],
+  "Progress": {
+    "state": "TransferState",
+    "version": "string",
+    "bytes": "uint53",
+    "total": "uint53?",
+    "speed": "number",
+    "percent": "number?",
+    "error": "string?",
+    "sha256": "string?",
+    "warning": "string?",
+    "metadataSource": "string?"
+  },
+  "Language": {
+    "zh": "boolean"
+  },
+  "ConfigRow": {
+    "name": "string",
+    "path": "string",
+    "active": "boolean",
+    "note": "string"
+  },
+  "Profile": {
+    "zh": "boolean",
+    "name": "string"
+  },
+  "ProfileNote": {
+    "zh": "boolean",
+    "name": "string",
+    "note": "string"
+  },
+  "ProxyInput": {
+    "name": "string",
+    "type": "string",
+    "localIP": "string",
+    "localPort": "number",
+    "remotePort": "number",
+    "customDomains": "string[]",
+    "crtPath": "string",
+    "keyPath": "string",
+    "multiplexer": "string"
+  },
+  "ProxyRow": {
+    "name": "string",
+    "type": "string",
+    "localIP": "string",
+    "localPort": "number",
+    "remotePort": "number",
+    "customDomains": "string[]",
+    "crtPath": "string",
+    "keyPath": "string",
+    "multiplexer": "string",
+    "editable": "boolean"
+  },
+  "Proxies": {
+    "profile": "string",
+    "rows": "ProxyRow[]"
+  },
+  "AddProxy": {
+    "zh": "boolean",
+    "profile": "string",
+    "proxy": "ProxyInput"
+  },
+  "UpdateProxy": {
+    "zh": "boolean",
+    "profile": "string",
+    "proxy": "ProxyInput",
+    "name": "string"
+  },
+  "RemoveProxy": {
+    "zh": "boolean",
+    "name": "string",
+    "profile": "string"
+  },
+  "RawTarget": {
+    "zh": "boolean",
+    "name?": "string"
+  },
+  "RawConfig": {
+    "name": "string",
+    "content": "string"
+  },
+  "SaveRawConfig": {
+    "zh": "boolean",
+    "name": "string",
+    "previous": "string",
+    "content": "string"
+  },
+  "Release": {
+    "version": "string",
+    "url": "string",
+    "installed": "boolean",
+    "managed": "boolean",
+    "removalIdentity?": "string"
+  },
+  "operations": {
+    "refreshCatalog": {
+      "args": "Empty",
+      "result": "Release[]"
+    },
+    "transfers": {
+      "args": "Empty",
+      "result": "Progress[]"
+    },
+    "cancelTransfer": {
+      "args": "Transfer",
+      "result": "Progress"
+    },
+    "listConfigs": {
+      "args": "Language",
+      "result": "ConfigRow[]"
+    },
+    "createConfig": {
+      "args": "ProfileNote",
+      "result": "boolean"
+    },
+    "setConfigNote": {
+      "args": "ProfileNote",
+      "result": "boolean"
+    },
+    "setActiveConfig": {
+      "args": "Profile",
+      "result": "boolean"
+    },
+    "deleteConfig": {
+      "args": "Profile",
+      "result": "boolean"
+    },
+    "getProxies": {
+      "args": "Language",
+      "result": "Proxies"
+    },
+    "addProxy": {
+      "args": "AddProxy",
+      "result": "boolean"
+    },
+    "updateProxy": {
+      "args": "UpdateProxy",
+      "result": "boolean"
+    },
+    "removeProxy": {
+      "args": "RemoveProxy",
+      "result": "boolean"
+    },
+    "getRawConfig": {
+      "args": "RawTarget",
+      "result": "RawConfig"
+    },
+    "saveRawConfig": {
+      "args": "SaveRawConfig",
+      "result": "boolean"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "module": "frps",
+  "Empty": {},
+  "Transfer": {
+    "version": "string"
+  },
+  "TransferState": [
+    "idle",
+    "downloading",
+    "verifying",
+    "installing",
+    "installed",
+    "cancelled",
+    "error"
+  ],
+  "Progress": {
+    "state": "TransferState",
+    "version": "string",
+    "bytes": "uint53",
+    "total": "uint53?",
+    "speed": "number",
+    "percent": "number?",
+    "error": "string?",
+    "sha256": "string?",
+    "warning": "string?",
+    "metadataSource": "string?"
+  },
+  "Release": {
+    "version": "string",
+    "url": "string",
+    "installed": "boolean",
+    "managed": "boolean",
+    "removalIdentity?": "string"
+  },
+  "operations": {
+    "refreshCatalog": {
+      "args": "Empty",
+      "result": "Release[]"
+    },
+    "transfers": {
+      "args": "Empty",
+      "result": "Progress[]"
+    },
+    "cancelTransfer": {
+      "args": "Transfer",
+      "result": "Progress"
+    },
+    "getDashboard": {
+      "args": "Empty",
+      "result": "string"
+    }
+  }
+}

@@ -13,6 +13,14 @@ use std::{
     sync::{Arc, LazyLock, OnceLock, RwLock},
 };
 
+const FRPC: &str = flyenv_frp::frpc::MANIFEST.type_flag;
+const FRPS: &str = flyenv_frp::frps::MANIFEST.type_flag;
+static FRPC_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("frpc.json")).expect("reviewed frpc manifest")
+});
+static FRPS_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("frps.json")).expect("reviewed frps manifest")
+});
 const NTP: &str = flyenv_ntp_server::MANIFEST.type_flag;
 const KAFKA: &str = flyenv_kafka::MANIFEST.type_flag;
 static NTP_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
@@ -37,6 +45,8 @@ struct KafkaDependencies {
 
 #[derive(Default)]
 pub(super) struct Services {
+    frpc: Slot,
+    frps: Slot,
     ntp: Slot,
     kafka: Slot,
     dependencies: OnceLock<KafkaDependencies>,
@@ -70,6 +80,8 @@ impl Slot {
 impl Services {
     pub(super) fn slot(&self, id: &str) -> Option<&Slot> {
         match id {
+            FRPC => Some(&self.frpc),
+            FRPS => Some(&self.frps),
             NTP => Some(&self.ntp),
             KAFKA => Some(&self.kafka),
             _ => None,
@@ -86,6 +98,8 @@ impl Services {
                 continue;
             }
             let expected = match item.id.as_str() {
+                FRPC => &*FRPC_PACKAGE,
+                FRPS => &*FRPS_PACKAGE,
                 NTP => &*NTP_PACKAGE,
                 KAFKA if self.dependencies.get().is_some() => &*KAFKA_PACKAGE,
                 _ => continue,
@@ -105,12 +119,38 @@ impl Services {
         }
         Ok(())
     }
+    fn each(&self, mut run: impl FnMut(&str, &Slot) -> Result<()>) -> Result<()> {
+        let mut result = Ok(());
+        // Drain clients before servers. Keep trying after the first error.
+        for (id, slot) in [
+            (NTP, &self.ntp),
+            (KAFKA, &self.kafka),
+            (FRPC, &self.frpc),
+            (FRPS, &self.frps),
+        ] {
+            result = result.and(run(id, slot));
+        }
+        result
+    }
     fn shutdown(&self) -> Result<()> {
-        // Evaluate both independently, retaining the first failure.
-        self.ntp.shutdown().and(self.kafka.shutdown())
+        self.each(|_, slot| slot.shutdown())
     }
 }
 
+fn frp_registry<const CLIENT: bool>(
+    root: std::path::PathBuf,
+    manifest: flyenv_module_api::module::ModuleManifest,
+) -> Result<ModuleRegistry> {
+    let mut registry = ModuleRegistry::default();
+    registry.register(manifest, move || {
+        let settings = root.clone();
+        Ok(Arc::new(flyenv_frp::FrpModule::<CLIENT>::with_locale(
+            &root,
+            move || crate::settings::get(&settings).is_ok_and(|s| s.is_chinese()),
+        )?))
+    })?;
+    Ok(registry)
+}
 impl Catalog {
     // Configured only by the full application composition. Keep the dependencies
     // in memory without opening Kafka's directory until an authorized request.
@@ -134,6 +174,8 @@ impl Catalog {
     fn service_registry(&self, id: &str) -> Result<ModuleRegistry> {
         let root = self.runtime.root.clone();
         match id {
+            FRPC => frp_registry::<true>(root, flyenv_frp::frpc::MANIFEST),
+            FRPS => frp_registry::<false>(root, flyenv_frp::frps::MANIFEST),
             NTP => {
                 let mut registry = ModuleRegistry::default();
                 registry.register(flyenv_ntp_server::MANIFEST, move || {
@@ -186,8 +228,7 @@ impl Catalog {
         report: &Report,
     ) -> Result<()> {
         let services = &self.runtime.services;
-        self.reconcile_service(builtins, report, NTP, &services.ntp)
-            .and(self.reconcile_service(builtins, report, KAFKA, &services.kafka))
+        services.each(|id, slot| self.reconcile_service(builtins, report, id, slot))
     }
 
     // An external removal or invalid manifest must not orphan a live service.

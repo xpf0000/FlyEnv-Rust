@@ -1479,6 +1479,7 @@ dependencies = [
  "flyenv-dns",
  "flyenv-elasticsearch",
  "flyenv-etcd",
+ "flyenv-frp",
  "flyenv-ftp-srv",
  "flyenv-git",
  "flyenv-golang",
@@ -1733,6 +1734,28 @@ dependencies = [
  "serde_yaml_ng",
  "sha2 0.10.9",
  "tempfile",
+]
+
+[[package]]
+name = "flyenv-frp"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "getrandom 0.3.4",
+ "libc",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "toml 0.8.23",
+ "toml_edit 0.22.27",
+ "url",
 ]
 
 [[package]]

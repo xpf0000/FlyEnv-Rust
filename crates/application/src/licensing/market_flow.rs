@@ -1,4 +1,5 @@
 //! PH08–11 via AppContext. Only the child sees the registry override and synthetic identity.
+mod frp_flow;
 mod kafka_flow;
 mod mcp_flow;
 mod ntp_flow;
@@ -88,7 +89,9 @@ fn marketplace_install_reinstall_upgrade_and_uninstall() -> Result<()> {
         );
         assert_eq!(fs::read_to_string(base.join("isolated"))?, url);
         fs::create_dir(base.join("data"))?;
-        if base.join("kafka-package").is_file() {
+        if base.join("frpc-package").is_file() {
+            frp_flow::verify(&base, &url)?;
+        } else if base.join("kafka-package").is_file() {
             kafka_flow::verify(&base, &url)?;
         } else if base.join("ntp-package").is_file() {
             ntp_flow::verify(&base, &url)?;
@@ -123,19 +126,26 @@ fn approved_ntp_package_and_host_lifecycle() -> Result<()> {
     isolated(None, None, Some(Path::new(&package)))
 }
 fn isolated(package: Option<&Path>, shortcuts: Option<&Path>, ntp: Option<&Path>) -> Result<()> {
-    sandbox(package, shortcuts, ntp, None)
+    sandbox(package, shortcuts, ntp, None, None)
 }
 #[test]
 #[ignore = "Requires the pinned Kafka archive and a verified Kafka binary directory with Java 17+"]
 fn approved_kafka_package_and_host_lifecycle() -> Result<()> {
     let package = env::var_os("FLYENV_TEST_KAFKA_ARCHIVE").expect("pinned archive");
-    sandbox(None, None, None, Some(Path::new(&package)))
+    sandbox(None, None, None, Some(Path::new(&package)), None)
+}
+#[test]
+#[ignore = "Requires pinned frpc and frps plugins and the private official binary pair"]
+fn approved_frp_package_and_host_lifecycle() -> Result<()> {
+    let dir = env::var_os("FLYENV_TEST_FRP_PLUGINS").expect("pinned plugins");
+    sandbox(None, None, None, None, Some(Path::new(&dir)))
 }
 fn sandbox(
     package: Option<&Path>,
     shortcuts: Option<&Path>,
     ntp: Option<&Path>,
     kafka: Option<&Path>,
+    frp: Option<&Path>,
 ) -> Result<()> {
     let tmp = tempfile::Builder::new()
         .prefix(if kafka.is_some() {
@@ -171,6 +181,18 @@ fn sandbox(
             "licensing::market_flow::marketplace_install_reinstall_upgrade_and_uninstall",
             "--nocapture",
         ]);
+    if let Some(dir) = frp {
+        for (id, version) in [("frpc", "0.4.9"), ("frps", "0.3.1")] {
+            fs::copy(
+                dir.join(format!("{id}-{version}.flyenv-plugin")),
+                base.join(format!("{id}-package")),
+            )?;
+        }
+        child.env(
+            "FLYENV_TEST_FRP_ROOT",
+            env::var_os("FLYENV_TEST_FRP_ROOT").expect("verified private archive directory"),
+        );
+    }
     if let Some(file) = kafka {
         fs::copy(file, base.join("kafka-package"))?;
         child.env(

@@ -47,13 +47,13 @@ export class StaticController {
 
   constructor(private readonly provider: StaticOperations) {}
 
-  refresh(): Promise<boolean> {
+  refresh(load?: StaticOperations["catalog"]): Promise<boolean> {
     if (this.disposed) return Promise.resolve(false)
     if (this.catalogRequest) return this.catalogRequest
     this.loading.set(true)
     this.error.set("")
     this.catalogRequest = Promise.resolve()
-      .then(() => this.provider.catalog())
+      .then(() => load ? load() : this.provider.catalog())
       .then((items) => {
         if (this.disposed) return false
         const occurrences = new Map<string, number>()

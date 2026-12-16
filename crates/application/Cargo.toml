@@ -75,6 +75,7 @@ flyenv-interpreters = { path = "../modules/interpreters" }
 flyenv-js-runtime = { path = "../modules/js-runtime" }
 flyenv-qdrant = { path = "../modules/qdrant" }
 flyenv-ntp-server = { path = "../modules/ntp-server" }
+flyenv-frp = { path = "../modules/frp" }
 flyenv-kafka = { path = "../modules/kafka" }
 flyenv-rnacos = { path = "../modules/rnacos" }
 flyenv-cliproxyapi = { path = "../modules/cliproxyapi" }

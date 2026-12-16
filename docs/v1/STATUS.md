@@ -36,7 +36,7 @@
 | 快捷命令 | [CS01–18](modules/command-shortcuts.md) 已接入原生入口和本地存储。[官方包、控制器和双语实窗](evidence/macos/command-shortcuts.md)及[后审修正](reviews/command-shortcuts-post.md)覆盖损坏重试、两级排序、停用和迟到结果。待隔离桌面验证 Finder 与 Terminal 交接及市场 UI 热切换。 |
 | NTP Server 插件 | [NTP01–18](modules/ntp-plugin.md) 和 PH18 已接入。[官方包、三模式 UDP、停用重装和 40 张双语窗口](evidence/macos/ntp-plugin.md)实测通过。[后审](reviews/ntp-plugin-post.md)已复验目录替换和热撤销。[视觉复核](reviews/ntp-plugin-visual.md)已复拍中文七列。整体状态损坏后停止已实测。待复跑未固定摘要窗口。 |
 | Kafka 插件 | [KAF01–21](modules/kafka-plugin.md) 接入。Apache 4.4.0 安装与缓存重装、Java 25 真实生命周期、Java 21 两语言 48 张实窗、主题重读与配置隔离见[实测](evidence/macos/kafka-plugin.md)、[后审](reviews/kafka-plugin-post.md)和[视觉核差](reviews/kafka-plugin-visual.md)。同页手动刷新失败保留旧行、受管卸载完整窗口和全局交接仍待验证。 |
-| FRP 插件 | [frpc、frps 前审](reviews/frp-plugin-pre.md)和[原版 76 张](evidence/macos/original/frp-plugin/README.md)已核验。按[实施清单](modules/frp-plugin.md)接入官方包、配置、代理和服务。实测只使用回环与隔离凭据。 |
+| FRP 插件 | [FRP01–17](modules/frp-plugin.md)已接入。官方 0.72.1 两端同包下载、缓存重装、真实回环、三次收发与过期代次、日志换链及 72 张双语实窗见[实测](evidence/macos/frp-plugin.md)、[后审](reviews/frp-plugin-post.md)与[视觉复核](reviews/frp-plugin-visual.md)。旧根迁移、环境模板范围、证书选择器、托盘及分组仍需跟进。 |
 | OpenSearch 插件 | [OSP01–27 前审](reviews/opensearch-plugin-pre.md)通过。[主清单](modules/opensearch-plugin.md)限定 Homebrew 和本地扫描，待原版窗口、迁移和实测。 |
 | Pure-FTPd | [PFT1–2](modules/ftp.md) [双语窗口、真实私有账户与模拟通信](evidence/macos/pure-ftpd.md) 已验版本和模板、账户文件、退出重试。待授权环境验证签名 Helper 和受管 job。 |
 | MkCert | [MKC1–6](modules/mkcert.md) 已接入，官方单文件冷网、缓存及[双语原生窗口](evidence/macos/mkcert.md)实测通过，覆盖部分失败、重试、确认前换密钥和重开。系统信任安装、Finder 和 MCP 待验。 |

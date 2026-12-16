@@ -1,0 +1,70 @@
+// UI messages from FlyEnv c39c72d plugins/frp-shared/lang/{en,zh}.ts
+import { registerMessages, t } from "../../lang"
+
+const messages = {
+  proxies: ["Proxies", "代理"],
+  profiles: ["Profiles", "配置列表"],
+  addProxy: ["Add proxy", "添加代理"],
+  proxyHelp: ["Rules are saved in the startup profile. Saving a rule restarts the client if it is running.", "保存后写入当前启动配置 的 [[proxies]]，服务运行中会自动重启"],
+  name: ["Name", "名称"],
+  type: ["Type", "类型"],
+  localAddress: ["Local address", "本地地址"],
+  remotePort: ["Remote port", "远程端口"],
+  domains: ["Domains", "域名"],
+  actions: ["Actions", "操作"],
+  edit: ["Edit", "编辑"],
+  delete: ["Delete", "删除"],
+  noProxies: ["No proxies yet. Select Add proxy to create one.", "暂无代理，点「添加代理」创建"],
+  editProxy: ["Edit proxy", "编辑代理"],
+  save: ["Save", "保存"],
+  proxyName: ["Proxy name, e.g. web", "代理名称，例如 web"],
+  localIp: ["Local IP (default 127.0.0.1)", "本地 IP，默认 127.0.0.1"],
+  localPort: ["Local port", "本地端口"],
+  domainNames: ["Custom domains, one per line, e.g. web.example.com", "自定义域名，每行一个，例如 web.example.com"],
+  certPath: ["Certificate path (optional for HTTPS)", "证书 crt 路径（留空由 frps 管理证书）"],
+  keyPath: ["Private key path", "证书 key 路径"],
+  tcpMux: ["TCPMUX (hostname routing)", "tcp域名分流"],
+  httpHint: ["Requests are routed by hostname through vhostHTTPPort on the server.", "对外通过 frps 的 vhostHTTPPort 按域名访问，不需要单独分配远程端口"],
+  httpsHint: ["Requests use vhostHTTPSPort on the server. For a local HTTP service, select a certificate and key for https2http.", "对外通过 frps 的 vhostHTTPSPort 按域名访问，证书由 frps 或下方 https2http 处理"],
+  tcpMuxHint: ["TCPMUX routes HTTP CONNECT requests by hostname through tcpmuxHTTPConnectPort on the server.", "对外通过 frps 的 tcpmuxHTTPConnectPort 按域名区分，不需要远程端口"],
+  newProfile: ["New profile", "新建配置"],
+  profileHelp: ["The startup profile is used to start the client. The proxy list shows the rules in that profile.", "「启动使用」的配置文件用于启动服务，代理列表也只作用于它"],
+  configFile: ["Configuration file", "配置文件"],
+  startup: ["Startup", "启动使用"],
+  note: ["Note", "备注"],
+  addNote: ["Add a note", "添加备注"],
+  useAtStartup: ["Use at startup", "设为启动"],
+  noProfiles: ["No configuration files.", "暂无配置文件"],
+  create: ["Create", "创建"],
+  profileName: ["Profile name, e.g. office", "配置文件名，例如 office"],
+  profileNote: ["Note, e.g. office network", "备注，例如 公司办公环境"],
+  confirmTitle: ["Confirm deletion", "提示"],
+  deleteDraft: ["Delete the profile “{name}” and discard its unsaved changes?", "确定删除配置「{name}」并放弃未保存的修改？"],
+  deleteProfile: ["Delete the profile “{name}”?", "确定删除配置「{name}」？"],
+  deleteProxy: ["Delete the proxy “{name}”?", "确定删除代理「{name}」？"],
+  profileCreated: ["Profile created.", "已创建配置"],
+  startupChanged: ["Startup profile changed.", "已切换启动配置"],
+  profileDeleted: ["Profile deleted.", "已删除配置"],
+  proxySaved: ["Proxy saved.", "已保存代理"],
+  proxyDeleted: ["Proxy deleted.", "已删除代理"],
+  chooseCert: ["Select a certificate", "选择证书文件"],
+  chooseKey: ["Select a private key", "选择私钥文件"],
+  pendingRestart: ["The service is changing state. Your changes will apply at the next start.", "服务状态正在变更，配置会在下次启动时生效"],
+  restartFailed: ["The service failed to restart.", "服务重启失败"],
+  applyFailed: ["Changes saved. Could not apply the changes. Check the service and restart it. {error}", "配置已保存。服务未能应用变更，请检查后重启。{error}"],
+  fileMissing: ["Configuration file not found.", "配置文件不存在"],
+  noData: ["No Data", "暂无数据"],
+  timeoutRefresh: ["Request timed out. Refresh to check the result.", "请求超时，请刷新后核对操作结果"],
+  operationFailed: ["Operation failed.", "操作失败"],
+  dashboard: ["Open the frps dashboard", "打开 frps 管理面板"],
+  disabled: ["The frps dashboard is disabled in the configuration.", "配置中未启用 frps 管理面板"],
+} as const
+registerMessages("frp", messages)
+for (const id of ["frpc", "frps"]) {
+  registerMessages(id, {
+    cleanup: [id + " was removed. Some files remain.", "已移除 " + id + "，仍有部分文件需要清理。"],
+  })
+}
+
+export type Key = keyof typeof messages
+export const tr = (key: Key, params?: Record<string, string>) => t("frp." + key, params)

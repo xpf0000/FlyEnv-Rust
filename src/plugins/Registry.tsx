@@ -1,3 +1,4 @@
+import { createFrpcModule, createFrpsModule } from "./Frp/Module"
 import { createKafkaModule } from "./Kafka/Module"
 import { createNtpModule } from "./NtpServer/Module"
 import type { AppModules, ModuleDefinition } from "../core/AppModules"
@@ -36,6 +37,8 @@ const adapters: ModuleDefinition[] = [
   },
 ]
 const services = new Map<string, (modules: AppModules) => ModuleDefinition>([
+  ["frpc", () => createFrpcModule()],
+  ["frps", () => createFrpsModule()],
   ["ntp-server", () => createNtpModule()],
   ["kafka", modules => createKafkaModule(() => { modules.openRelated("java") })],
 ])

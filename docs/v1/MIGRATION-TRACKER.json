@@ -25822,6 +25822,971 @@
           "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
         }
       }
+    },
+    {
+      "id": "FRP01",
+      "owner": "frp 授权注册",
+      "source": [
+        "plugins/frpc/plugin.json",
+        "plugins/frps/plugin.json",
+        "plugins/frpc/render/Module.ts",
+        "plugins/frps/render/Module.ts"
+      ],
+      "implementation": [
+        "crates/application/src/plugins/services.rs",
+        "src/plugins/Frp/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对授权注册。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_frp_package_and_host_lifecycle --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP02",
+      "owner": "frp 页签",
+      "source": [
+        "plugins/frpc/render/Index.vue",
+        "plugins/frps/render/Index.vue"
+      ],
+      "implementation": [
+        "src/plugins/Frp/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对页签。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-frp-plugin.py --language en --screenshots-dir \"$(mktemp -d)\"",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP03",
+      "owner": "frp 发布目录",
+      "source": [
+        "plugins/frp-shared/service.ts"
+      ],
+      "implementation": [
+        "crates/modules/frp/src/releases.rs",
+        "crates/modules/frp/src/releases/github.rs"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对发布目录。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-frp --lib",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP04",
+      "owner": "frp 安装扫描",
+      "source": [
+        "plugins/frp-shared/service.ts"
+      ],
+      "implementation": [
+        "crates/modules/frp/src/releases/archive.rs",
+        "crates/modules/frp/src/packages.rs",
+        "crates/modules/frp/src/discovery.rs"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对安装扫描。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-frp --lib -- --ignored --exact packages::tests::official_pair_shares_one_archive --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP05",
+      "owner": "frp 监管和日志",
+      "source": [
+        "plugins/frp-shared/service.ts",
+        "plugins/frpc/render/Logs.vue",
+        "plugins/frps/render/Logs.vue"
+      ],
+      "implementation": [
+        "crates/modules/frp/src/service.rs",
+        "crates/modules/frp/src/document.rs",
+        "src/plugins/Frp/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对监管和日志。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_frp_package_and_host_lifecycle --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP06",
+      "owner": "frp 配置编辑",
+      "source": [
+        "plugins/frpc/render/Config.vue",
+        "plugins/frps/render/Config.vue"
+      ],
+      "implementation": [
+        "src/plugins/Frp/Config.tsx",
+        "crates/modules/frp/src/document.rs"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对配置编辑。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-frp --lib",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP07",
+      "owner": "frp 服务端默认值",
+      "source": [
+        "plugins/frps/fork/defaults.ts",
+        "plugins/frps/fork/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/frp/src/server.rs"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "REUSE",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对服务端默认值。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-frp --lib",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP08",
+      "owner": "frp 端口预检",
+      "source": [
+        "plugins/frps/fork/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/frp/src/server.rs"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "REUSE",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对端口预检。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_frp_package_and_host_lifecycle --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP09",
+      "owner": "frp 面板",
+      "source": [
+        "plugins/frps/render/controller.ts",
+        "plugins/frps/render/Index.vue",
+        "plugins/frps/fork/index.ts"
+      ],
+      "implementation": [
+        "src/plugins/Frp/Controller.ts",
+        "src/plugins/Frp/Module.tsx",
+        "crates/modules/frp/src/server.rs"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对面板。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_frp_package_and_host_lifecycle --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP10",
+      "owner": "frp 客户端默认值",
+      "source": [
+        "plugins/frpc/fork/profiles.ts",
+        "plugins/frp-shared/files.ts"
+      ],
+      "implementation": [
+        "crates/modules/frp/src/profiles.rs",
+        "crates/modules/frp/src/profiles/files.rs"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "REUSE",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对客户端默认值。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-frp --lib",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP11",
+      "owner": "frp 配置操作",
+      "source": [
+        "plugins/frpc/fork/profiles.ts"
+      ],
+      "implementation": [
+        "crates/modules/frp/src/profiles.rs",
+        "crates/modules/frp/src/operations.rs"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "REUSE",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对配置操作。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-frp --lib",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP12",
+      "owner": "frp 配置列表",
+      "source": [
+        "plugins/frpc/render/ConfigList.vue",
+        "plugins/frpc/render/Index.vue"
+      ],
+      "implementation": [
+        "src/plugins/Frp/Lists.tsx",
+        "src/plugins/Frp/Drawers.tsx",
+        "src/plugins/Frp/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对配置列表。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-frp-plugin.py --language en --screenshots-dir \"$(mktemp -d)\"",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP13",
+      "owner": "frp 代理列表",
+      "source": [
+        "plugins/frpc/render/Proxies.vue"
+      ],
+      "implementation": [
+        "src/plugins/Frp/Lists.tsx"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "REUSE",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对代理列表。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-frp-plugin.py --language en --screenshots-dir \"$(mktemp -d)\"",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP14",
+      "owner": "frp 代理表单",
+      "source": [
+        "plugins/frpc/render/Proxies.vue"
+      ],
+      "implementation": [
+        "src/plugins/Frp/Drawers.tsx",
+        "src/plugins/Frp/Form.ts"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对代理表单。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-frp-plugin.py --language en --screenshots-dir \"$(mktemp -d)\"",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP15",
+      "owner": "frp 输入校验",
+      "source": [
+        "plugins/frpc/config.ts"
+      ],
+      "implementation": [
+        "src/plugins/Frp/Form.ts",
+        "crates/modules/frp/src/proxy.rs"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "REUSE",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对输入校验。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "node --test tests/architecture/frp.cjs",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP16",
+      "owner": "frp 代理写回",
+      "source": [
+        "plugins/frpc/fork/proxies.ts"
+      ],
+      "implementation": [
+        "crates/modules/frp/src/proxy.rs",
+        "crates/modules/frp/src/proxy/block.rs"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "REUSE",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对代理写回。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-frp --lib",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "FRP17",
+      "owner": "frp 异步与重启",
+      "source": [
+        "plugins/frpc/render/controller.ts",
+        "plugins/frp-shared/renderer.ts"
+      ],
+      "implementation": [
+        "src/plugins/Frp/Controller.ts",
+        "crates/modules/frp/src/service.rs"
+      ],
+      "acceptance": "docs/v1/modules/frp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/frp-plugin-pre.md",
+        "post": "docs/v1/reviews/frp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "frp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "frp_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 FRP 独立清单核对异步与重启。"
+        },
+        {
+          "stage": "post",
+          "resolution": "已修正重启代次、敏感日志、停止、手动刷新和配置权限。剩余边界见实测。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/frp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "node --test tests/architecture/frp.cjs",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/frp-plugin.md"
+        }
+      }
     }
   ]
 }

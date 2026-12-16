@@ -789,6 +789,36 @@ fn serialize_bridge_contracts() {
             version: "0.0.3".into(),
             ..Default::default()
         };
+        let task = json!({
+            "transfers":{"args":{},"result":[stopped]},
+            "cancelTransfer":{"args":{"version":"0.0.3"},"result":stopped},
+            "refreshCatalog":{"args":{},"result":[{"version":"0.61.0","url":"https://github.com/fatedier/frp/releases","installed":false,"managed":false}]}
+        });
+        let row = json!({"name":"web","type":"tcp","localIP":"127.0.0.1","localPort":8080,"remotePort":8081,"customDomains":[],"crtPath":"","keyPath":"","multiplexer":""});
+        let mut shown = row.clone();
+        shown["editable"] = json!(true);
+        let name = json!({"zh":false,"name":"office.toml"});
+        let note = json!({"zh":true,"name":"office.toml","note":"preview"});
+        let mut frpc = json!({
+            "listConfigs":{"args":{"zh":false},"result":[{"name":"office.toml","active":true,"note":"preview","path":"/frpc/office.toml"}]},
+            "createConfig":{"args":note,"result":true},
+            "setConfigNote":{"args":note,"result":true},
+            "setActiveConfig":{"args":name,"result":true},
+            "deleteConfig":{"args":name,"result":false},
+            "getRawConfig":{"args":name,"result":{"name":"office.toml","content":"# config"}},
+            "saveRawConfig":{"args":{"zh":false,"name":"office.toml","previous":"# config","content":"# updated"},"result":false},
+            "getProxies":{"args":{"zh":true},"result":{"profile":"office.toml","rows":[shown]}},
+            "addProxy":{"args":{"zh":false,"profile":"office.toml","proxy":row},"result":true},
+            "updateProxy":{"args":{"zh":true,"name":"web","profile":"office.toml","proxy":row},"result":true},
+            "removeProxy":{"args":{"zh":true,"name":"web","profile":"office.toml"},"result":true}
+        });
+        frpc.as_object_mut()
+            .unwrap()
+            .extend(task.as_object().unwrap().clone());
+        samples["modules"]["frpc"] = frpc;
+        samples["modules"]["frps"] = task;
+        samples["modules"]["frps"]["getDashboard"] =
+            json!({"args":{},"result":"http://127.0.0.1:7500/"});
         let target = json!({"bin":"/kafka/bin/kafka-server-start.sh","javaHome":"/jdk"});
         let binding = json!({"javaHome":"/jdk","javaMajor":21});
         samples["modules"]["kafka"] = json!({

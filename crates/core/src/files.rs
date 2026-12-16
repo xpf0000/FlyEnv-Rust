@@ -263,7 +263,7 @@ pub fn read_config(path: &Path, root: &Path) -> Result<ConfigFile> {
     })
 }
 pub fn save_config(path: &Path, root: &Path, text: &str, revision: &str) -> Result<ConfigFile> {
-    save_checked_config(path, root, text, revision, checked_file, || Ok(()))
+    save_checked_config(path, root, text, revision, checked_file, || Ok(()), false)
 }
 
 pub fn save_private_config(
@@ -284,7 +284,15 @@ pub(crate) fn save_private_config_after(
     revision: &str,
     ready: impl FnOnce() -> Result<()>,
 ) -> Result<ConfigFile> {
-    save_checked_config(path, root, text, revision, checked_private_file, ready)
+    save_checked_config(
+        path,
+        root,
+        text,
+        revision,
+        checked_private_file,
+        ready,
+        false,
+    )
 }
 
 /// Match the selected file at initial read and again immediately before
@@ -295,6 +303,28 @@ pub fn save_private_config_bound(
     text: &str,
     revision: &str,
     identity: &str,
+) -> Result<ConfigFile> {
+    save_bound(path, root, text, revision, identity, false)
+}
+
+/// A replacement containing credentials must never inherit group or world access.
+pub fn save_confidential_config_bound(
+    path: &Path,
+    root: &Path,
+    text: &str,
+    revision: &str,
+    identity: &str,
+) -> Result<ConfigFile> {
+    save_bound(path, root, text, revision, identity, true)
+}
+
+fn save_bound(
+    path: &Path,
+    root: &Path,
+    text: &str,
+    revision: &str,
+    identity: &str,
+    confidential: bool,
 ) -> Result<ConfigFile> {
     save_checked_config(
         path,
@@ -309,6 +339,7 @@ pub fn save_private_config_bound(
             Ok(target)
         },
         || Ok(()),
+        confidential,
     )
 }
 
@@ -319,6 +350,7 @@ fn save_checked_config(
     revision: &str,
     check: impl Fn(&Path, &Path) -> Result<PathBuf>,
     ready: impl FnOnce() -> Result<()>,
+    confidential: bool,
 ) -> Result<ConfigFile> {
     let target = check(path, root)?;
     let original = read_bounded(&target)?;
@@ -363,7 +395,9 @@ fn save_checked_config(
         .ok_or_else(|| Error::new("path", "Missing config directory"))?;
     let mut out = tempfile::NamedTempFile::new_in(parent)?;
     out.write_all(&bytes)?;
-    out.as_file().set_permissions(permissions)?;
+    if !confidential {
+        out.as_file().set_permissions(permissions)?;
+    }
     out.as_file().sync_all()?;
     ready()?;
     if check(path, root)? != target || digest(&read_bounded(&target)?) != revision {

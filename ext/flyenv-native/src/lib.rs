@@ -238,6 +238,23 @@ impl FlyEnv {
             .map(|path| path.to_string_lossy().into_owned()))
     }
 
+    /// Return the chosen path only. Never load the key into JavaScript.
+    pub async fn choose_certificate_path(current: String, kind: String) -> Result<Option<String>, String> {
+        use nsh_core::file_dialog::{OpenDialog, FileFilter};
+        let filter = match kind.as_str() {
+            "crt" => FileFilter::new("Certificate", ["crt", "pem", "cer", "cert"]),
+            "key" => FileFilter::new("Private key", ["key", "pem"]),
+            _ => return Err("Unknown certificate file kind".into()),
+        };
+        let mut dialog = OpenDialog::files().filter(filter);
+        let path = std::path::Path::new(&current);
+        if path.is_absolute() && let Some(parent) = path.parent() {
+            dialog = dialog.directory(parent);
+        }
+        Ok(pick_paths(dialog).await?.and_then(|paths| paths.into_iter().next())
+            .map(|path| path.to_string_lossy().into_owned()))
+    }
+
     /// A directory setting stores only the path picked in the folder dialog.
     pub async fn choose_config_directory(current: String) -> Result<Option<String>, String> {
         let mut dialog = nsh_core::file_dialog::OpenDialog::folders();

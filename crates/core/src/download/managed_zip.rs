@@ -66,6 +66,17 @@ pub trait Publisher: Default + Send + Sync + 'static {
     /// A bundled sample may have become user configuration since installation.
     const BUNDLED_CONFIG: Option<&'static str> = None;
     const METADATA_SOURCE: &'static str = "SHA256SUMS";
+    /// Publishers sharing one distribution between separate tools can own
+    /// its cache and verification. Return the SHA-256 of the private staged
+    /// copy. The ordinary extraction and installation checks still apply.
+    fn download_archive(
+        _ctx: &InstallContext,
+        _version: &str,
+        _cache: &Path,
+        _archive: &Path,
+    ) -> Option<Result<String>> {
+        None
+    }
     type Asset;
     fn url(version: &str) -> String;
     fn catalog(cache: &Path) -> Result<Vec<String>>;
@@ -508,15 +519,23 @@ fn install<P: Publisher>(
     let cached = cache.join(format!("{}-{version}.{extension}", P::BIN));
     let signature_name = format!("{}-{version}.{extension}.sig", P::BIN);
     let saved = P::SIGNED_BINARY.and_then(|_| cached_signature(cache, &signature_name));
-    let (proof, hash, hit) = download(
-        ctx,
-        version,
-        publisher,
-        &cached,
-        &archive,
-        saved.as_deref(),
-        &validate,
-    )?;
+    validate()?;
+    let (proof, hash, hit) =
+        if let Some(result) = P::download_archive(ctx, version, cache, &archive) {
+            let hash = result?;
+            parse_sha256(&format!("sha256:{hash}"))?;
+            (String::new(), hash, true)
+        } else {
+            download(
+                ctx,
+                version,
+                publisher,
+                &cached,
+                &archive,
+                saved.as_deref(),
+                &validate,
+            )?
+        };
     if hit {
         ctx.update(|p| p.sha256 = Some(hash.clone()))?;
     }
