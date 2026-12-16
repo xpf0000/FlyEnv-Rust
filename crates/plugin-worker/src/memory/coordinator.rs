@@ -50,6 +50,10 @@ impl Ticket {
     pub fn enter(&self) {
         drop(self.owner.wait(|s| s.admitting.front() != Some(&self.id)));
     }
+    // Later tickets cannot pass enter until this ticket has been dropped.
+    pub fn exclusive(&self) {
+        drop(self.owner.wait(|s| !s.queues.is_empty() || s.running != 0));
+    }
     pub fn run(&mut self, mut keys: Vec<String>) {
         keys.sort();
         keys.dedup();

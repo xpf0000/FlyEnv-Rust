@@ -21,3 +21,19 @@ CARGO_NET_OFFLINE=true python3 -B scripts/test-archive-macos.py --app "dist/a86-
 - 架构、负例、引擎 Clippy 通过。归档脚本使用旧 NSH 应用的临时副本及新调试进程。签名深验、解压后启动、39 项进程依赖并入 445 项总表、拒绝无效进程且保留已有 ZIP 通过。没有更改现存发行物。
 
 普通侧栏、维护、工具动态注册、审批与审计、真实发行版尚待验收。保留原版限制，大型合并范围下的游标可能超出原版输入上限。原版仓库内 registry 对应 URL 为空，未将回环测试解释为线上可下载。
+
+## 维护、项目与规则追加
+
+2026-12-16，macOS arm64。原版 c39c72d。沿用上面的 worker 和独立目录。另见[实现后复核](../../reviews/ai-memory-maintenance-post.md)。
+
+```sh
+../FlyEnv/node_modules/.bin/tsx tests/parity/ai-memory-record/maintenance.mjs ../FlyEnv "$FLYENV_TEST_WORKER_BIN"
+../FlyEnv/node_modules/.bin/tsx --test ../FlyEnv/plugins/ai-memory/tests/rules-install.test.ts
+cargo test --offline --locked -p flyenv-application --lib plugins::memory::install
+python3 -B docs/v1/evidence/macos/original/ai-memory/verify.py
+```
+
+- 重新执行本页 worker 测试，49 项单元及 5 项子进程通过，Clippy 无警告。兼容脚本验证写入回执和待删除恢复。维护脚本两项通过，Rust 能恢复原版快照，原版能恢复 Rust 的快照与安全副本。检查了历史记录、映射、删除回执与锁文件身份。
+- 复现原版与迁移版末尾斜线处理差异。修正后非规范映射报告缺失，自身不再是候选，显式重新关联后显示可用。审查中还以临时数据根实测了四种恢复日志。
+- 规则安装原版 4 项及 Rust 4 项通过。仅写临时目录。保持原有规则块，拒绝损坏标记、非 UTF-8、超限和符号链接，覆盖 6 种全局位置、项目路径和覆盖设置。并发追加按文件串行化，外部锁约 500 毫秒仍未释放即退出。保存面板使用 Markdown 过滤，操作系统对话框尚未手动验收。
+- [原版 Electron](original/ai-memory/README.md)两种语言各 31 个状态校验通过，界面回放使用模拟请求，不能代替宿主与 worker 证据。NSH 普通入口、进程退出、MCP 工具和会话审计另验。

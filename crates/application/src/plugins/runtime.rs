@@ -40,8 +40,8 @@ fn binary() -> Option<PathBuf> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct MemoryRequest {
-    method: String,
-    args: Vec<Value>,
+    pub(super) method: String,
+    pub(super) args: Vec<Value>,
 }
 pub(super) struct Runtime {
     pub(super) registry: Arc<Registry>,
@@ -173,6 +173,18 @@ impl Catalog {
         Ok(descriptor)
     }
     pub(crate) fn memory(&self, modules: &ModuleRegistry, request: MemoryRequest) -> Result<Value> {
+        if matches!(
+            request.method.as_str(),
+            "readPreferences"
+                | "writePreferences"
+                | "rules"
+                | "installRules"
+                | "openDirectory"
+                | "openTerminal"
+        ) {
+            self.authorized(modules)?;
+            return super::memory::desktop(&self.runtime.root, &request);
+        }
         if !matches!(
             request.method.as_str(),
             "search"
@@ -185,6 +197,11 @@ impl Catalog {
                 | "callForProject"
                 | "universe"
                 | "universeForProject"
+                | "relinkProject"
+                | "inspectRecovery"
+                | "backup"
+                | "restoreBackup"
+                | "maintenanceResult"
         ) {
             return Err(Error::new(
                 "plugin_invalid_method",

@@ -146,6 +146,12 @@ pub(super) fn forget(
 type Recovered = HashMap<PathBuf, (u64, u64)>;
 static RECOVERED: LazyLock<Mutex<Recovered>> = LazyLock::new(Mutex::default);
 
+pub(super) fn reset(root: &Path) {
+    RECOVERED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|path, _| !path.starts_with(root));
+}
 pub(super) fn scan(dir: &Path) -> Result<Vec<Value>> {
     let identity = dir
         .symlink_metadata()

@@ -1,5 +1,11 @@
 //! ProjectRegistry.ts. Project paths locate scopes but never hold memory data.
+mod relink;
+mod scan;
+#[cfg(test)]
+mod tests;
 use super::{failure, validation::is_uuid};
+pub(super) use relink::Relink;
+pub(super) use scan::inspect;
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, HashSet},
@@ -133,6 +139,11 @@ fn replace(root: &Path, file: &str, bytes: &[u8]) -> Checked<()> {
         .and_then(|_| stage.as_file().sync_all())
         .map_err(|_| error)?;
     stage.persist(target).map_err(|_| error)?;
+    #[cfg(test)]
+    if tests::UNCERTAIN.get() == file {
+        tests::UNCERTAIN.set("");
+        return Err("project_registration_unknown");
+    }
     File::open(root)
         .and_then(|f| f.sync_all())
         .map_err(|_| "project_registration_unknown")
@@ -171,10 +182,12 @@ impl Scope {
     pub fn prepare(&self, write: bool) -> Checked<()> {
         let parent = self.path.parent().ok_or(UNAVAILABLE)?;
         if missing(parent)? && write {
-            fs::DirBuilder::new()
-                .mode(0o700)
-                .create(parent)
-                .map_err(|_| UNAVAILABLE)?;
+            // Another scope may create the common projects directory concurrently.
+            if let Err(e) = fs::DirBuilder::new().mode(0o700).create(parent)
+                && e.kind() != std::io::ErrorKind::AlreadyExists
+            {
+                return Err(UNAVAILABLE);
+            }
         }
         if (!missing(parent)? && !parent.symlink_metadata().is_ok_and(|m| m.is_dir()))
             || (!missing(&self.path)? && !self.path.symlink_metadata().is_ok_and(|m| m.is_dir()))
@@ -235,7 +248,8 @@ pub fn resolve(
     let mut candidates: Vec<_> = entries
         .iter()
         .filter(|p| {
-            p["merged_into"].is_null() && path.starts_with(p["canonical_path"].as_str().unwrap())
+            let parent = Path::new(p["canonical_path"].as_str().unwrap());
+            p["merged_into"].is_null() && path != parent && path.starts_with(parent)
         })
         .map(|p| json!({"name":p["name"],"project_path":p["canonical_path"]}))
         .collect();
@@ -273,10 +287,20 @@ pub fn list(root: &Path) -> Result<Value, &'static str> {
     let mut values = vec![];
     for project in projects.iter().filter(|p| p["merged_into"].is_null()) {
         let path = Path::new(project["canonical_path"].as_str().ok_or(CORRUPT)?);
-        let status = match path.metadata() {
-            Ok(m) if m.is_dir() && path.canonicalize().is_ok_and(|s| s == path) => "available",
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => "unavailable",
-            _ => "missing",
+        let status = if !path.is_absolute() {
+            "missing"
+        } else {
+            match path.metadata().and_then(|m| {
+                if m.is_dir() {
+                    path.canonicalize().map(Some)
+                } else {
+                    Ok(None)
+                }
+            }) {
+                Ok(Some(real)) if real.as_os_str() == path.as_os_str() => "available",
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => "unavailable",
+                _ => "missing",
+            }
         };
         let mut row = json!({"projectId":project["id"],"name":project["name"],"project_path":path,"path_status":status});
         let mut merged: Vec<_> = projects

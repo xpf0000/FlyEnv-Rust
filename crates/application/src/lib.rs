@@ -466,6 +466,30 @@ impl AppContext {
         })
     }
 
+    #[cfg(target_os = "macos")]
+    pub fn export_memory_rules(&self, target: &std::path::Path, zh: bool) -> Result<()> {
+        use std::io::Write;
+        self.admission.request(false, || {
+            let rules = self.plugins.memory(
+                &self.modules,
+                routes::parse(&serde_json::json!({"method":"rules","args":[zh]}).to_string())?,
+            )?;
+            let mut file = tempfile::NamedTempFile::new_in(
+                target
+                    .parent()
+                    .ok_or_else(|| Error::new("memory", "Invalid export directory"))?,
+            )?;
+            file.write_all(
+                rules
+                    .as_str()
+                    .ok_or_else(|| Error::new("memory", "Missing rules"))?
+                    .as_bytes(),
+            )?;
+            file.as_file().sync_all()?;
+            file.persist(target).map_err(|e| e.error)?;
+            Ok(())
+        })
+    }
     pub fn shutdown(&self) -> Result<()> {
         let modules = self.modules.clone();
         let terminal = self.terminal.clone();

@@ -46,6 +46,9 @@ fn store(entries: &mut VecDeque<Entry>, mut index: usize, mut entry: Entry) -> C
 #[derive(Default)]
 pub struct Cache(Mutex<VecDeque<Entry>>);
 impl Cache {
+    pub fn clear(&self) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
     pub fn invalidate(&self, key: &str) {
         self.0
             .lock()

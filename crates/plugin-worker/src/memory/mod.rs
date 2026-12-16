@@ -1,6 +1,7 @@
 pub mod coordinator;
 use coordinator::Ticket;
 mod cache;
+mod maintenance;
 mod projects;
 mod record;
 mod search;
@@ -19,23 +20,18 @@ use std::path::PathBuf;
 pub struct Engine {
     root: PathBuf,
     cache: cache::Cache,
+    relink: projects::Relink,
+    maintenance: maintenance::Maintenance,
 }
 impl Engine {
     pub fn open(root: PathBuf) -> Result<Self, &'static str> {
-        let journal = root.with_file_name(format!(
-            ".{}.memory-restore.json",
-            root.file_name()
-                .and_then(|n| n.to_str())
-                .ok_or("data_root_unavailable")?
-        ));
-        // A partially restored store must not be read or changed.
-        match journal.symlink_metadata() {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self {
-                root,
-                cache: Default::default(),
-            }),
-            _ => Err("restore_recovery_required"),
-        }
+        maintenance::recover(&root)?;
+        Ok(Self {
+            root,
+            cache: Default::default(),
+            relink: Default::default(),
+            maintenance: Default::default(),
+        })
     }
 
     fn operation(
@@ -180,6 +176,23 @@ impl Engine {
         })
     }
     pub fn call(&self, ticket: &mut Ticket, method: &str, args: &[Value]) -> Value {
+        if matches!(method, "backup" | "restoreBackup") {
+            ticket.exclusive();
+            let before = self.maintenance.generation();
+            let reply = self.maintenance.call(&self.root, method, args);
+            if before != self.maintenance.generation() {
+                self.cache.clear();
+                self.relink.reset();
+                record::reset(&self.root);
+            }
+            return reply;
+        }
+        if method == "maintenanceResult" {
+            return self.maintenance.call(&self.root, method, args);
+        }
+        if self.maintenance.unavailable() {
+            return failure("restore_recovery_required");
+        }
         let arg = |i: usize| args.get(i).cloned().unwrap_or_default();
         match method {
             "runtimeInfo" => json!({"outcome":"success","data":{"dataRoot":self.root}}),
@@ -192,6 +205,15 @@ impl Engine {
                     .unwrap_or_else(|v| v),
                 None => failure("invalid_project_id"),
             },
+            "relinkProject" => {
+                ticket.exclusive();
+                let result = self.relink.apply(&self.root, &arg(0));
+                if result["outcome"] == "success" || result["outcome"] == "unknown" {
+                    self.cache.clear()
+                }
+                result
+            }
+            "inspectRecovery" => projects::inspect(&self.root),
             "listProjects" => projects::list(&self.root).unwrap_or_else(failure),
             "callForProject" => match (
                 args.first().and_then(Value::as_str),

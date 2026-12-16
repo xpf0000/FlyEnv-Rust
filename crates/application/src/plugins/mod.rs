@@ -4,6 +4,8 @@ mod archive;
 #[cfg(target_os = "macos")]
 mod changes;
 #[cfg(target_os = "macos")]
+pub(crate) mod memory;
+#[cfg(target_os = "macos")]
 mod retrieve;
 #[cfg(target_os = "macos")]
 mod runtime;

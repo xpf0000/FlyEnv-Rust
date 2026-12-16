@@ -202,6 +202,17 @@ impl FlyEnv {
             .map(|path| path.to_string_lossy().into_owned()))
     }
 
+    /// Save the fixed memory rules only to the destination selected in this dialog.
+    #[cfg(target_os = "macos")]
+    pub async fn export_memory_rules(zh: bool) -> Result<bool, String> {
+        let dialog = nsh_core::file_dialog::SaveDialog::new()
+            .file_name("flyenv-memory-rules".to_owned())
+            .filter(nsh_core::file_dialog::FileFilter::new("Markdown", ["md"]));
+        let Some(path) = pick_save_path(dialog).await? else {return Ok(false)};
+        blocking(move || context()?.export_memory_rules(&path,zh).map_err(|e|failure("memory",e))).await.map_err(|e|failure("worker",e))??;
+        Ok(true)
+    }
+
     /// Return the chosen destination without creating or overwriting it.
     pub async fn choose_save_path(filename: String) -> Result<Option<String>, String> {
         let name = std::path::Path::new(&filename)

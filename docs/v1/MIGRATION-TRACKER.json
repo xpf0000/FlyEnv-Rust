@@ -21790,36 +21790,55 @@
       "source": [
         "plugins/ai-memory/fork/rules-installer.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/application/src/plugins/memory/install.rs"
+      ],
       "acceptance": "docs/v1/modules/ai-memory.md",
       "depends": [
         "PH19",
         "PH20"
       ],
       "strategy": "ADAPT",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/ai-memory-pre.md"
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-maintenance-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "pod_front_review",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "worker_parent",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "按 AM 独立清单核对规则。"
+        },
+        {
+          "stage": "post",
+          "resolution": "修复路径状态、规则锁与保存过滤器，桌面流程仍待完整实测。"
         }
       ],
-      "evidence": [],
-      "platformRuns": {}
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-application --lib plugins::memory::install",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
     },
     {
       "id": "AM24",
@@ -21827,36 +21846,55 @@
       "source": [
         "plugins/ai-memory/fork/rules-installer.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/application/src/plugins/memory/install.rs"
+      ],
       "acceptance": "docs/v1/modules/ai-memory.md",
       "depends": [
         "PH19",
         "PH20"
       ],
       "strategy": "ADAPT",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/ai-memory-pre.md"
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-maintenance-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "pod_front_review",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "worker_parent",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "按 AM 独立清单核对规则保护。"
+        },
+        {
+          "stage": "post",
+          "resolution": "修复路径状态、规则锁与保存过滤器，桌面流程仍待完整实测。"
         }
       ],
-      "evidence": [],
-      "platformRuns": {}
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-application --lib plugins::memory::install",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
     },
     {
       "id": "AM25",
@@ -21901,36 +21939,57 @@
       "source": [
         "plugins/ai-memory/fork/MemoryWorkspace.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/plugin-worker/src/memory/mod.rs",
+        "crates/plugin-worker/src/memory/coordinator.rs",
+        "crates/plugin-worker/src/memory/maintenance.rs"
+      ],
       "acceptance": "docs/v1/modules/ai-memory.md",
       "depends": [
         "PH19",
         "PH20"
       ],
       "strategy": "ADAPT",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/ai-memory-pre.md"
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-maintenance-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "pod_front_review",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "worker_parent",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "按 AM 独立清单核对维护排队。"
+        },
+        {
+          "stage": "post",
+          "resolution": "修复路径状态、规则锁与保存过滤器，桌面流程仍待完整实测。"
         }
       ],
-      "evidence": [],
-      "platformRuns": {}
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
     },
     {
       "id": "AM27",
@@ -21938,36 +21997,55 @@
       "source": [
         "plugins/ai-memory/fork/memory-backup.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/plugin-worker/src/memory/maintenance/backup.rs"
+      ],
       "acceptance": "docs/v1/modules/ai-memory.md",
       "depends": [
         "PH19",
         "PH20"
       ],
       "strategy": "ADAPT",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/ai-memory-pre.md"
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-maintenance-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "pod_front_review",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "worker_parent",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "按 AM 独立清单核对备份。"
+        },
+        {
+          "stage": "post",
+          "resolution": "修复路径状态、规则锁与保存过滤器，桌面流程仍待完整实测。"
         }
       ],
-      "evidence": [],
-      "platformRuns": {}
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
     },
     {
       "id": "AM28",
@@ -21975,36 +22053,56 @@
       "source": [
         "plugins/ai-memory/fork/memory-backup.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/plugin-worker/src/memory/maintenance/backup.rs",
+        "crates/plugin-worker/src/memory/maintenance/journal.rs"
+      ],
       "acceptance": "docs/v1/modules/ai-memory.md",
       "depends": [
         "PH19",
         "PH20"
       ],
       "strategy": "ADAPT",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/ai-memory-pre.md"
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-maintenance-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "pod_front_review",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "worker_parent",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "按 AM 独立清单核对恢复。"
+        },
+        {
+          "stage": "post",
+          "resolution": "修复路径状态、规则锁与保存过滤器，桌面流程仍待完整实测。"
         }
       ],
-      "evidence": [],
-      "platformRuns": {}
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
     },
     {
       "id": "AM29",
@@ -22012,36 +22110,56 @@
       "source": [
         "plugins/ai-memory/fork/ProjectRegistry.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/plugin-worker/src/memory/projects.rs",
+        "crates/plugin-worker/src/memory/projects/relink.rs"
+      ],
       "acceptance": "docs/v1/modules/ai-memory.md",
       "depends": [
         "PH19",
         "PH20"
       ],
       "strategy": "ADAPT",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/ai-memory-pre.md"
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-maintenance-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "pod_front_review",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "worker_parent",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "按 AM 独立清单核对重关联。"
+        },
+        {
+          "stage": "post",
+          "resolution": "修复路径状态、规则锁与保存过滤器，桌面流程仍待完整实测。"
         }
       ],
-      "evidence": [],
-      "platformRuns": {}
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
     },
     {
       "id": "AM30",
@@ -22049,36 +22167,56 @@
       "source": [
         "plugins/ai-memory/fork/ProjectMerge.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/plugin-worker/src/memory/projects/relink.rs",
+        "crates/plugin-worker/src/memory/projects/scan.rs"
+      ],
       "acceptance": "docs/v1/modules/ai-memory.md",
       "depends": [
         "PH19",
         "PH20"
       ],
       "strategy": "ADAPT",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "FIXTURE_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/ai-memory-pre.md"
+        "pre": "docs/v1/reviews/ai-memory-pre.md",
+        "post": "docs/v1/reviews/ai-memory-maintenance-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "pod_front_review",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "worker_parent",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "按 AM 独立清单核对合并。"
+        },
+        {
+          "stage": "post",
+          "resolution": "修复路径状态、规则锁与保存过滤器，桌面流程仍待完整实测。"
         }
       ],
-      "evidence": [],
-      "platformRuns": {}
+      "evidence": [
+        "docs/v1/evidence/macos/ai-memory-engine.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-plugin-worker",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+        }
+      }
     }
   ]
 }

@@ -86,6 +86,13 @@ struct Pending {
     receipt: Value,
 }
 static UNKNOWN: LazyLock<Mutex<HashMap<PathBuf, Pending>>> = LazyLock::new(Mutex::default);
+pub(super) fn reset(root: &Path) {
+    UNKNOWN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|path, _| !path.starts_with(root));
+    deletion::reset(root);
+}
 pub(super) fn recover(dir: &Path) -> Result<Vec<Value>> {
     reconcile(dir).map_err(|_| "scope_commit_unknown")?;
     deletion::scan(dir)
