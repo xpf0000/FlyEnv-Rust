@@ -71,6 +71,35 @@ pub(super) fn startup_name(version: &str, stream: &str) -> Result<String> {
     Ok(format!("frankenphp-{version}-start-{stream}.log"))
 }
 
+pub(super) fn existing_logs(
+    module: &super::CaddyModule,
+) -> Result<Vec<(String, std::path::PathBuf)>> {
+    let main = module.private_log(module.engine.journal())?;
+    let mut files = Vec::new();
+    if main.is_file() {
+        files.push(("frankenphp".into(), main));
+    }
+    let mut names = Vec::new();
+    for entry in std::fs::read_dir(&module.owner.path)? {
+        let entry = entry?;
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        if name.starts_with("frankenphp-") && name.ends_with(".log") && entry.file_type()?.is_file()
+        {
+            names.push(name);
+        }
+    }
+    names.sort();
+    for name in names {
+        files.push((
+            name.trim_end_matches(".log").into(),
+            module.private_log(&name)?,
+        ));
+    }
+    Ok(files)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

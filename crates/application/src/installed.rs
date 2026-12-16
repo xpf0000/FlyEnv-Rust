@@ -139,6 +139,10 @@ pub(crate) struct ListCache {
     changed: Condvar,
 }
 impl ListCache {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn snapshot(&self) -> Result<InstalledList> {
+        Ok(lock(&self.state)?.last.clone())
+    }
     pub(crate) fn known_installations(&self) -> Result<Arc<[Installation]>> {
         Ok(Arc::clone(&lock(&self.state)?.last.items))
     }

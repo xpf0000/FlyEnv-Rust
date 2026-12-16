@@ -209,3 +209,49 @@ fn version(output: std::process::Output) -> Result<String> {
         Err(Error::new("version", "Expected a Neo4j version banner"))
     }
 }
+
+#[test]
+fn managed_files_use_verified_distribution_without_creating_an_instance() -> Result<()> {
+    use flyenv_module_api::module::SoftwareModule;
+    use std::{fs, sync::Arc};
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let db = Neo4jModule::new(
+        &root,
+        Arc::new(flyenv_platform::version_cache::VersionCache::new(
+            root.clone(),
+        )),
+        Default::default(),
+        Arc::new(|_| panic!("No Java query expected")),
+    )?;
+    let release = root.join("distribution");
+    fs::create_dir(&release)?;
+    let bin = release.join("neo4j");
+    let jar = release.join("neo4j-5.26.0.jar");
+    fs::write(&bin, b"fixture")?;
+    fs::write(&jar, b"fixture")?;
+    lock(&db.verified)?.insert(
+        bin.clone(),
+        Distribution {
+            version: "5.26.0".into(),
+            root: release.clone(),
+            launcher: Fingerprint::read(&bin)?,
+            library: Fingerprint::read(&jar)?,
+            jar,
+        },
+    );
+    let dir = root
+        .join("neo4j/instances")
+        .join(super::settings::instance_key(&release)?);
+    assert!(db.managed_files(Some("5.26.0"), None, false)?.is_empty());
+    assert_eq!(
+        db.managed_files(None, Some(&bin), false)?,
+        vec![("neo4j.conf".into(), dir.join("conf/neo4j.conf"))]
+    );
+    let logs = db.managed_files(Some("5.26.0"), Some(&bin), true)?;
+    assert_eq!(logs.len(), 4);
+    assert_eq!(logs[0].1, dir.join("logs/start-out.log"));
+    assert_eq!(logs[3].1, dir.join("logs/debug.log"));
+    assert!(!root.join("neo4j/instances").exists());
+    Ok(())
+}

@@ -196,6 +196,36 @@ impl SoftwareModule for MongoModule {
     fn check_provider(&self) -> Option<&dyn flyenv_module_api::module::CheckProvider> {
         Some(self)
     }
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let known = bin
+            .map(|path| lock(&self.verified).map(|bins| bins.get(path).cloned()))
+            .transpose()?
+            .flatten();
+        if bin.is_some()
+            && (known.is_none() || version.is_some_and(|v| Some(v) != known.as_deref()))
+        {
+            return Err(Error::new("selection", "MongoDB installation changed"));
+        }
+        let Some(parts) = known.as_deref().or(version).and_then(version_components) else {
+            return Ok(vec![]);
+        };
+        let series = format!("{}.{}", parts[0], parts[1]);
+        let root = &self.owner.path;
+        if !logs {
+            return Ok(vec![(
+                "main".into(),
+                root.join(format!("mongodb-{series}.conf")),
+            )]);
+        }
+        let mut result = vec![("log".into(), root.join(format!("mongodb-{series}.log")))];
+        result.extend(self.dbgate.managed_logs());
+        Ok(result)
+    }
     fn config(&self) -> Option<&dyn flyenv_module_api::module::ConfigProvider> {
         Some(self)
     }
@@ -243,4 +273,31 @@ impl Drop for MongoModule {
     fn drop(&mut self) {
         let _ = self.shutdown();
     }
+}
+
+#[test]
+fn managed_files_do_not_open_dbgate_or_initialize_data() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let db = MongoModule::new(
+        &root,
+        Arc::new(VersionCache::new(root.clone())),
+        Default::default(),
+    )?;
+    let bin = root.join("mongod");
+    lock(&db.verified)?.insert(bin.clone(), "8.0.3".into());
+    assert_eq!(
+        db.managed_files(Some("8.0.3"), Some(&bin), false)?,
+        vec![("main".into(), root.join("mongodb/mongodb-8.0.conf"))]
+    );
+    let logs = db.managed_files(Some("8.0"), None, true)?;
+    assert_eq!(logs.len(), 4);
+    assert_eq!(logs[0].1, root.join("mongodb/mongodb-8.0.log"));
+    assert_eq!(logs[3].1, root.join("dbgate/log/dbgate.log"));
+    assert!(db.managed_files(Some("../8.0"), None, false)?.is_empty());
+    assert!(db.managed_files(Some("7.0"), Some(&bin), false).is_err());
+    for name in ["mongodb/data-8.0", "mongodb/mongodb-8.0.conf", "dbgate"] {
+        assert!(!root.join(name).exists());
+    }
+    Ok(())
 }

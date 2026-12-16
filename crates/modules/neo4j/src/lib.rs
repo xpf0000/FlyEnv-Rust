@@ -165,6 +165,27 @@ impl SoftwareModule for Neo4jModule {
     fn service(&self) -> Option<&dyn ServiceProvider> {
         Some(self)
     }
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let Some(bin) = bin else { return Ok(vec![]) };
+        let release = self.verified_installation(bin)?;
+        if version.is_some_and(|v| v != release.version) {
+            return Err(Error::new("selection", "Neo4j installation changed"));
+        }
+        let key = settings::instance_key(&release.root)?;
+        let files = documents::InstanceFiles::paths(self.owner.path.join("instances").join(key));
+        if !logs {
+            return Ok(vec![("neo4j.conf".into(), files.config)]);
+        }
+        ["start-out", "start-error", "neo4j.log", "debug.log"]
+            .into_iter()
+            .map(|name| Ok((name.into(), files.log(name)?)))
+            .collect()
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }

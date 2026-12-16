@@ -3,8 +3,8 @@ use flyenv_core::files;
 use flyenv_module_api::files::{ConfigFile, LogChunk, LogCursor};
 use std::{fs, io::Write};
 
-const MAIN: &str = "n8n.env";
-const DEFAULT: &str = "n8n.env.default";
+pub(super) const MAIN: &str = "n8n.env";
+pub(super) const DEFAULT: &str = "n8n.env.default";
 
 impl N8n {
     // Callers own files until the last dependent read or conditional save.

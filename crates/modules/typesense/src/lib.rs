@@ -97,6 +97,27 @@ impl VersionPreferencesProvider for TypesenseModule {
     }
 }
 impl SoftwareModule for TypesenseModule {
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let root = &self.owner.path;
+        if logs {
+            return Ok(vec![(
+                "Typesense server log".into(),
+                root.join("log/typesense.log"),
+            )]);
+        }
+        Ok(vec![
+            ("Typesense server config".into(), root.join(document::LIVE)),
+            (
+                "Typesense server config default".into(),
+                root.join(document::DEFAULT),
+            ),
+        ])
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -128,4 +149,28 @@ impl Drop for TypesenseModule {
     fn drop(&mut self) {
         let _ = self.shutdown();
     }
+}
+
+#[test]
+fn managed_files_typesense_are_read_only() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let home = temp.path().canonicalize()?;
+    let module = TypesenseModule::new(
+        &home,
+        Arc::new(VersionCache::new(home.join("versions"))),
+        Default::default(),
+    )?;
+    let root = &module.owner.path;
+    std::fs::remove_dir(root.join("log"))?;
+    std::fs::remove_file(root.join("typesense-server.ini"))?;
+    let files = module.managed_files(None, None, false)?;
+    assert_eq!(files[0].1, root.join("typesense-server.ini"));
+    assert_eq!(files[1].1, root.join("typesense-server.ini.default"));
+    assert!(!files[0].1.exists());
+    assert_eq!(
+        module.managed_files(None, None, true)?[0].1,
+        root.join("log/typesense.log")
+    );
+    assert!(!root.join("log").exists());
+    Ok(())
 }

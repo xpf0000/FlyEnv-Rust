@@ -154,6 +154,40 @@ impl VersionPreferencesProvider for PhpModule {
     }
 }
 impl SoftwareModule for PhpModule {
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        // paths() verifies the selected installation without preparing a pool.
+        let base = match bin {
+            Some(bin) => self.paths(bin)?.dir,
+            None => self
+                .owner
+                .path
+                .parent()
+                .ok_or_else(|| {
+                    flyenv_shared::Error::new("ownership", "Missing PHP base directory")
+                })?
+                .to_owned(),
+        };
+        Ok(if logs {
+            vec![
+                ("php-fpm.error.log".into(), base.join("var/log/php-fpm.log")),
+                (
+                    "php-fpm.access.log".into(),
+                    base.join("var/log/fpm-access.log"),
+                ),
+            ]
+        } else {
+            vec![
+                ("php.ini".into(), base.join("etc/php.ini")),
+                ("php.ini".into(), base.join("php.ini")),
+            ]
+        })
+    }
+
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -292,4 +326,53 @@ impl SoftwareModule for PhpModule {
         }
         Ok(())
     }
+}
+
+#[test]
+fn managed_files_php_keeps_both_ini_candidates_without_preparing_a_pool() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().canonicalize()?;
+    let module = PhpModule::new(
+        &root,
+        Arc::new(VersionCache::new(root.clone())),
+        Arc::default(),
+    )?;
+    assert_eq!(
+        module.managed_files(None, None, false)?[0].1,
+        root.join("etc/php.ini")
+    );
+    let bin = root.join("php-fpm");
+    std::fs::write(&bin, "fixture")?;
+    lock(&module.verified)?.insert(
+        bin.clone(),
+        discovery::Install {
+            version: "8.4.0".into(),
+            prefix: root.clone(),
+            #[cfg(target_os = "macos")]
+            source: "fixture",
+            fingerprint: flyenv_platform::version_cache::Fingerprint::read(&bin)?,
+            #[cfg(target_os = "macos")]
+            cli_fingerprint: None,
+        },
+    );
+    let paths = module.paths(&bin)?;
+    assert_eq!(
+        module.managed_files(None, Some(&bin), false)?,
+        [
+            ("php.ini".into(), paths.dir.join("etc/php.ini")),
+            ("php.ini".into(), paths.ini),
+        ]
+    );
+    assert_eq!(
+        module.managed_files(None, Some(&bin), true)?,
+        [
+            ("php-fpm.error.log".into(), paths.log),
+            (
+                "php-fpm.access.log".into(),
+                paths.dir.join("var/log/fpm-access.log")
+            ),
+        ]
+    );
+    assert!(!paths.dir.exists());
+    Ok(())
 }

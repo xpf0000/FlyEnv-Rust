@@ -75,6 +75,46 @@ impl TomcatModule {
             .ok_or_else(|| Error::new("selection", "Select a verified Tomcat installation"))
     }
 
+    // Listing is also valid before an installation has initialized its base.
+    pub(super) fn profile_files(
+        &self,
+        version: Option<&str>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let major = version
+            .unwrap_or_default()
+            .split('.')
+            .next()
+            .unwrap_or_default();
+        if !major.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(Error::new("argument", "Invalid Tomcat major version"));
+        }
+        let base = self
+            .owner
+            .path
+            .join("profiles")
+            .join(format!("tomcat{major}"));
+        if logs {
+            return Ok(vec![(
+                CATALINA_OUT.into(),
+                base.join("logs").join(CATALINA_OUT),
+            )]);
+        }
+        let conf = base.join("conf");
+        Ok([
+            "server.xml",
+            "web.xml",
+            "context.xml",
+            "tomcat-users.xml",
+            "logging.properties",
+            "catalina.properties",
+            "catalina.policy",
+        ]
+        .into_iter()
+        .map(|name| (name.into(), conf.join(name)))
+        .collect())
+    }
+
     pub(super) fn base(&self, install: &discovery::Distribution) -> Result<PathBuf> {
         let major = install
             .version

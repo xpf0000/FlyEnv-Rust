@@ -1,4 +1,15 @@
 #[cfg(target_os = "macos")]
+mod mcp;
+
+#[cfg(target_os = "macos")]
+pub(crate) fn stop_ingress(modules: &ModuleRegistry) {
+    if let Some(module) = modules.loaded(flyenv_mcp::MANIFEST.type_flag)
+        && let Err(error) = module.shutdown()
+    {
+        tracing::warn!("Interrupting MCP: {error}");
+    }
+}
+#[cfg(target_os = "macos")]
 mod mkcert;
 use crate::registry::ModuleRegistry;
 use flyenv_hosts::Sites;
@@ -186,7 +197,9 @@ pub(crate) fn register(
                         .as_ref()
                         .and_then(Weak::upgrade)
                         .ok_or_else(|| Error::new("siteServer", "Nginx is unavailable"))?;
-                    modules.with_restart(|| server.apply_sites())
+                    modules.with_service_control("nginx", || {
+                        modules.with_restart(|| server.apply_sites())
+                    })
                 })();
                 #[cfg(not(unix))]
                 return nginx_result;
@@ -220,7 +233,9 @@ pub(crate) fn register(
                             .as_ref()
                             .and_then(Weak::upgrade)
                             .ok_or_else(|| Error::new("siteServer", "Apache is unavailable"))?;
-                        let result = modules.with_restart(|| server.apply_sites())?;
+                        let result = modules.with_service_control("apache", || {
+                            modules.with_restart(|| server.apply_sites())
+                        })?;
                         server.remove_retired_site_logs(&pending)?;
                         registered
                             .finish_log_removals(flyenv_hosts::SiteLogOwner::Apache, &pending)?;
@@ -254,7 +269,10 @@ pub(crate) fn register(
                                             format!("{} is unavailable", engine.label()),
                                         )
                                     })?;
-                                let result = modules.with_restart(|| server.apply_sites())?;
+                                let result = modules
+                                    .with_service_control(manifest.type_flag, || {
+                                        modules.with_restart(|| server.apply_sites())
+                                    })?;
                                 server.remove_retired_site_logs(&pending)?;
                                 registered.finish_log_removals(engine.log_owner(), &pending)?;
                                 Ok(result)
@@ -1192,6 +1210,8 @@ pub(crate) fn register(
             resolve_selected_node(&registry)
         }))))
     })?;
+    #[cfg(target_os = "macos")]
+    mcp::register(&mut registry, root, shared.clone(), &terminal)?;
     let registry = Arc::new(registry);
     let _ = shared.set(Arc::downgrade(&registry));
     Ok((registry, terminal))

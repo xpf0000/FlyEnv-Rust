@@ -3,8 +3,8 @@ use flyenv_core::files;
 use flyenv_module_api::files::{ConfigFile, LogChunk, LogCursor};
 use std::io::{Read, Write};
 
-const LIVE: &str = "typesense-server.ini";
-const DEFAULT: &str = "typesense-server.ini.default";
+pub(super) const LIVE: &str = "typesense-server.ini";
+pub(super) const DEFAULT: &str = "typesense-server.ini.default";
 
 pub(super) fn initialize(root: &Path) -> Result<()> {
     let template = format!(

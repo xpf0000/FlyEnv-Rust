@@ -89,6 +89,25 @@ impl VersionPreferencesProvider for ApacheModule {
     }
 }
 impl SoftwareModule for ApacheModule {
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        if logs {
+            let dir = self.owner.path.join("common/logs");
+            Ok(vec![
+                ("error".into(), dir.join("error_log")),
+                ("access".into(), dir.join("access_log")),
+            ])
+        } else if let Some(bin) = bin {
+            Ok(vec![("main".into(), self.config_location(bin)?)])
+        } else {
+            Ok(Vec::new())
+        }
+    }
+
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }

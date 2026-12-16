@@ -19,6 +19,13 @@ pub(super) struct InstanceFiles {
 }
 
 impl InstanceFiles {
+    pub(super) fn paths(root: PathBuf) -> Self {
+        Self {
+            pid_file: root.join("run/neo4j.pid"),
+            config: root.join("conf/neo4j.conf"),
+            root,
+        }
+    }
     pub fn log(&self, name: &str) -> Result<PathBuf> {
         let filename = match name {
             "start-out" => "start-out.log",
@@ -59,7 +66,8 @@ impl Neo4jModule {
         for name in ["conf", "data", "logs", "import", "plugins", "run"] {
             self.owner.create_subdirectory(&relative.join(name))?;
         }
-        let config = root.join("conf/neo4j.conf");
+        let paths = InstanceFiles::paths(root);
+        let config = &paths.config;
         if !config.try_exists()? && !config.is_symlink() {
             let sample = release.root.join("conf/neo4j.conf");
             let text = if sample.try_exists()? {
@@ -67,13 +75,13 @@ impl Neo4jModule {
             } else {
                 "# FlyEnv Neo4j instance configuration\n".into()
             };
-            initialize(&config, &root, &settings::upsert_directories(&text, &root)?)?;
+            initialize(
+                config,
+                &paths.root,
+                &settings::upsert_directories(&text, &paths.root)?,
+            )?;
         }
-        Ok(InstanceFiles {
-            pid_file: root.join("run/neo4j.pid"),
-            root,
-            config,
-        })
+        Ok(paths)
     }
 
     pub(super) fn normalized_config(&self, instance: &InstanceFiles) -> Result<ConfigFile> {

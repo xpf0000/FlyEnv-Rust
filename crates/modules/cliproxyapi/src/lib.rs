@@ -152,6 +152,35 @@ impl SoftwareModule for CliProxyApiModule {
     fn service(&self) -> Option<&dyn ServiceProvider> {
         Some(self)
     }
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        if !logs {
+            return ["config", "config.default", "env"]
+                .into_iter()
+                .map(|name| {
+                    Ok((
+                        name.into(),
+                        self.owner.path.join(document::file_name(name)?),
+                    ))
+                })
+                .collect();
+        }
+        let version = version.unwrap_or_default().trim().replace(' ', "");
+        if version.is_empty() {
+            return Ok(Vec::new());
+        }
+        if version.contains(['/', '\\']) || version.chars().any(char::is_control) {
+            return Err(Error::new("argument", "Invalid CLIProxyAPI version"));
+        }
+        Ok(vec![
+            ("start-out".into(), self.launch_log(&version, "out")),
+            ("start-error".into(), self.launch_log(&version, "error")),
+        ])
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }

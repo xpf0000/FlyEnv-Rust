@@ -127,6 +127,52 @@ impl SoftwareModule for PostgresModule {
     fn check_provider(&self) -> Option<&dyn CheckProvider> {
         Some(self)
     }
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let root = &self.owner.path;
+        let dir = if let Some(bin) = bin {
+            // The owner checks the registered profile and installation without
+            // initializing a cluster or opening the pgAdmin workspace.
+            let _guard = lock(&self.files)?;
+            let doc = self.documents(bin)?;
+            if version.is_some_and(|v| v != doc.version) {
+                return Err(flyenv_shared::Error::new(
+                    "selection",
+                    "PostgreSQL installation changed",
+                ));
+            }
+            doc.profile.directory
+        } else {
+            let Some(v) = version else { return Ok(vec![]) };
+            let major = match flyenv_platform::discovery::version_components(v) {
+                Some(parts) if parts[0] < 10 => format!("{}.{}", parts[0], parts[1]),
+                Some(parts) => parts[0].to_string(),
+                None if v.len() <= 5 && v.parse::<u32>().is_ok_and(|n| n >= 10) => v.to_string(),
+                _ => return Ok(vec![]),
+            };
+            root.join(format!("postgresql{major}"))
+        };
+        if !logs {
+            return Ok(vec![("main".into(), dir.join("postgresql.conf"))]);
+        }
+        let panel = root.join("pgadmin4/log");
+        Ok(vec![
+            ("log".into(), dir.join("pg.log")),
+            ("pgadmin4".into(), panel.join("pgadmin4.log")),
+            (
+                "pgadmin4-start-out".into(),
+                panel.join("pgadmin4.start.out.log"),
+            ),
+            (
+                "pgadmin4-start-error".into(),
+                panel.join("pgadmin4.start.err.log"),
+            ),
+        ])
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }

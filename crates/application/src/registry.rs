@@ -14,10 +14,12 @@ struct Entry {
     manifest: ModuleManifest,
     create: Factory,
     instance: Mutex<Option<Module>>,
+    lifecycle: std::sync::RwLock<()>,
 }
 
 #[derive(Default)]
 pub struct ModuleRegistry {
+    pub(crate) admission: Arc<crate::admission::Admission>,
     restarts: std::sync::RwLock<()>,
     entries: BTreeMap<&'static str, Entry>,
     pub(crate) environment: Option<Arc<flyenv_platform::discovery_env::DiscoveryEnvironment>>,
@@ -91,6 +93,7 @@ impl ModuleRegistry {
                 manifest,
                 create: Box::new(create),
                 instance: Mutex::default(),
+                lifecycle: Default::default(),
             },
         );
         Ok(())
@@ -98,6 +101,11 @@ impl ModuleRegistry {
 
     pub fn manifests(&self) -> Vec<ModuleManifest> {
         self.entries.values().map(|entry| entry.manifest).collect()
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn loaded(&self, id: &str) -> Option<Module> {
+        self.entries.get(id)?.instance.lock().ok()?.clone()
     }
 
     pub fn get(&self, id: &str) -> Result<Module> {
@@ -196,6 +204,17 @@ impl ModuleRegistry {
         self.environment.as_ref().map_or(0, |env| env.generation())
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn cached_list(&self, id: &str) -> Result<crate::installed::InstalledList> {
+        let entry = self
+            .entries
+            .get(id)
+            .ok_or_else(|| Error::new("unknown_module", id))?;
+        let mut list = entry.lists.snapshot()?;
+        list.module = id.to_owned();
+        Ok(list)
+    }
+
     pub(crate) fn installed(
         &self,
         id: &str,
@@ -242,6 +261,42 @@ impl ModuleRegistry {
                 Ok(rows)
             },
         )
+    }
+
+    fn lifecycle(&self, id: &str) -> Result<&std::sync::RwLock<()>> {
+        self.entries
+            .get(id)
+            .map(|entry| &entry.lifecycle)
+            .ok_or_else(|| Error::new("unknown_module", id))
+    }
+
+    // Ordinary controls remain concurrent: the provider arbitrates explicit
+    // intent against a saved restart. Only a compound sequence needs exclusivity.
+    pub(crate) fn with_service_control<T>(
+        &self,
+        id: &str,
+        action: impl FnOnce() -> Result<T>,
+    ) -> Result<T> {
+        let _guard = self
+            .lifecycle(id)?
+            .read()
+            .map_err(|_| Error::new("service", "Unknown service operation state"))?;
+        action()
+    }
+
+    // Order: package launch permit (when needed), one module's lifecycle,
+    // then the restart guard. Never take an ownership snapshot inside this scope.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn with_service_sequence<T>(
+        &self,
+        id: &str,
+        action: impl FnOnce() -> Result<T>,
+    ) -> Result<T> {
+        let _guard = self
+            .lifecycle(id)?
+            .write()
+            .map_err(|_| Error::new("service", "Unknown service operation state"))?;
+        self.with_restart(action)
     }
 
     // Site and project edits may restart an existing owner, but never start

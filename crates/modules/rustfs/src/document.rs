@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const CONFIG: &str = "rustfs.conf";
+pub(super) const CONFIG: &str = "rustfs.conf";
 
 impl RustFsModule {
     pub(super) fn config_document(&self) -> Result<ConfigFile> {

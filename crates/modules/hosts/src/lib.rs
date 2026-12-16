@@ -12,7 +12,7 @@ mod writer;
 pub use nginx::{VirtualHosts, render_nginx};
 #[cfg(unix)]
 pub use store::SiteLogOwner;
-pub use store::{Site, SiteDraft, SiteList, SitePhp, SiteProxy, Sites};
+pub use store::{Site, SiteDetails, SiteDraft, SiteList, SitePhp, SiteProxy, Sites};
 
 #[cfg(test)]
 mod tests {
@@ -40,6 +40,7 @@ mod tests {
             php_bin: None,
             php_version: None,
             nginx_rewrite: None,
+            details: None,
         }
     }
 

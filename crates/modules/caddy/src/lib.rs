@@ -169,6 +169,27 @@ impl VersionPreferencesProvider for CaddyModule {
 }
 
 impl SoftwareModule for CaddyModule {
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let root = &self.owner.path;
+        if !logs {
+            let mut files = vec![("Caddyfile".into(), root.join("Caddyfile"))];
+            if self.engine == Engine::FrankenPhp {
+                files.push(("Caddyfile.default".into(), root.join("Caddyfile.default")));
+            }
+            return Ok(files);
+        }
+        let journal = self.engine.journal();
+        if self.engine == Engine::Caddy {
+            return Ok(vec![(journal.into(), self.private_log(journal)?)]);
+        }
+        frankenphp::existing_logs(self)
+    }
+
     fn manifest(&self) -> ModuleManifest {
         self.engine.manifest()
     }
@@ -213,4 +234,43 @@ impl Drop for CaddyModule {
     fn drop(&mut self) {
         let _ = self.shutdown();
     }
+}
+
+#[test]
+fn managed_files_caddy_and_frankenphp_have_distinct_log_rules() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().canonicalize()?;
+    let cache = Arc::new(VersionCache::new(root.clone()));
+    let caddy = CaddyModule::new(&root, cache.clone(), Arc::default())?;
+    assert_eq!(caddy.managed_files(None, None, false)?.len(), 1);
+    let journal = root.join("caddy/caddy.log");
+    assert_eq!(
+        caddy.managed_files(None, None, true)?,
+        [("caddy.log".into(), journal.clone())]
+    );
+    assert!(!journal.exists());
+    let php = frankenphp::new(&root, cache, Arc::default())?;
+    assert_eq!(php.managed_files(None, None, false)?.len(), 2);
+    assert!(php.managed_files(None, None, true)?.is_empty());
+    let dir = &php.owner.path;
+    for name in [
+        "frankenphp.log",
+        "frankenphp-1-start-out.log",
+        "unrelated.log",
+        "frankenphp-1.log.old",
+    ] {
+        std::fs::write(dir.join(name), "fixture")?;
+    }
+    std::os::unix::fs::symlink(dir.join("unrelated.log"), dir.join("frankenphp-link.log"))?;
+    assert_eq!(
+        php.managed_files(None, None, true)?,
+        [
+            ("frankenphp".into(), dir.join("frankenphp.log")),
+            (
+                "frankenphp-1-start-out".into(),
+                dir.join("frankenphp-1-start-out.log")
+            ),
+        ]
+    );
+    Ok(())
 }

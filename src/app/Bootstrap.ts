@@ -8,6 +8,8 @@ export function bootstrap(modules: AppModules, sessions: TerminalSessions) {
   let alive = true
   let sessionsActive = false
   const ready = () => !modules.visibility || modules.visibility.state() === "ready"
+  // Autostarted listeners can require approval even during visibility recovery.
+  for (const module of modules.all()) module.prewarm?.()
   void modules.visibility?.load()
   void loadSettings(() => alive).catch(fail)
   effect(() => {
@@ -21,9 +23,8 @@ export function bootstrap(modules: AppModules, sessions: TerminalSessions) {
   })
   effect(() => {
     // Once active, already owned services and sessions must still be observed during a preference reload.
-    if (!sessionsActive && !ready()) return
     const watched = modules.all().filter((module) => module.monitor?.())
-    const terminal = sessions.needsObservation()
+    const terminal = (ready() || sessionsActive) && sessions.needsObservation()
     if (!watched.length && !terminal) return
     const clock = setInterval(() => {
       for (const module of watched) module.tick?.()

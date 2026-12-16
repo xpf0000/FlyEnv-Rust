@@ -100,6 +100,7 @@ impl Peer {
             php_bin: None,
             php_version: None,
             nginx_rewrite: None,
+            details: None,
         };
         self.sites
             .save(&self.sites.list().unwrap().revision, None, draft)

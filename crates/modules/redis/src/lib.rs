@@ -618,6 +618,50 @@ impl SoftwareModule for RedisModule {
     fn service(&self) -> Option<&dyn ServiceProvider> {
         Some(self)
     }
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let known = bin
+            .map(|path| lock(&self.bins).map(|bins| bins.get(path).cloned()))
+            .transpose()?
+            .flatten();
+        if bin.is_some()
+            && (known.is_none() || version.is_some_and(|v| Some(v) != known.as_deref()))
+        {
+            return Err(Error::new("selection", "Redis installation changed"));
+        }
+        let Some(v) = known.as_deref().or(version) else {
+            return Ok(vec![]);
+        };
+        let major = if v.contains('.') {
+            version_components(v).map(|parts| parts[0])
+        } else {
+            v.parse::<u32>().ok()
+        };
+        let Some(major) = major.filter(|n| *n > 0) else {
+            return Ok(vec![]);
+        };
+        // The isolated harness has only its original single configuration.
+        let name = match (self.product, logs) {
+            (true, true) => format!("redis-{major}.log"),
+            (true, false) => format!("redis-{major}.conf"),
+            (false, true) => "server.log".into(),
+            (false, false) => "redis.conf".into(),
+        };
+        if !logs {
+            return Ok(vec![("main".into(), self.dir.join(name))]);
+        }
+        let mut result = vec![("log".into(), self.dir.join(name))];
+        for kind in ["redis-commander-start-out", "redis-commander-start-error"] {
+            if let Some((path, _)) = self.commander.log(kind) {
+                result.push((kind.into(), path));
+            }
+        }
+        Ok(result)
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }
@@ -635,4 +679,39 @@ impl Drop for RedisModule {
             tracing::warn!("Redis shutdown: {error}");
         }
     }
+}
+
+#[test]
+fn managed_files_never_prepare_redis_or_commander() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let db = RedisModule::with_major_discovery(
+        &root,
+        std::sync::Arc::new(VersionCache::new(root.clone())),
+        Default::default(),
+    )?;
+    let bin = root.join("redis-server");
+    lock(&db.bins)?.insert(bin.clone(), "7.4.3".into());
+    assert_eq!(
+        db.managed_files(Some("7.4.3"), Some(&bin), false)?,
+        vec![("main".into(), root.join("redis/redis-7.conf"))]
+    );
+    let logs = db.managed_files(Some("7"), None, true)?;
+    assert_eq!(logs.len(), 3);
+    assert_eq!(logs[0].1, root.join("redis/redis-7.log"));
+    assert_eq!(
+        logs[2].1,
+        root.join("redis-commander/log/redis-commander.start.error.log")
+    );
+    assert!(db.managed_files(Some("7/../2"), None, false)?.is_empty());
+    assert!(db.managed_files(Some("8.0"), Some(&bin), false).is_err());
+    for name in [
+        "redis/db-7",
+        "redis/redis-7.conf",
+        "redis/redis-7-default.conf",
+        "redis-commander",
+    ] {
+        assert!(!root.join(name).exists());
+    }
+    Ok(())
 }

@@ -80,6 +80,15 @@ impl VersionPreferencesProvider for MemcachedModule {
     }
 }
 impl SoftwareModule for MemcachedModule {
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        _bin: Option<&Path>,
+        _logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        // FlyEnv exposes neither the private launch options nor its captured streams here.
+        Ok(Vec::new())
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -126,4 +135,25 @@ impl Drop for MemcachedModule {
     fn drop(&mut self) {
         let _ = self.shutdown();
     }
+}
+
+#[test]
+fn managed_files_memcached_are_read_only() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let home = temp.path().canonicalize()?;
+    let module = MemcachedModule::new(
+        &home,
+        Arc::new(VersionCache::new(home.join("versions"))),
+        Default::default(),
+    )?;
+    let root = &module.owner.path;
+    let bin = root.join("memcached");
+    for logs in [false, true] {
+        assert!(
+            module
+                .managed_files(Some("1.6.0"), Some(&bin), logs)?
+                .is_empty()
+        );
+    }
+    Ok(())
 }

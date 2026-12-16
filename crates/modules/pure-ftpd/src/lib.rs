@@ -200,6 +200,21 @@ impl SoftwareModule for PureFtpd {
     fn service(&self) -> Option<&dyn ServiceProvider> {
         Some(self)
     }
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        if !logs {
+            return Ok([config::ACTIVE, config::DEFAULT]
+                .into_iter()
+                .map(|name| (name.into(), self.owner.path.join(name)))
+                .collect());
+        }
+        // Pure-FTPd uses syslog.
+        Ok(Vec::new())
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }

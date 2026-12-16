@@ -109,6 +109,28 @@ impl VersionPreferencesProvider for ConsulModule {
     }
 }
 impl SoftwareModule for ConsulModule {
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let root = &self.owner.path;
+        if logs {
+            return Ok(vec![("log".into(), root.join("consul.log"))]);
+        }
+        let Some(major) = version
+            .and_then(|v| v.split('.').next())
+            .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
+        else {
+            return Ok(Vec::new());
+        };
+        let live = self.config_path(major);
+        Ok(vec![
+            ("config".into(), live.clone()),
+            ("default".into(), live.with_extension("default")),
+        ])
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -169,4 +191,26 @@ impl Drop for ConsulModule {
             eprintln!("Consul shutdown: {error}");
         }
     }
+}
+
+#[test]
+fn managed_files_consul_are_read_only() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let home = temp.path().canonicalize()?;
+    let module = ConsulModule::new(
+        &home,
+        Arc::new(VersionCache::new(home.join("versions"))),
+        Default::default(),
+    )?;
+    let root = &module.owner.path;
+    assert!(module.managed_files(None, None, false)?.is_empty());
+    let files = module.managed_files(Some("1.20.1"), None, false)?;
+    assert_eq!(files[0].1, root.join("consul-1.json"));
+    assert_eq!(files[1].1, root.join("consul-1.default"));
+    assert!(files.iter().all(|(_, p)| !p.exists()));
+    assert_eq!(
+        module.managed_files(None, None, true)?[0].1,
+        root.join("consul.log")
+    );
+    Ok(())
 }

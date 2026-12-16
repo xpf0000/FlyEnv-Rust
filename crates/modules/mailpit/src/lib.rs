@@ -96,6 +96,23 @@ impl VersionPreferencesProvider for MailpitModule {
     }
 }
 impl SoftwareModule for MailpitModule {
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let root = &self.owner.path;
+        let names: &[&str] = if logs {
+            &["mailpit.log"]
+        } else {
+            &["mailpit.conf", "mailpit.conf.default"]
+        };
+        Ok(names
+            .iter()
+            .map(|&name| (name.into(), root.join(name)))
+            .collect())
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -133,4 +150,30 @@ impl Drop for MailpitModule {
     fn drop(&mut self) {
         let _ = self.shutdown();
     }
+}
+
+#[test]
+fn managed_files_mailpit_are_read_only() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let home = temp.path().canonicalize()?;
+    let module = MailpitModule::new(
+        &home,
+        Arc::new(VersionCache::new(home.join("versions"))),
+        Default::default(),
+    )?;
+    let root = &module.owner.path;
+    for name in ["mailpit.conf", "mailpit.conf.default"] {
+        std::fs::remove_file(root.join(name))?;
+    }
+    let files = module.managed_files(None, None, false)?;
+    assert_eq!(
+        files,
+        ["mailpit.conf", "mailpit.conf.default"].map(|n| (n.to_string(), root.join(n)))
+    );
+    assert!(files.iter().all(|(_, p)| !p.exists()));
+    assert_eq!(
+        module.managed_files(None, None, true)?,
+        vec![("mailpit.log".to_string(), root.join("mailpit.log"))]
+    );
+    Ok(())
 }

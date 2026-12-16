@@ -12,8 +12,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const CONFIG_FILE: &str = "ollama.conf";
-const DEFAULT_FILE: &str = "ollama.conf.default";
+pub(super) const CONFIG_FILE: &str = "ollama.conf";
+pub(super) const DEFAULT_FILE: &str = "ollama.conf.default";
 
 impl OllamaModule {
     pub(super) fn config_document(&self) -> Result<ConfigFile> {

@@ -125,6 +125,33 @@ mod tests {
     use super::*;
     use std::fs;
     #[test]
+    fn managed_files_apache_never_seeds_a_configuration() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path().canonicalize()?;
+        let module = ApacheModule::new(
+            &root,
+            Arc::new(VersionCache::new(root.clone())),
+            Arc::default(),
+        )?;
+        assert!(module.managed_files(Some("2.4"), None, false)?.is_empty());
+        let bin = root.join("httpd");
+        fs::write(&bin, "fixture")?;
+        lock(&module.verified)?.insert(
+            bin.clone(),
+            Install {
+                fingerprint: Fingerprint::read(&bin)?,
+            },
+        );
+        let config = module.managed_files(None, Some(&bin), false)?;
+        assert_eq!(config, [("main".into(), module.config_location(&bin)?)]);
+        assert!(!config[0].1.exists());
+        let logs = module.managed_files(None, None, true)?;
+        assert_eq!(logs[0].1, root.join("apache/common/logs/error_log"));
+        assert_eq!(logs[1].1, root.join("apache/common/logs/access_log"));
+        Ok(())
+    }
+
+    #[test]
     fn apache_server_banner_and_executable_identity_are_independent_of_the_folder_name() {
         assert_eq!(
             version("Server version: Apache/2.4.66 (Unix)\nServer built: fixture"),

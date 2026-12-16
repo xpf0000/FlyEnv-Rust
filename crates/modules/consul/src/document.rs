@@ -24,7 +24,7 @@ impl ConsulModule {
         }
         Ok(install.major().to_owned())
     }
-    fn config_path(&self, major: &str) -> PathBuf {
+    pub(super) fn config_path(&self, major: &str) -> PathBuf {
         self.owner.path.join(format!("consul-{major}.json"))
     }
     pub(super) fn raw(&self, major: &str) -> Result<ConfigFile> {

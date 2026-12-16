@@ -98,6 +98,46 @@ impl VersionPreferencesProvider for RabbitMQModule {
     }
 }
 impl SoftwareModule for RabbitMQModule {
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let root = &self.owner.path;
+        let Some(version) =
+            version.filter(|v| !v.trim().is_empty() && !v.contains(['/', '\\', '\0']))
+        else {
+            return Ok(Vec::new());
+        };
+        let Some(major) = version.split('.').next().filter(|v| !v.is_empty()) else {
+            return Ok(Vec::new());
+        };
+        if !logs {
+            return Ok([
+                format!("rabbitmq-{major}.conf"),
+                format!("rabbitmq-{major}-default.conf"),
+                format!("enabled_plugins-{major}"),
+            ]
+            .into_iter()
+            .map(|name| {
+                let path = root.join(&name);
+                (name, path)
+            })
+            .collect());
+        }
+        let mut files = Vec::new();
+        for channel in ["out", "error"] {
+            let name = format!("rabbitmq-{}-start-{channel}.log", version.trim());
+            let path = root.join(name.replace(' ', ""));
+            files.push((name, path));
+        }
+        files.push((
+            "rabbit@localhost.log".into(),
+            root.join(format!("log-{major}/rabbit@localhost.log")),
+        ));
+        Ok(files)
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -170,4 +210,34 @@ impl Drop for RabbitMQModule {
     fn drop(&mut self) {
         let _ = self.shutdown();
     }
+}
+
+#[test]
+fn managed_files_rabbitmq_are_read_only() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let home = temp.path().canonicalize()?;
+    let module = RabbitMQModule::new(
+        &home,
+        Arc::new(VersionCache::new(home.join("versions"))),
+        Default::default(),
+    )?;
+    let root = &module.owner.path;
+    assert!(module.managed_files(None, None, true)?.is_empty());
+    let config = module.managed_files(Some("4.2.1"), None, false)?;
+    assert_eq!(
+        config,
+        [
+            "rabbitmq-4.conf",
+            "rabbitmq-4-default.conf",
+            "enabled_plugins-4"
+        ]
+        .map(|n| (n.to_string(), root.join(n)))
+    );
+    let logs = module.managed_files(Some("4.2.1"), None, true)?;
+    assert_eq!(logs[0].1, root.join("rabbitmq-4.2.1-start-out.log"));
+    assert_eq!(logs[1].1, root.join("rabbitmq-4.2.1-start-error.log"));
+    assert_eq!(logs[2].1, root.join("log-4/rabbit@localhost.log"));
+    assert!(config.iter().chain(&logs).all(|(_, p)| !p.exists()));
+    assert!(!root.join("log-4").exists() && !root.join("mnesia-4").exists());
+    Ok(())
 }

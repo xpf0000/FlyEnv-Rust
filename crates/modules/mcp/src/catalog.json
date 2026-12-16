@@ -1,0 +1,1346 @@
+{
+  "ui": [
+    "list_services",
+    "service_status",
+    "list_log_files",
+    "list_config_files",
+    "list_online_versions",
+    "list_sites",
+    "get_database_connection_info",
+    "resolve_site_runtime",
+    "get_service_exec_info",
+    "resolve_site_urls",
+    "get_managed_file_map",
+    "start_service",
+    "stop_service",
+    "restart_service",
+    "create_site",
+    "update_site",
+    "delete_site",
+    "install_service"
+  ],
+  "defaults": [
+    "list_services",
+    "service_status",
+    "list_log_files",
+    "list_config_files",
+    "list_online_versions",
+    "list_sites",
+    "get_database_connection_info",
+    "resolve_site_runtime",
+    "get_service_exec_info",
+    "resolve_site_urls",
+    "get_managed_file_map",
+    "start_service",
+    "stop_service",
+    "restart_service",
+    "create_site",
+    "update_site"
+  ],
+  "risky": [
+    "start_service",
+    "stop_service",
+    "restart_service",
+    "create_site",
+    "update_site",
+    "delete_site",
+    "install_service"
+  ],
+  "approval": {
+    "start_service": "confirm",
+    "stop_service": "confirm",
+    "restart_service": "confirm",
+    "create_site": "confirm",
+    "update_site": "confirm",
+    "delete_site": "confirm",
+    "install_service": "confirm"
+  },
+  "queryable": [
+    "apache",
+    "bun",
+    "caddy",
+    "clickhouse",
+    "cliproxyapi",
+    "cloudflared",
+    "composer",
+    "consul",
+    "deno",
+    "dotnet",
+    "elasticsearch",
+    "etcd",
+    "flutter",
+    "frankenphp",
+    "git",
+    "golang",
+    "gradle",
+    "java",
+    "mailpit",
+    "mariadb",
+    "meilisearch",
+    "memcached",
+    "minio",
+    "mkcert",
+    "mongodb",
+    "mysql",
+    "n8n",
+    "nginx",
+    "node",
+    "numa",
+    "ollama",
+    "perl",
+    "php",
+    "postgresql",
+    "pure-ftpd",
+    "python",
+    "qdrant",
+    "rabbitmq",
+    "redis",
+    "rnacos",
+    "roadrunner",
+    "ruby",
+    "rust",
+    "rustfs",
+    "swoole-cli",
+    "tomcat",
+    "typesense",
+    "zincsearch",
+    "zig",
+    "temporal",
+    "temporal-cli"
+  ],
+  "installable": [
+    "apache",
+    "bun",
+    "caddy",
+    "clickhouse",
+    "cliproxyapi",
+    "cloudflared",
+    "composer",
+    "consul",
+    "deno",
+    "dotnet",
+    "elasticsearch",
+    "etcd",
+    "flutter",
+    "frankenphp",
+    "git",
+    "golang",
+    "gradle",
+    "java",
+    "mailpit",
+    "mariadb",
+    "meilisearch",
+    "memcached",
+    "minio",
+    "mkcert",
+    "mongodb",
+    "mysql",
+    "n8n",
+    "nginx",
+    "numa",
+    "ollama",
+    "perl",
+    "php",
+    "postgresql",
+    "python",
+    "qdrant",
+    "rabbitmq",
+    "redis",
+    "rnacos",
+    "roadrunner",
+    "ruby",
+    "rust",
+    "rustfs",
+    "swoole-cli",
+    "tomcat",
+    "typesense",
+    "zincsearch",
+    "zig",
+    "temporal",
+    "temporal-cli"
+  ],
+  "lifecycle": [
+    "php",
+    "nginx",
+    "apache",
+    "caddy",
+    "mysql",
+    "redis",
+    "memcached",
+    "mongodb",
+    "mariadb",
+    "postgresql",
+    "clickhouse",
+    "pure-ftpd",
+    "tomcat",
+    "rabbitmq",
+    "mailpit",
+    "elasticsearch",
+    "ollama",
+    "minio",
+    "meilisearch",
+    "zincsearch",
+    "etcd",
+    "consul",
+    "typesense",
+    "qdrant",
+    "cliproxyapi",
+    "numa",
+    "rnacos",
+    "frankenphp",
+    "roadrunner",
+    "swoole-cli",
+    "n8n",
+    "rustfs",
+    "temporal",
+    "temporal-cli"
+  ],
+  "database": [
+    "mysql",
+    "mariadb",
+    "postgresql",
+    "clickhouse",
+    "redis",
+    "mongodb",
+    "memcached"
+  ],
+  "tools": [
+    {
+      "name": "list_services",
+      "description": "List FlyEnv-managed modules with installed-version inventory and running state. This includes long-running services and inspectable runtimes/toolchains such as bun, node, php, nginx, mysql, python, and golang.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "apache",
+                "bun",
+                "caddy",
+                "clickhouse",
+                "cliproxyapi",
+                "cloudflared",
+                "composer",
+                "consul",
+                "deno",
+                "dotnet",
+                "elasticsearch",
+                "etcd",
+                "flutter",
+                "frankenphp",
+                "git",
+                "golang",
+                "gradle",
+                "java",
+                "mailpit",
+                "mariadb",
+                "meilisearch",
+                "memcached",
+                "minio",
+                "mkcert",
+                "mongodb",
+                "mysql",
+                "n8n",
+                "nginx",
+                "node",
+                "numa",
+                "ollama",
+                "perl",
+                "php",
+                "postgresql",
+                "pure-ftpd",
+                "python",
+                "qdrant",
+                "rabbitmq",
+                "redis",
+                "rnacos",
+                "roadrunner",
+                "ruby",
+                "rust",
+                "rustfs",
+                "swoole-cli",
+                "tomcat",
+                "typesense",
+                "zincsearch",
+                "zig",
+                "temporal",
+                "temporal-cli"
+              ]
+            },
+            "description": "Optional list of version-managed module flags to inspect. Omit or pass [] to return only currently cached version-managed modules."
+          }
+        }
+      }
+    },
+    {
+      "name": "service_status",
+      "description": "Get installed versions and running state for one version-managed FlyEnv module. This is read-only and never installs, starts, stops, or restarts anything.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flag": {
+            "type": "string",
+            "enum": [
+              "apache",
+              "bun",
+              "caddy",
+              "clickhouse",
+              "cliproxyapi",
+              "cloudflared",
+              "composer",
+              "consul",
+              "deno",
+              "dotnet",
+              "elasticsearch",
+              "etcd",
+              "flutter",
+              "frankenphp",
+              "git",
+              "golang",
+              "gradle",
+              "java",
+              "mailpit",
+              "mariadb",
+              "meilisearch",
+              "memcached",
+              "minio",
+              "mkcert",
+              "mongodb",
+              "mysql",
+              "n8n",
+              "nginx",
+              "node",
+              "numa",
+              "ollama",
+              "perl",
+              "php",
+              "postgresql",
+              "pure-ftpd",
+              "python",
+              "qdrant",
+              "rabbitmq",
+              "redis",
+              "rnacos",
+              "roadrunner",
+              "ruby",
+              "rust",
+              "rustfs",
+              "swoole-cli",
+              "tomcat",
+              "typesense",
+              "zincsearch",
+              "zig",
+              "temporal",
+              "temporal-cli"
+            ],
+            "description": "Version-managed FlyEnv module flag for read-only inspection tools. Examples: bun, node, php, nginx, mysql, python, golang, redis, pure-ftpd. Excludes UI-only modules such as hosts, tools, mcp, codex, kimi, and openCode."
+          }
+        },
+        "required": [
+          "flag"
+        ]
+      }
+    },
+    {
+      "name": "list_sites",
+      "description": "List local development sites managed by FlyEnv, including domain, aliases, root path, project type, PHP version, SSL mode, and port-related metadata when available.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "get_database_connection_info",
+      "description": "Return connection facts for a FlyEnv-managed local database or cache module, including host, port, socket, credentials, config files, log files, data paths, and executable hints.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flag": {
+            "type": "string",
+            "enum": [
+              "mysql",
+              "mariadb",
+              "postgresql",
+              "clickhouse",
+              "redis",
+              "mongodb",
+              "memcached"
+            ],
+            "description": "Database/cache module flag. Allowed values: mysql, mariadb, postgresql, clickhouse, redis, mongodb, memcached."
+          },
+          "version": {
+            "type": "string",
+            "description": "Optional installed version string. If omitted, FlyEnv usually prefers the running version, otherwise the enabled/default installed version."
+          }
+        },
+        "required": [
+          "flag"
+        ]
+      }
+    },
+    {
+      "name": "resolve_site_runtime",
+      "description": "Resolve a FlyEnv-managed site into runtime facts such as site root, detected project runtime, preferred web server, PHP selection, and managed file locations.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "siteName": {
+            "type": "string",
+            "description": "FlyEnv site domain name, for example \"demo.test\"."
+          }
+        },
+        "required": [
+          "siteName"
+        ]
+      }
+    },
+    {
+      "name": "get_service_exec_info",
+      "description": "Return executable and runtime facts for one version-managed FlyEnv module version, including bin/path, phpBin/phpConfig when present, config files, log files, and execution hints.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flag": {
+            "type": "string",
+            "enum": [
+              "apache",
+              "bun",
+              "caddy",
+              "clickhouse",
+              "cliproxyapi",
+              "cloudflared",
+              "composer",
+              "consul",
+              "deno",
+              "dotnet",
+              "elasticsearch",
+              "etcd",
+              "flutter",
+              "frankenphp",
+              "git",
+              "golang",
+              "gradle",
+              "java",
+              "mailpit",
+              "mariadb",
+              "meilisearch",
+              "memcached",
+              "minio",
+              "mkcert",
+              "mongodb",
+              "mysql",
+              "n8n",
+              "nginx",
+              "node",
+              "numa",
+              "ollama",
+              "perl",
+              "php",
+              "postgresql",
+              "pure-ftpd",
+              "python",
+              "qdrant",
+              "rabbitmq",
+              "redis",
+              "rnacos",
+              "roadrunner",
+              "ruby",
+              "rust",
+              "rustfs",
+              "swoole-cli",
+              "tomcat",
+              "typesense",
+              "zincsearch",
+              "zig",
+              "temporal",
+              "temporal-cli"
+            ],
+            "description": "Version-managed FlyEnv module flag for read-only inspection tools. Examples: bun, node, php, nginx, mysql, python, golang, redis, pure-ftpd. Excludes UI-only modules such as hosts, tools, mcp, codex, kimi, and openCode."
+          },
+          "version": {
+            "type": "string",
+            "description": "Optional installed version string. If omitted, FlyEnv usually prefers the running version, otherwise the enabled/default installed version."
+          }
+        },
+        "required": [
+          "flag"
+        ]
+      }
+    },
+    {
+      "name": "resolve_site_urls",
+      "description": "Return the canonical URL set for a FlyEnv-managed site, including aliases, preferred server URLs, SSL entrypoints, and reverse proxy declarations.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "siteName": {
+            "type": "string",
+            "description": "FlyEnv site domain name, for example \"demo.test\"."
+          }
+        },
+        "required": [
+          "siteName"
+        ]
+      }
+    },
+    {
+      "name": "get_managed_file_map",
+      "description": "Return important FlyEnv-managed file paths for either a site or a version-managed module, grouped by env/config/log/cert/runtime/data.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "site",
+              "service"
+            ],
+            "description": "Select \"site\" to inspect FlyEnv site-managed files or \"service\" to inspect files for a version-managed module."
+          },
+          "name": {
+            "type": "string",
+            "description": "FlyEnv site domain name, for example \"demo.test\"."
+          },
+          "flag": {
+            "type": "string",
+            "enum": [
+              "apache",
+              "bun",
+              "caddy",
+              "clickhouse",
+              "cliproxyapi",
+              "cloudflared",
+              "composer",
+              "consul",
+              "deno",
+              "dotnet",
+              "elasticsearch",
+              "etcd",
+              "flutter",
+              "frankenphp",
+              "git",
+              "golang",
+              "gradle",
+              "java",
+              "mailpit",
+              "mariadb",
+              "meilisearch",
+              "memcached",
+              "minio",
+              "mkcert",
+              "mongodb",
+              "mysql",
+              "n8n",
+              "nginx",
+              "node",
+              "numa",
+              "ollama",
+              "perl",
+              "php",
+              "postgresql",
+              "pure-ftpd",
+              "python",
+              "qdrant",
+              "rabbitmq",
+              "redis",
+              "rnacos",
+              "roadrunner",
+              "ruby",
+              "rust",
+              "rustfs",
+              "swoole-cli",
+              "tomcat",
+              "typesense",
+              "zincsearch",
+              "zig",
+              "temporal",
+              "temporal-cli"
+            ],
+            "description": "Version-managed FlyEnv module flag for read-only inspection tools. Examples: bun, node, php, nginx, mysql, python, golang, redis, pure-ftpd. Excludes UI-only modules such as hosts, tools, mcp, codex, kimi, and openCode."
+          },
+          "version": {
+            "type": "string",
+            "description": "Optional installed version string for module file lookup. If omitted, FlyEnv prefers the running or enabled installed version."
+          }
+        },
+        "required": [
+          "scope"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "site"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "name"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "scope": {
+                  "const": "service"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "flag"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "list_log_files",
+      "description": "List known log files for one version-managed FlyEnv module as {name, path, exists}. This returns paths only, not file contents.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flag": {
+            "type": "string",
+            "enum": [
+              "apache",
+              "bun",
+              "caddy",
+              "clickhouse",
+              "cliproxyapi",
+              "cloudflared",
+              "composer",
+              "consul",
+              "deno",
+              "dotnet",
+              "elasticsearch",
+              "etcd",
+              "flutter",
+              "frankenphp",
+              "git",
+              "golang",
+              "gradle",
+              "java",
+              "mailpit",
+              "mariadb",
+              "meilisearch",
+              "memcached",
+              "minio",
+              "mkcert",
+              "mongodb",
+              "mysql",
+              "n8n",
+              "nginx",
+              "node",
+              "numa",
+              "ollama",
+              "perl",
+              "php",
+              "postgresql",
+              "pure-ftpd",
+              "python",
+              "qdrant",
+              "rabbitmq",
+              "redis",
+              "rnacos",
+              "roadrunner",
+              "ruby",
+              "rust",
+              "rustfs",
+              "swoole-cli",
+              "tomcat",
+              "typesense",
+              "zincsearch",
+              "zig",
+              "temporal",
+              "temporal-cli"
+            ],
+            "description": "Version-managed FlyEnv module flag for read-only inspection tools. Examples: bun, node, php, nginx, mysql, python, golang, redis, pure-ftpd. Excludes UI-only modules such as hosts, tools, mcp, codex, kimi, and openCode."
+          },
+          "version": {
+            "type": "string",
+            "description": "Optional installed version string. If omitted, FlyEnv usually prefers the running version, otherwise the enabled/default installed version."
+          }
+        },
+        "required": [
+          "flag"
+        ]
+      }
+    },
+    {
+      "name": "list_config_files",
+      "description": "List known config files for one version-managed FlyEnv module as {name, path, exists}. This returns paths only, not file contents.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flag": {
+            "type": "string",
+            "enum": [
+              "apache",
+              "bun",
+              "caddy",
+              "clickhouse",
+              "cliproxyapi",
+              "cloudflared",
+              "composer",
+              "consul",
+              "deno",
+              "dotnet",
+              "elasticsearch",
+              "etcd",
+              "flutter",
+              "frankenphp",
+              "git",
+              "golang",
+              "gradle",
+              "java",
+              "mailpit",
+              "mariadb",
+              "meilisearch",
+              "memcached",
+              "minio",
+              "mkcert",
+              "mongodb",
+              "mysql",
+              "n8n",
+              "nginx",
+              "node",
+              "numa",
+              "ollama",
+              "perl",
+              "php",
+              "postgresql",
+              "pure-ftpd",
+              "python",
+              "qdrant",
+              "rabbitmq",
+              "redis",
+              "rnacos",
+              "roadrunner",
+              "ruby",
+              "rust",
+              "rustfs",
+              "swoole-cli",
+              "tomcat",
+              "typesense",
+              "zincsearch",
+              "zig",
+              "temporal",
+              "temporal-cli"
+            ],
+            "description": "Version-managed FlyEnv module flag for read-only inspection tools. Examples: bun, node, php, nginx, mysql, python, golang, redis, pure-ftpd. Excludes UI-only modules such as hosts, tools, mcp, codex, kimi, and openCode."
+          },
+          "version": {
+            "type": "string",
+            "description": "Optional installed version string. If omitted, FlyEnv usually prefers the running version, otherwise the enabled/default installed version."
+          }
+        },
+        "required": [
+          "flag"
+        ]
+      }
+    },
+    {
+      "name": "list_online_versions",
+      "description": "List downloadable versions for an installable FlyEnv module. Use this before install_service to choose an exact version. This does not install or start anything.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flag": {
+            "type": "string",
+            "enum": [
+              "apache",
+              "bun",
+              "caddy",
+              "clickhouse",
+              "cliproxyapi",
+              "cloudflared",
+              "composer",
+              "consul",
+              "deno",
+              "dotnet",
+              "elasticsearch",
+              "etcd",
+              "flutter",
+              "frankenphp",
+              "git",
+              "golang",
+              "gradle",
+              "java",
+              "mailpit",
+              "mariadb",
+              "meilisearch",
+              "memcached",
+              "minio",
+              "mkcert",
+              "mongodb",
+              "mysql",
+              "n8n",
+              "nginx",
+              "numa",
+              "ollama",
+              "perl",
+              "php",
+              "postgresql",
+              "python",
+              "qdrant",
+              "rabbitmq",
+              "redis",
+              "rnacos",
+              "roadrunner",
+              "ruby",
+              "rust",
+              "rustfs",
+              "swoole-cli",
+              "tomcat",
+              "typesense",
+              "zincsearch",
+              "zig",
+              "temporal",
+              "temporal-cli"
+            ],
+            "description": "Installable FlyEnv module flag. Examples: bun, php, nginx, mysql, python, golang, mkcert. Use list_online_versions first to see available versions."
+          }
+        },
+        "required": [
+          "flag"
+        ]
+      }
+    },
+    {
+      "name": "start_service",
+      "description": "Start an already-installed long-running FlyEnv service version, such as nginx, mysql, php, or redis. This tool never downloads or installs missing versions. Runtime/toolchain modules such as bun, node, python, golang, java, rust, deno, or zig are intentionally excluded; use list_online_versions plus install_service for installation tasks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flag": {
+            "type": "string",
+            "enum": [
+              "php",
+              "nginx",
+              "apache",
+              "caddy",
+              "mysql",
+              "redis",
+              "memcached",
+              "mongodb",
+              "mariadb",
+              "postgresql",
+              "clickhouse",
+              "pure-ftpd",
+              "tomcat",
+              "rabbitmq",
+              "mailpit",
+              "elasticsearch",
+              "ollama",
+              "minio",
+              "meilisearch",
+              "zincsearch",
+              "etcd",
+              "consul",
+              "typesense",
+              "qdrant",
+              "cliproxyapi",
+              "numa",
+              "rnacos",
+              "frankenphp",
+              "roadrunner",
+              "swoole-cli",
+              "n8n",
+              "rustfs",
+              "temporal",
+              "temporal-cli"
+            ],
+            "description": "Lifecycle-managed FlyEnv service flag. Examples: nginx, mysql, php, redis. Excludes runtime/toolchain modules such as bun, node, python, golang, java, rust, deno, and zig."
+          },
+          "version": {
+            "type": "string",
+            "description": "Installed version string to operate on. If omitted, FlyEnv uses the current enabled version for that lifecycle-managed service."
+          }
+        },
+        "required": [
+          "flag"
+        ]
+      }
+    },
+    {
+      "name": "stop_service",
+      "description": "Stop a running long-lived FlyEnv service. Only lifecycle-managed services are supported here; runtime/toolchain modules such as bun or node are excluded.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flag": {
+            "type": "string",
+            "enum": [
+              "php",
+              "nginx",
+              "apache",
+              "caddy",
+              "mysql",
+              "redis",
+              "memcached",
+              "mongodb",
+              "mariadb",
+              "postgresql",
+              "clickhouse",
+              "pure-ftpd",
+              "tomcat",
+              "rabbitmq",
+              "mailpit",
+              "elasticsearch",
+              "ollama",
+              "minio",
+              "meilisearch",
+              "zincsearch",
+              "etcd",
+              "consul",
+              "typesense",
+              "qdrant",
+              "cliproxyapi",
+              "numa",
+              "rnacos",
+              "frankenphp",
+              "roadrunner",
+              "swoole-cli",
+              "n8n",
+              "rustfs",
+              "temporal",
+              "temporal-cli"
+            ],
+            "description": "Lifecycle-managed FlyEnv service flag. Examples: nginx, mysql, php, redis. Excludes runtime/toolchain modules such as bun, node, python, golang, java, rust, deno, and zig."
+          },
+          "version": {
+            "type": "string",
+            "description": "Optional installed version string to stop. If omitted, FlyEnv stops every running instance currently tracked for that lifecycle-managed service."
+          }
+        },
+        "required": [
+          "flag"
+        ]
+      }
+    },
+    {
+      "name": "restart_service",
+      "description": "Restart a running long-lived FlyEnv service. This only applies to lifecycle-managed services and never installs new versions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flag": {
+            "type": "string",
+            "enum": [
+              "php",
+              "nginx",
+              "apache",
+              "caddy",
+              "mysql",
+              "redis",
+              "memcached",
+              "mongodb",
+              "mariadb",
+              "postgresql",
+              "clickhouse",
+              "pure-ftpd",
+              "tomcat",
+              "rabbitmq",
+              "mailpit",
+              "elasticsearch",
+              "ollama",
+              "minio",
+              "meilisearch",
+              "zincsearch",
+              "etcd",
+              "consul",
+              "typesense",
+              "qdrant",
+              "cliproxyapi",
+              "numa",
+              "rnacos",
+              "frankenphp",
+              "roadrunner",
+              "swoole-cli",
+              "n8n",
+              "rustfs",
+              "temporal",
+              "temporal-cli"
+            ],
+            "description": "Lifecycle-managed FlyEnv service flag. Examples: nginx, mysql, php, redis. Excludes runtime/toolchain modules such as bun, node, python, golang, java, rust, deno, and zig."
+          },
+          "version": {
+            "type": "string",
+            "description": "Optional installed version string to restart. If omitted, FlyEnv restarts the current enabled version for that lifecycle-managed service."
+          }
+        },
+        "required": [
+          "flag"
+        ]
+      }
+    },
+    {
+      "name": "create_site",
+      "description": "Create a new FlyEnv local development site. This writes FlyEnv host/site configuration and may require follow-up web-server reloads.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "FlyEnv site domain name, for example \"demo.test\"."
+          },
+          "root": {
+            "type": "string",
+            "description": "Absolute filesystem path to the site root directory."
+          },
+          "alias": {
+            "type": "string",
+            "description": "Optional newline-separated alias hostnames for the site."
+          },
+          "url": {
+            "type": "string",
+            "description": "Optional canonical site URL override, for example \"https://demo.test\"."
+          },
+          "phpVersion": {
+            "type": "number",
+            "description": "FlyEnv PHP version number used by site config, for example 83 for PHP 8.3."
+          },
+          "useSSL": {
+            "type": "boolean",
+            "description": "Whether HTTPS is enabled for the site in FlyEnv."
+          },
+          "autoSSL": {
+            "type": "boolean",
+            "description": "Whether FlyEnv should manage/generate SSL assets automatically for the site."
+          },
+          "ssl": {
+            "type": "object",
+            "properties": {
+              "cert": {
+                "type": "string",
+                "description": "Absolute path to a custom SSL certificate file."
+              },
+              "key": {
+                "type": "string",
+                "description": "Absolute path to a custom SSL private key file."
+              }
+            }
+          },
+          "port": {
+            "type": "object",
+            "properties": {
+              "nginx": {
+                "type": "number"
+              },
+              "nginx_ssl": {
+                "type": "number"
+              },
+              "apache": {
+                "type": "number"
+              },
+              "apache_ssl": {
+                "type": "number"
+              },
+              "caddy": {
+                "type": "number"
+              },
+              "caddy_ssl": {
+                "type": "number"
+              },
+              "frankenphp": {
+                "type": "number"
+              },
+              "frankenphp_ssl": {
+                "type": "number"
+              },
+              "tomcat": {
+                "type": "number"
+              },
+              "tomcat_ssl": {
+                "type": "number"
+              }
+            }
+          },
+          "nginx": {
+            "type": "object",
+            "properties": {
+              "rewrite": {
+                "type": "string",
+                "description": "Optional Nginx rewrite snippet content managed by FlyEnv."
+              }
+            }
+          },
+          "reverseProxy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path prefix for a reverse proxy rule, for example \"/api\"."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Target upstream URL for a reverse proxy rule, for example \"http://127.0.0.1:3000\"."
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "name",
+          "root"
+        ]
+      }
+    },
+    {
+      "name": "update_site",
+      "description": "Update an existing FlyEnv local development site. Only the provided fields are changed; omitted fields are left unchanged.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "siteName": {
+            "type": "string",
+            "description": "FlyEnv site domain name, for example \"demo.test\"."
+          },
+          "name": {
+            "type": "string",
+            "description": "New primary FlyEnv site domain name."
+          },
+          "alias": {
+            "type": "string",
+            "description": "Optional newline-separated alias hostnames for the site."
+          },
+          "mark": {
+            "type": "string",
+            "description": "Optional FlyEnv site note/mark field."
+          },
+          "bookmark": {
+            "type": "string",
+            "description": "Optional bookmark label stored with the FlyEnv site."
+          },
+          "root": {
+            "type": "string",
+            "description": "Absolute filesystem path to the site root directory."
+          },
+          "url": {
+            "type": "string",
+            "description": "Optional canonical site URL override, for example \"https://demo.test\"."
+          },
+          "envFile": {
+            "type": "string",
+            "description": "Optional project env file path associated with the site."
+          },
+          "phpVersion": {
+            "type": "number",
+            "description": "FlyEnv PHP version number used by site config, for example 83 for PHP 8.3."
+          },
+          "phpVersionFull": {
+            "type": "string",
+            "description": "Optional full PHP version string stored with the FlyEnv site."
+          },
+          "useSSL": {
+            "type": "boolean",
+            "description": "Whether HTTPS is enabled for the site in FlyEnv."
+          },
+          "autoSSL": {
+            "type": "boolean",
+            "description": "Whether FlyEnv should manage/generate SSL assets automatically for the site."
+          },
+          "ssl": {
+            "type": "object",
+            "properties": {
+              "cert": {
+                "type": "string",
+                "description": "Absolute path to a custom SSL certificate file."
+              },
+              "key": {
+                "type": "string",
+                "description": "Absolute path to a custom SSL private key file."
+              }
+            }
+          },
+          "port": {
+            "type": "object",
+            "properties": {
+              "nginx": {
+                "type": "number"
+              },
+              "nginx_ssl": {
+                "type": "number"
+              },
+              "apache": {
+                "type": "number"
+              },
+              "apache_ssl": {
+                "type": "number"
+              },
+              "caddy": {
+                "type": "number"
+              },
+              "caddy_ssl": {
+                "type": "number"
+              },
+              "frankenphp": {
+                "type": "number"
+              },
+              "frankenphp_ssl": {
+                "type": "number"
+              },
+              "tomcat": {
+                "type": "number"
+              },
+              "tomcat_ssl": {
+                "type": "number"
+              }
+            }
+          },
+          "nginx": {
+            "type": "object",
+            "properties": {
+              "rewrite": {
+                "type": "string",
+                "description": "Optional Nginx rewrite snippet content managed by FlyEnv."
+              }
+            }
+          },
+          "projectName": {
+            "type": "string",
+            "description": "Optional detected or assigned project runtime name."
+          },
+          "projectPort": {
+            "type": "number",
+            "description": "Optional upstream project/runtime port used behind the web server."
+          },
+          "startCommand": {
+            "type": "string",
+            "description": "Optional project start command stored with the site."
+          },
+          "reverseProxy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path prefix for a reverse proxy rule, for example \"/api\"."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Target upstream URL for a reverse proxy rule, for example \"http://127.0.0.1:3000\"."
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "siteName"
+        ]
+      }
+    },
+    {
+      "name": "delete_site",
+      "description": "Delete an existing FlyEnv local development site from FlyEnv configuration.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "siteName": {
+            "type": "string",
+            "description": "FlyEnv site domain name, for example \"demo.test\"."
+          }
+        },
+        "required": [
+          "siteName"
+        ]
+      }
+    },
+    {
+      "name": "install_service",
+      "description": "Download and install a version for an installable FlyEnv module, such as bun, php, nginx, mysql, python, or golang. This tool does not start the module after installation; if the module supports lifecycle management, call start_service separately after install.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flag": {
+            "type": "string",
+            "enum": [
+              "apache",
+              "bun",
+              "caddy",
+              "clickhouse",
+              "cliproxyapi",
+              "cloudflared",
+              "composer",
+              "consul",
+              "deno",
+              "dotnet",
+              "elasticsearch",
+              "etcd",
+              "flutter",
+              "frankenphp",
+              "git",
+              "golang",
+              "gradle",
+              "java",
+              "mailpit",
+              "mariadb",
+              "meilisearch",
+              "memcached",
+              "minio",
+              "mkcert",
+              "mongodb",
+              "mysql",
+              "n8n",
+              "nginx",
+              "numa",
+              "ollama",
+              "perl",
+              "php",
+              "postgresql",
+              "python",
+              "qdrant",
+              "rabbitmq",
+              "redis",
+              "rnacos",
+              "roadrunner",
+              "ruby",
+              "rust",
+              "rustfs",
+              "swoole-cli",
+              "tomcat",
+              "typesense",
+              "zincsearch",
+              "zig",
+              "temporal",
+              "temporal-cli"
+            ],
+            "description": "Installable FlyEnv module flag. Examples: bun, php, nginx, mysql, python, golang, mkcert. Use list_online_versions first to see available versions."
+          },
+          "version": {
+            "type": "string",
+            "description": "Exact downloadable version from list_online_versions, for example \"1.3.14\". Installation does not start the module."
+          }
+        },
+        "required": [
+          "flag",
+          "version"
+        ]
+      }
+    }
+  ],
+  "resources": [
+    {
+      "uri": "flyenv://services",
+      "name": "FlyEnv services",
+      "mimeType": "application/json",
+      "requiredTool": "list_services"
+    },
+    {
+      "uri": "flyenv://sites",
+      "name": "FlyEnv local sites",
+      "mimeType": "application/json",
+      "requiredTool": "list_sites"
+    }
+  ]
+}

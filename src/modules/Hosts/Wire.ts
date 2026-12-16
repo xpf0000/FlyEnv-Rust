@@ -18,6 +18,18 @@ export interface SiteProxy {
   path: string
   url: string
 }
+export interface SiteDetails {
+  url?: string
+  mark?: string
+  bookmark?: string
+  phpVersionFull?: string
+  envFile?: string
+  projectName?: string
+  projectPort?: number
+  startCommand?: string
+  tomcatPort?: number
+  tomcatHttpsPort?: number
+}
 export interface SiteDraft {
   name: string
   alias: string
@@ -38,6 +50,7 @@ export interface SiteDraft {
   phpBin: string | null
   phpVersion?: number
   nginxRewrite?: string
+  details?: SiteDetails
 }
 export interface Site {
   id: string
@@ -60,6 +73,7 @@ export interface Site {
   phpBin: string | null
   phpVersion?: number
   nginxRewrite?: string
+  details?: SiteDetails
 }
 export interface SiteList {
   revision: string

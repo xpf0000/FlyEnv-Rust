@@ -100,6 +100,22 @@ struct LogPathArgs {
 }
 
 impl SoftwareModule for NginxModule {
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        if logs {
+            Ok(vec![
+                ("error".into(), self.log_path("error")?),
+                ("access".into(), self.log_path("access")?),
+            ])
+        } else {
+            Ok(vec![("main".into(), self.config())])
+        }
+    }
+
     fn operations(&self) -> Vec<flyenv_module_api::module::ModuleOperation<'_>> {
         use flyenv_module_api::module::ModuleOperation;
         vec![
@@ -162,4 +178,26 @@ impl NginxModule {
         })();
         download.and(service)
     }
+}
+
+#[test]
+fn managed_files_nginx_does_not_recreate_missing_documents() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let module = NginxModule::open(temp.path().into())?;
+    let config = module.config();
+    std::fs::remove_file(&config)?;
+    assert_eq!(
+        module.managed_files(None, None, false)?,
+        [("main".into(), config.clone())]
+    );
+    assert_eq!(
+        module.managed_files(None, None, true)?,
+        [
+            ("error".into(), module.prefix().join("logs/error.log")),
+            ("access".into(), module.prefix().join("logs/access.log")),
+        ]
+    );
+    assert!(!config.exists());
+    assert_eq!(std::fs::read_dir(module.prefix().join("logs"))?.count(), 0);
+    Ok(())
 }

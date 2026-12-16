@@ -40,6 +40,28 @@ pub(super) fn cli(install: &Install, bin: &Path) -> PathBuf {
         .unwrap_or("");
     install.prefix.join("bin").join(format!("php{suffix}"))
 }
+
+fn companion_paths(
+    install: &Install,
+    bin: &Path,
+    paths: &mut BTreeMap<String, PathBuf>,
+) -> Option<Fingerprint> {
+    let php = cli(install, bin);
+    // Php.allInstalledVersions publishes the MacPorts companion path even
+    // without the optional development package. It is not a php.ini path or
+    // authority to execute anything. Extension actions verify it separately.
+    #[cfg(target_os = "macos")]
+    if install.source == "MacPorts"
+        && let Ok(config) = extension_folder::config_for(&php)
+    {
+        paths.insert("phpConfig".into(), config);
+    }
+    // A CLI alias is bound to this program independently of FPM.
+    let fingerprint = Fingerprint::read(&php).ok()?;
+    paths.insert("phpBin".into(), php);
+    Some(fingerprint)
+}
+
 impl InstallationProvider for PhpModule {
     #[cfg(target_os = "macos")]
     fn installation_revision(&self) -> u64 {
@@ -208,12 +230,7 @@ impl PhpModule {
                     #[cfg(target_os = "macos")]
                     cli_fingerprint: None,
                 };
-                let php = cli(&install, &c.bin);
-                // A CLI alias is bound to this program independently of FPM.
-                let cli_fingerprint = Fingerprint::read(&php).ok();
-                if cli_fingerprint.is_some() {
-                    paths.insert("phpBin".into(), php);
-                }
+                let cli_fingerprint = companion_paths(&install, &c.bin, &mut paths);
                 #[cfg(target_os = "macos")]
                 let install = Install {
                     cli_fingerprint,
@@ -248,4 +265,41 @@ impl PhpModule {
         *verified = known;
         Ok(report)
     }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn managed_files_php_config_is_the_matching_macports_program() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let prefix = tmp.path().canonicalize()?;
+    let bin = prefix.join("sbin/php-fpm84");
+    std::fs::create_dir(prefix.join("sbin"))?;
+    std::fs::create_dir(prefix.join("bin"))?;
+    std::fs::write(&bin, "fixture")?;
+    let mut install = Install {
+        version: "8.4.0".into(),
+        source: "MacPorts",
+        prefix: prefix.clone(),
+        fingerprint: Fingerprint::read(&bin)?,
+        cli_fingerprint: None,
+    };
+    let mut files = BTreeMap::new();
+    assert!(companion_paths(&install, &bin, &mut files).is_none());
+    assert_eq!(files["phpConfig"], prefix.join("bin/php-config84"));
+    assert!(!files["phpConfig"].exists());
+    assert!(!files.contains_key("phpBin"));
+
+    let php = prefix.join("bin/php84");
+    std::fs::write(&php, "fixture")?;
+    std::fs::write(prefix.join("bin/php-config84"), "fixture")?;
+    files.clear();
+    assert!(companion_paths(&install, &bin, &mut files).is_some());
+    assert_eq!(files["phpBin"], php);
+    assert_eq!(files["phpConfig"], prefix.join("bin/php-config84"));
+
+    install.source = "Homebrew";
+    files.clear();
+    assert!(companion_paths(&install, &bin, &mut files).is_some());
+    assert!(!files.contains_key("phpConfig"));
+    Ok(())
 }

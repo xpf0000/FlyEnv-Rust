@@ -28,13 +28,4 @@ export const groups = [
   { id: "objectStorage", en: "Object Storage", zh: "对象存储" },
   { id: "other", en: "Other", zh: "其他" },
 ]
-export const modules: ModuleEntry[] = [
-  {
-    id: "mcp",
-    en: "FlyEnv MCP Server",
-    zh: "FlyEnv MCP Server",
-    group: "ai",
-    icon: "mcp",
-    service: true,
-  },
-]
+export const modules: ModuleEntry[] = []

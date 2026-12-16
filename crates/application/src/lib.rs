@@ -50,6 +50,14 @@ impl AppContext {
         if let Some(env) = &app.modules.environment {
             env.prewarm();
         }
+        #[cfg(target_os = "macos")]
+        if flyenv_mcp::Mcp::auto_start(&app.root).unwrap_or(false)
+            && let Ok(module) = app.modules.get("mcp")
+            && let Some(service) = module.service()
+        {
+            // A port conflict leaves the desktop usable and the service retryable.
+            let _ = service.control(flyenv_module_api::service::ServiceAction::Start, None);
+        }
         Ok(app)
     }
 
@@ -73,8 +81,8 @@ impl AppContext {
             probe_cache: None,
             root,
             terminal: Arc::new(terminal),
+            admission: modules.admission.clone(),
             modules,
-            admission: Arc::default(),
             license,
         }
     }
@@ -436,16 +444,22 @@ impl AppContext {
         let modules = self.modules.clone();
         let terminal = self.terminal.clone();
         let active_terminals = terminal.clone();
+        #[cfg(target_os = "macos")]
+        let ingress = modules.clone();
         let cache = self.probe_cache.clone();
         self.admission.shutdown(
             std::time::Duration::from_secs(30),
             move || {
+                #[cfg(target_os = "macos")]
+                composition::stop_ingress(&ingress);
                 // Closing the PTY releases an admitted writer blocked on its child.
                 if let Err(error) = active_terminals.shutdown() {
                     tracing::warn!("Interrupting terminal input: {error}");
                 }
             },
             move || {
+                #[cfg(target_os = "macos")]
+                composition::stop_ingress(&modules);
                 let module_result = modules.shutdown();
                 let terminal_result = terminal.shutdown();
                 if let Some(env) = &modules.environment {

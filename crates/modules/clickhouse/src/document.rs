@@ -196,16 +196,30 @@ impl ClickHouseModule {
         Ok(document)
     }
 
-    fn log_path(&self, kind: &str) -> Result<PathBuf> {
-        let relative = match kind {
-            "server" => "log/server.log",
-            "error" => "log/server.err.log",
-            "start-out" => "log/server.start.out.log",
-            "start-error" => "log/server.start.err.log",
-            "ch-ui-start-out" => "ch-ui/log/ch-ui.start.out.log",
-            "ch-ui-start-error" => "ch-ui/log/ch-ui.start.err.log",
-            _ => return Err(Error::new("argument", "Unknown ClickHouse log")),
+    const LOGS: [(&'static str, &'static str); 6] = [
+        ("server", "log/server.log"),
+        ("error", "log/server.err.log"),
+        ("start-out", "log/server.start.out.log"),
+        ("start-error", "log/server.start.err.log"),
+        ("ch-ui-start-out", "ch-ui/log/ch-ui.start.out.log"),
+        ("ch-ui-start-error", "ch-ui/log/ch-ui.start.err.log"),
+    ];
+    pub(super) fn file_inventory(&self, logs: bool) -> Vec<(String, PathBuf)> {
+        let paths: &[(&str, &str)] = if logs {
+            &Self::LOGS
+        } else {
+            &[("config", CONFIG), ("users", USERS)]
         };
+        paths
+            .iter()
+            .map(|&(name, path)| (name.into(), self.owner.path.join(path)))
+            .collect()
+    }
+    fn log_path(&self, kind: &str) -> Result<PathBuf> {
+        let (_, relative) = Self::LOGS
+            .into_iter()
+            .find(|(id, _)| *id == kind)
+            .ok_or_else(|| Error::new("argument", "Unknown ClickHouse log"))?;
         let path = self.owner.path.join(relative);
         if path.try_exists()? || path.is_symlink() {
             files::checked_private_file(&path, &self.owner.path)?;
@@ -282,4 +296,36 @@ impl LogProvider for ClickHouseModule {
         let _files = lock(&self.files)?;
         files::clear_module_log(&self.log_path(kind)?, &self.owner.path, kind, Some(id))
     }
+}
+
+#[test]
+fn managed_files_never_migrate_users_or_create_logs() -> Result<()> {
+    use flyenv_module_api::module::SoftwareModule;
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let db = ClickHouseModule::new(
+        &root,
+        std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
+            root.clone(),
+        )),
+        Default::default(),
+    )?;
+    let dir = root.join("clickhouse");
+    fs::write(dir.join(USERS), USERS_LEGACY)?;
+    assert_eq!(
+        db.managed_files(None, None, false)?,
+        vec![
+            ("config".into(), dir.join(CONFIG)),
+            ("users".into(), dir.join(USERS))
+        ]
+    );
+    let logs = db.managed_files(None, None, true)?;
+    assert_eq!(logs.len(), 6);
+    assert_eq!(logs[1].1, dir.join("log/server.err.log"));
+    assert_eq!(logs[5].1, dir.join("ch-ui/log/ch-ui.start.err.log"));
+    assert_eq!(fs::read_to_string(dir.join(USERS))?, USERS_LEGACY);
+    for name in [CONFIG, "data", "log", "ch-ui/log", "users.xml.default"] {
+        assert!(!dir.join(name).exists());
+    }
+    Ok(())
 }

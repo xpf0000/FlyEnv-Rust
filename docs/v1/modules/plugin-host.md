@@ -1,0 +1,25 @@
+# macOS 插件宿主与市场
+
+依据 FlyEnv c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。已有[本地清单](plugin-catalog.md)只对现有目录做只读检查。下列范围需独立核差与实现验证。此文不授予插件执行权。
+
+| 范围 | 原版调用链及验收 |
+| --- | --- |
+| 范围 1 | src/render/components/Setup/Plugins/index.vue、controller.ts。按原组件转写官方、已安装、第三方，保留刷新、空白、分项忙状态、失败恢复、描述语言、版本比较、重启提示和第三方确认。验证 macOS 支持宽度内真实原版和 NSH 同状态。 |
+| 范围 2 | src/main/plugins/PluginManager.ts 的 listSources 到 listCatalog。官方优先，按源隔离超时与失效，经宿主代理和原版地址校验，过滤平台后按 ID 首条去重，标示 API 兼容和本地启用版本。不修改线上目录。 |
+| 范围 3 | readStateFile、refreshLoaded、assertScannedPluginAllowed、computeInstallToken。保留损坏状态保护、历史许可约束、安装身份及清单原始字节、待删除目录清理、同名冲突、启用偏好、当前激活版本、开发来源与正式来源边界。 |
+| 范围 4 | installInternal、validateExtractedTree、validatePackageRoot。开始前核对 API、许可和来源，受限下载与哈希比对，检查列表、解包树、包装层、入口、模块、平台和身份。以隔离副本和授权 fixture 验证，拒绝未授权执行。 |
+| 范围 5 | setEnabled、update、uninstall、failAfterRuntimeRecovery。每插件串行，替换前等待真实停止，保留同版备份、失败回滚、二次失败和卸载受占用的待清理状态。独立成功不随另一个来源失效而丢弃。 |
+| 范围 6 | src/main/core/PluginWorkerRegistry.ts、src/fork/PluginLoader.ts、src/render/core/Plugin.ts 与 PluginStyles.ts。进程所有者绑定插件和安装代次，惰性初始化、并发合并、退出重开、迟到回复、关闭应用时拒绝新请求。Vue/Node 入口按已审查的 NSH/Rust 适配清单处理，不开放宿主内部路由。 |
+| 范围 7 | PluginMCPRegistry.ts 与 shared/plugin/PluginMCP。动态目录独立于 HTTP 服务，替换前完成各工具校验，拒绝重名，保留停用历史。调用前和确认后核对启用、安装代次、工具模式和归属，实际发送前再次核对，区分禁用、取消、失败、未知结果。 |
+| 范围 8 | PluginMCPAudit.ts、MCPAudit.ts。受限诊断与文件审计分开，屏蔽正文和任意错误，校验允许的元数据。记录失败不改变调用结果。与 MCP16、17 及 AI Memory 的真实工具联合验收。 |
+
+前置回归来源包括 043533fa 下的 scripts/plugin-manager-test.ts、plugin-market-ui-test.ts、plugin-proxy-test.ts、plugin-system-test.ts 和 plugin-runtime-smoke.ts。现存 test/plugin-worker-lifecycle.test.ts、plugin-mcp-registry.test.ts、plugin-mcp-audit.test.ts 对应 ee0910ed、9cd4d920、cb4b6a7a、9082a1d4、21b039f3。保留官方插件各自业务清单和平台结论。未经专门审查不执行外来代码，不使用真实许可、账户或用户插件目录做安装试验。
+
+## 与独立清单合并
+
+[独立前审](../reviews/plugin-host-pre.md) PH01–25 为逐项验收依据。上表只做导航。范围 1 对应 PH12–14，范围 2 对应 PH08，范围 3–5 对应 PH01–07、PH09–11，范围 6 对应 PH15–20，范围 7–8 对应 PH21–25。每项均保留原版历史断言、失败终态和跨进程验证。
+
+- PH02、PH03、PH17 对齐实际执行方法边界。声明可过而派发被拒的 initialize 不能成为外部工具入口，提前在声明校验拒绝并给出原因。
+- PH10、PH18 升级遇到 typeFlag 变化以已安装实例身份停旧 owner，并核对新身份冲突。伴随进程仍存活时禁止替换。PH19、PH20 以真实 dataRoot 持有独占锁到进程退出，不能仅看代次和响应。
+- PH15–17 必须用真实外部包验收 UI、样式撤销、模块调用、同版本重装、恢复和执行权限。对原版 Vue 和 fork 的直接加载采用原生适配，记录实际支持清单与差异。未完成安全审查的包仅展示诊断。
+- PH21–25 权限和代次在捕获、审批后和执行前分别核验。诊断保留最近 200 项且按归属隔离，持久日志只写受限字段。两个通道分别测试。

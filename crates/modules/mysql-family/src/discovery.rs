@@ -187,3 +187,47 @@ impl InstallationProvider for SqlModule {
         Ok(report)
     }
 }
+
+#[test]
+fn managed_files_do_not_seed_private_sql_files() -> Result<()> {
+    use std::{fs, os::unix::fs::PermissionsExt};
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let cache = Arc::new(VersionCache::new(root.clone()));
+    for (family, version, series) in [
+        (Family::Mysql, "8.4.1", "8.4"),
+        (Family::Mariadb, "11.5.2", "11.5"),
+    ] {
+        let db = SqlModule::new(family, &root, cache.clone(), Default::default())?;
+        let dir = root.join(family.name());
+        let bin = root.join(format!("{}-dist/bin", family.name()));
+        fs::create_dir_all(&bin)?;
+        for name in [family.server(), family.client(), "mariadb-install-db"] {
+            fs::write(bin.join(name), b"fixture")?;
+            fs::set_permissions(bin.join(name), fs::Permissions::from_mode(0o700))?;
+        }
+        let server = bin.join(family.server());
+        lock(&db.verified)?.insert(
+            server.clone(),
+            Install::new(family, &server, version.into())?,
+        );
+        let count = fs::read_dir(&dir)?.count();
+        for bin in [None, Some(server.as_path())] {
+            assert_eq!(
+                db.managed_files(Some(version), bin, false)?,
+                vec![("main".into(), dir.join(format!("my-{series}.cnf")))]
+            );
+            assert_eq!(
+                db.managed_files(Some(version), bin, true)?,
+                vec![
+                    ("error".into(), dir.join(format!("error-{series}.log"))),
+                    ("slow".into(), dir.join(format!("slow-{series}.log")))
+                ]
+            );
+        }
+        assert!(db.managed_files(Some("../8.4"), None, false)?.is_empty());
+        assert!(db.managed_files(None, None, false)?.is_empty());
+        assert_eq!(fs::read_dir(&dir)?.count(), count);
+    }
+    Ok(())
+}

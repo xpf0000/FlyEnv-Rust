@@ -289,13 +289,23 @@ impl Panel {
         self.changed.notify_all();
         result
     }
+    const LOGS: [(&'static str, &'static str); 3] = [
+        ("dbgate-start-out", "dbgate.start.out.log"),
+        ("dbgate-start-error", "dbgate.start.error.log"),
+        ("dbgate", "dbgate.log"),
+    ];
+    pub(super) fn managed_logs(&self) -> Vec<(String, PathBuf)> {
+        let dir = self.base.join("dbgate/log");
+        Self::LOGS
+            .into_iter()
+            .map(|(kind, name)| (kind.into(), dir.join(name)))
+            .collect()
+    }
     pub fn log(&self, kind: &str) -> Result<PathBuf> {
-        let name = match kind {
-            "dbgate-start-out" => "dbgate.start.out.log",
-            "dbgate-start-error" => "dbgate.start.error.log",
-            "dbgate" => "dbgate.log",
-            _ => return Err(Error::new("argument", "Unknown DbGate log")),
-        };
+        let (_, name) = Self::LOGS
+            .into_iter()
+            .find(|(id, _)| *id == kind)
+            .ok_or_else(|| Error::new("argument", "Unknown DbGate log"))?;
         let root = self.root()?;
         let dir = root.create_subdirectory(Path::new("log"))?;
         let file = dir.join(name);

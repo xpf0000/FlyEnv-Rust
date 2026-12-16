@@ -272,4 +272,46 @@ mod tests {
             assert_ne!(install.identity, Install::identify(&bin).unwrap().identity);
         }
     }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn managed_files_elasticsearch_are_read_only() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let home = temp.path().canonicalize()?;
+        let module = ElasticsearchModule::new(
+            &home,
+            Arc::new(VersionCache::new(home.join("versions"))),
+            Default::default(),
+        )?;
+        let root = &module.owner.path;
+        assert!(
+            module
+                .managed_files(Some("8.11.1"), None, false)?
+                .is_empty()
+        );
+        let dist = home.join("distribution");
+        for member in [
+            "bin/elasticsearch",
+            "bin/elasticsearch-env",
+            "lib/elasticsearch-8.11.1.jar",
+            "jdk.app/Contents/Home/bin/java",
+        ] {
+            let file = dist.join(member);
+            fs::create_dir_all(file.parent().unwrap())?;
+            fs::write(file, "fixture")?;
+        }
+        let bin = dist.join("bin/elasticsearch");
+        let install = Install::identify(&bin)?;
+        let profile = root.join("profiles").join(&install.id);
+        lock(&module.verified)?.insert(bin.clone(), install);
+        let configs = module.managed_files(Some("8.11.1"), Some(&bin), false)?;
+        assert_eq!(configs.len(), 3);
+        assert_eq!(configs[0].1, profile.join("config/elasticsearch.yml"));
+        let logs = module.managed_files(None, Some(&bin), true)?;
+        assert_eq!(logs.len(), 4);
+        assert_eq!(logs[3].1, profile.join("logs/gc.log"));
+        assert!(!profile.exists());
+        assert!(module.managed_files(Some("9.0"), Some(&bin), true).is_err());
+        Ok(())
+    }
 }

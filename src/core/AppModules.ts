@@ -33,6 +33,8 @@ export interface ModuleDefinition {
   capabilities?: readonly Capability[]
   page?: () => JSX.Element
   service?: { running(): boolean; disabled(): boolean; disabledReason?(): string | undefined; toggle(): void }
+  participatesInGroup?(): boolean
+  prewarm?(): void
   groupControl?(action: "start" | "stop", interactive: boolean): Promise<boolean>
   startupTargets?(): Promise<StartupTarget[]>
   initialize?(): void | Promise<boolean>

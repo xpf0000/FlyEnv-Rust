@@ -404,6 +404,59 @@ impl ProjectRuntime for InterpreterModule {
 }
 
 impl SoftwareModule for InterpreterModule {
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        match self.runtime {
+            Runtime::RoadRunner => {
+                let root = self.projects.root();
+                if !logs {
+                    return Ok(vec![
+                        (".rr.yaml".into(), root.join(".rr.yaml")),
+                        (".rr.yaml.default".into(), root.join(".rr.yaml.default")),
+                    ]);
+                }
+                let Some(version) = version.filter(|v| !v.is_empty()) else {
+                    return Ok(Vec::new());
+                };
+                if version.contains(['/', '\\']) || version.chars().any(char::is_control) {
+                    return Err(Error::new("argument", "Invalid RoadRunner version"));
+                }
+                let version = version.trim().replace(' ', "");
+                Ok(["start-out", "start-error"]
+                    .into_iter()
+                    .map(|label| {
+                        (
+                            label.into(),
+                            root.join(format!("roadrunner-{version}-{label}.log")),
+                        )
+                    })
+                    .collect())
+            }
+            Runtime::SwooleCli => {
+                let Some(bin) = bin else {
+                    return Ok(Vec::new());
+                };
+                let (_, root) = self.known(bin)?;
+                Ok(if logs {
+                    vec![
+                        ("php-fpm.error.log".into(), root.join("log/php-fpm.log")),
+                        ("php-fpm.slow.log".into(), root.join("log/www.log.slow")),
+                    ]
+                } else {
+                    vec![
+                        ("php.ini".into(), root.join("php.ini")),
+                        ("php-fpm.conf".into(), root.join("php-fpm.conf")),
+                    ]
+                })
+            }
+            _ => Ok(Vec::new()),
+        }
+    }
+
     fn manifest(&self) -> ModuleManifest {
         match self.runtime {
             Runtime::Flutter => flutter::MANIFEST,
@@ -559,4 +612,55 @@ impl SoftwareModule for InterpreterModule {
         }
         operations
     }
+}
+
+#[test]
+fn managed_files_roadrunner_and_swoole_only_use_bound_paths() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().canonicalize()?;
+    let create = |runtime| {
+        InterpreterModule::new(
+            runtime,
+            &root,
+            Arc::new(VersionCache::new(root.clone())),
+            Arc::default(),
+            Arc::new(|| Ok(false)),
+        )
+    };
+    let rr = create(Runtime::RoadRunner)?;
+    let files = rr.managed_files(None, None, false)?;
+    assert_eq!(files[0].1, root.join("roadrunner/.rr.yaml"));
+    assert_eq!(files[1].1, root.join("roadrunner/.rr.yaml.default"));
+    assert!(files.iter().all(|(_, p)| !p.exists()));
+    assert!(rr.managed_files(None, None, true)?.is_empty());
+    assert!(rr.managed_files(Some("../../other"), None, true).is_err());
+    let logs = rr.managed_files(Some(" 2.1 rc1 "), None, true)?;
+    assert_eq!(
+        logs[1].1,
+        root.join("roadrunner/roadrunner-2.1rc1-start-error.log")
+    );
+    let swoole = create(Runtime::SwooleCli)?;
+    assert!(swoole.managed_files(None, None, false)?.is_empty());
+    let bin = root.join("swoole-cli-bin");
+    std::fs::write(&bin, "fixture")?;
+    assert!(swoole.managed_files(None, Some(&bin), true).is_err());
+    lock(&swoole.verified)?.insert(
+        bin.clone(),
+        Installed {
+            version: "6".into(),
+            dir: root.clone(),
+            identity: Fingerprint::read(&bin)?,
+            flutter_metadata: None,
+        },
+    );
+    assert_eq!(
+        swoole.managed_files(None, Some(&bin), false)?[1].1,
+        root.join("php-fpm.conf")
+    );
+    assert_eq!(
+        swoole.managed_files(None, Some(&bin), true)?[1].1,
+        root.join("log/www.log.slow")
+    );
+    assert!(!root.join("log").exists());
+    Ok(())
 }

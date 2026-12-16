@@ -175,6 +175,32 @@ impl SoftwareModule for N8n {
     fn logs(&self) -> Option<&dyn LogProvider> {
         Some(self)
     }
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        if !logs {
+            return Ok([document::MAIN, document::DEFAULT]
+                .into_iter()
+                .map(|name| (name.into(), self.owner.path.join(name)))
+                .collect());
+        }
+        let version = version.unwrap_or_default().trim().replace(' ', "");
+        if version.is_empty() {
+            return Ok(Vec::new());
+        }
+        ["start-out", "start-error"]
+            .into_iter()
+            .map(|stream| {
+                Ok((
+                    stream.into(),
+                    self.log_path(&format!("{stream}:{version}"))?,
+                ))
+            })
+            .collect()
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }

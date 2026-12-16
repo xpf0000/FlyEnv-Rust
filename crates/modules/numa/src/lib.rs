@@ -150,6 +150,42 @@ impl SoftwareModule for NumaModule {
     fn service(&self) -> Option<&dyn ServiceProvider> {
         Some(self)
     }
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        if !logs {
+            return Ok(vec![
+                ("numa".into(), self.owner.path.join(document::CONFIG_FILE)),
+                (
+                    "numa.default".into(),
+                    self.owner.path.join(document::DEFAULT_FILE),
+                ),
+            ]);
+        }
+        let root = &self.owner.path;
+        if !root.try_exists()? {
+            return Ok(Vec::new());
+        }
+        if root.canonicalize()? != *root {
+            return Err(Error::new("ownership", root.display()));
+        }
+        let mut files = Vec::new();
+        for entry in fs::read_dir(root)? {
+            let entry = entry?;
+            let filename = entry.file_name();
+            let Some(name) = filename.to_str().and_then(|s| s.strip_suffix(".log")) else {
+                continue;
+            };
+            if name.starts_with("numa-") && entry.file_type()?.is_file() {
+                files.push((name.to_owned(), entry.path()));
+            }
+        }
+        files.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(files)
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }
@@ -257,6 +293,47 @@ mod tests {
             Arc::default(),
             true,
         )
+    }
+
+    #[test]
+    fn managed_files_lists_only_module_paths_without_initialization() -> Result<()> {
+        let home = tempfile::tempdir()?;
+        let module = fixture(home.path())?;
+        let dir = &module.owner.path;
+        let configs = module.managed_files(None, None, false)?;
+        assert_eq!(
+            configs,
+            vec![
+                ("numa".to_string(), dir.join("numa.toml")),
+                ("numa.default".to_string(), dir.join("numa.default.toml"))
+            ]
+        );
+        assert!(configs.iter().all(|(_, path)| !path.exists()));
+        assert!(module.managed_files(None, None, true)?.is_empty());
+        for name in [
+            "numa-custom.log",
+            "numa-1-start-error.log",
+            "other.log",
+            "numa-1-start-out.log.old",
+            "other-start-out.log",
+            "ollama-custom.log",
+        ] {
+            fs::write(dir.join(name), "")?;
+        }
+        fs::create_dir(dir.join("numa-3-start-out.log"))?;
+        let logs = module.managed_files(Some("1"), None, true)?;
+
+        assert_eq!(
+            logs,
+            vec![
+                (
+                    "numa-1-start-error".to_string(),
+                    dir.join("numa-1-start-error.log")
+                ),
+                ("numa-custom".to_string(), dir.join("numa-custom.log"))
+            ]
+        );
+        Ok(())
     }
 
     #[test]

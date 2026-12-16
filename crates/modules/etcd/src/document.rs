@@ -3,8 +3,8 @@ use flyenv_core::files;
 use flyenv_module_api::files::{ConfigFile, LogChunk, LogCursor};
 use std::io::Write;
 
-const LIVE: &str = "etcd.yaml";
-const DEFAULT: &str = "etcd.yaml.default";
+pub(super) const LIVE: &str = "etcd.yaml";
+pub(super) const DEFAULT: &str = "etcd.yaml.default";
 
 pub(super) fn initialize(root: &Path) -> Result<()> {
     let live = root.join(LIVE);
@@ -29,7 +29,7 @@ impl EtcdModule {
         let path = files::checked_private_file(&self.owner.path.join(LIVE), &self.owner.path)?;
         files::read_config(&path, &self.owner.path)
     }
-    fn log_path(&self, version: &str, channel: &str) -> PathBuf {
+    pub(super) fn log_path(&self, version: &str, channel: &str) -> PathBuf {
         self.owner
             .path
             .join(format!("etcd-{version}-start-{channel}.log"))

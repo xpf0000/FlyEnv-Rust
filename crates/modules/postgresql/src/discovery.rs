@@ -140,3 +140,46 @@ impl InstallationProvider for PostgresModule {
         Ok(report)
     }
 }
+
+#[test]
+fn managed_files_follow_verified_profile_without_initdb_or_pgadmin() -> Result<()> {
+    use std::fs;
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let db = PostgresModule::new(
+        &root,
+        Arc::new(VersionCache::new(root.clone())),
+        Default::default(),
+    )?;
+    for name in TOOLS {
+        fs::write(root.join(name), b"fixture")?
+    }
+    let bin = root.join("postgres");
+    let dir = root.join("postgresql");
+    let profile = dir.join("profiles/demo");
+    lock(&db.verified)?.insert(bin.clone(), Install::new(&bin, "17.2".into())?);
+    flyenv_shared::preferences::write(
+        &dir,
+        "data-profiles.json",
+        BTreeMap::from([(bin.clone(), profile.clone())]),
+    )
+    .map_err(|e| Error::new("preferences", e))?;
+    let config = db.managed_files(Some("17.2"), Some(&bin), false)?;
+    assert_eq!(
+        config,
+        vec![("main".into(), profile.join("postgresql.conf"))]
+    );
+    let logs = db.managed_files(Some("17.2"), Some(&bin), true)?;
+    assert_eq!(logs.len(), 4);
+    assert_eq!(logs[0].1, profile.join("pg.log"));
+    assert_eq!(logs[3].1, dir.join("pgadmin4/log/pgadmin4.start.err.log"));
+    assert_eq!(
+        db.managed_files(Some("9.6.7"), None, false)?[0].1,
+        dir.join("postgresql9.6/postgresql.conf")
+    );
+    assert!(db.managed_files(Some("17/other"), None, true)?.is_empty());
+    for path in [profile, dir.join("pgadmin4"), dir.join("postgresql9.6")] {
+        assert!(!path.exists());
+    }
+    Ok(())
+}

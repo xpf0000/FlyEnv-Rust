@@ -12,8 +12,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const CONFIG_FILE: &str = "numa.toml";
-const DEFAULT_FILE: &str = "numa.default.toml";
+pub(super) const CONFIG_FILE: &str = "numa.toml";
+pub(super) const DEFAULT_FILE: &str = "numa.default.toml";
 
 impl NumaModule {
     pub(super) fn config_document(&self) -> Result<ConfigFile> {

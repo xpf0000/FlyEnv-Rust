@@ -68,7 +68,7 @@ impl CliProxyApiModule {
             .map(|entry| self.launch_log(&entry.version, stream)))
     }
 
-    fn launch_log(&self, version: &str, stream: &str) -> PathBuf {
+    pub(super) fn launch_log(&self, version: &str, stream: &str) -> PathBuf {
         self.owner
             .path
             .join(format!("cliproxyapi-{version}-start-{stream}.log"))
@@ -97,7 +97,7 @@ fn initialize(path: &Path, owner: &Path, text: &str) -> Result<()> {
     files::checked_private_file(path, owner).map(|_| ())
 }
 
-fn file_name(target: &str) -> Result<&'static str> {
+pub(super) fn file_name(target: &str) -> Result<&'static str> {
     match target {
         "config" => Ok(CONFIG_FILE),
         "config.default" => Ok(DEFAULT_FILE),

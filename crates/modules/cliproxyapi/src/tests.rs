@@ -12,6 +12,44 @@ fn fixture(root: &Path) -> Result<CliProxyApiModule> {
 }
 
 #[test]
+fn managed_files_lists_only_module_paths_without_initialization() -> Result<()> {
+    let home = tempfile::tempdir()?;
+    let module = fixture(home.path())?;
+    let dir = &module.owner.path;
+    let configs = module.managed_files(None, None, false)?;
+    assert_eq!(
+        configs,
+        vec![
+            ("config".to_string(), dir.join("config.yaml")),
+            (
+                "config.default".to_string(),
+                dir.join("config.default.yaml")
+            ),
+            ("env".to_string(), dir.join("cliproxyapi.env"))
+        ]
+    );
+    assert!(configs.iter().all(|(_, path)| !path.exists()));
+    assert!(module.managed_files(None, None, true)?.is_empty());
+    let logs = module.managed_files(Some(" 1. 2 "), None, true)?;
+    assert_eq!(
+        logs,
+        vec![
+            (
+                "start-out".to_string(),
+                dir.join("cliproxyapi-1.2-start-out.log")
+            ),
+            (
+                "start-error".to_string(),
+                dir.join("cliproxyapi-1.2-start-error.log")
+            )
+        ]
+    );
+    assert!(logs.iter().all(|(_, path)| !path.exists()));
+    assert!(module.managed_files(Some("../escape"), None, true).is_err());
+    Ok(())
+}
+
+#[test]
 fn init_and_save_are_target_specific() -> Result<()> {
     let root = tempfile::tempdir()?;
     let module = fixture(root.path())?;

@@ -11,7 +11,7 @@ fn template(target: &str) -> Result<&'static str> {
     }
 }
 impl RnacosModule {
-    fn config_path(&self) -> PathBuf {
+    pub(super) fn config_path(&self) -> PathBuf {
         self.owner.path.join("rnacos.env")
     }
     pub(super) fn startup_text(&self) -> Result<String> {

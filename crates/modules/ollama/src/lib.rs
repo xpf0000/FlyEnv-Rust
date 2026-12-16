@@ -182,6 +182,41 @@ impl SoftwareModule for OllamaModule {
     fn service(&self) -> Option<&dyn ServiceProvider> {
         Some(self)
     }
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        if !logs {
+            return Ok([document::CONFIG_FILE, document::DEFAULT_FILE]
+                .into_iter()
+                .map(|name| (name.into(), self.owner.path.join(name)))
+                .collect());
+        }
+        let root = &self.owner.path;
+        if !root.try_exists()? {
+            return Ok(Vec::new());
+        }
+        if root.canonicalize()? != *root {
+            return Err(Error::new("ownership", root.display()));
+        }
+        let mut files = Vec::new();
+        for entry in fs::read_dir(root)? {
+            let entry = entry?;
+            let filename = entry.file_name();
+            let Some(name) = filename.to_str().and_then(|s| s.strip_suffix(".log")) else {
+                continue;
+            };
+            if name.strip_prefix("ollama-").is_some_and(|suffix| {
+                suffix.ends_with("-start-out") || suffix.ends_with("-start-error")
+            }) && entry.file_type()?.is_file()
+            {
+                files.push((name.to_owned(), entry.path()));
+            }
+        }
+        Ok(files)
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }
@@ -299,6 +334,53 @@ mod tests {
             Arc::default(),
             Arc::default(),
         )
+    }
+
+    #[test]
+    fn managed_files_lists_only_module_paths_without_initialization() -> Result<()> {
+        let home = tempfile::tempdir()?;
+        let module = fixture(home.path())?;
+        let dir = &module.owner.path;
+        let configs = module.managed_files(None, None, false)?;
+        assert_eq!(
+            configs,
+            vec![
+                ("ollama.conf".to_string(), dir.join("ollama.conf")),
+                (
+                    "ollama.conf.default".to_string(),
+                    dir.join("ollama.conf.default")
+                )
+            ]
+        );
+        assert!(configs.iter().all(|(_, path)| !path.exists()));
+        assert!(module.managed_files(None, None, true)?.is_empty());
+        for name in [
+            "ollama-2-start-out.log",
+            "ollama-1-start-error.log",
+            "other.log",
+            "ollama-1-start-out.log.old",
+            "other-start-out.log",
+            "ollama-custom.log",
+        ] {
+            fs::write(dir.join(name), "")?;
+        }
+        fs::create_dir(dir.join("ollama-3-start-out.log"))?;
+        let mut logs = module.managed_files(Some("1"), None, true)?;
+        logs.sort();
+        assert_eq!(
+            logs,
+            vec![
+                (
+                    "ollama-1-start-error".to_string(),
+                    dir.join("ollama-1-start-error.log")
+                ),
+                (
+                    "ollama-2-start-out".to_string(),
+                    dir.join("ollama-2-start-out.log")
+                )
+            ]
+        );
+        Ok(())
     }
 
     #[test]

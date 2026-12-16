@@ -48,6 +48,16 @@ impl Admission {
         diagnostic: bool,
         action: impl FnOnce() -> Result<T>,
     ) -> Result<T> {
+        self.external(diagnostic, || self.cancel.run(action))
+    }
+
+    // A transport already running under its own cancellation scope must
+    // retain it while still joining the application's shutdown barrier.
+    pub(crate) fn external<T>(
+        &self,
+        diagnostic: bool,
+        action: impl FnOnce() -> Result<T>,
+    ) -> Result<T> {
         let mut state = lock(&self.state)?;
         match &state.phase {
             Phase::Running => {}
@@ -58,7 +68,7 @@ impl Admission {
         state.requests += 1;
         drop(state);
         let _permit = Permit(self);
-        self.cancel.run(action)
+        action()
     }
 
     pub(crate) fn shutdown(

@@ -17,7 +17,7 @@ export function createGroupPower(
   const legacy = () =>
     registry()
       .navigation()
-      .filter((m) => m.groupControl && m.service)
+      .filter((m) => m.groupControl && m.service && m.participatesInGroup?.() !== false)
   const snapshotMissing = () => visible() && !model.hasSnapshot()
   const groupRunning = (group: Group) => group.items.some((item) => model.state(item) === "running")
   const groupExecuting = (group: Group) => group.items.some((item) => model.state(item) === "executing")
@@ -89,6 +89,7 @@ export function createGroupPower(
         const action = running() ? "stop" : "start"
         const outcomes = await Promise.allSettled(
           modules.map(async (m, i) => {
+            if (m.participatesInGroup?.() === false) return
             const ready = initialized[i]
             if (ready.status === "rejected") throw ready.reason
             if (ready.value === false)

@@ -1490,6 +1490,7 @@ dependencies = [
  "flyenv-js-runtime",
  "flyenv-mailpit",
  "flyenv-maven",
+ "flyenv-mcp",
  "flyenv-meilisearch",
  "flyenv-memcached",
  "flyenv-minio",
@@ -1531,6 +1532,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tracing",
+ "url",
  "winreg",
 ]
 
@@ -1893,6 +1895,27 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+]
+
+[[package]]
+name = "flyenv-mcp"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+ "uuid",
 ]
 
 [[package]]

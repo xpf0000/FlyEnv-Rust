@@ -140,6 +140,43 @@ impl SoftwareModule for SqlModule {
     fn check_provider(&self) -> Option<&dyn CheckProvider> {
         Some(self)
     }
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        // Both families isolate error/slow logs by major.minor. Resolving the
+        // document paths is read-only, unlike config_file (which seeds a file).
+        let (config, error, slow) = if let Some(bin) = bin {
+            let doc = self.documents(bin)?;
+            if version.is_some_and(|v| v != doc.version) {
+                return Err(flyenv_shared::Error::new(
+                    "selection",
+                    "SQL installation changed",
+                ));
+            }
+            (doc.config, doc.error, doc.slow)
+        } else {
+            let Some(v) =
+                version.filter(|v| flyenv_platform::discovery::version_components(v).is_some())
+            else {
+                return Ok(vec![]);
+            };
+            let series = v.split('.').take(2).collect::<Vec<_>>().join(".");
+            let root = &self.owner.path;
+            (
+                root.join(format!("my-{series}.cnf")),
+                root.join(format!("error-{series}.log")),
+                root.join(format!("slow-{series}.log")),
+            )
+        };
+        Ok(if logs {
+            vec![("error".into(), error), ("slow".into(), slow)]
+        } else {
+            vec![("main".into(), config)]
+        })
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }

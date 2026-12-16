@@ -36,6 +36,14 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     const versions = signal<Installation[]>([])
     const versionError = signal("")
     let reading: Promise<boolean> | undefined
+    let invalidated = false
+    function refreshSnapshot() {
+      invalidated = true
+      if (current() && !reading && !busy()) {
+        invalidated = false
+        void load()
+      }
+    }
     const load = (): Promise<boolean> => {
       if (reading) return reading
       return reading = client.specific("sites", {})
@@ -49,7 +57,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
           if (current()) error.set(cause instanceof Error ? cause.message : String(cause))
           return false
         })
-        .finally(() => { reading = undefined })
+        .finally(() => { reading = undefined; if (invalidated) refreshSnapshot() })
     }
     let scan = 0
     const lookup = async () => {
@@ -108,6 +116,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         return false
       } finally {
         if (current()) busy.set(false)
+        if (invalidated) refreshSnapshot()
       }
     }
     const reportApplication = async () => {
@@ -190,7 +199,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         edit={edit} close={close} save={save} remove={remove} apply={apply}
         change={change} refresh={() => void load()} />
         {Picker ? <Picker /> : null}</>,
-      initialize: load,
+      initialize: load, tick: refreshSnapshot,
       dirty: () => dirty() || hostsDirty(),
       inUse: () => busy() || hostsBusy() || !!picker?.siteBusy(),
       dispose: () => { seeded.set(false); start = undefined; external = undefined },

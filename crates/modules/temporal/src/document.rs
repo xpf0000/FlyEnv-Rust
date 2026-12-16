@@ -130,7 +130,7 @@ impl<D: Distribution> TemporalModule<D> {
     }
 }
 
-fn default_path(path: &Path) -> PathBuf {
+pub(super) fn default_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(".default");
     name.into()

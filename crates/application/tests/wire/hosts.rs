@@ -15,10 +15,12 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let preset = "location / {\n\ttry_files $uri $uri/ /index.php$is_args$query_string;\n}";
     let args = json!({"revision":initial["revision"],"site":{
         "name":"wire.test","alias":"local.wire.test","root":root,"httpPort":18081,
+        "details":{"url":"http://wire.test","mark":"test","bookmark":"","phpVersionFull":"8.3.1","envFile":"","projectName":"preview","projectPort":3000,"startCommand":"","tomcatPort":18080,"tomcatHttpsPort":18443},
         "httpsPort":18443,"apachePort":19081,"apacheHttpsPort":19443,"caddyPort":19082,"frankenphpPort":19083,"reverseProxy":[{"path":"/private*","url":"http://127.0.0.1:19084"}],"useSsl":false,"autoSsl":false,"cert":"","key":"","phpBin":null,"nginxRewrite":preset
     }});
     let saved = call("saveSite", &args);
     assert_eq!(saved["items"][0]["name"], "wire.test");
+    assert_eq!(saved["items"][0]["details"], args["site"]["details"]);
     assert_eq!(saved["items"][0]["nginxRewrite"], preset);
     assert_eq!(saved["items"][0]["apachePort"], 19081);
     assert_eq!(saved["items"][0]["caddyPort"], 19082);

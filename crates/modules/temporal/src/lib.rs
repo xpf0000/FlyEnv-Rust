@@ -191,6 +191,60 @@ impl<D: Distribution> TemporalModule<D> {
 }
 
 impl<D: Distribution> SoftwareModule for TemporalModule<D> {
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let root = &self.owner.path;
+        let Some(version) =
+            version.filter(|v| !v.trim().is_empty() && !v.contains(['/', '\\', '\0']))
+        else {
+            return Ok(Vec::new());
+        };
+        if logs {
+            let version = version.trim().replace(' ', "");
+            let mut files = vec![
+                ("start-out".into(), self.service_log_path(&version, "out")),
+                (
+                    "start-error".into(),
+                    self.service_log_path(&version, "error"),
+                ),
+            ];
+            if !D::DEV_SERVER {
+                files.push((
+                    "ui-start-out".into(),
+                    root.join("temporal-ui-start-out.log"),
+                ));
+                files.push((
+                    "ui-start-error".into(),
+                    root.join("temporal-ui-start-error.log"),
+                ));
+            }
+            return Ok(files);
+        }
+        if D::DEV_SERVER {
+            let cli = root.join(format!("temporal-cli-v{version}.conf"));
+            return Ok(vec![
+                ("config".into(), cli.clone()),
+                ("default".into(), document::default_path(&cli)),
+            ]);
+        }
+        let dir = root.join("config");
+        let server = dir.join(format!("temporal-v{version}.yaml"));
+        let ui = dir.join("temporal-ui.yaml");
+        Ok([
+            ("config", server.clone()),
+            ("default", document::default_path(&server)),
+            ("ui", ui.clone()),
+            ("ui-default", document::default_path(&ui)),
+        ]
+        .into_iter()
+        .filter(|(_, path)| path.exists())
+        .map(|(name, path)| (name.into(), path))
+        .collect())
+    }
     fn manifest(&self) -> ModuleManifest {
         D::MANIFEST
     }
@@ -286,4 +340,50 @@ impl<D: Distribution> VersionProvider for TemporalModule<D> {
             .ok_or_else(|| Error::new("ownership", "Refresh the release before removal"))?;
         self.remove_package(version, Some(identity))
     }
+}
+
+#[test]
+fn managed_files_temporal_are_read_only() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let home = temp.path().canonicalize()?;
+    let cache = Arc::new(VersionCache::new(home.join("versions")));
+    let server = TemporalModule::<Server>::new(&home, cache.clone(), Default::default())?;
+    let cli = TemporalModule::<Cli>::new(&home, cache, Default::default())?;
+    let version = Some("1.28.3");
+    assert!(server.managed_files(version, None, false)?.is_empty());
+    let dir = server.owner.path.join("config");
+    assert!(!dir.exists());
+    fs::create_dir(&dir)?;
+    fs::write(dir.join("temporal-v1.28.3.yaml"), [0xff])?;
+    fs::write(dir.join("temporal-ui.yaml.default"), "")?;
+    assert_eq!(
+        server.managed_files(version, None, false)?,
+        vec![
+            ("config".to_string(), dir.join("temporal-v1.28.3.yaml")),
+            (
+                "ui-default".to_string(),
+                dir.join("temporal-ui.yaml.default")
+            )
+        ]
+    );
+    let logs = server.managed_files(version, None, true)?;
+    assert_eq!(logs.len(), 4);
+    assert_eq!(
+        logs[2].1,
+        server.owner.path.join("temporal-ui-start-out.log")
+    );
+    assert!(cli.managed_files(None, None, false)?.is_empty());
+    let files = cli.managed_files(version, None, false)?;
+    assert_eq!(
+        files[1].1,
+        cli.owner.path.join("temporal-cli-v1.28.3.conf.default")
+    );
+    assert!(files.iter().all(|(_, p)| !p.exists()));
+    let logs = cli.managed_files(version, None, true)?;
+    assert_eq!(logs.len(), 2);
+    assert_eq!(
+        logs[0].1,
+        cli.owner.path.join("temporal-cli-1.28.3-start-out.log")
+    );
+    Ok(())
 }

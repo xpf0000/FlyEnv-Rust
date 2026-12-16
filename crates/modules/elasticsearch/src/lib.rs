@@ -86,6 +86,36 @@ impl VersionPreferencesProvider for ElasticsearchModule {
     }
 }
 impl SoftwareModule for ElasticsearchModule {
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let root = &self.owner.path;
+        let Some(bin) = bin else {
+            return Ok(Vec::new());
+        };
+        let install = self.installation(bin)?;
+        if version.is_some_and(|v| v != install.version) {
+            return Err(Error::new(
+                "selection",
+                "Elasticsearch installation changed",
+            ));
+        }
+        // The launcher uses a private development profile. Opening that profile
+        // would read elasticsearch.yml and require prior activation.
+        let (dir, names): (&str, &[&str]) = if logs {
+            ("logs", &document::LOGS)
+        } else {
+            ("config", &document::CONFIGS)
+        };
+        let path = root.join("profiles").join(install.id).join(dir);
+        Ok(names
+            .iter()
+            .map(|&name| (name.into(), path.join(name)))
+            .collect())
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }

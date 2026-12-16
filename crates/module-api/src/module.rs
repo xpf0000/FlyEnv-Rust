@@ -232,6 +232,15 @@ pub trait SoftwareModule: Send + Sync {
     fn service(&self) -> Option<&dyn ServiceProvider> {
         None
     }
+    /// Project file names and paths without creating, importing or editing them.
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        _bin: Option<&Path>,
+        _logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        Ok(Vec::new())
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         None
     }

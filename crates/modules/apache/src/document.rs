@@ -90,11 +90,18 @@ impl ApacheModule {
         self.verified_bin(&bin)?;
         Ok(bin)
     }
-    pub(super) fn config_path(&self, bin: &Path) -> Result<PathBuf> {
+    pub(super) fn config_location(&self, bin: &Path) -> Result<PathBuf> {
         self.verified_bin(bin)?;
-        let dir = self.owner.create_subdirectory(Path::new("common/conf"))?;
         let key = format!("{:x}", Sha256::digest(bin.as_os_str().as_encoded_bytes()));
-        let path = dir.join(format!("{key}.conf"));
+        Ok(self
+            .owner
+            .path
+            .join("common/conf")
+            .join(format!("{key}.conf")))
+    }
+    pub(super) fn config_path(&self, bin: &Path) -> Result<PathBuf> {
+        let path = self.config_location(bin)?;
+        self.owner.create_subdirectory(Path::new("common/conf"))?;
         initialize(&path, DEFAULT.as_bytes())?;
         files::checked_private_file(&path, &self.owner.path)
     }

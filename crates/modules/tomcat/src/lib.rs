@@ -91,6 +91,15 @@ impl VersionPreferencesProvider for TomcatModule {
 }
 
 impl SoftwareModule for TomcatModule {
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        self.profile_files(version, logs)
+    }
+
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -159,4 +168,27 @@ impl Drop for TomcatModule {
     fn drop(&mut self) {
         let _ = self.shutdown();
     }
+}
+
+#[test]
+fn managed_files_tomcat_never_initializes_catalina_base() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().canonicalize()?;
+    let module = TomcatModule::new(
+        &root,
+        Arc::new(VersionCache::new(root.clone())),
+        Arc::default(),
+    )?;
+    let config = module.managed_files(Some("10.1.14"), None, false)?;
+    assert_eq!(config.len(), 7);
+    let base = root.join("tomcat/profiles/tomcat10");
+    assert_eq!(config[0].1, base.join("conf/server.xml"));
+    assert_eq!(config[6].1, base.join("conf/catalina.policy"));
+    assert_eq!(
+        module.managed_files(Some("10"), None, true)?[0].1,
+        base.join("logs/catalina.out")
+    );
+    assert!(module.managed_files(Some("/other"), None, true).is_err());
+    assert!(!root.join("tomcat/profiles").exists());
+    Ok(())
 }

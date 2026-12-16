@@ -12,8 +12,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const ENV_FILE: &str = "zincsearch.env";
-const DEFAULT_FILE: &str = "zincsearch.env.default";
+pub(super) const ENV_FILE: &str = "zincsearch.env";
+pub(super) const DEFAULT_FILE: &str = "zincsearch.env.default";
 
 impl ZincSearchModule {
     pub(super) fn config_document(&self) -> Result<ConfigFile> {
@@ -46,7 +46,7 @@ impl ZincSearchModule {
             .map(|entry| self.launch_log(&entry.version, stream)))
     }
 
-    fn launch_log(&self, version: &str, stream: &str) -> PathBuf {
+    pub(super) fn launch_log(&self, version: &str, stream: &str) -> PathBuf {
         self.owner
             .path
             .join(format!("zincsearch-{version}-start-{stream}.log"))

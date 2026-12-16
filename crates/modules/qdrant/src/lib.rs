@@ -102,6 +102,44 @@ impl VersionPreferencesProvider for QdrantModule {
     }
 }
 impl SoftwareModule for QdrantModule {
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let root = &self.owner.path;
+        if !logs {
+            let Some(bin) = bin else {
+                return Ok(Vec::new());
+            };
+            let install = self.verified_installation(bin)?;
+            if version.is_some_and(|v| v != install.version) {
+                return Err(Error::new("selection", "Qdrant installation changed"));
+            }
+            let dir = installation_dir(bin)?.join("config");
+            return Ok(["config.yaml", "config.default.yaml"]
+                .into_iter()
+                .map(|name| (name.into(), dir.join(name)))
+                .collect());
+        }
+        let Some(version) =
+            version.filter(|v| !v.trim().is_empty() && !v.contains(['/', '\\', '\0']))
+        else {
+            return Ok(Vec::new());
+        };
+        let version = version.trim().replace(' ', "");
+
+        Ok(["out", "error"]
+            .into_iter()
+            .map(|s| {
+                (
+                    format!("start-{s}.log"),
+                    root.join(format!("qdrant-{version}-start-{s}.log")),
+                )
+            })
+            .collect())
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -156,4 +194,47 @@ fn installation_dir(bin: &Path) -> Result<&Path> {
 }
 fn static_dir(bin: &Path) -> Result<PathBuf> {
     Ok(installation_dir(bin)?.join("static"))
+}
+
+#[test]
+fn managed_files_qdrant_are_read_only() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let home = temp.path().canonicalize()?;
+    let module = QdrantModule::new(
+        &home,
+        Arc::new(VersionCache::new(home.join("versions"))),
+        Default::default(),
+    )?;
+    let root = &module.owner.path;
+    assert!(module.managed_files(Some("1.2.3"), None, false)?.is_empty());
+    let bin = home.join("qdrant-bin");
+    fs::write(&bin, "fixture")?;
+    lock(&module.verified)?.insert(
+        bin.clone(),
+        discovery::Install {
+            version: "1.2.3".into(),
+            identity: Fingerprint::read(&bin)?,
+        },
+    );
+    let files = module.managed_files(Some("1.2.3"), Some(&bin), false)?;
+    assert_eq!(
+        files,
+        ["config.yaml", "config.default.yaml"]
+            .map(|n| (n.to_string(), home.join("config").join(n)))
+    );
+    assert!(!home.join("config").exists());
+    assert!(
+        module
+            .managed_files(Some("1.3.0"), Some(&bin), false)
+            .is_err()
+    );
+    let logs = module.managed_files(Some("1.2.3"), None, true)?;
+    assert_eq!(
+        logs,
+        ["out", "error"].map(|s| (
+            format!("start-{s}.log"),
+            root.join(format!("qdrant-1.2.3-start-{s}.log"))
+        ))
+    );
+    Ok(())
 }

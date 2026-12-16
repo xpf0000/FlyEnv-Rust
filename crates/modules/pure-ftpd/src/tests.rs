@@ -35,6 +35,28 @@ fn fixture(root: &Path) -> Result<PureFtpd> {
     )
 }
 #[test]
+fn managed_files_lists_only_module_paths_without_initialization() -> Result<()> {
+    let home = tempfile::tempdir()?;
+    let module = fixture(home.path())?;
+    let dir = &module.owner.path;
+    let configs = module.managed_files(None, None, false)?;
+    assert_eq!(
+        configs,
+        vec![
+            ("pure-ftpd.conf".to_string(), dir.join("pure-ftpd.conf")),
+            (
+                "pure-ftpd.conf.default".to_string(),
+                dir.join("pure-ftpd.conf.default")
+            )
+        ]
+    );
+    assert!(configs.iter().all(|(_, path)| !path.exists()));
+    assert!(module.managed_files(None, None, true)?.is_empty());
+    assert!(module.managed_files(Some("1.0"), None, true)?.is_empty());
+    Ok(())
+}
+
+#[test]
 fn private_config_keeps_default_and_rejects_superseded_revision() -> Result<()> {
     let home = tempfile::tempdir()?;
     let module = fixture(home.path())?;

@@ -8,6 +8,9 @@ mod n8n;
 #[cfg(target_os = "macos")]
 #[path = "wire/podman.rs"]
 mod podman;
+#[cfg(target_os = "macos")]
+#[path = "wire/mcp.rs"]
+mod mcp;
 
 #[cfg(target_os = "macos")]
 #[path = "wire/brew.rs"]
@@ -677,6 +680,7 @@ fn serialize_bridge_contracts() {
                 tunnels[name] = json!({"args":args,"result":false});
             }
             samples["modules"]["cloudflare-tunnel"] = tunnels;
+            samples["modules"]["mcp"] = mcp::samples();
             samples["modules"]["podman"] = podman::samples();
             samples["modules"]["n8n"] = n8n::samples();
             for (name, values) in ai_cli::samples().as_object().unwrap() {

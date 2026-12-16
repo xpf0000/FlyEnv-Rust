@@ -7,8 +7,8 @@ use std::{
     os::unix::fs::{MetadataExt, OpenOptionsExt},
 };
 const LIMIT: usize = 1024 * 1024;
-const ACTIVE: &str = "pure-ftpd.conf";
-const DEFAULT: &str = "pure-ftpd.conf.default";
+pub(super) const ACTIVE: &str = "pure-ftpd.conf";
+pub(super) const DEFAULT: &str = "pure-ftpd.conf.default";
 // Match the editor's BOM handling and revision over the raw bytes. Open once
 // so a replacement FIFO cannot block startup between validation and reading.
 fn read_document(path: PathBuf) -> Result<ConfigFile> {

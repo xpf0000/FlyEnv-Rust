@@ -101,6 +101,31 @@ impl VersionPreferencesProvider for MinioModule {
     }
 }
 impl SoftwareModule for MinioModule {
+    fn managed_files(
+        &self,
+        version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let root = &self.owner.path;
+        if !logs {
+            return Ok(vec![("minio.conf".into(), root.join("minio.conf"))]);
+        }
+        let Some(version) =
+            version.filter(|v| !v.trim().is_empty() && !v.contains(['/', '\\', '\0']))
+        else {
+            return Ok(Vec::new());
+        };
+        let version = version.trim().replace(' ', "");
+
+        Ok(["out", "error"]
+            .into_iter()
+            .map(|channel| {
+                let path = self.log_name(&version, channel);
+                (format!("start-{channel}"), path)
+            })
+            .collect())
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -166,4 +191,40 @@ impl Drop for MinioModule {
     fn drop(&mut self) {
         let _ = self.shutdown();
     }
+}
+
+#[test]
+fn managed_files_minio_are_read_only() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let home = temp.path().canonicalize()?;
+    let module = MinioModule::new(
+        &home,
+        Arc::new(VersionCache::new(home.join("versions"))),
+        Default::default(),
+    )?;
+    let root = &module.owner.path;
+    let expected = ["minio.conf"].map(|p| root.join(p));
+    for file in &expected {
+        if file.exists() {
+            std::fs::remove_file(file)?;
+        }
+    }
+    let files = module.managed_files(None, None, false)?;
+    assert_eq!(
+        files.into_iter().map(|(_, p)| p).collect::<Vec<_>>(),
+        expected
+    );
+    assert!(expected.iter().all(|p| !p.exists()));
+    assert!(module.managed_files(None, None, true)?.is_empty());
+    assert!(module.managed_files(Some("../1.2"), None, true)?.is_empty());
+    let logs = module.managed_files(Some(" RELEASE.2025-09-07T16-13-09Z "), None, true)?;
+    assert_eq!(
+        logs,
+        ["out", "error"].map(|s| (
+            format!("start-{s}"),
+            root.join(format!("minio-RELEASE.2025-09-07T16-13-09Z-start-{s}.log"))
+        ))
+    );
+    assert!(logs.iter().all(|(_, p)| !p.exists()));
+    Ok(())
 }

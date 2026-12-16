@@ -8,6 +8,41 @@ use std::{
 };
 
 #[test]
+fn managed_files_lists_only_module_paths_without_initialization() -> Result<()> {
+    let home = tempfile::tempdir()?;
+    let module = N8n::new(
+        home.path(),
+        Arc::new(VersionCache::new(home.path().into())),
+        Arc::default(),
+    )?;
+    let dir = &module.owner.path;
+    let configs = module.managed_files(None, None, false)?;
+    assert_eq!(
+        configs,
+        vec![
+            ("n8n.env".to_string(), dir.join("n8n.env")),
+            ("n8n.env.default".to_string(), dir.join("n8n.env.default"))
+        ]
+    );
+    assert!(configs.iter().all(|(_, path)| !path.exists()));
+    assert!(module.managed_files(None, None, true)?.is_empty());
+    let logs = module.managed_files(Some(" 1. 2 "), None, true)?;
+    assert_eq!(
+        logs,
+        vec![
+            ("start-out".to_string(), dir.join("n8n-1.2-start-out.log")),
+            (
+                "start-error".to_string(),
+                dir.join("n8n-1.2-start-error.log")
+            )
+        ]
+    );
+    assert!(logs.iter().all(|(_, path)| !path.exists()));
+    assert!(module.managed_files(Some("../escape"), None, true).is_err());
+    Ok(())
+}
+
+#[test]
 #[ignore = "Requires an already installed local n8n and Node.js"]
 fn real_n8n() -> Result<()> {
     let root = tempfile::tempdir()?;

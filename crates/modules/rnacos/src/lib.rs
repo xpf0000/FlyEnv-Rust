@@ -108,6 +108,30 @@ impl VersionPreferencesProvider for RnacosModule {
     }
 }
 impl SoftwareModule for RnacosModule {
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        let root = &self.owner.path;
+        if !logs {
+            return Ok(vec![("R-Nacos Env".into(), self.config_path())]);
+        }
+        let mut rows = Vec::new();
+        if let Ok(entries) = fs::read_dir(root) {
+            for entry in entries.flatten() {
+                let Ok(name) = entry.file_name().into_string() else {
+                    continue;
+                };
+                if name.starts_with("rnacos-") && name.ends_with(".log") {
+                    rows.push((name.replacen(".log", "", 1), entry.path()));
+                }
+            }
+        }
+        rows.sort_unstable();
+        Ok(rows)
+    }
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -169,4 +193,35 @@ impl Drop for RnacosModule {
     fn drop(&mut self) {
         let _ = self.shutdown();
     }
+}
+
+#[test]
+fn managed_files_rnacos_are_read_only() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let home = temp.path().canonicalize()?;
+    let module = RnacosModule::new(
+        &home,
+        Arc::new(VersionCache::new(home.join("versions"))),
+        Default::default(),
+    )?;
+    let root = &module.owner.path;
+    assert_eq!(
+        module.managed_files(None, None, false)?[0].1,
+        root.join("rnacos.env")
+    );
+    assert!(!root.join("rnacos.env").exists());
+    assert!(module.managed_files(None, None, true)?.is_empty());
+    for name in [
+        "rnacos-b.log",
+        "other.log",
+        "rnacos-a.log",
+        "rnacos-a.log.1",
+    ] {
+        fs::write(root.join(name), "")?;
+    }
+    assert_eq!(
+        module.managed_files(Some("1.0.1"), None, true)?,
+        ["rnacos-a", "rnacos-b"].map(|n| (n.to_string(), root.join(format!("{n}.log"))))
+    );
+    Ok(())
 }

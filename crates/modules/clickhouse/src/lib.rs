@@ -141,6 +141,14 @@ impl SoftwareModule for ClickHouseModule {
     fn service(&self) -> Option<&dyn ServiceProvider> {
         Some(self)
     }
+    fn managed_files(
+        &self,
+        _version: Option<&str>,
+        _bin: Option<&Path>,
+        logs: bool,
+    ) -> Result<Vec<(String, PathBuf)>> {
+        Ok(self.file_inventory(logs))
+    }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }

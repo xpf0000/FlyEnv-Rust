@@ -98,12 +98,11 @@ pub(crate) fn invoke(
     let service = || module.service().ok_or_else(unsupported);
     let control = |owner: &dyn ServiceProvider, action, bin: Option<&Path>| {
         app_log.service(module.manifest().type_flag, action, || {
+            let run = || registry.with_service_control(name, || owner.control(action, bin));
             if action == ServiceAction::Stop {
-                owner.control(action, bin)
+                run()
             } else {
-                runtime
-                    .packages
-                    .start(&runtime.terminals, bin, || owner.control(action, bin))
+                runtime.packages.start(&runtime.terminals, bin, run)
             }
         })
     };

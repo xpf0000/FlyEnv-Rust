@@ -43,6 +43,34 @@ pub struct SiteDraft {
     /// Omission preserves existing data. An empty string clears a known preset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nginx_rewrite: Option<String>,
+    /// Stored with host.json. These values do not execute commands or authorize listeners.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub details: Option<SiteDetails>,
+}
+
+#[derive(Clone, Default, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SiteDetails {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bookmark: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub php_version_full: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env_file: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_command: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tomcat_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tomcat_https_port: Option<u16>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -329,6 +357,9 @@ impl SiteDraft {
         if let Some(proxy) = self.reverse_proxy {
             row["reverseProxy"] = json!(proxy);
         }
+        if let Some(details) = self.details {
+            details.apply(&mut row);
+        }
         if self.php_bin.is_some() || self.php_version == Some(0) {
             if let Some(fields) = row.as_object_mut() {
                 fields.remove("phpVersion");
@@ -339,6 +370,52 @@ impl SiteDraft {
         }
         row["phpBin"] = json!(self.php_bin);
         row
+    }
+}
+
+impl SiteDetails {
+    fn read(row: &Value) -> Option<Self> {
+        let string = |name: &str| row[name].as_str().map(str::to_owned);
+        let value = Self {
+            url: string("url"),
+            mark: string("mark"),
+            bookmark: string("bookmark"),
+            env_file: string("envFile"),
+            php_version_full: string("phpVersionFull"),
+            project_name: string("projectName"),
+            start_command: string("startCommand"),
+            project_port: row["projectPort"]
+                .as_u64()
+                .and_then(|n| u16::try_from(n).ok()),
+            tomcat_port: optional_port(row, "tomcat"),
+            tomcat_https_port: optional_port(row, "tomcat_ssl"),
+        };
+        (value != Self::default()).then_some(value)
+    }
+
+    fn apply(self, row: &mut Value) {
+        for (name, value) in [
+            ("url", self.url),
+            ("mark", self.mark),
+            ("bookmark", self.bookmark),
+            ("phpVersionFull", self.php_version_full),
+            ("envFile", self.env_file),
+            ("projectName", self.project_name),
+            ("startCommand", self.start_command),
+        ] {
+            if let Some(value) = value {
+                row[name] = Value::String(value);
+            }
+        }
+        if let Some(port) = self.project_port {
+            row["projectPort"] = json!(port);
+        }
+        if let Some(port) = self.tomcat_port {
+            row["port"]["tomcat"] = json!(port);
+        }
+        if let Some(port) = self.tomcat_https_port {
+            row["port"]["tomcat_ssl"] = json!(port);
+        }
     }
 }
 
@@ -356,6 +433,7 @@ impl Document {
                     Some(Site {
                         id: id(row)?,
                         draft: SiteDraft {
+                            details: SiteDetails::read(row),
                             name: row["name"].as_str().unwrap_or_default().to_owned(),
                             alias: row["alias"].as_str().unwrap_or_default().to_owned(),
                             root: path(row, "root"),
