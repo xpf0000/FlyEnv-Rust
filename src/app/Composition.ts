@@ -18,6 +18,7 @@ import { createClickHouseModule } from "../modules/ClickHouse/Module"
 import { createNeo4jModule } from "../modules/Neo4j/Module"
 import { createNumaModule } from "../modules/Numa/Module"
 import { createOllamaModule } from "../modules/Ollama/Module"
+import { createTunnelModule } from "../modules/CloudflareTunnel/Module"
 import { createCloudflaredModule } from "../modules/Cloudflared/Module"
 import { createZincSearchModule } from "../modules/ZincSearch/Module"
 import { createRustFSModule } from "../modules/RustFS/Module"
@@ -69,7 +70,7 @@ import type { VersionPreferences } from "../core/Module/VersionPreferences"
 import { TerminalSessions } from "../components/Terminal/Sessions"
 import { t } from "../lang/index"
 import { confirm } from "../components/UI/index"
-import { createExitHandler } from "./Lifecycle"
+import { createExitHandler, waitForShutdown } from "./Lifecycle"
 
 const osName = platform.os === "macos" ? "macOS" : platform.os === "windows" ? "Windows" : "Linux"
 export const sessions: TerminalSessions = new TerminalSessions(() => {
@@ -123,12 +124,12 @@ export const modules: AppModules = new AppModules(
       pending: () => java.pending() || maven.pending(),
       dispose: () => { java.dispose(); maven.dispose() },
     }
-  }, openLicense), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createZincSearchModule(), createCloudflaredModule(sessions), createOllamaModule(sessions), createNumaModule(sessions), createRustFSModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createNeo4jModule(() => { if (modules.select("java")) sessions.hide() }), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }, openLicense), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createZincSearchModule(), createCloudflaredModule(sessions), createTunnelModule(), createOllamaModule(sessions), createNumaModule(sessions), createRustFSModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createNeo4jModule(() => { if (modules.select("java")) sessions.hide() }), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")
 
-export const closeSessions = () => request("application.shutdown", {})
+export const closeSessions = () => waitForShutdown(() => request("application.shutdown", {}))
 export const requestExit = createExitHandler(
   () => modules.all(),
   (dirty) =>

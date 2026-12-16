@@ -1,0 +1,26 @@
+{
+  "module": "cloudflare-tunnel",
+  "Empty": {},
+  "Zone": {"id":"string","name":"string","accountId":"string","accountName":"string"},
+  "Rule": {"id":"string","subdomain":"string","zoneId":"string","zoneName":"string","localService":"string","protocol":"string"},
+  "Tunnel": {"id":"string","tunnelName":"string","tunnelId":"string","cloudflaredBin":"string","accountId":"string","dns":"Rule[]","pid":"u32?","busy":"boolean","revision":"string"},
+  "State": {"items":"Tunnel[]","licensed":"boolean"},
+  "Zones": {"id":"string","apiToken":"string"},
+  "Add": {"cloudflaredBin":"string","apiToken":"string","accountId":"string","rule":"Rule"},
+  "Edit": {"id":"string","revision":"string","cloudflaredBin":"string"},
+  "Change": {"id":"string","revision":"string","rule":"Rule"},
+  "Delete": {"id":"string","revision":"string","ruleId":"string"},
+  "CopyToken":{"id":"string","revision":"string"},
+  "Action":["start","stop","restart"],
+  "Control":{"id":"string","action":"Action"},
+  "operations": {
+    "copyToken":{"args":"CopyToken","result":"boolean"},
+    "state":{"args":"Empty","result":"State"},
+    "zones":{"args":"Zones","result":"Zone[]"},
+    "add":{"args":"Add","result":"boolean"},
+    "edit":{"args":"Edit","result":"boolean"},
+    "changeRule":{"args":"Change","result":"boolean"},
+    "delete":{"args":"Delete","result":"boolean"},
+    "control":{"args":"Control","result":"boolean"}
+  }
+}

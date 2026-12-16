@@ -90,14 +90,6 @@ export const modules: ModuleEntry[] = [
     icon: "podman",
     service: false,
   },
-  {
-    id: "cloudflare-tunnel",
-    en: "Cloudflare Tunnel",
-    zh: "Cloudflare Tunnel",
-    group: "networkTunnel",
-    icon: "cloudflare",
-    service: true,
-  },
   { id: "ftp-srv", en: "ftp-srv", zh: "ftp-srv", group: "ftpServer", icon: "ftp", service: true },
   {
     id: "pure-ftpd",

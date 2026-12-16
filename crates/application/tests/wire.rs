@@ -626,6 +626,46 @@ fn serialize_bridge_contracts() {
                "modelLibrary":{"args":{},"result":[{"name":"qwen3","children":[model]}]},
                "hardware":{"args":{},"result":{"ramMib":16384,"vramMib":16384}}
             });
+            let state: serde_json::Value =
+                serde_json::from_str(&app.request("cloudflare-tunnel.ext.state", "{}").unwrap())
+                    .unwrap();
+            assert_eq!(state["items"], json!([]));
+            let mut tunnels = json!({"state":{"args":{},"result":state}});
+            let rule = json!({"id":"","zoneId":"zone","zoneName":"example.test","subdomain":"web","localService":"localhost:8080","protocol":"http"});
+            let zone_args = json!({"id":"","apiToken":"short"});
+            let zones: serde_json::Value = serde_json::from_str(
+                &app.request("cloudflare-tunnel.ext.zones", &zone_args.to_string())
+                    .unwrap(),
+            )
+            .unwrap();
+            tunnels["zones"] = json!({"args":zone_args,"result":zones});
+            for (name, args) in [
+                (
+                    "add",
+                    json!({"cloudflaredBin":"/missing","apiToken":"","accountId":"account","rule":rule}),
+                ),
+                ("control", json!({"id":"missing","action":"start"})),
+                (
+                    "edit",
+                    json!({"id":"missing","revision":"v1","cloudflaredBin":"/missing"}),
+                ),
+                (
+                    "changeRule",
+                    json!({"id":"missing","revision":"v1","rule":rule}),
+                ),
+                (
+                    "delete",
+                    json!({"id":"missing","revision":"v1","ruleId":""}),
+                ),
+                ("copyToken", json!({"id":"missing","revision":"v1"})),
+            ] {
+                assert!(
+                    app.request(&format!("cloudflare-tunnel.ext.{name}"), &args.to_string())
+                        .is_err()
+                );
+                tunnels[name] = json!({"args":args,"result":false});
+            }
+            samples["modules"]["cloudflare-tunnel"] = tunnels;
             let mut dns = json!({});
             for (name, args) in [
                 ("state", json!({})),

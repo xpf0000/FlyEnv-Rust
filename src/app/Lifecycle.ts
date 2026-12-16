@@ -21,3 +21,14 @@ export function createExitHandler(
     return pending
   }
 }
+
+// The host waits 30s per request. A graceful tunnel shutdown may take 40s.
+// Admission joins the ongoing cleanup without launching another stop.
+export async function waitForShutdown(shutdown: () => Promise<unknown>) {
+  try {
+    await shutdown()
+  } catch (error) {
+    if ((error as { code?: string } | null)?.code !== "shutdown_unknown") throw error
+    await shutdown()
+  }
+}

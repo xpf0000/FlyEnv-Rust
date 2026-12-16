@@ -10708,6 +10708,191 @@
           "artifact": "docs/v1/evidence/macos/cloudflared.md"
         }
       }
+    },
+    {
+      "id": "CFT1",
+      "owner": "CloudflareTunnel 列表与表单",
+      "source": [
+        "src/render/components/CloudflareTunnel/Module.ts",
+        "src/render/components/CloudflareTunnel/Index.vue",
+        "src/render/components/CloudflareTunnel/List.vue",
+        "src/render/components/CloudflareTunnel/add.vue",
+        "src/render/components/CloudflareTunnel/edit.vue",
+        "src/render/components/CloudflareTunnel/addDNS.vue",
+        "src/render/components/CloudflareTunnel/editDNS.vue",
+        "src/render/components/CloudflareTunnel/Logs.vue",
+        "src/render/components/CloudflareTunnel/ASide.ts"
+      ],
+      "implementation": [
+        "src/modules/CloudflareTunnel/Module.tsx",
+        "src/modules/CloudflareTunnel/List.tsx",
+        "src/modules/CloudflareTunnel/Dialogs.tsx"
+      ],
+      "acceptance": "docs/v1/modules/cloudflared.md",
+      "depends": [
+        "CFD2"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cloudflared-pre.md",
+        "post": "docs/v1/reviews/cloudflared-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cloudflared_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cft_visual",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "展开表及许可，隐藏凭据，规则编辑保留版本。"
+        },
+        {
+          "stage": "post",
+          "resolution": "移除重复间距，抽屉与 hover 复查。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cloudflared/README.md",
+        "docs/v1/evidence/macos/cloudflare-tunnel.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-cloudflare-tunnel.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cloudflare-tunnel.md"
+        }
+      }
+    },
+    {
+      "id": "CFT2",
+      "owner": "CloudflareTunnel 本地与远端",
+      "source": [
+        "src/render/components/CloudflareTunnel/setup.ts",
+        "src/fork/module/CloudflareTunnel/CloudflareTunnel.ts"
+      ],
+      "implementation": [
+        "crates/modules/cloudflare-tunnel/src/api.rs",
+        "crates/modules/cloudflare-tunnel/src/actions.rs",
+        "crates/modules/cloudflare-tunnel/src/lib.rs",
+        "crates/modules/cloudflare-tunnel/src/model.rs"
+      ],
+      "acceptance": "docs/v1/modules/cloudflared.md",
+      "depends": [
+        "CFD2"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cloudflared-pre.md",
+        "post": "docs/v1/reviews/cloudflared-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cloudflared_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cft_backend_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "重试先读远端，CNAME 顺序同步后写 ingress。"
+        },
+        {
+          "stage": "post",
+          "resolution": "恢复缺名、保存后重启失败刷新、限制总时长。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cloudflared/README.md",
+        "docs/v1/evidence/macos/cloudflare-tunnel.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-cloudflare-tunnel --lib -- --include-ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cloudflare-tunnel.md"
+        }
+      }
+    },
+    {
+      "id": "CFT3",
+      "owner": "CloudflareTunnel 每实例监管",
+      "source": [
+        "src/fork/module/CloudflareTunnel/index.ts",
+        "src/fork/module/CloudflareTunnel/CloudflareTunnel.ts"
+      ],
+      "implementation": [
+        "crates/modules/cloudflare-tunnel/src/runtime.rs",
+        "crates/modules/cloudflare-tunnel/src/runtime/tests.rs",
+        "crates/core/src/package_manager/homebrew.rs"
+      ],
+      "acceptance": "docs/v1/modules/cloudflared.md",
+      "depends": [
+        "CFD2"
+      ],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cloudflared-pre.md",
+        "post": "docs/v1/reviews/cloudflared-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cloudflared_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cft_backend_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "独立自有实例 SIGINT 等待 40 秒。"
+        },
+        {
+          "stage": "post",
+          "resolution": "加入 Homebrew 双向互斥，退出时重新等待一次。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cloudflared/README.md",
+        "docs/v1/evidence/macos/cloudflare-tunnel.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-cloudflare-tunnel --lib -- --include-ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cloudflare-tunnel.md"
+        }
+      }
     }
   ]
 }

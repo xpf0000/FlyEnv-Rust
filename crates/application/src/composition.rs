@@ -38,6 +38,8 @@ pub(crate) fn register(
             .with_entitlement(move || license.active());
         Ok(Arc::new(module))
     })?;
+    #[cfg(target_os = "macos")]
+    let tunnel_license = license.clone();
     let cron_root = root.to_owned();
     registry.register(flyenv_cron::MANIFEST, move || {
         let license = Arc::clone(&license);
@@ -665,11 +667,43 @@ pub(crate) fn register(
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        let provider = Arc::new(Mutex::new(None));
+        let shared_client = provider.clone();
         registry.register(flyenv_cloudflared::MANIFEST, move || {
-            Ok(Arc::new(flyenv_cloudflared::CloudflaredModule::new(
+            let client = Arc::new(flyenv_cloudflared::CloudflaredModule::new(
                 &directory,
                 cache.clone(),
                 environment.clone(),
+            )?);
+            *lock(&provider)? = Some(Arc::downgrade(&client));
+            Ok(client)
+        })?;
+        let directory = root.to_owned();
+        let coordinator = terminal.packages.clone();
+        let manager = terminal.terminals.clone();
+        registry.register(flyenv_cloudflare_tunnel::MANIFEST, move || {
+            let coordinator = coordinator.clone();
+            let manager = manager.clone();
+            let license = tunnel_license.clone();
+            let provider = shared_client.clone();
+            let client: flyenv_cloudflare_tunnel::Client = Arc::new(move |path| {
+                let module = lock(&provider)?
+                    .as_ref()
+                    .and_then(Weak::upgrade)
+                    .ok_or_else(|| {
+                        Error::new("selection", "Refresh Cloudflared installations first")
+                    })?;
+                let reserved = coordinator.reserve_client(&manager, path)?;
+                let lease = module.lease(path)?;
+                Ok(Box::new(move || {
+                    let _reservation = &reserved;
+                    lease.validate()
+                }))
+            });
+            Ok(Arc::new(flyenv_cloudflare_tunnel::Tunnels::new(
+                &directory,
+                client,
+                Arc::new(move || license.active()),
             )?))
         })?;
     }

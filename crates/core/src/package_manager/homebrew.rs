@@ -89,6 +89,8 @@ pub struct HomebrewCoordinator {
     changing: RwLock<Option<(Option<u64>, Installation)>>,
     #[cfg(target_os = "macos")]
     upgrades: upgrade::State,
+    #[cfg(target_os = "macos")]
+    clients: Mutex<Vec<std::sync::Weak<PathBuf>>>,
 }
 
 impl HomebrewCoordinator {
@@ -129,6 +131,38 @@ impl HomebrewCoordinator {
             ));
         }
         launch()
+    }
+
+    /// Clients owned by another module do not have a version-service stop target.
+    /// Attach the reservation to their runtime so it survives navigation and stop retries.
+    #[cfg(target_os = "macos")]
+    pub fn reserve_client(
+        &self,
+        terminals: &TerminalManager,
+        bin: &Path,
+    ) -> flyenv_shared::Result<std::sync::Arc<PathBuf>> {
+        self.start(terminals, Some(bin), || {
+            let token = std::sync::Arc::new(bin.canonicalize()?);
+            let mut clients = flyenv_shared::lock(&self.clients)?;
+            clients.retain(|path| path.strong_count() > 0);
+            clients.push(std::sync::Arc::downgrade(&token));
+            Ok(token)
+        })
+    }
+
+    #[cfg(target_os = "macos")]
+    fn check_clients(&self, scope: &Installation) -> flyenv_shared::Result<()> {
+        if flyenv_shared::lock(&self.clients)?
+            .iter()
+            .filter_map(std::sync::Weak::upgrade)
+            .any(|p| scope.contains(Some(&p)))
+        {
+            return Err(Error::new(
+                "serviceInUse",
+                "Stop clients using this Homebrew installation before changing packages",
+            ));
+        }
+        Ok(())
     }
 
     pub fn open(
@@ -250,6 +284,7 @@ impl HomebrewCoordinator {
         #[cfg(target_os = "macos")]
         let gate = if let Some(installation) = installation {
             let guard = self.changing.write().unwrap_or_else(|p| p.into_inner());
+            self.check_clients(&installation)?;
             if let Some(services) = &self.services {
                 for OwnedService { status, .. } in services()? {
                     if (status.pid.is_some()
@@ -547,4 +582,42 @@ esac
         assert_eq!(blocked.unwrap_err().message, "terminal.brew_busy");
         terminals.close(ordinary.id).unwrap();
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn reserved_clients_exclude_overlapping_mutations_in_both_orders() -> flyenv_shared::Result<()> {
+    let home = tempfile::tempdir()?;
+    let prefix = home.path().canonicalize()?;
+    let cellar = prefix.join("Cellar");
+    let rack = cellar.join("client");
+    std::fs::create_dir_all(&rack)?;
+    let bin = rack.join("client");
+    std::fs::write(&bin, "")?;
+    let manager = TerminalManager::default();
+    let coordinator = HomebrewCoordinator::watching(|| Ok(vec![]));
+    let scope = Installation {
+        prefix,
+        cellar: cellar.clone(),
+        racks: Some(vec![rack]),
+    };
+    let first = coordinator.reserve_client(&manager, &bin)?;
+    let second = coordinator.reserve_client(&manager, &bin)?;
+    drop(first);
+    assert_eq!(
+        coordinator.check_clients(&scope).unwrap_err().code,
+        "serviceInUse"
+    );
+    coordinator.check_clients(&Installation {
+        racks: Some(vec![cellar.join("other")]),
+        ..scope.clone()
+    })?;
+    drop(second);
+    coordinator.check_clients(&scope)?;
+    *coordinator.changing.write().unwrap() = Some((None, scope));
+    assert_eq!(
+        coordinator.reserve_client(&manager, &bin).unwrap_err().code,
+        "packageInUse"
+    );
+    Ok(())
 }

@@ -19,6 +19,7 @@ impl HomebrewCoordinator {
         scope: &Installation,
         automatic: StopMode,
     ) -> Result<Vec<ServiceTarget>> {
+        self.check_clients(scope)?;
         let mut targets = Vec::new();
         let mut manual = BTreeSet::new();
         let services = self
