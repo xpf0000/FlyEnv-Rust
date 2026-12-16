@@ -24,13 +24,21 @@ fn unavailable() -> Error {
 
 impl Paths {
     pub(super) fn for_root(client: Client, owner: &std::path::Path) -> Result<Self> {
+        let (home, fixture) = Self::profile_home(owner)?;
+        Self::resolve(client, home, fixture, |key| {
+            if fixture {
+                return None;
+            }
+            env::var_os(key)
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+        })
+    }
+    pub(super) fn profile_home(owner: &std::path::Path) -> Result<(PathBuf, bool)> {
         let root = flyenv_platform::paths::data_dir().map_err(|e| Error::new("permission", e))?;
         if root.canonicalize()? != owner.canonicalize()? {
             return Err(Error::new("permission", "Unexpected profile"));
         }
-        Self::current(client)
-    }
-    fn current(client: Client) -> Result<Self> {
         if let Some(_root) = env::var_os("FLYENV_POC_HOME") {
             // Alternate app roots cannot inherit access to the user's CLI credentials.
             #[cfg(debug_assertions)]
@@ -40,7 +48,7 @@ impl Paths {
                 if root.parent().is_none() || home.parent() != Some(&root) || !home.is_dir() {
                     return Err(unavailable());
                 }
-                return Self::fixture(client, home);
+                return Ok((home, true));
             }
             return Err(unavailable());
         }
@@ -48,14 +56,10 @@ impl Paths {
             .map(PathBuf::from)
             .filter(|p| p.is_absolute() && p.parent().is_some())
             .ok_or_else(unavailable)?;
-        Self::resolve(client, home, false, |key| {
-            env::var_os(key)
-                .filter(|v| !v.is_empty())
-                .map(PathBuf::from)
-        })
+        Ok((home, false))
     }
 
-    #[cfg(any(debug_assertions, test))]
+    #[cfg(test)]
     pub(super) fn fixture(client: Client, home: PathBuf) -> Result<Self> {
         Self::resolve(client, home, true, |_| None)
     }

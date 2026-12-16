@@ -11,7 +11,7 @@ use std::{fs, io::ErrorKind, os::unix::fs::MetadataExt, path::PathBuf};
 fn directory(paths: &Paths) -> Result<PathBuf> {
     let folder = paths.data.join("logs");
     if folder.try_exists()? && folder.canonicalize()? != folder {
-        return Err(Error::new("ownership", "Unexpected Kimi log directory"));
+        return Err(Error::new("ownership", "Unexpected log directory"));
     }
     Ok(folder)
 }
@@ -39,9 +39,9 @@ pub(super) fn list(paths: &Paths) -> Result<Vec<String>> {
     names.sort();
     Ok(names)
 }
-fn target(paths: &Paths, kind: &str) -> Result<(PathBuf, PathBuf)> {
+pub(super) fn target(paths: &Paths, kind: &str) -> Result<(PathBuf, PathBuf)> {
     if !list(paths)?.iter().any(|name| name == kind) {
-        return Err(Error::new("selection", "Choose a Kimi log file"));
+        return Err(Error::new("selection", "Choose a listed log file"));
     }
     let root = directory(paths)?;
     Ok((root.join(kind), root))

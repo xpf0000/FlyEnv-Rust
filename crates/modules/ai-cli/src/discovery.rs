@@ -52,7 +52,7 @@ fn candidates(home: &Path, name: &str) -> Vec<PathBuf> {
     files
 }
 
-fn executable(path: &Path) -> bool {
+pub(super) fn executable(path: &Path) -> bool {
     path.metadata()
         .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
@@ -72,7 +72,9 @@ fn fixture_bin(paths: &Paths, name: &str) -> Result<PathBuf> {
 
 /// Use this as argv[0]. Any terminal quoting belongs at the final shell boundary.
 pub(super) fn command(client: Client, paths: &Paths) -> Result<PathBuf> {
-    let name = binary(client).0;
+    named_command(binary(client).0, paths)
+}
+pub(super) fn named_command(name: &str, paths: &Paths) -> Result<PathBuf> {
     if paths.fixture {
         return fixture_bin(paths, name);
     }
@@ -122,8 +124,21 @@ fn display(client: Client, text: &str) -> String {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Tool {
+    Coding(Client),
+    Hermes,
+}
+impl Tool {
+    fn binary(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Coding(client) => binary(client),
+            Self::Hermes => ("hermes", "ai-cli/hermes/1"),
+        }
+    }
+}
 struct Probe<'a> {
-    client: Client,
+    tool: Tool,
     paths: &'a Paths,
     search: OsString,
     permit: ScanPermit<'a>,
@@ -150,10 +165,14 @@ impl Probe<'_> {
         }
         let mut value = out.stdout;
         value.extend(out.stderr);
-        Ok(display(self.client, &String::from_utf8_lossy(&value)))
+        let text = String::from_utf8_lossy(&value);
+        Ok(match self.tool {
+            Tool::Coding(client) => display(client, &text),
+            Tool::Hermes => text.trim().into(),
+        })
     }
     fn first(&self, attempts: impl IntoIterator<Item = PathBuf>) -> Result<String> {
-        let rule = binary(self.client).1;
+        let rule = self.tool.binary().1;
         for file in attempts {
             self.permit.check()?;
             if !executable(&file) {
@@ -189,9 +208,18 @@ pub(super) fn version(
     scans: &ScanControl,
     force: bool,
 ) -> Result<String> {
+    probe(Tool::Coding(client), paths, cache, scans, force)
+}
+pub(super) fn probe(
+    tool: Tool,
+    paths: &Paths,
+    cache: &VersionCache,
+    scans: &ScanControl,
+    force: bool,
+) -> Result<String> {
     scan::with_deadline(scan::deadline(), || {
         let permit = scans.start()?;
-        let name = binary(client).0;
+        let name = tool.binary().0;
         let (search, attempts) = if paths.fixture {
             let file = fixture_bin(paths, name)?;
             (paths.home.join("bin").into_os_string(), vec![file])
@@ -211,7 +239,7 @@ pub(super) fn version(
             (search, files)
         };
         Probe {
-            client,
+            tool,
             paths,
             search,
             permit,
@@ -271,7 +299,7 @@ mod tests {
         let cache = VersionCache::new(root.clone());
         let scans = ScanControl::default();
         let probe = Probe {
-            client: Client::Codex,
+            tool: Tool::Coding(Client::Codex),
             paths: &paths,
             cache: &cache,
             permit: scans.start()?,

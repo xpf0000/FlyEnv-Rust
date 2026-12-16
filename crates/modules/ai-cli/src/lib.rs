@@ -1,6 +1,7 @@
-//! Six independently registered clients. No background service or global shell session.
+//! Independently registered AI clients with shared CLI discovery and managed terminals.
 #![cfg(target_os = "macos")]
 mod cli;
+pub mod hermes;
 mod logs;
 mod plugins;
 mod skills;

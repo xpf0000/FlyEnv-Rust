@@ -64,6 +64,22 @@ registerHooks({ resolve(name, context, next) {
   return next(name, context)
 } })
 const { lazyService } = await import("../../src/core/Module/LazyService.ts")
+{
+  let toggles = 0
+  const module = lazyService({ asideSwitch: true }, () => ({
+    initialize: async () => true,
+    service: { running: () => true, disabled: () => false, toggle: () => toggles++ },
+  }))
+  assert.equal(module.service.running(), false)
+  module.service.toggle()
+  await settle()
+  assert.equal(module.service.running(), true)
+  assert.equal(toggles, 0)
+  module.service.toggle()
+  await settle()
+  assert.equal(toggles, 1)
+}
+
 const { AppModules } = await import("../../src/core/AppModules.ts")
 const { bootstrap } = await import("../../src/app/Bootstrap.ts")
 const { InstalledController } = await import("../../src/core/Module/ModuleInstalledItem.ts")

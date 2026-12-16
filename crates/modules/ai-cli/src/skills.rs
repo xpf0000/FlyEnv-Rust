@@ -1,6 +1,6 @@
 //! Skills.vue + SkillView.vue (c39c72d). Only the latest successful list
 //! grants file access; the renderer supplies an opaque ID, never a path.
-mod disk;
+pub(super) mod disk;
 #[cfg(test)]
 mod tests;
 use super::{AiCli, Client, Empty, Paths, run_cli};
@@ -17,11 +17,11 @@ use std::{
 #[derive(Default)]
 pub(super) struct Skills(Mutex<Vec<Entry>>);
 
-struct Entry {
-    name: String,
-    description: String,
-    path: Option<PathBuf>,
-    builtin: bool,
+pub(super) struct Entry {
+    pub(super) name: String,
+    pub(super) description: String,
+    pub(super) path: Option<PathBuf>,
+    pub(super) builtin: bool,
 }
 
 #[derive(Serialize)]
@@ -39,13 +39,13 @@ struct Selection {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Save {
-    id: String,
-    revision: String,
-    text: String,
+pub(super) struct Save {
+    pub(super) id: String,
+    pub(super) revision: String,
+    pub(super) text: String,
 }
 #[derive(Serialize, Default)]
-struct Document {
+pub(super) struct Document {
     text: String,
     revision: String,
     editable: bool,

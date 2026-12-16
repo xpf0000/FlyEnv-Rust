@@ -51,9 +51,11 @@ export function lazyModule(metadata: Metadata, create: (current: () => boolean) 
       disabled: () => loading() || (ready() && !!runtime()?.service?.disabled()),
       disabledReason: () => loading() ? "loading" : runtime()?.service?.disabledReason?.(),
       toggle: () => {
+        // First access can reveal a process already in the requested state.
+        const requested = !runtime()?.service?.running()
         void initialize().then((ok) => {
           const service = ok && !disposed ? get().service : undefined
-          if (service && !service.disabled()) service.toggle()
+          if (service && !service.disabled() && service.running() !== requested) service.toggle()
         })
       },
     } : undefined,

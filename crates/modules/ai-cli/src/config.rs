@@ -87,7 +87,7 @@ fn document(paths: &Paths, index: usize, expected: Option<&Path>) -> Result<Docu
     })
 }
 
-fn save(paths: &Paths, text: &str, revision: &str) -> Result<ConfigFile> {
+pub(super) fn save(paths: &Paths, text: &str, revision: &str) -> Result<ConfigFile> {
     let index = revision
         .split_once(':')
         .and_then(|(value, _)| value.parse::<usize>().ok())
@@ -121,23 +121,21 @@ impl Config {
         })]
     }
 }
+pub(super) fn read_target(paths: &Paths, target: &str) -> Result<ConfigFile> {
+    let _guard = lock(&EDIT)?;
+    if target.is_empty() {
+        return Ok(document(paths, 0, None)?.finish());
+    }
+    let (index, path): (usize, PathBuf) = serde_json::from_str(target).map_err(|_| denied())?;
+    Ok(document(paths, index, Some(&path))?.finish())
+}
+
 impl ConfigProvider for Config {
     fn read(&self) -> Result<ConfigFile> {
-        let _guard = lock(&EDIT)?;
-        Ok(document(&Paths::for_root(self.client, &self.root)?, 0, None)?.finish())
+        self.read_target("")
     }
     fn read_target(&self, target: &str) -> Result<ConfigFile> {
-        if target.is_empty() {
-            return self.read();
-        }
-        let (index, path): (usize, PathBuf) = serde_json::from_str(target).map_err(|_| denied())?;
-        let _guard = lock(&EDIT)?;
-        Ok(document(
-            &Paths::for_root(self.client, &self.root)?,
-            index,
-            Some(&path),
-        )?
-        .finish())
+        read_target(&Paths::for_root(self.client, &self.root)?, target)
     }
     fn save(&self, text: &str, revision: &str) -> Result<ConfigFile> {
         let _guard = lock(&EDIT)?;

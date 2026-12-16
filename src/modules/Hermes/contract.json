@@ -1,0 +1,148 @@
+{
+  "module": "hermes",
+  "Empty": {},
+  "Check": {
+    "force": "boolean"
+  },
+  "ConfigPath": {
+    "index": "u32",
+    "name": "string",
+    "path": "string"
+  },
+  "Install": {
+    "confirmed": "boolean",
+    "resumeOnly": "boolean",
+    "cols": "u32",
+    "rows": "u32"
+  },
+  "InstallOpened": {
+    "id": "uint53",
+    "pid": "u32?",
+    "resumed": "boolean"
+  },
+  "SkillDocument": {
+    "text": "string",
+    "revision": "string",
+    "editable": "boolean",
+    "missing": "boolean"
+  },
+  "Gateway": {
+    "installed": "boolean",
+    "running": "boolean"
+  },
+  "Change": {
+    "running": "boolean"
+  },
+  "Session": {
+    "id": "string",
+    "name": "string",
+    "lastActive": "string",
+    "src": "string"
+  },
+  "Task": {
+    "action": "string",
+    "item": "string",
+    "terminal": "Install"
+  },
+  "Installed": {
+    "name": "string",
+    "source": "string",
+    "trust": "string",
+    "category": "string",
+    "enabled": "boolean?"
+  },
+  "Query": {
+    "query": "string",
+    "source": "string",
+    "page": "u32",
+    "size": "u32"
+  },
+  "Online": {
+    "num": "u32",
+    "name": "string",
+    "description": "string",
+    "source": "string",
+    "trust": "string"
+  },
+  "Page": {
+    "list": "Online[]",
+    "currentPage": "u32",
+    "totalPages": "u32",
+    "total": "u32"
+  },
+  "Selection": {
+    "name": "string",
+    "category": "string"
+  },
+  "Action": {
+    "action": "string",
+    "selection": "Selection",
+    "confirmed": "boolean"
+  },
+  "Inspect": {
+    "name": "string"
+  },
+  "Save": {
+    "selection": "Selection",
+    "text": "string",
+    "revision": "string"
+  },
+  "operations": {
+    "checkInstalled": {
+      "args": "Check",
+      "result": "string"
+    },
+    "getConfigPath": {
+      "args": "Empty",
+      "result": "ConfigPath[]"
+    },
+    "gatewayStatus": {
+      "args": "Empty",
+      "result": "Gateway"
+    },
+    "setGateway": {
+      "args": "Change",
+      "result": "Gateway"
+    },
+    "listSessions": {
+      "args": "Empty",
+      "result": "Session[]"
+    },
+    "logFiles": {
+      "args": "Empty",
+      "result": "string[]"
+    },
+    "openTerminal": {
+      "args": "Task",
+      "result": "InstallOpened"
+    },
+    "installedSkills": {
+      "args": "Empty",
+      "result": "Installed[]"
+    },
+    "browseSkills": {
+      "args": "Query",
+      "result": "Page"
+    },
+    "inspectSkill": {
+      "args": "Inspect",
+      "result": "string"
+    },
+    "skillAction": {
+      "args": "Action",
+      "result": "boolean"
+    },
+    "openSkillsDir": {
+      "args": "Empty",
+      "result": "boolean"
+    },
+    "readSkill": {
+      "args": "Selection",
+      "result": "SkillDocument"
+    },
+    "saveSkill": {
+      "args": "Save",
+      "result": "string"
+    }
+  }
+}

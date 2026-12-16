@@ -21,7 +21,7 @@ fn directory(path: &Path) -> bool {
     path.is_dir() && path.canonicalize().is_ok_and(|v| v == path)
 }
 
-pub(super) fn prepare(paths: &Paths) -> Result<bool> {
+pub(crate) fn prepare(paths: &Paths) -> Result<bool> {
     let root = paths.config.join("skills");
     if !allowed(paths, &root) {
         return Err(invalid());
@@ -44,7 +44,7 @@ pub(super) fn prepare(paths: &Paths) -> Result<bool> {
     Ok(true)
 }
 
-pub(super) fn finder(paths: &Paths, path: &Path, reveal: bool) -> Result<bool> {
+pub(crate) fn finder(paths: &Paths, path: &Path, reveal: bool) -> Result<bool> {
     if !allowed(paths, path) {
         return Err(invalid());
     }
@@ -186,7 +186,7 @@ fn snapshot(path: &Path, edit: bool) -> Result<Option<Snapshot>> {
     }))
 }
 
-pub(super) fn read(entry: &Entry) -> Result<Document> {
+pub(crate) fn read(entry: &Entry) -> Result<Document> {
     if let Some(file) = &entry.path
         && let Some(doc) = snapshot(file, !entry.builtin)?
     {
@@ -203,7 +203,7 @@ pub(super) fn read(entry: &Entry) -> Result<Document> {
     })
 }
 
-pub(super) fn save(entry: &Entry, request: &Save) -> Result<String> {
+pub(crate) fn save(entry: &Entry, request: &Save) -> Result<String> {
     if entry.builtin || request.text.len() as u64 > LIMIT {
         return Err(invalid());
     }

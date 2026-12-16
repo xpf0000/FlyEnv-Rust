@@ -363,6 +363,17 @@ pub(crate) fn register(
             )))
         })?;
     }
+    #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let terminals = terminals.clone();
+        registry.register(flyenv_ai_cli::hermes::MANIFEST, move || {
+            Ok(Arc::new(flyenv_ai_cli::hermes::Hermes::new(
+                &directory, ai_search.clone(), cache.clone(), terminals.clone(),
+            )))
+        })?;
+    }
     let node_entitlement = Arc::clone(&project_entitlement);
     let node_cache = Arc::clone(&cache);
     let node_environment = Arc::clone(&environment);

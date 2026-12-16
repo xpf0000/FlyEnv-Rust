@@ -29,7 +29,6 @@ export const groups = [
   { id: "other", en: "Other", zh: "其他" },
 ]
 export const modules: ModuleEntry[] = [
-  { id: "hermes", en: "Hermes", zh: "Hermes", group: "ai", icon: "hermes", service: false },
   {
     id: "mcp",
     en: "FlyEnv MCP Server",
