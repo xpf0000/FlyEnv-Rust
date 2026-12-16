@@ -1505,6 +1505,7 @@ dependencies = [
  "flyenv-ollama",
  "flyenv-php",
  "flyenv-platform",
+ "flyenv-podman",
  "flyenv-postgresql",
  "flyenv-pure-ftpd",
  "flyenv-python",
@@ -2144,6 +2145,28 @@ dependencies = [
  "serde_json",
  "tempfile",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "flyenv-podman"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "flyenv-terminal",
+ "regex",
+ "rustix",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2 0.10.9",
+ "shell-words",
+ "tempfile",
+ "url",
+ "uuid",
 ]
 
 [[package]]

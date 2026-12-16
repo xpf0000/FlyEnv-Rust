@@ -79,6 +79,7 @@ flyenv-cloudflare-tunnel = { path = "../modules/cloudflare-tunnel" }
 flyenv-pure-ftpd = { path = "../modules/pure-ftpd" }
 flyenv-n8n = { path = "../modules/n8n" }
 flyenv-ai-cli = { path = "../modules/ai-cli" }
+flyenv-podman = { path = "../modules/podman" }
 flyenv-ftp-srv = { path = "../modules/ftp-srv" }
 flyenv-cloudflared = { path = "../modules/cloudflared" }
 flyenv-zincsearch = { path = "../modules/zincsearch" }

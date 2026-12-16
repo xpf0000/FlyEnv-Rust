@@ -202,6 +202,16 @@ impl FlyEnv {
             .map(|path| path.to_string_lossy().into_owned()))
     }
 
+    /// Return the chosen destination without creating or overwriting it.
+    pub async fn choose_save_path(filename: String) -> Result<Option<String>, String> {
+        let name = std::path::Path::new(&filename)
+            .file_name()
+            .and_then(|value| value.to_str())
+            .ok_or_else(|| "Invalid filename".to_owned())?;
+        let dialog = nsh_core::file_dialog::SaveDialog::new().file_name(name.to_owned());
+        Ok(pick_save_path(dialog).await?.map(|path| path.to_string_lossy().into_owned()))
+    }
+
     /// A file setting stores only the path. Selection grants no read or write access.
     pub async fn choose_config_path(current: String) -> Result<Option<String>, String> {
         let mut dialog = nsh_core::file_dialog::OpenDialog::files();

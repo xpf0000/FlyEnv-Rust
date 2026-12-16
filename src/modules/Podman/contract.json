@@ -1,0 +1,243 @@
+{
+  "module": "podman",
+  "Empty": {},
+  "Check": {
+    "force": "boolean"
+  },
+  "Named": {
+    "name": "string"
+  },
+  "Machine": {
+    "name": "string",
+    "isDefault": "boolean",
+    "state": "string",
+    "cpus": "u32",
+    "memory": "u32",
+    "disk": "u32",
+    "rootful": "boolean",
+    "userModeNetworking": "boolean",
+    "rosetta": "boolean",
+    "created": "string",
+    "lastUp": "string",
+    "identityPath": "string",
+    "remoteUsername": "string",
+    "sshPort": "u32",
+    "socket": "string"
+  },
+  "MachineForm": {
+    "name": "string",
+    "cpus": "u32",
+    "memory": "u32",
+    "disk": "u32",
+    "isDefault": "boolean",
+    "rootful": "boolean",
+    "rosetta": "boolean",
+    "remoteUsername": "string"
+  },
+  "MachineEdit": {
+    "edit": "boolean",
+    "form": "MachineForm"
+  },
+  "MachineAction": {
+    "name": "string",
+    "action": "string",
+    "confirmed": "boolean"
+  },
+  "Init": {
+    "version": "string",
+    "brew": "boolean",
+    "arm": "boolean",
+    "machines": "Machine[]"
+  },
+  "Connection": {
+    "name": "string",
+    "uri": "string"
+  },
+  "Port": {
+    "inside": "u32",
+    "outside": "u32"
+  },
+  "Container": {
+    "id": "string",
+    "names": "string[]",
+    "image": "string",
+    "imageId": "string",
+    "mounts": "string[]",
+    "networks": "string[]",
+    "command": "string[]",
+    "running": "boolean",
+    "ports": "Port[]"
+  },
+  "Image": {
+    "id": "string",
+    "names": "string[]",
+    "tag": "string",
+    "size": "uint53",
+    "created": "string"
+  },
+  "Inventory": {
+    "machine": "Machine",
+    "connection": "Connection",
+    "imageError": "string",
+    "containerError": "string",
+    "containers": "Container[]",
+    "images": "Image[]"
+  },
+  "Selection": {
+    "name": "string",
+    "connection": "Connection",
+    "id": "string"
+  },
+  "ResourceAction": {
+    "selection": "Selection",
+    "action": "string",
+    "confirmed": "boolean"
+  },
+  "Install": {
+    "confirmed": "boolean",
+    "resumeOnly": "boolean",
+    "cols": "u32",
+    "rows": "u32"
+  },
+  "Installer": {
+    "terminal": "Install"
+  },
+  "InstallOpened": {
+    "id": "uint53",
+    "pid": "u32?",
+    "resumed": "boolean"
+  },
+  "Query": {
+    "name": "string",
+    "panel": "string"
+  },
+  "Project": {
+    "id": "string",
+    "name": "string",
+    "flag": "string",
+    "comment": "string",
+    "paths": "string[]"
+  },
+  "Library": {
+    "projects": "Project[]",
+    "mirrors": "string[]"
+  },
+  "Change": {
+    "project": "Project",
+    "previous": "Project",
+    "selection": "Selection",
+    "confirmed": "boolean"
+  },
+  "Compose": {
+    "selection": "Selection",
+    "action": "string"
+  },
+  "Preview": {
+    "json": "string"
+  },
+  "Catalog": {
+    "zone": "string",
+    "json": "string"
+  },
+  "BuildFile": {
+    "path": "string",
+    "kind": "string",
+    "content": "string"
+  },
+  "BuildRequest": {
+    "name": "string",
+    "dir": "string",
+    "flag": "string",
+    "comment": "string",
+    "mirror": "string",
+    "json": "string",
+    "files": "BuildFile[]"
+  },
+  "Build": {
+    "data": "BuildRequest",
+    "token": "string"
+  },
+  "Task": {
+    "key": "string",
+    "action": "string",
+    "selection": "Selection",
+    "value": "string",
+    "json": "string",
+    "overwrite": "string",
+    "terminal": "Install"
+  },
+  "operations": {
+    "init": {
+      "args": "Check",
+      "result": "Init"
+    },
+    "machineAction": {
+      "args": "MachineAction",
+      "result": "boolean"
+    },
+    "saveMachine": {
+      "args": "MachineEdit",
+      "result": "boolean"
+    },
+    "inspect": {
+      "args": "Named",
+      "result": "Machine"
+    },
+    "openInstaller": {
+      "args": "Installer",
+      "result": "InstallOpened"
+    },
+    "inventory": {
+      "args": "Query",
+      "result": "Inventory"
+    },
+    "resourceAction": {
+      "args": "ResourceAction",
+      "result": "boolean"
+    },
+    "containerInfo": {
+      "args": "Selection",
+      "result": "string"
+    },
+    "projects": {
+      "args": "Empty",
+      "result": "Library"
+    },
+    "saveProject": {
+      "args": "Change",
+      "result": "Library"
+    },
+    "removeProject": {
+      "args": "Change",
+      "result": "Library"
+    },
+    "compose": {
+      "args": "Compose",
+      "result": "boolean"
+    },
+    "hasCompose": {
+      "args": "Empty",
+      "result": "boolean"
+    },
+    "build": {
+      "args": "Build",
+      "result": "Library"
+    },
+    "preview": {
+      "args": "Preview",
+      "result": "string"
+    },
+    "subdirs": {
+      "args": "Named",
+      "result": "string[]"
+    },
+    "catalog": {
+      "args": "Empty",
+      "result": "Catalog"
+    },
+    "openTask": {
+      "args": "Task",
+      "result": "InstallOpened"
+    }
+  }
+}

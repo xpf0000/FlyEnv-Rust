@@ -37,12 +37,4 @@ export const modules: ModuleEntry[] = [
     icon: "mcp",
     service: true,
   },
-  {
-    id: "podman",
-    en: "Podman",
-    zh: "Podman",
-    group: "containerRuntime",
-    icon: "podman",
-    service: false,
-  },
 ]

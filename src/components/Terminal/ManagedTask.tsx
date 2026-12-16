@@ -125,6 +125,7 @@ export function createManagedTask(
     </View>
   }
   return {
+    succeeded: () => confirmed && !diagnostic(),
     active: () => phase() !== "idle", finished: () => phase() === "finished",
     start, cancel: () => void finish(false), confirm: () => acknowledge(),
     terminal: () => <Display />, dispose: () => release(false),
