@@ -1,0 +1,28 @@
+# Ollama 独立盲前审 · macOS
+
+ollama_pre 在 FlyEnv-Rust main a9ed4e26151a320d28a03504a26f4a3aa6183a4e 有并行工作时独立调查。只查相邻 FlyEnv master c39c72dfa6bbfcd61c65fae29231b99460e8bc7c 的源码、历史、断言及参考图文件名，未看新版实现或主清单。原版前后 clean，未启动程序、服务或运行测试。下列为需交叉核实的原版行为及建议回归。
+
+## 窗口及软件
+
+- OLP01　src/render/components/Ollama/{Module.ts,aside.vue,Index.vue} 与 core/{ASide,Module}.ts。/ollama 属 ai，顺序 13，isService 和 isTray，侧栏按 showItem，图标 28 内距 3，运行标记，89f834c4 的 ServiceSwitch 禁用理由及点击不导航。按原版处理组、启动组和托盘。soft-index-panel main-right-panel、mt-3 单选组、main-block 内依次服务、版本管理、模型、配置、日志。默认服务，checkVersion 在没有 current.version 时选版本管理，应用内记忆，子页条件重建。核对 style/index.scss 244、315、2656 起与中英语言包。ui-reference 未见文件名含 Ollama 的图，补原版双语浅深、800 点及以上同态图，含模型空、搜索、展开、终端及配置滚动。
+- OLP02　src/fork/module/Version/index.ts → Ollama/index.ts 212 起，versionLocalFetch(setup.ollama.dirs, 'ollama', 'ollama') 扫系统、应用及自定义路径，去重、TaskQueue、有序展示。52bd77f1 取所选 bin 的 --version，cwd 为其父目录，合并 stdout 和 stderr 并规整 CRLF，优先 client version is，再退 version is。验服务端和客户端不同版本、未启动警告、路径空格、空输出、失败保留可诊断行。b437993d 与 util/BinVersionCache.ts 对真实路径、mtimeMs、size 缓存非空成功结果，读缓存失败回退，不缓存错误，替换和符号链接改指失效。避免全局 chdir 影响并行任务。
+- OLP03　VersionManager/index.vue、render/util/Brew.ts 50 起、fork/module/{Base,Ollama}/index.ts。仅 Static 和 Homebrew，官网 https://ollama.com/download ，brewInfoJson(['ollama'])，不加 tap、MacPorts 或自建软件。静态 POST https://api.one-env.com/api/version/fetch ，app=ollama、os=mac、arch=x86 或 arm，30 秒及应用代理。fetchVerion-ollama 非空缓存 1 小时，命中复核包与安装状态。名称 Ollama-版本，AppDir/static-ollama-版本/ollama，Cache/static-ollama-版本 加 URL 路径后缀，ff91803c 忽略查询、转小写、回退 .tgz。按原包解至目录，保留伴随库。测冷下载、缓存、损坏、取消、卸载保留配置和模型数据。
+
+## 配置、日志与服务
+
+- OLP04　Config.vue、Conf/{common.vue,commonItem.vue,setup.ts}、Ollama/index.ts initConfig。进入配置或启动时缺当前文件才建 BaseDir/ollama/ollama.conf 和 ollama.conf.default，两者初始为空。已有当前文件不改写。原文与常用、打开、保存、默认、自定义和另存沿共享 Conf，含 Cmd+S。常用按原网格复选、问号提示、纯文本输入，未启用禁用输入。按 OLLAMA_ 后缀依次 DEBUG、HOST（show=false 隐藏）、KEEP_ALIVE=5m、MAX_LOADED_MODELS、MAX_QUEUE、MODELS、NUM_PARALLEL、NOPRUNE、ORIGINS、SCHED_SPREAD、FLASH_ATTENTION、KV_CACHE_TYPE=f16、LLM_LIBRARY、GPU_OVERHEAD、LOAD_TIMEOUT=5m。共 14 个可见项，其余初值空且均默认关闭。HOST 的 0.0.0.0:11434 只是隐藏项候选，不能自动写入。深监听 500ms 后合并编辑区，启用写 KEY=value，关闭移除。原正则可能改写近似键、注释，分割可能丢失值内等号，需保留未知项及隐藏 HOST，测试连续输入、立即保存、切页撤销、IME、重复键、文件冲突。Conf 保存有变更且写入成功后运行中的当前项约 800ms 后重启，失败最多再试一次，期间有更新需跟进最新保存；重启失败不丢已落盘结果。
+- OLP05　fdcd071f 的 _startServer 调 util/ServiceStart.ts 467 起，所选 bin 唯一参数 serve，cwd 父目录，EnvSync 上覆盖配置中 trim 后以 OLLAMA_ 开头的行，首个等号分隔，保留余下等号，重复最后生效，无 shell 插值。5d29e88b 与 ba2e0d70 引入早退检测和可调等待，Ollama 未覆盖默认 2000ms。清旧 ollama/ollama.pid，输出追加 ollama-版本-start-{out,error}.log，启动失败只报本次 stderr，释放句柄。Base/index.ts 508 起 Unix 默认 INT，10 秒退出确认，PID 和进程名仅作候选，确认本实例与子树，查询或停止失败保留可重试登记。验外部同名、端口冲突、PID 复用、启动中关闭、换版失败、重开与卸载，不误杀外部服务。隔离 HOME、模型目录和回环地址，核对真实进程及 /api/tags。
+- OLP06　Logs.vue 使用当前版本 start-error 单卡与共享 Log 工具。getConfigFiles 列当前与默认，getLogFiles 枚举目录内全部匹配版本的 out、error 日志。main/core/mcpToolMetadata.ts 的生命周期、查询、安装三组均有 ollama，数据库组无。验证不存在、空、切换版本、增量、清空身份和 MCP 枚举差异。
+
+## 模型页
+
+- OLP07　models/{index.vue,setup.ts,local/*}。version-manager 卡头模型、20 点 http 打开 https://ollama.com/search 、ml-6 本地和库小单选，右侧 24 点刷新忙时旋转禁用。默认本地，模块内保留标签和列表。按当前 path+version 找已安装项，首次非空列表免重复，手动刷新先更新安装。allModel 在 bin 目录运行 ./ollama list，跳过表头，按空格取第 1 和第 3 项作名称与大小，注意原版会遗漏独立单位并把命令失败当空。两列，名称左距 24、悬停黄、无点击事件，大小宽 150。验无选择、服务未启、换版、晚到结果、不同 HOST，避免旧实例列表误导删除。
+- OLP08　models/all/setup.ts 与 fork/module/Ollama/index.ts fetchAllModels。与软件索引同 POST 和代理，app=ollama_models，类型名映射到子项数组，保留顺序。fetchVerion-ollama-models 独立非空缓存 1 小时，内存非空或请求中不重复。原 reFetch 仍走非空短路，刷新可能无效，记录显式刷新策略。验证非法缓存、过期、空、错误重试、硬件读取独立完成，失败不阻塞另一项。
+- OLP09　models/all/index.vue 虚拟树表头和行均 59，名称伸展，搜索可清空，样式 name-cell 间距 20、输入 188×26。大小宽 150，已安装与操作各 120 居中。搜索 trim 忽略大小写，根命中保留全部子项，否则只留匹配子项，有匹配子项的根自动展开，清空折叠，支持手动展开。名称悬停 600ms 显命令，点击复制并提示；未运行时复制 needServiceRun 文案。根无操作，按本地全名精确匹配打勾和显示删除或下载图标，未运行灰色点击报错。核对加载、空库、长文本、键盘、滚动及跨页重开。
+- OLP10　c02096bf、cb110816、2a0aa125 的 macOS.ts、render/util/ModelSize.ts 与 plugins/llamacpp/render/models/Index.vue。system_profiler 四类 JSON，Apple GPU 未报显存时用总物理内存，nvidia-smi 可选。容量求和，显存优先最大 NVIDIA MiB 再最大 AdapterRAM，转 GiB 四舍五入两位。模型 KB/MB/GB/TB 以 1024 换算。未加载或未知大小纯文本，否则 small plain 标签，≤max(0.7×显存,0.15×内存) 绿，≤max(显存,0.3×内存) 黄，其余红。注意探测异常回退空数组会使已加载值全零，区分未知与真实不足。
+- OLP11　models/all/setup.ts 的 handleBrewVersion 按运行版本目录生成 cd "目录" && ./ollama pull 或 rm 加模型名，按设置先应用代理。命令展示和实际执行区分，模型名来自外部，执行须按参数隔离并绑定同一服务，防止特殊字符或切换 HOST 操作其它实例。全局单任务，库视图替换为 p-5 终端，离开仅解绑，回到库重挂，页脚仅库且任务存在时显示。执行中取消需停止再销毁，结束后确认销毁并刷新本地。验失败输出、快速取消重开、晚到结束、应用退出与任务回收，避免旧回调清理新终端。
+
+## 其它入口及删除断言
+
+- OLP12　App.vue → FloatBtn/index.vue → AI/index.vue 受 showAIRobot 控制，另属公共 AI 浮钮。AI/OllamaSetup/index.vue 重置 http://127.0.0.1:11434，地址变更 GET /api/tags，首个模型、错误及保存。AI/setup.ts 保存 flyenv-ai-chat-list、flyenv-ai-start-try-time，含选择、服务、试用时间、会话与输入法处理。AI/AIOllama.ts 将系统提示、非错误历史、文本或图片、模型与温度 POST /api/chat 流式，thinking 优先 content，支持停止、错误、保存。Chat/Ollama/index.vue 含图片、复制、朗读和重编。ForkManager.ts 522 将 chat 与 stopOutput 交同一临时所有者，按会话键取消，后端检查授权和三天试用。验跨分片 UTF-8、多行、结束前断流、响应前取消和并发隔离。Hermes/providers.ts 的 localhost:11434/v1 及 Podman/officialImages.ts 的镜像各归其入口，不增加 Ollama 页面。
+- OLP13　git log --all -S 核查关键符号及 diff，885e2c2b 删除前最后版本 043533fa 的 scripts 下，ai-coding-group-test.ts 要求 aiCoding 排在 ai 前且 Ollama 属 ai，bin-version-cache-test.ts 383 要求自定义探测使用缓存，fork-service-worker-policy-test.ts 12 要求启动不固定专用 worker，service-spawn-smoke.ts 用 0.18.2 验 3 秒存活、无新增 start-*.sh、停止后确认退出。ollama-linux-zstd-test.ts 仅取 Darwin 带查询 .tgz 和无效 URL 回退断言。model-size-color-test.ts 要求 RAM 8、VRAM 1 时 800 MiB、1、1.2 GiB 绿，1.3、2.4 黄，2.5 红，显存 0/1/2/8 下逐步增大模型至 16 GiB 风险不能降低。llamacpp-plugin-contract-test.ts 1591 要求两条 8 GiB 内存、NVIDIA 8192 MiB、普通 GPU 2 GiB 得 16/8，4、7、12 GiB 分别绿黄红，去掉显存 4 GiB 黄，未加载无色。相邻 test/ollama.js 和 test/ollama.test.cjs 均为 git 忽略文件，不作固定提交证据，客户端仅消费模型索引。以上均为静态断言，待独立实现及实机复核。
