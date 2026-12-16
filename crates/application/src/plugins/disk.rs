@@ -70,10 +70,7 @@ impl Anchor {
             plugins: Mutex::new(None),
         }
     }
-    pub(super) fn inspect(
-        &self,
-        run: impl FnOnce(&Scope) -> Result<super::Report>,
-    ) -> Result<super::Report> {
+    pub(super) fn inspect<T: Default>(&self, run: impl FnOnce(&Scope) -> Result<T>) -> Result<T> {
         let mut identity = lock(&self.identity)?;
         let current = match open(&self.path, DIR, Mode::empty()) {
             Ok(fd) => File::from(fd),
@@ -107,16 +104,27 @@ impl Anchor {
         verify_plugins(&current, &mut bound)?;
         let scope = Scope {
             base: current,
+            root: self.path.clone(),
+            plugins: RefCell::new(bound.as_ref().map(File::try_clone).transpose()?),
+            committed: Default::default(),
+            moved: Default::default(),
             seen: RefCell::new(Vec::new()),
             names: RefCell::new(0),
         };
         let result = run(&scope)?;
-        scope.verify()?;
-        verify_plugins(&scope.base, &mut bound)?;
-        let again = open(&self.path, DIR, Mode::empty()).map_err(io)?;
-        let final_file = File::from(again);
-        if object(expected)? != object(&final_file)? {
-            return Err(changed());
+        let verification = scope
+            .verify()
+            .and_then(|()| verify_plugins(&scope.base, &mut bound));
+        if let Err(error) = verification {
+            if !scope.committed.get() {
+                return Err(error);
+            }
+            // The registry rename is final. A subsequent race is diagnostic,
+            // never evidence that the caller should undo an installed package.
+            tracing::warn!(
+                code = error.code,
+                "Plugin state committed but final verification failed"
+            );
         }
         Ok(result)
     }
@@ -128,6 +136,10 @@ fn object(file: &File) -> Result<(u64, u64)> {
 
 pub(super) struct Scope {
     base: File,
+    root: PathBuf,
+    plugins: RefCell<Option<File>>,
+    committed: std::cell::Cell<bool>,
+    moved: RefCell<Vec<(PathBuf, File)>>,
     seen: RefCell<Vec<(PathBuf, Option<Stamp>)>>,
     names: RefCell<usize>,
 }
@@ -157,6 +169,9 @@ impl Scope {
             .borrow_mut()
             .push((path.to_owned(), st.map(Stamp::from)));
         Ok(st)
+    }
+    pub(super) fn directory_identity(&self, path: &Path) -> Result<(u64, u64)> {
+        object(&self.parent(path)?)
     }
     pub(super) fn exists(&self, path: &Path) -> Result<bool> {
         Ok(self.observe(path)?.is_some())
@@ -241,7 +256,26 @@ impl Scope {
         }
         String::from_utf8(bytes).map_err(|_| Error::new("format", "Plugin metadata must be UTF-8"))
     }
+    fn verify_root(&self) -> Result<()> {
+        let current = File::from(open(&self.root, DIR, Mode::empty()).map_err(io)?);
+        if object(&self.base)? != object(&current)? {
+            return Err(changed());
+        }
+        if let Some(plugins) = self.plugins.borrow().as_ref()
+            && object(plugins)? != object(&self.parent(Path::new("plugins"))?)?
+        {
+            return Err(changed());
+        }
+        Ok(())
+    }
+
     fn verify(&self) -> Result<()> {
+        self.verify_root()?;
+        for (path, expected) in self.moved.borrow().iter() {
+            if object(expected)? != object(&self.parent(path)?)? {
+                return Err(changed());
+            }
+        }
         for (path, before) in self.seen.borrow().iter() {
             if self.lookup(path)?.map(Stamp::from) != *before {
                 return Err(changed());
@@ -250,3 +284,6 @@ impl Scope {
         Ok(())
     }
 }
+
+#[cfg(target_os = "macos")]
+mod transaction;

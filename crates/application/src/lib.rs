@@ -164,6 +164,28 @@ impl AppContext {
                 let query: Clear = routes::parse(body)?;
                 routes::encode(self.app_log.clear(&query.id)?)
             }
+            #[cfg(target_os = "macos")]
+            ("plugins", "sources" | "market" | "installed") => {
+                #[derive(serde::Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Query {}
+                routes::parse::<Query>(body)?;
+                match operation {
+                    "sources" => routes::encode(self.plugins.sources()?),
+                    "market" => routes::encode(self.plugins.market(&self.modules)?),
+                    _ => routes::encode(self.plugins.installed(&self.modules)?),
+                }
+            }
+            #[cfg(target_os = "macos")]
+            ("plugins", "addSource" | "removeSource") => routes::encode(
+                self.plugins
+                    .change_source(routes::parse(body)?, operation == "addSource")?,
+            ),
+            #[cfg(target_os = "macos")]
+            ("plugins", "install" | "uninstall" | "toggle") => routes::encode(
+                self.plugins
+                    .change(&self.modules, &self.license, operation, body)?,
+            ),
             ("plugins", "catalog") => {
                 #[derive(serde::Deserialize)]
                 #[serde(deny_unknown_fields)]

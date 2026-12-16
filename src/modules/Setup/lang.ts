@@ -40,7 +40,7 @@ registerMessages("setup", {
   fontSize: ["Font Size", "字体大小"],
   lineHeight: ["Line Height", "行高"],
   auto: ["Auto", "自动"],
-  licenses: ["Licenses", "许可证"],
+  licenses: ["License", "许可证"],
   licenseCurrent: ["Current License Status", "当前许可证状态"],
   licenseOffline: ["Offline Activation", "离线激活"],
   licenseCode: ["Existing License Code", "已有许可证代码"],
@@ -55,7 +55,7 @@ registerMessages("setup", {
   inactive: ["License not activated", "许可证未激活"],
   invalid: ["This license code is invalid for this machine.", "此许可证代码对此设备无效。"],
   identityUnavailable: ["Could not verify this device.", "无法验证此设备。"],
-  plugins: ["Plugins", "插件"],
+  plugins: ["Plugin Market", "插件市场"],
   about: ["About", "关于我们"],
   aboutVersionUnavailable: ["Version unavailable", "版本信息不可用"],
   aboutThanks: [

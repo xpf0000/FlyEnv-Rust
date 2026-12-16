@@ -1,4 +1,10 @@
-//! Discover local installation metadata on demand. Never read plugin source or register its code.
+//! Package management never imports plugin entry points or grants bridge access.
+#[cfg(target_os = "macos")]
+mod archive;
+#[cfg(target_os = "macos")]
+mod changes;
+#[cfg(target_os = "macos")]
+mod retrieve;
 use crate::registry::ModuleRegistry;
 use flyenv_shared::Result;
 use serde::Serialize;
@@ -10,6 +16,10 @@ mod disk;
 mod inspect;
 #[cfg(unix)]
 mod manifest;
+#[cfg(target_os = "macos")]
+mod market;
+#[cfg(target_os = "macos")]
+mod state;
 
 #[derive(Serialize, Default)]
 pub(crate) struct Report {
@@ -37,6 +47,8 @@ struct Diagnostic {
 }
 
 pub(crate) struct Catalog {
+    #[cfg(target_os = "macos")]
+    operations: changes::Operations,
     #[cfg(unix)]
     root: disk::Anchor,
 }
@@ -47,6 +59,8 @@ impl Catalog {
         {
             Self {
                 root: disk::Anchor::new(root),
+                #[cfg(target_os = "macos")]
+                operations: Default::default(),
             }
         }
         #[cfg(not(unix))]

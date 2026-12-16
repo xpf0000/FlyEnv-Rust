@@ -32,7 +32,7 @@
 | OpenClaw | [OCL1–16](modules/openclaw.md) 服务与配置页已接入。[隔离命令与 macOS 实测](evidence/macos/openclaw.md) 覆盖安装、更新、网关与配置。应用代理和真实外部状态待验。 |
 | Podman | [POD1–31](modules/podman.md) 已接入机器、Compose、镜像和容器。见[双语窗口、26 项模板、隔离终端及真实 CLI 探测](evidence/macos/podman.md)。真实虚拟机与引擎变更待验。 |
 | MCP | [MCP1–31](modules/mcp.md) 四页、内置目录和本机传输接入。已验证[双语原生窗口、真实回环审批与服务互斥](evidence/macos/mcp.md)。[后审](reviews/mcp-post.md)仍有各软件实际安装、项目服务、动态插件和私有审计待办。 |
-| 插件宿主 | [范围与差异](modules/plugin-host.md)已与[PH01–25 前审](reviews/plugin-host-pre.md)核对。下一步按原版设置页与 PluginManager 接来源、市场、事务和身份，再验专用进程和 MCP 工具。 |
+| 插件宿主 | [PH01–25](modules/plugin-host.md) 已完成独立核差。[市场和安装实测](evidence/macos/plugin-market.md)覆盖 32 项 Rust 断言、双语窗口、隔离许可与更新回滚。[后审](reviews/plugin-market-post.md)尚待复验。下一步按 PH15–25 接入受审原生插件、独占进程、工具和审计，保留历史身份、代理与重启缺口。[AI Memory](modules/ai-memory.md) AM01–30 已核差。 |
 | Pure-FTPd | [PFT1–2](modules/ftp.md) [双语窗口、真实私有账户与模拟通信](evidence/macos/pure-ftpd.md) 已验版本和模板、账户文件、退出重试。待授权环境验证签名 Helper 和受管 job。 |
 | MkCert | [MKC1–6](modules/mkcert.md) 已接入，官方单文件冷网、缓存及[双语原生窗口](evidence/macos/mkcert.md)实测通过，覆盖部分失败、重试、确认前换密钥和重开。系统信任安装、Finder 和 MCP 待验。 |
 | RoadRunner | [RR1–6](modules/roadrunner.md) 已验证官方 arm64 冷下载和缓存、[双语窗口和真实 HTTP](evidence/macos/roadrunner.md)、运行换端口、重开、配置冲突与无变更重建、取消及确认卸载。[后审](reviews/roadrunner-post.md)记录跨文件失败、外部授权、PHP 框架与独立 MCP 服务待验。 |

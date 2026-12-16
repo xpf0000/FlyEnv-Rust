@@ -9,7 +9,7 @@ use std::{
 };
 
 #[derive(Deserialize)]
-struct State {
+pub(super) struct State {
     version: u8,
     plugins: BTreeMap<String, Record>,
     #[serde(default, rename = "sources")]
@@ -54,6 +54,14 @@ fn architecture() -> &'static str {
 }
 
 pub(super) fn scan(scope: &Scope, registry: &ModuleRegistry) -> Result<Report> {
+    scan_with_state(scope, registry, None)
+}
+
+pub(super) fn scan_with_state(
+    scope: &Scope,
+    registry: &ModuleRegistry,
+    next: Option<&serde_json::Value>,
+) -> Result<Report> {
     let plugins = Path::new("plugins");
     let state_path = Path::new("plugins.json");
     let mut report = Report::default();
@@ -62,7 +70,10 @@ pub(super) fn scan(scope: &Scope, registry: &ModuleRegistry) -> Result<Report> {
     } else {
         Vec::new()
     };
-    let state = if scope.exists(state_path)? {
+    let state = if let Some(next) = next {
+        serde_json::from_value(next.clone())
+            .map_err(|_| Error::new("plugin_state", "Invalid plugin records"))?
+    } else if scope.exists(state_path)? {
         let raw = scope.text(state_path, 4 * 1024 * 1024)?;
         let state: State = serde_json::from_str(&raw).map_err(|_| {
             Error::new(

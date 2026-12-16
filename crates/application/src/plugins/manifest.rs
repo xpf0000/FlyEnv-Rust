@@ -1,9 +1,23 @@
 use super::disk::Scope;
 use flyenv_shared::{Error, Result};
 use regex::Regex;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use std::{collections::BTreeSet, path::Path, sync::LazyLock};
+
+mod schema;
+#[cfg(test)]
+mod tests;
+
+// JSON null is explicit and does not have the semantics of an omitted
+// capability or localization field in the original plugin manifest.
+fn present<'de, D, T>(decoder: D) -> std::result::Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(decoder).map(Some)
+}
 
 static VERSION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$").unwrap()
@@ -37,9 +51,12 @@ pub(super) struct Manifest {
     pub version: String,
     pub module: Module,
     pub architecture: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "present")]
     pub runtime: Option<Runtime>,
+    #[serde(default, deserialize_with = "present")]
     pub mcp: Option<Mcp>,
     entry: Entries,
+    #[serde(default, deserialize_with = "present")]
     description: Option<Value>,
 }
 #[derive(Deserialize)]
@@ -71,6 +88,7 @@ pub(super) struct Tool {
     method: String,
     description: String,
     input_schema: Value,
+    #[serde(default, deserialize_with = "present")]
     description_i18n: Option<std::collections::BTreeMap<String, String>>,
     #[serde(rename = "readOnly")]
     _read_only: bool,
@@ -189,116 +207,15 @@ impl Mcp {
                 || !tool.method.as_bytes()[0].is_ascii_alphabetic()
                 || matches!(
                     tool.method.as_str(),
-                    "constructor" | "prototype" | "__proto__" | "init" | "close"
+                    "constructor" | "prototype" | "__proto__" | "init" | "initialize" | "close"
                 )
                 || tool.description.is_empty()
                 || tool.description.encode_utf16().count() > 4096
-                || tool.input_schema.get("type").and_then(Value::as_str) != Some("object")
-                || !schema_node(&tool.input_schema, &tool.input_schema, 0)
-                || serde_json::to_vec(&tool.input_schema).map_or(true, |v| v.len() > 65536)
             {
                 return Err(invalid("Invalid or reserved MCP tool declaration"));
             }
+            schema::validate(&tool.input_schema)?;
         }
-        // The JS host compiles JSON Schemas with AJV. No native execution qualification
-        // is issued for any declared capability until its full validator exists.
         Ok(())
     }
-}
-
-fn schema_node(node: &Value, root: &Value, depth: usize) -> bool {
-    if depth > 32 {
-        return false;
-    }
-    if node.is_boolean() {
-        return true;
-    }
-    let Some(obj) = node.as_object() else {
-        return false;
-    };
-    let valid_type = |v: &Value| {
-        matches!(
-            v.as_str(),
-            Some("object" | "array" | "string" | "number" | "integer" | "boolean" | "null")
-        )
-    };
-    if let Some(reference) = obj.get("$ref")
-        && !reference
-            .as_str()
-            .and_then(|s| s.strip_prefix('#'))
-            .is_some_and(|p| p.starts_with('/') && root.pointer(p).is_some())
-    {
-        return false;
-    }
-    if let Some(ty) = obj.get("type")
-        && !valid_type(ty)
-        && !ty.as_array().is_some_and(|a| a.iter().all(valid_type))
-    {
-        return false;
-    }
-    if let Some(req) = obj.get("required")
-        && !req
-            .as_array()
-            .is_some_and(|a| a.iter().all(Value::is_string))
-    {
-        return false;
-    }
-    for key in ["properties", "patternProperties", "$defs", "definitions"] {
-        if let Some(children) = obj.get(key)
-            && !children
-                .as_object()
-                .is_some_and(|m| m.values().all(|c| schema_node(c, root, depth + 1)))
-        {
-            return false;
-        }
-    }
-    for key in ["items", "additionalProperties", "not", "if", "then", "else"] {
-        if let Some(child) = obj.get(key)
-            && !schema_node(child, root, depth + 1)
-        {
-            return false;
-        }
-    }
-    for key in ["anyOf", "oneOf", "allOf", "prefixItems"] {
-        if let Some(children) = obj.get(key)
-            && !children
-                .as_array()
-                .is_some_and(|a| !a.is_empty() && a.iter().all(|c| schema_node(c, root, depth + 1)))
-        {
-            return false;
-        }
-    }
-    if obj
-        .get("enum")
-        .is_some_and(|v| !v.as_array().is_some_and(|a| !a.is_empty()))
-    {
-        return false;
-    }
-    for key in [
-        "minLength",
-        "maxLength",
-        "minItems",
-        "maxItems",
-        "minProperties",
-        "maxProperties",
-    ] {
-        if obj
-            .get(key)
-            .is_some_and(|v| !v.as_u64().is_some_and(|n| n <= 9_007_199_254_740_991))
-        {
-            return false;
-        }
-    }
-    for key in [
-        "minimum",
-        "maximum",
-        "exclusiveMinimum",
-        "exclusiveMaximum",
-        "multipleOf",
-    ] {
-        if obj.get(key).is_some_and(|v| !v.is_number()) {
-            return false;
-        }
-    }
-    obj.get("pattern").is_none_or(Value::is_string)
 }

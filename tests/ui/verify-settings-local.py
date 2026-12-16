@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-settings-local-") as temporary:
     home.mkdir()
     show_node_navigation(home)
     env = application_environment(base, base / "fnm", base / "nvm")
+    env["FLYENV_PLUGIN_REGISTRY_URL"] = "http://127.0.0.1:0/fixture"
     module_id = "private-fixture"
     version = "1.2.3"
     package = home / "plugins" / module_id / version
@@ -51,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-settings-local-") as temporary:
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(
             'await app.waitFor("id:nav-settings")\nawait app.press("id:nav-settings")\n'
-            'await app.press("id:tab-plugins")\nawait app.waitFor("id:plugin-local-catalog")\n'
+            'await app.press("id:tab-plugins")\nawait app.waitFor("id:tab-installed")\nawait app.press("id:tab-installed")\nawait app.waitFor("id:plugin-show-details")\nawait app.press("id:plugin-show-details")\n'
             'await app.waitFor("text:Private catalog fixture")\n'
             'await app.waitFor("text:Install record verified")\n'
             'await app.waitFor("text:Disabled in saved settings")\n'
@@ -59,15 +60,15 @@ with tempfile.TemporaryDirectory(prefix="flyenv-settings-local-") as temporary:
         )
         catalog.write_text("{incomplete")
         steps(
-            'await app.press("id:plugin-catalog-refresh")\n'
-            'await app.waitFor("id:plugin-catalog-error")\n'
+            'await app.press("id:plugin-market-refresh")\n'
+            'await app.waitFor("id:plugin-market-error")\n'
             'expect(app.shows("text:Private catalog fixture")).toBe(true)\n'
         )
         assert catalog.read_text() == "{incomplete"
         catalog.write_text(saved)
         steps(
-            'await app.press("id:plugin-catalog-refresh")\n'
-            'await app.waitUntil(() => !app.shows("id:plugin-catalog-error"))\n'
+            'await app.press("id:plugin-market-refresh")\n'
+            'await app.waitUntil(() => !app.shows("id:plugin-market-error"))\n'
             'await app.waitFor("text:Install record verified")\n'
             'await app.press("id:tab-licenses")\n'
             'await app.waitFor("text:License not activated")\n'

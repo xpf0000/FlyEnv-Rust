@@ -1,6 +1,6 @@
-import { cleanup, Scroll, signal, Text, View } from "nsh"
-import { request, type PluginCatalog as Catalog, type PluginItem } from "../../bridge"
-import { Action, Empty, faint, font, outline, panel, row } from "../../components/UI"
+import { Text, View } from "nsh"
+import type { PluginItem } from "../../bridge"
+import { faint, font, outline, row } from "../../components/UI"
 import { registerMessages, t } from "../../lang"
 
 const tr = (key: string) => t("plugins." + key)
@@ -28,7 +28,7 @@ registerMessages("plugins", {
   issues: ["Local Plugin Issues", "本地插件问题"],
 })
 
-function Item(p: { item: PluginItem }) {
+export function Item(p: { item: PluginItem }) {
   return (
     <View class={outline + " gap-2 p-4"}>
       <View class={row + " flex-wrap gap-2"}>
@@ -43,56 +43,6 @@ function Item(p: { item: PluginItem }) {
         </If>
         <If when={!p.item.executable}><Text class={faint}>{tr("notRunning")}</Text></If>
       </View>
-    </View>
-  )
-}
-
-export function PluginCatalog() {
-  const report = signal<Catalog | undefined>(undefined)
-  const pending = signal(false)
-  const failure = signal("")
-  let open = true
-  cleanup(() => { open = false })
-  const refresh = async () => {
-    if (pending()) return
-    pending.set(true)
-    failure.set("")
-    try {
-      const result = await request<Catalog>("plugins.catalog")
-      if (open) report.set(result)
-    } catch (error) {
-      if (open) failure.set(error instanceof Error ? error.message : String(error))
-    } finally {
-      if (open) pending.set(false)
-    }
-  }
-  void refresh()
-  return (
-    <View testID="plugin-local-catalog" class={panel}>
-      <View class={row + " justify-between border-b border-border px-4 py-3"}>
-        <Text class="text-xl font-semibold text-foreground">{tr("local")}</Text>
-        <Action id="plugin-catalog-refresh" label={t("refresh")} disabled={pending()} onPress={() => void refresh()} />
-      </View>
-      <If when={!!failure()}>
-        <Text testID="plugin-catalog-error" accessibilityLiveRegion="assertive" class="px-4 pt-3 text-sm text-destructive">{failure()}</Text>
-      </If>
-      <Scroll class="flex-1">
-        <View class="gap-3 p-4">
-          <If when={pending() && !report()}><Empty label={t("loading")} /></If>
-          <If when={!!report() && !report()?.items.length}><Empty label={tr("noLocal")} /></If>
-          <Each of={report()?.items ?? []} key={item => item.relativePath}>
-            {item => <Item item={item()} />}
-          </Each>
-          <If when={!!report()?.diagnostics.length}>
-            <View class={outline + " gap-2 p-4"}>
-              <Text class={font + " font-semibold"}>{tr("issues")}</Text>
-              <Each of={report()?.diagnostics ?? []} key={issue => JSON.stringify(issue)}>
-                {issue => <Text class={faint}>{[issue().path, issue().message].filter(Boolean).join(" · ")}</Text>}
-              </Each>
-            </View>
-          </If>
-        </View>
-      </Scroll>
     </View>
   )
 }

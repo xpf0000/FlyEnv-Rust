@@ -1,4 +1,4 @@
-import { Image, platform, Scroll, Text, View } from "nsh"
+import { Image, platform, Scroll, Text, View, windowSize } from "nsh"
 import { Button } from "nsh/base"
 import { t, locale, localeOptions } from "../../lang/index"
 import { images } from "../../components/UI/icons"
@@ -9,7 +9,7 @@ import { ChoiceField, font, panel, Segments, Tip } from "../../components/UI/ind
 
 import type { AppModules } from "../../core/AppModules"
 import { License } from "./License"
-import { PluginCatalog } from "./PluginCatalog"
+import { PluginMarket } from "./Plugins/Index"
 import { Visibility } from "./Visibility"
 import About from "./About"
 import EditorSettings from "./EditorSettings"
@@ -17,14 +17,16 @@ import EditorSettings from "./EditorSettings"
 export default function Settings(p: { modules: AppModules; tab: { (): string; set(v: string): void } }) {
   return (
     <View class="flex-1 min-w-0 gap-3">
-      <Segments id="setup-tabs" value={p.tab()} onChange={v => p.tab.set(v)}
-        items={["base", "module", "editor", "licenses", "about", "plugins"].map(value => ({ value, title: t("setup." + value) }))} />
+      <View class="shrink-0" style={{ paddingLeft: windowSize().width <= 960 ? 20 : 0 }}>
+        <Segments id="setup-tabs" value={p.tab()} onChange={v => p.tab.set(v)}
+          items={["base", "module", "editor", "licenses", "about", "plugins"].map(value => ({ value, title: t("setup." + value) }))} />
+      </View>
       <If when={p.tab() === "base"}><Appearance /></If>
       <If when={p.tab() === "module"}><Visibility modules={p.modules} /></If>
       <If when={p.tab() === "editor"}><EditorSettings /></If>
       <If when={p.tab() === "licenses"}><License /></If>
       <If when={p.tab() === "about"}><About /></If>
-      <If when={p.tab() === "plugins"}><PluginCatalog /></If>
+      <If when={p.tab() === "plugins"}><PluginMarket licenses={() => p.tab.set("licenses")} /></If>
     </View>
   )
 }

@@ -3,14 +3,14 @@
 #[path = "wire/ai_cli.rs"]
 mod ai_cli;
 #[cfg(target_os = "macos")]
+#[path = "wire/mcp.rs"]
+mod mcp;
+#[cfg(target_os = "macos")]
 #[path = "wire/n8n.rs"]
 mod n8n;
 #[cfg(target_os = "macos")]
 #[path = "wire/podman.rs"]
 mod podman;
-#[cfg(target_os = "macos")]
-#[path = "wire/mcp.rs"]
-mod mcp;
 
 #[cfg(target_os = "macos")]
 #[path = "wire/brew.rs"]
@@ -192,6 +192,8 @@ fn serialize_bridge_contracts() {
     #[cfg(unix)]
     {
         let report = plugin_samples(root.path(), &call);
+        #[cfg(target_os = "macos")]
+        common.insert("MarketItem", call("plugins.installed", json!({})));
         common.insert("PluginItem", report["items"].clone());
         common.insert("PluginDiagnostic", report["diagnostics"].clone());
         common.insert("PluginCatalog", json!([report]));
@@ -612,7 +614,10 @@ fn serialize_bridge_contracts() {
         samples["modules"]["httpserver"] = http_serve::samples(&app, root.path());
         #[cfg(target_os = "macos")]
         {
-            assert!(app.request("cliproxyapi.ext.webUrl", r#"{"port":5380}"#).is_err());
+            assert!(
+                app.request("cliproxyapi.ext.webUrl", r#"{"port":5380}"#)
+                    .is_err()
+            );
             assert!(app.request("numa.ext.webUrl", r#"{"port":5380}"#).is_err());
             samples["modules"]["cliproxyapi"] = json!({"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("cliproxyapi.ext.webUrl","{}").unwrap()).unwrap()}});
             samples["modules"]["numa"] = json!({"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("numa.ext.webUrl","{}").unwrap()).unwrap()}});
@@ -821,12 +826,14 @@ fn plugin_samples(root: &std::path::Path, call: &impl Fn(&str, Value) -> Value) 
         )
         .unwrap();
     }
-    fs::write(
-        root.join("plugins.json"),
-        json!({"version":1,"plugins":{"local-one":{"activeVersion":"1.0.0","enabled":false}}})
-            .to_string(),
-    )
-    .unwrap();
+    use sha2::{Digest, Sha256};
+    let raw = fs::read_to_string(root.join("plugins/local-one/plugin.json")).unwrap();
+    let token = format!(
+        "{:x}",
+        Sha256::digest(format!("fixture:local-one:1.0.0:{raw}"))
+    );
+    fs::write(root.join(".plugin-install-secret"), "fixture").unwrap();
+    fs::write(root.join("plugins.json"),json!({"version":2,"plugins":{"local-one":{"activeVersion":"1.0.0","installToken":token,"enabled":false}}}).to_string()).unwrap();
     call("plugins.catalog", json!({}))
 }
 

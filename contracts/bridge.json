@@ -1,4 +1,5 @@
 {
+  "MarketItem": {"id":"string","name":"string","version":"string","descriptionEn":"string","descriptionZh":"string","author":"string","artifactUrl":"string","sha256":"string","source":"string","installed":"string","apiVersion":"u32","compatible":"boolean","official":"boolean","enabled":"boolean"},
   "PluginItem": {"id":"string","name":"string","version":"string","module":"string","apiVersion":"u32","relativePath":"string","enabledPreference":"boolean?","eligibility":"string","executable":"boolean"},
   "PluginDiagnostic": {"path":"string","message":"string"},
   "PluginCatalog": {"items":"PluginItem[]","diagnostics":"PluginDiagnostic[]"},
