@@ -1,0 +1,19 @@
+{
+  "module":"ftp-srv",
+  "Empty":{},
+  "User":{"user":"string","pass":"string","dir":"string"},
+  "State":{"users":"User[]","revision":"string","running":"boolean","port":"u32","addresses":"string[]"},
+  "Action":["start","stop","restart"],
+  "Control":{"action":"Action"},
+  "Save":{"item":"User","revision":"string","editing":"boolean"},
+  "Target":{"user":"string","revision":"string"},
+  "operations":{
+    "state":{"args":"Empty","result":"State"},
+    "save":{"args":"Save","result":"boolean"},
+    "remove":{"args":"Target","result":"boolean"},
+    "open":{"args":"Target","result":"boolean"},
+    "password":{"args":"Empty","result":"string"},
+    "control":{"args":"Control","result":"boolean"},
+    "running":{"args":"Empty","result":"boolean"}
+  }
+}

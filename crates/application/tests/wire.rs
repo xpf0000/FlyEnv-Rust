@@ -666,6 +666,36 @@ fn serialize_bridge_contracts() {
                 tunnels[name] = json!({"args":args,"result":false});
             }
             samples["modules"]["cloudflare-tunnel"] = tunnels;
+            let mut ftp = json!({});
+            for (name, args) in [
+                ("state", json!({})),
+                ("running", json!({})),
+                ("control", json!({"action":"stop"})),
+                ("password", json!({})),
+            ] {
+                let result: serde_json::Value = serde_json::from_str(
+                    &app.request(&format!("ftp-srv.ext.{name}"), &args.to_string())
+                        .unwrap(),
+                )
+                .unwrap();
+                ftp[name] = json!({"args":args,"result":result});
+            }
+            let bad_target = json!({"user":"missing","revision":"stale"});
+            for (name, args) in [
+                ("open", bad_target.clone()),
+                ("remove", bad_target),
+                (
+                    "save",
+                    json!({"item":{"user":"test","pass":"synthetic","dir":"/missing"},"editing":false,"revision":"stale"}),
+                ),
+            ] {
+                assert!(
+                    app.request(&format!("ftp-srv.ext.{name}"), &args.to_string())
+                        .is_err()
+                );
+                ftp[name] = json!({"args":args,"result":false});
+            }
+            samples["modules"]["ftp-srv"] = ftp;
             let mut dns = json!({});
             for (name, args) in [
                 ("state", json!({})),

@@ -667,6 +667,10 @@ pub(crate) fn register(
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        let ftp_root = root.to_owned();
+        registry.register(flyenv_ftp_srv::MANIFEST, move || {
+            Ok(Arc::new(flyenv_ftp_srv::FtpSrv::new(&ftp_root)?))
+        })?;
         let provider = Arc::new(Mutex::new(None));
         let shared_client = provider.clone();
         registry.register(flyenv_cloudflared::MANIFEST, move || {

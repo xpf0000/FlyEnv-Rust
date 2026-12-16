@@ -10893,6 +10893,179 @@
           "artifact": "docs/v1/evidence/macos/cloudflare-tunnel.md"
         }
       }
+    },
+    {
+      "id": "FTS1",
+      "owner": "FtpSrv 服务卡与账户表单",
+      "source": [
+        "src/render/components/FTPSRV/Module.ts",
+        "src/render/components/FTPSRV/Index.vue",
+        "src/render/components/FTPSRV/Service.vue",
+        "src/render/components/FTPSRV/Add.vue",
+        "src/render/components/FTPSRV/ftp.ts"
+      ],
+      "implementation": [
+        "src/modules/FtpSrv/Module.tsx",
+        "src/components/Ftp/Service.tsx",
+        "src/components/Ftp/Add.tsx"
+      ],
+      "acceptance": "docs/v1/modules/ftp.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ftp-pre.md",
+        "post": "docs/v1/reviews/ftp-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "ftp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ftpsrv_visual",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "只显示服务，复用原版两套 FTP 页相同结构。"
+        },
+        {
+          "stage": "post",
+          "resolution": "控制后刷新账户，失败清除过期行。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/ftp/README.md",
+        "docs/v1/evidence/macos/ftp-srv.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-ftp-srv.py --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ftp-srv.md"
+        }
+      }
+    },
+    {
+      "id": "FTS2",
+      "owner": "FtpSrv 内建监听和会话",
+      "source": [
+        "src/fork/module/FTPSrv/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/ftp-srv/src/server.rs",
+        "crates/modules/ftp-srv/src/server/home.rs",
+        "crates/modules/ftp-srv/src/server/tests.rs"
+      ],
+      "acceptance": "docs/v1/modules/ftp.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ftp-pre.md",
+        "post": "docs/v1/reviews/ftp-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "ftp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ftpsrv_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "监听器由模块持有，停服等连接全部释放。"
+        },
+        {
+          "stage": "post",
+          "resolution": "停止超时拒绝再次启动，重试等待原会话。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/ftp/README.md",
+        "docs/v1/evidence/macos/ftp-srv.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-ftp-srv --lib -- --include-ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ftp-srv.md"
+        }
+      }
+    },
+    {
+      "id": "FTS3",
+      "owner": "FtpSrv 账户与用户目录",
+      "source": [
+        "src/fork/module/FTPSrv/index.ts",
+        "src/render/components/FTPSRV/ftp.ts"
+      ],
+      "implementation": [
+        "crates/modules/ftp-srv/src/lib.rs",
+        "crates/modules/ftp-srv/src/users.rs",
+        "crates/modules/ftp-srv/src/tests.rs"
+      ],
+      "acceptance": "docs/v1/modules/ftp.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/ftp-pre.md",
+        "post": "docs/v1/reviews/ftp-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "ftp_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ftpsrv_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "登录时读私有账户，按用户名断开旧会话。"
+        },
+        {
+          "stage": "post",
+          "resolution": "macOS 反斜杠原样保留，串行提交和断开。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/ftp/README.md",
+        "docs/v1/evidence/macos/ftp-srv.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-ftp-srv --lib -- --include-ignored",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ftp-srv.md"
+        }
+      }
     }
   ]
 }

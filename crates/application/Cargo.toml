@@ -75,6 +75,7 @@ flyenv-rnacos = { path = "../modules/rnacos" }
 flyenv-numa = { path = "../modules/numa" }
 flyenv-ollama = { path = "../modules/ollama" }
 flyenv-cloudflare-tunnel = { path = "../modules/cloudflare-tunnel" }
+flyenv-ftp-srv = { path = "../modules/ftp-srv" }
 flyenv-cloudflared = { path = "../modules/cloudflared" }
 flyenv-zincsearch = { path = "../modules/zincsearch" }
 flyenv-rustfs = { path = "../modules/rustfs" }
