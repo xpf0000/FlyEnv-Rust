@@ -1,0 +1,165 @@
+{
+  "Empty": {},
+  "Check": {
+    "force": "boolean"
+  },
+  "ConfigPath": {
+    "index": "u32",
+    "name": "string",
+    "path": "string"
+  },
+  "Install": {
+    "confirmed": "boolean",
+    "resumeOnly": "boolean",
+    "cols": "u32",
+    "rows": "u32"
+  },
+  "InstallOpened": {
+    "id": "uint53",
+    "pid": "u32?",
+    "resumed": "boolean"
+  },
+  "CommonEdit": {
+    "name": "string",
+    "value": "string",
+    "enabled": "boolean"
+  },
+  "CommonInput": {
+    "text": "string",
+    "edits": "CommonEdit[]"
+  },
+  "CommonOutput": {
+    "text": "string",
+    "values": "CommonEdit[]"
+  },
+  "Session": {
+    "id": "string",
+    "title": "string",
+    "lastPrompt": "string",
+    "workDir": "string",
+    "updatedAt": "string"
+  },
+  "Delete": {
+    "ids": "string[]"
+  },
+  "Deleted": {
+    "deletedIds": "string[]",
+    "failedIds": "string[]",
+    "cleanupFailedIds": "string[]"
+  },
+  "Mode": [
+    "new",
+    "last",
+    "resume",
+    "export"
+  ],
+  "Launch": {
+    "mode": "Mode",
+    "id": "string",
+    "workDir": "string"
+  },
+  "McpItem": {
+    "name": "string",
+    "type": "string",
+    "commandOrUrl": "string",
+    "scope": "string"
+  },
+  "McpAdd": {
+    "name": "string",
+    "type": "string",
+    "commandOrUrl": "string",
+    "token": "string"
+  },
+  "McpRemove": {
+    "name": "string"
+  },
+  "Plugin": {
+    "pluginId": "string",
+    "name": "string",
+    "description": "string",
+    "marketplaceName": "string",
+    "installCount": "uint53",
+    "installed": "boolean",
+    "enabled": "boolean"
+  },
+  "PluginAction": [
+    "enable",
+    "disable",
+    "uninstall"
+  ],
+  "PluginChange": {
+    "pluginId": "string",
+    "action": "PluginAction"
+  },
+  "PluginInstall": {
+    "pluginId": "string",
+    "terminal": "Install"
+  },
+  "Marketplace": {
+    "name": "string",
+    "source": "string"
+  },
+  "Skill": {
+    "id": "string",
+    "name": "string",
+    "description": "string",
+    "builtin": "boolean",
+    "located": "boolean"
+  },
+  "SkillRef": {
+    "id": "string"
+  },
+  "SkillSave": {
+    "id": "string",
+    "text": "string",
+    "revision": "string"
+  },
+  "SkillDocument": {
+    "text": "string",
+    "revision": "string",
+    "editable": "boolean",
+    "missing": "boolean"
+  },
+  "operations": {
+    "checkInstalled": {
+      "args": "Check",
+      "result": "string"
+    },
+    "getConfigPath": {
+      "args": "Empty",
+      "result": "ConfigPath[]"
+    },
+    "openTerminal": {
+      "args": "Install",
+      "result": "InstallOpened"
+    },
+    "commonConfig": {
+      "args": "CommonInput",
+      "result": "CommonOutput"
+    },
+    "listSessions": {
+      "args": "Empty",
+      "result": "Session[]"
+    },
+    "deleteSessions": {
+      "args": "Delete",
+      "result": "Deleted"
+    },
+    "launchSession": {
+      "args": "Launch",
+      "result": "boolean"
+    },
+    "listMcp": {
+      "args": "Empty",
+      "result": "McpItem[]"
+    },
+    "addMcp": {
+      "args": "McpAdd",
+      "result": "boolean"
+    },
+    "removeMcp": {
+      "args": "McpRemove",
+      "result": "boolean"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "module": "copilotCli",
+  "shared": "ai-cli",
+  "operations": {
+    "listSkills": {
+      "args": "Empty",
+      "result": "Skill[]"
+    },
+    "openSkillsDir": {
+      "args": "Empty",
+      "result": "boolean"
+    },
+    "openSkillDir": {
+      "args": "SkillRef",
+      "result": "boolean"
+    },
+    "revealSkillFile": {
+      "args": "SkillRef",
+      "result": "boolean"
+    },
+    "readSkill": {
+      "args": "SkillRef",
+      "result": "SkillDocument"
+    },
+    "saveSkill": {
+      "args": "SkillSave",
+      "result": "string"
+    }
+  }
+}

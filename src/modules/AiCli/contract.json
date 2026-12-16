@@ -1,0 +1,18 @@
+{
+  "module": "kimi",
+  "shared": "ai-cli",
+  "operations": {
+    "exportSession": {
+      "args": "Export",
+      "result": "InstallOpened"
+    },
+    "logFiles": {
+      "args": "Empty",
+      "result": "string[]"
+    }
+  },
+  "Export": {
+    "session": "Launch",
+    "terminal": "Install"
+  }
+}

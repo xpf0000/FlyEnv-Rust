@@ -40,6 +40,7 @@ export function Configuration(p: {
   missingFile?: string
   language?: string
   documentation?: string
+  commonPending?: () => boolean
   common?: (setValid: (valid: boolean) => void) => JSX.Element
   check?: { disabled(): boolean; run(): void }
 }) {
@@ -104,7 +105,7 @@ export function Configuration(p: {
     mode.set(value)
     if (p.common) void p.tools.setMode(value === "common").catch(fail)
   }
-  const unavailable = () => !config() || loading() || saving() || pending()
+  const unavailable = () => !config() || loading() || saving() || pending() || !!p.commonPending?.()
   const importFile = async () => {
     if (unavailable()) return
     const session = p.document.editSession()
@@ -196,8 +197,8 @@ export function Configuration(p: {
               {...editorLook}
               fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
               value={display()}
-              onChange={({ value }) => { if (config()) draft.set(value) }}
-              readOnly={!config() || loading()}
+              onChange={({ value }) => { if (config() && !p.commonPending?.()) draft.set(value) }}
+              readOnly={!config() || loading() || !!p.commonPending?.()}
               language={p.language ?? "ini"}
               highlighting={syntax() === "native"} decorations={syntax() === "native" ? [] : ini.colors()}
               onLayout={() => void ini.update()} onScroll={updateScroll}

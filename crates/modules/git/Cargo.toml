@@ -10,7 +10,6 @@ flyenv-module-api = { path = "../../module-api" }
 flyenv-platform = { path = "../../platform" }
 flyenv-shared = { path = "../../shared" }
 flyenv-terminal = { path = "../../terminal" }
-nix = { version = "0.32", features = ["user"] }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]

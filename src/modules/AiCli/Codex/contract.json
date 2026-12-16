@@ -1,0 +1,18 @@
+{
+  "module": "codex",
+  "shared": "ai-cli",
+  "operations": {
+    "listPlugins": {
+      "args": "Empty",
+      "result": "Plugin[]"
+    },
+    "installPlugin": {
+      "args": "PluginInstall",
+      "result": "InstallOpened"
+    },
+    "changePlugin": {
+      "args": "PluginChange",
+      "result": "boolean"
+    }
+  }
+}

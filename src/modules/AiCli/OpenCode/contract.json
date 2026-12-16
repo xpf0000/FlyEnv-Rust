@@ -1,0 +1,30 @@
+{
+  "module": "openCode",
+  "shared": "ai-cli",
+  "operations": {
+    "getStats": {
+      "args": "StatsRequest",
+      "result": "StatGroup[]"
+    },
+    "listProviders": {
+      "args": "Empty",
+      "result": "ProviderItem[]"
+    }
+  },
+  "StatsRequest": {
+    "days": "u32"
+  },
+  "StatGroup": {
+    "title": "string",
+    "rows": "StatRow[]"
+  },
+  "StatRow": {
+    "label": "string",
+    "value": "string"
+  },
+  "ProviderItem": {
+    "id": "string",
+    "name": "string",
+    "type": "string"
+  }
+}

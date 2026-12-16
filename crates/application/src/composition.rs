@@ -332,6 +332,24 @@ pub(crate) fn register(
     let sdkman_terminals = Arc::clone(&terminals);
     #[cfg(target_os = "macos")]
     let git_terminals = Arc::clone(&terminals);
+    #[cfg(target_os = "macos")]
+    let ai_search = Arc::new(flyenv_ai_cli::SearchPath::default());
+    #[cfg(target_os = "macos")]
+    for client in flyenv_ai_cli::CLIENTS {
+        let search = ai_search.clone();
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let terminals = terminals.clone();
+        registry.register(client.manifest(), move || {
+            Ok(Arc::new(flyenv_ai_cli::AiCli::new(
+                client,
+                search.clone(),
+                &directory,
+                cache.clone(),
+                terminals.clone(),
+            )))
+        })?;
+    }
     let node_entitlement = Arc::clone(&project_entitlement);
     let node_cache = Arc::clone(&cache);
     let node_environment = Arc::clone(&environment);

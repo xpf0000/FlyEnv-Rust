@@ -30,40 +30,6 @@ export const groups = [
 ]
 export const modules: ModuleEntry[] = [
   {
-    id: "antigravity",
-    en: "Antigravity CLI",
-    zh: "Antigravity CLI",
-    group: "aiCoding",
-    icon: "antigravity",
-    service: false,
-  },
-  {
-    id: "claudeCode",
-    en: "Claude Code",
-    zh: "Claude Code",
-    group: "aiCoding",
-    icon: "claude_code",
-    service: false,
-  },
-  { id: "codex", en: "Codex", zh: "Codex", group: "aiCoding", icon: "codex", service: false },
-  {
-    id: "copilotCli",
-    en: "GitHub Copilot CLI",
-    zh: "GitHub Copilot CLI",
-    group: "aiCoding",
-    icon: "github",
-    service: false,
-  },
-  { id: "kimi", en: "Kimi", zh: "Kimi", group: "aiCoding", icon: "kimi", service: false },
-  {
-    id: "openCode",
-    en: "OpenCode",
-    zh: "OpenCode",
-    group: "aiCoding",
-    icon: "opencode",
-    service: false,
-  },
-  {
     id: "cliproxyapi",
     en: "CLIProxyAPI",
     zh: "CLIProxyAPI",

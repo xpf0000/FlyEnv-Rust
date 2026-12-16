@@ -1,4 +1,7 @@
 //! Canonical samples come from production Serde DTOs and the real registered routes.
+#[cfg(target_os = "macos")]
+#[path = "wire/ai_cli.rs"]
+mod ai_cli;
 
 #[cfg(target_os = "macos")]
 #[path = "wire/brew.rs"]
@@ -666,6 +669,9 @@ fn serialize_bridge_contracts() {
                 tunnels[name] = json!({"args":args,"result":false});
             }
             samples["modules"]["cloudflare-tunnel"] = tunnels;
+            for (name, values) in ai_cli::samples().as_object().unwrap() {
+                samples["modules"][name] = values.clone();
+            }
             let mut pure = json!({});
             for name in ["accounts", "password"] {
                 let result: serde_json::Value = serde_json::from_str(

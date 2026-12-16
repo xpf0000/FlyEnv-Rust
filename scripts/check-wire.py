@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COMMON = ROOT / "contracts/bridge.json"
 FEATURES = ROOT / "src/modules"
 SHARED = {
+    "ai-cli": ROOT / "src/bridge/AiCliWire.ts",
     "language-projects": ROOT / "src/components/LanguageProjects/Wire.ts",
     "mysql-family": ROOT / "src/bridge/MySQLFamilyWire.ts",
 }
@@ -119,7 +120,7 @@ def main():
     shared = {name: json.loads((COMMON.parent / (name + ".json")).read_text()) for name in SHARED}
     targets = [(render(common), ROOT / "src/bridge/Wire.ts")]
     targets.extend((render(shared[name]), target) for name, target in SHARED.items())
-    for contract in sorted(FEATURES.glob("*/contract.json")):
+    for contract in sorted(FEATURES.rglob("contract.json")):
         spec = json.loads(contract.read_text())
         owner = spec.pop("module")
         if owner in features:
