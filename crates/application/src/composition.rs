@@ -665,6 +665,19 @@ pub(crate) fn register(
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        registry.register(flyenv_cloudflared::MANIFEST, move || {
+            Ok(Arc::new(flyenv_cloudflared::CloudflaredModule::new(
+                &directory,
+                cache.clone(),
+                environment.clone(),
+            )?))
+        })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let directory = root.to_owned();
+        let cache = cache.clone();
+        let environment = environment.clone();
         registry.register(flyenv_zincsearch::MANIFEST, move || {
             Ok(Arc::new(flyenv_zincsearch::ZincSearchModule::new(
                 &directory,

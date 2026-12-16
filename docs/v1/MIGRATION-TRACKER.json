@@ -10596,6 +10596,118 @@
           "artifact": "docs/v1/evidence/macos/ollama.md"
         }
       }
+    },
+    {
+      "id": "CFD1",
+      "owner": "Cloudflared 普通入口与安装表",
+      "source": [
+        "src/render/components/Cloudflared/Module.ts",
+        "src/render/components/Cloudflared/aside.vue",
+        "src/render/components/Cloudflared/Index.vue"
+      ],
+      "implementation": [
+        "src/modules/Cloudflared/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/cloudflared.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cloudflared-pre.md",
+        "post": "docs/v1/reviews/cloudflared-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cloudflared_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cfd_visual",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "工具表无服务操作，不自动换页。"
+        },
+        {
+          "stage": "post",
+          "resolution": "复查版本文本及初始空表。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cloudflared/README.md",
+        "docs/v1/evidence/macos/cloudflared.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-cloudflared.py --archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cloudflared.md"
+        }
+      }
+    },
+    {
+      "id": "CFD2",
+      "owner": "Cloudflared 版本与发现",
+      "source": [
+        "src/fork/module/Cloudflared/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/cloudflared/src/releases.rs",
+        "crates/modules/cloudflared/src/discovery.rs",
+        "crates/modules/cloudflared/src/lib.rs"
+      ],
+      "acceptance": "docs/v1/modules/cloudflared.md",
+      "depends": [],
+      "strategy": "ADAPT",
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "reviews": {
+        "pre": "docs/v1/reviews/cloudflared-pre.md",
+        "post": "docs/v1/reviews/cloudflared-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "cloudflared_pre",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "cfd_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "自定义目录、Static 及 Homebrew。"
+        },
+        {
+          "stage": "post",
+          "resolution": "多实例租用、替换拒绝和实际回执。"
+        }
+      ],
+      "evidence": [
+        "docs/v1/evidence/macos/original/cloudflared/README.md",
+        "docs/v1/evidence/macos/cloudflared.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-cloudflared.py --archive ARCHIVE --screenshots-dir OUTPUT",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/cloudflared.md"
+        }
+      }
     }
   ]
 }

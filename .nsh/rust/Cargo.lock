@@ -1277,6 +1277,7 @@ dependencies = [
  "flyenv-apache",
  "flyenv-caddy",
  "flyenv-clickhouse",
+ "flyenv-cloudflared",
  "flyenv-composer",
  "flyenv-consul",
  "flyenv-core",
@@ -1363,6 +1364,18 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "flyenv-cloudflared"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "reqwest",
  "tempfile",
 ]
 

@@ -98,14 +98,6 @@ export const modules: ModuleEntry[] = [
     icon: "cloudflare",
     service: true,
   },
-  {
-    id: "cloudflared",
-    en: "Cloudflared",
-    zh: "Cloudflared",
-    group: "networkTunnel",
-    icon: "cloudflare",
-    service: false,
-  },
   { id: "ftp-srv", en: "ftp-srv", zh: "ftp-srv", group: "ftpServer", icon: "ftp", service: true },
   {
     id: "pure-ftpd",
