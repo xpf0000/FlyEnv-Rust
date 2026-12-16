@@ -127,6 +127,27 @@ impl AppContext {
         let (name, operation) = route
             .split_once('.')
             .ok_or_else(|| Error::new("unknown_operation", route))?;
+        let id = name.strip_suffix("Preferences").unwrap_or(name);
+        #[cfg(target_os = "macos")]
+        if operation == "stop"
+            && let Some(result) = self.plugins.stop_owned(name, |registry| {
+                self.dispatch_registered(registry, name, operation, body)
+            })
+        {
+            return result;
+        }
+        self.plugins.with_registry(&self.modules, id, |registry| {
+            self.dispatch_registered(registry, name, operation, body)
+        })
+    }
+
+    fn dispatch_registered(
+        &self,
+        registry: &ModuleRegistry,
+        name: &str,
+        operation: &str,
+        body: &str,
+    ) -> Result<String> {
         match (name, operation) {
             ("settings", "licenseStatus") => {
                 routes::parse::<licensing::Empty>(body)?;
@@ -213,7 +234,8 @@ impl AppContext {
             }
             ("application", "modules") => routes::encode(self.modules.manifests()),
             ("application", "installed") => routes::encode(
-                routes::parse::<installed::InstalledQuery>(body)?.run(&self.modules)?,
+                routes::parse::<installed::InstalledQuery>(body)?
+                    .run_with_plugins(registry, Some(&self.plugins))?,
             ),
             #[cfg(target_os = "macos")]
             (
@@ -222,14 +244,14 @@ impl AppContext {
             ) => self.commands(operation, body),
             ("application", "redetectEnvironment") => {
                 routes::parse::<serde::de::IgnoredAny>(body)?;
-                if let Some(env) = &self.modules.environment {
+                if let Some(env) = &registry.environment {
                     env.redetect()?;
                 }
                 routes::encode(())
             }
             ("application", "invalidateInstallations") => {
                 routes::parse::<serde::de::IgnoredAny>(body)?;
-                routes::encode(self.modules.invalidate_lists()?)
+                routes::encode(registry.invalidate_lists()?)
             }
             (module, "scan")
                 if !matches!(module, "settings" | "terminal" | "application")
@@ -238,12 +260,12 @@ impl AppContext {
                 let dirs = routes::scan_dirs(body)?;
                 let deadline = flyenv_platform::scan::deadline();
                 let list = flyenv_platform::scan::with_deadline(deadline, || {
-                    self.modules.installed(
+                    registry.installed(
                         module,
                         &dirs,
                         installed::QueryMode::Refresh,
                         &Default::default(),
-                        self.modules.observe_environment(),
+                        registry.observe_environment(),
                     )
                 })?;
                 if let Some(error) = list.error {
@@ -252,7 +274,7 @@ impl AppContext {
                 routes::encode(list.items)
             }
             (name, "configMode" | "configSetMode") => {
-                let module = self.modules.get(name)?;
+                let module = registry.get(name)?;
                 if module.config().is_none() {
                     return Err(Error::new("unsupported_capability", "config"));
                 }
@@ -288,7 +310,7 @@ impl AppContext {
             ),
             ("terminal", "catalogOpen") => self.terminal.catalog_open(body, |id, target| {
                 use flyenv_module_api::package_catalog::{CatalogChange, OfficialBrew};
-                let module = self.modules.get(id)?;
+                let module = registry.get(id)?;
                 let mut spec = module
                     .package_catalog()
                     .ok_or_else(|| Error::new("unsupported_capability", "packageCatalog"))?;
@@ -300,15 +322,13 @@ impl AppContext {
                 Ok(spec)
             }),
             ("terminal", op) => self.terminal.request(op, body, |id| {
-                self.modules
+                registry
                     .get(composition::terminal_owner(id))
                     .ok()?
                     .homebrew_formula()
             }),
             (group, op) if group.ends_with("Preferences") => {
-                let module = self
-                    .modules
-                    .get(group.strip_suffix("Preferences").unwrap_or(group))?;
+                let module = registry.get(group.strip_suffix("Preferences").unwrap_or(group))?;
                 let prefs = module
                     .preferences()
                     .ok_or_else(|| Error::new("unsupported_capability", name))?;
@@ -316,16 +336,21 @@ impl AppContext {
                     "get" => routes::encode(prefs.get_preferences()?),
                     "save" => {
                         let value = prefs.save_preferences(routes::parse(body)?)?;
-                        self.modules
-                            .preferences_saved(module.manifest().type_flag, &value.dirs)?;
+                        registry.preferences_saved(module.manifest().type_flag, &value.dirs)?;
                         routes::encode(value)
                     }
-                    _ => Err(Error::new("unknown_operation", route)),
+                    _ => Err(Error::new(
+                        "unknown_operation",
+                        format!("{name}.{operation}"),
+                    )),
                 }
             }
-            ("settings" | "application", _) => Err(Error::new("unknown_operation", route)),
+            ("settings" | "application", _) => Err(Error::new(
+                "unknown_operation",
+                format!("{name}.{operation}"),
+            )),
             _ => routes::invoke(
-                &self.modules,
+                registry,
                 &self.app_log,
                 &self.terminal,
                 name,
@@ -345,7 +370,10 @@ impl AppContext {
         bin: &std::path::Path,
     ) -> Result<PathBuf> {
         self.admission.request(false, || {
-            self.modules.installation_directory(module_id, bin)
+            self.plugins
+                .with_registry(&self.modules, module_id, |registry| {
+                    registry.installation_directory(module_id, bin)
+                })
         })
     }
 
@@ -426,15 +454,18 @@ impl AppContext {
     /// Resolve a log through the same module capability and file checks used to read it.
     pub fn log_file_for_reveal(&self, module_id: &str, kind: &str) -> Result<PathBuf> {
         self.admission.request(false, || {
-            let module = self.modules.get(module_id)?;
-            let logs = module
-                .logs()
-                .ok_or_else(|| Error::new("unsupported_capability", "logs"))?;
-            let chunk = logs.read_log(kind, None)?;
-            if !chunk.exists {
-                return Err(Error::new("missing", "Log file does not exist"));
-            }
-            Ok(chunk.path)
+            self.plugins
+                .with_registry(&self.modules, module_id, |registry| {
+                    let module = registry.get(module_id)?;
+                    let logs = module
+                        .logs()
+                        .ok_or_else(|| Error::new("unsupported_capability", "logs"))?;
+                    let chunk = logs.read_log(kind, None)?;
+                    if !chunk.exists {
+                        return Err(Error::new("missing", "Log file does not exist"));
+                    }
+                    Ok(chunk.path)
+                })
         })
     }
 
@@ -472,11 +503,14 @@ impl AppContext {
         target: Option<&str>,
     ) -> Result<PathBuf> {
         self.admission.request(false, || {
-            let module = self.modules.get(module_id)?;
-            let config = module
-                .config()
-                .ok_or_else(|| Error::new("unsupported_capability", "config"))?;
-            Ok(config.read_target(target.unwrap_or(""))?.path)
+            self.plugins
+                .with_registry(&self.modules, module_id, |registry| {
+                    let module = registry.get(module_id)?;
+                    let config = module
+                        .config()
+                        .ok_or_else(|| Error::new("unsupported_capability", "config"))?;
+                    Ok(config.read_target(target.unwrap_or(""))?.path)
+                })
         })
     }
 
@@ -511,6 +545,8 @@ impl AppContext {
         #[cfg(target_os = "macos")]
         let ingress = modules.clone();
         #[cfg(target_os = "macos")]
+        let service_plugins = self.plugins.clone();
+        #[cfg(target_os = "macos")]
         let workers = self.plugins.workers();
         #[cfg(target_os = "macos")]
         let pending_workers = workers.clone();
@@ -544,7 +580,9 @@ impl AppContext {
                 }
                 let result = module_result.and(terminal_result);
                 #[cfg(target_os = "macos")]
-                let result = result.and(workers.close_all());
+                let result = result
+                    .and(service_plugins.shutdown_services())
+                    .and(workers.close_all());
                 result
             },
         )

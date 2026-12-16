@@ -20499,33 +20499,54 @@
       "source": [
         "src/main/plugins/PluginManager.ts"
       ],
-      "implementation": [],
+      "implementation": [
+        "crates/application/src/plugins/services.rs",
+        "src/plugins/Registry.tsx",
+        "src/core/AppModules.ts"
+      ],
       "acceptance": "docs/v1/modules/plugin-host.md",
       "depends": [],
       "strategy": "REUSE",
-      "status": "MISSING",
+      "status": "IN_PROGRESS",
       "platforms": {
-        "macos": "NOT_RUN",
+        "macos": "OS_VERIFIED",
         "windows": "NOT_RUN",
         "linux": "NOT_RUN"
       },
       "reviews": {
-        "pre": "docs/v1/reviews/plugin-host-pre.md"
+        "pre": "docs/v1/reviews/plugin-host-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
       },
       "reviewDecisions": {
         "pre": {
           "reviewer": "pod_front_review",
           "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
         }
       },
       "findings": [
         {
           "stage": "pre",
           "resolution": "按独立清单逐项核对服务交接。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
         }
       ],
-      "evidence": [],
-      "platformRuns": {}
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_NTP_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/ntp-server-0.1.7.flyenv-plugin\" cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_ntp_package_and_host_lifecycle --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
     },
     {
       "id": "PH19",
@@ -23632,6 +23653,1006 @@
           "command": "FLYENV_TEST_SHORTCUTS_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/command-shortcuts-0.1.3.flyenv-plugin\" cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins::shortcuts licensing::market_flow::approved_shortcuts",
           "exitCode": 0,
           "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        }
+      }
+    },
+    {
+      "id": "NTP01",
+      "owner": "ntp-server 注册",
+      "source": [
+        "plugins/ntp-server/plugin.json",
+        "plugins/ntp-server/render/Module.ts",
+        "plugins/ntp-server/render/aside.vue"
+      ],
+      "implementation": [
+        "crates/application/src/plugins/services.rs",
+        "src/plugins/NtpServer/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对注册。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_NTP_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/ntp-server-0.1.7.flyenv-plugin\" cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_ntp_package_and_host_lifecycle --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP02",
+      "owner": "ntp-server 入口",
+      "source": [
+        "plugins/ntp-server/render/Index.vue"
+      ],
+      "implementation": [
+        "src/plugins/NtpServer/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对入口。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-ntp-service.py --pinned",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP03",
+      "owner": "ntp-server 扫描",
+      "source": [
+        "plugins/ntp-server/fork/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/ntp-server/src/discovery.rs"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对扫描。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_NTP_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/ntp-server-0.1.7.flyenv-plugin\" cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_ntp_package_and_host_lifecycle --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP04",
+      "owner": "ntp-server 版本",
+      "source": [
+        "plugins/ntp-server/render/Index.vue"
+      ],
+      "implementation": [
+        "src/plugins/NtpServer/Versions.ts"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对版本。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-ntp-service.py --pinned",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP05",
+      "owner": "ntp-server 发行",
+      "source": [
+        "plugins/ntp-server/fork/release.ts"
+      ],
+      "implementation": [
+        "crates/modules/ntp-server/src/releases/github.rs"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对发行。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-ntp-server -- --exact packages::tests::official_catalog_install_cache_reinstall --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP06",
+      "owner": "ntp-server 缓存",
+      "source": [
+        "plugins/ntp-server/render/Module.ts",
+        "plugins/ntp-server/fork/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/ntp-server/src/releases.rs"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对缓存。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-ntp-server -- --exact packages::tests::official_catalog_install_cache_reinstall --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP07",
+      "owner": "ntp-server 安装",
+      "source": [
+        "plugins/ntp-server/fork/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/ntp-server/src/packages.rs"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对安装。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "cargo test --offline --locked -p flyenv-ntp-server -- --exact packages::tests::official_catalog_install_cache_reinstall --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP08",
+      "owner": "ntp-server 初始化",
+      "source": [
+        "plugins/ntp-server/fork/index.ts",
+        "plugins/ntp-server/render/settings.ts"
+      ],
+      "implementation": [
+        "crates/modules/ntp-server/src/document.rs",
+        "src/plugins/NtpServer/render/settings.ts"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对初始化。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-ntp-plugin.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP09",
+      "owner": "ntp-server 默认",
+      "source": [
+        "plugins/ntp-server/config.ts",
+        "plugins/ntp-server/tests/config.test.ts"
+      ],
+      "implementation": [
+        "src/plugins/NtpServer/config.ts"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "REUSE",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对默认。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-ntp-plugin.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP10",
+      "owner": "ntp-server 校验",
+      "source": [
+        "plugins/ntp-server/config.ts"
+      ],
+      "implementation": [
+        "src/plugins/NtpServer/config.ts"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "REUSE",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对校验。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-ntp-plugin.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP11",
+      "owner": "ntp-server 源码",
+      "source": [
+        "plugins/ntp-server/render/Config.vue"
+      ],
+      "implementation": [
+        "src/plugins/NtpServer/render/Config.tsx"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对源码。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-ntp-plugin.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP12",
+      "owner": "ntp-server 常用",
+      "source": [
+        "plugins/ntp-server/render/Config.vue"
+      ],
+      "implementation": [
+        "src/plugins/NtpServer/render/draft.ts"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对常用。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-ntp-plugin.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP13",
+      "owner": "ntp-server 时钟",
+      "source": [
+        "plugins/ntp-server/render/Config.vue"
+      ],
+      "implementation": [
+        "src/plugins/NtpServer/render/Clock.tsx"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对时钟。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-ntp-plugin.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP14",
+      "owner": "ntp-server 重启",
+      "source": [
+        "plugins/ntp-server/render/Index.vue"
+      ],
+      "implementation": [
+        "src/plugins/NtpServer/Module.tsx",
+        "crates/modules/ntp-server/src/service.rs"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对重启。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_NTP_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/ntp-server-0.1.7.flyenv-plugin\" cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_ntp_package_and_host_lifecycle --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP15",
+      "owner": "ntp-server 监管",
+      "source": [
+        "plugins/ntp-server/fork/index.ts"
+      ],
+      "implementation": [
+        "crates/modules/ntp-server/src/service.rs"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对监管。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_NTP_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/ntp-server-0.1.7.flyenv-plugin\" cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_ntp_package_and_host_lifecycle --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP16",
+      "owner": "ntp-server 提示",
+      "source": [
+        "plugins/ntp-server/render/Index.vue"
+      ],
+      "implementation": [
+        "src/plugins/NtpServer/Module.tsx"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对提示。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-ntp-service.py --pinned",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP17",
+      "owner": "ntp-server 日志",
+      "source": [
+        "plugins/ntp-server/render/Logs.vue"
+      ],
+      "implementation": [
+        "src/plugins/NtpServer/render/Logs.tsx",
+        "crates/modules/ntp-server/src/document.rs"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对日志。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "python3 -B tests/ui/verify-ntp-plugin.py",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+        }
+      }
+    },
+    {
+      "id": "NTP18",
+      "owner": "ntp-server 回环",
+      "source": [
+        "plugins/ntp-server/README.md"
+      ],
+      "implementation": [
+        "crates/modules/ntp-server/src/lib.rs",
+        "crates/modules/ntp-server/src/service.rs"
+      ],
+      "acceptance": "docs/v1/modules/ntp-plugin.md",
+      "depends": [
+        "PH18"
+      ],
+      "strategy": "ADAPT",
+      "reviews": {
+        "pre": "docs/v1/reviews/ntp-plugin-pre.md",
+        "post": "docs/v1/reviews/ntp-plugin-post.md"
+      },
+      "reviewDecisions": {
+        "pre": {
+          "reviewer": "mcp_generation_review",
+          "result": "APPROVED"
+        },
+        "post": {
+          "reviewer": "ntp_native_post",
+          "result": "RECHECK_PENDING"
+        }
+      },
+      "findings": [
+        {
+          "stage": "pre",
+          "resolution": "按 NTP 独立清单核对回环。"
+        },
+        {
+          "stage": "post",
+          "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+        }
+      ],
+      "status": "IN_PROGRESS",
+      "platforms": {
+        "macos": "OS_VERIFIED",
+        "windows": "NOT_RUN",
+        "linux": "NOT_RUN"
+      },
+      "evidence": [
+        "docs/v1/evidence/macos/ntp-plugin.md"
+      ],
+      "platformRuns": {
+        "macos": {
+          "command": "FLYENV_TEST_NTP_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/ntp-server-0.1.7.flyenv-plugin\" cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_ntp_package_and_host_lifecycle --ignored --nocapture",
+          "exitCode": 0,
+          "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
         }
       }
     }

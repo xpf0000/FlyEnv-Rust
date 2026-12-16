@@ -1502,6 +1502,7 @@ dependencies = [
  "flyenv-neo4j",
  "flyenv-nginx",
  "flyenv-node",
+ "flyenv-ntp-server",
  "flyenv-numa",
  "flyenv-ollama",
  "flyenv-php",
@@ -2105,6 +2106,21 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "flyenv-ntp-server"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "reqwest",
+ "serde",
+ "serde_json",
  "tempfile",
  "tokio",
 ]

@@ -408,6 +408,13 @@ impl ListCache {
 
 impl InstalledQuery {
     pub fn run(&self, registry: &ModuleRegistry) -> Result<Vec<InstalledList>> {
+        self.run_with_plugins(registry, None)
+    }
+    pub(crate) fn run_with_plugins(
+        &self,
+        registry: &ModuleRegistry,
+        plugins: Option<&crate::plugins::Catalog>,
+    ) -> Result<Vec<InstalledList>> {
         if self.targets.len() > 64 {
             return Err(Error::new("argument", "At most 64 modules per query"));
         }
@@ -430,13 +437,19 @@ impl InstalledQuery {
                 .map_err(Error::from)
                 .and_then(|()| {
                     flyenv_platform::scan::with_deadline(deadline, || {
-                        registry.installed(
-                            &target.module,
-                            &target.dirs,
-                            self.mode,
-                            &batch,
-                            generation,
-                        )
+                        let scan = |selected: &ModuleRegistry| {
+                            selected.installed(
+                                &target.module,
+                                &target.dirs,
+                                self.mode,
+                                &batch,
+                                generation,
+                            )
+                        };
+                        match plugins {
+                            Some(plugins) => plugins.with_registry(registry, &target.module, scan),
+                            None => scan(registry),
+                        }
                     })
                 })
                 .unwrap_or_else(|error| InstalledList {

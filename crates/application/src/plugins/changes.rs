@@ -34,6 +34,17 @@ struct Toggle {
 struct Uninstall {
     id: String,
 }
+fn validate_package(dir: &Scope, package: &Path, item: &MarketItem) -> Result<(String, Manifest)> {
+    let raw = dir.text(&package.join("plugin.json"), 1024 * 1024)?;
+    let manifest = Manifest::parse(&raw, dir, package)?;
+    if manifest.id != item.id
+        || manifest.version != item.version
+        || (item.api_version != 0 && item.api_version != u32::from(manifest.api_version))
+    {
+        return Err(conflict());
+    }
+    Ok((raw, manifest))
+}
 fn conflict() -> Error {
     Error::new(
         "plugin_identity",
@@ -215,12 +226,19 @@ impl Catalog {
                     let package = relative(&stage)?
                         .join(package.strip_prefix(stage.path()).map_err(|_| conflict())?);
                     require_license(license)?;
+                    // Reject malformed upgrades before retiring the existing owner.
+                    // The commit checks the staged package again under the transaction.
+                    self.root
+                        .inspect(|dir| validate_package(dir, &package, &item).map(drop))?;
                     self.runtime.replacing(&item.id, || {
                         self.commit_package(registry, stage, &package, &item)
                     })
                 }
                 "toggle" => {
                     let input: Toggle = parse(body)?;
+                    if input.enabled {
+                        return self.edit(registry, &input.id, Some(true));
+                    }
                     self.runtime.replacing(&input.id, || {
                         self.edit(registry, &input.id, Some(input.enabled))
                     })
@@ -304,14 +322,7 @@ impl Catalog {
         let mut moves = Moves::default();
         let result = self.root.transaction(|dir| {
             let mut state = state::load(dir)?;
-            let raw = dir.text(&package.join("plugin.json"), 1024 * 1024)?;
-            let manifest = Manifest::parse(&raw, dir, package)?;
-            if manifest.id != item.id
-                || manifest.version != item.version
-                || (item.api_version != 0 && item.api_version != u32::from(manifest.api_version))
-            {
-                return Err(conflict());
-            }
+            let (raw,manifest)=validate_package(dir,package,item)?;
             let id = &manifest.id;
             let before = inspect::scan(dir, registry)?;
             let retained = state.get_mut("retainedRoots").and_then(Value::as_object_mut)

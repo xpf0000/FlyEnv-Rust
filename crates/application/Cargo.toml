@@ -74,6 +74,7 @@ flyenv-etcd = { path = "../modules/etcd" }
 flyenv-interpreters = { path = "../modules/interpreters" }
 flyenv-js-runtime = { path = "../modules/js-runtime" }
 flyenv-qdrant = { path = "../modules/qdrant" }
+flyenv-ntp-server = { path = "../modules/ntp-server" }
 flyenv-rnacos = { path = "../modules/rnacos" }
 flyenv-cliproxyapi = { path = "../modules/cliproxyapi" }
 flyenv-numa = { path = "../modules/numa" }

@@ -50,7 +50,8 @@ pub(super) struct Runtime {
     pub(super) shortcuts: std::sync::RwLock<()>,
     active: Mutex<Option<Installation>>,
     audit: Mutex<super::audit::Audit>,
-    root: PathBuf,
+    pub(super) root: PathBuf,
+    pub(super) services: super::services::Services,
     executable: PathBuf,
 }
 impl Runtime {
@@ -64,6 +65,7 @@ impl Runtime {
         Self {
             registry: Arc::new(Registry::beneath(executable.clone(), root.clone())),
             shortcuts: Default::default(),
+            services: Default::default(),
             active: Mutex::new(None),
             audit: Mutex::default(),
             root,
@@ -118,6 +120,9 @@ impl Runtime {
         id: &str,
         change: impl FnOnce() -> Result<bool>,
     ) -> Result<bool> {
+        if id == super::services::ID {
+            return self.services.replacing(change);
+        }
         if id == super::shortcuts::ID {
             let _change = self.shortcuts.write().map_err(|_| unavailable())?;
             return change();

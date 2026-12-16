@@ -784,6 +784,15 @@ fn serialize_bridge_contracts() {
                 "confirm":{"args":{"id":44},"result":[]}
             });
         }
+        let stopped = flyenv_module_api::download::Progress {
+            state: flyenv_module_api::download::TransferState::Cancelled,
+            version: "0.0.3".into(),
+            ..Default::default()
+        };
+        samples["modules"]["ntp-server"] = json!({
+            "transfers":{"args":{},"result":[stopped]},
+            "cancelTransfer":{"args":{"version":"0.0.3"},"result":stopped}
+        });
         samples["modules"]["git"] = json!({
             "checkInstalled": {
                 "args": {},

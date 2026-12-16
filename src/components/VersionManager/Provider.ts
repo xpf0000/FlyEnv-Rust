@@ -8,6 +8,8 @@ import type { Manager, PackageSources } from "./PackageSources"
 export type { StaticVersion, Transfer }
 export type PackageCommand = "shell" | "version" | "install" | "uninstall"
 export interface StaticSource {
+  /** Independent transfers can run concurrently in distinct catalog rows. */
+  forRow?(item: StaticVersion): Pick<StaticSource, "active" | "busy" | "transfer" | "cancel">
   channels?: {
     items: { value: string; title: string }[]
     selected(): string

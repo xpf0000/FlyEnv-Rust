@@ -84,6 +84,12 @@ impl Catalog {
         }
     }
     pub(crate) fn read(&self, registry: &ModuleRegistry) -> Result<Report> {
+        let report = self.inspect_report(registry)?;
+        #[cfg(target_os = "macos")]
+        self.reconcile_services(registry, &report)?;
+        Ok(report)
+    }
+    fn inspect_report(&self, registry: &ModuleRegistry) -> Result<Report> {
         #[cfg(unix)]
         {
             self.root.inspect(|dir| {
@@ -92,6 +98,7 @@ impl Catalog {
                 {
                     self.runtime.annotate(dir, &mut report)?;
                     shortcuts::annotate(dir, &mut report)?;
+                    services::annotate(dir, &mut report)?;
                 }
                 Ok(report)
             })
@@ -104,5 +111,24 @@ impl Catalog {
                 "Private plugin directory identity checks are unavailable on this platform",
             ))
         }
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod services;
+
+impl Catalog {
+    pub(crate) fn with_registry<T>(
+        &self,
+        builtins: &ModuleRegistry,
+        id: &str,
+        run: impl FnOnce(&ModuleRegistry) -> Result<T>,
+    ) -> Result<T> {
+        #[cfg(target_os = "macos")]
+        if id == services::ID {
+            return self.service_request(builtins, run);
+        }
+        let _ = id;
+        run(builtins)
     }
 }

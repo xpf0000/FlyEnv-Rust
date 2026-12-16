@@ -34,7 +34,7 @@
 | MCP | [MCP1–31](modules/mcp.md) 四页、内置目录和本机传输接入。已验证[双语原生窗口、真实回环审批与服务互斥](evidence/macos/mcp.md)。[后审](reviews/mcp-post.md)仍有各软件实际安装、项目服务、动态插件和私有审计待办。 |
 | 插件宿主 | [PH01–25](modules/plugin-host.md) 已完成独立核差。[市场和安装实测](evidence/macos/plugin-market.md)覆盖 32 项 Rust 断言、双语窗口、隔离许可与更新回滚。[后审](reviews/plugin-market-post.md)尚待复验。[PH19–20、AM01–11](evidence/macos/ai-memory-engine.md)已实测本地官方包、专属进程、原版回执互读及模拟归档。[AI Memory](modules/ai-memory.md) 已完成备份双向恢复、重连与规则安装的隔离测试，[维护后审](reviews/ai-memory-maintenance-post.md)已复验三项修正。[普通入口和 PH21–25](evidence/macos/ai-memory.md)有 58 张双语实窗、五工具真实回环和跨代授权复验。仍需未知写入、图形降级和原生保存恢复面板。历史身份、代理与重启仍待验。 |
 | 快捷命令 | [CS01–18](modules/command-shortcuts.md) 已接入原生入口和本地存储。[官方包、控制器和双语实窗](evidence/macos/command-shortcuts.md)及[后审修正](reviews/command-shortcuts-post.md)覆盖损坏重试、两级排序、停用和迟到结果。待隔离桌面验证 Finder 与 Terminal 交接及市场 UI 热切换。 |
-| NTP Server 插件 | [NTP01–18](modules/ntp-plugin.md) 已按原版通过[独立前审](reviews/ntp-plugin-pre.md)。接下来按官方发布、配置、服务生命周期和原窗接入，仅在私有回环验证。 |
+| NTP Server 插件 | [NTP01–18](modules/ntp-plugin.md) 和 PH18 已接入。[官方包、三模式 UDP、停用重装和 40 张双语窗口](evidence/macos/ntp-plugin.md)实测通过。[后审](reviews/ntp-plugin-post.md)已复验目录替换和热撤销。[视觉复核](reviews/ntp-plugin-visual.md)已复拍中文七列。GitHub 限流恢复后复跑未固定摘要的窗口及整体状态损坏停止。 |
 | Pure-FTPd | [PFT1–2](modules/ftp.md) [双语窗口、真实私有账户与模拟通信](evidence/macos/pure-ftpd.md) 已验版本和模板、账户文件、退出重试。待授权环境验证签名 Helper 和受管 job。 |
 | MkCert | [MKC1–6](modules/mkcert.md) 已接入，官方单文件冷网、缓存及[双语原生窗口](evidence/macos/mkcert.md)实测通过，覆盖部分失败、重试、确认前换密钥和重开。系统信任安装、Finder 和 MCP 待验。 |
 | RoadRunner | [RR1–6](modules/roadrunner.md) 已验证官方 arm64 冷下载和缓存、[双语窗口和真实 HTTP](evidence/macos/roadrunner.md)、运行换端口、重开、配置冲突与无变更重建、取消及确认卸载。[后审](reviews/roadrunner-post.md)记录跨文件失败、外部授权、PHP 框架与独立 MCP 服务待验。 |

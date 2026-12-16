@@ -1,5 +1,5 @@
 import type { ModuleClient } from "../../bridge/ModuleClient"
-import { StaticController } from "../../core/Module/ModuleStaticItem"
+import { StaticController, type StaticOperations } from "../../core/Module/ModuleStaticItem"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
 import type { installationTable, serviceInstallationTable } from "../ServiceManager/Installations"
@@ -9,18 +9,25 @@ type Client = Pick<ModuleClient, "openInstallation" | "catalog" | "watchDownload
 
 export function managedArchiveSource(name: string, label: string, client: Client,
   { list, provider, forgetRemoved }: ReturnType<typeof serviceInstallationTable | typeof installationTable>,
-  layout?: { prefix: string; executable: string; refreshStatus?(): Promise<unknown> }) {
+  layout?: {
+    prefix?: string
+    executable?: string
+    current?(): boolean
+    matches?(directory: string, bin: string, version: string): boolean
+    refreshStatus?(): Promise<unknown>
+  }) {
   const removal = managedRemoval(client.openInstallation)
   const managed = (version: string) => {
     const matches = (item: { source: string; bin: string; installDir: string }) =>
-      item.source === "PoC" && item.bin === item.installDir + "/" + (layout?.executable ?? name) &&
-      item.installDir.endsWith("/" + name + "/packages/" + (layout?.prefix ?? name) + "-" + version)
+      item.source === "PoC" && (layout?.matches?.(item.installDir, item.bin, version) ??
+        (item.bin === item.installDir + "/" + (layout?.executable ?? name) &&
+          item.installDir.endsWith("/" + name + "/packages/" + (layout?.prefix ?? name) + "-" + version)))
     // A missing dependency may prevent a probe. Never promote such a row to
     // an installation. Removal still requires the exact catalog receipt.
     return list.installations().find(matches) ??
       list.issues().find(matches)
   }
-  const source = new StaticController({
+  const operations: StaticOperations = {
     // Rust rechecks the local files even on a one-hour catalog cache hit.
     refreshOnEnter: true,
     catalog: async () => (await client.catalog()).map(row => ({ ...row, name: label + "-" + row.version })),
@@ -39,14 +46,17 @@ export function managedArchiveSource(name: string, label: string, client: Client
       const item = managed(args.version)
       if (!item || ("serviceBusy" in list && list.serviceBusy()) || !args.removalIdentity) throw new Error(t("versionDelete.changed"))
       // Rust verifies the confirmation snapshot before stopping and again before removal.
-      const result = await client.uninstall(args).finally(() =>
-        "refreshStatus" in list ? list.refreshStatus() : layout?.refreshStatus?.().catch(fail))
+      const result = await client.uninstall(args).finally(() => {
+        if (layout?.current?.() === false) return
+        return "refreshStatus" in list ? list.refreshStatus() : layout?.refreshStatus?.().catch(fail)
+      })
+      if (layout?.current?.() === false) return
       if (result.warning) notify(name + ".cleanup", result.warning, true)
       await forgetRemoved(item.bin).catch(fail)
     },
     refreshInstalled: list.refreshAfterChange,
     installedWarning: message => notify("installed", message),
     partial: version => notify("refreshIncomplete", undefined, true, { version }), fail,
-  })
-  return { source, removal }
+  }
+  return { source: new StaticController(operations), removal, operations }
 }

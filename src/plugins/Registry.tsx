@@ -1,3 +1,4 @@
+import { createNtpModule } from "./NtpServer/Module"
 import type { AppModules, ModuleDefinition } from "../core/AppModules"
 import type { PluginCatalog } from "../bridge"
 import { MemoryPage } from "./AIMemory/render/Index"
@@ -33,13 +34,27 @@ const adapters: ModuleDefinition[] = [
     page: () => <ShortcutsPage />,
   },
 ]
+export function beginPluginChange(modules: AppModules, id: string) {
+  // Market IDs are data, not authority to evict a built-in module.
+  if (id !== "ntp-server" && !adapters.some(adapter => adapter.typeFlag === id)) return
+  const owner = modules.get(id)
+  if (owner) return modules.beginReplacement(owner)
+}
+
 export function registerPlugins(modules: AppModules, report: PluginCatalog) {
+  const ntp = "ntp-server"
+  const enabled = report.items.some(item => item.id === ntp && item.module === ntp &&
+    item.executable && item.enabledPreference !== false)
+  const owner = modules.get(ntp)
+  if (!enabled && owner) modules.revoke(owner)
+  else if (enabled && !owner) modules.register(createNtpModule())
   for (const adapter of adapters) {
     const id = adapter.typeFlag
     const active = report.items.some(
       (item) => item.id === id && item.module === id && item.executable && item.enabledPreference !== false,
     )
-    if (!active) modules.remove(id)
-    else if (!modules.get(id)) modules.register(adapter)
+    const existing = modules.get(id)
+    if (!active && existing) modules.revoke(existing)
+    else if (active && !existing) modules.register({ ...adapter })
   }
 }

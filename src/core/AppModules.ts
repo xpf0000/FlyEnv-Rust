@@ -84,6 +84,7 @@ export class AppModules {
   readonly activeId = signal("")
   private readonly platform: string
   private initial = ""
+  private replacing = new Set<ModuleDefinition>()
 
   readonly visibility?: ModuleVisibility
 
@@ -157,7 +158,7 @@ export class AppModules {
 
   select(id: string): boolean {
     const item = this.get(id)
-    if (!item || (item.moduleType !== "settings" && (this.visibility?.state() === "failed" || this.showItem()[id] === false))) return false
+    if (!item || this.replacing.has(item) || (item.moduleType !== "settings" && (this.visibility?.state() === "failed" || this.showItem()[id] === false))) return false
     this.activeId.set(id)
     return true
   }
@@ -170,9 +171,28 @@ export class AppModules {
     }
   }
 
+  // Block navigation back to the editor while the market is committing.
+  // A failed mutation keeps the original object, its selection and its state.
+  beginReplacement(item: ModuleDefinition) {
+    if (item.dirty?.() || this.replacing.has(item)) return false
+    this.replacing.add(item)
+    return (committed: boolean) => {
+      this.replacing.delete(item)
+      if (committed) this.revoke(item)
+    }
+  }
+
   remove(id: string): boolean {
     const item = this.definitions().find((entry) => entry.typeFlag === id)
     if (!item || item.inUse?.() || item.dirty?.()) return false
+    return this.revoke(item)
+  }
+
+  // The host has already drained the old service and revoked its resources.
+  // An old inUse snapshot must not keep that instance in navigation.
+  revoke(item: ModuleDefinition): boolean {
+    if (!this.definitions().includes(item)) return false
+    const id = item.typeFlag
     item.dispose?.()
     this.definitions.update((entries) => entries.filter((entry) => entry !== item))
     if (this.activeId() === id) this.activeId.set(this.navigation()[0]?.typeFlag ?? "")

@@ -114,15 +114,19 @@ export function StaticTable(p: { source: StaticSource }) {
   }
   function Row(pRow: { item: StaticVersion }) {
     const item = () => pRow.item
-    const hasTask = () => !!target() && rowKey(item()) === rowKey(target()!)
+    const owner = () => p.source.forRow?.(item()) ?? p.source
+    const task = () => owner().transfer()
+    const hasTask = () => p.source.forRow
+      ? !!task() && !["idle", "installed"].includes(task()!.state)
+      : !!target() && rowKey(item()) === rowKey(target()!)
     const remove = () => item().managed ?? item().installed
     const action = () => {
-      if (hasTask() && p.source.active()) return "cancel"
+      if (hasTask() && owner().active()) return "cancel"
       if (remove()) return "uninstall"
       return hasTask() ? "retry" : "install"
     }
     const submit = () => {
-      if (action() === "cancel") void p.source.cancel()
+      if (action() === "cancel") void owner().cancel()
       else if (remove()) void p.source.uninstall(item())
       else void p.source.download(item())
     }
@@ -154,7 +158,7 @@ export function StaticTable(p: { source: StaticSource }) {
         </View>
         <View class="flex-1 min-w-0">
           <If when={hasTask()}>
-            <View class="min-w-0 pr-3"><TransferStatus data={transfer()!} /></View>
+            <View class="min-w-0 pr-3"><TransferStatus data={task()!} /></View>
           </If>
         </View>
         <View class={versionColumn} tooltip={<RowTip text={item().displayVersion ?? item().version} />}>
@@ -183,8 +187,8 @@ export function StaticTable(p: { source: StaticSource }) {
               accessibilityLabel={t(action()) + " " + title(item())}
               disabled={
                 (item().disabled && action() !== "cancel") ||
-                p.source.busy() ||
-                (p.source.active() && !hasTask())
+                owner().busy() ||
+                (owner().active() && !hasTask())
               }
               onPress={submit}
             >

@@ -137,7 +137,8 @@ def manifests(root, packages):
             if key in backend:
                 errors.append("duplicate backend module " + key)
             backend[key] = sorted(re.findall(r'"([^"]+)"', caps))
-    for module in (root / "src/modules").glob("*/Module.ts*"):
+    for module in [*(root / "src/modules").glob("*/Module.ts*"),
+                   *(root / "src/plugins").glob("*/Module.ts*")]:
         text = module.read_text()
         metadata = module.parent / "Navigation.ts"
         if metadata.is_file():
@@ -280,7 +281,11 @@ def main():
     declared, errors = manifests(ROOT, packages)
     errors += rust_edges(packages) + production_frontend(ROOT, declared) + hardcoding(ROOT, declared)
     if "--runtime" in sys.argv:
-        errors += registered_modules(ROOT, declared)
+        # Optional service modules require an approved package. An empty home
+        # must expose none of them in the built-in registry.
+        optional = {key for p in (ROOT / "src/plugins").glob("*/Module.ts*")
+                    for key in re.findall(r'typeFlag:\s*"([^"]+)"', p.read_text())}
+        errors += registered_modules(ROOT, {k:v for k,v in declared.items() if k not in optional})
     for error in errors:
         print(error, file=sys.stderr)
     if not errors:

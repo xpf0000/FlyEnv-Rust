@@ -120,7 +120,7 @@ def main():
     shared = {name: json.loads((COMMON.parent / (name + ".json")).read_text()) for name in SHARED}
     targets = [(render(common), ROOT / "src/bridge/Wire.ts")]
     targets.extend((render(shared[name]), target) for name, target in SHARED.items())
-    for contract in sorted(FEATURES.rglob("contract.json")):
+    for contract in sorted([*FEATURES.rglob("contract.json"), *(ROOT / "src/plugins").rglob("contract.json")]):
         spec = json.loads(contract.read_text())
         owner = spec.pop("module")
         if owner in features:

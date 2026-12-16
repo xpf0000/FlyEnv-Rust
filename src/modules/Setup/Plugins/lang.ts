@@ -39,6 +39,7 @@ registerMessages("pluginMarket", {
   Disabled: ["Disabled", "已禁用"],
   Delete: ["Delete", "删除"],
   Timeout: ["Request timed out. Refresh to check the result.", "请求超时，请刷新查看实际结果。"],
+  SaveDraft: ["Save or discard the plugin’s unsaved changes first.", "请先保存或放弃插件中尚未保存的修改。"],
   Changed: ["The plugin has changed. Check its details and try again.", "插件信息已变化，请核对后重试。"],
 })
 

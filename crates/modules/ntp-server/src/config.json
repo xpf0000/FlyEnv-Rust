@@ -1,0 +1,20 @@
+{
+  "clock": {
+    "mode": "real"
+  },
+  "ntp": {
+    "listenAddress": "0.0.0.0:12300",
+    "logRequests": true
+  },
+  "upstream": {
+    "enabled": true,
+    "servers": [
+      "time.cloudflare.com",
+      "time.google.com",
+      "pool.ntp.org"
+    ]
+  },
+  "api": {
+    "enabled": false
+  }
+}

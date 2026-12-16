@@ -1,5 +1,6 @@
 //! PH08–11 via AppContext. Only the child sees the registry override and synthetic identity.
 mod mcp_flow;
+mod ntp_flow;
 mod shortcut_flow;
 use super::{Authority, verify};
 use crate::AppContext;
@@ -86,7 +87,9 @@ fn marketplace_install_reinstall_upgrade_and_uninstall() -> Result<()> {
         );
         assert_eq!(fs::read_to_string(base.join("isolated"))?, url);
         fs::create_dir(base.join("data"))?;
-        if base.join("memory-package").is_file() {
+        if base.join("ntp-package").is_file() {
+            ntp_flow::verify(&base, &url)?;
+        } else if base.join("memory-package").is_file() {
             memory_flow(&base, &url)?;
         } else if base.join("shortcuts-package").is_file() {
             shortcut_flow::verify(&base, &url)?;
@@ -96,21 +99,27 @@ fn marketplace_install_reinstall_upgrade_and_uninstall() -> Result<()> {
         fs::write(base.join("completed"), "")?;
         return Ok(());
     }
-    isolated(None, None)
+    isolated(None, None, None)
 }
 #[test]
 #[ignore = "Requires the pinned macOS official ai-memory archive and native worker"]
 fn approved_memory_package_and_host_lifecycle() -> Result<()> {
     let package = env::var_os("FLYENV_TEST_MEMORY_ARCHIVE").expect("pinned archive");
-    isolated(Some(Path::new(&package)), None)
+    isolated(Some(Path::new(&package)), None, None)
 }
 #[test]
 #[ignore = "Requires the pinned macOS official command-shortcuts archive"]
 fn approved_shortcuts_package_and_host_lifecycle() -> Result<()> {
     let package = env::var_os("FLYENV_TEST_SHORTCUTS_ARCHIVE").expect("pinned archive");
-    isolated(None, Some(Path::new(&package)))
+    isolated(None, Some(Path::new(&package)), None)
 }
-fn isolated(package: Option<&Path>, shortcuts: Option<&Path>) -> Result<()> {
+#[test]
+#[ignore = "Requires the official NTP Server archive and network for the macOS release"]
+fn approved_ntp_package_and_host_lifecycle() -> Result<()> {
+    let package = env::var_os("FLYENV_TEST_NTP_ARCHIVE").expect("pinned archive");
+    isolated(None, None, Some(Path::new(&package)))
+}
+fn isolated(package: Option<&Path>, shortcuts: Option<&Path>, ntp: Option<&Path>) -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let base = tmp.path().canonicalize()?;
     let home = base.join("home");
@@ -139,6 +148,15 @@ fn isolated(package: Option<&Path>, shortcuts: Option<&Path>) -> Result<()> {
             "licensing::market_flow::marketplace_install_reinstall_upgrade_and_uninstall",
             "--nocapture",
         ]);
+    if let Some(file) = ntp {
+        fs::copy(file, base.join("ntp-package"))?;
+        child.env("NO_PROXY", "127.0.0.1,localhost,::1");
+        for name in ["HTTPS_PROXY", "HTTP_PROXY"] {
+            if let Some(value) = env::var_os(name) {
+                child.env(name, value);
+            }
+        }
+    }
     if let Some(file) = shortcuts {
         fs::copy(file, base.join("shortcuts-package"))?;
     }

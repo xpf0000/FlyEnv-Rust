@@ -1,5 +1,5 @@
 import { market } from "../modules/Setup/Plugins/controller"
-import { registerPlugins } from "../plugins/Registry"
+import { beginPluginChange, registerPlugins } from "../plugins/Registry"
 import { FlyEnv } from "flyenv-native"
 import { platform } from "nsh"
 import { Application } from "nsh/desktop"
@@ -147,7 +147,7 @@ modules.reset("nginx")
 if (platform.os === "macos") market.observeLocal(report => {
   registerPlugins(modules, report)
   void mcp.refreshToolCatalog()
-})
+}, id => beginPluginChange(modules, id))
 
 export const closeSessions = () => waitForShutdown(() => request("application.shutdown", {}))
 export const requestExit = createExitHandler(

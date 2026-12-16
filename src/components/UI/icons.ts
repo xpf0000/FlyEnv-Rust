@@ -1,4 +1,5 @@
 import AiMemoryIcon from "../../../assets/icons/ai-memory.svg"
+import NtpIcon from "../../../assets/icons/ntp-server.svg"
 import Check from "../../../assets/icons/element-plus/Check.svg"
 import Reading from "../../../assets/icons/element-plus/Reading.svg"
 import Edit from "../../../assets/icons/element-plus/Edit.svg"
@@ -120,6 +121,7 @@ import LoadDefault from "../../../assets/icons/load-default.svg"
 import logo from "../../../assets/flyenv.png"
 export const images = {
   "ai-memory": AiMemoryIcon,
+  "ntp-server": NtpIcon,
   Reading, Check,
   trash: i_trash,
   Edit,

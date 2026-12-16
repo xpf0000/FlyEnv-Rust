@@ -59,7 +59,10 @@ export function createPluginMarket() {
     report.set(snapshot)
     onLocal?.(snapshot)
   }
-  function observeLocal(listener: (snapshot: PluginCatalog) => void) {
+  type BeginChange = (id: string) => false | undefined | ((committed: boolean) => void)
+  let beginChange: BeginChange | undefined
+  function observeLocal(listener: (snapshot: PluginCatalog) => void, begin?: BeginChange) {
+    beginChange = begin
     onLocal = listener
     // Startup reads only local state. A later market refresh owns the next snapshot.
     const seq = refreshSeq
@@ -125,19 +128,31 @@ export function createPluginMarket() {
     })
   }
 
-  function mutate(id: string, operation: () => Promise<boolean>) {
+  function mutate(id: string, operation: () => Promise<boolean>, replacesOwner = true) {
     return shared("plugin:" + id, async () => {
+      if (busyById().has(id)) throw new Error(tr("Changed"))
+      const finish = replacesOwner ? beginChange?.(id) : undefined
+      if (finish === false) throw new Error(tr("SaveDraft"))
       busyById.set(new Set(busyById()).add(id))
-      try {
-        const synced = await bounded(operation(), true)
-        // A false reply means the install committed but renderer sync failed.
-        restartRequired.set(!synced)
+      // Expiring the observer cannot undo a host commit. Keep ownership until
+      // the native reply and still apply a late successful replacement.
+      async function commit() {
+        let committed = false
+        try {
+          const synced = await operation()
+          committed = true
+          // A false reply means the install committed but renderer sync failed.
+          restartRequired.set(!synced)
+        } finally {
+          if (finish) finish(committed)
+        }
         await refresh(true)
-      } finally {
+      }
+      return bounded(commit().finally(() => {
         const pending = new Set(busyById())
         pending.delete(id)
         busyById.set(pending)
-      }
+      }), true)
     })
   }
 
@@ -153,7 +168,7 @@ export function createPluginMarket() {
     }))
   }
   function toggle(item: MarketItem) {
-    return mutate(item.id, () => request<boolean>("plugins.toggle", {id: item.id, enabled: !item.enabled}))
+    return mutate(item.id, () => request<boolean>("plugins.toggle", {id: item.id, enabled: !item.enabled}), item.enabled)
   }
   function uninstall(item: MarketItem) {
     return mutate(item.id, () => request<boolean>("plugins.uninstall", {id: item.id}))
