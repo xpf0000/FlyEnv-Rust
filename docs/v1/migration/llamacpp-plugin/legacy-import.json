@@ -1,0 +1,41 @@
+[
+  {
+    "id": "LCP33",
+    "owner": "llama.cpp 设置拥有旧副本预览与导入，私有数据根负责提交和恢复",
+    "source": [
+      "src/render/util/Storage.ts",
+      "plugins/llamacpp/render/profiles.ts",
+      "plugins/llamacpp/fork/runtime.ts",
+      "plugins/llamacpp/fork/models.ts"
+    ],
+    "implementation": [
+      "plugins/llama-cpp/render/settings/LegacyImport.tsx",
+      "plugins/llama-cpp/fork/src/legacy.rs",
+      "plugins/llama-cpp/fork/src/legacy/publish.rs"
+    ],
+    "acceptance": "docs/v1/modules/llamacpp-plugin.md",
+    "depends": ["LCP06", "LCP14", "LCP19", "LCP21"],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/llamacpp-legacy-pre.md",
+      "post": "docs/v1/reviews/llamacpp-legacy-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/llama-legacy/README.md",
+      "docs/v1/evidence/macos/llama-legacy/window.log"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-llama-legacy-import.py --runtime /path/to/llama-server --model /path/to/stories260K.gguf --screenshots-dir /path/to/screenshots",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/llama-legacy/window.log"
+      }
+    }
+  }
+]

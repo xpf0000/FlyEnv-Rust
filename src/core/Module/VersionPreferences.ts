@@ -34,8 +34,8 @@ export class VersionPreferencesStore {
   directories = () => this.profile()?.dirs ?? []
   note = (bin: string) => this.profile()?.notes[bin] ?? ""
 
-  load() {
-    if (this.profile()) return Promise.resolve()
+  load(refresh = false) {
+    if (this.profile() && !refresh) return Promise.resolve()
     this.reading ??= ordered(this.module, async () => {
       if (!this.current()) return
       const profile = await this.store.read()

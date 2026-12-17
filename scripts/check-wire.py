@@ -174,7 +174,7 @@ def main():
         if sys.platform == "darwin":
             path = Path(temp) / "llama-cpp-private.json"
             subprocess.run(["cargo", "test", "--locked", "-p", "flyenv-llama-cpp", "--lib",
-                            "private_llama_catalog_wire_samples"], check=True, cwd=ROOT,
+                            "private_llama_wire_samples"], check=True, cwd=ROOT,
                            env={**os.environ, "FLYENV_LLAMA_WIRE_SAMPLES": str(path)})
             data["modules"]["llama-cpp"] = json.loads(path.read_text())
         else:

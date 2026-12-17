@@ -132,5 +132,5 @@ export function serviceInstallationTable(module: string, name: string, client: S
     busy: list.serviceBusy,
     run: (action, bin) => list.serviceAction(action, bin, !!options?.bindRowStop && action === "stop" && !!bin),
     canSwitchVersion: !!options?.switchVersion }
-  return { list, provider, forgetRemoved: source.forgetRemoved }
+  return { list, provider, reloadPreferences: () => source.preferences.load(true), forgetRemoved: source.forgetRemoved }
 }

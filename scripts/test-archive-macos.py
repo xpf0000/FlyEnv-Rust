@@ -53,6 +53,10 @@ def test_archive(app, worker):
         assert {"rustix", "unicode-normalization", "serde_json", "uuid"} <= {
             line.split()[0] for line in subset}
         assert any(licenses.glob("rustix-*/LICENSE*"))
+        migration = unpacked / "Migration Tools" / "llama.cpp"
+        for name in ("README.md", "export.py", "Export.cjs"):
+            assert (migration / name).read_bytes() == (
+                release["ROOT"] / "scripts" / "legacy-llama" / name).read_bytes()
         digest = hashlib.sha256(output.read_bytes()).digest()
         linked = private / "worker-link"
         linked.symlink_to(worker)

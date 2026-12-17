@@ -52,8 +52,12 @@ let flutterPicker = CommandLine.arguments[3] == "choose-private-folder"
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
         .deletingLastPathComponent(), prefix: "flyenv-flutter-")
+let llamaPicker = ["choose-private-folder", "import-private-config"].contains(CommandLine.arguments[3])
+    && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        .deletingLastPathComponent(), prefix: "flyenv-llama-legacy-window-")
 guard let application = NSRunningApplication(processIdentifier: pid),
-      flutterPicker ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
+      (flutterPicker || llamaPicker) ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
     exit(2)
@@ -321,11 +325,11 @@ func confirmPanel(accepting titles: [String], matching destination: (AXUIElement
 func choosePrivateFolder() -> Int32 {
     let requested = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let fixture = requested.deletingLastPathComponent()
-    guard flutterPicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
+    guard flutterPicker || llamaPicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
           requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
           (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    if flutterPicker {
+    if flutterPicker || llamaPicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }
@@ -505,11 +509,16 @@ func openPrivateConfig() -> Int32 {
     let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let folder = file.deletingLastPathComponent()
     let fixture = folder.deletingLastPathComponent()
-    guard isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-mongodb-"),
-          folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-"),
-          file.lastPathComponent == "FlyEnv-Input.conf",
+    let packagedFixture = isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-mongodb-")
+    guard (packagedFixture && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-")
+            && file.lastPathComponent == "FlyEnv-Input.conf")
+            || (llamaPicker && file.lastPathComponent == "FlyEnv-Llama-Backup.json"),
           (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     else { return 6 }
+    if llamaPicker {
+        _ = application.activate(options: [])
+        guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
+    }
     let titles = ["Open"]
     let navigation = navigatePanel(to: file, accepting: titles)
     guard navigation == 0 else { return navigation }

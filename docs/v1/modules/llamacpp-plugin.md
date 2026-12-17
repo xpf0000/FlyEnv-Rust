@@ -11,7 +11,8 @@
 | LCP19–24 | render/profiles、settings 下各页面、shared/settings、validation、launchOptions。由 Rust 保存 V2 与模型登记，读取旧设置仅限已授权源，禁止自动探查真实用户数据。测试旧值迁移、过期修订、兄弟配置、离页保存/放弃/继续、独立 API 密钥文件和服务端点、投影/聊天/推理/采样/投机解码。按原版字段语义保留 0、false、-1 与未指定，切后端保留休眠项。 |
 | LCP25–27 | fork/capabilities、launchArguments、prepareLaunch 与 shared/extraArguments。运行时能力缓存与设备时限独立，保留 b10545 缩进用例。预览防抖 300ms，忽略过期结果。预览和启动共用校验和 argv，显示环境影响并隐藏秘密。 |
 | LCP28–32 | render/launchController、controller、fork/LlamaCpp、config、observation、render/logs。变更门控持有快照，预检后切换，失败仅在确认已停后以旧快照恢复一次。沿用现有进程监管，保留带私有 API 密钥文件的非回环监听，通配地址转回环，测试只用回环。受验健康请求通过才发布运行态，失败清理，观察结果单独报告，旧观察不能覆盖新启动。真实小模型测试 /health、/props、/v1/models、换模型、停止与两份日志。 |
+| LCP33 | 首次设置时从用户选定的旧版副本导入。通过 Electron 读取原版持久化的 V1 或 V2，原生插件预览后复制 GGUF 及运行时，重绑定位置并原子提交配置与选择。冲突向导入者报告，原数据和目标已有配置保留。重开清理未完成的暂存，密钥与外部模板重新授权。 |
 
 仅在隔离测试目录运行。主程序保持普通用户权限，禁止调用未验证的二进制、导入真实口令、改变系统设置或构建第三方运行时。原版 Vue 窗口和 NSH 同状态窗口分别存证，未实际执行的测试保持待验。
 
-[真实官方包冷装、双版本切换及回收](../evidence/macos/llama-runtime/README.md) · [旧数据副本独立前审](../reviews/llamacpp-legacy-pre.md)
+[真实官方包冷装、双版本切换及回收](../evidence/macos/llama-runtime/README.md) · [旧数据副本证据](../evidence/macos/llama-legacy/README.md)

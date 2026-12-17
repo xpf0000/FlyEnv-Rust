@@ -79,6 +79,10 @@ def archive(dist, worker=None):
         subprocess.run(["ditto", app, bundle], check=True)
         embed_worker(bundle, worker)
         collect_notices(stage / "Licenses", "macos-app", host, include_worker=True)
+        migration = stage / "Migration Tools" / "llama.cpp"
+        migration.mkdir(parents=True)
+        for name in ("README.md", "export.py", "Export.cjs"):
+            shutil.copyfile(ROOT / "scripts" / "legacy-llama" / name, migration / name)
         zipped = stage.parent / output.name
         subprocess.run(["ditto", "-c", "-k", "--norsrc", stage, zipped], check=True)
         zipped.replace(output)

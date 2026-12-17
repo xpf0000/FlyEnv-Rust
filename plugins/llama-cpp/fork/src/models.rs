@@ -154,7 +154,7 @@ struct Sidecar {
     downloaded_at: Option<f64>,
 }
 
-fn sidecar(entry: &Entry, local_path: &Path) -> Result<Option<Sidecar>> {
+fn sidecar_at(entry: &Entry, local_path: &Path, staged: bool) -> Result<Option<Sidecar>> {
     let file = match entry.open_sidecar() {
         Ok(file) => file,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -170,14 +170,35 @@ fn sidecar(entry: &Entry, local_path: &Path) -> Result<Option<Sidecar>> {
         || !revision_valid(&value.revision)
         || !is_model_name(&value.path)
         || !value.local_path.is_absolute()
-        || fs::canonicalize(&value.local_path).ok().as_deref() != Some(local_path)
+        || if staged {
+            value.local_path != local_path
+        } else {
+            fs::canonicalize(&value.local_path).ok().as_deref() != Some(local_path)
+        }
     {
         return Err(invalid("Sidecar identity does not match this model"));
     }
     Ok(Some(value))
 }
 
+fn sidecar(entry: &Entry, local_path: &Path) -> Result<Option<Sidecar>> {
+    sidecar_at(entry, local_path, false)
+}
+
+pub(crate) fn imported_model(root: &Path, path: &Path, published: &Path) -> Result<LocalModel> {
+    discover_as(root, path, published, &mut Vec::new())
+}
+
 fn discover(root: &Path, path: &Path, skipped: &mut Vec<String>) -> Result<LocalModel> {
+    discover_as(root, path, root, skipped)
+}
+
+fn discover_as(
+    root: &Path,
+    path: &Path,
+    published: &Path,
+    skipped: &mut Vec<String>,
+) -> Result<LocalModel> {
     let entry = Entry::new(root, path)?;
     let file = entry.open()?;
     let before = file.metadata()?;
@@ -202,9 +223,11 @@ fn discover(root: &Path, path: &Path, skipped: &mut Vec<String>) -> Result<Local
         .ok()
         .and_then(Path::to_str)
         .ok_or_else(|| invalid("Invalid relative model path"))?;
+    let destination = published.join(relative);
+    let staged = published != root;
     let mtime = milliseconds(&before);
     let mut model = LocalModel {
-        repo_id: local_repo_id(path)?,
+        repo_id: local_repo_id(&destination)?,
         revision: "local".into(),
         path: relative.into(),
         size: before.len(),
@@ -212,14 +235,14 @@ fn discover(root: &Path, path: &Path, skipped: &mut Vec<String>) -> Result<Local
         sha256: None,
         license: None,
         download_url: String::new(),
-        local_path: path.into(),
-        managed_root: root.into(),
+        local_path: destination.clone(),
+        managed_root: published.into(),
         mtime_ms: Some(mtime),
         downloaded_at: mtime,
         standalone: description.role == Role::Main && !is_shard(path),
         description: Some(description),
     };
-    match sidecar(&entry, path) {
+    match sidecar_at(&entry, &destination, staged) {
         Ok(Some(meta)) => {
             model.repo_id = meta.repo_id;
             model.revision = meta.revision;
@@ -231,6 +254,7 @@ fn discover(root: &Path, path: &Path, skipped: &mut Vec<String>) -> Result<Local
             model.downloaded_at = meta.downloaded_at.unwrap_or(mtime);
         }
         Ok(None) => (),
+        Err(e) if staged => return Err(e),
         Err(e) => skipped.push(format!("{}: metadata ignored ({e})", path.display())),
     }
     Ok(model)
@@ -452,6 +476,11 @@ impl Catalogue {
                 during_scan: None,
             }),
         })
+    }
+
+    pub(crate) fn with_exclusive_scan<T>(&self, action: impl FnOnce() -> Result<T>) -> Result<T> {
+        let _scan = lock(&self.scan_gate)?;
+        action()
     }
 
     pub fn records(&self) -> Result<Vec<LocalModel>> {

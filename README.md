@@ -48,6 +48,8 @@ Homebrew 的版本检测运行 brew --version。版本库还会读取配方、�
 - 可以扫描并使用已有 Nginx 的可执行文件。PoC 服务使用自己的前缀、配置和进程，原 FlyEnv 的安装、许可证、服务和配置保持独立。
 - 使用其他监听地址或自定义配置时，按实际错误处理端口或文件权限。应用不会自动申请 root 权限。
 
+已安装官方 llama.cpp 插件时，可从插件设置页导入旧版模型、受管运行时和配置。macOS ZIP 附带的 `Migration Tools/llama.cpp` 提供副本导出工具和步骤。[旧版 llama.cpp 迁移说明](scripts/legacy-llama/README.md)
+
 ## 自动化验证
 
 在项目根目录启动，原生 UI 测试需 WindowServer 会话。在线下载测试需能访问版本接口和包源。用新的绝对路径隔离所有交互式测试。

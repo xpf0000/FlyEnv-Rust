@@ -4,6 +4,7 @@
 mod archive;
 mod github;
 mod publish;
+pub(crate) use publish::rename_exclusive;
 #[cfg(test)]
 mod tests;
 

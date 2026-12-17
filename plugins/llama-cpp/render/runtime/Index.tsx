@@ -11,7 +11,7 @@ import { fail, notify } from "../../../../src/core/Notification"
 import { t } from "../../../../src/lang"
 import { LlamaCppT as T } from "../lang"
 
-import type { Channel, Operations as CatalogOperations, Release } from "./Wire"
+import type { Channel, Operations as CatalogOperations, Release } from "../Wire"
 type TransferQuery = { version: string }
 type Operations = CatalogOperations & {
   runtimeInstall: { args: TransferQuery & { channel: Channel }; result: Download }

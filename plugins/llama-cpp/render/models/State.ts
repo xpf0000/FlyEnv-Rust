@@ -317,7 +317,7 @@ export function createModelState(refresh?: () => Promise<unknown>, proxy?: () =>
   return {
     activeTab, query, results, page, expanded, files, snapshot, downloaded,
     checking, searching, scanWarning, operation, hardware, pending: busy, mutating,
-    loadLocal, search, enter, choose, toggle, loadFiles, download, remove, cancel,
+    loadLocal, refreshAfterMutation, search, enter, choose, toggle, loadFiles, download, remove, cancel,
     retryRegistration,
     reveal: (model: LocalModel) => client.specific("revealModel", { localPath: model.localPath })
       .catch(error => { if (!disposed) fail(error) }),

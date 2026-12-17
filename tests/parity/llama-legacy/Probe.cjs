@@ -8,6 +8,7 @@ const { app, BrowserWindow, session } = require('electron')
 const original = process.env.FLYENV_LLAMA_ORIGINAL
 const home = process.env.FLYENV_LLAMA_PROBE
 const phase = process.env.FLYENV_LLAMA_PHASE
+const variant = process.env.FLYENV_LLAMA_FIXTURE || 'normal'
 const fixtureSession = path.join(
   home,
   phase === 'write' ? 'original-session' : 'copied-session',
@@ -76,7 +77,7 @@ async function main() {
     assert.equal(win.webContents.session, session.defaultSession)
     await win.loadFile(page)
     await win.webContents.executeJavaScript(bundle.outputFiles[0].text)
-    async function run(phase) {
+    async function run({ phase, variant }) {
       const { host, localForage, ProfilesRepository } = probe
       const keys = [
         'flyenv-llama-cpp-models',
@@ -91,19 +92,31 @@ async function main() {
         size: 64,
         downloadedAt: 1,
         standalone: true,
+        license: 'excluded-fixture-license',
       }
       let config
       if (phase === 'write') {
         await host.StorageSetAsync(keys[0], [file])
         await host.StorageSetAsync(keys[1], {
-          profile: { contextSize: 2468, port: 9086 },
+          profile: { contextSize: 2468, port: 9086, apiKeyFile: '/fixture/secrets/key.txt' },
           selectedModel: file,
         })
-        const repository = new ProfilesRepository({
-          get: host.StorageGetAsync,
-          set: host.StorageSetAsync,
-        })
-        config = await repository.load(await host.StorageGetAsync(keys[0]))
+        await localForage.setItem('different-plugin-password', 'excluded-other-plugin')
+        if (variant === 'normal') {
+          const repository = new ProfilesRepository({
+            get: host.StorageGetAsync,
+            set: host.StorageSetAsync,
+          })
+          config = await repository.load(await host.StorageGetAsync(keys[0]))
+          Object.values(config.modelProfiles)[0].extraArgsText = '--hf-token=excluded-inline-token'
+          await host.StorageSetAsync(keys[2], config)
+        } else if (variant === 'expired') {
+          await localForage.setItem(keys[2], { expire: 1, data: { outdated: true } })
+        } else if (variant === 'invalid') {
+          await localForage.setItem(keys[2], { data: { schemaVersion: 2, revision: 0 } })
+        } else if (variant === 'malformed') {
+          await localForage.setItem(keys[2], { schemaVersion: 2, revision: 0 })
+        }
       } else {
         config = await host.StorageGetAsync(keys[2])
       }
@@ -118,19 +131,18 @@ async function main() {
       }
     }
     const result = await win.webContents.executeJavaScript(
-      '(' + run.toString() + ')(' + JSON.stringify(phase) + ')',
+      '(' + run.toString() + ')(' + JSON.stringify({ phase, variant }) + ')',
     )
     assert.equal(result.driver, 'asyncStorage')
     assert.equal(result.db, 'localforage')
     assert.equal(result.store, 'keyvaluepairs')
     assert.equal(result.origin, 'file://')
-    assert.equal(result.v2.initialBase.contextSize, 2468)
     assert.equal(result.wrappers[0].data[0].repoId, 'dummy/test')
     assert.equal(result.wrappers[1].data.selectedModel.path, 'a.gguf')
-    assert.equal(
-      result.wrappers[2].data.selectedModelKey,
-      '["dummy/test","main","a.gguf"]',
-    )
+    if (variant === 'normal') {
+      assert.equal(result.v2.initialBase.contextSize, 2468)
+      assert.equal(result.wrappers[2].data.selectedModelKey, '["dummy/test","main","a.gguf"]')
+    }
     const logicalDb = path.join(
       fixtureSession,
       'IndexedDB',

@@ -168,7 +168,7 @@ fn network_failure_keeps_verified_local_runtime_rows_and_the_problem() -> Result
 }
 
 #[test]
-fn private_llama_catalog_wire_samples() -> Result<()> {
+fn private_llama_wire_samples() -> Result<()> {
     let Some(output) = std::env::var_os("FLYENV_LLAMA_WIRE_SAMPLES") else {
         return Ok(());
     };
@@ -185,12 +185,14 @@ fn private_llama_catalog_wire_samples() -> Result<()> {
     };
     let pins = std::sync::Arc::new(vec![release]);
     let merged = merge_catalog(Ok(pins), vec![local])?;
-    let data = serde_json::json!({
-        "runtimeCatalog": {
-            "args": {"channel":"stable","refresh":true},
-            "result": merged
-        }
-    });
-    fs::write(output, data.to_string())?;
+    let mut data = crate::legacy::tests::wire_samples()?;
+    data.insert(
+        "runtimeCatalog".into(),
+        serde_json::json!({
+                "args": {"channel":"stable","refresh":true},
+                "result": merged
+        }),
+    );
+    fs::write(output, serde_json::Value::Object(data).to_string())?;
     Ok(())
 }

@@ -40,7 +40,7 @@ export function createLlamaCppModule() {
     capabilities: ["installations", "service", "versions", "logs"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("llama-cpp")
-    const { list, provider } = serviceInstallationTable("llama-cpp", "llama.cpp", client, current, {
+    const { list, provider, reloadPreferences } = serviceInstallationTable("llama-cpp", "llama.cpp", client, current, {
       switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
     })
     provider.keepColumns = true
@@ -137,6 +137,11 @@ export function createLlamaCppModule() {
     const settings = createLlamaSettings({
       models: models.snapshot, runtimes: list.installations, currentRuntime: runtime,
       running: list.running, serviceState: list.service, refreshModels: models.loadLocal, onApplied: refreshService,
+      refreshImportedModels: models.refreshAfterMutation,
+      async refreshRuntimes() {
+        await reloadPreferences()
+        if (!await list.refreshAfterChange()) throw new Error(T("settingsError"))
+      },
       onSnapshot: publish, active: current, selectServiceModel,
       openRepository: item => { void openRepository(item) },
     })

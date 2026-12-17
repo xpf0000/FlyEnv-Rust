@@ -33,7 +33,7 @@ const models = ["first", "second"].map(name => ({
 }))
 const [first, second] = models.map(modelFileKey)
 
-function fixture() {
+function fixture(overrides = {}) {
   let profile = {
     schemaVersion: 2, revision: 2, selectedModelKey: first, initialBase: {},
     service: { host: "127.0.0.1", port: 8080, revision: 1 },
@@ -59,6 +59,12 @@ function fixture() {
     switch (name) {
       case "modelRoot": return JSON.stringify("/isolated/default-models")
       case "loadSettings": case "ensureProfile": return JSON.stringify(profile)
+      case "applyLegacyImport": {
+        assert.deepEqual(args, { token: "approved" })
+        profile = { ...profile, revision: profile.revision + 1,
+          service: { ...profile.service, port: 9086 }, selectedModelKey: second }
+        return JSON.stringify({ models: 1, profiles: 1, runtimes: 1, warnings: [], selectedRuntime: runtime.bin })
+      }
       case "prepareLaunch": return JSON.stringify(previewError
         ? { issues: [{ message: "incompatible model" }] } : { prepared: {}, issues: [] })
       case "saveService": {
@@ -89,6 +95,7 @@ function fixture() {
   const state = settingsController({
     models: () => models, runtimes: () => [runtime], currentRuntime: () => runtime, running: () => false,
     refreshModels: async () => {}, onApplied: async () => { applied++ }, openRepository: () => {},
+    ...overrides,
   })
   return { state, calls, applied: () => applied, choose: value => { choice = value },
     setSaveError: value => { saveError = value }, setPreviewError: value => { previewError = value },
@@ -158,4 +165,24 @@ test("applying settings never substitutes a model selected after preflight", asy
   assert.equal(state.snapshot().selectedModelKey, second)
   assert.equal(state.service.value().port, 8094)
   assert.match(state.error(), /Settings saved.*stale launch selection/)
+})
+
+test("legacy import protects dirty drafts and refreshes each committed result independently", async () => {
+  const refreshed = []
+  const { state, calls } = fixture({
+    refreshImportedModels: async () => { refreshed.push("models"); throw new Error("catalogue unavailable") },
+    refreshRuntimes: async bin => { refreshed.push(bin) },
+  })
+  await state.initialize()
+  state.service.change(value => { value.port = 8090 })
+  await assert.rejects(state.applyLegacyImport("approved"))
+  assert.equal(state.service.value().port, 8090)
+  assert.equal(calls.some(([name]) => name === "applyLegacyImport"), false)
+  state.discard()
+  const imported = await state.applyLegacyImport("approved")
+  assert.equal(imported.result.selectedRuntime, runtime.bin)
+  assert.match(imported.refreshErrors.join(), /catalogue unavailable/)
+  assert.deepEqual(refreshed, ["models", runtime.bin])
+  assert.equal(state.service.value().port, 9086)
+  assert.equal(state.snapshot().selectedModelKey, second)
 })

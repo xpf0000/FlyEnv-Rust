@@ -8,7 +8,8 @@ import { managedRemoval } from "../ServiceManager/ManagedRemoval"
 type Client = Pick<ModuleClient, "openInstallation" | "catalog" | "watchDownload" | "download" | "cancel" | "uninstall">
 
 export function managedArchiveSource(name: string, label: string, client: Client,
-  { list, provider, forgetRemoved }: ReturnType<typeof serviceInstallationTable | typeof installationTable>,
+  { list, provider, forgetRemoved }: Pick<ReturnType<typeof serviceInstallationTable | typeof installationTable>,
+    "list" | "provider" | "forgetRemoved">,
   layout?: {
     prefix?: string
     executable?: string

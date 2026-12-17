@@ -117,7 +117,7 @@ impl Drop for Fixture {
     }
 }
 
-fn invoke(module: &LlamaModule, operation: &str, payload: Value) -> Result<Value> {
+pub(crate) fn invoke(module: &LlamaModule, operation: &str, payload: Value) -> Result<Value> {
     let actions = module.operations();
     let endpoint = actions
         .iter()
@@ -424,7 +424,7 @@ fn real_owned_launch_observes_switches_and_stops_without_leaking_keys() -> Resul
     Ok(())
 }
 
-fn header_only_model(path: &Path) -> Result<()> {
+pub(crate) fn header_only_model(path: &Path) -> Result<()> {
     fn put(data: &mut Vec<u8>, value: &str) {
         data.extend_from_slice(&(value.len() as u64).to_le_bytes());
         data.extend_from_slice(value.as_bytes());

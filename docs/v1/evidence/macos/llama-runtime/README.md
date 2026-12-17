@@ -29,4 +29,4 @@ python3 -B tests/ui/verify-llama-plugin.py \
 
 ## 旧数据探针
 
-只复制由固定原版程序写入的隔离 IndexedDB。独立 Electron 会话成功读回三键及 V2 选中模型。原生导入仍待接入。[探针日志](original-storage.log) · [独立前审](../../../reviews/llamacpp-legacy-pre.md)
+只复制由固定原版程序写入的隔离 IndexedDB。独立 Electron 会话成功读回三键及 V2 选中模型。[探针日志](original-storage.log) · [独立前审](../../../reviews/llamacpp-legacy-pre.md) · [原生导入](../llama-legacy/README.md)

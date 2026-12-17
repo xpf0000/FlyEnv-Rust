@@ -208,6 +208,7 @@ export function createModels(refresh?: () => Promise<unknown>, proxy?: () => str
     pending: state.pending,
     snapshot: state.snapshot,
     loadLocal: state.loadLocal,
+    refreshAfterMutation: state.refreshAfterMutation,
     async openRepository(model: LocalModel) {
       state.activeTab.set("library")
       state.query.set(model.repoId)

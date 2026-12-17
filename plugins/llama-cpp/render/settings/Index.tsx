@@ -1,15 +1,20 @@
 // FlyEnv c39c72d plugins/llamacpp/render/settings/Index.vue.
-import { Scroll, View } from "nsh"
+import { Scroll, signal, View } from "nsh"
 import { Header, panel, Segments } from "../../../../src/components/UI"
 import { clone } from "../../shared/settings"
 import { LlamaCppT as T } from "../lang"
 import { settingsController, type SettingsOwner } from "./Controller"
 import { SettingButton, actionsClass } from "./Form"
+import { LegacyImport } from "./LegacyImport"
 import { ModelSettings } from "./ModelSettings"
 import { ServiceSettings } from "./ServiceSettings"
 
 export function createLlamaSettings(owner: SettingsOwner) {
   const state = settingsController(owner)
+  const importing = signal(false)
+  const openImport = async () => {
+    if (!importing() && await state.canLeave() && owner.active?.() !== false) importing.set(true)
+  }
   const defaults = () => state.profile.change(profile => {
     profile.base = clone(state.snapshot()?.initialBase ?? {})
     profile.backendOverrides = {
@@ -29,7 +34,8 @@ export function createLlamaSettings(owner: SettingsOwner) {
   const SettingsPage = () => {
     void state.initialize()
     return <View class={panel}>
-      <Header>
+      <Header right={<SettingButton id="llama-legacy-import" label={T("legacyImport")}
+        disabled={state.busy() || importing()} press={() => void openImport()} />}>
         <Segments joined onCard id="llama-settings-tabs" value={state.section()} onChange={value => void state.chooseSection(value)}
           items={[
             { value: "service", title: T("serviceSettings"), disabled: state.busy() },
@@ -64,10 +70,15 @@ export function createLlamaSettings(owner: SettingsOwner) {
           </View>
         </View>
       </If>
+      <If when={importing()}>
+        <LegacyImport state={state} close={() => importing.set(false)} />
+      </If>
     </View>
   }
   return {
-    page: SettingsPage, dirty: state.dirty, canLeave: state.canLeave,
-    openModel: state.openModel, initialize: state.initialize,
+    page: SettingsPage, dirty: state.dirty,
+    canLeave: () => importing() ? Promise.resolve(false) : state.canLeave(),
+    openModel: (key?: string, projectorKey?: string) => importing() ? Promise.resolve(false) : state.openModel(key, projectorKey),
+    initialize: state.initialize,
   }
 }

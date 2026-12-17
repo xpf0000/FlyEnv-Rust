@@ -20,9 +20,9 @@ const FILE: &str = "flyenv-llama-cpp-settings-v2.json";
 const LIMIT: usize = 16 * 1024 * 1024;
 
 #[derive(Clone)]
-struct Settings {
-    data: Value,
-    order: Vec<String>,
+pub(crate) struct Settings {
+    pub(crate) data: Value,
+    pub(crate) order: Vec<String>,
 }
 
 pub(crate) struct Profiles {
@@ -111,7 +111,7 @@ fn model_shape(key: &str, profile: &Value) -> Result<()> {
     Ok(())
 }
 
-fn fingerprint(file: &LocalModel) -> Value {
+pub(crate) fn fingerprint(file: &LocalModel) -> Value {
     let mut result = json!({ "size": file.size });
     if let Some(hash) = &file.sha256 {
         result["sha256"] = json!(hash);
@@ -153,7 +153,7 @@ fn fallback(value: &Value, key: &str, default: Value) -> Value {
 }
 
 impl Settings {
-    fn migrate(legacy: &Value, files: &[LocalModel]) -> Result<Self> {
+    pub(crate) fn migrate(legacy: &Value, files: &[LocalModel]) -> Result<Self> {
         if !legacy.is_object() && !legacy.is_null()
             || legacy
                 .get("profile")
@@ -217,7 +217,7 @@ impl Settings {
         Ok(Self { data, order })
     }
 
-    fn decode(mut data: Value) -> Result<Self> {
+    pub(crate) fn decode(mut data: Value) -> Result<Self> {
         let stored_order = data
             .as_object_mut()
             .ok_or_else(invalid)?
@@ -345,6 +345,48 @@ impl Profiles {
         let result = data.data.clone();
         *current = Some(data);
         Ok(result)
+    }
+
+    pub(crate) fn install_legacy(&self, mut data: Settings, import_id: &str) -> Result<()> {
+        let mut current = lock(&self.current)?;
+        let current_data = current.as_ref().ok_or_else(invalid)?;
+        self.check_legacy_target(&current_data.data, import_id)?;
+        let revision = increment(&current_data.data["revision"])?;
+        data.data["revision"] = json!(revision);
+        data.data["service"]["revision"] = json!(revision);
+        data.data["legacyImportId"] = json!(import_id);
+        for item in data.data["modelProfiles"]
+            .as_object_mut()
+            .ok_or_else(invalid)?
+            .values_mut()
+        {
+            item["revision"] = json!(revision);
+        }
+        self.write(&data)?;
+        *current = Some(data);
+        Ok(())
+    }
+
+    pub(crate) fn check_legacy_target(&self, current: &Value, import_id: &str) -> Result<()> {
+        if current["legacyImportId"] == import_id {
+            return Err(Error::new(
+                "alreadyImported",
+                "This llama.cpp backup is already imported",
+            ));
+        }
+        if current != &Settings::migrate(&Value::Null, &[])?.data {
+            return Err(Error::new(
+                "importConflict",
+                "The destination already has llama.cpp settings",
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn legacy_commit_present(&self, import_id: &str) -> Result<bool> {
+        Ok(self
+            .load_disk()?
+            .is_some_and(|settings| settings.data["legacyImportId"] == import_id))
     }
 
     fn update(&self, change: impl FnOnce(&mut Settings, u64) -> Result<bool>) -> Result<Value> {

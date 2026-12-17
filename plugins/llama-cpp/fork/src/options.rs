@@ -3,12 +3,13 @@ use regex::Regex;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-struct Token {
-    value: String,
-    quoted: bool,
+pub(crate) struct Token<'a> {
+    pub(crate) raw: &'a str,
+    pub(crate) value: String,
+    pub(crate) quoted: bool,
 }
 
-fn tokenize(text: &str) -> Result<Vec<Token>, String> {
+pub(crate) fn tokenize(text: &str) -> Result<Vec<Token<'_>>, String> {
     const MAX_TEXT_BYTES: usize = 64 * 1024;
     if text.len() > MAX_TEXT_BYTES || text.contains('\0') {
         return Err("Invalid startup argument text".into());
@@ -19,11 +20,12 @@ fn tokenize(text: &str) -> Result<Vec<Token>, String> {
         if first.is_whitespace() {
             continue;
         }
-        let mut current = Some(first);
+        let mut current = Some((start, first));
+        let mut end = text.len();
         let mut value = String::new();
         let mut quote = None;
         let mut quoted = false;
-        while let Some(c) = current {
+        while let Some((position, c)) = current {
             match quote {
                 Some(delimiter) if c == delimiter => quote = None,
                 Some('"') if c == '\\' && chars.peek().is_some_and(|(_, next)| *next == '"') => {
@@ -35,10 +37,13 @@ fn tokenize(text: &str) -> Result<Vec<Token>, String> {
                     quote = Some(c);
                     quoted = true;
                 }
-                None if c.is_whitespace() => break,
+                None if c.is_whitespace() => {
+                    end = position;
+                    break;
+                }
                 None => value.push(c),
             }
-            current = chars.next().map(|(_, c)| c);
+            current = chars.next();
         }
         if quote.is_some() {
             return Err(format!(
@@ -54,7 +59,11 @@ fn tokenize(text: &str) -> Result<Vec<Token>, String> {
         {
             return Err("Only startup arguments are accepted, not shell operators".into());
         }
-        tokens.push(Token { value, quoted });
+        tokens.push(Token {
+            raw: &text[start..end],
+            value,
+            quoted,
+        });
     }
     Ok(tokens)
 }

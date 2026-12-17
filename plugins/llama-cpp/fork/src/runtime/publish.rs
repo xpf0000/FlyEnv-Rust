@@ -85,7 +85,7 @@ pub(super) fn snapshot(path: &Path, release: &str) -> Result<Option<String>> {
     Ok(Some(read_runtime(path, release)?.identity))
 }
 
-fn rename(source: &Path, dest: &Path) -> Result<()> {
+pub(crate) fn rename_exclusive(source: &Path, dest: &Path) -> Result<()> {
     let from = CString::new(source.as_os_str().as_bytes()).map_err(|_| invalid())?;
     let to = CString::new(dest.as_os_str().as_bytes()).map_err(|_| invalid())?;
     // SAFETY: both path pointers remain NUL-terminated throughout the call.
@@ -113,7 +113,7 @@ fn relocate(
     if snapshot(path, release)?.as_deref() != Some(identity) || directory(parent)? != base {
         return Err(invalid());
     }
-    rename(path, &backup)?;
+    rename_exclusive(path, &backup)?;
     let retained = holder.keep();
     let complete = (|| {
         if directory(parent)? != base || snapshot(&backup, release)?.as_deref() != Some(identity) {
@@ -126,7 +126,7 @@ fn relocate(
             if directory(parent)? != base {
                 return Err(invalid());
             }
-            rename(&backup, path)
+            rename_exclusive(&backup, path)
         })();
         if let Err(failure) = restore {
             return Err(Error::new(
@@ -171,7 +171,7 @@ pub(super) fn activate(
         if snapshot(stage, release)?.as_deref() != Some(staged) {
             return Err(invalid());
         }
-        rename(stage, dest)
+        rename_exclusive(stage, dest)
     };
     match previous {
         None => publish(),

@@ -1,0 +1,69 @@
+    Blocking waiting for file lock on build directory
+   Compiling flyenv-llama-cpp v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/plugins/llama-cpp/fork)
+    Finished `test` profile [unoptimized] target(s) in 35.32s
+     Running unittests src/lib.rs (/private/tmp/flyenv-v1-cargo/debug/build/flyenv-llama-cpp/8dece43e0a468d2c/out/flyenv_llama_cpp-8dece43e0a468d2c)
+
+running 55 tests
+test gguf::tests::exhaustion_is_distinct_from_truncation ... ok
+test gguf::tests::metadata_and_tensor_names_take_priority_over_filename ... ok
+test hub::catalog::tests::a_pre_refresh_request_cannot_repopulate_stale_pages ... ok
+test hub::catalog::tests::requests_coalesce_and_failed_refresh_preserves_the_previous_page ... ok
+test hub::tests::anonymous_query_and_resolver_encode_paths_and_validate_boundaries ... ok
+test hub::tests::bad_sha_or_sidecar_conflict_never_leaves_a_model_or_overwrites_content ... ok
+test hub::tests::cancelled_transfer_removes_all_of_its_staging ... ok
+test hub::tests::public_hub_small_model_end_to_end ... ok
+test hub::tests::transfer_delivers_validated_model_and_retries_registration_without_redownload ... ok
+test hub::tests::tree_pagination_rejects_loops_and_changes_to_origin_or_repository ... ok
+test legacy::copy::tests::model_sidecar_moves_with_its_payload_and_mismatches_fail ... ok
+test legacy::copy::tests::nested_runtime_preserves_local_library_aliases_and_rejects_escapes ... ok
+test legacy::publish::tests::reopening_rolls_back_owned_partial_publish_and_removes_abandoned_stage ... ok
+test legacy::tests::a_change_after_preview_cannot_overwrite_settings_or_use_a_stale_token ... ok
+test legacy::tests::a_replaced_source_directory_invalidates_the_preview ... ok
+test legacy::tests::approval_relocates_models_and_selected_runtime_and_survives_reopening ... ok
+test legacy::tests::imported_private_runtime_can_serve_the_imported_model ... ok
+test legacy::tests::imported_startup_arguments_round_trip_and_lan_still_requires_a_key ... ok
+test models::tests::a_replaced_target_directory_cannot_receive_a_staged_payload ... ok
+test models::tests::changed_sidecar_or_same_size_model_requires_reselection ... ok
+test models::tests::failed_catalogue_registration_keeps_the_verified_file_for_retry ... ok
+test models::tests::linked_root_download_and_discovery_use_the_same_canonical_identity ... ok
+test models::tests::missing_file_is_hidden_until_restored_even_after_reopen ... ok
+test models::tests::replacing_a_model_after_confirmation_does_not_delete_the_replacement ... ok
+test models::tests::scan_recovers_local_identity_and_reports_invalid_files_independently ... ok
+test models::tests::stale_scan_never_overwrites_a_completed_download_or_restores_a_deleted_record ... ok
+test models::tests::symlinked_children_cannot_escape_the_selected_root ... ok
+test options::tests::description_cannot_replace_argument_and_aliases_share_identity ... ok
+test options::tests::tokenizes_literal_paths_and_json_without_shell_expansion ... ok
+test profiles::tests::concurrent_sibling_edits_survive_and_stale_drafts_cannot_resurrect_removed_profiles ... ok
+test profiles::tests::corrupt_v2_and_failed_writes_keep_previous_values ... ok
+test profiles::tests::endpoint_checks_and_private_key_creation ... ok
+test profiles::tests::external_draft_and_extra_projector_references_survive_selection_change ... ok
+test profiles::tests::migration_preserves_legacy_selection_and_keeps_profiles_independent ... ok
+test runtime::archive::cached_archives_require_both_digest_and_size ... ok
+test runtime::archive::tree::tests::aliases_are_local_dylibs_and_never_used_for_extraction ... ok
+test runtime::github::promotion::tests::authenticated_pointer_is_not_a_path_or_arbitrary_tag ... ok
+test runtime::github::promotion::tests::promotion_keeps_the_underlying_build_and_requires_its_publisher_digest ... ok
+test runtime::github::tests::bad_promotion_does_not_hide_a_direct_official_release ... ok
+test runtime::github::tests::concurrent_refresh_and_failed_retry_keep_the_prior_snapshot ... ok
+test runtime::github::tests::exact_origin_arch_tag_and_digest ... ok
+test runtime::github::tests::invalid_pointer_does_not_suppress_latest_fallback_at_the_window_limit ... ok
+test runtime::github::tests::stable_skips_nightly_pages_and_empty_metal_rows ... ok
+test runtime::publish::failed_rollback_preserves_both_the_backup_and_the_unexpected_target ... ok
+test runtime::tests::activation_never_overwrites_a_destination_or_a_new_generation ... ok
+test runtime::tests::changed_or_redirected_runtimes_cannot_be_removed_with_a_stale_receipt ... ok
+test runtime::tests::network_failure_keeps_verified_local_runtime_rows_and_the_problem ... ok
+test runtime::tests::original_manifest_default_binary_and_nested_executable_are_preserved ... ok
+test runtime::tests::private_llama_wire_samples ... ok
+test runtime::tests::probe_distinguishes_signal_nonzero_and_tail_without_touching_existing_files ... ok
+test service::tests::first_settings_select_preexisting_models_but_do_not_select_later_arrivals ... ok
+test service::tests::logs_stay_bound_to_the_listed_runtime_and_require_a_current_file ... ok
+test service::tests::occupied_port_keeps_running_pid_and_failed_model_restores_last_launch ... ok
+test service::tests::real_owned_launch_observes_switches_and_stops_without_leaking_keys ... ok
+test service::tests::runtime_observation_reports_capabilities_and_falls_back_to_models ... ok
+
+test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.20s
+
+   Doc-tests flyenv_llama_cpp
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

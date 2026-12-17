@@ -3,6 +3,7 @@
 mod gguf;
 mod hub;
 mod launch;
+mod legacy;
 mod models;
 mod operations;
 mod options;
@@ -47,6 +48,7 @@ pub struct LlamaModule {
     hub: Arc<hub::Hub>,
     download: hub::Download,
     probes: probes::Probes,
+    legacy_plan: Mutex<Option<legacy::Plan>>,
     transfers: Mutex<BTreeMap<String, Arc<Transfer>>>,
     // Serializes installation admission, starts, stops, settings and deletion.
     // Independent transfers keep their own publication/cancellation locks.
@@ -61,8 +63,9 @@ impl LlamaModule {
     pub fn new(root: &Path) -> Result<Self> {
         let owner = ManagedDirectory::open(root, MANIFEST.type_flag)?;
         fs::set_permissions(&owner.path, fs::Permissions::from_mode(0o700))?;
-        let catalog = Arc::new(models::Catalogue::open(&owner.path)?);
         let profiles = profiles::Profiles::new(&owner.path)?;
+        legacy::recover_at_startup(&owner.path, &profiles)?;
+        let catalog = Arc::new(models::Catalogue::open(&owner.path)?);
         owner.mark_initialized()?;
         Ok(Self {
             owner,
@@ -71,6 +74,7 @@ impl LlamaModule {
             hub: Arc::default(),
             download: Default::default(),
             probes: Default::default(),
+            legacy_plan: Default::default(),
             transfers: Default::default(),
             operation: Default::default(),
             service: Default::default(),

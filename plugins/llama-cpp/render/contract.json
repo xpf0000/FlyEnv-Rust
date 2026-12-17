@@ -1,0 +1,41 @@
+{
+  "module": "llama-cpp",
+  "Channel": ["stable", "prerelease"],
+  "CatalogRequest": {"channel": "Channel", "refresh": "boolean"},
+  "Release": {
+    "version": "string",
+    "url": "string",
+    "installed": "boolean",
+    "managed": "boolean",
+    "removalIdentity?": "string",
+    "size": "uint53",
+    "promotedAs": "string?"
+  },
+  "Catalog": {"rows": "Release[]", "warning": "string?"},
+  "LegacyImportSource": {
+    "snapshot": "string",
+    "dataDirectory": "string",
+    "modelsDirectory?": "string"
+  },
+  "LegacyImportToken": {"token": "string"},
+  "LegacyImportPlan": {
+    "token": "string",
+    "models": "uint53",
+    "runtimes": "uint53",
+    "profiles": "uint53",
+    "warnings": "string[]"
+  },
+  "LegacyImportResult": {
+    "models": "uint53",
+    "runtimes": "uint53",
+    "profiles": "uint53",
+    "warnings": "string[]",
+    "selectedRuntime?": "string"
+  },
+  "operations": {
+    "runtimeCatalog": {"args": "CatalogRequest", "result": "Catalog"},
+    "planLegacyImport": {"args": "LegacyImportSource", "result": "LegacyImportPlan"},
+    "applyLegacyImport": {"args": "LegacyImportToken", "result": "LegacyImportResult"},
+    "cancelLegacyImport": {"args": "LegacyImportToken", "result": "boolean"}
+  }
+}

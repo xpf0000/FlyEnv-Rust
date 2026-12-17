@@ -5,6 +5,12 @@ use serde_json::{Value, json};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct LegacyToken {
+    token: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Empty {}
 
 #[derive(Deserialize)]
@@ -195,6 +201,15 @@ impl LlamaModule {
 
     pub(super) fn actions(&self) -> Vec<ModuleOperation<'_>> {
         vec![
+            ModuleOperation::new("planLegacyImport", |input: legacy::Request| {
+                self.plan_legacy_import(input)
+            }),
+            ModuleOperation::new("applyLegacyImport", |input: LegacyToken| {
+                self.apply_legacy_import(&input.token)
+            }),
+            ModuleOperation::new("cancelLegacyImport", |input: LegacyToken| {
+                self.cancel_legacy_import(&input.token)
+            }),
             ModuleOperation::new("runtimeCatalog", |input: Channel| {
                 runtime::catalog_rows(&self.owner.path, input.channel, input.refresh)
             }),

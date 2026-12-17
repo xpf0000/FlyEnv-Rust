@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Export llama.cpp settings from a closed copy of an Electron FlyEnv profile."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+import tempfile
+
+
+def absolute_source(value):
+    if not Path(value).is_absolute() or '\0' in value:
+        raise argparse.ArgumentTypeError('enter the absolute path from the original installation')
+    return value
+
+
+def copy_indexeddb(source, destination):
+    # Chromium may write inside this copy. Never give it links back into the backup.
+    source_mode = source.lstat().st_mode
+    if stat.S_ISDIR(source_mode):
+        destination.mkdir(mode=0o700)
+        for child in source.iterdir():
+            copy_indexeddb(child, destination / child.name)
+    elif stat.S_ISREG(source_mode):
+        shutil.copyfile(source, destination)
+    else:
+        raise ValueError(f'IndexedDB contains an unsupported file: {source.name}')
+
+
+def selected_runtime(profile):
+    source = profile / 'user.json'
+    try:
+        source_mode = source.lstat().st_mode
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(source_mode):
+        raise ValueError('user.json must be a regular file in the profile copy')
+    try:
+        config = json.loads(source.read_text(encoding='utf-8'))
+    except (UnicodeError, json.JSONDecodeError):
+        raise ValueError('could not read user.json as JSON') from None
+    current = config
+    for key in ('server', 'llama-cpp', 'current'):
+        current = current.get(key) if isinstance(current, dict) else None
+    if isinstance(current, dict) and all(
+        isinstance(current.get(key), str) and current[key] for key in ('path', 'version')
+    ):
+        return {key: current[key] for key in ('path', 'version')}
+    return None
+
+
+def export(args):
+    profile = args.profile_copy.resolve(strict=True)
+    data = args.data_copy.resolve(strict=True)
+    if not profile.is_dir() or not data.is_dir():
+        raise ValueError('profile and llama.cpp data copies must be directories')
+    if profile == data or profile in data.parents or data in profile.parents:
+        raise ValueError('provide separate Electron profile and llama.cpp data copies')
+    output = args.output.parent.resolve(strict=True) / args.output.name
+    if any(output == root or root in output.parents for root in (profile, data)):
+        raise ValueError('the output file must be outside the two copies')
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(f'output already exists: {output}')
+    electron = args.electron.resolve(strict=True)
+
+    with tempfile.TemporaryDirectory(prefix='flyenv-llama-export-') as directory:
+        temporary = Path(directory).resolve()
+        session = temporary / 'session'
+        session.mkdir(mode=0o700)
+        indexeddb = profile / 'IndexedDB'
+        if not stat.S_ISDIR(indexeddb.lstat().st_mode):
+            raise ValueError('the profile copy must contain an IndexedDB directory')
+        copy_indexeddb(indexeddb, session / 'IndexedDB')
+
+        renderer_result = temporary / 'stored-settings.json'
+        env = os.environ.copy()
+        env.pop('ELECTRON_RUN_AS_NODE', None)
+        env.pop('NODE_OPTIONS', None)
+        env.update(HOME=str(temporary), CFFIXED_USER_HOME=str(temporary))
+        subprocess.run(
+            [electron, Path(__file__).with_name('Export.cjs').resolve(), session, renderer_result],
+            cwd=temporary,
+            env=env,
+            check=True,
+            timeout=60,
+        )
+        descriptor = {
+            'format': 'flyenv-llama-cpp-legacy',
+            'version': 1,
+            'sourceModelsRoot': args.source_models_root,
+            'sourceRuntimesRoot': args.source_runtimes_root,
+            **json.loads(renderer_result.read_text(encoding='utf-8')),
+            'selectedRuntime': selected_runtime(profile) if args.include_runtime_selection else None,
+        }
+
+        # Publish a complete descriptor, without replacing an existing file if runs overlap.
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=output.parent) as staged:
+            json.dump(descriptor, staged, ensure_ascii=False, indent=2, allow_nan=False)
+            staged.write('\n')
+            staged.flush()
+            os.link(staged.name, output)
+    print(output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--electron', required=True, type=Path, help='standalone Electron executable')
+    parser.add_argument('--profile-copy', required=True, type=Path, help='copy of the old userData directory')
+    parser.add_argument('--data-copy', required=True, type=Path, help='separate copy of server/llama-cpp')
+    parser.add_argument('--source-models-root', required=True, type=absolute_source,
+                        help='original models directory, including any custom setting')
+    parser.add_argument('--source-runtimes-root', required=True, type=absolute_source,
+                        help='original runtimes directory')
+    parser.add_argument('--include-runtime-selection', action='store_true',
+                        help='read the selected path and version from the copied user.json')
+    parser.add_argument('--output', required=True, type=Path, help='create a new descriptor at this path')
+    args = parser.parse_args()
+    try:
+        export(args)
+    except subprocess.CalledProcessError:
+        parser.exit(1, 'Electron could not read the copied settings.\n')
+    except subprocess.TimeoutExpired:
+        parser.exit(1, 'Electron timed out reading the copied settings.\n')
+    except (OSError, ValueError) as error:
+        parser.exit(1, f'Export failed: {error}\n')
+
+
+if __name__ == '__main__':
+    main()

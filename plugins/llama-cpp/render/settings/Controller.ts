@@ -13,6 +13,7 @@ import type { DeviceInfo, RuntimeCapabilities } from "../../shared/launchOptions
 import { validateProfileInput, validateServiceInput } from "../../shared/validation"
 import { runtimeBackend } from "../../shared/runtime"
 import type { LocalModel } from "../../shared/types"
+import type { LegacyImportPlan, LegacyImportResult, LegacyImportSource, Operations as PluginOperations } from "../Wire"
 
 type Section = "service" | "model"
 type ReferenceRole = "projector" | "template" | "draft"
@@ -21,7 +22,9 @@ type Prepared = { bin: string; args: string[]; display: string; cwd: string; end
 type Report = { issues: ValidationIssue[]; prepared?: Prepared }
 type LaunchState = { status: Service; current: Prepared | null; lastSuccess: Prepared | null }
 type Observation = RuntimeObservation
-type Operations = {
+export type { LegacyImportPlan }
+export type LegacyImportSummary = Omit<LegacyImportResult, "selectedRuntime">
+type Operations = PluginOperations & {
   modelRoot: { args: Record<string, never>; result: string }
   loadSettings: { args: Record<string, never>; result: LlamaCppSettingsV2 }
   saveService: { args: { value: ServiceSettings; expected: number }; result: LlamaCppSettingsV2 }
@@ -52,6 +55,8 @@ export interface SettingsOwner {
   running(): boolean
   serviceState?(): Service | null
   refreshModels(): Promise<unknown>
+  refreshImportedModels?(): Promise<unknown>
+  refreshRuntimes?(selected?: string): Promise<unknown>
   onApplied(): Promise<unknown>
   openRepository(model: LocalModel): void
   active?(): boolean
@@ -145,7 +150,7 @@ export function settingsController(owner: SettingsOwner) {
     return initialization
   }
 
-  async function exclusive(work: () => Promise<void>) {
+  async function exclusive(work: () => Promise<void>, reportError = (cause: unknown) => error.set(errorText(cause))) {
     if (busy() || !ready()) return false
     busy.set(true)
     error.set("")
@@ -153,7 +158,7 @@ export function settingsController(owner: SettingsOwner) {
       await work()
       return ready()
     } catch (cause) {
-      if (ready()) error.set(errorText(cause))
+      if (ready()) reportError(cause)
       return false
     } finally {
       busy.set(false)
@@ -220,6 +225,45 @@ export function settingsController(owner: SettingsOwner) {
     }).finally(() => { leaving = undefined })
     return leaving
   }
+
+  async function applyLegacyImport(token: string) {
+    let result: LegacyImportResult | undefined
+    let failure: unknown
+    let refreshErrors: string[] = []
+    await exclusive(async () => {
+      if (initialization) await initialization
+      if (!ready()) return
+      if (dirty()) throw new Error(T("unsaved"))
+      const imported = await client.specific("applyLegacyImport", { token })
+      result = imported
+      if (!ready()) return
+
+      const refresh = await Promise.allSettled([
+        Promise.resolve().then(() => owner.refreshImportedModels ? owner.refreshImportedModels() : owner.refreshModels()),
+        Promise.resolve().then(() => owner.refreshRuntimes?.(imported.selectedRuntime)),
+      ])
+      const labels = [T("models"), T("runtime")]
+      refreshErrors = refresh.flatMap((item, index) => {
+        if (item.status === "rejected") return [labels[index] + " · " + errorText(item.reason)]
+        return item.value === false ? [labels[index]] : []
+      })
+      if (!ready()) return
+      try { publish(await client.specific("loadSettings", {})) }
+      catch (cause) { refreshErrors.push(T("settings") + " · " + errorText(cause)) }
+      if (!ready()) return
+
+      const preferredModel = snapshot()?.selectedModelKey
+      const available = models()
+      const nextModel = available.find(item => modelFileKey(item) === preferredModel) ?? model() ?? available[0]
+      modelKey.set(nextModel ? modelFileKey(nextModel) : "")
+      runtimeBin.set(owner.currentRuntime()?.bin ?? runtime()?.bin ?? owner.runtimes()[0]?.bin ?? "")
+      loadService()
+      loadModel()
+    }, cause => { failure = cause })
+    if (!result) throw failure ?? new Error(T("legacyImportUnavailable"))
+    return { result, refreshErrors }
+  }
+
   async function openModel(key?: string, projectorKey?: string) {
     if (!await canLeave()) return false
     return await exclusive(async () => {
@@ -367,6 +411,9 @@ export function settingsController(owner: SettingsOwner) {
     owner, service, profile, snapshot, section, defaultRoot, modelKey, runtimeBin, runtime, models, model, backend, selected,
     dirty, busy, error, chatError, apiKey, initialize, canLeave, openModel, chooseSection,
     save, discard, apply, setServiceModel, chooseDirectory, createKey, generateKey, chooseFile, moveProjector, restore, preview,
+    planLegacyImport: (source: LegacyImportSource) => client.specific("planLegacyImport", source),
+    cancelLegacyImport: (token: string) => client.specific("cancelLegacyImport", { token }),
+    applyLegacyImport,
     capabilities: (bin: string) => client.specific("runtimeCapabilities", { bin }),
     devices: (bin: string) => client.specific("runtimeDevices", { bin }),
     launchState: () => client.specific("launchState", {}),
