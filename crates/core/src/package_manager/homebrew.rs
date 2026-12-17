@@ -13,6 +13,8 @@ use std::{
 pub(super) type Installation = ();
 pub(super) type Prepared = (CommandSpec, Option<Installation>);
 #[cfg(target_os = "macos")]
+pub mod setup;
+#[cfg(target_os = "macos")]
 pub mod upgrade;
 
 /// Only the registered service owner can opt into a generation-scoped stop.
@@ -330,7 +332,32 @@ impl HomebrewCoordinator {
     }
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
+fn command(_: &PackageRequest<'_>, cwd: Option<PathBuf>) -> Result<CommandSpec, String> {
+    use super::catalog::locate;
+    use flyenv_module_api::package_catalog::PackageSource;
+
+    let program = match locate(PackageSource::Brew, false).map_err(|error| error.to_string())? {
+        Some(path) => Program::Executable {
+            path,
+            args: vec!["--version".into()],
+        },
+        None => Program::Executable {
+            path: "/bin/sh".into(),
+            args: vec![
+                "-c".into(),
+                "printf '%s\\n' 'brew: executable unavailable in the login PATH and Homebrew prefixes' >&2; exit 127".into(),
+            ],
+        },
+    };
+    Ok(CommandSpec {
+        program,
+        cwd,
+        ..Default::default()
+    })
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
 fn command(request: &PackageRequest<'_>, cwd: Option<PathBuf>) -> Result<CommandSpec, String> {
     Ok(CommandSpec {
         program: Program::UserShell {

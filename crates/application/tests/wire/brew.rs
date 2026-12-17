@@ -67,6 +67,15 @@ pub(super) fn samples(common: &mut BTreeMap<&str, Value>) {
     );
     common.insert("BrewSession", json!([session]));
     common.insert(
+        "BrewSetupRequest",
+        json!([
+            flyenv_core::package_manager::homebrew::setup::SetupRequest {
+                session: session.clone(),
+                chinese: true
+            }
+        ]),
+    );
+    common.insert(
         "RelatedInstall",
         json!([RelatedInstall {
             session: session.clone(),

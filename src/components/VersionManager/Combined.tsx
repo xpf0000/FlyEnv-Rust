@@ -73,7 +73,8 @@ export function combinedVersions(def: Definition, sessions: TerminalSessions, cu
           // A successful empty Rust snapshot is cached too. Recheck it only on re-entry.
           if (!list.fetching() && (!loaded || !list.installations().length)) void scan(loaded)
         } else if (value === "static") return archive?.source.enter()
-        else if (manager() && (value !== "brew" || !operations.ownBrewTerminal())) void catalogs.load(manager()!)
+        else if (value === "brew") operations.loadBrew()
+        else if (manager()) void catalogs.load(manager()!)
       })
     })
     const titles = { static: "Static", brew: "Homebrew", port: "MacPorts" }

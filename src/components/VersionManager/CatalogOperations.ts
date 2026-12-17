@@ -22,6 +22,7 @@ interface Owner {
 
 export class CatalogOperations extends PackageTaskController {
   private checked = false
+  private visitedBrew = false
   get portPresenceOnly() { return this.owner.portPresenceOnly }
   get conflictTip() { return this.owner.conflictTip }
   get tap() {
@@ -46,7 +47,14 @@ export class CatalogOperations extends PackageTaskController {
       },
     })
     this.updates = brewUpdates(sessions)
+    this.unwatchSetup = this.updates.watchSetup(async () => {
+      if (this.active && (this.visitedBrew || this.catalogs.brew.loading() || this.catalogs.brew.error() || this.catalogs.brew.data())) {
+        const loaded = await this.catalogs.load("brew", true)
+        if (loaded && this.active) await this.owner.installed()
+      }
+    })
   }
+  private readonly unwatchSetup: () => void
   readonly updates: BrewUpdates
   private updateOwner() {
     return { ...this.owner, catalog: () => this.catalogs.load("brew", true) }
@@ -66,6 +74,14 @@ export class CatalogOperations extends PackageTaskController {
       this.removing.set(false)
     }
   }
+  loadBrew() {
+    this.visitedBrew = true
+    if (!this.updates.installingBrew() && !this.ownBrewTerminal()) void this.catalogs.load("brew")
+  }
+  setupBrew(chinese: boolean) {
+    if (!this.active || this.brewBusy() || this.catalogs.brew.error()?.code !== "managerMissing") return
+    this.updates.setup(this.updateOwner(), chinese)
+  }
   ownBrewTerminal() {
     return !this.updates.relatedBin() && this.updates.visible() && this.updates.owns(this.owner.module)
   }
@@ -76,6 +92,7 @@ export class CatalogOperations extends PackageTaskController {
     return this.removing() || super.pending() || this.updates.owns(this.owner.module)
   }
   override dispose() {
+    this.unwatchSetup()
     this.updates.dispose(this.owner.module)
     super.dispose()
   }

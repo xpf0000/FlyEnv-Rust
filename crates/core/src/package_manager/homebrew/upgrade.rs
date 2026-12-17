@@ -108,7 +108,7 @@ fn changed() -> Error {
 }
 
 impl Session {
-    fn options(&self, module: &str) -> Result<SessionOptions> {
+    pub(super) fn options(&self, module: &str) -> Result<SessionOptions> {
         let invalid = |_| Error::new("argument", "Invalid terminal size");
         Ok(SessionOptions {
             key: self.key.clone(),

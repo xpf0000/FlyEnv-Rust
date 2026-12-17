@@ -51,6 +51,7 @@
   "BrewUpgradeRequest": {"session":"BrewSession","previewId":"string","keepOldVersions":"boolean"},
   "RelatedRemoval": {"bin":"string","source":"PackageSource","managerPath":"string","name":"string","revision":"string","confirmed":"boolean"},
   "RelatedInstall": {"session":"BrewSession","bin":"string","source":"PackageSource","managerPath":"string","name":"string"},
+  "BrewSetupRequest": {"session":"BrewSession","chinese":"boolean"},
   "BrewCleanupRequest": {"session":"BrewSession","selection":"BrewSelection"},
   "BrewCancel": {"key":"string"},
   "VersionRemoval": {"version":"string","confirmed":"boolean","confirmation?":"string","removalIdentity?":"string"},

@@ -316,7 +316,9 @@ def exercise(step, shot, ref, root, cert, key):
     step(press("tab-logs") + displayed("当前无日志" if zh else "No Logs") + enabled("log-clear", False)
          + shot("log-empty") + press("tab-versions") + wait("tab-brew")
          + absent("tab-port") + absent("tab-static")
-         + displayed("未找到 Homebrew。" if zh else "Homebrew was not found.") + shot("initial-no-brew"))
+         + wait("brew-missing") + enabled("brew-install")
+         + displayed("如需安装 Homebrew, 可点击安装按钮进行安装" if zh else
+                     "To install Homebrew, click the install button to proceed") + shot("initial-no-brew"))
 
 
 def run(base, output, ref, seed_only):

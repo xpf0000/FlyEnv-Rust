@@ -10,6 +10,7 @@ use std::{
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
     process::Command,
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
@@ -29,6 +30,45 @@ const SUPPORT_PATHS: &[&str] = &[
     "/usr/bin",
     "/usr/sbin",
 ];
+
+// Package catalogs and installation discovery share one login PATH. Re-reading
+// this for each query would source the user's shell profile on every cache hit.
+static HOMEBREW_PATH: Mutex<Option<Arc<[PathBuf]>>> = Mutex::new(None);
+static HOMEBREW_LOAD: Mutex<()> = Mutex::new(());
+
+pub fn homebrew_path() -> Arc<[PathBuf]> {
+    load_homebrew_path(false)
+}
+
+pub(crate) fn prepare_homebrew_path(refresh: bool) {
+    load_homebrew_path(refresh);
+}
+
+fn load_homebrew_path(refresh: bool) -> Arc<[PathBuf]> {
+    let cached = || HOMEBREW_PATH.lock().unwrap_or_else(|e| e.into_inner());
+    if !refresh && let Some(path) = cached().clone() {
+        return path;
+    }
+    // Keep serving the previous revision while a single loader runs the
+    // explicit refresh. Cold readers join an in-progress initial load.
+    let _loading = HOMEBREW_LOAD.lock().unwrap_or_else(|e| e.into_inner());
+    if !refresh && let Some(path) = cached().clone() {
+        return path;
+    }
+    let inherited: Variables = env::vars_os().collect();
+    match read(inherited.clone()) {
+        Ok((_, path)) => {
+            let path = Arc::from(path);
+            *cached() = Some(Arc::clone(&path));
+            path
+        }
+        // Cancellation must leave the previous snapshot available and must
+        // not initialize the cache with an interrupted shell's fallback.
+        Err(_) => cached()
+            .clone()
+            .unwrap_or_else(|| path_list(&inherited).into()),
+    }
+}
 
 pub fn read(inherited: Variables) -> io::Result<(Variables, Vec<PathBuf>)> {
     let default = User::from_uid(geteuid())

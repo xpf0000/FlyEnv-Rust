@@ -10,6 +10,11 @@ import { packageCommand, type Manager, type ManagerCatalog } from "./PackageSour
 import { CleanupOldVersions } from "./brew/CleanupOldVersions"
 
 registerMessages("managerCatalog", {
+  brewMissing: ["is not found", "未检测到"],
+  brewInstall: ["To install Homebrew, click the install button to proceed", "如需安装 Homebrew, 可点击安装按钮进行安装"],
+  brewGuide: ["You can also click on this link", "也可以点击此链接"],
+  brewDocumentation: ["Follow the documentation to install.", "按照文档说明自行安装. 使用国内链接安装时, 注意不要跳过Homebrew-Core. 需要完整安装"],
+  brewUnavailable: ["At this location {bin}, Homebrew executable files were detected.\nHowever, FlyEnv cannot call them. Error message:\n{error}", "在此位置{bin}, 检测到 Homebrew 的可执行文件. \n但是FlyEnv 无法调用. 错误信息: \n{error}"],
   library: ["Library", "库"],
   available: ["Available version", "可用版本"],
   exited: ["Package command exited with code {code}.", "包管理器命令已退出，返回码为 {code}。"],
@@ -95,11 +100,26 @@ export function ManagerTable(p: {
         unsupported_platform: "unsupported",
       }) as Record<string, string>
     )[code] ?? "failed"
+  const missingBrew = () => !port() && p.catalog.error()?.code === "managerMissing"
+  const brokenBrew = () => !port() && p.catalog.error()?.code === "brewUnavailable"
+  const diagnostic = () => {
+    const [bin, ...error] = (p.catalog.error()?.message ?? "").split("\n")
+    return t("managerCatalog.brewUnavailable", { bin, error: error.join("\n") })
+  }
   const missingPort = () => port() && p.catalog.error()?.code === "managerMissing"
   return (
     <View class="flex-1 min-h-0" onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <If when={missingPort()}><MacPortsHelp /></If>
-      <If when={!missingPort()}>
+      <If when={missingBrew()}>
+        <BrewHelp disabled={busy() || p.catalog.loading() || !p.operations?.setupBrew}
+          install={() => p.operations?.setupBrew?.(locale() === "zh-CN")} />
+      </If>
+      <If when={brokenBrew()}>
+        <Scroll class="flex-1 p-5" testID="brew-unavailable">
+          <Text class={font + " font-mono leading-6 select-text"}>{diagnostic()}</Text>
+        </Scroll>
+      </If>
+      <If when={!missingPort() && !missingBrew() && !brokenBrew()}>
       <If when={p.catalog.error()}>
         <View class="gap-1 p-3 border-b border-border">
           <Text class="text-sm text-destructive">
@@ -117,7 +137,7 @@ export function ManagerTable(p: {
               id="catalog-add-tap"
               label={t("managerCatalog.tap", { tap: p.operations?.tap ?? "" })}
               disabled={p.catalog.loading() || busy()}
-              onPress={() => p.operations?.prepare()}
+              onPress={() => p.operations?.prepare?.()}
             />
           </If>
           <If when={!!p.catalog.data()}>
@@ -128,7 +148,7 @@ export function ManagerTable(p: {
       <If when={!port() && !!p.catalog.data()?.missingTap && p.catalog.data()?.missingTap === p.operations?.tap && !p.catalog.error()}>
         <View class="flex-row items-center px-3 py-1">
           <Action id="catalog-add-tap" label={t("managerCatalog.tap", { tap: p.operations?.tap ?? "" })}
-            disabled={p.catalog.loading() || busy()} onPress={() => p.operations?.prepare()} />
+            disabled={p.catalog.loading() || busy()} onPress={() => p.operations?.prepare?.()} />
         </View>
       </If>
       <If when={!port() && !!p.catalog.updates?.error()}>
@@ -152,7 +172,7 @@ export function ManagerTable(p: {
               <TableHead style={{ width: installedWidth() }} class="items-center px-2">
                 <Text class={heading()}>{t("isInstalled")}</Text>
               </TableHead>
-              <If when={!!p.operations}>
+              <If when={!!p.operations?.run}>
                 <TableHead style={{ width: actionWidth() }} class="items-center px-2">
                   <Text class={heading()}>{t("action")}</Text>
                 </TableHead>
@@ -259,7 +279,7 @@ export function ManagerTable(p: {
                         </Text>
                       </If>
                     </TableCell>
-                    <If when={!!p.operations}>
+                    <If when={!!p.operations?.run}>
                       <TableCell style={{ width: actionWidth() }}
                         class="flex-row flex-wrap justify-center items-center gap-3 px-2 py-2">
                         <If when={!!p.operations?.upgrade && !!snapshot()?.outdated}>
@@ -281,7 +301,7 @@ export function ManagerTable(p: {
                           accessibilityLabel={t(row().installed.length ? "uninstall" : "install")}
                           class={port() && !presence() ? button + " h-8 px-2" : brewLink}
                           disabled={blocked()}
-                          onPress={() => p.operations?.run(p.manager, row())}
+                          onPress={() => p.operations?.run?.(p.manager, row())}
                         >
                           <Text class="text-sm text-primary">{t(row().installed.length ? "uninstall" : "install")}</Text>
                         </Button>
@@ -310,6 +330,33 @@ export function ManagerTable(p: {
       </If>
     </View>
   )
+}
+
+function BrewHelp(p: { disabled: boolean; install(): void }) {
+  const zh = () => locale() === "zh-CN"
+  const guide = () => "https://flyenv.com/" + (zh() ? "zh/" : "") + "guide/getting-started.html#macos-1"
+  const text = font + " font-mono leading-6 select-text"
+  return <Scroll class="flex-1" testID="brew-missing">
+    <View class="p-5 items-start">
+      <View class="flex-row items-center gap-2">
+        <If when={zh()}><Text class={text}>{t("managerCatalog.brewMissing")}</Text></If>
+        <Link testID="brew-site" class="focus-visible:outline" href="https://brew.sh/" accessibilityLabel="Homebrew">
+          <Text class="text-sm leading-6 text-[#4096ff]">Homebrew</Text>
+        </Link>
+        <If when={!zh()}><Text class={text}>{t("managerCatalog.brewMissing")}</Text></If>
+      </View>
+      <Text class={text}>{t("managerCatalog.brewInstall")}</Text>
+      <Text class={text}>{t("managerCatalog.brewGuide")}</Text>
+      <Link testID="brew-install-help" class="focus-visible:outline" href={guide()} accessibilityLabel={guide()}>
+        <Text class="text-sm leading-6 text-[#4096ff]">{guide()}</Text>
+      </Link>
+      <Text class={text}>{t("managerCatalog.brewDocumentation")}</Text>
+      <Button testID="brew-install" class={button + " mt-5 h-8 px-[15px] rounded bg-primary hover:bg-primary-hover"}
+        disabled={p.disabled} accessibilityLabel={t("install")} onPress={p.install}>
+        <Text class="text-sm text-primary-foreground">{t("install")}</Text>
+      </Button>
+    </View>
+  </Scroll>
 }
 
 function MacPortsHelp() {

@@ -191,6 +191,15 @@ pub(crate) fn invoke(
             )?)
         }
         #[cfg(target_os = "macos")]
+        "brewSetup" => {
+            module.package_catalog().ok_or_else(unsupported)?;
+            encode(
+                runtime
+                    .packages
+                    .open_setup(&runtime.terminals, name, parse(body)?)?,
+            )
+        }
+        #[cfg(target_os = "macos")]
         "brewCleanup" => {
             let spec = module.package_catalog().ok_or_else(unsupported)?;
             encode(runtime.packages.open_cleanup(
@@ -236,6 +245,12 @@ pub(crate) fn invoke(
                 source: flyenv_module_api::package_catalog::PackageSource,
             }
             let query: CatalogQuery = parse(body)?;
+            #[cfg(target_os = "macos")]
+            if query.source == flyenv_module_api::package_catalog::PackageSource::Brew
+                && let Some(environment) = registry.environment.as_deref()
+            {
+                flyenv_core::package_manager::catalog::availability::check_brew(environment)?;
+            }
             if module.empty_package_catalog(query.source) {
                 flyenv_core::package_manager::catalog::locate(query.source, false)?.ok_or_else(
                     || Error::new("managerMissing", "Package manager is not installed"),

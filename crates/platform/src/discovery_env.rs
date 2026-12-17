@@ -41,6 +41,9 @@ impl SearchPaths {
             }
             prefixes.extend(env::var_os("HOMEBREW_PREFIX").map(PathBuf::from));
             Self {
+                #[cfg(target_os = "macos")]
+                path: crate::macos_login::homebrew_path().to_vec(),
+                #[cfg(not(target_os = "macos"))]
                 path: env::var_os("PATH")
                     .map(|v| env::split_paths(&v).collect())
                     .unwrap_or_default(),
@@ -94,6 +97,8 @@ fn file_id(path: &Path) -> Option<FileId> {
 #[derive(Debug, PartialEq, Eq)]
 struct Manager {
     bin: FileId,
+    #[cfg(target_os = "macos")]
+    entry: PathBuf,
     brew_script: Option<FileId>,
     shellenv_script: Option<FileId>,
 }
@@ -110,19 +115,19 @@ impl Inputs {
         inferred.extend(paths.cellar.iter().cloned());
         let mut managers = Vec::new();
         let mut seen = BTreeSet::new();
-        let dirs: BTreeSet<_> = paths
-            .prefixes
-            .iter()
-            .map(|p| p.join("bin"))
-            .chain(paths.path.iter().cloned())
-            .collect();
+        let extra_dirs = paths.prefixes.iter().map(|p| p.join("bin"));
+        #[cfg(target_os = "macos")]
+        let dirs = paths.path.iter().cloned().chain(extra_dirs);
+        #[cfg(not(target_os = "macos"))]
+        let dirs: BTreeSet<_> = extra_dirs.chain(paths.path.iter().cloned()).collect();
         for dir in dirs {
             for name in ["brew", "nanobrew", "nb"] {
                 if name == "nb" && !dir.ends_with("nanobrew/bin") && !dir.ends_with(".nanobrew/bin")
                 {
                     continue;
                 }
-                let Some(bin) = file_id(&dir.join(name)).filter(|id| id.executable) else {
+                let entry = dir.join(name);
+                let Some(bin) = file_id(&entry).filter(|id| id.executable) else {
                     continue;
                 };
                 for prefix in [dir.parent(), bin.path.parent().and_then(Path::parent)]
@@ -150,6 +155,8 @@ impl Inputs {
                     .and_then(|p| file_id(&p.join("cmd/shellenv.sh")));
                 managers.push(Manager {
                     bin,
+                    #[cfg(target_os = "macos")]
+                    entry,
                     brew_script,
                     shellenv_script,
                 });
@@ -191,13 +198,18 @@ struct ManagerRoots {
 
 fn homebrew_roots(manager: &Manager, deadline: Instant) -> io::Result<ManagerRoots> {
     let mut roots = BTreeSet::new();
+    // The link's location can determine the prefix Homebrew reports.
+    #[cfg(target_os = "macos")]
+    let executable = &manager.entry;
+    #[cfg(not(target_os = "macos"))]
+    let executable = &manager.bin.path;
     let run = |args: &[&str]| -> io::Result<Option<Vec<u8>>> {
         crate::command::check_active()?;
         let Some(left) = deadline.checked_duration_since(Instant::now()) else {
             return Ok(None);
         };
         let output = crate::command::command_output_checked(
-            std::process::Command::new(&manager.bin.path).args(args),
+            std::process::Command::new(executable).args(args),
             left,
             crate::command::check_active,
         );
@@ -337,6 +349,8 @@ struct State {
     value: Option<Arc<Snapshot>>,
     error: Option<(io::ErrorKind, String)>,
     active: Option<Cancellation>,
+    refreshing_paths: Option<Cancellation>,
+    refresh_paths: bool,
     explicit: bool,
     started: bool,
     requested: bool,
@@ -355,6 +369,7 @@ impl State {
 }
 struct Shared {
     paths: Box<dyn Fn() -> SearchPaths + Send + Sync>,
+    load_paths: Option<fn(bool)>,
     state: Mutex<State>,
     changed: Condvar,
 }
@@ -403,10 +418,19 @@ impl Shared {
                 return;
             }
             state.requested = false;
+            let refresh = std::mem::take(&mut state.refresh_paths);
+            if let Some(load) = self.load_paths {
+                let token = Cancellation::default();
+                state.refreshing_paths = Some(token.clone());
+                drop(state);
+                token.run(|| load(refresh));
+                state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                state.refreshing_paths = None;
+            }
             drop(state);
             self.observe();
             let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            if state.closed || state.value.is_some() {
+            if state.closed || state.value.is_some() || state.refresh_paths {
                 continue;
             }
             let Some(inputs) = state.inputs.as_ref().map(Arc::clone) else {
@@ -445,7 +469,7 @@ impl Shared {
                 .spawn(move || shared.worker())?;
             state.started = true;
         }
-        if state.active.is_none() && state.value.is_none() {
+        if state.active.is_none() && state.refreshing_paths.is_none() && state.value.is_none() {
             state.requested = true;
             state.error = None;
             self.changed.notify_all();
@@ -463,14 +487,22 @@ pub struct DiscoveryEnvironment {
 }
 impl Default for DiscoveryEnvironment {
     fn default() -> Self {
-        Self::with_paths(SearchPaths::system)
+        #[cfg(target_os = "macos")]
+        let load = Some(crate::macos_login::prepare_homebrew_path as fn(bool));
+        #[cfg(not(target_os = "macos"))]
+        let load = None;
+        Self::with_paths(SearchPaths::system, load)
     }
 }
 impl DiscoveryEnvironment {
-    fn with_paths(paths: impl Fn() -> SearchPaths + Send + Sync + 'static) -> Self {
+    fn with_paths(
+        paths: impl Fn() -> SearchPaths + Send + Sync + 'static,
+        load: Option<fn(bool)>,
+    ) -> Self {
         Self {
             shared: Arc::new(Shared {
                 paths: Box::new(paths),
+                load_paths: load,
                 state: Default::default(),
                 changed: Default::default(),
             }),
@@ -503,6 +535,7 @@ impl DiscoveryEnvironment {
                 state.invalidate();
                 state.explicit = true;
                 state.requested = true;
+                state.refresh_paths = true;
                 self.shared.changed.notify_all();
             }
         }
@@ -531,7 +564,7 @@ impl DiscoveryEnvironment {
             if let Some((kind, message)) = &state.error {
                 return Err(io::Error::new(*kind, message.clone()));
             }
-            if state.active.is_none() && !state.requested {
+            if state.active.is_none() && state.refreshing_paths.is_none() && !state.requested {
                 state.requested = true;
                 self.shared.changed.notify_all();
             }
@@ -580,6 +613,9 @@ impl DiscoveryEnvironment {
         }
         state.closed = true;
         if let Some(active) = &state.active {
+            active.cancel();
+        }
+        if let Some(active) = &state.refreshing_paths {
             active.cancel();
         }
         self.shared.changed.notify_all();

@@ -6,6 +6,7 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
+| 公共 Homebrew 安装入口 | [HBS01–10](modules/brew-setup.md) 的缺失页、取消和拒绝已在 OpenSearch 双语实窗复验。登录 PATH 顺序、统一入口和显式重检通过隔离测试，连续查询增加的 shell 和版本探测均为零。跨模块重挂、组合页及提权后的取消继续验收。 [实窗与登录检测](evidence/macos/brew-setup/) · [独立后审](reviews/brew-setup-post.md) |
 | PHP 项目 | [PHPJ1–5](modules/php-projects.md) 第一标签已接入。[实测](evidence/macos/php-projects.md)双 PHP HTTP、独立 FPM、侧栏启停、重开、快编换 CLI 和十组对照。[后审](reviews/php-projects-post.md)修正冷启动状态及 FPM 失败传播。终端授权、外部 PID、旧数据与托盘实点待验。 |
 | PHP 新建项目 | [PHPN1–6](modules/php-create.md) 两个普通入口、跨页恢复、冲突重试、真实离线 Composer、站点保存和 Nginx/FPM [实测](evidence/macos/php-create.md)。[后审](reviews/php-create-post.md)补晚取消、回执丢失、受管 PHAR 副本、站点默认 PHP 与静态确认。原生目录面板、代理设置和在线创建待验。|
 | 项目编辑与运行中保存 | [LPE1–6](modules/language-project-editor.md) 已验证[双语三语言抽屉和两组运行中服务](evidence/macos/language-project-editor.md)。[复审](reviews/language-project-editor-post.md)后修正无权限文件及版本探测期间的并发修改，冲突保留原 PID。系统选择器、IME、sudo 与外部 PID 仍待验。 |

@@ -10,6 +10,8 @@ import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
 import { registerMessages, t } from "../../lang"
 import { fail } from "../../core/Notification"
+import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
 import { versionTabs } from "../../components/VersionManager/Navigation"
 import VersionManager from "../../components/VersionManager/Index"
@@ -22,7 +24,7 @@ registerMessages("rabbitmq", {
   log: ["Log", "日志"],
 })
 
-export function createRabbitMQModule() {
+export function createRabbitMQModule(sessions: TerminalSessions) {
   return lazyService({
     typeFlag: "rabbitmq", moduleType: "cacheAndQueue", label: { en: "RabbitMQ", zh: "RabbitMQ" },
     icon: "rabbitmq", asideIndex: 12, isService: true, isTray: true, platforms: ["macOS", "Linux"],
@@ -31,6 +33,15 @@ export function createRabbitMQModule() {
     const client = new ModuleClient<Installation, Operations>("rabbitmq")
     const { list, provider } = serviceInstallationTable("rabbitmq", "RabbitMQ", client, current, { switchVersion: bin => client.control("start", bin) })
     const catalogs = new PackageSources(platform.os, false, client)
+    const setup = new CatalogOperations(sessions, catalogs, {
+      module: "rabbitmq", label: "RabbitMQ", installed: list.refreshAfterChange,
+    })
+    const operations = {
+      loadBrew: () => setup.loadBrew(),
+      setupBrew: (chinese: boolean) => setup.setupBrew(chinese),
+      updates: setup.updates,
+      brewBusy: () => setup.brewBusy(),
+    }
     const navigation = versionTabs(catalogs.options.length > 0)
     const openManagement = async () => {
       try {
@@ -69,7 +80,7 @@ export function createRabbitMQModule() {
           <If when={list.running() && list.service()?.bin === list.current()?.bin}>
             <IconButton id="rabbitmq-management" name="http" label={t("rabbitmq.management")} onPress={() => void openManagement()} />
           </If>} /> },
-      { id: "versions", title: () => t("versions"), page: () => <VersionManager provider={{catalogs}} /> },
+      { id: "versions", title: () => t("versions"), page: () => <VersionManager provider={{catalogs, operations}} /> },
       { id: "config", title: () => t("config"), page: documents.config },
       { id: "logs", title: () => t("rabbitmq.log"), page: documents.log },
     ]
@@ -90,11 +101,11 @@ export function createRabbitMQModule() {
       startupTargets: serviceTargets(list, scan),
       initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
       monitor: list.serviceInUse,
-      inUse: () => list.serviceInUse() || documents.busy(),
+      inUse: () => list.serviceInUse() || documents.busy() || setup.pending(),
       dirty: documents.dirty,
       tick: () => { void list.refreshStatus() },
       refreshInstalled: () => { void list.refreshAfterChange() },
-      dispose: () => { catalogs.dispose(); list.invalidate() },
+      dispose: () => { setup.dispose(); catalogs.dispose(); list.invalidate() },
     }
   })
 }

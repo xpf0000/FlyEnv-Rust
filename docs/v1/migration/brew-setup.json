@@ -1,0 +1,300 @@
+[
+  {
+    "id": "HBS01",
+    "owner": "来源和卡片",
+    "source": [
+      "src/render/components/VersionManager/index.vue",
+      "src/render/components/VersionManager/all.vue"
+    ],
+    "implementation": [
+      "src/components/VersionManager/Index.tsx",
+      "src/components/VersionManager/Combined.tsx"
+    ],
+    "acceptance": "docs/v1/modules/brew-setup.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "reviews": {
+      "pre": "docs/v1/reviews/brew-setup-pre.md",
+      "post": "docs/v1/reviews/brew-setup-post.md"
+    },
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": []
+  },
+  {
+    "id": "HBS02",
+    "owner": "登录 PATH 与探测缓存",
+    "source": [
+      "src/shared/EnvSyncLocal.ts",
+      "src/main/utils/CheckBrew.ts"
+    ],
+    "implementation": [
+      "crates/platform/src/macos_login.rs",
+      "crates/platform/src/discovery_env.rs",
+      "crates/core/src/package_manager/catalog/availability.rs"
+    ],
+    "acceptance": "docs/v1/modules/brew-setup.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "reviews": {
+      "pre": "docs/v1/reviews/brew-setup-pre.md",
+      "post": "docs/v1/reviews/brew-setup-post.md"
+    },
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/brew-setup/login-discovery.log"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-application --test discovery_environment -- --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/brew-setup/login-discovery.log"
+      }
+    }
+  },
+  {
+    "id": "HBS03",
+    "owner": "失败诊断",
+    "source": [
+      "src/render/components/VersionManager/brew/index.vue",
+      "src/render/components/VersionManager/brew/setup.ts"
+    ],
+    "implementation": [
+      "crates/core/src/package_manager/catalog/availability.rs",
+      "src/components/VersionManager/ManagerTable.tsx"
+    ],
+    "acceptance": "docs/v1/modules/brew-setup.md",
+    "depends": [
+      "HBS02"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "reviews": {
+      "pre": "docs/v1/reviews/brew-setup-pre.md",
+      "post": "docs/v1/reviews/brew-setup-post.md"
+    },
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": []
+  },
+  {
+    "id": "HBS04",
+    "owner": "安装引导",
+    "source": [
+      "src/render/components/VersionManager/brew/index.vue",
+      "src/lang/en/versionmanager.json",
+      "src/lang/zh/versionmanager.json"
+    ],
+    "implementation": [
+      "src/components/VersionManager/ManagerTable.tsx"
+    ],
+    "acceptance": "docs/v1/modules/brew-setup.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "reviews": {
+      "pre": "docs/v1/reviews/brew-setup-pre.md",
+      "post": "docs/v1/reviews/brew-setup-post.md"
+    },
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/brew-setup/window.log"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-brew-setup.py --screenshots-dir <output>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/brew-setup/window.log"
+      }
+    }
+  },
+  {
+    "id": "HBS05",
+    "owner": "受管任务准入",
+    "source": [
+      "src/render/components/VersionManager/brew/setup.ts",
+      "src/render/components/VersionManager/setupAll.ts"
+    ],
+    "implementation": [
+      "src/components/VersionManager/brew/Updates.ts",
+      "crates/core/src/package_manager/homebrew.rs"
+    ],
+    "acceptance": "docs/v1/modules/brew-setup.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "reviews": {
+      "pre": "docs/v1/reviews/brew-setup-pre.md",
+      "post": "docs/v1/reviews/brew-setup-post.md"
+    },
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": []
+  },
+  {
+    "id": "HBS06",
+    "owner": "双语安装脚本",
+    "source": [
+      "static/sh/macOS/brew-install.sh",
+      "static/sh/macOS/brew-install-en.sh"
+    ],
+    "implementation": [
+      "crates/core/src/package_manager/homebrew/setup.rs"
+    ],
+    "acceptance": "docs/v1/modules/brew-setup.md",
+    "depends": [
+      "HBS02"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "reviews": {
+      "pre": "docs/v1/reviews/brew-setup-pre.md",
+      "post": "docs/v1/reviews/brew-setup-post.md"
+    },
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": []
+  },
+  {
+    "id": "HBS07",
+    "owner": "终端重挂",
+    "source": [
+      "src/render/util/XTerm.ts",
+      "src/main/core/NodePTY.ts"
+    ],
+    "implementation": [
+      "src/components/VersionManager/brew/Updates.ts",
+      "src/components/VersionManager/CatalogOperations.ts"
+    ],
+    "acceptance": "docs/v1/modules/brew-setup.md",
+    "depends": [
+      "HBS05"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "reviews": {
+      "pre": "docs/v1/reviews/brew-setup-pre.md",
+      "post": "docs/v1/reviews/brew-setup-post.md"
+    },
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": []
+  },
+  {
+    "id": "HBS08",
+    "owner": "取消与退出",
+    "source": [
+      "src/render/components/VersionManager/index.vue",
+      "src/render/components/VersionManager/all.vue",
+      "src/render/components/VersionManager/setupAll.ts"
+    ],
+    "implementation": [
+      "src/components/VersionManager/brew/Updates.ts",
+      "crates/core/src/package_manager/homebrew/setup.rs"
+    ],
+    "acceptance": "docs/v1/modules/brew-setup.md",
+    "depends": [
+      "HBS05"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "reviews": {
+      "pre": "docs/v1/reviews/brew-setup-pre.md",
+      "post": "docs/v1/reviews/brew-setup-post.md"
+    },
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/brew-setup/window.log"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-brew-setup.py --screenshots-dir <output>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/brew-setup/window.log"
+      }
+    }
+  },
+  {
+    "id": "HBS09",
+    "owner": "确认和重查",
+    "source": [
+      "src/render/components/VersionManager/brew/setup.ts",
+      "src/main/core/IPCHandler.ts"
+    ],
+    "implementation": [
+      "src/components/VersionManager/CatalogOperations.ts",
+      "src/components/VersionManager/brew/Updates.ts"
+    ],
+    "acceptance": "docs/v1/modules/brew-setup.md",
+    "depends": [
+      "HBS02"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "reviews": {
+      "pre": "docs/v1/reviews/brew-setup-pre.md",
+      "post": "docs/v1/reviews/brew-setup-post.md"
+    },
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": []
+  },
+  {
+    "id": "HBS10",
+    "owner": "消费者边界",
+    "source": [
+      "plugins/mysql-cluster/render/Versions.vue",
+      "plugins/mariadb-cluster/render/Versions.vue"
+    ],
+    "implementation": [
+      "src/components/VersionManager/Provider.ts",
+      "src/components/VersionManager/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/brew-setup.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "reviews": {
+      "pre": "docs/v1/reviews/brew-setup-pre.md",
+      "post": "docs/v1/reviews/brew-setup-post.md"
+    },
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": []
+  }
+]

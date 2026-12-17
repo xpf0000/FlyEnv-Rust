@@ -29,7 +29,7 @@ export function PackageTerminal(p: { task: BrewUpdates }) {
   let detach: (() => void) | undefined
   cleanup(() => detach?.())
   return <View class="flex-1 min-h-0 overflow-hidden">
-    <If when={!task.port() || !!task.diagnostic()}>
+    <If when={(!task.port() && !task.installingBrew()) || !!task.diagnostic()}>
       <TaskHeader task={task} />
     </If>
     <View class={task.port() ? "flex-1 min-h-0 px-5 pt-5 pb-[22px]" : "flex-1 min-h-0 p-5"}>

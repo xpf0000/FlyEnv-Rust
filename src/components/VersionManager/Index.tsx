@@ -46,7 +46,8 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
       if (extra()) return
       if (value === "static") return providers.static?.enter()
       if (value) {
-        if (value !== "brew" || !providers.operations?.ownBrewTerminal?.()) void providers.catalogs?.load(value)
+        if (value === "brew" && providers.operations?.loadBrew) providers.operations.loadBrew()
+        else void providers.catalogs?.load(value)
       } else providers.catalogs?.detectDefault()
     })
   })
@@ -114,7 +115,9 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
       <If when={!source() && !extra()}>
         <Empty label={t(options().length ? "loading" : "unavailable")} />
       </If>
-      <If when={source() === "brew" && !!p.provider.brew}>
+      <If when={source() === "brew" && !!p.provider.brew &&
+        !p.provider.operations?.updates?.installingBrew() &&
+        (!catalog() || (!catalog()!.loading() && !catalog()!.error() && !!catalog()!.data()))}>
         <View class="flex-row flex-wrap items-center gap-2 border-t border-border px-3 py-2">
           <Text class={faint}>{p.provider.brew?.formula}</Text>
           <Action

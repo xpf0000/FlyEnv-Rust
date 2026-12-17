@@ -1,6 +1,6 @@
 import { signal } from "nsh"
 import {
-  BackendError, request, type BrewCancel, type BrewCleanupRequest, type BrewFormulaSnapshot,
+  BackendError, request, type BrewCancel, type BrewSetupRequest, type BrewCleanupRequest, type BrewFormulaSnapshot,
   type BrewSelection, type BrewUpgradePreview, type BrewUpgradeRequest, type PackageRow, type RelatedInstall,
 } from "../../../bridge"
 import { fail, notify } from "../../../core/Notification"
@@ -86,9 +86,20 @@ export class BrewUpdates {
   private logs = ""
   private sequence = 0
   private upgrade = false
+  private setupId?: number
+  private resumeSetup?: () => Promise<TerminalOpened>
+  readonly installingBrew = signal(false)
+  private readonly setupListeners = new Set<() => Promise<void>>()
+  watchSetup(refresh: () => Promise<void>) {
+    this.setupListeners.add(refresh)
+    return () => { this.setupListeners.delete(refresh) }
+  }
+  setup(owner: Owner, chinese: boolean) {
+    if (!this.busy()) this.launch(owner, { chinese })
+  }
 
   busy() {
-    return ["checking", "stopping", "running", "refreshing", "unknown"].includes(this.phase()) || !!this.preview()
+    return this.installingBrew() || ["checking", "stopping", "running", "refreshing", "unknown"].includes(this.phase()) || !!this.preview()
   }
   owns(module: string) {
     return this.owner?.module === module && (this.busy() || this.visible())
@@ -175,7 +186,7 @@ export class BrewUpdates {
   installRelated(owner: Owner, managerPath: string, name: string) {
     if (!this.busy() && owner.relatedBin) this.launch(owner, { managerPath, name, bin: owner.relatedBin })
   }
-  private launch(owner: Owner, action: { previewId: string; keepOldVersions: boolean } |
+  private launch(owner: Owner, action: { chinese: boolean } | { previewId: string; keepOldVersions: boolean } |
     { selection: BrewSelection } | { managerPath: string; name: string; bin: string }) {
     if (this.visible()) this.dismiss()
     this.owner = owner
@@ -183,6 +194,7 @@ export class BrewUpdates {
     const token = ++this.sequence
     const key = this.key = "brew:update:" + Date.now() + ":" + token
     this.upgrade = "previewId" in action
+    this.installingBrew.set("chinese" in action)
     this.phase.set("checking")
     this.error.set("")
     this.logs = ""
@@ -191,6 +203,8 @@ export class BrewUpdates {
       namespace: owner.module, key, title: () => owner.source === "port" ? "MacPorts" : "Homebrew", channel: nativeTerminalChannel,
       open: size => {
         const session = { ...size, key, confirmed: !size.resumeOnly }
+        if ("chinese" in action)
+          return request<TerminalOpened>(owner.module + ".brewSetup", { session, ...action } satisfies BrewSetupRequest)
         if ("bin" in action)
           return request<TerminalOpened>(owner.module + ".relatedInstall", {
             session, source: owner.source ?? "brew", ...action,
@@ -200,6 +214,9 @@ export class BrewUpdates {
           : request<TerminalOpened>(owner.module + ".brewCleanup", { session, ...action } satisfies BrewCleanupRequest)
       },
     }
+    if (this.installingBrew()) {
+      this.resumeSetup = () => target.open({ cols: 80, rows: 24, resumeOnly: true })
+    }
     const terminal = new TerminalSession(target, {
       opened: id => {
         if (token !== this.sequence) {
@@ -207,7 +224,10 @@ export class BrewUpdates {
           return
         }
         this.phase.set("running")
-        if (this.cancelRequested()) void target.channel.write(id, "\x03").catch(fail)
+        if (this.installingBrew()) {
+          this.setupId = id
+          if (this.cancelRequested()) void this.closeSetup(true)
+        } else if (this.cancelRequested()) void target.channel.write(id, "\x03").catch(fail)
       },
       focus: () => this.display?.focus(),
       reset: () => { this.logs = ""; this.display?.reset() },
@@ -217,7 +237,7 @@ export class BrewUpdates {
       },
       drained: (id, code, canceled, error) => void this.finish(owner, token, id, code, canceled, error),
       disconnected: (error, stage) => {
-        if (token !== this.sequence) return
+        if (token !== this.sequence || (this.installingBrew() && this.phase() === "refreshing")) return
         const unknown = stage === "read" || !(error instanceof BackendError) || ["native_error", "worker"].includes(error.code)
         this.error.set(detail(error))
         this.phase.set(unknown ? "unknown" : "failed")
@@ -231,7 +251,13 @@ export class BrewUpdates {
     void terminal.attach(false)
   }
   private async finish(owner: Owner, token: number, id: number, code: number, canceled: boolean, postprocess?: string) {
-    if (this.sequence !== token) return
+    if (this.sequence !== token || (this.installingBrew() && this.phase() === "refreshing")) return
+    if (this.installingBrew()) {
+      // Exit zero can also mean refusal. Leave output open until confirmation.
+      if (code !== 0) this.error.set(t("terminalExit", { code }))
+      await this.closeSetup(canceled || this.cancelRequested())
+      return
+    }
     this.phase.set("refreshing")
     const [catalog, installed, related, closed] = await Promise.allSettled([
       Promise.resolve().then(owner.catalog),
@@ -255,28 +281,78 @@ export class BrewUpdates {
     if (canceled && !failed.length && closed.status === "fulfilled") this.dismiss()
     else notify(this.status(), this.error(), messages.length > 0)
   }
+  private async closeSetup(dismiss: boolean) {
+    const token = this.sequence
+    this.phase.set("refreshing")
+    try {
+      // A lost open reply can still leave an admitted PTY. Resume only.
+      if (this.setupId === undefined) this.setupId = (await this.resumeSetup?.())?.id
+      if (token !== this.sequence) return
+      if (this.setupId !== undefined) await nativeTerminalChannel.close(this.setupId)
+    } catch (error) {
+      if (token !== this.sequence) return
+      if (!(error instanceof BackendError && error.message === "terminal.session_missing")) {
+        this.error.set(detail(error))
+        this.phase.set("unknown")
+        return
+      }
+    }
+    if (token !== this.sequence) return
+    this.setupId = undefined
+    this.resumeSetup = undefined
+    this.phase.set(this.error() ? "failed" : "cleaned")
+    if (dismiss) this.dismiss()
+  }
   cancel() {
     if (this.cancelRequested() || !this.owner || this.finished() || !this.visible() || this.phase() === "refreshing") return
     this.cancelRequested.set(true)
-    if (this.phase() === "running") this.write("\x03")
-    else void request<boolean>(this.owner.module + ".brewCancel", {key:this.key} satisfies BrewCancel).catch(fail)
+    if (this.phase() === "running") {
+      if (this.installingBrew()) void this.closeSetup(true)
+      else this.write("\x03")
+    }
+    else if (!this.installingBrew()) void request<boolean>(this.owner.module + ".brewCancel", {key:this.key} satisfies BrewCancel).catch(fail)
+  }
+  private async recheckAfterSetup() {
+    const token = this.sequence
+    this.phase.set("refreshing")
+    try {
+      await request("application.redetectEnvironment", {})
+    } catch (error) {
+      if (token === this.sequence) fail(error)
+    }
+    if (token !== this.sequence) return
+    await Promise.all([...this.setupListeners].map(refresh => refresh().catch(fail)))
+    if (token === this.sequence) this.phase.set("idle")
   }
   dismiss() {
     if (!this.finished()) return
+    if (this.installingBrew() && this.phase() === "unknown") {
+      void this.closeSetup(true)
+      return
+    }
+    const setup = this.installingBrew()
+    this.sequence++
     this.visible.set(false)
     this.terminal?.detach()
     this.terminal = undefined
     this.logs = ""
+    if (setup) {
+      this.setupId = undefined
+      this.resumeSetup = undefined
+      this.installingBrew.set(false)
+    }
     if (this.phase() !== "unknown") {
       this.owner = undefined
       this.relatedBin.set("")
       this.phase.set("idle")
     }
+    if (setup) void this.recheckAfterSetup()
   }
   dispose(module: string) {
-    if (this.owner?.module !== module) return
+    if (this.owner?.module !== module || this.installingBrew()) return
     if (!this.finished()) this.cancel()
     this.sequence++
+    this.installingBrew.set(false)
     this.terminal?.detach()
     this.decline()
     this.visible.set(false)

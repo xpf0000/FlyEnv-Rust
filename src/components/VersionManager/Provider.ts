@@ -43,8 +43,10 @@ export interface VersionManagerProvider {
     portPresenceOnly?: boolean
     conflictTip?(source: string): string
     checkTap?(mounted: () => boolean): void
-    prepare(): void
-    run(source: Manager, row: PackageRow): void
+    loadBrew?(): void
+    setupBrew?(chinese: boolean): void
+    prepare?(): void
+    run?(source: Manager, row: PackageRow): void
     updates?: BrewUpdates
     ownBrewTerminal?(): boolean
     brewBusy?(): boolean

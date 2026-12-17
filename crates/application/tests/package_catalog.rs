@@ -30,45 +30,85 @@ fn package_catalog_demands_a_registered_module_and_a_supported_source() {
 fn failed_brew_probe_preserves_manual_diagnostic_and_other_source() {
     use std::{env, fs, os::unix::fs::PermissionsExt, process::Command};
     const CHILD: &str = "FLYENV_TEST_CATALOG_FALLBACK";
-    if env::var_os(CHILD).is_none() {
-        let tools = tempfile::tempdir().unwrap();
-        for (name, script) in [
-            ("brew", "echo 'Broken Homebrew' >&2; exit 73"),
-            (
-                "port",
-                r#"case "$1" in
+    let Some(root) = env::var_os(CHILD) else {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        fs::create_dir(root.join("fixture bin")).unwrap();
+        // Hide real managers, including the standard Finder paths. Only the
+        // private fixtures can be probed. Never download, authorize or install.
+        let policy = format!(
+            r#"(version 1)(allow default)
+            (deny network-outbound (remote ip "*:*"))
+            (deny file-read* process-exec (regex #"/(brew|port|nanobrew|nb)$"))
+            (allow file-read* process-exec (subpath {}))
+            (deny process-exec (regex #"/(sudo|su|osascript|curl|wget|installer|softwareupdate)$"))"#,
+            json!(root)
+        );
+        let status = Command::new("/usr/bin/sandbox-exec")
+            .arg("-p")
+            .arg(policy)
+            .arg(env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "failed_brew_probe_preserves_manual_diagnostic_and_other_source",
+            ])
+            .env_clear()
+            .env("PATH", root.join("fixture bin"))
+            .env("HOME", &root)
+            .env("TMPDIR", &root)
+            .env("FLYENV_DATA_ROOT", root.join("legacy"))
+            .env(CHILD, &root)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    };
+    let root = std::path::PathBuf::from(root);
+    let tools = root.join("fixture bin");
+    assert_eq!(env::var_os("PATH").unwrap(), tools.as_os_str());
+    let fixture = |name: &str, script: &str| {
+        let path = tools.join(name);
+        let file = tempfile::NamedTempFile::new_in(&tools).unwrap();
+        fs::write(file.path(), format!("#!/bin/sh\n{script}\n")).unwrap();
+        fs::set_permissions(file.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        file.persist(path).unwrap();
+    };
+    fixture(
+        "port",
+        r#"case "$1" in
 version) echo 'Version: 2.10.7';;
 search) printf 'nginx\t1.28.0\twww\tHigh-performance HTTP(S) server\n';;
 installed) echo 'None of the specified ports are installed.';;
 *) exit 74;;
 esac"#,
-            ),
-        ] {
-            let path = tools.path().join(name);
-            fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-            fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
-        }
-        let status = Command::new(env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "failed_brew_probe_preserves_manual_diagnostic_and_other_source",
-            ])
-            .env("PATH", tools.path())
-            .env(CHILD, "1")
-            .status()
-            .unwrap();
-        assert!(status.success());
-        return;
-    }
-    let tmp = tempfile::tempdir().unwrap();
-    let app = AppContext::open(tmp.path().into()).unwrap();
+    );
+    let app = AppContext::open(root.join("data")).unwrap();
+    assert_eq!(
+        app.request("nginx.packageCatalog", r#"{"source":"brew"}"#)
+            .unwrap_err()
+            .code,
+        "managerMissing"
+    );
+    let setup = setup_admission(&app);
+    fixture("brew", "echo 'Broken Homebrew' >&2; exit 73");
+    assert_eq!(
+        app.request("nginx.brewSetup", &setup.to_string())
+            .unwrap_err()
+            .code,
+        "catalogChanged"
+    );
     let managers: Value =
         serde_json::from_str(&app.request("nginx.packageManagers", "{}").unwrap()).unwrap();
     assert_eq!(managers, json!({"brew": false, "port": true}));
     let error = app
         .request("nginx.packageCatalog", r#"{"source":"brew"}"#)
         .unwrap_err();
-    assert_eq!(error.code, "managerFailed");
+    assert_eq!(error.code, "brewUnavailable");
+    assert!(
+        error
+            .message
+            .starts_with(tools.join("brew").to_str().unwrap())
+    );
     assert!(error.to_string().contains("Broken Homebrew"));
     let port: Value = serde_json::from_str(
         &app.request("nginx.packageCatalog", r#"{"source":"port"}"#)
@@ -76,6 +116,81 @@ esac"#,
     )
     .unwrap();
     assert_eq!(port["rows"][0]["version"], "1.28.0");
+
+    // A new executable must invalidate the failed probe in this same app.
+    // A working Cellar alone suffices even if the repository cannot be read.
+    fixture(
+        "brew",
+        r#"case "$*" in
+--cellar) echo "$HOME/Cellar";;
+--prefix) echo "$HOME";;
+"info --json --formula nginx") echo '[{"full_name":"nginx","versions":{"stable":"1.28.1"},"installed":[]}]';;
+*) exit 75;;
+esac"#,
+    );
+    let catalog: Value = serde_json::from_str(
+        &app.request("nginx.packageCatalog", r#"{"source":"brew"}"#)
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(catalog["program"]["path"], json!(tools.join("brew")));
+    assert_eq!(catalog["rows"][0]["version"], "1.28.1");
+    let managers: Value =
+        serde_json::from_str(&app.request("nginx.packageManagers", "{}").unwrap()).unwrap();
+    assert_eq!(managers, json!({"brew":true, "port":true}));
+    fs::remove_file(tools.join("brew")).unwrap();
+    assert_eq!(
+        app.request("nginx.packageCatalog", r#"{"source":"brew"}"#)
+            .unwrap_err()
+            .code,
+        "managerMissing"
+    );
+}
+
+#[cfg(target_os = "macos")]
+fn setup_admission(app: &AppContext) -> Value {
+    let call = |route: &str, body: &Value| {
+        app.request(route, &body.to_string())
+            .map(|v| serde_json::from_str::<Value>(&v).unwrap())
+    };
+    let mut setup = json!({"session":{"key":"test-setup","confirmed":false,"resumeOnly":false,"cols":80,"rows":24},"chinese":false});
+    let route = "nginx.brewSetup";
+    assert_eq!(
+        call("unknown.brewSetup", &setup).unwrap_err().code,
+        "unknown_module"
+    );
+    assert_eq!(call(route, &json!({})).unwrap_err().code, "argument");
+    assert_eq!(
+        call(route, &setup).unwrap_err().message,
+        "terminal.confirmation_required"
+    );
+    setup["session"]["confirmed"] = json!(true);
+    for field in ["command", "path", "script"] {
+        let mut custom = setup.clone();
+        custom[field] = json!("/arbitrary");
+        assert_eq!(call(route, &custom).unwrap_err().code, "argument");
+    }
+    let mut resume = setup.clone();
+    resume["session"]["resumeOnly"] = json!(true);
+    resume["session"]["confirmed"] = json!(false);
+    assert_eq!(
+        call(route, &resume).unwrap_err().message,
+        "terminal.session_missing"
+    );
+    let id = call(route, &setup).unwrap()["id"].clone();
+    assert_eq!(call(route, &resume).unwrap()["id"], id);
+    assert_eq!(call(route, &setup).unwrap()["id"], id);
+    assert_eq!(
+        call("redis.brewSetup", &setup).unwrap_err().message,
+        "terminal.brew_busy"
+    );
+    // Cancel the private PTY at the first prompt without sending any input.
+    call("terminal.close", &json!({"id":id})).unwrap();
+    assert_eq!(
+        call(route, &resume).unwrap_err().message,
+        "terminal.session_missing"
+    );
+    setup
 }
 
 #[cfg(target_os = "macos")]

@@ -1,5 +1,7 @@
 //! Read-only package catalogs. The registered module owns the package name and
 //! the allowed version family. Query output never supplies an executable or shell command.
+#[cfg(target_os = "macos")]
+pub mod availability;
 mod brew;
 #[cfg(target_os = "macos")]
 pub(crate) mod installation;
@@ -22,14 +24,7 @@ use std::{
 
 pub fn locate(source: PackageSource, include_broken: bool) -> Result<Option<PathBuf>> {
     let (name, defaults): (&str, &[&str]) = match source {
-        PackageSource::Brew if cfg!(target_os = "macos") => (
-            "brew",
-            &[
-                "/opt/homebrew/bin",
-                "/usr/local/bin",
-                "/usr/local/Homebrew/bin",
-            ],
-        ),
+        PackageSource::Brew if cfg!(target_os = "macos") => ("brew", &[]),
         PackageSource::Brew if cfg!(target_os = "linux") => {
             ("brew", &["/home/linuxbrew/.linuxbrew/bin"])
         }
@@ -41,7 +36,11 @@ pub fn locate(source: PackageSource, include_broken: bool) -> Result<Option<Path
             ));
         }
     };
-    let mut dirs: Vec<_> = env::split_paths(&env::var_os("PATH").unwrap_or_default()).collect();
+    let mut dirs = match source {
+        #[cfg(target_os = "macos")]
+        PackageSource::Brew => flyenv_platform::macos_login::homebrew_path().to_vec(),
+        _ => env::split_paths(&env::var_os("PATH").unwrap_or_default()).collect::<Vec<_>>(),
+    };
     if matches!(source, PackageSource::Brew) {
         if let Some(prefix) = env::var_os("HOMEBREW_PREFIX") {
             dirs.push(PathBuf::from(prefix).join("bin"));
@@ -81,6 +80,9 @@ pub fn managers(
 ) -> Result<PackageManagers> {
     // The renderer originally uses BrewCellar, and executable discovery for MacPorts.
     let brew = match locate(PackageSource::Brew, false).ok().flatten() {
+        #[cfg(target_os = "macos")]
+        Some(bin) => availability::usable(environment, &bin)?,
+        #[cfg(not(target_os = "macos"))]
         Some(bin) => environment.brew_has_cellar(&bin)?,
         None => false,
     };

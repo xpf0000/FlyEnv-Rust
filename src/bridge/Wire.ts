@@ -274,6 +274,10 @@ export interface RelatedInstall {
   managerPath: string
   name: string
 }
+export interface BrewSetupRequest {
+  session: BrewSession
+  chinese: boolean
+}
 export interface BrewCleanupRequest {
   session: BrewSession
   selection: BrewSelection

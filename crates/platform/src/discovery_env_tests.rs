@@ -4,11 +4,14 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 
 fn setup(root: &Path) -> DiscoveryEnvironment {
     let root = root.to_owned();
-    DiscoveryEnvironment::with_paths(move || SearchPaths {
-        path: vec![root.join("bin")],
-        prefixes: vec![],
-        cellar: None,
-    })
+    DiscoveryEnvironment::with_paths(
+        move || SearchPaths {
+            path: vec![root.join("bin")],
+            prefixes: vec![],
+            cellar: None,
+        },
+        None,
+    )
 }
 
 fn write_manager(path: &Path, body: &str) -> io::Result<()> {
@@ -99,11 +102,14 @@ fn negative_result_manager_identity_symlink_path_and_multiple_managers() {
     let dir = temp.path().canonicalize().unwrap();
     let configured = Arc::new(Mutex::new(dir.join("bin")));
     let path = configured.clone();
-    let env = DiscoveryEnvironment::with_paths(move || SearchPaths {
-        path: vec![path.lock().unwrap().clone()],
-        prefixes: vec![],
-        cellar: None,
-    });
+    let env = DiscoveryEnvironment::with_paths(
+        move || SearchPaths {
+            path: vec![path.lock().unwrap().clone()],
+            prefixes: vec![],
+            cellar: None,
+        },
+        None,
+    );
     assert!(roots(&env).unwrap().is_empty());
     let absent = env.generation();
     assert!(roots(&env).unwrap().is_empty());
