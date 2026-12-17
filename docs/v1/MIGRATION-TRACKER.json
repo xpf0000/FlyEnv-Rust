@@ -22747,7 +22747,7 @@
         "plugins/command-shortcuts/shared.ts"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/shared.ts"
+        "plugins/command-shortcuts/shared.ts"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -22805,7 +22805,7 @@
         "plugins/command-shortcuts/render/controller.ts"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/manager.ts"
+        "plugins/command-shortcuts/render/manager.ts"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -22862,7 +22862,7 @@
         "plugins/command-shortcuts/render/controller.ts"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/controller.ts"
+        "plugins/command-shortcuts/render/controller.ts"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -22919,7 +22919,7 @@
         "plugins/command-shortcuts/render/FolderDialog.vue"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/FolderDialog.tsx"
+        "plugins/command-shortcuts/render/FolderDialog.tsx"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -22976,7 +22976,7 @@
         "plugins/command-shortcuts/render/CommandDialog.vue"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/CommandDialog.tsx"
+        "plugins/command-shortcuts/render/CommandDialog.tsx"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -23033,7 +23033,7 @@
         "plugins/command-shortcuts/render/Index.vue"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/Index.tsx"
+        "plugins/command-shortcuts/render/Index.tsx"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -23091,7 +23091,7 @@
         "plugins/command-shortcuts/render/FolderCard.vue"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/FolderCard.tsx"
+        "plugins/command-shortcuts/render/FolderCard.tsx"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -23149,7 +23149,7 @@
         "plugins/command-shortcuts/render/FolderAvatar.vue"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/avatar.ts"
+        "plugins/command-shortcuts/render/avatar.ts"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -23206,7 +23206,7 @@
         "plugins/command-shortcuts/render/Index.vue"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/Reorder.tsx"
+        "plugins/command-shortcuts/render/Reorder.tsx"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -23263,7 +23263,7 @@
         "plugins/command-shortcuts/render/FolderCard.vue"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/Reorder.tsx"
+        "plugins/command-shortcuts/render/Reorder.tsx"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -23320,7 +23320,7 @@
         "plugins/command-shortcuts/render/path.ts"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/path.ts"
+        "plugins/command-shortcuts/render/path.ts"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -23377,7 +23377,7 @@
         "plugins/command-shortcuts/render/controller.ts"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/controller.ts"
+        "plugins/command-shortcuts/render/controller.ts"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -23434,7 +23434,7 @@
         "plugins/command-shortcuts/render/manager.ts"
       ],
       "implementation": [
-        "src/plugins/CommandShortcuts/render/manager.ts"
+        "plugins/command-shortcuts/render/manager.ts"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -23491,7 +23491,7 @@
         "plugins/command-shortcuts/fork/terminal.ts"
       ],
       "implementation": [
-        "crates/application/src/plugins/shortcuts.rs"
+        "plugins/command-shortcuts/fork/mod.rs"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -23548,7 +23548,7 @@
         "plugins/command-shortcuts/fork/launch.ts"
       ],
       "implementation": [
-        "crates/application/src/plugins/shortcuts.rs"
+        "plugins/command-shortcuts/fork/mod.rs"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [
@@ -23606,7 +23606,7 @@
         "plugins/command-shortcuts/fork/launch.ts"
       ],
       "implementation": [
-        "crates/application/src/plugins/shortcuts.rs"
+        "plugins/command-shortcuts/fork/mod.rs"
       ],
       "acceptance": "docs/v1/modules/command-shortcuts.md",
       "depends": [

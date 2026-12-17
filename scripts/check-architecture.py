@@ -108,7 +108,8 @@ def production_frontend(root, ids=()):
     behavior = module_behavior(ids)
     paths = aliases(root / "tsconfig.json")
     errors = []
-    for file in [root / "App.tsx", *(root / "src").rglob("*.ts"), *(root / "src").rglob("*.tsx")]:
+    for file in [root / "App.tsx", *(root / "src").rglob("*.ts"), *(root / "src").rglob("*.tsx"),
+                 *(root / "plugins").rglob("*.ts"), *(root / "plugins").rglob("*.tsx")]:
         rel = file.relative_to(root)
         source = file.read_text()
         for _, target in IMPORTS.findall(source):

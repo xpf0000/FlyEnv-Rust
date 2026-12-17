@@ -6,8 +6,8 @@ import { createNtpModule } from "./NtpServer/Module"
 import type { AppModules, ModuleDefinition } from "../core/AppModules"
 import type { PluginCatalog } from "../bridge"
 import { MemoryPage } from "./AIMemory/render/Index"
-import { releaseShortcuts } from "./CommandShortcuts/render/manager"
-import { ShortcutsPage } from "./CommandShortcuts/render/Index"
+import { releaseShortcuts } from "../../plugins/command-shortcuts/render/manager"
+import { ShortcutsPage } from "../../plugins/command-shortcuts/render/Index"
 
 // The host verifies the installed manifest, origin and worker on disk. Never
 // resolve a JS entry point or dispatch a module name supplied by a catalog.

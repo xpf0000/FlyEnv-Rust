@@ -1,0 +1,155 @@
+import { mount, Text, View, signal } from "nsh"
+import { Button, Dialog, Input, Tooltip } from "nsh/base"
+import { Window } from "nsh/desktop"
+import { run, spawn } from "process"
+
+// Declare native controls required by runtime-loaded pages before release linking.
+for (const control of [Dialog, Input, Tooltip])
+  if (!control) throw Error("Missing control")
+declare function __nsh_import(id: string, deps: string[]): Promise<any>
+type Item = { activeVersion: string; hash: string }
+const root = "__ROOT__/"
+const page = signal<any>(null)
+const status = signal("Starting")
+const busy = signal(true)
+let pending = false
+let current: Item | null = null
+
+async function manager(...args: string[]) {
+  const out = await run(root + "manager", ["__ID__", ...args], {
+    timeoutMs: 12000,
+  })
+  if (out.code !== 0) throw Error(out.stderr)
+  return out.stdout
+}
+
+async function load(item: Item) {
+  if (
+    !/^[a-f0-9]{64}$/.test(item.hash) ||
+    !/^[12]\.0\.0$/.test(item.activeVersion)
+  )
+    throw Error("Invalid installation")
+  const plugin = await __nsh_import(item.hash + ".js", [])
+  if (typeof plugin.default !== "function") throw Error("Invalid page")
+  const worker =
+    root + "plugins/__ID__/" + item.activeVersion + "/fork/__ID__.plugin"
+  return {
+    render: () =>
+      plugin.default(async (n: unknown) => {
+        if (current !== item || pending) throw Error("Inactive")
+        pending = true
+        busy.set(true)
+        try {
+          if (typeof n !== "number") {
+            return await new Promise((resolve, reject) => {
+              const child = spawn(worker, [root + "profile"], {
+                stdin: "pipe",
+                timeoutMs: 5000,
+              })
+              let stdout = ""
+              child.on("stdout", (text) => {
+                stdout += text
+              })
+              child.on("stderr", (text) => console.log(text))
+              child.on("exit", (result) => {
+                try {
+                  if (result.code !== 0 || current !== item)
+                    throw Error("Worker failed")
+                  resolve(JSON.parse(stdout))
+                } catch (error) {
+                  reject(error)
+                }
+              })
+              child.write(JSON.stringify(n))
+              child.end()
+            })
+          }
+          const out = await run(worker, [String(n)], { timeoutMs: 2000 })
+          if (out.code !== 0 || current !== item) throw Error("Worker failed")
+          return Number(out.stdout)
+        } finally {
+          pending = false
+          busy.set(false)
+        }
+      }),
+  }
+}
+
+async function change(action: string) {
+  if (action !== "restore" && busy()) return
+  busy.set(true)
+  try {
+    let item: Item | null = null
+    let next = null
+    if (action === "remove") await manager("remove")
+    else if (action === "restore") {
+      item = JSON.parse(await manager("status"))
+      if (item) next = await load(item)
+    } else {
+      const candidate: Item = JSON.parse(await manager("prepare"))
+      try {
+        next = await load(candidate)
+        await manager("commit", candidate.hash)
+        item = candidate
+      } catch (e) {
+        await manager("abort", candidate.hash)
+        throw e
+      }
+    }
+    current = item
+    page.set(next)
+    status.set(item ? "Installed " + item.activeVersion : "Not installed")
+  } catch (e) {
+    console.log(String(e))
+    status.set(
+      String(e).includes("checksum")
+        ? "Checksum rejected"
+        : String(e).includes("Invalid page")
+          ? "Invalid page"
+          : "Operation failed",
+    )
+  } finally {
+    busy.set(pending)
+  }
+}
+
+mount(() => (
+  <Window
+    id="probe"
+    title="Plugin Probe"
+    defaultSize={{ width: 1200, height: 800 }}
+  >
+    <View class="flex-1 p-6 gap-4">
+      <View class="flex-row items-center gap-4 border-b border-border pb-3">
+        <Text class="font-semibold">__ID__</Text>
+        <Text class="flex-1">{status()}</Text>
+        <Button
+          class="rounded border border-border h-8 px-3 items-center justify-center disabled:opacity-40"
+          testID="install"
+          disabled={busy() || !!page()}
+          onPress={() => void change("install")}
+        >
+          <Text>Install</Text>
+        </Button>
+        <Button
+          class="rounded border border-border h-8 px-3 items-center justify-center disabled:opacity-40"
+          testID="update"
+          disabled={busy() || !page() || current?.activeVersion === "2.0.0"}
+          onPress={() => void change("update")}
+        >
+          <Text>Update</Text>
+        </Button>
+        <Button
+          class="rounded border border-border h-8 px-3 items-center justify-center disabled:opacity-40"
+          testID="uninstall"
+          disabled={busy() || !page()}
+          onPress={() => void change("remove")}
+        >
+          <Text>Uninstall</Text>
+        </Button>
+      </View>
+      {page()?.render()}
+    </View>
+  </Window>
+))
+void change("restore")

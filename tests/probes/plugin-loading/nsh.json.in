@@ -1,0 +1,16 @@
+{
+  "name": "Probe",
+  "id": "com.flyenv.probe",
+  "version": "1.0.0",
+  "capabilities": {
+    "application": true,
+    "windows": true,
+    "process": {
+      "execute": [
+        "__ROOT__/manager",
+        "__ROOT__/plugins/__ID__/1.0.0/fork/__ID__.plugin",
+        "__ROOT__/plugins/__ID__/2.0.0/fork/__ID__.plugin"
+      ]
+    }
+  }
+}

@@ -1,8 +1,8 @@
 // Index.vue and FolderCard.vue use separate draggable groups, each with pull/put
 // disabled. A group below has one scroll view and only its own immutable input.
 import { cleanup, Image, PanResponder, signal, View, type ScrollRef } from "nsh"
-import { Tip } from "../../../components/UI"
-import handle from "../../../../assets/icons/handle.svg"
+import { Tip } from "../../../src/components/UI"
+import handle from "../../../assets/icons/handle.svg"
 import { ShortcutsT as T } from "./lang"
 
 export function reorderGroup<Item extends { id: string }>(p: {

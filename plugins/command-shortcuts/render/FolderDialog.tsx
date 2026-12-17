@@ -1,8 +1,8 @@
 // FlyEnv c39c72d plugins/command-shortcuts/render/FolderDialog.vue
 import { cleanup, signal, Text, View } from "nsh"
 import { Button } from "nsh/base"
-import { FlyEnv } from "flyenv-native"
-import { notify } from "../../../core/Notification"
+import { FlyEnv } from "./host"
+import { notify } from "../../../src/core/Notification"
 import { errorText, type CommandFolder } from "../shared"
 import { ShortcutsT as T } from "./lang"
 import { CommandShortcutsManager as manager } from "./manager"

@@ -149,7 +149,7 @@ def check_item(item, sources, root):
     for path in item["implementation"]:
         artifact(root, path)
         rel = Path(path)
-        require((path == "App.tsx" or rel.parts[0] in {"src", "crates", "ext"})
+        require((path == "App.tsx" or rel.parts[0] in {"src", "crates", "ext", "plugins"})
                 and rel.suffix in {".tsx", ".ts", ".rs", ".json", ".toml"},
                 f"invalid native implementation {path}")
     require(not complete or item["implementation"], "missing implementation")

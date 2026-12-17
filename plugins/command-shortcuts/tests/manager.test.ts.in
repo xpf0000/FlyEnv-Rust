@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { CommandShortcutsManager as current, releaseShortcuts } from "../render/manager"
-import { useBridge } from "../../../bridge"
+import { useBridge } from "../../../src/bridge"
 
 const folder = { id: "dir", name: "demo", path: "/demo", commands: [] }
 const data = { version: 1, folders: [folder] }

@@ -1,0 +1,7 @@
+{
+  "id": "command-shortcuts",
+  "name": "Command Shortcuts",
+  "apiVersion": 1,
+  "version": "0.1.3",
+  "entry": { "render": "render/Module.tsx", "fork": "fork/main.rs" }
+}

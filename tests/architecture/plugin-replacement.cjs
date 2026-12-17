@@ -75,7 +75,7 @@ dependencies.set("./Frp/Module", {})
 dependencies.set("./OpenSearch/Module", { createOpenSearchModule: () => ({ ...base, typeFlag: "opensearch" }) })
 dependencies.set("./Kafka/Module", { createKafkaModule: openJava => ({ ...base, typeFlag: "kafka", openJava }) })
 dependencies.set("./NtpServer/Module", { createNtpModule })
-for (const path of ["./AIMemory/render/Index", "./CommandShortcuts/render/manager", "./CommandShortcuts/render/Index"])
+for (const path of ["./AIMemory/render/Index", "../../plugins/command-shortcuts/render/manager", "../../plugins/command-shortcuts/render/Index"])
   dependencies.set(path, {})
 const { beginPluginChange, registerPlugins } = load("plugins/Registry.tsx")
 {

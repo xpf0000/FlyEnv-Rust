@@ -1,7 +1,7 @@
 import { cleanup, Image, reduceMotion, Scroll, signal, Text, View, windowSize, type JSX } from "nsh"
 import { Button, Dialog, Input } from "nsh/base"
-import { icon } from "../../../components/UI/icons"
-import { t } from "../../../lang"
+import { icon } from "../../../src/components/UI/icons"
+import { t } from "../../../src/lang"
 import { ShortcutsT as T } from "./lang"
 import { CommandShortcutsManager as manager, dialogError, enterForm } from "./manager"
 

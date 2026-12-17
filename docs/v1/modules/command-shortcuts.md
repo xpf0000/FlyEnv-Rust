@@ -12,3 +12,5 @@
 | CS16–18 | fork/index.ts、terminal.ts、launch.ts。仅原版目录验证、Finder 和系统 Terminal。打开前验证非空绝对目录，允许合法目录链接，保留原路径。预设不能空白或含 NUL。目录单引号与 AppleScript 字面量各自转义，预设保持多行且受 cd 成功分支保护。目录模式只 cd。验证假启动器参数、失败目录、命令标记和真实交接，不擅自关闭用户终端。 |
 
 控制器先回放原版测试，再用隔离 macOS 窗口与[原版同状态截图](../evidence/macos/original/command-shortcuts/shots/)复核，单列覆盖英文 1200 与中文 900。不得把假启动器当作真实系统验收。Rust 宿主无 JS 进度帧，桥接 Promise 的成功、失败和超时对应消费方的终态。前置核差已通过，系统交接单独验收。
+
+源码已归入 [plugins/command-shortcuts](../../../plugins/command-shortcuts/)。正式静态路径保留官方归档校验。独立验证使用同一套表单、控制器与 Rust 目录存储。[独立包证据](../evidence/macos/command-shortcuts.md#独立插件包)记录可执行范围和未验项。

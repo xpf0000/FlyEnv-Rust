@@ -7,11 +7,11 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[3]
 ORIGINAL = ROOT.parent / "FlyEnv"
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
-SOURCE = ROOT / "src/plugins/CommandShortcuts"
+SOURCE = ROOT / "plugins/command-shortcuts"
 
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)
-    plugin = root / "plugins/CommandShortcuts"
+    plugin = root / "plugins/command-shortcuts"
     render = plugin / "render"
     tests = plugin / "tests"
     render.mkdir(parents=True)
@@ -23,9 +23,10 @@ with tempfile.TemporaryDirectory() as temp:
     for name in ("controller", "avatar", "manager", "path"):
         shutil.copy(SOURCE / "render" / f"{name}.ts", render)
     shutil.copy(SOURCE / "shared.ts", plugin)
-    shutil.copy(SOURCE.parent / "reactiveBind.ts", plugin.parent)
-    shutil.copy(Path(__file__).with_name("manager.test.ts.in"), tests / "manager.test.ts")
-    (root / "bridge.ts").write_text("""
+    (root / "src/plugins").mkdir(parents=True)
+    shutil.copy(ROOT / "src/plugins/reactiveBind.ts", root / "src/plugins")
+    shutil.copy(SOURCE / "tests/manager.test.ts.in", tests / "manager.test.ts")
+    (root / "src/bridge.ts").write_text("""
 export class BackendError extends Error {}
 let respond
 export function useBridge(fn) { respond = fn }
@@ -34,9 +35,10 @@ export async function request(channel, {method}) {
   return respond(method)
 }
 """)
+    (render / "host.ts").write_text('export * from "../../../src/bridge"')
     (render / "lang.ts").write_text("export const ShortcutsT = x => x")
-    (root / "core").mkdir()
-    (root / "core/Notification.ts").write_text("export function notify() {}")
+    (root / "src/core").mkdir()
+    (root / "src/core/Notification.ts").write_text("export function notify() {}")
     nsh = root / "node_modules/nsh"
     nsh.mkdir(parents=True)
     (nsh / "index.js").write_text("exports.signal = x => Object.assign(() => x, {set: v => x = v})")
