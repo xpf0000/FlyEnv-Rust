@@ -1,0 +1,45 @@
+[
+  {
+    "id": "surface.app-log",
+    "owner": "Application journal / AppLog drawer",
+    "source": [
+      "src/render/components/AppLog/btn.vue",
+      "src/render/components/AppLog/log.vue",
+      "src/render/components/AppLog/store.ts",
+      "src/fork/Fn.ts"
+    ],
+    "implementation": [
+      "crates/application/src/app_log.rs",
+      "crates/core/src/files.rs",
+      "src/app/layout/AppLog.tsx"
+    ],
+    "acceptance": "docs/v1/modules/app-log.md",
+    "depends": [
+      "isolated application data root",
+      "verified service action result",
+      "native log reader"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/app-log-pre.md",
+      "post": "docs/v1/reviews/app-log-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/app-log.md",
+      "docs/v1/evidence/macos/release-preflight-eae1a62.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-app-log.py --redis /opt/homebrew/bin/redis-server --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/app-log.md"
+      }
+    }
+  }
+]

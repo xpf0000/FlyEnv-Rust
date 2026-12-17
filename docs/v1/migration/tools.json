@@ -1,0 +1,161 @@
+[
+  {
+    "id": "tools.converter-directory",
+    "owner": "Tools catalog and Rust converter owner",
+    "source": [
+      "src/render/components/Tools/Index.vue",
+      "src/render/components/Tools/store.ts",
+      "src/render/components/Tools/Base64StringConverter/store.ts",
+      "src/render/components/Tools/URLParse/store.ts",
+      "src/render/components/Tools/UrlEncode/store.ts"
+    ],
+    "implementation": [
+      "crates/modules/tools/src/lib.rs",
+      "crates/modules/tools/src/converters.rs",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/Converter.tsx"
+    ],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "registered catalog",
+      "revisioned favorites",
+      "WHATWG URL semantics"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-converters-pre.md",
+      "post": "docs/v1/reviews/tools-converters-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools.md",
+      "docs/v1/evidence/macos/tools-favorites.md",
+      "docs/v1/evidence/macos/original/tools/tools-renderer.log"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tools.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools.md"
+      }
+    }
+  },
+  {
+    "id": "tools.custom-links-and-legacy-preferences",
+    "owner": "Tools directory and private tool preferences",
+    "source": [
+      "src/render/components/Tools/store.ts",
+      "src/render/components/Tools/Index.vue",
+      "src/render/components/Tools/add.vue"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory",
+      "original app.tools.json copy",
+      "native external-link and preference operations"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-custom-links-pre.md"
+    },
+    "evidence": [],
+    "platformRuns": {}
+  },
+  {
+    "id": "tools.unix-timestamp",
+    "owner": "Tools directory / local timestamp conversion",
+    "source": [
+      "src/render/components/Tools/Timestamp/Module.ts",
+      "src/render/components/Tools/Timestamp/Index.vue"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory",
+      "local time and locale",
+      "native clipboard"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-timestamp-pre.md"
+    },
+    "evidence": [],
+    "platformRuns": {}
+  },
+  {
+    "id": "tools.hash-text",
+    "owner": "Tools directory / offline text digests",
+    "source": [
+      "src/render/components/Tools/HashText/Module.ts",
+      "src/render/components/Tools/HashText/index.vue",
+      "src/render/components/Tools/HashText/store.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory",
+      "UTF-8 byte identity",
+      "native clipboard"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-hash-text-pre.md"
+    },
+    "evidence": [],
+    "platformRuns": {}
+  },
+  {
+    "id": "tools.code-library",
+    "owner": "Code Library / private snippet and group storage",
+    "source": [
+      "src/render/components/Tools/CodeLibrary/Module.ts",
+      "src/render/components/Tools/CodeLibrary/setup.ts",
+      "src/render/components/Tools/CodeLibrary/content.vue",
+      "src/render/components/Tools/CodeLibrary/groupContent.vue",
+      "src/render/components/Tools/CodeLibrary/groupChange.vue"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory",
+      "private document persistence",
+      "explicit import of legacy IndexedDB data"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-code-library-pre.md"
+    },
+    "evidence": [],
+    "platformRuns": {}
+  }
+]

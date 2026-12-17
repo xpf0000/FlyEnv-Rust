@@ -1,0 +1,1466 @@
+[
+  {
+    "id": "AIC01",
+    "owner": "AI CLI 注册与侧栏",
+    "source": [
+      "src/render/components/Kimi/Module.ts",
+      "src/render/components/ClaudeCode/Module.ts",
+      "src/render/components/Codex/Module.ts",
+      "src/render/components/OpenCode/Module.ts",
+      "src/render/components/Antigravity/Module.ts",
+      "src/render/components/CopilotCli/Module.ts",
+      "src/render/components/Kimi/aside.vue",
+      "src/render/components/ClaudeCode/aside.vue",
+      "src/render/components/Codex/aside.vue",
+      "src/render/components/OpenCode/aside.vue",
+      "src/render/components/Antigravity/aside.vue",
+      "src/render/components/CopilotCli/aside.vue",
+      "src/render/components/Kimi/ASide.ts",
+      "src/render/components/ClaudeCode/ASide.ts",
+      "src/render/components/Codex/ASide.ts",
+      "src/render/components/OpenCode/ASide.ts",
+      "src/render/components/Antigravity/ASide.ts",
+      "src/render/components/CopilotCli/ASide.ts"
+    ],
+    "implementation": [
+      "src/modules/AiCli/Module.tsx",
+      "src/modules/AiCli/Catalog.ts",
+      "crates/modules/ai-cli/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC01 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "注册顺序与实际侧栏排序分别核对。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC02",
+    "owner": "AI CLI 子页面状态",
+    "source": [
+      "src/render/components/Kimi/Index.vue",
+      "src/render/components/ClaudeCode/Index.vue",
+      "src/render/components/Codex/Index.vue",
+      "src/render/components/OpenCode/Index.vue",
+      "src/render/components/Antigravity/Index.vue",
+      "src/render/components/CopilotCli/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/AiCli/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC02 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "独立持有页签和任务，进入时加载。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC03",
+    "owner": "AI CLI 布局",
+    "source": [
+      "src/render/components/Kimi/Index.vue",
+      "src/render/components/ClaudeCode/Index.vue",
+      "src/render/components/Codex/Index.vue",
+      "src/render/components/OpenCode/Index.vue",
+      "src/render/components/Antigravity/Index.vue",
+      "src/render/components/CopilotCli/Index.vue",
+      "src/render/components/Kimi/Service.vue",
+      "src/render/components/ClaudeCode/Service.vue",
+      "src/render/components/Codex/Service.vue",
+      "src/render/components/OpenCode/Service.vue",
+      "src/render/components/Antigravity/Service.vue",
+      "src/render/components/CopilotCli/Service.vue"
+    ],
+    "implementation": [
+      "src/modules/AiCli/Service.tsx",
+      "src/modules/AiCli/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC03 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "复核明暗两档卡头与分段按钮，修复 OpenCode 字标。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC04",
+    "owner": "AI CLI 探测和刷新",
+    "source": [
+      "src/render/components/Kimi/setup.ts",
+      "src/render/components/ClaudeCode/setup.ts",
+      "src/render/components/Codex/setup.ts",
+      "src/render/components/OpenCode/setup.ts",
+      "src/render/components/Antigravity/setup.ts",
+      "src/render/components/CopilotCli/setup.ts",
+      "src/fork/util/AiCli.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/discovery.rs",
+      "crates/modules/ai-cli/src/paths.rs",
+      "crates/modules/ai-cli/src/search.rs",
+      "crates/platform/src/macos_login.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC04 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "登录环境按应用共享，手动刷新，保留版本缓存。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC05",
+    "owner": "AI CLI 文档与命令",
+    "source": [
+      "src/render/components/Kimi/Service.vue",
+      "src/render/components/ClaudeCode/Service.vue",
+      "src/render/components/Codex/Service.vue",
+      "src/render/components/OpenCode/Service.vue",
+      "src/render/components/Antigravity/Service.vue",
+      "src/render/components/CopilotCli/Service.vue",
+      "src/render/components/Kimi/command.json",
+      "src/render/components/ClaudeCode/command.json",
+      "src/render/components/Codex/command.json",
+      "src/render/components/OpenCode/command.json",
+      "src/render/components/Antigravity/command.json",
+      "src/render/components/CopilotCli/command.json"
+    ],
+    "implementation": [
+      "src/modules/AiCli/Catalog.ts",
+      "src/modules/AiCli/Service.tsx",
+      "src/modules/AiCli/lang.ts"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC05 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "70 项命令及十二个网址按原顺序核实。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC06",
+    "owner": "AI CLI 安装",
+    "source": [
+      "src/render/components/Kimi/setup.ts",
+      "src/render/components/ClaudeCode/setup.ts",
+      "src/render/components/Codex/setup.ts",
+      "src/render/components/OpenCode/setup.ts",
+      "src/render/components/Antigravity/setup.ts",
+      "src/render/components/CopilotCli/setup.ts",
+      "src/render/components/Kimi/Service.vue",
+      "src/render/components/ClaudeCode/Service.vue",
+      "src/render/components/Codex/Service.vue",
+      "src/render/components/OpenCode/Service.vue",
+      "src/render/components/Antigravity/Service.vue",
+      "src/render/components/CopilotCli/Service.vue"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/lib.rs",
+      "crates/modules/ai-cli/src/terminal.rs",
+      "src/modules/AiCli/Task.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC06 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "固定安装脚本或 npm，真实在线安装与应用内代理待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC07",
+    "owner": "AI CLI 终端生命周期",
+    "source": [
+      "src/render/components/Kimi/setup.ts",
+      "src/render/components/ClaudeCode/setup.ts",
+      "src/render/components/Codex/setup.ts",
+      "src/render/components/OpenCode/setup.ts",
+      "src/render/components/Antigravity/setup.ts",
+      "src/render/components/CopilotCli/setup.ts",
+      "src/render/components/Kimi/Service.vue",
+      "src/render/components/ClaudeCode/Service.vue",
+      "src/render/components/Codex/Service.vue",
+      "src/render/components/OpenCode/Service.vue",
+      "src/render/components/Antigravity/Service.vue",
+      "src/render/components/CopilotCli/Service.vue"
+    ],
+    "implementation": [
+      "src/modules/AiCli/Task.tsx",
+      "src/modules/AiCli/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC07 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "失败退出码、重挂、取消与确认分别处理。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC08",
+    "owner": "AI CLI 配置草稿",
+    "source": [
+      "src/render/components/Kimi/Config.vue",
+      "src/render/components/ClaudeCode/Config.vue",
+      "src/render/components/Codex/Config.vue",
+      "src/render/components/OpenCode/Config.vue",
+      "src/render/components/Antigravity/Config.vue",
+      "src/render/components/CopilotCli/Config.vue",
+      "src/render/components/Kimi/setup.ts",
+      "src/render/components/ClaudeCode/setup.ts",
+      "src/render/components/Codex/setup.ts",
+      "src/render/components/OpenCode/setup.ts",
+      "src/render/components/Antigravity/setup.ts",
+      "src/render/components/CopilotCli/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/AiCli/Config.tsx",
+      "src/modules/AiCli/Common.tsx",
+      "src/components/Conf/index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC08 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "有待转换的常用设置时不允许覆盖源码或保存。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC09",
+    "owner": "AI CLI 配置路径与格式",
+    "source": [
+      "src/render/components/Kimi/Config.vue",
+      "src/render/components/ClaudeCode/Config.vue",
+      "src/render/components/Codex/Config.vue",
+      "src/render/components/OpenCode/Config.vue",
+      "src/render/components/Antigravity/Config.vue",
+      "src/render/components/CopilotCli/Config.vue",
+      "src/fork/module/Kimi/index.ts",
+      "src/fork/module/ClaudeCode/index.ts",
+      "src/fork/module/Codex/index.ts",
+      "src/fork/module/OpenCode/index.ts",
+      "src/fork/module/Antigravity/index.ts",
+      "src/fork/module/CopilotCli/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/config.rs",
+      "crates/modules/ai-cli/src/paths.rs",
+      "src/modules/AiCli/Common.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC09 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "按文件身份读写，保留 TOML 注释和未编辑字段。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC10",
+    "owner": "AI CLI 会话扫描",
+    "source": [
+      "src/render/components/Kimi/Sessions.vue",
+      "src/render/components/ClaudeCode/Sessions.vue",
+      "src/render/components/Codex/Sessions.vue",
+      "src/render/components/OpenCode/Sessions.vue",
+      "src/render/components/Antigravity/Sessions.vue",
+      "src/render/components/CopilotCli/Sessions.vue",
+      "src/fork/util/AiCliSession.ts",
+      "src/fork/module/Kimi/index.ts",
+      "src/fork/module/ClaudeCode/index.ts",
+      "src/fork/module/Codex/index.ts",
+      "src/fork/module/OpenCode/index.ts",
+      "src/fork/module/Antigravity/index.ts",
+      "src/fork/module/CopilotCli/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/sessions.rs",
+      "crates/modules/ai-cli/src/sessions/files.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC10 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "文件解析并发上限四，Kimi 每桶枚举一次。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC11",
+    "owner": "AI CLI 会话分组和搜索",
+    "source": [
+      "src/render/components/Kimi/Sessions.vue",
+      "src/render/components/ClaudeCode/Sessions.vue",
+      "src/render/components/Codex/Sessions.vue",
+      "src/render/components/OpenCode/Sessions.vue",
+      "src/render/components/Antigravity/Sessions.vue",
+      "src/render/components/CopilotCli/Sessions.vue"
+    ],
+    "implementation": [
+      "src/modules/AiCli/Sessions.tsx",
+      "src/modules/AiCli/SessionState.ts"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC11 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "按目录折叠与虚拟列表，搜索和分组状态独立。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC12",
+    "owner": "AI CLI 多选与删除",
+    "source": [
+      "src/render/components/Kimi/Sessions.vue",
+      "src/render/components/ClaudeCode/Sessions.vue",
+      "src/render/components/Codex/Sessions.vue",
+      "src/render/components/OpenCode/Sessions.vue",
+      "src/render/components/Antigravity/Sessions.vue",
+      "src/render/components/CopilotCli/Sessions.vue",
+      "src/render/components/Kimi/setup.ts",
+      "src/render/components/ClaudeCode/setup.ts",
+      "src/render/components/Codex/setup.ts",
+      "src/render/components/OpenCode/setup.ts",
+      "src/render/components/Antigravity/setup.ts",
+      "src/render/components/CopilotCli/setup.ts",
+      "src/fork/module/Kimi/index.ts",
+      "src/fork/module/ClaudeCode/index.ts",
+      "src/fork/module/Codex/index.ts",
+      "src/fork/module/OpenCode/index.ts",
+      "src/fork/module/Antigravity/index.ts",
+      "src/fork/module/CopilotCli/index.ts"
+    ],
+    "implementation": [
+      "src/modules/AiCli/SessionState.ts",
+      "crates/modules/ai-cli/src/sessions.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC12 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "同批去重及部分成功，删除与展示使用一致的 Kimi 时间规则。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC13",
+    "owner": "AI CLI 终端调度",
+    "source": [
+      "src/render/components/Kimi/Sessions.vue",
+      "src/render/components/ClaudeCode/Sessions.vue",
+      "src/render/components/Codex/Sessions.vue",
+      "src/render/components/OpenCode/Sessions.vue",
+      "src/render/components/Antigravity/Sessions.vue",
+      "src/render/components/CopilotCli/Sessions.vue",
+      "src/fork/module/Kimi/index.ts",
+      "src/fork/module/ClaudeCode/index.ts",
+      "src/fork/module/Codex/index.ts",
+      "src/fork/module/OpenCode/index.ts",
+      "src/fork/module/Antigravity/index.ts",
+      "src/fork/module/CopilotCli/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/terminal.rs",
+      "src/modules/AiCli/Sessions.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC13 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "按客户端构造参数，隔离记录续上次操作，真实 Terminal 待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC14",
+    "owner": "AI CLI Claude 与 Codex 历史",
+    "source": [
+      "src/render/components/ClaudeCode/Sessions.vue",
+      "src/render/components/Codex/Sessions.vue",
+      "src/fork/module/ClaudeCode/index.ts",
+      "src/fork/module/Codex/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/sessions/files.rs",
+      "crates/modules/ai-cli/src/sessions/tests.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC14 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离 JSONL，拒绝已替换的删除目标。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC15",
+    "owner": "AI CLI Kimi 历史日志与导出",
+    "source": [
+      "src/render/components/Kimi/Sessions.vue",
+      "src/render/components/Kimi/Logs.vue",
+      "src/fork/module/Kimi/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/sessions/files.rs",
+      "crates/modules/ai-cli/src/logs.rs",
+      "crates/modules/ai-cli/src/terminal.rs",
+      "src/modules/AiCli/Logs.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC15 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实受管 PTY 替身导出与私有日志选择器。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC16",
+    "owner": "AI CLI 数据库和 OpenCode 会话",
+    "source": [
+      "src/render/components/OpenCode/Sessions.vue",
+      "src/render/components/Antigravity/Sessions.vue",
+      "src/render/components/CopilotCli/Sessions.vue",
+      "src/fork/module/OpenCode/index.ts",
+      "src/fork/module/Antigravity/index.ts",
+      "src/fork/module/CopilotCli/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/sessions/database.rs",
+      "crates/modules/ai-cli/src/sessions/opencode.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC16 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "库提交和文件清理分别返回结果。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC17",
+    "owner": "AI CLI MCP 列表和表单",
+    "source": [
+      "src/render/components/Kimi/MCP.vue",
+      "src/render/components/ClaudeCode/MCP.vue",
+      "src/render/components/Codex/MCP.vue",
+      "src/render/components/OpenCode/MCP.vue",
+      "src/render/components/Antigravity/MCP.vue",
+      "src/render/components/CopilotCli/MCP.vue",
+      "src/render/components/Kimi/setup.ts",
+      "src/render/components/ClaudeCode/setup.ts",
+      "src/render/components/Codex/setup.ts",
+      "src/render/components/OpenCode/setup.ts",
+      "src/render/components/Antigravity/setup.ts",
+      "src/render/components/CopilotCli/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/AiCli/Mcp.tsx",
+      "src/modules/AiCli/McpState.ts",
+      "crates/modules/ai-cli/src/mcp.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC17 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "按原版显示传输类型、令牌与作用域，错误不回传凭据。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC18",
+    "owner": "AI CLI Claude 与 Codex MCP",
+    "source": [
+      "src/render/components/ClaudeCode/MCP.vue",
+      "src/render/components/Codex/MCP.vue",
+      "src/fork/module/ClaudeCode/index.ts",
+      "src/fork/module/Codex/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/mcp.rs",
+      "crates/modules/ai-cli/src/mcp/store.rs",
+      "crates/modules/ai-cli/src/mcp/cli.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC18 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "保留无关字段并分开处理文件和命令。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC19",
+    "owner": "AI CLI Copilot 与 Antigravity MCP",
+    "source": [
+      "src/render/components/Antigravity/MCP.vue",
+      "src/render/components/CopilotCli/MCP.vue",
+      "src/fork/module/Antigravity/index.ts",
+      "src/fork/module/CopilotCli/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/mcp.rs",
+      "crates/modules/ai-cli/src/mcp/json.rs",
+      "crates/modules/ai-cli/src/mcp/cli.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC19 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "兼容 Antigravity 平铺连接，保护其它根字段。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC20",
+    "owner": "AI CLI Kimi 与 OpenCode MCP",
+    "source": [
+      "src/render/components/Kimi/MCP.vue",
+      "src/render/components/OpenCode/MCP.vue",
+      "src/fork/module/Kimi/index.ts",
+      "src/fork/module/OpenCode/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/mcp.rs",
+      "crates/modules/ai-cli/src/mcp/json.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC20 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "保留 JSONC 注释与剩余连接。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC21",
+    "owner": "AI CLI 插件",
+    "source": [
+      "src/render/components/ClaudeCode/Plugins.vue",
+      "src/render/components/Codex/Plugins.vue",
+      "src/render/components/ClaudeCode/setup.ts",
+      "src/render/components/Codex/setup.ts",
+      "src/fork/module/ClaudeCode/index.ts",
+      "src/fork/module/Codex/index.ts"
+    ],
+    "implementation": [
+      "src/modules/AiCli/Plugins.tsx",
+      "crates/modules/ai-cli/src/plugins.rs",
+      "crates/modules/ai-cli/src/plugins/catalog.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC21 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令仅使用最近插件列表确认过的 ID。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC22",
+    "owner": "AI CLI 技能",
+    "source": [
+      "src/render/components/Antigravity/Skills.vue",
+      "src/render/components/CopilotCli/Skills.vue",
+      "src/render/components/Antigravity/SkillView.vue",
+      "src/render/components/CopilotCli/SkillView.vue",
+      "src/fork/module/Antigravity/index.ts",
+      "src/fork/module/CopilotCli/index.ts"
+    ],
+    "implementation": [
+      "src/modules/AiCli/Skills.tsx",
+      "src/modules/AiCli/SkillView.tsx",
+      "src/modules/AiCli/SkillState.ts",
+      "crates/modules/ai-cli/src/skills.rs",
+      "crates/modules/ai-cli/src/skills/disk.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC22 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "内置项只读，保存校验版本，路径限定及预览限制见后审。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  },
+  {
+    "id": "AIC23",
+    "owner": "AI CLI 统计和提供商",
+    "source": [
+      "src/render/components/OpenCode/Stats.vue",
+      "src/render/components/OpenCode/Providers.vue",
+      "src/render/components/OpenCode/statsI18n.ts",
+      "src/fork/module/OpenCode/index.ts"
+    ],
+    "implementation": [
+      "src/modules/AiCli/Stats.tsx",
+      "src/modules/AiCli/StatsState.ts",
+      "src/modules/AiCli/StatsI18n.ts",
+      "crates/modules/ai-cli/src/stats.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-cli-pre.md",
+      "post": "docs/v1/reviews/ai-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ai_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ai_final_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "继承前审 AIC23 的原版条件与回归要求。"
+      },
+      {
+        "stage": "post",
+        "resolution": "按最新时段合并请求，凭据文件只返回展示信息。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ai-cli/README.md",
+      "docs/v1/evidence/macos/ai-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-cli.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-cli.md"
+      }
+    }
+  }
+]

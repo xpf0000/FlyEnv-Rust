@@ -1,0 +1,300 @@
+[
+  {
+    "id": "node.installed-runtimes",
+    "owner": "Node installation provider / NodeJS Service page",
+    "source": [
+      "src/fork/module/Node/index.ts",
+      "src/fork/module/Node.win/index.ts",
+      "src/render/components/Nodejs/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/node/src/lib.rs",
+      "crates/modules/node/src/managers.rs",
+      "src/modules/Nodejs/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/node-projects.md",
+    "depends": [
+      "DirectoryBatch",
+      "module version preferences"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/node-installed-pre.md",
+      "post": "docs/v1/reviews/node-installed-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/node-installed.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-node-installed.py --screenshots-dir /tmp/flyenv-node-images",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/node-installed.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "原版和正常 App.tsx 两个真实 Node 版本的明确选择与环境 PATH 已分别核验，隐藏模块的冷扫描、失效选择由对应消费者另验。"
+      }
+    ]
+  },
+  {
+    "id": "node.project-registration",
+    "owner": "NodeModule / ProjectStore",
+    "source": [
+      "src/render/components/LanguageProjects/Project.ts"
+    ],
+    "implementation": [
+      "crates/core/src/language_projects/mod.rs",
+      "src/components/LanguageProjects/Projects.tsx"
+    ],
+    "acceptance": "docs/v1/modules/node-projects.md",
+    "depends": [
+      "verified Node runtime",
+      "private application data root"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/node-projects-pre.md",
+      "post": "docs/v1/reviews/node-projects-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/node-projects.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-node-projects.py --screenshots-dir /tmp/flyenv-node-projects-proof",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/node-projects.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "同一批项目在原版与 AppKit 对照。未运行项目的登记、外部写入冲突、额度、两种窗口尺寸及取消/确认删除实测通过。"
+      }
+    ]
+  },
+  {
+    "id": "node.project-foreground",
+    "owner": "NodeModule / OwnedService",
+    "source": [
+      "src/fork/module/LanguageProject/index.ts",
+      "src/fork/util/ServiceStart.ts"
+    ],
+    "implementation": [
+      "crates/core/src/language_projects/run.rs"
+    ],
+    "acceptance": "docs/v1/modules/node-projects.md",
+    "depends": [
+      "verified Node runtime",
+      "private application data root"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/node-project-run-pre.md",
+      "post": "docs/v1/reviews/node-project-run-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/node-foreground.md",
+      "docs/v1/evidence/macos/node-project-run.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test -p flyenv-application --test node_running --locked -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/node-foreground.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "双版本 HTTP、项目开关与组控已独立复验。有效编辑停后重启、过期请求保留原 PID、运行中删除与退出均已确认。"
+      }
+    ]
+  },
+  {
+    "id": "node.package-manifest",
+    "owner": "NodeModule / Package",
+    "source": [
+      "src/render/components/Nodejs/projects/package.vue"
+    ],
+    "implementation": [
+      "crates/modules/node/src/package.rs",
+      "src/modules/Nodejs/Package.tsx"
+    ],
+    "acceptance": "docs/v1/modules/node-projects.md",
+    "depends": [
+      "verified Node runtime",
+      "private application data root"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/node-projects-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/node-package.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-node-package.py",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/node-package.md"
+      }
+    }
+  },
+  {
+    "id": "node.project-documents",
+    "owner": "NodeModule / project file drawers",
+    "source": [
+      "src/render/components/LanguageProjects/LogViewer.vue",
+      "src/render/components/LanguageProjects/ConfigViewer.vue"
+    ],
+    "implementation": [
+      "crates/core/src/language_projects/documents.rs",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/ProjectDocuments.ts"
+    ],
+    "acceptance": "docs/v1/modules/node-projects.md",
+    "depends": [
+      "registered project or installed binary",
+      "revision-bound file owner"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/node-project-files-scripts-pre.md",
+      "post": "docs/v1/reviews/node-project-files-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/node-documents.md",
+      "docs/v1/evidence/macos/node-project-documents.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-application --test node_projects",
+        "artifact": "docs/v1/evidence/macos/node-documents.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "正式窗口的配置与日志抽屉和 Rust 的外部选择授权边界均通过。系统对话框手动选择与真实 Finder 定位待验。"
+      }
+    ]
+  },
+  {
+    "id": "node.package-scripts",
+    "owner": "NodeModule / application terminal sessions",
+    "source": [
+      "src/render/components/Nodejs/projects/scripts/index.vue"
+    ],
+    "implementation": [
+      "crates/modules/node/src/scripts.rs",
+      "src/modules/Nodejs/ScriptTerminal.ts"
+    ],
+    "acceptance": "docs/v1/modules/node-projects.md",
+    "depends": [
+      "private application root",
+      "registered runtime or service owner"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/node-project-files-scripts-pre.md",
+      "post": "docs/v1/reviews/node-package-scripts-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/node-package-scripts.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-node-scripts.py --manager-bin PRIVATE_BIN",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/node-package-scripts.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "两套 Node、三个真实 manager、同名和特殊脚本名、退出码、独立 PTY 的恢复与回收通过。"
+      }
+    ]
+  }
+]

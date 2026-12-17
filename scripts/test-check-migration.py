@@ -67,6 +67,28 @@ class BehaviorGateTests(unittest.TestCase):
             with self.subTest(candidate=candidate), self.assertRaises(ValueError):
                 gate.check_baseline(candidate)
 
+    def test_loads_package_and_topic_files_with_global_ids(self):
+        package = "docs/v1/migration/example.json"
+        topic = "docs/v1/migration/example/storage.json"
+        self.write(package, json.dumps([self.item]))
+        other = dict(self.item, id="example.storage", status="IN_PROGRESS")
+        self.write(topic, json.dumps([other]))
+        entries = gate.load_behaviors(self.root)
+        self.assertCountEqual([entry["id"] for entry in entries], [self.name, other["id"]])
+        gate.check_behaviors(entries, {self.source}, self.root)
+        self.write(topic, json.dumps([self.item]))
+        with self.assertRaisesRegex(ValueError, "duplicate behavior ID"):
+            gate.check_behaviors(gate.load_behaviors(self.root), {self.source}, self.root)
+
+    def test_rejects_misfiled_and_oversized_records(self):
+        path = "docs/v1/migration/example.json"
+        self.write(path, json.dumps([dict(self.item, acceptance="docs/v1/modules/other.md")]))
+        with self.assertRaisesRegex(ValueError, "record must refer to"):
+            gate.load_behaviors(self.root)
+        self.write(path, json.dumps([self.item]) + " " * gate.MAX_BEHAVIOR_FILE_BYTES)
+        with self.assertRaisesRegex(ValueError, "exceeds 64 KiB"):
+            gate.load_behaviors(self.root)
+
     def test_reference_roles_and_files(self):
         for changes in [
             dict(implementation=["README.md"], reviews={"pre":"README.md", "post":"README.md"}, evidence=["README.md"]),

@@ -1,0 +1,344 @@
+[
+  {
+    "id": "OLL1",
+    "owner": "Ollama 普通入口",
+    "source": [
+      "src/render/components/Ollama/Module.ts",
+      "src/render/components/Ollama/aside.vue",
+      "src/render/components/Ollama/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Ollama/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ollama.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ollama-pre.md",
+      "post": "docs/v1/reviews/ollama-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ollama_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ollama_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "五页，AI 浮钮分开验收。"
+      },
+      {
+        "stage": "post",
+        "resolution": "独立复拍校验中。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ollama/README.md",
+      "docs/v1/evidence/macos/ollama.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ollama.py --archive ARCHIVE --model-cache CACHE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ollama.md"
+      }
+    }
+  },
+  {
+    "id": "OLL2",
+    "owner": "Ollama 发现与发行",
+    "source": [
+      "src/fork/module/Ollama/index.ts",
+      "src/render/components/Ollama/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/ollama/src/discovery.rs",
+      "crates/modules/ollama/src/releases.rs",
+      "crates/modules/ollama/src/archive.rs",
+      "crates/modules/ollama/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/ollama.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ollama-pre.md",
+      "post": "docs/v1/reviews/ollama-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ollama_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ollama_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "首选客户端版本，官方成品与 Brew。"
+      },
+      {
+        "stage": "post",
+        "resolution": "执行前核对辅助资源。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ollama/README.md",
+      "docs/v1/evidence/macos/ollama.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ollama.py --archive ARCHIVE --model-cache CACHE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ollama.md"
+      }
+    }
+  },
+  {
+    "id": "OLL3",
+    "owner": "Ollama 配置与日志",
+    "source": [
+      "src/render/components/Ollama/Config.vue",
+      "src/render/components/Ollama/Logs.vue",
+      "src/fork/module/Ollama/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ollama/src/document.rs",
+      "src/modules/Ollama/Documents.tsx",
+      "src/modules/Ollama/Config.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ollama.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ollama-pre.md",
+      "post": "docs/v1/reviews/ollama-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ollama_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ollama_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "14 常用项，隐藏 HOST。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实默认文件，空白输入不重复标签。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ollama/README.md",
+      "docs/v1/evidence/macos/ollama.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ollama.py --archive ARCHIVE --model-cache CACHE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ollama.md"
+      }
+    }
+  },
+  {
+    "id": "OLL4",
+    "owner": "Ollama 服务",
+    "source": [
+      "src/fork/module/Ollama/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ollama/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/ollama.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ollama-pre.md",
+      "post": "docs/v1/reviews/ollama-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ollama_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ollama_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版两秒早退。"
+      },
+      {
+        "stage": "post",
+        "resolution": "仅控制所选自有进程。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ollama/README.md",
+      "docs/v1/evidence/macos/ollama.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ollama.py --archive ARCHIVE --model-cache CACHE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ollama.md"
+      }
+    }
+  },
+  {
+    "id": "OLL5",
+    "owner": "Ollama 模型列表",
+    "source": [
+      "src/render/components/Ollama/models/index.vue",
+      "src/render/components/Ollama/models/all/setup.ts",
+      "src/render/components/Ollama/models/local/setup.ts",
+      "src/fork/module/Ollama/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ollama/src/models.rs",
+      "crates/modules/ollama/src/models/hardware.rs",
+      "src/modules/Ollama/ModelSize.ts",
+      "src/modules/Ollama/Models.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ollama.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ollama-pre.md",
+      "post": "docs/v1/reviews/ollama-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ollama_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ollama_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版子项搜索并展开，颜色单调。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已选和运行列表分离，未知硬件无色。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ollama/README.md",
+      "docs/v1/evidence/macos/ollama.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ollama.py --archive ARCHIVE --model-cache CACHE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ollama.md"
+      }
+    }
+  },
+  {
+    "id": "OLL6",
+    "owner": "Ollama 模型操作",
+    "source": [
+      "src/render/components/Ollama/models/setup.ts",
+      "src/render/components/Ollama/models/all/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/ollama/src/models.rs",
+      "src/modules/Ollama/Task.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ollama.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ollama-pre.md",
+      "post": "docs/v1/reviews/ollama-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ollama_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ollama_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "运行实例持有终端，关闭重读本地。"
+      },
+      {
+        "stage": "post",
+        "resolution": "复核进程和代次，冷网重定向失败。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/ollama/README.md",
+      "docs/v1/evidence/macos/ollama.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ollama.py --archive ARCHIVE --model-cache CACHE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ollama.md"
+      }
+    }
+  }
+]

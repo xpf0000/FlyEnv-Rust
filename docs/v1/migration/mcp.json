@@ -1,0 +1,1795 @@
+[
+  {
+    "id": "mcp.transport-and-approval",
+    "owner": "Private HTTP listener, settings and typed capability approvals",
+    "source": [
+      "src/main/core/MCPServer.ts",
+      "src/main/core/MCPRuntime.ts",
+      "src/main/core/MCPConfigManager.ts",
+      "src/main/core/MCPTools.ts",
+      "src/shared/httpServerStop.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [
+      "owned listener and shutdown",
+      "token and browser origins",
+      "typed tool capabilities and existing permissions"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-runtime-pre.md"
+    },
+    "evidence": []
+  },
+  {
+    "id": "mcp.plugin-workflow",
+    "owner": "Plugin installation generation, shared worker and MCP diagnostics",
+    "source": [
+      "src/main/core/PluginMCPRegistry.ts",
+      "src/main/core/MCPAudit.ts",
+      "src/main/core/ForkManager.ts",
+      "src/main/plugins/PluginManager.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [
+      "verified plugin installation",
+      "tool registry and approval policy",
+      "worker drain and private data"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-runtime-pre.md"
+    },
+    "evidence": []
+  },
+  {
+    "id": "MCP1",
+    "owner": "mcp 入口",
+    "source": [
+      "src/render/components/MCP/Module.ts",
+      "src/render/components/MCP/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/MCP/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP1 核对入口。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mcp.py --screenshots-dir \"$OUT\" --language en",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP2",
+    "owner": "mcp 独立服务",
+    "source": [
+      "src/render/components/MCP/ASide.ts",
+      "src/main/core/MCPRuntime.ts"
+    ],
+    "implementation": [
+      "src/modules/MCP/Module.tsx",
+      "src/modules/MCP/State.ts",
+      "src/modules/StartupGroup/Power.ts"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP2 核对独立服务。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "nsh test tests/ui/Mcp.test.tsx --target macos",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP3",
+    "owner": "mcp 页面生命周期",
+    "source": [
+      "src/render/components/MCP/Index.vue",
+      "src/render/components/MCP/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/MCP/Module.tsx",
+      "src/modules/MCP/State.ts"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP3 核对页面生命周期。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mcp.py --screenshots-dir \"$OUT\" --language en",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP4",
+    "owner": "mcp 启停与偏好",
+    "source": [
+      "src/render/components/MCP/Service.vue",
+      "src/render/components/MCP/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/MCP/Service.tsx",
+      "src/modules/MCP/State.ts",
+      "crates/modules/mcp/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP4 核对启停与偏好。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mcp.py --screenshots-dir \"$OUT\" --language en",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP5",
+    "owner": "mcp 持久配置",
+    "source": [
+      "src/main/core/MCPConfigManager.ts"
+    ],
+    "implementation": [
+      "crates/modules/mcp/src/config.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP5 核对持久配置。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mcp.py --screenshots-dir \"$OUT\" --language en",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP6",
+    "owner": "mcp 客户端片段",
+    "source": [
+      "src/render/components/MCP/ClientConfig.vue",
+      "src/shared/mcpClientConfig.ts"
+    ],
+    "implementation": [
+      "src/modules/MCP/ClientConfig.tsx",
+      "src/modules/MCP/Snippets.ts"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP6 核对客户端片段。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mcp.py --screenshots-dir \"$OUT\" --language en",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP7",
+    "owner": "mcp 客户端登记",
+    "source": [
+      "src/render/components/MCP/clientConfig.ts",
+      "src/render/components/MCP/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/MCP/State.ts",
+      "crates/application/src/composition/mcp/mod.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP7 核对客户端登记。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 scripts/check-wire.py --write --self-test",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP8",
+    "owner": "mcp 标准流桥",
+    "source": [
+      "src/main/core/MCPBridgeManager.ts",
+      "src/render/components/MCP/ClientConfig.vue"
+    ],
+    "implementation": [
+      "crates/modules/mcp/src/bridge.rs",
+      "src/modules/MCP/ClientConfig.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP8 核对标准流桥。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mcp.py --screenshots-dir \"$OUT\" --language en",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP9",
+    "owner": "mcp 工具分组",
+    "source": [
+      "src/render/components/MCP/Tools.vue",
+      "src/render/components/MCP/toolGroups.ts"
+    ],
+    "implementation": [
+      "src/modules/MCP/Tools.tsx",
+      "src/modules/MCP/toolGroups.ts"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP9 核对工具分组。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mcp.py --screenshots-dir \"$OUT\" --language en",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP10",
+    "owner": "mcp 权限开关",
+    "source": [
+      "src/render/components/MCP/setup.ts",
+      "src/main/core/IPCHandler.ts"
+    ],
+    "implementation": [
+      "src/modules/MCP/State.ts",
+      "crates/modules/mcp/src/config.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP10 核对权限开关。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "nsh test tests/ui/Mcp.test.tsx --target macos",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP11",
+    "owner": "mcp 审计页",
+    "source": [
+      "src/render/components/MCP/Audit.vue",
+      "src/main/core/MCPAudit.ts"
+    ],
+    "implementation": [
+      "src/modules/MCP/Module.tsx",
+      "crates/modules/mcp/src/audit.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP11 核对审计页。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mcp.py --screenshots-dir \"$OUT\" --language en",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP12",
+    "owner": "mcp 无状态传输",
+    "source": [
+      "src/main/core/MCPServer.ts",
+      "src/main/core/MCPRuntime.ts"
+    ],
+    "implementation": [
+      "crates/modules/mcp/src/transport.rs",
+      "crates/modules/mcp/src/transport/http.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP12 核对无状态传输。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-mcp --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP13",
+    "owner": "mcp 来源及认证",
+    "source": [
+      "src/main/core/MCPServer.ts",
+      "src/main/core/MCPConfigManager.ts"
+    ],
+    "implementation": [
+      "crates/modules/mcp/src/transport/http.rs",
+      "crates/modules/mcp/src/config.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP13 核对来源及认证。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-mcp --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP14",
+    "owner": "mcp 工具与资源",
+    "source": [
+      "src/main/core/MCPServer.ts",
+      "src/shared/mcpToolCatalog.ts"
+    ],
+    "implementation": [
+      "crates/modules/mcp/src/rpc.rs",
+      "crates/modules/mcp/src/catalog.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP14 核对工具与资源。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-mcp --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP15",
+    "owner": "mcp 审批",
+    "source": [
+      "src/main/core/MCPServer.ts",
+      "src/render/components/MCP/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/mcp/src/approval.rs",
+      "src/modules/MCP/State.ts"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP15 核对审批。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 scripts/check-wire.py --write --self-test",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP16",
+    "owner": "mcp 动态插件",
+    "source": [
+      "src/main/core/PluginMCPRegistry.ts",
+      "src/main/core/PluginMCPAudit.ts"
+    ],
+    "implementation": [
+      "src/modules/MCP/Tools.tsx",
+      "crates/application/src/plugins/runtime/tools.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/plugin-mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "mcp_generation_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP16 核对动态插件。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md",
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory-calls.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "MCP17",
+    "owner": "mcp 私有诊断",
+    "source": [
+      "src/main/core/MCPAudit.ts",
+      "src/main/core/PluginMCPAudit.ts"
+    ],
+    "implementation": [
+      "crates/modules/mcp/src/audit.rs",
+      "crates/application/src/plugins/audit.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/plugin-mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "mcp_generation_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP17 核对私有诊断。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md",
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins:: licensing::market_flow",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "MCP18",
+    "owner": "mcp 旗标枚举",
+    "source": [
+      "src/main/core/mcpToolMetadata.ts",
+      "src/main/core/MCPServer.ts"
+    ],
+    "implementation": [
+      "crates/modules/mcp/src/catalog.rs",
+      "crates/modules/mcp/src/catalog.json"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP18 核对旗标枚举。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-mcp --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP19",
+    "owner": "mcp 安装查询与缓存",
+    "source": [
+      "src/main/core/MCPTools.ts",
+      "src/main/core/ServiceVersionManager.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/services.rs",
+      "crates/application/src/installed.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP19 核对安装查询与缓存。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib composition::mcp",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP20",
+    "owner": "mcp 文件清单",
+    "source": [
+      "src/main/core/MCPTools.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/services.rs",
+      "crates/module-api/src/module.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP20 核对文件清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib composition::mcp",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP21",
+    "owner": "mcp 在线版本",
+    "source": [
+      "src/main/core/MCPTools.ts",
+      "src/main/core/MCPServer.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/services/versions.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP21 核对在线版本。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib composition::mcp",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP22",
+    "owner": "mcp 启动与切换",
+    "source": [
+      "src/main/core/MCPTools.ts",
+      "src/main/core/ServiceLifecycle.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/services/lifecycle.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP22 核对启动与切换。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib composition::mcp",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP23",
+    "owner": "mcp 部分停止",
+    "source": [
+      "src/main/core/MCPTools.ts",
+      "src/main/core/MCPServer.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/services/lifecycle.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP23 核对部分停止。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib composition::mcp",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP24",
+    "owner": "mcp 窗口回填",
+    "source": [
+      "src/render/util/MCP.ts",
+      "src/render/util/mcpServiceStatus.ts"
+    ],
+    "implementation": [
+      "src/modules/MCP/State.ts",
+      "src/app/Composition.ts",
+      "crates/modules/mcp/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP24 核对窗口回填。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "nsh test tests/ui/Mcp.test.tsx --target macos",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP25",
+    "owner": "mcp 站点变更",
+    "source": [
+      "src/main/core/MCPTools.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/sites.rs",
+      "crates/application/src/composition/mcp/sites/fields.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP25 核对站点变更。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib composition::mcp",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP26",
+    "owner": "mcp 首站点联动",
+    "source": [
+      "src/main/core/MCPTools.ts",
+      "src/render/util/MCP.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/sites.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP26 核对首站点联动。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib composition::mcp",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP27",
+    "owner": "mcp 运行环境",
+    "source": [
+      "src/main/core/MCPContextResolver.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/context.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP27 核对运行环境。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib composition::mcp",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP28",
+    "owner": "mcp 数据库解析",
+    "source": [
+      "src/main/core/MCPContextResolver.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/context/database.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP28 核对数据库解析。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib composition::mcp",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP29",
+    "owner": "mcp 站点解析",
+    "source": [
+      "src/main/core/MCPContextResolver.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/context/site.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP29 核对站点解析。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib composition::mcp",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP30",
+    "owner": "mcp 受管文件图",
+    "source": [
+      "src/main/core/MCPContextResolver.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/context/files.rs"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP30 核对受管文件图。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib composition::mcp",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  },
+  {
+    "id": "MCP31",
+    "owner": "mcp 双语窗口",
+    "source": [
+      "src/render/components/MCP/Service.vue",
+      "src/render/components/MCP/Tools.vue",
+      "src/render/components/MCP/ClientConfig.vue",
+      "src/render/components/MCP/Audit.vue"
+    ],
+    "implementation": [
+      "src/modules/MCP/Module.tsx",
+      "src/modules/MCP/Service.tsx",
+      "src/modules/MCP/Tools.tsx",
+      "src/modules/MCP/ClientConfig.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mcp.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mcp-pre.md",
+      "post": "docs/v1/reviews/mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "mcp_pre_v1",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 MCP31 核对双语窗口。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已测子集、后审差异与缺项见审查和实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/mcp/README.md",
+      "docs/v1/evidence/macos/mcp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mcp.py --screenshots-dir \"$OUT\" --language en",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mcp.md"
+      }
+    }
+  }
+]

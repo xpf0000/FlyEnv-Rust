@@ -1,0 +1,50 @@
+[
+  {
+    "id": "cron.unix-scheduler",
+    "owner": "Cron / explicit Unix user scheduler",
+    "source": [
+      "src/fork/module/Cron/UnixSystemScheduler.ts",
+      "src/fork/module/Cron/SystemScheduler.ts",
+      "src/render/components/Cron/SystemTaskTable.vue"
+    ],
+    "implementation": [
+      "crates/modules/cron/src/scheduler.rs",
+      "crates/modules/cron/src/scheduler/table.rs",
+      "crates/modules/cron/src/scheduler/transport.rs",
+      "src/modules/Cron/Page.tsx"
+    ],
+    "acceptance": "docs/v1/modules/cron-unix-scheduler.md",
+    "depends": [
+      "registered task revision",
+      "trusted crontab identity",
+      "explicit confirmation",
+      "managed wrapper"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "FIXTURE_VERIFIED"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/cron-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/cron-unix-scheduler.md",
+      "docs/v1/evidence/linux/mixed-runtime-ae259a8.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-cron --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/cron-unix-scheduler.md"
+      },
+      "linux": {
+        "command": "cargo test --config /work/vendor.toml --locked -p flyenv-cron --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/linux/mixed-runtime-ae259a8.md"
+      }
+    }
+  }
+]

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "version.static-table",
+    "owner": "Module static provider / VersionManager",
+    "source": [
+      "src/render/components/VersionManager/static/index.vue",
+      "src/render/components/VersionManager/static/setup.ts"
+    ],
+    "implementation": [
+      "src/components/VersionManager/Index.tsx",
+      "src/modules/Nginx/VersionProvider.ts"
+    ],
+    "acceptance": "docs/v1/modules/static-table.md",
+    "depends": [
+      "module provider",
+      "native controls"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/version-static-pre.md",
+      "post": "docs/v1/reviews/version-static-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/shared-tables/README.md",
+      "docs/v1/evidence/macos/static-table.log",
+      "docs/v1/evidence/macos/static-table.md"
+    ],
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "无收据的现有可执行文件显示已安装且禁止卸载"
+      },
+      {
+        "stage": "post",
+        "resolution": "收据存在而程序已丢失时只允许清理残留"
+      }
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-static-release.py --screenshots-dir docs/v1/evidence/macos",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/static-table.log"
+      }
+    }
+  }
+]

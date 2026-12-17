@@ -1,0 +1,96 @@
+[
+  {
+    "id": "mongodb.installed-and-service",
+    "owner": "MongoModule / VersionDocuments",
+    "source": [
+      "src/fork/module/Mongodb/index.ts",
+      "src/render/components/MongoDB/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/mongodb/src/service.rs",
+      "src/modules/MongoDB/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mongodb.md",
+    "depends": [
+      "registered project or installed binary",
+      "revision-bound file owner"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mongodb-pre.md",
+      "post": "docs/v1/reviews/mongodb-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/mongodb-owner.md",
+      "docs/v1/evidence/macos/release-preflight-eae1a62.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-mongodb-service.py --mongod /opt/homebrew/opt/mongodb-community@7.0/bin/mongod --mongod /opt/homebrew/opt/mongodb-community@8.2/bin/mongod --node /opt/local/bin/node --mongosh /opt/homebrew/bin/mongosh",
+        "artifact": "docs/v1/evidence/macos/mongodb-owner.md",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ui_pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "两套真实服务器独立查询、正式窗口改配置、服务启停、已保存重启与数据重开均复验。其他来源及完整 YAML 专属选项分开跟踪。"
+      }
+    ]
+  },
+  {
+    "id": "mongodb.dbgate",
+    "owner": "MongoModule / DbGate",
+    "source": [
+      "src/render/components/MongoDB/Index.vue",
+      "src/fork/module/Mongodb/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/mongodb/src/dbgate/mod.rs",
+      "src/modules/MongoDB/DbGate.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mongodb.md",
+    "depends": [
+      "owned MongoDB process",
+      "selected Node with npm",
+      "private loopback credentials"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/dbgate-pre.md",
+      "post": "docs/v1/reviews/dbgate-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/mongodb-dbgate.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-application --test mongodb_dbgate -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mongodb-dbgate.md"
+      }
+    }
+  }
+]

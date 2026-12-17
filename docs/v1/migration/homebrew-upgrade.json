@@ -1,0 +1,433 @@
+[
+  {
+    "id": "BU1",
+    "owner": "Homebrew version and extension consumers",
+    "source": [
+      "src/render/components/PHP/Index.vue"
+    ],
+    "implementation": [
+      "src/components/VersionManager/Combined.tsx"
+    ],
+    "acceptance": "docs/v1/modules/homebrew-upgrade.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/homebrew-upgrade-pre.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "upgrade_pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 homebrew-upgrade.md 的 BU1 与独立前审。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/homebrew-upgrade.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/homebrew-upgrade.md",
+        "command": "python3 -B tests/ui/verify-homebrew-upgrade.py --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "BU2",
+    "owner": "Homebrew installed update rows",
+    "source": [
+      "src/render/components/VersionManager/brew/setup.ts"
+    ],
+    "implementation": [
+      "src/components/VersionManager/ManagerTable.tsx",
+      "src/components/VersionManager/brew/Updates.ts"
+    ],
+    "acceptance": "docs/v1/modules/homebrew-upgrade.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/homebrew-upgrade-pre.md",
+      "post": "docs/v1/reviews/homebrew-upgrade-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "upgrade_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "upgrade_post_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 homebrew-upgrade.md 的 BU2 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "共享实现修复与待验范围见 homebrew-upgrade-post.md 的 BU2。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/homebrew-upgrade.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/homebrew-upgrade.md",
+        "command": "python3 -B tests/ui/verify-homebrew-upgrade.py --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "BU3",
+    "owner": "Homebrew formula and dependency snapshot",
+    "source": [
+      "src/fork/module/Brew/UpgradeCatalog.ts"
+    ],
+    "implementation": [
+      "crates/core/src/package_manager/catalog/upgrade.rs",
+      "crates/core/src/package_manager/catalog/upgrade/impact.rs"
+    ],
+    "acceptance": "docs/v1/modules/homebrew-upgrade.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/homebrew-upgrade-pre.md",
+      "post": "docs/v1/reviews/homebrew-upgrade-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "upgrade_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "upgrade_post_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 homebrew-upgrade.md 的 BU3 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "共享实现修复与待验范围见 homebrew-upgrade-post.md 的 BU3。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/homebrew-upgrade.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/homebrew-upgrade.md",
+        "command": "cargo test --locked --offline -p flyenv-application --test homebrew_upgrade installed_nginx_metadata -- --ignored --nocapture",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "BU4",
+    "owner": "Homebrew upgrade confirmation",
+    "source": [
+      "src/render/components/VersionManager/brew/UpgradeDialog.vue"
+    ],
+    "implementation": [
+      "src/components/VersionManager/brew/UpgradeDialog.tsx"
+    ],
+    "acceptance": "docs/v1/modules/homebrew-upgrade.md",
+    "depends": [
+      "BU3"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/homebrew-upgrade-pre.md",
+      "post": "docs/v1/reviews/homebrew-upgrade-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "upgrade_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "upgrade_post_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 homebrew-upgrade.md 的 BU4 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "共享实现修复与待验范围见 homebrew-upgrade-post.md 的 BU4。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/homebrew-upgrade.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/homebrew-upgrade.md",
+        "command": "python3 -B tests/ui/verify-homebrew-upgrade.py --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "BU5",
+    "owner": "Homebrew keg cleanup",
+    "source": [
+      "src/render/components/VersionManager/brew/CleanupOldVersions.vue"
+    ],
+    "implementation": [
+      "src/components/VersionManager/brew/CleanupOldVersions.tsx",
+      "crates/core/src/package_manager/homebrew/upgrade.rs"
+    ],
+    "acceptance": "docs/v1/modules/homebrew-upgrade.md",
+    "depends": [
+      "BU3"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/homebrew-upgrade-pre.md",
+      "post": "docs/v1/reviews/homebrew-upgrade-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "upgrade_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "upgrade_post_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 homebrew-upgrade.md 的 BU5 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "共享实现修复与待验范围见 homebrew-upgrade-post.md 的 BU5。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/homebrew-upgrade.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/homebrew-upgrade.md",
+        "command": "python3 -B tests/ui/verify-homebrew-upgrade.py --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "BU6",
+    "owner": "Homebrew service admission",
+    "source": [
+      "src/main/core/HomebrewOperationCoordinator.ts"
+    ],
+    "implementation": [
+      "crates/core/src/package_manager/homebrew/upgrade/services.rs",
+      "crates/modules/php/src/service/upgrade.rs"
+    ],
+    "acceptance": "docs/v1/modules/homebrew-upgrade.md",
+    "depends": [
+      "BU3"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/homebrew-upgrade-pre.md",
+      "post": "docs/v1/reviews/homebrew-upgrade-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "upgrade_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "upgrade_post_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 homebrew-upgrade.md 的 BU6 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "共享实现修复与待验范围见 homebrew-upgrade-post.md 的 BU6。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/homebrew-upgrade.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/homebrew-upgrade.md",
+        "command": "python3 -B tests/ui/verify-homebrew-upgrade.py --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "BU7",
+    "owner": "Homebrew interactive update owner",
+    "source": [
+      "src/main/core/ForkManager.ts"
+    ],
+    "implementation": [
+      "crates/terminal/src/session.rs",
+      "src/components/VersionManager/brew/Updates.ts"
+    ],
+    "acceptance": "docs/v1/modules/homebrew-upgrade.md",
+    "depends": [
+      "BU6"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/homebrew-upgrade-pre.md",
+      "post": "docs/v1/reviews/homebrew-upgrade-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "upgrade_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "upgrade_post_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 homebrew-upgrade.md 的 BU7 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "共享实现修复与待验范围见 homebrew-upgrade-post.md 的 BU7。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/homebrew-upgrade.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/homebrew-upgrade.md",
+        "command": "python3 -B tests/ui/verify-homebrew-upgrade.py --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "BU8",
+    "owner": "Homebrew post-command refresh",
+    "source": [
+      "src/render/components/VersionManager/brew/UpgradeController.ts"
+    ],
+    "implementation": [
+      "src/components/VersionManager/Index.tsx",
+      "src/components/VersionManager/Combined.tsx"
+    ],
+    "acceptance": "docs/v1/modules/homebrew-upgrade.md",
+    "depends": [
+      "BU7"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/homebrew-upgrade-pre.md",
+      "post": "docs/v1/reviews/homebrew-upgrade-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "upgrade_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "upgrade_post_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 homebrew-upgrade.md 的 BU8 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "共享实现修复与待验范围见 homebrew-upgrade-post.md 的 BU8。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/homebrew-upgrade.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/homebrew-upgrade.md",
+        "command": "python3 -B tests/ui/verify-homebrew-upgrade.py --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    }
+  }
+]

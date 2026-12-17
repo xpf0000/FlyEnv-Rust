@@ -1,0 +1,70 @@
+[
+  {
+    "id": "conf.nginx.common-fields",
+    "owner": "Nginx CommonFields / DocumentController",
+    "source": [
+      "src/render/components/Nginx/Config.vue",
+      "src/render/components/Conf/commonItem.vue",
+      "src/render/components/Conf/common.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/CommonFields.tsx",
+      "src/core/Module/DocumentController.ts",
+      "src/modules/Nginx/CommonDirectives.ts"
+    ],
+    "acceptance": "docs/v1/modules/conf-common.md",
+    "depends": [
+      "shared configuration draft",
+      "native input and select"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/conf-common-pre.md",
+      "post": "docs/v1/reviews/conf-common-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/common-fields.log",
+      "docs/v1/evidence/macos/v1-common-wide.png",
+      "docs/v1/evidence/macos/v1-common-narrow.png",
+      "docs/v1/evidence/macos/v1-common-dark-zh.png",
+      "docs/v1/evidence/linux/release-preflight-e89b50c.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/common-fields.log"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ui_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "inventory",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "保留 URL 片段，nginx -t 实测成功"
+      },
+      {
+        "stage": "post",
+        "resolution": "暂态无效值只在表单中，不可提交"
+      },
+      {
+        "stage": "post",
+        "resolution": "文档成功保存保留同次编辑会话"
+      }
+    ]
+  }
+]

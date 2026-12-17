@@ -1,0 +1,120 @@
+[
+  {
+    "id": "settings.module-visibility",
+    "owner": "AppModules / application preferences",
+    "source": [
+      "src/render/components/Setup/Module/index.vue",
+      "src/render/components/Setup/ModuleShowHide/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Setup/Visibility.tsx",
+      "crates/application/src/visibility.rs"
+    ],
+    "acceptance": "docs/v1/modules/module-visibility.md",
+    "depends": [
+      "module registration",
+      "persisted display preferences"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module-visibility-pre.md",
+      "post": "docs/v1/reviews/module-visibility-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module-visibility.md",
+      "docs/v1/evidence/macos/packaged-onboarding-9fcd5da.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-module-visibility.py --screenshots-dir /tmp/flyenv-visibility-real",
+        "artifact": "docs/v1/evidence/macos/module-visibility.md",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ui_pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "冷启动隐藏项在显隐读取前不挂载；读取失败时导航只提供设置与重试。"
+      }
+    ]
+  },
+  {
+    "id": "startup.module-onboarding",
+    "owner": "application preferences / AppShell",
+    "source": [
+      "src/render/components/ModuleOnboarding/index.vue",
+      "src/render/components/ModuleOnboarding/presets.ts",
+      "src/main/core/ModuleOnboardingConfig.ts"
+    ],
+    "implementation": [
+      "crates/application/src/visibility.rs",
+      "src/core/ModuleVisibility.ts",
+      "src/app/Onboarding/Index.tsx",
+      "src/app/Onboarding/Presets.ts"
+    ],
+    "acceptance": "docs/v1/modules/module-visibility.md",
+    "depends": [
+      "registered platform modules",
+      "atomic preference writes"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module-visibility-pre.md",
+      "post": "docs/v1/reviews/onboarding-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module-onboarding.md",
+      "docs/v1/evidence/macos/packaged-onboarding-9fcd5da.md",
+      "docs/v1/evidence/linux/release-preflight-e89b50c.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-onboarding.py --screenshots-dir /tmp/flyenv-onboarding-images",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/module-onboarding.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "显式释放文件锁后，独立 30 轮及主线 100 轮压力回归通过。"
+      },
+      {
+        "stage": "post",
+        "resolution": "损坏后恢复 v0 首启，Apply/All 前往正常模块，Custom 前往设置；九窗口回归已通过。"
+      }
+    ]
+  }
+]

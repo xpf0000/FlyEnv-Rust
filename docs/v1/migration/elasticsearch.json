@@ -1,0 +1,97 @@
+[
+  {
+    "id": "elasticsearch.static-release-archives",
+    "owner": "Elasticsearch publisher archives, bundled JDK and managed binary directory",
+    "source": [
+      "src/fork/module/Elasticsearch/index.ts",
+      "src/fork/module/Base/index.ts",
+      "src/render/components/Elasticsearch/Index.vue"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/elasticsearch.md",
+    "depends": [
+      "publisher checksum",
+      "safe distributed runtime layout",
+      "separate data and package ownership"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/runtime-archives-pre.md"
+    },
+    "evidence": []
+  },
+  {
+    "id": "elasticsearch.protected-local-profile",
+    "owner": "Elasticsearch verified TLS, explicit authentication and owned foreground process",
+    "source": [
+      "src/fork/module/Elasticsearch/index.ts",
+      "src/render/components/Elasticsearch/Index.vue",
+      "src/render/components/Elasticsearch/Config.vue"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/elasticsearch.md",
+    "depends": [
+      "trusted certificate",
+      "explicit local credentials",
+      "owned HTTPS and transport listeners"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/elasticsearch-auth-pre.md"
+    },
+    "evidence": []
+  },
+  {
+    "id": "elasticsearch.installed-development-node",
+    "owner": "Elasticsearch / installed distribution, private documents and exact JVM",
+    "source": [
+      "src/fork/module/Elasticsearch/index.ts",
+      "src/render/components/Elasticsearch/Index.vue",
+      "src/render/components/Elasticsearch/Config.vue",
+      "src/render/components/Elasticsearch/Logs.vue"
+    ],
+    "implementation": [
+      "crates/modules/elasticsearch/src/discovery.rs",
+      "crates/modules/elasticsearch/src/service.rs",
+      "src/modules/Elasticsearch/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/elasticsearch.md",
+    "depends": [
+      "verified bundled JDK",
+      "per-installation data receipt",
+      "owned HTTP and transport"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/elasticsearch-service-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/elasticsearch-service.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-elasticsearch.py --elasticsearch OLD NEW --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/elasticsearch-service.md"
+      }
+    }
+  }
+]

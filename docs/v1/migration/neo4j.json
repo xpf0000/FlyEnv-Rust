@@ -1,0 +1,365 @@
+[
+  {
+    "id": "NEO1",
+    "owner": "Neo4j 四页、Java 栏与运行态浏览器入口",
+    "source": [
+      "src/render/components/Neo4j/Index.vue",
+      "src/render/components/Neo4j/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/Neo4j/Module.tsx",
+      "src/modules/Neo4j/JavaColumn.tsx",
+      "src/components/ServiceManager/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/neo4j.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/neo4j-pre.md",
+      "post": "docs/v1/reviews/neo4j-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立盲审与主清单 NEO1 已交叉核对，后续断言见 neo4j.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "原版和 34 张 AppKit 图核对，八列、原生行选择与系统 Browser 均已实测，横滚和缺 Java 原生图待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/neo4j/README.md",
+      "docs/v1/evidence/macos/neo4j-upstream.md",
+      "docs/v1/evidence/macos/neo4j.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-neo4j.py --skip-empty --properties-regression --archive ARCHIVE --jdk JAVA21 --jdk25 JAVA25 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/neo4j.md"
+      }
+    }
+  },
+  {
+    "id": "NEO2",
+    "owner": "Neo4j Community 发行归档、发现与安装",
+    "source": [
+      "src/fork/module/Neo4j/index.ts",
+      "src/fork/module/Neo4j/contract.ts"
+    ],
+    "implementation": [
+      "crates/modules/neo4j/src/releases.rs",
+      "crates/modules/neo4j/src/discovery.rs"
+    ],
+    "acceptance": "docs/v1/modules/neo4j.md",
+    "depends": [
+      "原版静态目录",
+      "官方 Community SHA-256"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/neo4j-pre.md",
+      "post": "docs/v1/reviews/neo4j-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立盲审与主清单 NEO2 已交叉核对，后续断言见 neo4j.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真包缓存验证 5.26.35 和 2026.11.0，官方冷归档传输和外部已装发现需另跑。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/neo4j/README.md",
+      "docs/v1/evidence/macos/neo4j-upstream.md",
+      "docs/v1/evidence/macos/neo4j.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo +stable test --offline --locked -p flyenv-neo4j --test live -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/neo4j.md"
+      }
+    }
+  },
+  {
+    "id": "NEO3",
+    "owner": "Neo4j Java 候选及运行时绑定",
+    "source": [
+      "src/render/components/Neo4j/store.ts",
+      "src/shared/neo4j-policy.ts",
+      "src/fork/module/Neo4j/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/neo4j/src/bindings.rs",
+      "crates/modules/neo4j/src/policy.rs",
+      "src/modules/Neo4j/JavaColumn.tsx"
+    ],
+    "acceptance": "docs/v1/modules/neo4j.md",
+    "depends": [
+      "已发现 Java 安装"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/neo4j-pre.md",
+      "post": "docs/v1/reviews/neo4j-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立盲审与主清单 NEO3 已交叉核对，后续断言见 neo4j.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "AppKit 实选和真实启停锁定，Java 21/25 分别验证两代，候选缺失的原生跳转待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/neo4j/README.md",
+      "docs/v1/evidence/macos/neo4j-upstream.md",
+      "docs/v1/evidence/macos/neo4j.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-neo4j.py --skip-empty --properties-regression --archive ARCHIVE --jdk JAVA21 --jdk25 JAVA25 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/neo4j.md"
+      }
+    }
+  },
+  {
+    "id": "NEO4",
+    "owner": "Neo4j 私有配置及四种日志",
+    "source": [
+      "src/render/components/Neo4j/Config.vue",
+      "src/render/components/Neo4j/Logs.vue",
+      "src/fork/module/Neo4j/contract.ts"
+    ],
+    "implementation": [
+      "crates/modules/neo4j/src/documents.rs",
+      "crates/modules/neo4j/src/properties.rs",
+      "src/modules/Neo4j/Documents.tsx"
+    ],
+    "acceptance": "docs/v1/modules/neo4j.md",
+    "depends": [
+      "NEO1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/neo4j-pre.md",
+      "post": "docs/v1/reviews/neo4j-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立盲审与主清单 NEO4 已交叉核对，后续断言见 neo4j.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "正式配置保存、默认值、四路日志和冒号回归均通过，私有 PID override 被拒。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/neo4j/README.md",
+      "docs/v1/evidence/macos/neo4j-upstream.md",
+      "docs/v1/evidence/macos/neo4j.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-neo4j.py --skip-empty --properties-regression --archive ARCHIVE --jdk JAVA21 --jdk25 JAVA25 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/neo4j.md"
+      }
+    }
+  },
+  {
+    "id": "NEO5",
+    "owner": "Neo4j 实例进程、Bolt 与数据重开",
+    "source": [
+      "src/fork/module/Neo4j/index.ts",
+      "src/fork/module/Neo4j/start-command.ts",
+      "src/fork/module/Neo4j/startup.ts"
+    ],
+    "implementation": [
+      "crates/modules/neo4j/src/service.rs",
+      "crates/modules/neo4j/src/settings.rs",
+      "crates/platform/src/process.rs"
+    ],
+    "acceptance": "docs/v1/modules/neo4j.md",
+    "depends": [
+      "NEO2",
+      "NEO3",
+      "NEO4"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/neo4j-pre.md",
+      "post": "docs/v1/reviews/neo4j-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立盲审与主清单 NEO5 已交叉核对，后续断言见 neo4j.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "IPv4 通配和仅 IPv6 Bolt 已通过两代真实后端验证，分别约 11 秒正常 TERM，竞态见独立后审。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/neo4j/README.md",
+      "docs/v1/evidence/macos/neo4j-upstream.md",
+      "docs/v1/evidence/macos/neo4j.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo +stable test --offline --locked -p flyenv-neo4j --test live -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/neo4j.md"
+      }
+    }
+  },
+  {
+    "id": "NEO6",
+    "owner": "Neo4j 外开 Browser 与受管卸载",
+    "source": [
+      "src/render/components/Neo4j/controller.ts",
+      "src/fork/module/Neo4j/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/neo4j/src/lib.rs",
+      "crates/modules/neo4j/src/service.rs",
+      "src/modules/Neo4j/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/neo4j.md",
+    "depends": [
+      "NEO5"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/neo4j-pre.md",
+      "post": "docs/v1/reviews/neo4j-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rust_projects",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立盲审与主清单 NEO6 已交叉核对，后续断言见 neo4j.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "CUA 观测两个 Browser 标签，真活卸载保留配置、索引及日志，托盘与旧数据仍待联验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/neo4j/README.md",
+      "docs/v1/evidence/macos/neo4j-upstream.md",
+      "docs/v1/evidence/macos/neo4j.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-neo4j.py --skip-empty --properties-regression --archive ARCHIVE --jdk JAVA21 --jdk25 JAVA25 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/neo4j.md"
+      }
+    }
+  }
+]

@@ -1,0 +1,283 @@
+[
+  {
+    "id": "SWC1",
+    "owner": "Swoole CLI 正常入口",
+    "source": [
+      "src/render/components/SwooleCli/Module.ts",
+      "src/render/components/SwooleCli/Index.vue",
+      "src/render/components/SwooleCli/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/SwooleCli/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/swoole-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/swoole-cli-pre.md",
+      "post": "docs/v1/reviews/swoole-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "swoole_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "swoole_project_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版 Project 单数，项目聚合开关，安装表无独立 FPM 启停。"
+      },
+      {
+        "stage": "post",
+        "resolution": "三段均已验证，Service 只有安装表。独立复拍原版 14 图。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/swoole-cli/README.md",
+      "docs/v1/evidence/macos/swoole-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-swoole-cli.py --binary BINARY --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/swoole-cli.md"
+      }
+    }
+  },
+  {
+    "id": "SWC2",
+    "owner": "Swoole CLI 发现和版本",
+    "source": [
+      "src/fork/module/SwooleCli/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/discovery.rs",
+      "crates/modules/interpreters/src/swoole_probe.rs"
+    ],
+    "acceptance": "docs/v1/modules/swoole-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/swoole-cli-pre.md",
+      "post": "docs/v1/reviews/swoole-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "swoole_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "swoole_install_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "保持用户目录、标准根、缓存、带 ini 和无 ini 的命令顺序与 PHP 回退。"
+      },
+      {
+        "stage": "post",
+        "resolution": "按原版调整同根优先级，根目录与嵌套同时存在的断言通过。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/swoole-cli/README.md",
+      "docs/v1/evidence/macos/swoole-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_SWOOLE_DIR=\"$RUNTIME\" FLYENV_SWOOLE_VERSION=5.1.8 cargo test --offline --locked -p flyenv-interpreters --lib swoole_probe -- --include-ignored",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/swoole-cli.md"
+      }
+    }
+  },
+  {
+    "id": "SWC3",
+    "owner": "Swoole CLI 静态安装",
+    "source": [
+      "src/fork/module/SwooleCli/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/swoole_release.rs",
+      "crates/modules/interpreters/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/swoole-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/swoole-cli-pre.md",
+      "post": "docs/v1/reviews/swoole-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "swoole_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "swoole_install_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "仅 Static，实测 5.1.8 可运行和 6.2.5 加载失败。"
+      },
+      {
+        "stage": "post",
+        "resolution": "5.1.8 缓存、冷下载和精确删除通过。补嵌套文件、重复候选与强退回收断言。部分旧包无上游摘要。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/swoole-cli/README.md",
+      "docs/v1/evidence/macos/swoole-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-interpreters --lib swoole_release::tests::official_install_and_uninstall -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/swoole-cli.md"
+      }
+    }
+  },
+  {
+    "id": "SWC4",
+    "owner": "Swoole CLI 项目",
+    "source": [
+      "src/render/components/SwooleCli/ProjectEdit.vue",
+      "src/render/components/SwooleCli/project.ts"
+    ],
+    "implementation": [
+      "src/modules/SwooleCli/Project.ts",
+      "src/components/LanguageProjects/ProjectEditor.tsx",
+      "crates/modules/interpreters/src/swoole_project.rs"
+    ],
+    "acceptance": "docs/v1/modules/swoole-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/swoole-cli-pre.md",
+      "post": "docs/v1/reviews/swoole-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "swoole_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "swoole_project_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "六预设、旧项目推断、明确 Custom 及真实项目进程分别验证。"
+      },
+      {
+        "stage": "post",
+        "resolution": "独立复审通过旧键内存准备、浮点整数端口、坏项目隔离和选择合并。系统回执竞态与交互授权待实测。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/swoole-cli/README.md",
+      "docs/v1/evidence/macos/swoole-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-swoole-cli.py --binary BINARY --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/swoole-cli.md"
+      }
+    }
+  },
+  {
+    "id": "SWC5",
+    "owner": "Swoole CLI 文件和消费者",
+    "source": [
+      "src/render/components/SwooleCli/Index.vue",
+      "src/fork/module/SwooleCli/index.ts"
+    ],
+    "implementation": [
+      "crates/core/src/language_projects/run/variables.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/modules/interpreters/src/swoole_project.rs"
+    ],
+    "acceptance": "docs/v1/modules/swoole-cli.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/swoole-cli-pre.md",
+      "post": "docs/v1/reviews/swoole-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "swoole_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "swoole_project_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "区分版本 MCP、项目配置日志、项目环境编辑和启动环境。"
+      },
+      {
+        "stage": "post",
+        "resolution": "HTTP 响应确认三个环境变量。实际系统终端、托盘和通用 MCP 消费继续验收。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/swoole-cli/README.md",
+      "docs/v1/evidence/macos/swoole-cli.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-swoole-cli.py --binary BINARY --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/swoole-cli.md"
+      }
+    }
+  }
+]

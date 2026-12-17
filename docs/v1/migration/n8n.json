@@ -1,0 +1,960 @@
+[
+  {
+    "id": "N8N1",
+    "owner": "n8n 侧栏",
+    "source": [
+      "src/render/components/N8N/Module.ts",
+      "src/render/components/N8N/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/N8N/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N1 核对侧栏，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-n8n.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N2",
+    "owner": "n8n 页签",
+    "source": [
+      "src/render/components/N8N/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/N8N/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N2 核对页签，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-n8n.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N3",
+    "owner": "n8n 版本发现",
+    "source": [
+      "src/render/components/N8N/Index.vue",
+      "src/fork/module/N8N/version.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/Module.tsx",
+      "crates/modules/n8n/src/discovery.rs"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_check",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N3 核对版本发现，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-n8n --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N4",
+    "owner": "n8n 服务监管",
+    "source": [
+      "src/fork/module/N8N/index.ts",
+      "src/fork/module/N8N/utils.ts"
+    ],
+    "implementation": [
+      "crates/modules/n8n/src/service.rs",
+      "crates/modules/n8n/src/tests.rs"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_check",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N4 核对服务监管，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-n8n --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N5",
+    "owner": "n8n 控制台",
+    "source": [
+      "src/render/components/N8N/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/n8n/src/env.rs",
+      "src/modules/N8N/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_check",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N5 核对控制台，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-n8n --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N6",
+    "owner": "n8n 首次启动",
+    "source": [
+      "src/fork/module/N8N/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/n8n/src/bootstrap.rs"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_check",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N6 核对首次启动，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-n8n --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N7",
+    "owner": "n8n 版本表",
+    "source": [
+      "src/render/components/N8N/Manager.vue",
+      "src/render/components/N8N/setup.ts",
+      "src/fork/module/N8N/version.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/Manager.tsx",
+      "src/modules/N8N/ManagerState.ts",
+      "crates/modules/n8n/src/manager.rs"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N7 核对版本表，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-n8n.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N8",
+    "owner": "n8n npm 任务",
+    "source": [
+      "src/render/components/N8N/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/Manager.tsx",
+      "crates/modules/n8n/src/manager.rs",
+      "src/components/Terminal/ManagedTask.tsx"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N8 核对npm 任务，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-n8n.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N9",
+    "owner": "n8n 环境配置",
+    "source": [
+      "src/render/components/N8N/Config.vue",
+      "src/fork/module/N8N/utils.ts",
+      "src/fork/module/N8N/index.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/Config.tsx",
+      "src/modules/N8N/ConfigState.ts",
+      "crates/modules/n8n/src/env.rs",
+      "crates/modules/n8n/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N9 核对环境配置，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-n8n.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N10",
+    "owner": "n8n 确认重置",
+    "source": [
+      "src/render/components/N8N/Config.vue",
+      "src/fork/module/N8N/index.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/Config.tsx",
+      "crates/modules/n8n/src/reset.rs",
+      "crates/modules/n8n/src/reset/tests.rs"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_check",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N10 核对确认重置，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-n8n --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N11",
+    "owner": "n8n 目录扫描",
+    "source": [
+      "src/render/components/N8N/Users.vue",
+      "src/fork/module/N8N/index.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/Users.tsx",
+      "crates/modules/n8n/src/users.rs",
+      "src/modules/N8N/UserState.ts"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_check",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N11 核对目录扫描，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-n8n --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N12",
+    "owner": "n8n 账户页",
+    "source": [
+      "src/render/components/N8N/Users.vue",
+      "src/fork/module/N8N/database.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/Users.tsx",
+      "src/modules/N8N/UserState.ts",
+      "crates/modules/n8n/src/db.rs"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N12 核对账户页，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-n8n.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N13",
+    "owner": "n8n 新增用户",
+    "source": [
+      "src/render/components/N8N/Users.vue",
+      "src/fork/module/N8N/database.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/UserDialog.tsx",
+      "crates/modules/n8n/src/db.rs"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_check",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N13 核对新增用户，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-n8n --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N14",
+    "owner": "n8n 账户操作",
+    "source": [
+      "src/render/components/N8N/Users.vue",
+      "src/fork/module/N8N/database.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/UserDialog.tsx",
+      "crates/modules/n8n/src/db.rs"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_check",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N14 核对账户操作，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-n8n --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N15",
+    "owner": "n8n 删除",
+    "source": [
+      "src/render/components/N8N/Users.vue",
+      "src/fork/module/N8N/database.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/UserDialog.tsx",
+      "crates/modules/n8n/src/db.rs"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_check",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N15 核对删除，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-n8n --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N16",
+    "owner": "n8n 所有者密码",
+    "source": [
+      "src/render/components/N8N/Users.vue",
+      "src/fork/module/N8N/index.ts",
+      "src/fork/module/N8N/database.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/UserDialog.tsx",
+      "crates/modules/n8n/src/users.rs",
+      "crates/modules/n8n/src/db.rs"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_check",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N16 核对所有者密码，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-n8n --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  },
+  {
+    "id": "N8N17",
+    "owner": "n8n 日志及接口",
+    "source": [
+      "src/render/components/N8N/Logs.vue",
+      "src/fork/module/N8N/index.ts"
+    ],
+    "implementation": [
+      "src/modules/N8N/Module.tsx",
+      "crates/modules/n8n/src/lib.rs",
+      "crates/modules/n8n/src/document.rs",
+      "src/modules/N8N/Wire.ts"
+    ],
+    "acceptance": "docs/v1/modules/n8n.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/n8n-pre.md",
+      "post": "docs/v1/reviews/n8n-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "n8n_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "n8n_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 N8N17 核对日志及接口，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/n8n/README.md",
+      "docs/v1/evidence/macos/n8n.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-n8n.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/n8n.md"
+      }
+    }
+  }
+]

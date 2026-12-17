@@ -1,0 +1,44 @@
+[
+  {
+    "id": "cron.private-jobs",
+    "owner": "Cron definitions, expressions, and supervised command runs",
+    "source": [
+      "src/fork/module/Cron/index.ts",
+      "src/fork/module/Cron/RunRecords.ts",
+      "src/shared/CronExpression.ts",
+      "src/render/components/Cron/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/cron/src/lib.rs",
+      "crates/modules/cron/src/expression.rs",
+      "crates/modules/cron/src/records.rs",
+      "src/modules/Cron/Page.tsx"
+    ],
+    "acceptance": "docs/v1/modules/cron.md",
+    "depends": [
+      "revision-checked private definitions",
+      "exact registered job",
+      "supervised command output"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/cron-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/cron.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-cron.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/cron.md"
+      }
+    }
+  }
+]

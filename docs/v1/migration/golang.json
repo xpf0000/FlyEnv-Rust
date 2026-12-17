@@ -1,0 +1,237 @@
+[
+  {
+    "id": "golang.new-standard-project",
+    "owner": "Go project template, selected toolchain and destination",
+    "source": [
+      "src/render/components/GoLang/Index.vue",
+      "src/render/components/Host/CreateProject/go/index.vue",
+      "src/render/components/Host/CreateProject/go/create.vue",
+      "src/render/components/Host/CreateProject/go/create.win.vue",
+      "src/render/components/Host/CreateProject/go/version.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/golang.md",
+    "depends": [
+      "selected Go runtime",
+      "native folder chooser",
+      "safe project destinations"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/go-templates-pre.md"
+    },
+    "evidence": []
+  },
+  {
+    "id": "golang.new-web-framework-projects",
+    "owner": "Go project templates and real framework dependencies",
+    "source": [
+      "src/render/components/Host/CreateProject/go/index.vue",
+      "src/render/components/Host/CreateProject/go/create.vue",
+      "src/render/components/Host/CreateProject/go/create.win.vue",
+      "src/render/components/Host/CreateProject/go/version.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/golang.md",
+    "depends": [
+      "selected Go runtime",
+      "official framework modules",
+      "valid generated source and working HTTP route"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/go-templates-pre.md"
+    },
+    "evidence": []
+  },
+  {
+    "id": "golang.new-generator-projects",
+    "owner": "Go project templates and fixed generator commands",
+    "source": [
+      "src/render/components/Host/CreateProject/go/create.vue",
+      "src/render/components/Host/CreateProject/go/create.win.vue",
+      "src/render/components/Host/CreateProject/go/version.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/golang.md",
+    "depends": [
+      "selected Go runtime",
+      "verified generator identity",
+      "safe destination and explicit task ownership"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/go-templates-pre.md"
+    },
+    "evidence": []
+  },
+  {
+    "id": "golang.official-static-archives",
+    "owner": "Go official release metadata and owned transfer",
+    "source": [
+      "src/fork/module/GoLang/index.ts",
+      "src/fork/module/Base/index.ts",
+      "src/render/components/GoLang/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/golang/src/releases.rs",
+      "crates/modules/golang/src/static_packages.rs",
+      "crates/shared/src/archive.rs",
+      "src/modules/Go/Static.ts"
+    ],
+    "acceptance": "docs/v1/modules/golang.md",
+    "depends": [
+      "Go publisher digest",
+      "atomic transfer publication",
+      "Go executable and compiler"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/go-static-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/go-static.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-go-static.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/go-static.md"
+      }
+    }
+  },
+  {
+    "id": "golang.gvm-release-operations",
+    "owner": "Go GVM / explicit package operation and fixed toolchain identity",
+    "source": [
+      "src/fork/module/GoLang/gvm.ts",
+      "src/render/components/GoLang/gvm/setup.ts",
+      "src/render/components/GoLang/gvm/command.ts",
+      "src/shared/Gvm.ts"
+    ],
+    "implementation": [
+      "crates/modules/golang/src/gvm.rs",
+      "crates/modules/golang/src/releases.rs",
+      "src/modules/Go/Gvm.tsx"
+    ],
+    "acceptance": "docs/v1/modules/golang.md",
+    "depends": [
+      "existing GVM installation",
+      "scoped PTY",
+      "official binary release metadata"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/go-projects-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/go-gvm.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-go-gvm.py --gvm GVM_1_0_22_ROOT --verify-online --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/go-gvm.md"
+      }
+    }
+  },
+  {
+    "id": "golang.gvm-manager-bootstrap",
+    "owner": "Go GVM management provider",
+    "source": [
+      "src/render/components/GoLang/gvm/command.ts",
+      "src/render/components/GoLang/gvm/setup.ts",
+      "src/render/components/GoLang/gvm/index.vue"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/golang.md",
+    "depends": [
+      "golang.gvm-release-operations",
+      "official GVM installer",
+      "explicit shell initialization intent"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/go-gvm-bootstrap-pre.md"
+    },
+    "evidence": [],
+    "platformRuns": {}
+  },
+  {
+    "id": "golang.bound-foreground-projects",
+    "owner": "Go toolchain and shared LanguageProjects",
+    "source": [
+      "src/fork/module/GoLang/index.ts",
+      "src/fork/module/GoLang/gvm.ts",
+      "src/fork/module/LanguageProject/index.ts",
+      "src/render/components/GoLang/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/golang/src/lib.rs",
+      "crates/core/src/language_projects/run.rs",
+      "src/modules/Go/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/golang.md",
+    "depends": [
+      "go and gofmt",
+      "scoped toolchain environment",
+      "owned foreground project group"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/go-projects-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/go-projects.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-go-projects.py --go GO_1245 GO_1265 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/go-projects.md"
+      }
+    }
+  }
+]

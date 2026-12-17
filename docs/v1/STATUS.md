@@ -135,4 +135,4 @@ PostgreSQL 修复了旧状态查询在新实例启动后错误清掉当前目录
 
 设置 UI 已合入 f8539a1。[原生窗口](evidence/macos/settings-ui.md)完成重开、拒写、跨页配置和日志、运行期间切换字体并恢复同一 PTY。[独立后审](reviews/settings-editor-post.md)复核 c56a340 的语言配色修订通过。设置 UI 签名包待验。etcd 版本库已合入，普通 Homebrew 变更与受管移除复审通过。后续共享工作见[包管理器验收](modules/version-sources.md)。
 
-从当前 Git 状态和 MIGRATION-TRACKER.json 恢复。先按 README 将 rustup 放在 PATH 前部。本机系统 rustc 1.86 无法构建 NSH，rustup stable 为 1.100.1。运行 `python3 scripts/check-migration.py --self-test`，按各条 purpose 读原版、评审、证据与最近失败。只回归实际受影响的路径。共享配置需要 Nginx 专项时用 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images`。只有涉及 Nginx 完整工作流或发行集成验收时去掉 --common-fields-only，使用本机既有网络代理及回环 NO_PROXY。所有脚本均使用隔离数据目录。
+从当前 Git 状态和[按工作包维护的迁移清单](migration/README.md)恢复。先按 README 将 rustup 放在 PATH 前部。本机系统 rustc 1.86 无法构建 NSH，rustup stable 为 1.100.1。运行 `python3 scripts/check-migration.py --self-test`，按各条 purpose 读原版、评审、证据与最近失败。只回归实际受影响的路径。共享配置需要 Nginx 专项时用 `python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-images`。只有涉及 Nginx 完整工作流或发行集成验收时去掉 --common-fields-only，使用本机既有网络代理及回环 NO_PROXY。所有脚本均使用隔离数据目录。

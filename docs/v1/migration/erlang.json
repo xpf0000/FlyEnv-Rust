@@ -1,0 +1,292 @@
+[
+  {
+    "id": "ERL1",
+    "owner": "Erlang 三页注册与入口",
+    "source": [
+      "src/render/components/Erlang/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Erlang/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx",
+      "src/app/Composition.ts",
+      "src/navigation.ts",
+      "crates/application/src/composition.rs"
+    ],
+    "acceptance": "docs/v1/modules/erlang.md",
+    "depends": [
+      "LPL1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/erlang-pre.md",
+      "post": "docs/v1/reviews/erlang-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_first, erlang_visual",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 erlang.md 的 ERL1 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "ERL1 的通过范围与待验见 erlang-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/erlang.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/erlang.md",
+        "command": "python3 -B tests/ui/verify-erlang-projects.py --screenshots-dir \"$OUTPUT\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "ERL2",
+    "owner": "erl ERTS 识别与缓存",
+    "source": [
+      "src/fork/module/Erlang/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/modules/interpreters/src/discovery.rs"
+    ],
+    "acceptance": "docs/v1/modules/erlang.md",
+    "depends": [
+      "ERL1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/erlang-pre.md",
+      "post": "docs/v1/reviews/erlang-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_first, erlang_visual",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 erlang.md 的 ERL2 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "ERL2 的通过范围与待验见 erlang-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/erlang.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/erlang.md",
+        "command": "python3 -B tests/ui/verify-erlang-projects.py --screenshots-dir \"$OUTPUT\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "ERL3",
+    "owner": "Erlang 双运行时项目",
+    "source": [
+      "src/render/components/Erlang/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/Erlang/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/modules/interpreters/src/discovery.rs",
+      "crates/core/src/language_projects/run.rs"
+    ],
+    "acceptance": "docs/v1/modules/erlang.md",
+    "depends": [
+      "ERL1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/erlang-pre.md",
+      "post": "docs/v1/reviews/erlang-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_first, erlang_visual",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 erlang.md 的 ERL3 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "ERL3 的通过范围与待验见 erlang-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/erlang.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/erlang.md",
+        "command": "python3 -B tests/ui/verify-erlang-projects.py --screenshots-dir \"$OUTPUT\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "ERL4",
+    "owner": "Erlang 服务表与环境",
+    "source": [
+      "src/render/components/ServiceManager/base.vue"
+    ],
+    "implementation": [
+      "src/modules/Erlang/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx",
+      "src/components/ServiceManager/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/erlang.md",
+    "depends": [
+      "ERL1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/erlang-pre.md",
+      "post": "docs/v1/reviews/erlang-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_first, erlang_visual",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 erlang.md 的 ERL4 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "ERL4 的通过范围与待验见 erlang-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/erlang.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/erlang.md",
+        "command": "python3 -B tests/ui/verify-erlang-projects.py --screenshots-dir \"$OUTPUT\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "ERL5",
+    "owner": "Erlang 两个管理器",
+    "source": [
+      "src/fork/module/Erlang/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Erlang/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx",
+      "src/components/VersionManager/ManagerTable.tsx",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/modules/interpreters/src/discovery.rs"
+    ],
+    "acceptance": "docs/v1/modules/erlang.md",
+    "depends": [
+      "ERL1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/erlang-pre.md",
+      "post": "docs/v1/reviews/erlang-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_first, erlang_visual",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 erlang.md 的 ERL5 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "ERL5 的通过范围与待验见 erlang-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/erlang.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/erlang.md",
+        "command": "python3 -B tests/ui/verify-erlang-catalog.py --screenshots-dir \"$OUTPUT\"",
+        "exitCode": 0
+      }
+    }
+  }
+]

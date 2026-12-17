@@ -1,0 +1,46 @@
+[
+  {
+    "id": "redis.commander",
+    "owner": "RedisModule / Redis service toolbar",
+    "source": [
+      "src/fork/module/Redis/RedisCommander.ts",
+      "src/render/components/Redis/RedisCommanderPanel.ts"
+    ],
+    "implementation": [
+      "crates/modules/redis/src/commander/mod.rs",
+      "src/modules/Redis/Commander.tsx"
+    ],
+    "acceptance": "docs/v1/modules/redis-commander.md",
+    "depends": [
+      "verified Node runtime",
+      "private application data root"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/redis-commander-pre.md",
+      "post": "docs/v1/reviews/redis-commander-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/redis-commander.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-application --test redis_commander -- --ignored --test-threads=1",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/redis-commander.md"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "manifest 写失败恢复旧包和文件；加入在途 open 的调用者签发前再次核对 Node 所有权。独立复验 7/7、真实回环 2/2。系统浏览器成功打开待验。"
+      }
+    ]
+  }
+]

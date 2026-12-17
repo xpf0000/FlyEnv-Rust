@@ -1,0 +1,132 @@
+[
+  {
+    "id": "etcd.sources",
+    "owner": "EtcdModule, StaticController and CatalogOperations",
+    "source": [
+      "src/render/components/Etcd/Index.vue",
+      "src/fork/module/ETCD/index.ts",
+      "src/render/components/VersionManager/static/index.vue",
+      "src/render/components/ServiceManager/delDialog.vue",
+      "src/render/components/VersionManager/brew/index.vue"
+    ],
+    "implementation": [
+      "crates/modules/etcd/src/packages.rs",
+      "crates/modules/etcd/src/releases.rs",
+      "src/modules/Etcd/Module.tsx",
+      "src/components/ServiceManager/ManagedRemoval.tsx"
+    ],
+    "acceptance": "docs/v1/modules/etcd.md",
+    "depends": [
+      "verified published macOS archive",
+      "registered package manager",
+      "etcd.server-lifecycle"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/etcd-sources-pre.md",
+      "post": "docs/v1/reviews/etcd-sources-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/etcd-sources.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-etcd-sources.py --archive <etcd-3.7.4.zip> --screenshots-dir <private-dir>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/etcd-sources.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "etcd_sources_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "etcd_sources_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "限定原版 Static 与 Homebrew。仅发布校验有效的预编译包。删除前核对受管身份并要求精确短语，目录以外的数据保留。"
+      },
+      {
+        "stage": "post",
+        "resolution": "确认绑定根、安装目录、程序和收据。过期确认保留 PID。缺程序时禁止强删，已移走的目录清理失败单独报告。已通过双版回退和空列表重入。"
+      }
+    ]
+  },
+  {
+    "id": "etcd.server-lifecycle",
+    "owner": "etcd owned server, version-bound data and both listeners",
+    "source": [
+      "src/fork/module/ETCD/index.ts",
+      "src/render/components/Etcd/Index.vue",
+      "src/render/components/Etcd/Config.vue",
+      "src/render/components/Etcd/Logs.vue",
+      "src/render/components/Etcd/aside.vue"
+    ],
+    "implementation": [
+      "crates/modules/etcd/src/lib.rs",
+      "crates/modules/etcd/src/service.rs",
+      "crates/modules/etcd/src/plan.rs",
+      "crates/modules/etcd/src/storage.rs",
+      "src/modules/Etcd/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/etcd.md",
+    "depends": [
+      "verified etcd release",
+      "client and peer owner",
+      "protected prior data and configuration"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/etcd-pre.md",
+      "post": "docs/v1/reviews/etcd-service-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/etcd-service.md",
+      "docs/v1/evidence/macos/release-preflight-6319a55.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-etcd.py --bins <3.6.14/etcd> <3.7.1/etcd> --screenshots-dir <private-dir>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/etcd-service.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "audit/etcd-service-macos",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "etcd_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按运行 bin 所在目录解释原版相对路径，保留旧库并独立存放新成员。"
+      },
+      {
+        "stage": "post",
+        "resolution": "先核对成员文件和安装身份再切换或回滚。换包后旧 PID 可单独停止，原生同运行态窗口重拍通过。"
+      }
+    ]
+  }
+]

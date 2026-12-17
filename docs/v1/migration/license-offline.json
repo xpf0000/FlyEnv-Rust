@@ -1,0 +1,46 @@
+[
+  {
+    "id": "settings.offline-entitlement",
+    "owner": "Application license authority / Setup, Cron and Startup Group",
+    "source": [
+      "src/shared/license.ts",
+      "src/shared/machineId.ts",
+      "src/fork/module/App/index.ts",
+      "src/render/components/Setup/Licenses/index.vue"
+    ],
+    "implementation": [
+      "crates/application/src/licensing/mod.rs",
+      "crates/application/src/licensing/storage.rs",
+      "src/modules/Setup/License.tsx"
+    ],
+    "acceptance": "docs/v1/modules/license-offline.md",
+    "depends": [
+      "original issuer public key",
+      "private persistence and machine binding",
+      "trusted entitlement consumers"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/license-offline-independent-pre.md",
+      "post": "docs/v1/reviews/license-offline-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/license-offline.md",
+      "docs/v1/evidence/macos/license-legacy-import.md",
+      "docs/v1/evidence/macos/setup-local.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-application --lib licensing",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/license-offline.md"
+      }
+    }
+  }
+]

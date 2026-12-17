@@ -1,0 +1,207 @@
+[
+  {
+    "id": "R1",
+    "owner": "macOS Ruby and Perl projects",
+    "source": [
+      "src/render/components/Ruby/Index.vue",
+      "src/render/components/Perl/Index.vue",
+      "src/render/components/LanguageProjects/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Ruby/Module.tsx",
+      "src/modules/Perl/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ruby-perl.md",
+    "depends": [],
+    "strategy": "REUSE",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ruby-perl-pre.md",
+      "post": "docs/v1/reviews/ruby-perl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "bun_deno_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rp_backend_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "仅 Ruby 有 RubyMine。项目才是服务所有者。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ruby-perl.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ruby-perl.py --screenshots-dir <private>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ruby-perl.md"
+      }
+    }
+  },
+  {
+    "id": "R2",
+    "owner": "macOS interpreter discovery",
+    "source": [
+      "src/fork/module/Ruby/index.ts",
+      "src/fork/module/Perl/index.ts",
+      "src/fork/util/Version.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/discovery.rs",
+      "crates/platform/src/discovery.rs",
+      "crates/application/tests/interpreter_projects.rs"
+    ],
+    "acceptance": "docs/v1/modules/ruby-perl.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ruby-perl-pre.md",
+      "post": "docs/v1/reviews/ruby-perl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "bun_deno_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rp_backend_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "保留指纹缓存，按真实路径区分同目录的多个解释器。"
+      },
+      {
+        "stage": "post",
+        "resolution": "同模块冷启动扫描与版本刷新互相作废，改为保留请求期限的模块内等待与锁内复查，两个绑定均已复测。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ruby-perl.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-interpreters --test discovery -- --include-ignored",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ruby-perl.md"
+      }
+    }
+  },
+  {
+    "id": "R3",
+    "owner": "macOS interpreter catalogs",
+    "source": [
+      "src/render/components/VersionManager/index.vue",
+      "src/fork/module/Ruby/index.ts",
+      "src/fork/module/Perl/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/core/src/package_manager/catalog/port.rs"
+    ],
+    "acceptance": "docs/v1/modules/ruby-perl.md",
+    "depends": [
+      "R2"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ruby-perl-pre.md",
+      "post": "docs/v1/reviews/ruby-perl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "bun_deno_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rp_backend_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "仅 Brew 和 Port，按每个端口确认安装，不用 erl。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ruby-perl.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ruby-perl.py --screenshots-dir <private>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ruby-perl.md"
+      }
+    }
+  },
+  {
+    "id": "R4",
+    "owner": "Ruby and Perl consumers",
+    "source": [
+      "src/main/core/mcpToolMetadata.ts",
+      "src/fork/module/Code/index.ts",
+      "src/render/components/StartupGroup/class/StartupGroupRuntime.ts"
+    ],
+    "implementation": [
+      "src/components/LanguageProjects/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ruby-perl.md",
+    "depends": [
+      "R1",
+      "R2",
+      "R3"
+    ],
+    "strategy": "REUSE",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ruby-perl-pre.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "bun_deno_pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按消费者各自核验。"
+      }
+    ],
+    "evidence": []
+  }
+]

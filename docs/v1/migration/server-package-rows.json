@@ -1,0 +1,42 @@
+[
+  {
+    "id": "packages.nginx-redis-rows",
+    "owner": "Nginx and Redis catalog providers / terminal coordinator",
+    "source": [
+      "src/render/components/VersionManager/port/setup.ts",
+      "src/render/components/Nginx/Index.vue",
+      "src/render/components/Redis/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/module.rs",
+      "crates/modules/redis/src/lib.rs",
+      "src/components/VersionManager/CatalogOperations.ts"
+    ],
+    "acceptance": "docs/v1/modules/server-package-rows.md",
+    "depends": [
+      "selected package manager",
+      "scoped PTY"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/package-row-actions-pre.md",
+      "post": "docs/v1/reviews/server-package-rows-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/server-package-rows.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-server-package-rows.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/server-package-rows.md"
+      }
+    }
+  }
+]

@@ -1,0 +1,269 @@
+[
+  {
+    "id": "DNT1",
+    "owner": ".NET 入口和项目菜单",
+    "source": [
+      "src/render/components/DotNet/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/DotNet/Module.tsx",
+      "src/app/Composition.ts",
+      "src/navigation.ts",
+      "crates/application/src/composition.rs"
+    ],
+    "acceptance": "docs/v1/modules/dotnet.md",
+    "depends": [
+      "LPL1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/dotnet-pre.md",
+      "post": "docs/v1/reviews/dotnet-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 dotnet.md 的 DNT1 与独立前审。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/dotnet.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/dotnet.md",
+        "command": "python3 -B tests/ui/verify-dotnet-projects.py --dotnet SDK_A SDK_B --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "DNT2",
+    "owner": ".NET 仅运行时探测与缓存",
+    "source": [
+      "src/fork/module/DotNet/version.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/discovery.rs",
+      "crates/modules/interpreters/src/dotnet_probe.rs"
+    ],
+    "acceptance": "docs/v1/modules/dotnet.md",
+    "depends": [
+      "DNT1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/dotnet-pre.md",
+      "post": "docs/v1/reviews/dotnet-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 dotnet.md 的 DNT2 与独立前审。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/dotnet.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/dotnet.md",
+        "command": "cargo test --locked --offline -p flyenv-interpreters --test dotnet_live runtime_only_probes",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "DNT3",
+    "owner": ".NET 项目与多版本环境",
+    "source": [
+      "src/render/components/DotNet/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/DotNet/Module.tsx",
+      "src/components/LanguageProjects/ProjectMenu.tsx",
+      "crates/modules/interpreters/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/dotnet.md",
+    "depends": [
+      "DNT2",
+      "LPE6"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/dotnet-pre.md",
+      "post": "docs/v1/reviews/dotnet-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 dotnet.md 的 DNT3 与独立前审。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/dotnet.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/dotnet.md",
+        "command": "python3 -B tests/ui/verify-dotnet-projects.py --dotnet SDK_A SDK_B --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "DNT4",
+    "owner": ".NET SDK 频道和预编译包",
+    "source": [
+      "src/fork/module/DotNet/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/dotnet_release.rs",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/http.rs",
+      "src/components/VersionManager/StaticTable.tsx"
+    ],
+    "acceptance": "docs/v1/modules/dotnet.md",
+    "depends": [
+      "DNT2"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/dotnet-pre.md",
+      "post": "docs/v1/reviews/dotnet-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 dotnet.md 的 DNT4 与独立前审。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/dotnet.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/dotnet.md",
+        "command": "cargo test --locked --offline -p flyenv-interpreters --test dotnet_live -- --include-ignored --nocapture",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "DNT5",
+    "owner": ".NET 两个管理器标签",
+    "source": [
+      "src/fork/module/DotNet/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/application/src/routes.rs",
+      "src/components/VersionManager/ManagerTable.tsx"
+    ],
+    "acceptance": "docs/v1/modules/dotnet.md",
+    "depends": [
+      "DNT1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/dotnet-pre.md",
+      "post": "docs/v1/reviews/dotnet-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 dotnet.md 的 DNT5 与独立前审。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/dotnet.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/dotnet.md",
+        "command": "python3 -B tests/ui/verify-dotnet-projects.py --dotnet SDK_A SDK_B --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    }
+  }
+]

@@ -1,0 +1,1169 @@
+[
+  {
+    "id": "KAF01",
+    "owner": "kafka 插件",
+    "source": [
+      "plugins/kafka/plugin.json",
+      "plugins/kafka/render/Module.ts"
+    ],
+    "implementation": [
+      "crates/application/src/plugins/services.rs",
+      "src/plugins/Kafka/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对插件。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF02",
+    "owner": "kafka 开关",
+    "source": [
+      "plugins/kafka/render/aside.vue"
+    ],
+    "implementation": [
+      "src/plugins/Kafka/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对开关。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-kafka-plugin.py --fixtures-only",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF03",
+    "owner": "kafka 页签",
+    "source": [
+      "plugins/kafka/render/Index.vue"
+    ],
+    "implementation": [
+      "src/plugins/Kafka/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对页签。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-kafka-plugin.py --fixtures-only",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF04",
+    "owner": "kafka Java列",
+    "source": [
+      "plugins/kafka/render/Index.vue",
+      "plugins/kafka/render/policy.ts"
+    ],
+    "implementation": [
+      "src/plugins/Kafka/render/JavaColumn.tsx",
+      "src/plugins/Kafka/render/policy.ts"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对Java列。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-kafka-plugin.py --fixtures-only",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF05",
+    "owner": "kafka 绑定",
+    "source": [
+      "plugins/kafka/render/store.ts"
+    ],
+    "implementation": [
+      "src/plugins/Kafka/render/store.ts",
+      "crates/modules/kafka/src/bindings.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对绑定。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF06",
+    "owner": "kafka 运行校验",
+    "source": [
+      "plugins/kafka/fork/Kafka/policy.ts"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/bindings.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对运行校验。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF07",
+    "owner": "kafka 目录",
+    "source": [
+      "plugins/kafka/fork/Kafka/version.ts"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/releases/catalog.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "REUSE",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对目录。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-kafka --lib -- --ignored --exact packages::tests::official_install_and_cached_reinstall --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF08",
+    "owner": "kafka 下载",
+    "source": [
+      "plugins/kafka/fork/Kafka/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/packages.rs",
+      "crates/modules/kafka/src/releases.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对下载。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-kafka --lib -- --ignored --exact packages::tests::official_install_and_cached_reinstall --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF09",
+    "owner": "kafka 扫描",
+    "source": [
+      "plugins/kafka/fork/Kafka/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/discovery.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对扫描。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-kafka --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF10",
+    "owner": "kafka 生成配置",
+    "source": [
+      "plugins/kafka/fork/Kafka/index.ts",
+      "plugins/kafka/fork/Kafka/kraft.ts"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "REUSE",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对生成配置。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF11",
+    "owner": "kafka 编辑保存",
+    "source": [
+      "plugins/kafka/render/Config.vue"
+    ],
+    "implementation": [
+      "src/plugins/Kafka/Module.tsx",
+      "crates/modules/kafka/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对编辑保存。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF12",
+    "owner": "kafka 格式化",
+    "source": [
+      "plugins/kafka/fork/Kafka/index.ts",
+      "plugins/kafka/fork/Kafka/kraft.ts"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对格式化。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF13",
+    "owner": "kafka 启动",
+    "source": [
+      "plugins/kafka/fork/Kafka/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对启动。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF14",
+    "owner": "kafka 停止",
+    "source": [
+      "plugins/kafka/fork/Kafka/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对停止。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF15",
+    "owner": "kafka 日志",
+    "source": [
+      "plugins/kafka/render/Logs.vue"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/document.rs",
+      "src/plugins/Kafka/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对日志。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF16",
+    "owner": "kafka 主题列表",
+    "source": [
+      "plugins/kafka/render/Topics.vue"
+    ],
+    "implementation": [
+      "src/plugins/Kafka/render/Topics.tsx",
+      "src/plugins/Kafka/render/TopicController.ts"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对主题列表。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF17",
+    "owner": "kafka 创建删除",
+    "source": [
+      "plugins/kafka/render/Topics.vue"
+    ],
+    "implementation": [
+      "src/plugins/Kafka/render/Topics.tsx"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对创建删除。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF18",
+    "owner": "kafka 代理探测",
+    "source": [
+      "plugins/kafka/fork/Kafka/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/topics.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "REUSE",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对代理探测。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF19",
+    "owner": "kafka 主题命令",
+    "source": [
+      "plugins/kafka/fork/Kafka/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/topics.rs"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对主题命令。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_kafka_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF20",
+    "owner": "kafka 迟到处理",
+    "source": [
+      "plugins/kafka/render/Topics.vue"
+    ],
+    "implementation": [
+      "src/plugins/Kafka/render/TopicController.ts"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "REDESIGN",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对迟到处理。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "node --test tests/architecture/kafka.cjs",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "KAF21",
+    "owner": "kafka 删除版本",
+    "source": [
+      "plugins/kafka/fork/Kafka/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/kafka/src/packages.rs",
+      "src/plugins/Kafka/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/kafka-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/kafka-plugin-pre.md",
+      "post": "docs/v1/reviews/kafka-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "kafka_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "kafka_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 KAF 独立清单核对删除版本。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令绑定、扫描、主题超时及启动隔离已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/kafka-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-kafka --lib -- --ignored --exact packages::tests::official_install_and_cached_reinstall --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/kafka-plugin.md"
+      }
+    }
+  }
+]

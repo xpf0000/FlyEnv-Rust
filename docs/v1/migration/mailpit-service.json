@@ -1,0 +1,44 @@
+[
+  {
+    "id": "mailpit.dual-listener-inbox",
+    "owner": "Mailpit owner / selected engine, Web and SMTP endpoints",
+    "source": [
+      "src/fork/module/MailPit/index.ts",
+      "src/render/components/MailPit/Index.vue",
+      "src/render/components/MailPit/Config.vue"
+    ],
+    "implementation": [
+      "crates/modules/mailpit/src/service.rs",
+      "crates/modules/mailpit/src/settings.rs",
+      "src/modules/Mailpit/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mailpit-service.md",
+    "depends": [
+      "private SMTP and Web endpoints",
+      "exact PID and capabilities",
+      "temporary or explicit SQLite"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mailpit-service-pre.md",
+      "post": "docs/v1/reviews/mailpit-service-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/mailpit-service.md",
+      "docs/v1/evidence/macos/mailpit-review/mailpit-renderer.log"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-mailpit.py --mailpit MAILPIT_1301 MAILPIT_1312 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mailpit-service.md"
+      }
+    }
+  }
+]

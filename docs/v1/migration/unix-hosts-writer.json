@@ -1,0 +1,44 @@
+[
+  {
+    "id": "hosts.unix-writer",
+    "owner": "HostModule / enrolled dedicated Unix writer",
+    "source": [
+      "src/fork/module/Host/UnixHosts.ts",
+      "src/helper-go/unix_hosts.go",
+      "src/helper-go/contract/helper-contract.json"
+    ],
+    "implementation": [
+      "crates/modules/hosts/src/writer/unix.rs",
+      "crates/modules/hosts/src/writer/transport.rs",
+      "src/modules/Hosts/SystemHosts.tsx"
+    ],
+    "acceptance": "docs/v1/modules/unix-hosts-writer.md",
+    "depends": [
+      "enrolled Unix peer",
+      "hosts file digest",
+      "single-use confirmation",
+      "drained writes on exit"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/unix-helper-hosts-writer-pre.md",
+      "post": "docs/v1/reviews/unix-helper-hosts-writer-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/unix-hosts-writer.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-hosts",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/unix-hosts-writer.md"
+      }
+    }
+  }
+]

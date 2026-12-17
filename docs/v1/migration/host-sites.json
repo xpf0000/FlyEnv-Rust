@@ -1,0 +1,126 @@
+[
+  {
+    "id": "hosts.nginx-sites",
+    "owner": "HostModule / owned Nginx and PHP-FPM providers",
+    "source": [
+      "src/render/components/Host/Edit.vue",
+      "src/fork/module/Host/index.ts",
+      "src/fork/module/Nginx/Host.ts"
+    ],
+    "implementation": [
+      "crates/modules/hosts/src/store.rs",
+      "crates/modules/hosts/src/nginx.rs",
+      "crates/modules/nginx/src/sites.rs",
+      "src/modules/Hosts/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/host-sites.md",
+    "depends": [
+      "private site revision",
+      "native Web service PID receipt",
+      "registered PHP FastCGI endpoint"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/host-sites-pre.md",
+      "post": "docs/v1/reviews/host-sites-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/host-sites.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-host-sites.py --nginx /opt/homebrew/bin/nginx --openssl /opt/homebrew/bin/openssl --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/host-sites.md"
+      }
+    }
+  },
+  {
+    "id": "hosts.apache-sites",
+    "owner": "HostModule / Apache and PHP-FPM providers",
+    "source": [
+      "src/render/components/Host/Edit.vue",
+      "src/fork/module/Host/index.ts",
+      "src/fork/module/Apache/Host.ts"
+    ],
+    "implementation": [
+      "crates/modules/hosts/src/apache.rs",
+      "crates/modules/apache/src/sites.rs",
+      "src/modules/Hosts/Page.tsx"
+    ],
+    "acceptance": "docs/v1/modules/host-sites.md",
+    "depends": [
+      "private site revision",
+      "registered Apache owner",
+      "registered exact PHP FastCGI endpoint"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/apache-host-sites-pre.md",
+      "post": "docs/v1/reviews/apache-host-sites-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/apache-host-sites.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-host-sites.py --nginx /opt/homebrew/bin/nginx --httpd /opt/homebrew/bin/httpd --openssl /opt/homebrew/bin/openssl --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/apache-host-sites.md"
+      }
+    }
+  },
+  {
+    "id": "hosts.system-file-preview",
+    "owner": "Hosts site registry / fixed system hosts reader",
+    "source": [
+      "src/render/components/Host/Index.vue",
+      "src/render/components/Host/Hosts.vue",
+      "src/fork/module/Host/UnixHosts.ts",
+      "src/helper-go/unix_hosts.go"
+    ],
+    "implementation": [
+      "crates/modules/hosts/src/system_hosts.rs",
+      "src/modules/Hosts/SystemHosts.tsx"
+    ],
+    "acceptance": "docs/v1/modules/host-sites.md",
+    "depends": [
+      "complete site registry",
+      "fixed system hosts file",
+      "managed block merge"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/helper-hosts-pre.md",
+      "post": "docs/v1/reviews/system-hosts-preview-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/system-hosts-preview.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-system-hosts.py --screenshot OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/system-hosts-preview.md"
+      }
+    }
+  }
+]

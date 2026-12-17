@@ -1,0 +1,446 @@
+[
+  {
+    "id": "PHT1",
+    "owner": "PHP and FPM independent tab lifetimes",
+    "source": [
+      "src/render/components/PHP/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/modules/PHP/VersionDrawer.tsx"
+    ],
+    "acceptance": "docs/v1/modules/php-entry.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-entry-pre.md",
+      "post": "docs/v1/reviews/php-entry-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_tabs_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_entry_post",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-entry.md 的 PHT1 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHT1 的通过范围与待验见 php-entry-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-entry.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-entry.md",
+        "command": "python3 -B tests/ui/verify-php-fpm.py --fpm \"$FLYENV_TEST_FPM\" \"$FLYENV_TEST_FPM_2\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHT2",
+    "owner": "PHP CLI service table",
+    "source": [
+      "src/render/components/ServiceManager/base.vue"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/modules/PHP/VersionDrawer.tsx"
+    ],
+    "acceptance": "docs/v1/modules/php-entry.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-entry-pre.md",
+      "post": "docs/v1/reviews/php-entry-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_tabs_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_entry_post",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-entry.md 的 PHT2 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHT2 的通过范围与待验见 php-entry-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-entry.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-entry.md",
+        "command": "python3 -B tests/ui/verify-php-fpm.py --fpm \"$FLYENV_TEST_FPM\" \"$FLYENV_TEST_FPM_2\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHT3",
+    "owner": "PHP-FPM service table",
+    "source": [
+      "src/render/components/PHP/List.vue"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/modules/PHP/VersionDrawer.tsx"
+    ],
+    "acceptance": "docs/v1/modules/php-entry.md",
+    "depends": [
+      "php.fpm-owner"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-entry-pre.md",
+      "post": "docs/v1/reviews/php-entry-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_tabs_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_entry_post",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-entry.md 的 PHT3 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHT3 的通过范围与待验见 php-entry-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-entry.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-entry.md",
+        "command": "python3 -B tests/ui/verify-php-fpm.py --fpm \"$FLYENV_TEST_FPM\" \"$FLYENV_TEST_FPM_2\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHT4",
+    "owner": "PHP sidebar service owners",
+    "source": [
+      "src/render/components/PHPFPM/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/php-entry.md",
+    "depends": [
+      "php.fpm-owner"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-entry-pre.md",
+      "post": "docs/v1/reviews/php-entry-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_tabs_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_entry_post",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-entry.md 的 PHT4 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHT4 的通过范围与待验见 php-entry-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-entry.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-entry.md",
+        "command": "python3 -B tests/ui/verify-php-hide.py --fpm \"$FLYENV_TEST_FPM\" \"$FLYENV_TEST_FPM_2\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHT5",
+    "owner": "PHP version actions and documents",
+    "source": [
+      "src/render/components/PHP/VersionActions.vue"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/modules/PHP/VersionDrawer.tsx"
+    ],
+    "acceptance": "docs/v1/modules/php-entry.md",
+    "depends": [
+      "php.fpm-owner"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-entry-pre.md",
+      "post": "docs/v1/reviews/php-entry-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_tabs_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_entry_post",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-entry.md 的 PHT5 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHT5 的通过范围与待验见 php-entry-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-entry.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-entry.md",
+        "command": "python3 -B tests/ui/verify-php-fpm.py --fpm \"$FLYENV_TEST_FPM\" \"$FLYENV_TEST_FPM_2\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHT6",
+    "owner": "PHP version source sharing",
+    "source": [
+      "src/render/components/VersionManager/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/php-entry.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-entry-pre.md",
+      "post": "docs/v1/reviews/php-entry-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_tabs_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_entry_post",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-entry.md 的 PHT6 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHT6 的通过范围与待验见 php-entry-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "python3 -B tests/ui/verify-php-versions.py --catalog \"$input/php.json\" --archives \"$input\" --screenshots-dir \"$output\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHT7",
+    "owner": "PHP project lifetime",
+    "source": [
+      "src/render/components/LanguageProjects/index.vue"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx",
+      "crates/modules/php/src/lib.rs",
+      "crates/modules/php/src/projects.rs"
+    ],
+    "acceptance": "docs/v1/modules/php-entry.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-entry-pre.md",
+      "post": "docs/v1/reviews/php-entry-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_tabs_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "phpj_post",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-entry.md 的 PHT7 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHT7 的通过范围与待验见 php-entry-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-projects.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-projects.md",
+        "command": "python3 -B tests/ui/verify-php-projects.py --fpm \"$FLYENV_TEST_FPM\" \"$FLYENV_TEST_FPM_2\" --screenshots-dir \"$output\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHT8",
+    "owner": "PHP new project",
+    "source": [
+      "src/render/components/Host/CreateProject/phpCreate.vue"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx",
+      "src/modules/PHP/Create/Controller.ts",
+      "src/modules/PHP/Create/Page.tsx",
+      "crates/modules/php/src/create.rs"
+    ],
+    "acceptance": "docs/v1/modules/php-entry.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-entry-pre.md",
+      "post": "docs/v1/reviews/php-entry-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_tabs_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "phpn_gallery",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-entry.md 的 PHT8 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHT8 的通过范围与待验见 php-entry-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-create.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-create.md",
+        "command": "python3 -B tests/ui/verify-php-create.py --fpm \"$FLYENV_TEST_FPM\" --phar \"$FLYENV_TEST_COMPOSER\" --screenshots-dir \"$output\"",
+        "exitCode": 0
+      }
+    }
+  }
+]

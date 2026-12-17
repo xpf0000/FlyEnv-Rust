@@ -1,0 +1,113 @@
+[
+  {
+    "id": "startup-group.store",
+    "owner": "StartupGroups",
+    "source": [
+      "src/render/components/StartupGroup/class/StartupGroupStore.ts",
+      "src/render/components/StartupGroup/GroupEditor.vue"
+    ],
+    "implementation": [
+      "crates/modules/startup-group/src/lib.rs",
+      "src/modules/StartupGroup/Editor.tsx"
+    ],
+    "acceptance": "docs/v1/modules/startup-groups.md",
+    "depends": [
+      "private application root",
+      "registered runtime or service owner"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/startup-group-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/startup-groups.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-application --test startup_groups -- --include-ignored --test-threads=1",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/startup-groups.md"
+      }
+    }
+  },
+  {
+    "id": "startup-group.ordered-run",
+    "owner": "GroupModel / registered service owners",
+    "source": [
+      "src/render/components/StartupGroup/class/StartupGroupRunner.ts",
+      "src/render/components/StartupGroup/class/StartupGroupRuntime.ts"
+    ],
+    "implementation": [
+      "src/modules/StartupGroup/Model.ts",
+      "src/core/Module/StartupTargets.ts"
+    ],
+    "acceptance": "docs/v1/modules/startup-groups.md",
+    "depends": [
+      "private application root",
+      "registered runtime or service owner"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/startup-group-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/startup-groups.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-application --test startup_groups -- --include-ignored --test-threads=1",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/startup-groups.md"
+      }
+    }
+  },
+  {
+    "id": "startup-group.power-and-hide",
+    "owner": "GroupPower / ModuleVisibility",
+    "source": [
+      "src/render/components/StartupGroup/Module.ts",
+      "src/render/components/StartupGroup/class/StartupGroupManager.ts"
+    ],
+    "implementation": [
+      "src/modules/StartupGroup/Power.ts",
+      "src/modules/StartupGroup/Module.ts"
+    ],
+    "acceptance": "docs/v1/modules/startup-groups.md",
+    "depends": [
+      "private application root",
+      "registered runtime or service owner"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/startup-group-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/startup-groups.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "node --experimental-transform-types tests/architecture/startup-groups.mjs",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/startup-groups.md"
+      }
+    }
+  }
+]

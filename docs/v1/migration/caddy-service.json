@@ -1,0 +1,45 @@
+[
+  {
+    "id": "caddy.foreground-service",
+    "owner": "Caddy module / private Caddyfile and owned HTTP process",
+    "source": [
+      "src/fork/module/Caddy/index.ts",
+      "src/render/components/Caddy/Index.vue",
+      "src/render/components/Caddy/Config.vue"
+    ],
+    "implementation": [
+      "crates/modules/caddy/src/service.rs",
+      "crates/modules/caddy/src/runtime.rs",
+      "src/modules/Caddy/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/caddy-service.md",
+    "depends": [
+      "verified Caddy binary",
+      "native adapt and validate",
+      "owned HTTP readiness"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/caddy-service-pre.md",
+      "post": "docs/v1/reviews/caddy-service-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/caddy-service.md",
+      "docs/v1/evidence/macos/caddy-recovery.md",
+      "docs/v1/evidence/macos/caddy-journal.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-caddy.py --caddy CADDY_284 CADDY_2112 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/caddy-service.md"
+      }
+    }
+  }
+]

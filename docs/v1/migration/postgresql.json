@@ -1,0 +1,51 @@
+[
+  {
+    "id": "postgresql.service-profiles",
+    "owner": "PostgresModule / working PostgreSQL process",
+    "source": [
+      "src/fork/module/Postgresql/index.ts",
+      "src/fork/module/Postgresql/startupDiagnosis.ts",
+      "src/render/components/PostgreSql/Index.vue",
+      "src/render/components/PostgreSql/Config.vue",
+      "src/render/components/PostgreSql/Logs.vue",
+      "src/render/core/Module/Module.ts"
+    ],
+    "implementation": [
+      "crates/modules/postgresql/src/lib.rs",
+      "crates/modules/postgresql/src/service.rs",
+      "crates/modules/postgresql/src/document.rs",
+      "src/modules/PostgreSQL/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/postgresql.md",
+    "depends": [
+      "verified pg_ctl and adjacent tools",
+      "one supervised postmaster",
+      "private Unix socket and profile identity"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/postgresql-pre.md",
+      "post": "docs/v1/reviews/postgresql-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/postgresql-service.md",
+      "docs/v1/evidence/macos/postgresql-window.md",
+      "docs/v1/evidence/macos/postgresql-package-sources.md",
+      "docs/v1/evidence/macos/postgresql-status-retirement.md",
+      "docs/v1/evidence/macos/release-preflight-1044e6e.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-postgresql.py --pg-ctl /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/postgresql-status-retirement.md"
+      }
+    }
+  }
+]

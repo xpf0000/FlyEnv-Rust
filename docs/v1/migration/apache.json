@@ -1,0 +1,42 @@
+[
+  {
+    "id": "apache.foreground-service",
+    "owner": "Apache module / private runtime configuration and HTTP process",
+    "source": [
+      "src/fork/module/Apache/index.ts",
+      "src/render/components/Apache/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/apache/src/service.rs",
+      "crates/modules/apache/src/runtime.rs",
+      "src/modules/Apache/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/apache.md",
+    "depends": [
+      "verified httpd and modules",
+      "private runtime",
+      "real HTTP readiness"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/apache-service-pre.md",
+      "post": "docs/v1/reviews/apache-service-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/apache-service.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-apache.py --httpd /opt/homebrew/bin/httpd --httpd /usr/sbin/httpd --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/apache-service.md"
+      }
+    }
+  }
+]

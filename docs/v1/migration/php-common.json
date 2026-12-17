@@ -1,0 +1,234 @@
+[
+  {
+    "id": "PHC1",
+    "owner": "PHP configuration drawer modes",
+    "source": [
+      "src/render/components/Conf/drawer.vue"
+    ],
+    "implementation": [
+      "src/modules/PHP/PhpSettings.tsx",
+      "src/modules/PHP/Ini.ts",
+      "src/components/Conf/CommonFields.tsx",
+      "crates/modules/php/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/php-common.md",
+    "depends": [
+      "PHT5"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-common-pre.md",
+      "post": "docs/v1/reviews/php-common-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_common_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_table_visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-common.md 的 PHC1 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHC1 的通过范围与待验见 php-common-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-entry.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-entry.md",
+        "command": "python3 -B tests/ui/verify-php-fpm.py --fpm \"$FLYENV_TEST_FPM\" \"$FLYENV_TEST_FPM_2\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHC2",
+    "owner": "PHP common settings grid",
+    "source": [
+      "src/render/components/PHP/Config.vue"
+    ],
+    "implementation": [
+      "src/modules/PHP/PhpSettings.tsx",
+      "src/modules/PHP/Ini.ts",
+      "src/components/Conf/CommonFields.tsx",
+      "crates/modules/php/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/php-common.md",
+    "depends": [
+      "PHC1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-common-pre.md",
+      "post": "docs/v1/reviews/php-common-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_common_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_table_visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-common.md 的 PHC2 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHC2 的通过范围与待验见 php-common-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-entry.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-entry.md",
+        "command": "python3 -B tests/ui/verify-php-fpm.py --fpm \"$FLYENV_TEST_FPM\" \"$FLYENV_TEST_FPM_2\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHC3",
+    "owner": "PHP CA defaults and paths",
+    "source": [
+      "src/render/components/Conf/commonItem.vue"
+    ],
+    "implementation": [
+      "src/modules/PHP/PhpSettings.tsx",
+      "src/modules/PHP/Ini.ts",
+      "src/components/Conf/CommonFields.tsx",
+      "crates/modules/php/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/php-common.md",
+    "depends": [
+      "PHC2"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-common-pre.md",
+      "post": "docs/v1/reviews/php-common-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_common_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_table_visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-common.md 的 PHC3 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHC3 的通过范围与待验见 php-common-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-entry.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-entry.md",
+        "command": "python3 -B tests/ui/verify-php-fpm.py --fpm \"$FLYENV_TEST_FPM\" \"$FLYENV_TEST_FPM_2\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHC4",
+    "owner": "PHP directive edits",
+    "source": [
+      "src/render/util/IniParse.ts"
+    ],
+    "implementation": [
+      "src/modules/PHP/PhpSettings.tsx",
+      "src/modules/PHP/Ini.ts",
+      "src/components/Conf/CommonFields.tsx",
+      "crates/modules/php/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/php-common.md",
+    "depends": [
+      "PHC2"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-common-pre.md",
+      "post": "docs/v1/reviews/php-common-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_common_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_table_visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-common.md 的 PHC4 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHC4 的通过范围与待验见 php-common-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-entry.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-entry.md",
+        "command": "python3 -B tests/ui/verify-php-fpm.py --fpm \"$FLYENV_TEST_FPM\" \"$FLYENV_TEST_FPM_2\"",
+        "exitCode": 0
+      }
+    }
+  }
+]

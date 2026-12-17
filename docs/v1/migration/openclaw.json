@@ -1,0 +1,892 @@
+[
+  {
+    "id": "OCL1",
+    "owner": "openclaw 入口",
+    "source": [
+      "src/render/components/OpenClaw/Module.ts",
+      "src/render/components/OpenClaw/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/OpenClaw/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL1 核对入口，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-openclaw.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL2",
+    "owner": "openclaw 侧栏操作",
+    "source": [
+      "src/render/components/OpenClaw/ASide.ts",
+      "src/render/components/OpenClaw/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/OpenClaw/State.ts"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL2 核对侧栏操作，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-openclaw.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL3",
+    "owner": "openclaw 页签",
+    "source": [
+      "src/render/components/OpenClaw/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/OpenClaw/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL3 核对页签，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-openclaw.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL4",
+    "owner": "openclaw 环境与版本",
+    "source": [
+      "src/render/components/OpenClaw/setup.ts",
+      "src/fork/module/OpenClaw/index.ts"
+    ],
+    "implementation": [
+      "src/modules/OpenClaw/State.ts",
+      "crates/modules/ai-cli/src/discovery.rs",
+      "crates/modules/ai-cli/src/openclaw.rs"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL4 核对环境与版本，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL5",
+    "owner": "openclaw 双探针",
+    "source": [
+      "src/fork/module/OpenClaw/status.ts",
+      "src/fork/module/OpenClaw/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/openclaw/gateway.rs"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL5 核对双探针，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL6",
+    "owner": "openclaw 官网与面板",
+    "source": [
+      "src/render/components/OpenClaw/Service.vue",
+      "src/render/components/OpenClaw/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/OpenClaw/Service.tsx",
+      "crates/modules/ai-cli/src/openclaw/gateway.rs"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL6 核对官网与面板，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-openclaw.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL7",
+    "owner": "openclaw CLI 安装",
+    "source": [
+      "src/render/components/OpenClaw/Service.vue",
+      "src/render/components/OpenClaw/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/openclaw/tasks.rs",
+      "crates/modules/ai-cli/src/gateway_task.rs"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL7 核对CLI 安装，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL8",
+    "owner": "openclaw 网关安装",
+    "source": [
+      "src/render/components/OpenClaw/Service.vue",
+      "src/render/components/OpenClaw/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/openclaw/tasks.rs"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL8 核对网关安装，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL9",
+    "owner": "openclaw 网关启动",
+    "source": [
+      "src/render/components/OpenClaw/setup.ts",
+      "src/fork/module/OpenClaw/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/openclaw/gateway.rs"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL9 核对网关启动，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL10",
+    "owner": "openclaw 网关停止",
+    "source": [
+      "src/render/components/OpenClaw/setup.ts",
+      "src/fork/module/OpenClaw/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/openclaw/gateway.rs"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL10 核对网关停止，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL11",
+    "owner": "openclaw 服务控件",
+    "source": [
+      "src/render/components/OpenClaw/Service.vue",
+      "src/render/components/OpenClaw/command.json"
+    ],
+    "implementation": [
+      "src/modules/OpenClaw/Service.tsx",
+      "src/components/AiGateway/Actions.tsx"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL11 核对服务控件，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-openclaw.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL12",
+    "owner": "openclaw 命令",
+    "source": [
+      "src/render/components/OpenClaw/command.json",
+      "src/render/components/OpenClaw/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/gateway_task.rs",
+      "src/modules/OpenClaw/State.ts"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL12 核对命令，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL13",
+    "owner": "openclaw 版本更新",
+    "source": [
+      "src/render/components/OpenClaw/Service.vue",
+      "src/render/components/OpenClaw/setup.ts",
+      "src/render/components/OpenClaw/command.json"
+    ],
+    "implementation": [
+      "src/modules/OpenClaw/Service.tsx",
+      "src/modules/OpenClaw/State.ts"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL13 核对版本更新，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-openclaw.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL14",
+    "owner": "openclaw 终端生命周期",
+    "source": [
+      "src/render/components/OpenClaw/Service.vue",
+      "src/render/components/OpenClaw/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/gateway_task.rs",
+      "src/components/AiGateway/Controls.tsx"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL14 核对终端生命周期，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL15",
+    "owner": "openclaw 配置",
+    "source": [
+      "src/render/components/OpenClaw/Config.vue",
+      "src/fork/module/OpenClaw/index.ts"
+    ],
+    "implementation": [
+      "src/modules/OpenClaw/Config.tsx",
+      "crates/modules/ai-cli/src/openclaw.rs"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL15 核对配置，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-openclaw.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  },
+  {
+    "id": "OCL16",
+    "owner": "openclaw 暴露范围",
+    "source": [
+      "src/fork/module/OpenClaw/index.ts",
+      "src/render/components/OpenClaw/Module.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/openclaw.rs",
+      "src/modules/OpenClaw/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/openclaw.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/openclaw-pre.md",
+      "post": "docs/v1/reviews/openclaw-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "openclaw_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ocl_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 OCL16 核对暴露范围，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/openclaw/README.md",
+      "docs/v1/evidence/macos/openclaw.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/openclaw.md"
+      }
+    }
+  }
+]

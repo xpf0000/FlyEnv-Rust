@@ -1,0 +1,31 @@
+[
+  {
+    "id": "application.legacy-data-copy",
+    "owner": "Explicit migration preview, data ownership and rollback",
+    "source": [
+      "src/main/index.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/main/core/ConfigManager.ts",
+      "src/fork/module/Host/HostFile.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/legacy-data.md",
+    "depends": [
+      "user-selected settings and runtime roots",
+      "private destination",
+      "legacy ownership, replay and rollback"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/legacy-data-pre.md"
+    },
+    "evidence": []
+  }
+]

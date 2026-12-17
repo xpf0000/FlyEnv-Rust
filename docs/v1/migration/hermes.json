@@ -1,0 +1,1014 @@
+[
+  {
+    "id": "HERM1",
+    "owner": "hermes 侧栏",
+    "source": [
+      "src/render/components/Hermes/Module.ts",
+      "src/render/components/Hermes/aside.vue",
+      "src/render/components/Hermes/ASide.ts"
+    ],
+    "implementation": [
+      "src/modules/Hermes/Module.tsx",
+      "src/core/Module/LazyService.ts"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM1 核对侧栏，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM2",
+    "owner": "hermes 页签",
+    "source": [
+      "src/render/components/Hermes/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Hermes/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM2 核对页签，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM3",
+    "owner": "hermes 探测与刷新",
+    "source": [
+      "src/render/components/Hermes/setup.ts",
+      "src/fork/module/Hermes/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Hermes/State.ts",
+      "crates/modules/ai-cli/src/hermes.rs",
+      "crates/modules/ai-cli/src/discovery.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_backend_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM3 核对探测与刷新，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM4",
+    "owner": "hermes 安装",
+    "source": [
+      "src/render/components/Hermes/Service.vue",
+      "src/render/components/Hermes/install.ts"
+    ],
+    "implementation": [
+      "src/modules/Hermes/Service.tsx",
+      "crates/modules/ai-cli/src/hermes/tasks.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM4 核对安装，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM5",
+    "owner": "hermes 网关",
+    "source": [
+      "src/render/components/Hermes/Service.vue",
+      "src/render/components/Hermes/setup.ts",
+      "src/fork/module/Hermes/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Hermes/State.ts",
+      "crates/modules/ai-cli/src/hermes/gateway.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_backend_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM5 核对网关，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM6",
+    "owner": "hermes 命令目录",
+    "source": [
+      "src/render/components/Hermes/command.json",
+      "src/render/components/Hermes/Service.vue"
+    ],
+    "implementation": [
+      "src/modules/Hermes/Service.tsx",
+      "crates/modules/ai-cli/src/hermes/tasks.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_backend_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM6 核对命令目录，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM7",
+    "owner": "hermes 终端生命周期",
+    "source": [
+      "src/render/components/Hermes/setup.ts",
+      "src/render/components/Hermes/Sessions.vue",
+      "src/render/components/Hermes/SkillsAll.vue"
+    ],
+    "implementation": [
+      "src/modules/Hermes/Controls.tsx",
+      "crates/modules/ai-cli/src/hermes/tasks.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM7 核对终端生命周期，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM8",
+    "owner": "hermes 配置",
+    "source": [
+      "src/render/components/Hermes/Config.vue",
+      "src/fork/module/Hermes/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Hermes/Documents.tsx",
+      "crates/modules/ai-cli/src/config.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM8 核对配置，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM9",
+    "owner": "hermes 日志",
+    "source": [
+      "src/render/components/Hermes/Logs.vue",
+      "src/fork/module/Hermes/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Hermes/Documents.tsx",
+      "crates/modules/ai-cli/src/logs.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM9 核对日志，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM10",
+    "owner": "hermes 会话",
+    "source": [
+      "src/render/components/Hermes/Sessions.vue",
+      "src/render/components/Hermes/setup.ts",
+      "src/fork/module/Hermes/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Hermes/Sessions.tsx",
+      "crates/modules/ai-cli/src/hermes.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM10 核对会话，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM11",
+    "owner": "hermes 技能来源",
+    "source": [
+      "src/render/components/Hermes/Skills.vue",
+      "src/render/components/Hermes/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Hermes/Skills.tsx",
+      "src/modules/Hermes/SkillState.ts"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM11 核对技能来源，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM12",
+    "owner": "hermes 安装列表",
+    "source": [
+      "src/render/components/Hermes/SkillsInstalled.vue",
+      "src/fork/module/Hermes/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Hermes/SkillRows.tsx",
+      "crates/modules/ai-cli/src/hermes/skills.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM12 核对安装列表，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM13",
+    "owner": "hermes 本地操作",
+    "source": [
+      "src/render/components/Hermes/SkillsInstalled.vue",
+      "src/fork/module/Hermes/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Hermes/SkillState.ts",
+      "crates/modules/ai-cli/src/hermes/skills.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM13 核对本地操作，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM14",
+    "owner": "hermes 启用禁用",
+    "source": [
+      "src/render/components/Hermes/setup.ts",
+      "src/fork/module/Hermes/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/ai-cli/src/hermes/skills/disabled.rs",
+      "src/modules/Hermes/SkillState.ts"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_backend_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM14 核对启用禁用，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-ai-cli --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM15",
+    "owner": "hermes 编辑技能",
+    "source": [
+      "src/render/components/Hermes/SkillView.vue"
+    ],
+    "implementation": [
+      "src/components/Skills/Editor.tsx",
+      "src/modules/Hermes/SkillState.ts"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM15 核对编辑技能，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM16",
+    "owner": "hermes 查询与分页",
+    "source": [
+      "src/render/components/Hermes/SkillsAll.vue",
+      "src/render/components/Hermes/setup.ts",
+      "src/fork/module/Hermes/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Hermes/SkillRows.tsx",
+      "src/modules/Hermes/SkillState.ts",
+      "crates/modules/ai-cli/src/hermes/skills.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM16 核对查询与分页，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM17",
+    "owner": "hermes 在线预览与安装",
+    "source": [
+      "src/render/components/Hermes/SkillInspect.vue",
+      "src/render/components/Hermes/SkillsAll.vue"
+    ],
+    "implementation": [
+      "src/modules/Hermes/Skills.tsx",
+      "crates/modules/ai-cli/src/hermes/tasks.rs"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM17 核对在线预览与安装，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-hermes.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  },
+  {
+    "id": "HERM18",
+    "owner": "hermes 供应商数据",
+    "source": [
+      "src/render/components/Hermes/providers.ts",
+      "src/render/components/Hermes/Providers.vue",
+      "src/render/components/Hermes/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Hermes/providers.ts"
+    ],
+    "acceptance": "docs/v1/modules/hermes.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hermes-pre.md",
+      "post": "docs/v1/reviews/hermes-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hermes_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hermes_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 HERM18 核对供应商数据，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/hermes/README.md",
+      "docs/v1/evidence/macos/hermes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "node --experimental-transform-types \"$D/providers.mts\"",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hermes.md"
+      }
+    }
+  }
+]

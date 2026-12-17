@@ -1,0 +1,73 @@
+[
+  {
+    "id": "log.file-actions",
+    "owner": "Module Log provider / LogView",
+    "source": [
+      "src/render/components/Log/index.vue",
+      "src/render/components/Log/setup.ts",
+      "src/render/components/Log/tool.vue",
+      "src/render/components/Nginx/Logs.vue"
+    ],
+    "implementation": [
+      "src/components/Log/index.tsx",
+      "src/components/Log/Overview.tsx",
+      "src/modules/Setup/EditorSettings.tsx",
+      "src/modules/Nginx/Files.tsx",
+      "src/modules/Redis/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/log-reader.md",
+    "depends": [
+      "module provider",
+      "native controls"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/log-pre.md",
+      "post": "docs/v1/reviews/log-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/log-files.log",
+      "docs/v1/evidence/macos/log-toolbar/README.md",
+      "docs/v1/evidence/macos/log-error.png",
+      "docs/v1/evidence/macos/release-preflight-1044e6e.md",
+      "docs/v1/evidence/macos/release-preflight-9fcd5da.md"
+    ],
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "ui_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "inventory",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "受管路径及文件身份复核"
+      },
+      {
+        "stage": "post",
+        "resolution": "截断与后续读取结果分开"
+      },
+      {
+        "stage": "post",
+        "resolution": "修复缩略图首次可见范围"
+      }
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-log-files.py",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/log-files.log"
+      }
+    }
+  }
+]

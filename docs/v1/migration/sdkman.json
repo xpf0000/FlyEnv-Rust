@@ -1,0 +1,124 @@
+[
+  {
+    "id": "sdkman.java-maven-catalog",
+    "owner": "SDKMAN catalog provider and Java/Maven consumers",
+    "source": [
+      "src/fork/module/Sdkman/index.ts",
+      "src/fork/module/Sdkman/parser.ts",
+      "src/render/components/VersionManager/sdkman/index.vue"
+    ],
+    "implementation": [
+      "crates/modules/sdkman/src/lib.rs",
+      "crates/modules/sdkman/src/snapshot.rs",
+      "src/modules/Sdkman/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/sdkman.md",
+    "depends": [
+      "SDKMAN installation",
+      "Bash",
+      "real candidate identities"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/sdkman-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/sdkman-catalog.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-sdkman-catalog.py --sdkman SDKMAN --java-home JDK21 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/sdkman-catalog.md"
+      }
+    }
+  },
+  {
+    "id": "sdkman.maven-package-actions",
+    "owner": "SDKMAN provider, shared terminal and Maven installation table",
+    "source": [
+      "src/fork/module/Sdkman/index.ts",
+      "src/render/components/VersionManager/sdkman/index.vue",
+      "src/render/components/VersionManager/sdkman/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/sdkman/src/actions.rs",
+      "src/modules/Sdkman/Module.tsx",
+      "src/modules/Maven/Module.tsx",
+      "src/app/Composition.ts"
+    ],
+    "acceptance": "docs/v1/modules/sdkman.md",
+    "depends": [
+      "existing SDKMAN installation",
+      "typed package identity",
+      "owned terminal and catalogue refresh"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/sdkman-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/sdkman-actions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 --apache-maven VERIFIED_APACHE_3911 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/sdkman-actions.md"
+      }
+    }
+  },
+  {
+    "id": "sdkman.java-package-actions",
+    "owner": "SDKMAN provider, shared terminal and Java installation table",
+    "source": [
+      "src/fork/module/Sdkman/index.ts",
+      "src/render/components/VersionManager/sdkman/index.vue",
+      "src/render/components/VersionManager/sdkman/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/sdkman/src/actions.rs",
+      "src/modules/Sdkman/Module.tsx",
+      "src/modules/Java/Module.tsx",
+      "src/app/Composition.ts"
+    ],
+    "acceptance": "docs/v1/modules/sdkman.md",
+    "depends": [
+      "existing SDKMAN installation",
+      "exact vendor and version identity",
+      "real JDK package and runtime"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/sdkman-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/sdkman-actions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 --java-install --screenshots-dir OUTPUT && python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 --java-uninstall --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/sdkman-actions.md"
+      }
+    }
+  }
+]

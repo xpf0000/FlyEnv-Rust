@@ -1,0 +1,282 @@
+[
+  {
+    "id": "PHS1",
+    "owner": "PHP release catalog",
+    "source": [
+      "src/fork/module/Base/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/php/src/releases.rs",
+      "crates/modules/php/src/releases/catalog.rs",
+      "crates/modules/php/src/releases/install.rs",
+      "crates/modules/php/src/releases/ownership.rs"
+    ],
+    "acceptance": "docs/v1/modules/php-static.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-static-pre.md",
+      "post": "docs/v1/reviews/php-static-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_static_macos_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_static_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-static.md 的 PHS1 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHS1 的通过范围与待验见 php-static-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "cargo test --locked --offline -p flyenv-php --lib -- --include-ignored --nocapture --test-threads=1",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHS2",
+    "owner": "PHP static rows",
+    "source": [
+      "src/render/components/VersionManager/static/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx",
+      "src/components/VersionManager/StaticTable.tsx"
+    ],
+    "acceptance": "docs/v1/modules/php-static.md",
+    "depends": [
+      "PHT6"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-static-pre.md",
+      "post": "docs/v1/reviews/php-static-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_static_macos_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_static_post",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-static.md 的 PHS2 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHS2 的通过范围与待验见 php-static-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "python3 -B tests/ui/verify-php-versions.py --catalog \"$input/php.json\" --archives \"$input\" --screenshots-dir \"$output\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHS3",
+    "owner": "PHP paired archive installation",
+    "source": [
+      "src/fork/module/Php/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/php/src/releases.rs",
+      "crates/modules/php/src/releases/catalog.rs",
+      "crates/modules/php/src/releases/install.rs",
+      "crates/modules/php/src/releases/ownership.rs"
+    ],
+    "acceptance": "docs/v1/modules/php-static.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-static-pre.md",
+      "post": "docs/v1/reviews/php-static-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_static_macos_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_static_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-static.md 的 PHS3 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHS3 的通过范围与待验见 php-static-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "cargo test --locked --offline -p flyenv-php --lib -- --include-ignored --nocapture --test-threads=1",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHS4",
+    "owner": "PHP static installation identity",
+    "source": [
+      "src/fork/module/Php/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/php/src/releases.rs",
+      "crates/modules/php/src/releases/catalog.rs",
+      "crates/modules/php/src/releases/install.rs",
+      "crates/modules/php/src/releases/ownership.rs"
+    ],
+    "acceptance": "docs/v1/modules/php-static.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-static-pre.md",
+      "post": "docs/v1/reviews/php-static-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_static_macos_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_static_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-static.md 的 PHS4 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHS4 的通过范围与待验见 php-static-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "cargo test --locked --offline -p flyenv-php --lib -- --include-ignored --nocapture --test-threads=1",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHS5",
+    "owner": "PHP static uninstall",
+    "source": [
+      "src/main/core/ManagedVersionDirectory.ts"
+    ],
+    "implementation": [
+      "crates/modules/php/src/releases.rs",
+      "crates/modules/php/src/releases/catalog.rs",
+      "crates/modules/php/src/releases/install.rs",
+      "crates/modules/php/src/releases/ownership.rs"
+    ],
+    "acceptance": "docs/v1/modules/php-static.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-static-pre.md",
+      "post": "docs/v1/reviews/php-static-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_static_macos_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_static_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-static.md 的 PHS5 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHS5 的通过范围与待验见 php-static-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "cargo test --locked --offline -p flyenv-php --lib -- --include-ignored --nocapture --test-threads=1",
+        "exitCode": 0
+      }
+    }
+  }
+]

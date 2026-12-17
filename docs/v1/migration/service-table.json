@@ -1,0 +1,53 @@
+[
+  {
+    "id": "service.installed-table",
+    "owner": "ServiceManager / module installed provider",
+    "source": [
+      "src/render/components/ServiceManager/index.vue",
+      "src/render/components/ServiceManager/setup.ts"
+    ],
+    "implementation": [
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Directories.tsx"
+    ],
+    "acceptance": "docs/v1/modules/service-table.md",
+    "depends": [
+      "module registration",
+      "module-specific provider"
+    ],
+    "status": "IN_PROGRESS",
+    "strategy": "ADAPT",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/service-table-pre.md",
+      "post": "docs/v1/reviews/service-table-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/shared-tables/README.md",
+      "docs/v1/evidence/macos/service-table.md",
+      "docs/v1/evidence/macos/redis-concurrent-services.log",
+      "docs/v1/evidence/macos/release-preflight-1044e6e.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/service-table.md",
+        "command": "python3 tests/ui/verify-service-table.py --screenshots-dir docs/v1/evidence/macos",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "失败缓存中的旧行不可启动，恢复后保留同一版本的显式二进制选择。"
+      },
+      {
+        "stage": "post",
+        "resolution": "备注成功写盘的迟到结果不关闭另一行的详情或覆写随后输入。"
+      }
+    ]
+  }
+]

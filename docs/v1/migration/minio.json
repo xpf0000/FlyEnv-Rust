@@ -1,0 +1,70 @@
+[
+  {
+    "id": "minio.version-and-package-library",
+    "owner": "MinIO version library and verified actual server binary",
+    "source": [
+      "src/fork/module/Minio/index.ts",
+      "src/fork/module/Base/index.ts",
+      "src/render/components/Minio/Index.vue"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/minio.md",
+    "depends": [
+      "trusted release source",
+      "real MinIO executable",
+      "owned installation and retained object data"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/runtime-archives-pre.md"
+    },
+    "evidence": []
+  },
+  {
+    "id": "minio.installed-object-store",
+    "owner": "MinIO / installed release, S3 credentials and private volume",
+    "source": [
+      "src/fork/module/Minio/index.ts",
+      "src/render/components/Minio/Index.vue",
+      "src/render/components/Minio/Config.vue",
+      "src/render/components/Minio/Logs.vue"
+    ],
+    "implementation": [
+      "crates/modules/minio/src/service.rs",
+      "crates/modules/minio/src/storage.rs",
+      "src/modules/Minio/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/minio.md",
+    "depends": [
+      "full release fingerprint",
+      "signed local S3",
+      "conditional Console"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/minio-service-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/minio-service.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-minio.py --server OLD NEW --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/minio-service.md"
+      }
+    }
+  }
+]

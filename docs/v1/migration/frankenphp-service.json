@@ -1,0 +1,43 @@
+[
+  {
+    "id": "frankenphp.foreground-service",
+    "owner": "FrankenPHP / separate Caddy engine and embedded PHP process",
+    "source": [
+      "src/fork/module/FrankenPHP/index.ts",
+      "src/render/components/FrankenPHP/Index.vue",
+      "src/render/components/FrankenPHP/Logs.vue"
+    ],
+    "implementation": [
+      "crates/modules/caddy/src/service.rs",
+      "crates/modules/caddy/src/runtime.rs",
+      "src/modules/FrankenPHP/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/frankenphp-service.md",
+    "depends": [
+      "three verified engine versions",
+      "exact owned PHP and HTTP readiness",
+      "separate Caddy lifecycle"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/frankenphp-service-pre.md",
+      "post": "docs/v1/reviews/frankenphp-service-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/frankenphp-service.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-frankenphp.py --frankenphp FRANKENPHP_1101 FRANKENPHP_1122 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/frankenphp-service.md"
+      }
+    }
+  }
+]

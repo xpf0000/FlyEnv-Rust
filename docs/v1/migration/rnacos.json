@@ -1,0 +1,134 @@
+[
+  {
+    "id": "rnacos.server-lifecycle",
+    "owner": "R-Nacos managed service, shared environment and release logs",
+    "source": [
+      "src/render/components/Rnacos/Index.vue",
+      "src/render/components/Rnacos/Config.vue",
+      "src/render/components/Rnacos/Logs.vue",
+      "src/fork/module/Rnacos/index.ts",
+      "src/shared/ServiceWebAddress.ts"
+    ],
+    "implementation": [
+      "crates/modules/rnacos/src/lib.rs",
+      "crates/modules/rnacos/src/discovery.rs",
+      "crates/modules/rnacos/src/service.rs",
+      "crates/modules/rnacos/src/document.rs",
+      "crates/modules/rnacos/src/storage.rs",
+      "crates/modules/rnacos/src/plan.rs",
+      "src/modules/Rnacos/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/rnacos.md",
+    "depends": [
+      "private listeners",
+      "verified server executable",
+      "registered data directory"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rnacos-pre.md",
+      "post": "docs/v1/reviews/rnacos-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rnacos_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rnacos_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版实际配置文件为 rnacos.env。兼容 b303f14f 规定的 rnacos.conf 端口解析，核对真实运行目标。"
+      },
+      {
+        "stage": "post",
+        "resolution": "首次启动前登记空目录，超时后仍可重试。停机后改名、替换和截短日志段均拦截。控制台跳转前复核运行 PID 和世代。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/rnacos-backend.md",
+      "docs/v1/evidence/macos/rnacos-window.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-rnacos.py --bin <0.8.6/rnacos> --archive <rnacos-0.8.9.tgz> --screenshots-dir <private-dir>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rnacos-window.md"
+      }
+    }
+  },
+  {
+    "id": "rnacos.sources",
+    "owner": "R-Nacos Static and official Homebrew formula",
+    "source": [
+      "src/render/components/Rnacos/Index.vue",
+      "src/fork/module/Rnacos/index.ts",
+      "src/render/components/VersionManager/static/index.vue",
+      "src/render/components/VersionManager/brew/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/rnacos/src/packages.rs",
+      "crates/modules/rnacos/src/releases.rs",
+      "crates/core/src/download/managed_zip.rs",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/modules/Rnacos/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/rnacos.md",
+    "depends": [
+      "rnacos.server-lifecycle",
+      "shared.homebrew-mutation"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rnacos-pre.md",
+      "post": "docs/v1/reviews/rnacos-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rnacos_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rnacos_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "Static 与 Homebrew，原版 macOS 未开启 MacPorts。第三方构建归包管理器。"
+      },
+      {
+        "stage": "post",
+        "resolution": "按 rnacos 受管名发现归档安装目录，Cellar 按 r-nacos 匹配。受管删除核对原装 .env。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/rnacos-static.md",
+      "docs/v1/evidence/macos/rnacos-window.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-rnacos.py --bin <0.8.6/rnacos> --archive <rnacos-0.8.9.tgz> --screenshots-dir <private-dir>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rnacos-window.md"
+      }
+    }
+  }
+]

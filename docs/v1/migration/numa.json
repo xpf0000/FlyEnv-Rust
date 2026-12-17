@@ -1,0 +1,281 @@
+[
+  {
+    "id": "NUM1",
+    "owner": "Numa 普通入口",
+    "source": [
+      "src/render/components/Numa/Module.ts",
+      "src/render/components/Numa/aside.vue",
+      "src/render/components/Numa/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Numa/Module.tsx",
+      "src/core/Module/OwnedServiceControls.ts"
+    ],
+    "acceptance": "docs/v1/modules/numa.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/numa-pre.md",
+      "post": "docs/v1/reviews/numa-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "numa_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "numa_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "四页及运行时 Web。"
+      },
+      {
+        "stage": "post",
+        "resolution": "启动组目标在运行文件被替换时失效。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/numa/README.md",
+      "docs/v1/evidence/macos/numa.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-numa.py --archive ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/numa.md"
+      }
+    }
+  },
+  {
+    "id": "NUM2",
+    "owner": "Numa 发现",
+    "source": [
+      "src/fork/module/Numa/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/numa/src/discovery.rs"
+    ],
+    "acceptance": "docs/v1/modules/numa.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/numa-pre.md",
+      "post": "docs/v1/reviews/numa-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "numa_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "numa_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "合并自定义目录与系统目录，缓存版本。"
+      },
+      {
+        "stage": "post",
+        "resolution": "运行时检查可执行指纹。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/numa/README.md",
+      "docs/v1/evidence/macos/numa.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-numa.py --archive ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/numa.md"
+      }
+    }
+  },
+  {
+    "id": "NUM3",
+    "owner": "Numa 发行版",
+    "source": [
+      "src/fork/module/Numa/index.ts",
+      "src/render/components/Numa/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/numa/src/releases.rs",
+      "crates/modules/numa/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/numa.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/numa-pre.md",
+      "post": "docs/v1/reviews/numa-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "numa_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "numa_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "仅 Static 和 Homebrew。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已实测缓存与运行中卸载。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/numa/README.md",
+      "docs/v1/evidence/macos/numa.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-numa.py --archive ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/numa.md"
+      }
+    }
+  },
+  {
+    "id": "NUM4",
+    "owner": "Numa 配置与日志",
+    "source": [
+      "src/render/components/Numa/Config.vue",
+      "src/render/components/Numa/Logs.vue",
+      "src/fork/module/Numa/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/numa/src/document.rs",
+      "src/modules/Numa/Documents.tsx"
+    ],
+    "acceptance": "docs/v1/modules/numa.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/numa-pre.md",
+      "post": "docs/v1/reviews/numa-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "numa_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "numa_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "模板展开路径，区分默认与当前。"
+      },
+      {
+        "stage": "post",
+        "resolution": "有效当前文件不受异常默认阻塞。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/numa/README.md",
+      "docs/v1/evidence/macos/numa.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-numa.py --archive ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/numa.md"
+      }
+    }
+  },
+  {
+    "id": "NUM5",
+    "owner": "Numa 服务",
+    "source": [
+      "src/fork/module/Numa/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/numa/src/service.rs",
+      "crates/core/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/numa.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/numa-pre.md",
+      "post": "docs/v1/reviews/numa-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "numa_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "numa_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立进程组，确认归属和结束。"
+      },
+      {
+        "stage": "post",
+        "resolution": "超时后继续轮询，显式重试复核 PID。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/numa/README.md",
+      "docs/v1/evidence/macos/numa.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-numa.py --archive ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/numa.md"
+      }
+    }
+  }
+]

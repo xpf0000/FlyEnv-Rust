@@ -1,0 +1,41 @@
+[
+  {
+    "id": "mongodb.package-sources",
+    "owner": "MongoModule / CatalogOperations",
+    "source": [
+      "src/render/components/MongoDB/Index.vue",
+      "src/fork/module/Mongodb/index.ts",
+      "src/render/components/VersionManager/port/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/MongoDB/Module.tsx",
+      "crates/core/src/package_manager/catalog/operation.rs"
+    ],
+    "acceptance": "docs/v1/modules/mongodb-package-sources.md",
+    "depends": [
+      "trusted package row",
+      "shared terminal ownership"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mongodb-sources-pre.md",
+      "post": "docs/v1/reviews/mongodb-sources-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/mongodb-sources.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-mongodb-sources.py --mode both --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mongodb-sources.md"
+      }
+    }
+  }
+]

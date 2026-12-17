@@ -1,0 +1,44 @@
+[
+  {
+    "id": "rabbitmq.private-broker",
+    "owner": "RabbitMQ owner / private broker, EPMD and durable mailbox",
+    "source": [
+      "src/fork/module/RabbitMQ/index.ts",
+      "src/fork/module/RabbitMQ/Process.ts",
+      "src/render/components/RabbitMQ/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/rabbitmq/src/service.rs",
+      "crates/modules/rabbitmq/src/launch.rs",
+      "src/modules/RabbitMQ/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/rabbitmq-service.md",
+    "depends": [
+      "four owned local listeners",
+      "verified broker and EPMD",
+      "durable node identity",
+      "private cookie"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rabbitmq-service-pre.md",
+      "post": "docs/v1/reviews/rabbitmq-service-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/rabbitmq-service.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-rabbitmq.py --rabbitmq RABBITMQ --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rabbitmq-service.md"
+      }
+    }
+  }
+]

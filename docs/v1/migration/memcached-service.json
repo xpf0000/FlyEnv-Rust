@@ -1,0 +1,41 @@
+[
+  {
+    "id": "memcached.foreground-service",
+    "owner": "Memcached module / private options and verified ASCII protocol",
+    "source": [
+      "src/fork/module/Memcached/index.ts",
+      "src/render/components/Memcached/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/memcached/src/service.rs",
+      "crates/modules/memcached/src/document.rs",
+      "src/modules/Memcached/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/memcached-service.md",
+    "depends": [
+      "verified Memcached binary",
+      "private options",
+      "owned version and PID response"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/memcached-service-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/memcached-service.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-memcached.py --bin /opt/homebrew/opt/memcached/bin/memcached --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/memcached-service.md"
+      }
+    }
+  }
+]

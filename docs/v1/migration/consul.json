@@ -1,0 +1,135 @@
+[
+  {
+    "id": "consul.sources",
+    "owner": "ConsulModule, ManagedArchiveSource and CatalogOperations",
+    "source": [
+      "src/render/components/Consul/Index.vue",
+      "src/fork/module/Consul/index.ts",
+      "src/render/components/VersionManager/static/index.vue",
+      "src/render/components/VersionManager/brew/setup.ts",
+      "src/render/components/VersionManager/port/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/consul/src/packages.rs",
+      "crates/modules/consul/src/catalog.rs",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/modules/Consul/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/consul.md",
+    "depends": [
+      "verified HashiCorp macOS ZIP",
+      "consul.server-lifecycle",
+      "shared.homebrew-mutation"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/consul-sources-pre.md",
+      "post": "docs/v1/reviews/consul-sources-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/consul-static.md",
+      "docs/v1/evidence/macos/consul-sources.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-consul-sources.py --archive <consul-2.1.1.zip> --other-bin <2.0.3/consul> --screenshots-dir <private-dir>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/consul-sources.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "consul_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "consul_sources_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "仅原版 macOS 三来源。真实预编译 ZIP、单公式官方 tap 和 MacPorts 实时版本判定。"
+      },
+      {
+        "stage": "post",
+        "resolution": "重入版本页复验本地包。移走和恢复后状态已验证，隔离命令成功不能点亮缺失程序。"
+      }
+    ]
+  },
+  {
+    "id": "consul.server-lifecycle",
+    "owner": "Consul private document, owned agent and listener identities",
+    "source": [
+      "src/fork/module/Consul/index.ts",
+      "src/render/components/Consul/Index.vue",
+      "src/render/components/Consul/Config.vue",
+      "src/render/components/Consul/Logs.vue",
+      "src/render/components/Consul/aside.vue",
+      "src/render/components/Consul/setup.ts",
+      "src/main/core/mcpToolMetadata.ts"
+    ],
+    "implementation": [
+      "crates/modules/consul/src/lib.rs",
+      "crates/modules/consul/src/service.rs",
+      "crates/modules/consul/src/storage.rs",
+      "src/modules/Consul/Module.tsx",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/consul.md",
+    "depends": [
+      "verified Consul release",
+      "actual HTTP, DNS and gossip listeners",
+      "approved private data directory"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/consul-pre.md",
+      "post": "docs/v1/reviews/consul-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/consul-backend.md",
+      "docs/v1/evidence/macos/consul-window.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-consul.py --bin <2.0.3/consul> --screenshots-dir <private-dir>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/consul-window.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "consul_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "consul_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 bin 保存目录，主版配置和共享日志，启动和切换前核对实际安装。已验私有回环，停服等待上限 60 秒。"
+      },
+      {
+        "stage": "post",
+        "resolution": "确认已登记的 WAL 后再启动。候选失效恢复旧成员，明确停止或关闭禁止恢复。核对运行目标、外部移除后的回退和无安装时共享日志。"
+      }
+    ]
+  }
+]

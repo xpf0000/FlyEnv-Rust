@@ -1,0 +1,283 @@
+[
+  {
+    "id": "DNS1",
+    "owner": "DNS 普通入口",
+    "source": [
+      "src/render/components/DNS/Module.ts",
+      "src/render/components/DNS/aside.vue",
+      "src/render/components/DNS/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/DNS/Module.tsx",
+      "src/app/layout/Aside.tsx"
+    ],
+    "acceptance": "docs/v1/modules/dns.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/dns-pre.md",
+      "post": "docs/v1/reviews/dns-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "dns_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dns_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立开关，无版本与批量启动。"
+      },
+      {
+        "stage": "post",
+        "resolution": "托盘实点待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/dns/README.md",
+      "docs/v1/evidence/macos/dns.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-dns.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/dns.md"
+      }
+    }
+  },
+  {
+    "id": "DNS2",
+    "owner": "DNS 服务卡",
+    "source": [
+      "src/render/components/DNS/service.vue",
+      "src/render/components/DNS/dns.ts"
+    ],
+    "implementation": [
+      "src/modules/DNS/Service.tsx"
+    ],
+    "acceptance": "docs/v1/modules/dns.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/dns-pre.md",
+      "post": "docs/v1/reviews/dns-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "dns_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dns_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "地址显示与监听分离。"
+      },
+      {
+        "stage": "post",
+        "resolution": "正式端口运行中日志待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/dns/README.md",
+      "docs/v1/evidence/macos/dns.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-dns.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/dns.md"
+      }
+    }
+  },
+  {
+    "id": "DNS3",
+    "owner": "DNS 配置",
+    "source": [
+      "src/render/components/DNS/Config.vue",
+      "src/fork/module/DNS/index.ts"
+    ],
+    "implementation": [
+      "src/modules/DNS/Config.tsx",
+      "crates/modules/dns/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/dns.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/dns-pre.md",
+      "post": "docs/v1/reviews/dns-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "dns_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dns_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "双语初始化，保留未知键。"
+      },
+      {
+        "stage": "post",
+        "resolution": "立即合并草稿，真实地址与待切换地址分离。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/dns/README.md",
+      "docs/v1/evidence/macos/dns.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-dns.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/dns.md"
+      }
+    }
+  },
+  {
+    "id": "DNS4",
+    "owner": "DNS UDP 监听",
+    "source": [
+      "src/fork/module/DNS/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/dns/src/server.rs",
+      "crates/modules/dns/src/lib.rs",
+      "crates/modules/dns/src/tests.rs"
+    ],
+    "acceptance": "docs/v1/modules/dns.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/dns-pre.md",
+      "post": "docs/v1/reviews/dns-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "dns_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dns_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "绑定成功才置运行，停服等待释放。"
+      },
+      {
+        "stage": "post",
+        "resolution": "高端口重启通过，53 权限拒绝。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/dns/README.md",
+      "docs/v1/evidence/macos/dns.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-dns --lib -- --include-ignored --skip real_loopback_dns_port --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/dns.md"
+      }
+    }
+  },
+  {
+    "id": "DNS5",
+    "owner": "DNS 规则与上游",
+    "source": [
+      "src/fork/module/DNS/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/dns/src/rules.rs",
+      "crates/modules/dns/src/wire.rs",
+      "crates/application/src/composition.rs",
+      "crates/platform/src/interfaces.rs"
+    ],
+    "acceptance": "docs/v1/modules/dns.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/dns-pre.md",
+      "post": "docs/v1/reviews/dns-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "dns_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dns_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "站点与 hosts 快照分离，通配符取地址。"
+      },
+      {
+        "stage": "post",
+        "resolution": "保护站点读取失败，截断响应重试。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/dns/README.md",
+      "docs/v1/evidence/macos/dns.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-dns --lib -- --include-ignored --skip real_loopback_dns_port --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/dns.md"
+      }
+    }
+  }
+]

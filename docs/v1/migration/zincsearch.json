@@ -1,0 +1,368 @@
+[
+  {
+    "id": "ZNS1",
+    "owner": "五个并列标签、空态与侧栏",
+    "source": [
+      "src/render/components/ZincSearch/Module.ts",
+      "src/render/components/ZincSearch/Index.vue",
+      "src/render/components/ZincSearch/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/ZincSearch/Module.tsx",
+      "src/modules/ZincSearch/Documents.tsx"
+    ],
+    "acceptance": "docs/v1/modules/zincsearch.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/zincsearch-pre.md",
+      "post": "docs/v1/reviews/zincsearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "5 个顶级标签及双语 20 图与原版实际组件核对。"
+      },
+      {
+        "stage": "post",
+        "resolution": "原版 Vue 与英中原生五顶级页、七列、空态和单页工具实际对拍。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/zincsearch/README.md",
+      "docs/v1/evidence/macos/zincsearch-upstream.md",
+      "docs/v1/evidence/macos/zincsearch.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/zincsearch.md"
+      }
+    }
+  },
+  {
+    "id": "ZNS2",
+    "owner": "ZincSearch 官方版本、安装及发现",
+    "source": [
+      "src/fork/module/ZincSearch/index.ts",
+      "src/fork/module/Version/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/zincsearch/src/releases.rs",
+      "crates/modules/zincsearch/src/discovery.rs",
+      "crates/core/src/download/github_release.rs"
+    ],
+    "acceptance": "docs/v1/modules/zincsearch.md",
+    "depends": [
+      "原版 Static 目录",
+      "官方 GitHub 摘要"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/zincsearch-pre.md",
+      "post": "docs/v1/reviews/zincsearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "两架构 28 项绑定同发行标签的准确文件名与摘要，包括旧版 Darwin 和 beta 后缀。"
+      },
+      {
+        "stage": "post",
+        "resolution": "0.4.10 正常冷下载，beta3 官方缓存发布；旧大写 Darwin 官包实际 version 探测。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/zincsearch/README.md",
+      "docs/v1/evidence/macos/zincsearch-upstream.md",
+      "docs/v1/evidence/macos/zincsearch.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/zincsearch.md"
+      }
+    }
+  },
+  {
+    "id": "ZNS3",
+    "owner": "模块级环境配置、首次登录与文件安全",
+    "source": [
+      "src/render/components/ZincSearch/Config.vue",
+      "src/fork/module/ZincSearch/index.ts"
+    ],
+    "implementation": [
+      "src/modules/ZincSearch/Documents.tsx",
+      "crates/modules/zincsearch/src/document.rs",
+      "crates/modules/zincsearch/src/settings.rs"
+    ],
+    "acceptance": "docs/v1/modules/zincsearch.md",
+    "depends": [
+      "ZNS1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/zincsearch-pre.md",
+      "post": "docs/v1/reviews/zincsearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原模板、读取顺序与首次初始化保留，私有凭据不得进入启动诊断。"
+      },
+      {
+        "stage": "post",
+        "resolution": "无安装可以生成 Env 及默认文件，正常保存、重开和活卸载配置逐字保留。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/zincsearch/README.md",
+      "docs/v1/evidence/macos/zincsearch-upstream.md",
+      "docs/v1/evidence/macos/zincsearch.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/zincsearch.md"
+      }
+    }
+  },
+  {
+    "id": "ZNS4",
+    "owner": "实际进程、就绪、持久化和两路启动日志",
+    "source": [
+      "src/render/components/ZincSearch/Logs.vue",
+      "src/fork/module/ZincSearch/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/zincsearch/src/service.rs",
+      "crates/modules/zincsearch/src/document.rs",
+      "crates/core/src/web_panel.rs"
+    ],
+    "acceptance": "docs/v1/modules/zincsearch.md",
+    "depends": [
+      "ZNS2",
+      "ZNS3"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/zincsearch-pre.md",
+      "post": "docs/v1/reviews/zincsearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "zinc_reciprocal",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "两代官包分别用私有索引经过真实认证、检索、重启和 SIGTERM。stderr 保留正常停机消息。"
+      },
+      {
+        "stage": "post",
+        "resolution": "两版真实独占服务、认证写读、两路日志、同版本重开及终止回收。"
+      },
+      {
+        "stage": "post",
+        "resolution": "官方两版真实回归覆盖停机重开、独立目录失败恢复、共用目录留停和真实索引保留。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/zincsearch/README.md",
+      "docs/v1/evidence/macos/zincsearch-upstream.md",
+      "docs/v1/evidence/macos/zincsearch.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/zincsearch.md"
+      }
+    }
+  },
+  {
+    "id": "ZNS5",
+    "owner": "运行态地球和真实归属浏览器地址",
+    "source": [
+      "src/render/components/ZincSearch/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/ZincSearch/Module.tsx",
+      "crates/modules/zincsearch/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/zincsearch.md",
+    "depends": [
+      "ZNS4"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/zincsearch-pre.md",
+      "post": "docs/v1/reviews/zincsearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "zinc_reciprocal",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按实际运行地址及监听归属开启根路径，上游再重定向到 UI。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实地球按钮让两个系统浏览器标签分别进入官方 Web UI 登录页。"
+      },
+      {
+        "stage": "post",
+        "resolution": "macOS 官方 0.4.10 复测同号双向碰撞、TIME_WAIT 后重开与合法同端口双栈换址。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/zincsearch/README.md",
+      "docs/v1/evidence/macos/zincsearch-upstream.md",
+      "docs/v1/evidence/macos/zincsearch.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/zincsearch.md"
+      }
+    }
+  },
+  {
+    "id": "ZNS6",
+    "owner": "服务消费者、MCP 和保留索引的卸载",
+    "source": [
+      "src/fork/module/ZincSearch/index.ts",
+      "src/main/core/mcpToolMetadata.ts"
+    ],
+    "implementation": [
+      "crates/modules/zincsearch/src/lib.rs",
+      "crates/application/src/composition.rs"
+    ],
+    "acceptance": "docs/v1/modules/zincsearch.md",
+    "depends": [
+      "ZNS2",
+      "ZNS4"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/zincsearch-pre.md",
+      "post": "docs/v1/reviews/zincsearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "核对生命周期与公开路径，仅实际测试过的旧数据复制和跨版兼容可进入验收。"
+      },
+      {
+        "stage": "post",
+        "resolution": "两版活卸载保留独立索引；同库换版后端失败回归与公共 MCP、托盘和旧数据待联验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/zincsearch/README.md",
+      "docs/v1/evidence/macos/zincsearch-upstream.md",
+      "docs/v1/evidence/macos/zincsearch.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-zincsearch.py --skip-empty --online 0.4.10 --beta-archive ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/zincsearch.md"
+      }
+    }
+  }
+]

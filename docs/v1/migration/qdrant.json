@@ -1,0 +1,133 @@
+[
+  {
+    "id": "qdrant.server-lifecycle",
+    "owner": "Qdrant per-installation configuration, data, logs and dashboard",
+    "source": [
+      "src/render/components/Qdrant/Index.vue",
+      "src/render/components/Qdrant/Config.vue",
+      "src/render/components/Qdrant/Logs.vue",
+      "src/fork/module/Qdrant/index.ts",
+      "static/tmpl/All/qdrant-config.yaml"
+    ],
+    "implementation": [
+      "crates/modules/qdrant/src/lib.rs",
+      "crates/modules/qdrant/src/discovery.rs",
+      "crates/modules/qdrant/src/service.rs",
+      "crates/modules/qdrant/src/storage.rs",
+      "crates/modules/qdrant/src/settings.rs",
+      "crates/modules/qdrant/src/plan.rs",
+      "crates/modules/qdrant/src/web_ui.rs",
+      "src/modules/Qdrant/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/qdrant.md",
+    "depends": [
+      "verified Qdrant executable",
+      "private installation directory"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/qdrant-pre.md",
+      "post": "docs/v1/reviews/qdrant-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "qdrant_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rnacos_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "仅启动时补齐配置。3c11196e 规定安装与启动修复固定 Web UI，失败不能阻止数据库启动。"
+      },
+      {
+        "stage": "post",
+        "resolution": "修正首次监听失败后新库无法重试、大小写配置覆盖和换地址预检，仪表盘复核当前 PID 与世代。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/qdrant-backend.md",
+      "docs/v1/evidence/macos/qdrant-window.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-qdrant.py --releases <versions> --dashboard <dist-qdrant.zip> --archive <qdrant-1.18.3.tar.gz> --screenshots-dir <private-dir>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/qdrant-window.md"
+      }
+    }
+  },
+  {
+    "id": "qdrant.sources",
+    "owner": "Qdrant macOS Static archive and web UI cache",
+    "source": [
+      "src/render/components/Qdrant/Index.vue",
+      "src/fork/module/Qdrant/index.ts",
+      "src/render/components/VersionManager/static/index.vue"
+    ],
+    "implementation": [
+      "crates/modules/qdrant/src/packages.rs",
+      "crates/modules/qdrant/src/releases.rs",
+      "crates/modules/qdrant/src/web_ui.rs",
+      "src/modules/Qdrant/Module.tsx",
+      "crates/core/src/download/github_release.rs"
+    ],
+    "acceptance": "docs/v1/modules/qdrant.md",
+    "depends": [
+      "publisher macOS archives",
+      "qdrant.server-lifecycle"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/qdrant-pre.md",
+      "post": "docs/v1/reviews/qdrant-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "qdrant_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "rnacos_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "仅 Static，主程序与 v0.2.13 仪表盘均使用原版预编译发布包。"
+      },
+      {
+        "stage": "post",
+        "resolution": "已安装与外部同版独立，移除仅限未初始化、身份一致的受管目录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/qdrant-static.md",
+      "docs/v1/evidence/macos/qdrant-window.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-qdrant.py --releases <versions> --dashboard <dist-qdrant.zip> --archive <qdrant-1.18.3.tar.gz> --screenshots-dir <private-dir>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/qdrant-window.md"
+      }
+    }
+  }
+]

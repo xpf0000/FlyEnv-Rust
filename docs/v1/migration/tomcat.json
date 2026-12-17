@@ -1,0 +1,43 @@
+[
+  {
+    "id": "tomcat.installed-foreground-jvm",
+    "owner": "Tomcat / verified JDK, private CATALINA_BASE and local HTTP",
+    "source": [
+      "src/fork/module/Tomcat/index.ts",
+      "src/fork/module/Tomcat/Ports.ts",
+      "src/render/components/Tomcat/Index.vue",
+      "src/render/components/Tomcat/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/tomcat/src/service.rs",
+      "crates/modules/tomcat/src/discovery.rs",
+      "src/modules/Tomcat/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/tomcat.md",
+    "depends": [
+      "verified Java and Catalina identity",
+      "XML socket preflight",
+      "immutable runtime documents"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tomcat-service-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tomcat.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tomcat.py --archive TOMCAT9 TOMCAT10 --sha512 HASH9 HASH10 --java-home JDK21 JDK25 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tomcat.md"
+      }
+    }
+  }
+]

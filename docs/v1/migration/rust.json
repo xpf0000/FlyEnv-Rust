@@ -1,0 +1,345 @@
+[
+  {
+    "id": "RST1",
+    "owner": "Rust 四标签与侧栏",
+    "source": [
+      "src/render/components/Rust/Module.ts",
+      "src/render/components/Rust/aside.vue",
+      "src/render/components/Rust/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Rust/Module.tsx",
+      "src/app/Composition.ts"
+    ],
+    "acceptance": "docs/v1/modules/rust.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rust-pre.md",
+      "post": "docs/v1/reviews/rust-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 rust.md 的 RST1 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "双语四页、原生侧栏和冷组通过，托盘实际操作待联验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/rust.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-rust-projects.py --rustc RUSTC_A RUSTC_B --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rust.md"
+      }
+    }
+  },
+  {
+    "id": "RST2",
+    "owner": "Rust 扫描与独立工具链根",
+    "source": [
+      "src/fork/module/Rust/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/discovery.rs",
+      "crates/modules/interpreters/src/rust_roots.rs"
+    ],
+    "acceptance": "docs/v1/modules/rust.md",
+    "depends": [
+      "RST1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rust-pre.md",
+      "post": "docs/v1/reviews/rust-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 rust.md 的 RST2 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "正常发现、独立根、代理排除和缓存通过，Intel Mac 与全量旧数据待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/rust.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-interpreters --test rust_discovery",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rust.md"
+      }
+    }
+  },
+  {
+    "id": "RST3",
+    "owner": "Rust 语言项目和 RustRover",
+    "source": [
+      "src/render/components/Rust/Index.vue",
+      "src/main/core/IPCHandler.ts"
+    ],
+    "implementation": [
+      "src/components/LanguageProjects/Module.tsx",
+      "crates/modules/interpreters/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/rust.md",
+    "depends": [
+      "RST1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rust-pre.md",
+      "post": "docs/v1/reviews/rust-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 rust.md 的 RST3 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "双版本真实进程、项目菜单、独立重启和回收通过。IDE 应用启动、sudo、外部 PID 和 MCP 待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/rust.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-rust-projects.py --rustc RUSTC_A RUSTC_B --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rust.md"
+      }
+    }
+  },
+  {
+    "id": "RST4",
+    "owner": "Rust 预编译下载与 Homebrew",
+    "source": [
+      "src/fork/module/Rust/index.ts",
+      "src/render/components/Rust/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/rust_release.rs",
+      "crates/core/src/download/managed_zip.rs",
+      "src/modules/Rust/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/rust.md",
+    "depends": [
+      "RST1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rust-pre.md",
+      "post": "docs/v1/reviews/rust-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 rust.md 的 RST4 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "原生官方冷装和热包通过，补验 Intel 包经 Rosetta 的完整路径。系统包写操作及 Rust 专属取消仍待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/rust.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-interpreters --test rust_release -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rust.md"
+      }
+    }
+  },
+  {
+    "id": "RST5",
+    "owner": "Rust Rustup 目录与搜索",
+    "source": [
+      "src/render/components/Rust/rustup.vue",
+      "src/render/components/Rust/setup.ts",
+      "src/fork/module/Rust/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/rustup.rs",
+      "src/modules/Rust/RustupPage.tsx",
+      "src/modules/Rust/RustupRows.ts"
+    ],
+    "acceptance": "docs/v1/modules/rust.md",
+    "depends": [
+      "RST1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rust-pre.md",
+      "post": "docs/v1/reviews/rust-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 rust.md 的 RST5 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "双语版本、目标和默认状态通过。Finder、剪贴板与原生输入系统行为待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/rust.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-rustup.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rust.md"
+      }
+    }
+  },
+  {
+    "id": "RST6",
+    "owner": "Rust Rustup 交互与刷新",
+    "source": [
+      "src/render/components/Rust/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/rustup_actions.rs",
+      "src/modules/Rust/RustupActions.tsx"
+    ],
+    "acceptance": "docs/v1/modules/rust.md",
+    "depends": [
+      "RST2",
+      "RST5"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rust-pre.md",
+      "post": "docs/v1/reviews/rust-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_first",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 rust.md 的 RST6 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "私有交互首装重探、数字版本及有效目标校验、跨页保活和终端回收通过。真实系统 Rustup 变更待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/rust.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-rustup.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rust.md"
+      }
+    }
+  }
+]

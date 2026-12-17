@@ -1,0 +1,41 @@
+[
+  {
+    "id": "shell.navigation",
+    "owner": "AppModules / AppShell",
+    "source": [
+      "src/render/components/Aside/Index.vue",
+      "src/render/components/Native/TitleBar.vue"
+    ],
+    "implementation": [
+      "src/app/AppShell.tsx",
+      "src/core/AppModules.ts"
+    ],
+    "acceptance": "docs/v1/modules/shell.md",
+    "depends": [
+      "module registration",
+      "module-specific provider"
+    ],
+    "status": "IN_PROGRESS",
+    "strategy": "ADAPT",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/shell-pre.md",
+      "post": "docs/v1/reviews/shell-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/shell.md",
+      "docs/v1/evidence/macos/shell.log"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/shell.log",
+        "command": "python3 tests/ui/verify-shell.py --screenshots-dir docs/v1/evidence/macos",
+        "exitCode": 0
+      }
+    }
+  }
+]

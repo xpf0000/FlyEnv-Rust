@@ -1,0 +1,44 @@
+[
+  {
+    "id": "postgresql.pgadmin-companion",
+    "owner": "PostgreSQL / pgAdmin desktop and Python",
+    "source": [
+      "src/fork/module/Postgresql/pgAdmin.ts",
+      "src/fork/module/Postgresql/index.ts",
+      "src/render/components/PostgreSql/PgAdminPanel.ts",
+      "src/render/components/PostgreSql/PgAdminPython.ts"
+    ],
+    "implementation": [
+      "crates/modules/postgresql/src/pgadmin/mod.rs",
+      "crates/modules/postgresql/src/pgadmin/registration.rs",
+      "src/modules/PostgreSQL/PgAdmin.tsx"
+    ],
+    "acceptance": "docs/v1/modules/pgadmin.md",
+    "depends": [
+      "owned PostgreSQL process",
+      "compatible Python",
+      "private package and SQLite",
+      "confirmed listener"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/pgadmin-companion-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/postgresql-pgadmin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-postgresql-pgadmin.py --pg-ctl PG17_PG_CTL --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/postgresql-pgadmin.md"
+      }
+    }
+  }
+]

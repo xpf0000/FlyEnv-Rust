@@ -10,6 +10,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 RECORDS = ROOT / "docs/v1"
 BASELINE = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
+BEHAVIOR_DIRECTORY = Path("docs/v1/migration")
+MAX_BEHAVIOR_FILE_BYTES = 64 * 1024
 PLATFORMS = {"macos", "windows", "linux"}
 RUN_STATES = {"OS_VERIFIED", "FIXTURE_VERIFIED", "COMPILED_ONLY"}
 
@@ -173,9 +175,31 @@ def check_behaviors(items, sources, root):
             raise ValueError(f"{name}: {error}") from error
 
 
+def load_behaviors(root):
+    paths = sorted((root / BEHAVIOR_DIRECTORY).rglob("*.json"))
+    require(paths, "empty migration directory")
+    behaviors = []
+    for path in paths:
+        relative = path.relative_to(root)
+        parts = relative.relative_to(BEHAVIOR_DIRECTORY).parts
+        require(len(parts) <= 2, f"{relative}: expected a package or package/topic JSON file")
+        package = path.stem if len(parts) == 1 else parts[0]
+        record = artifact(root, relative.as_posix(), BEHAVIOR_DIRECTORY, ".json")
+        require(record.stat().st_size <= MAX_BEHAVIOR_FILE_BYTES,
+                f"{relative}: exceeds 64 KiB, split this package by topic")
+        try:
+            entries = json.loads(record.read_text(encoding="utf-8"))
+        except ValueError as error:
+            raise ValueError(f"{relative}: {error}") from error
+        require(isinstance(entries, list) and entries, f"{relative}: expected a nonempty behavior array")
+        for item in entries:
+            require(isinstance(item, dict) and item.get("acceptance") == f"docs/v1/modules/{package}.md",
+                    f"{relative}: record must refer to docs/v1/modules/{package}.md")
+        behaviors.extend(entries)
+    return behaviors
+
+
 def check(original):
-    ledger = json.loads((RECORDS / "MIGRATION-TRACKER.json").read_text())
-    check_baseline(ledger["baseline"])
     tree = subprocess.check_output(["git", "-C", original, "ls-tree", "-rzl", BASELINE])
     sources = set()
     for blob in tree.split(b"\0"):
@@ -190,7 +214,7 @@ def check(original):
     official = {"plugin." + p["id"] for p in registry["plugins"]}
     require(official == {e["id"] for e in catalog["entries"] if e["id"].startswith("plugin.")},
             "plugin inventory differs from original registry")
-    check_behaviors(ledger["behaviors"], sources, ROOT)
+    check_behaviors(load_behaviors(ROOT), sources, ROOT)
 
 
 if __name__ == "__main__":

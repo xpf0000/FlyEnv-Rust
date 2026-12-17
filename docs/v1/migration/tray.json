@@ -1,0 +1,46 @@
+[
+  {
+    "id": "application.tray",
+    "owner": "NSH desktop tray and application / startup group owners",
+    "source": [
+      "src/main/ui/TrayManager.ts",
+      "src/main/ui/WindowManager.ts",
+      "src/render/tray/App.vue",
+      "src/render/components/Aside/Index.vue"
+    ],
+    "implementation": [
+      "src/app/Tray.ts",
+      "src/app/TrayPanel.tsx",
+      "src/modules/StartupGroup/Power.ts",
+      "crates/application/src/settings.rs"
+    ],
+    "acceptance": "docs/v1/modules/tray.md",
+    "depends": [
+      "platform tray and window events",
+      "startup group state",
+      "owned service state",
+      "persisted appearance"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tray-pre.md",
+      "post": "docs/v1/reviews/tray-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tray.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-packaged-redis.py --app APP --redis-server REDIS7 REDIS8 --redis-cli REDIS_CLI --check-tray classic",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tray.md"
+      }
+    }
+  }
+]

@@ -1,0 +1,160 @@
+[
+  {
+    "id": "conf.file-actions",
+    "owner": "DocumentController and module config provider",
+    "source": [
+      "src/render/components/Conf/index.vue",
+      "src/render/components/Conf/setup.ts",
+      "src/render/components/Nginx/Config.vue",
+      "src/render/components/Redis/Config.vue"
+    ],
+    "implementation": [
+      "src/components/Conf/index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/conf-tools.md",
+    "depends": [
+      "module-owned configuration",
+      "native file dialogs"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/conf-tools-pre.md",
+      "post": "docs/v1/reviews/conf-tools-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/conf-groups/README.md",
+      "docs/v1/evidence/macos/config-exchange.log",
+      "docs/v1/evidence/macos/config-views.log",
+      "docs/v1/evidence/macos/config-system-panel.md",
+      "docs/v1/evidence/macos/release-preflight-1044e6e.md",
+      "docs/v1/evidence/macos/release-preflight-eae1a62.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/config-views.log",
+        "command": "python3 scripts/verify-workflow.py --common-fields-only --screenshots-dir /tmp/flyenv-v1-conf-tools-images",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "conf.owned-save-restart",
+    "owner": "DocumentController / OwnedService",
+    "source": [
+      "src/render/components/Conf/setup.ts"
+    ],
+    "implementation": [
+      "src/core/Module/ConfigRestarts.ts",
+      "crates/application/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/conf-tools.md",
+    "depends": [
+      "revisioned config writes",
+      "owned process generation"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/conf-tools-pre.md",
+      "post": "docs/v1/reviews/conf-restart-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "inventory",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/config-restart.md",
+      "docs/v1/evidence/linux/release-preflight-e89b50c.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/config-restart.md",
+        "command": "python3 tests/ui/verify-config-restart.py",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "受理重启的模块保留到返回；真实 shutdown 排空期间的旧代次返回 closing。"
+      }
+    ]
+  },
+  {
+    "id": "conf.shared.overview",
+    "owner": "共享 Configuration Code 和缩略图",
+    "source": [
+      "src/render/components/Conf/index.vue",
+      "src/render/components/Conf/setup.ts",
+      "src/render/util/Editor.ts"
+    ],
+    "implementation": [
+      "src/components/Conf/index.tsx",
+      "src/components/Conf/Overview.tsx",
+      "src/components/UI/OverviewCanvas.ts"
+    ],
+    "acceptance": "docs/v1/modules/conf-tools.md",
+    "depends": [
+      "shared configuration draft",
+      "NSH Editor viewport"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/shared-tables-pre.md",
+      "post": "docs/v1/reviews/config-overview-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rust_projects",
+        "result": "RECHECK_PENDING"
+      },
+      "post": {
+        "reviewer": "http_visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "核对固定 ConfSetup 和 Monaco。所有普通 Code 入口均有缩略图、关闭软折行，切 Common 时保留编辑器实例。"
+      },
+      {
+        "stage": "post",
+        "resolution": "同源码中英原生窗口通过。点击、拖动、折叠保留、x144 横滚、Common 往返均验证。NSH 原生滚动条位置、Sticky Scroll、语法与原版仍有差异。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/config-overview/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-nginx-minimap.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/config-overview/README.md"
+      }
+    }
+  }
+]

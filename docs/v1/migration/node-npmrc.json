@@ -1,0 +1,228 @@
+[
+  {
+    "id": "NCM1",
+    "owner": "Node user configuration identity and availability",
+    "source": [
+      "src/render/components/Nodejs/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/node/src/lib.rs",
+      "crates/modules/node/src/npmrc.rs",
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/node-npmrc.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/node-npmrc-pre.md",
+      "post": "docs/v1/reviews/node-npmrc-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "npmrc_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "npmrc_pre, phpn_gallery",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 node-npmrc.md 的 NCM1 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "NCM1 的通过范围与待验见 node-npmrc-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/node-npmrc.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/node-npmrc.md",
+        "command": "python3 -B tests/ui/verify-node-npmrc.py",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "NCM2",
+    "owner": "Node configuration toolbar and document lifetime",
+    "source": [
+      "src/render/components/Conf/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Npmrc.tsx",
+      "src/components/Conf/index.tsx",
+      "src/app/layout/Notifications.tsx"
+    ],
+    "acceptance": "docs/v1/modules/node-npmrc.md",
+    "depends": [
+      "NCM1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/node-npmrc-pre.md",
+      "post": "docs/v1/reviews/node-npmrc-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "npmrc_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "npmrc_pre, phpn_gallery",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 node-npmrc.md 的 NCM2 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "NCM2 的通过范围与待验见 node-npmrc-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/node-npmrc.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/node-npmrc.md",
+        "command": "python3 -B tests/ui/verify-node-npmrc.py",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "NCM3",
+    "owner": "Node registry and binary mirror fields",
+    "source": [
+      "src/render/components/Nodejs/Config.vue"
+    ],
+    "implementation": [
+      "src/components/Conf/CommonFields.tsx",
+      "src/components/UI/Fields.tsx",
+      "src/modules/Nodejs/NpmMirrors.ts"
+    ],
+    "acceptance": "docs/v1/modules/node-npmrc.md",
+    "depends": [
+      "NCM2"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/node-npmrc-pre.md",
+      "post": "docs/v1/reviews/node-npmrc-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "npmrc_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "npmrc_pre, phpn_gallery",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 node-npmrc.md 的 NCM3 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "NCM3 的通过范围与待验见 node-npmrc-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/node-npmrc.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/node-npmrc.md",
+        "command": "python3 -B tests/ui/verify-node-npmrc.py",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "NCM4",
+    "owner": "Node mirror draft synchronization",
+    "source": [
+      "src/render/components/Nodejs/Config.vue"
+    ],
+    "implementation": [
+      "src/modules/Nodejs/NpmMirrors.ts",
+      "src/modules/Nodejs/Npmrc.tsx"
+    ],
+    "acceptance": "docs/v1/modules/node-npmrc.md",
+    "depends": [
+      "NCM3"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/node-npmrc-pre.md",
+      "post": "docs/v1/reviews/node-npmrc-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "npmrc_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "npmrc_pre, phpn_gallery",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 node-npmrc.md 的 NCM4 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "NCM4 的通过范围与待验见 node-npmrc-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/node-npmrc.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/node-npmrc.md",
+        "command": "python3 -B tests/ui/verify-node-npmrc.py",
+        "exitCode": 0
+      }
+    }
+  }
+]

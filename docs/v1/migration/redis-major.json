@@ -1,0 +1,119 @@
+[
+  {
+    "id": "redis.major-documents",
+    "owner": "RedisModule / RedisFiles",
+    "source": [
+      "src/fork/module/Redis/index.ts",
+      "src/render/components/Redis/Config.vue"
+    ],
+    "implementation": [
+      "crates/modules/redis/src/major.rs",
+      "src/modules/Redis/Files.tsx"
+    ],
+    "acceptance": "docs/v1/modules/redis-major.md",
+    "depends": [
+      "verified selected binary",
+      "file revision"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "FIXTURE_VERIFIED"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/redis-major-pre.md",
+      "post": "docs/v1/reviews/redis-product-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/redis-product.md",
+      "docs/v1/evidence/macos/redis-major.md",
+      "docs/v1/evidence/macos/release-preflight-eae1a62.md",
+      "docs/v1/evidence/linux/arm64-workspace.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-redis-major.py --redis7 /tmp/flyenv-v1-redis-major-bins/v7/bin/redis-server --redis8 /opt/homebrew/bin/redis-server --screenshots-dir /tmp/flyenv-product-redis-images",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/redis-product.md"
+      },
+      "linux": {
+        "command": "Linux arm64 锁定工作区构建的 instance 与 major 测试程序，各以 --include-ignored --test-threads=1 执行；指向真实 Redis 7.2.12 和 8.6.0，后端夹具范围",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/linux/arm64-workspace.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "对同一份 7/8 配置、日志作源组件与正式页面对比；未选行启动、跨目标晚到与原文保存已通过。折行和卡片样式差异另在视觉对照记录。"
+      }
+    ]
+  },
+  {
+    "id": "redis.common-fields",
+    "owner": "Redis / CommonFields",
+    "source": [
+      "src/fork/module/Redis/index.ts",
+      "src/render/components/Redis/Config.vue"
+    ],
+    "implementation": [
+      "src/modules/Redis/CommonDirectives.ts",
+      "src/components/Conf/CommonFields.tsx"
+    ],
+    "acceptance": "docs/v1/modules/redis-major.md",
+    "depends": [
+      "verified selected binary",
+      "file revision"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/redis-common-pre.md",
+      "post": "docs/v1/reviews/redis-product-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/redis-product.md",
+      "docs/v1/evidence/macos/redis-major.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-redis-major.py --redis7 /tmp/flyenv-v1-redis-major-bins/v7/bin/redis-server --redis8 /opt/homebrew/bin/redis-server --screenshots-dir /tmp/flyenv-product-redis-images",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/redis-product.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "对同一份 7/8 配置、日志作源组件与正式页面对比；未选行启动、跨目标晚到与原文保存已通过。折行和卡片样式差异另在视觉对照记录。"
+      }
+    ]
+  }
+]

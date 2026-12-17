@@ -1,0 +1,343 @@
+[
+  {
+    "id": "FLT1",
+    "owner": "Flutter 普通入口",
+    "source": [
+      "src/render/components/Flutter/Module.ts",
+      "src/render/components/Flutter/aside.vue",
+      "src/render/components/Flutter/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "crates/modules/interpreters/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/flutter.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/flutter-pre.md",
+      "post": "docs/v1/reviews/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "flutter_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "flt_visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版五页顺序，侧栏语言组 20。"
+      },
+      {
+        "stage": "post",
+        "resolution": "普通窗口已测，托盘和 MCP 待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/flutter/VISUAL.md",
+      "docs/v1/evidence/macos/flutter.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-flutter.py --sdk SDK --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/flutter.md"
+      }
+    }
+  },
+  {
+    "id": "FLT2",
+    "owner": "Flutter 安装发现",
+    "source": [
+      "src/fork/module/Flutter/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/discovery.rs",
+      "crates/modules/interpreters/src/flutter_probe.rs"
+    ],
+    "acceptance": "docs/v1/modules/flutter.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/flutter-pre.md",
+      "post": "docs/v1/reviews/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "flutter_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "flt_recheck",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "PATH 与自定义路径，SDK 元数据纳入缓存。"
+      },
+      {
+        "stage": "post",
+        "resolution": "启动前复核 SDK 元数据。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/flutter/VISUAL.md",
+      "docs/v1/evidence/macos/flutter.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-flutter.py --sdk SDK --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/flutter.md"
+      }
+    }
+  },
+  {
+    "id": "FLT3",
+    "owner": "Flutter 官方渠道",
+    "source": [
+      "src/fork/module/Flutter/index.ts",
+      "src/render/components/Flutter/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/flutter_release.rs",
+      "crates/modules/interpreters/src/flutter_archive.rs",
+      "src/modules/Flutter/Channels.ts"
+    ],
+    "acceptance": "docs/v1/modules/flutter.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/flutter-pre.md",
+      "post": "docs/v1/reviews/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "flutter_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "flt_recheck",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "官方 macOS 成品，渠道与版本共同标识。"
+      },
+      {
+        "stage": "post",
+        "resolution": "升级受管版本需经版本管理，避免回执失效。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/flutter/VISUAL.md",
+      "docs/v1/evidence/macos/flutter.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_FLUTTER_ARCHIVE=\"$ZIP\" cargo test --offline --locked -p flyenv-interpreters --lib flutter_release::tests -- --include-ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/flutter.md"
+      }
+    }
+  },
+  {
+    "id": "FLT4",
+    "owner": "Flutter SDK 与命令",
+    "source": [
+      "src/fork/module/Flutter/index.ts",
+      "src/render/components/Flutter/General.vue"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/flutter_commands.rs",
+      "src/modules/Flutter/General.tsx"
+    ],
+    "acceptance": "docs/v1/modules/flutter.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/flutter-pre.md",
+      "post": "docs/v1/reviews/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "flutter_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "flt_recheck",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "命令来自原版固定动作。"
+      },
+      {
+        "stage": "post",
+        "resolution": "命令期间保护 SDK，版本先于 Doctor。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/flutter/VISUAL.md",
+      "docs/v1/evidence/macos/flutter.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-flutter.py --sdk SDK --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/flutter.md"
+      }
+    }
+  },
+  {
+    "id": "FLT5",
+    "owner": "Flutter Android 工具链",
+    "source": [
+      "src/fork/module/Flutter/android.ts",
+      "src/render/components/Flutter/AndroidToolchain.vue"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/flutter_android.rs",
+      "src/modules/Flutter/AndroidToolchain.tsx"
+    ],
+    "acceptance": "docs/v1/modules/flutter.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/flutter-pre.md",
+      "post": "docs/v1/reviews/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "flutter_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "flt_recheck",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "只在 macOS 隔离目录测环境修复。"
+      },
+      {
+        "stage": "post",
+        "resolution": "验证部分成功与幂等，真机未测。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/flutter/VISUAL.md",
+      "docs/v1/evidence/macos/flutter.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-flutter.py --sdk SDK --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/flutter.md"
+      }
+    }
+  },
+  {
+    "id": "FLT6",
+    "owner": "Flutter 项目创建与编辑",
+    "source": [
+      "src/fork/module/Flutter/project.ts",
+      "src/fork/module/Flutter/fs-utils.ts",
+      "src/render/components/Flutter/CreateProject.vue",
+      "src/render/components/Flutter/EditProject.vue"
+    ],
+    "implementation": [
+      "crates/modules/interpreters/src/flutter_project.rs",
+      "crates/modules/interpreters/src/flutter_files.rs",
+      "crates/modules/interpreters/src/flutter_pub.rs",
+      "src/modules/Flutter/ProjectDrawer.tsx"
+    ],
+    "acceptance": "docs/v1/modules/flutter.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/flutter-pre.md",
+      "post": "docs/v1/reviews/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "flutter_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "flt_recheck",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按原版抽屉和项目配置流程。"
+      },
+      {
+        "stage": "post",
+        "resolution": "保留模板依赖和苹果测试目标后缀，真实项目创建和编辑通过。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/flutter/VISUAL.md",
+      "docs/v1/evidence/macos/flutter.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-interpreters --lib flutter",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/flutter.md"
+      }
+    }
+  }
+]

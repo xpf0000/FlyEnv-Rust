@@ -1,0 +1,332 @@
+[
+  {
+    "id": "PHB1",
+    "owner": "PHP shared system catalogs",
+    "source": [
+      "src/render/components/VersionManager/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx",
+      "crates/modules/php/src/catalog.rs",
+      "src/components/VersionManager/ManagerTable.tsx"
+    ],
+    "acceptance": "docs/v1/modules/php-package-catalog.md",
+    "depends": [
+      "PHT6"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-package-catalog-pre.md",
+      "post": "docs/v1/reviews/php-package-catalog-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_brew_catalog_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_catalog_post",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-package-catalog.md 的 PHB1 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHB1 的通过范围与待验见 php-package-catalog-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "python3 -B tests/ui/verify-php-versions.py --catalog \"$input/php.json\" --archives \"$input\" --screenshots-dir \"$output\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHB2",
+    "owner": "PHP optional tap",
+    "source": [
+      "src/render/components/VersionManager/brew/setup.ts"
+    ],
+    "implementation": [
+      "crates/core/src/package_manager/catalog/brew/sources.rs",
+      "src/components/VersionManager/CatalogOperations.ts"
+    ],
+    "acceptance": "docs/v1/modules/php-package-catalog.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-package-catalog-pre.md",
+      "post": "docs/v1/reviews/php-package-catalog-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_brew_catalog_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_entry_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-package-catalog.md 的 PHB2 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHB2 的通过范围与待验见 php-package-catalog-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "cargo test --locked --offline -p flyenv-application --test php_packages",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHB3",
+    "owner": "PHP dual source discovery",
+    "source": [
+      "src/fork/module/Php/index.ts"
+    ],
+    "implementation": [
+      "crates/core/src/package_manager/catalog/brew/sources.rs"
+    ],
+    "acceptance": "docs/v1/modules/php-package-catalog.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-package-catalog-pre.md",
+      "post": "docs/v1/reviews/php-package-catalog-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_brew_catalog_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_catalog_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-package-catalog.md 的 PHB3 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHB3 的通过范围与待验见 php-package-catalog-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "cargo test --locked --offline -p flyenv-core --lib package_manager::catalog::",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHB4",
+    "owner": "PHP formula receipts and conflicts",
+    "source": [
+      "src/fork/util/BrewFormula.ts"
+    ],
+    "implementation": [
+      "crates/core/src/package_manager/catalog/brew/sources.rs",
+      "src/components/VersionManager/CatalogOperations.ts"
+    ],
+    "acceptance": "docs/v1/modules/php-package-catalog.md",
+    "depends": [
+      "BU3"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-package-catalog-pre.md",
+      "post": "docs/v1/reviews/php-package-catalog-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_brew_catalog_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_entry_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-package-catalog.md 的 PHB4 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHB4 的通过范围与待验见 php-package-catalog-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "cargo test --locked --offline -p flyenv-application --test php_packages",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHB5",
+    "owner": "PHP MacPorts catalog and companion packages",
+    "source": [
+      "src/render/components/VersionManager/port/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx",
+      "crates/modules/php/src/catalog.rs",
+      "src/components/VersionManager/ManagerTable.tsx"
+    ],
+    "acceptance": "docs/v1/modules/php-package-catalog.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-package-catalog-pre.md",
+      "post": "docs/v1/reviews/php-package-catalog-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_brew_catalog_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_catalog_post",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-package-catalog.md 的 PHB5 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHB5 的通过范围与待验见 php-package-catalog-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "python3 -B tests/ui/verify-php-versions.py --catalog \"$input/php.json\" --archives \"$input\" --screenshots-dir \"$output\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PHB6",
+    "owner": "PHP manager command execution",
+    "source": [
+      "src/render/components/VersionManager/port/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/PHP/Module.tsx",
+      "crates/modules/php/src/catalog.rs",
+      "src/components/VersionManager/ManagerTable.tsx"
+    ],
+    "acceptance": "docs/v1/modules/php-package-catalog.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/php-package-catalog-pre.md",
+      "post": "docs/v1/reviews/php-package-catalog-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "php_brew_catalog_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "php_catalog_post",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 php-package-catalog.md 的 PHB6 与独立前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "PHB6 的通过范围与待验见 php-package-catalog-post.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/php-versions.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/php-versions.md",
+        "command": "python3 -B tests/ui/verify-php-versions.py --catalog \"$input/php.json\" --archives \"$input\" --screenshots-dir \"$output\"",
+        "exitCode": 0
+      }
+    }
+  }
+]

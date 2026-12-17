@@ -1,0 +1,402 @@
+[
+  {
+    "id": "TM1",
+    "owner": "两套 Temporal 四页与侧栏",
+    "source": [
+      "src/render/components/Temporal/Index.vue",
+      "src/render/components/TemporalCli/Index.vue",
+      "src/render/components/Temporal/aside.vue",
+      "src/render/components/TemporalCli/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/Temporal/Module.tsx",
+      "src/modules/TemporalCli/Module.tsx",
+      "src/app/Composition.ts"
+    ],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/temporal-pre.md",
+      "post": "docs/v1/reviews/temporal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立前审已与主清单 TM1 核对，处置及待验路径见 temporal.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "双语正常窗口已实拍，原版父级 locale 与等待图标均复验。共享配置缩略图、偏移与中文故障同态待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/temporal/README.md",
+      "docs/v1/evidence/macos/temporal.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/temporal.md"
+      }
+    }
+  },
+  {
+    "id": "TM2",
+    "owner": "Temporal 官方资产与已安装发现",
+    "source": [
+      "src/fork/module/Temporal/index.ts",
+      "src/fork/module/TemporalCli/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/temporal/src/releases.rs",
+      "crates/modules/temporal/src/discovery.rs",
+      "crates/shared/src/archive.rs"
+    ],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [
+      "原版 FlyEnv 版本目录",
+      "GitHub 精确资产"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/temporal-pre.md",
+      "post": "docs/v1/reviews/temporal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立前审已与主清单 TM2 核对，处置及待验路径见 temporal.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "修复官方归档配置别名物化，通用归档拒绝仍生效。真实 CLI 冷网、Server 缓存安装与双包活动卸载已验，Intel Mac 和软件源实装发现待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/temporal/README.md",
+      "docs/v1/evidence/macos/temporal.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/temporal.md"
+      }
+    }
+  },
+  {
+    "id": "TM3",
+    "owner": "Temporal YAML、CLI conf 与原版日志",
+    "source": [
+      "src/render/components/Temporal/Config.vue",
+      "src/render/components/Temporal/Logs.vue",
+      "src/render/components/TemporalCli/Config.vue",
+      "src/render/components/TemporalCli/Logs.vue"
+    ],
+    "implementation": [
+      "crates/modules/temporal/src/document.rs",
+      "src/modules/Temporal/Documents.tsx",
+      "src/modules/TemporalCli/Documents.tsx"
+    ],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [
+      "TM1"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/temporal-pre.md",
+      "post": "docs/v1/reviews/temporal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立前审已与主清单 TM3 核对，处置及待验路径见 temporal.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "实际窗口完成保存、切换、零字节、缺文件及重开读取。系统文件面板及旧配置导入待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/temporal/README.md",
+      "docs/v1/evidence/macos/temporal.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/temporal.md"
+      }
+    }
+  },
+  {
+    "id": "TM4",
+    "owner": "Temporal CLI 本地 dev 服务与内置 Web UI",
+    "source": [
+      "src/fork/module/TemporalCli/util.ts",
+      "src/fork/module/TemporalCli/index.ts",
+      "src/render/components/TemporalCli/Index.vue"
+    ],
+    "implementation": [
+      "crates/modules/temporal/src/runtime_config.rs",
+      "crates/modules/temporal/src/service.rs",
+      "src/modules/TemporalCli/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [
+      "TM2",
+      "TM3"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/temporal-pre.md",
+      "post": "docs/v1/reviews/temporal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立前审已与主清单 TM4 核对，处置及待验路径见 temporal.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实内置 UI、CLI 工作流和 SQLite、端口占用与回收通过，部分可选参数组合待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/temporal/README.md",
+      "docs/v1/evidence/macos/temporal.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/temporal.md"
+      }
+    }
+  },
+  {
+    "id": "TM5",
+    "owner": "Temporal Server SQLite 和 namespace",
+    "source": [
+      "src/fork/module/Temporal/util.ts",
+      "src/fork/module/Temporal/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/temporal/src/runtime_config.rs",
+      "crates/modules/temporal/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [
+      "TM2",
+      "TM3"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/temporal-pre.md",
+      "post": "docs/v1/reviews/temporal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立前审已与主清单 TM5 核对，处置及待验路径见 temporal.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "Server 安装、自动 namespace、双进程、重开和两库证据已核。多版本升级、旧数据与失败回滚待验。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/temporal/README.md",
+      "docs/v1/evidence/macos/temporal.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/temporal.md"
+      }
+    }
+  },
+  {
+    "id": "TM6",
+    "owner": "Temporal 独立 Web UI 和退出回收",
+    "source": [
+      "src/render/components/Temporal/Index.vue",
+      "src/fork/module/Temporal/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/temporal/src/panel.rs",
+      "crates/modules/temporal/src/panel_release.rs"
+    ],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [
+      "TM3",
+      "TM5"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/temporal-pre.md",
+      "post": "docs/v1/reviews/temporal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "dotnet_review",
+        "result": "PARTIAL"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立前审已与主清单 TM6 核对，处置及待验路径见 temporal.md。"
+      },
+      {
+        "stage": "post",
+        "resolution": "修复开面板与父停止的并发、端口读取竞态。实际伴随占用、跨页、重试、同 PID 复用及回收通过。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/temporal/README.md",
+      "docs/v1/evidence/macos/temporal.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/temporal.md"
+      }
+    }
+  },
+  {
+    "id": "TM7",
+    "owner": "Temporal 通用 MCP 与原版数据联验",
+    "source": [
+      "src/fork/module/Temporal/index.ts",
+      "src/fork/module/TemporalCli/index.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [
+      "TM4",
+      "TM5",
+      "TM6",
+      "W8 MCP"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/temporal-pre.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "rustup_page",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "独立前审已与主清单 TM7 核对，处置及待验路径见 temporal.md。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/temporal/README.md"
+    ]
+  }
+]

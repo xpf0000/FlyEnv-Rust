@@ -1,0 +1,114 @@
+[
+  {
+    "id": "python.foreground-projects",
+    "owner": "PythonModule / LanguageProjects",
+    "source": [
+      "src/fork/module/Python/index.ts",
+      "src/render/components/Python/Module.ts",
+      "src/render/components/LanguageProjects/Project.ts"
+    ],
+    "implementation": [
+      "crates/modules/python/src/lib.rs",
+      "crates/core/src/language_projects/run.rs",
+      "src/components/LanguageProjects/Module.tsx",
+      "src/modules/Python/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/python.md",
+    "depends": [
+      "shared version discovery",
+      "private foreground process groups",
+      "revision-bound project files"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/python-pre.md",
+      "post": "docs/v1/reviews/python-project-run-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/python-projects.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-node-running.py --python /opt/homebrew/bin/python3 /opt/local/bin/python3.13 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/python-projects.md"
+      }
+    }
+  },
+  {
+    "id": "python.package-sources",
+    "owner": "PythonModule / CatalogOperations",
+    "source": [
+      "src/fork/module/Python/index.ts",
+      "src/render/components/VersionManager/port/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/python/src/lib.rs",
+      "crates/core/src/package_manager/catalog/operation.rs",
+      "src/components/LanguageProjects/Module.tsx",
+      "src/modules/Python/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/python.md",
+    "depends": [
+      "registered package family",
+      "trusted catalog terminal"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/python-pre.md",
+      "post": "docs/v1/reviews/python-package-sources-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/python-package-sources.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-python-sources.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/python-package-sources.md"
+      }
+    }
+  },
+  {
+    "id": "python.new-project-templates",
+    "owner": "Python project template and terminal execution providers",
+    "source": [
+      "src/render/components/Python/CreateProject.vue",
+      "src/render/components/Host/CreateProject/python/version.ts",
+      "src/render/components/Host/CreateProject/python/create.vue",
+      "src/render/components/Host/CreateProject/python/create.win.vue",
+      "src/render/util/XTerm.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/python.md",
+    "depends": [
+      "verified Python interpreter",
+      "explicit working directory",
+      "trusted terminal completion and cancellation"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/python-templates-pre.md"
+    },
+    "evidence": [],
+    "platformRuns": {}
+  }
+]
