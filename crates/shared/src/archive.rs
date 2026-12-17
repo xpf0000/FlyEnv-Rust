@@ -193,6 +193,114 @@ pub fn unpack_targz_with_file_alias(
     Ok(tree)
 }
 
+/// Extract regular files while reporting symbolic aliases to the module.
+/// The callback must not create anything under the tree during extraction.
+#[cfg(target_os = "macos")]
+pub fn unpack_toolchain_targz(
+    input: &Path,
+    staging: &tempfile::TempDir,
+    entries: usize,
+    bytes: u64,
+    mut check: impl FnMut() -> Result<()>,
+    mut on_link: impl FnMut(&Path, &Path) -> Result<()>,
+) -> Result<tempfile::TempDir> {
+    let tree = tempfile::tempdir_in(staging.path())?;
+    let mut extract = Extraction {
+        dest: tree.path(),
+        seen: BTreeSet::new(),
+        remaining: bytes,
+        entry_limit: entries,
+    };
+    let decoder = flate2::read::GzDecoder::new(File::open(input)?);
+    visit_tar(decoder, bytes, |entry| {
+        check()?;
+        if entry.header().entry_type().is_symlink() && entry.size() == 0 {
+            let alias = extract.reserve(&entry.path()?, 0)?;
+            let link = entry
+                .link_name()?
+                .ok_or_else(|| Error::new("archive", "Missing link target"))?;
+            return on_link(&alias, &relative(&link)?);
+        }
+        regular_tar_entry(&mut extract, entry, true, &mut check)
+    })?;
+    Ok(tree)
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn toolchain_targz_reports_aliases_without_writing_through_them() -> Result<()> {
+    let scratch = tempfile::tempdir()?;
+    let file = scratch.path().join("runtime.tar.gz");
+    for (target, duplicate) in [("file", false), ("../outside", false), ("file", true)] {
+        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(
+            File::create(&file)?,
+            flate2::Compression::fast(),
+        ));
+        let mut content = tar::Header::new_gnu();
+        content.set_entry_type(tar::EntryType::Regular);
+        content.set_mode(0o755);
+        content.set_size(3);
+        tar.append_data(&mut content, "bin/file", &b"abc"[..])?;
+        let mut link = tar::Header::new_gnu();
+        link.set_entry_type(tar::EntryType::Symlink);
+        link.set_size(0);
+        link.set_mode(0o777);
+        tar.append_link(&mut link, "bin/alias", target)?;
+        if duplicate {
+            tar.append_data(&mut content, "bin/alias", &b"def"[..])?;
+        }
+        tar.into_inner()?.finish()?;
+        let mut seen = Vec::new();
+        let result = unpack_toolchain_targz(
+            &file,
+            &scratch,
+            8,
+            16,
+            || Ok(()),
+            |a, b| {
+                seen.push((a.to_owned(), b.to_owned()));
+                Ok(())
+            },
+        );
+        if target == "file" && !duplicate {
+            let tree = result?;
+            assert_eq!(seen, [(PathBuf::from("bin/alias"), PathBuf::from("file"))]);
+            assert!(tree.path().join("bin/alias").symlink_metadata().is_err());
+            assert_eq!(fs::read(tree.path().join("bin/file"))?, b"abc");
+            assert!(
+                unpack_toolchain_targz(&file, &scratch, 1, 16, || Ok(()), |_, _| Ok(())).is_err()
+            );
+            assert!(
+                unpack_toolchain_targz(
+                    &file,
+                    &scratch,
+                    8,
+                    16,
+                    || Ok(()),
+                    |_, _| Err(Error::new("archive", "denied"))
+                )
+                .is_err()
+            );
+            assert_eq!(
+                unpack_toolchain_targz(
+                    &file,
+                    &scratch,
+                    8,
+                    16,
+                    || Err(Error::new("cancelled", "test")),
+                    |_, _| Ok(())
+                )
+                .unwrap_err()
+                .code,
+                "cancelled"
+            );
+        } else {
+            assert!(result.is_err())
+        }
+    }
+    Ok(())
+}
+
 /// An authenticated SDK may contain framework links. Report their bytes to
 /// the caller for policy validation without ever extracting through a link.
 #[cfg(target_os = "macos")]

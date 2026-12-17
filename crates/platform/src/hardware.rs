@@ -1,5 +1,5 @@
 //! Only capacity figures cross the bridge. The full system report stays local.
-use flyenv_platform::command::isolated_output;
+use crate::command::isolated_output;
 use flyenv_shared::Result;
 use serde::Serialize;
 use serde_json::Value;
@@ -7,7 +7,7 @@ use std::{process::Command, time::Duration};
 
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct Hardware {
+pub struct Hardware {
     ram_mib: u32,
     vram_mib: u32,
 }
@@ -69,7 +69,7 @@ fn parse(data: &Value, total: u32, nvidia: u32) -> Hardware {
         vram_mib: if nvidia > 0 { nvidia } else { gpu },
     }
 }
-pub(super) fn read() -> Result<Hardware> {
+pub fn read() -> Result<Hardware> {
     let data = output(
         "/usr/sbin/system_profiler",
         &["SPMemoryDataType", "SPDisplaysDataType", "-json"],

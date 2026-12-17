@@ -1,3 +1,4 @@
+import { createLlamaCppModule } from "../../plugins/llama-cpp/render/Module"
 import { createOpenSearchModule } from "./OpenSearch/Module"
 import type { TerminalSessions } from "../components/Terminal/Sessions"
 import { createFrpcModule, createFrpsModule } from "./Frp/Module"
@@ -39,6 +40,7 @@ const adapters: ModuleDefinition[] = [
   },
 ]
 const services = new Map<string, (modules: AppModules, sessions: TerminalSessions) => ModuleDefinition>([
+  ["llama-cpp", () => createLlamaCppModule()],
   ["opensearch", (_, sessions) => createOpenSearchModule(sessions)],
   ["frpc", () => createFrpcModule()],
   ["frps", () => createFrpsModule()],

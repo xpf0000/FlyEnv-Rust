@@ -16,7 +16,15 @@ const NODE: &str = "/opt/homebrew/opt/node@22/bin/node";
 #[ignore = "Pinned OpenSearch plugin, existing Homebrew OpenSearch + Dashboards 3.9.0, Java 25 and Node 22 on macOS"]
 fn approved_opensearch_package_and_host_lifecycle() -> Result<()> {
     let archive = env::var_os("FLYENV_TEST_OPENSEARCH_ARCHIVE").expect("pinned archive");
-    sandbox(None, None, None, None, None, Some(Path::new(&archive)))
+    sandbox(
+        None,
+        None,
+        None,
+        None,
+        None,
+        Some(Path::new(&archive)),
+        None,
+    )
 }
 
 fn script(path: &Path, body: &str) -> Result<()> {

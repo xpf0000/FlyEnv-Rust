@@ -3,6 +3,8 @@ use flyenv_shared::{Error, Result};
 use reqwest::{Client, Response};
 use sha2::{Digest, Sha256, Sha512};
 use std::{
+    future::{Future, ready},
+    io,
     path::Path,
     time::{Duration, Instant},
 };
@@ -76,9 +78,48 @@ pub async fn write_verified(
     write_archive(response, dest, max_bytes, expected, None, ctx).await
 }
 
+/// Write a verified transfer into an already opened exclusive staging file.
+/// The provider owns the file's directory and commits it after validation.
+pub async fn write_verified_file(
+    response: Response,
+    output: std::fs::File,
+    max_bytes: u64,
+    expected: &[&str],
+    ctx: &InstallContext,
+) -> Result<String> {
+    write_archive_to(
+        response,
+        ready(Ok(tokio::fs::File::from_std(output))),
+        max_bytes,
+        expected,
+        None,
+        ctx,
+    )
+    .await
+}
+
 pub(super) async fn write_archive(
     response: Response,
     dest: &Path,
+    max_bytes: u64,
+    expected: &[&str],
+    sha512: Option<&str>,
+    ctx: &InstallContext,
+) -> Result<String> {
+    write_archive_to(
+        response,
+        tokio::fs::File::create_new(dest),
+        max_bytes,
+        expected,
+        sha512,
+        ctx,
+    )
+    .await
+}
+
+async fn write_archive_to(
+    response: Response,
+    file: impl Future<Output = io::Result<tokio::fs::File>>,
     max_bytes: u64,
     expected: &[&str],
     sha512: Option<&str>,
@@ -91,7 +132,7 @@ pub(super) async fn write_archive(
         return Err(too_large());
     }
     let mut bytes = 0u64;
-    let mut output = tokio::fs::File::create_new(dest).await?;
+    let mut output = file.await?;
     let mut digest = Sha256::new();
     let mut wide = sha512.map(|_| Sha512::new());
     let mut speed = 0.0;

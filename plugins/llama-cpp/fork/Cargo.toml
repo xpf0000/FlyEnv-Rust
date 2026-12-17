@@ -1,0 +1,19 @@
+[package]
+name = "flyenv-llama-cpp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+flyenv-core = { path = "../../../crates/core" }
+flyenv-module-api = { path = "../../../crates/module-api" }
+flyenv-platform = { path = "../../../crates/platform" }
+flyenv-shared = { path = "../../../crates/shared" }
+tempfile = "3"
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "stream"] }
+tokio = { version = "1", features = ["sync", "time", "macros", "rt"] }
+sha2 = "0.10"
+libc = "0.2"
+regex = "1"

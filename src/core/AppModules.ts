@@ -43,6 +43,7 @@ export interface ModuleDefinition {
   refreshInstalled?(): void
   tick?(): void
   dirty?(): boolean
+  canLeave?(): Promise<boolean>
   selectSection?(section: string): void
   canSetVisibility?(visible: boolean): boolean | Promise<boolean>
   dispose?(): void
@@ -84,6 +85,7 @@ export class AppModules {
   readonly activeId = signal("")
   private readonly platform: string
   private initial = ""
+  private navigationGeneration = 0
   private replacing = new Set<ModuleDefinition>()
 
   readonly visibility?: ModuleVisibility
@@ -151,9 +153,20 @@ export class AppModules {
     return this.get(this.activeId())
   }
 
-  openSettings(section: string) {
+  async openSettings(section: string) {
     const settings = this.all().find(item => item.moduleType === "settings")
-    if (settings && this.select(settings.typeFlag)) settings.selectSection?.(section)
+    if (settings && await this.navigate(settings.typeFlag) && this.selected() === settings)
+      settings.selectSection?.(section)
+  }
+
+  async navigate(id: string): Promise<boolean> {
+    const generation = ++this.navigationGeneration
+    const origin = this.selected()
+    if (origin && origin.typeFlag !== id && origin.canLeave) {
+      if (!await origin.canLeave() || generation !== this.navigationGeneration || this.selected() !== origin)
+        return false
+    }
+    return this.select(id)
   }
 
   select(id: string): boolean {

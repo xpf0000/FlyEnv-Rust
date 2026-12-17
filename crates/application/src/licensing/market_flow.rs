@@ -1,6 +1,8 @@
 //! PH08–11 via AppContext. Only the child sees the registry override and synthetic identity.
 mod frp_flow;
 mod kafka_flow;
+#[cfg(target_arch = "aarch64")]
+mod llama_flow;
 mod mcp_flow;
 mod ntp_flow;
 mod opensearch_flow;
@@ -90,6 +92,12 @@ fn marketplace_install_reinstall_upgrade_and_uninstall() -> Result<()> {
         );
         assert_eq!(fs::read_to_string(base.join("isolated"))?, url);
         fs::create_dir(base.join("data"))?;
+        #[cfg(target_arch = "aarch64")]
+        if base.join("llama-package").is_file() {
+            llama_flow::verify(&base, &url)?;
+            fs::write(base.join("completed"), "")?;
+            return Ok(());
+        }
         if base.join("opensearch-package").is_file() {
             opensearch_flow::verify(&base, &url)?;
         } else if base.join("frpc-package").is_file() {
@@ -129,19 +137,27 @@ fn approved_ntp_package_and_host_lifecycle() -> Result<()> {
     isolated(None, None, Some(Path::new(&package)))
 }
 fn isolated(package: Option<&Path>, shortcuts: Option<&Path>, ntp: Option<&Path>) -> Result<()> {
-    sandbox(package, shortcuts, ntp, None, None, None)
+    sandbox(package, shortcuts, ntp, None, None, None, None)
 }
 #[test]
 #[ignore = "Requires the pinned Kafka archive and a verified Kafka binary directory with Java 17+"]
 fn approved_kafka_package_and_host_lifecycle() -> Result<()> {
     let package = env::var_os("FLYENV_TEST_KAFKA_ARCHIVE").expect("pinned archive");
-    sandbox(None, None, None, Some(Path::new(&package)), None, None)
+    sandbox(
+        None,
+        None,
+        None,
+        Some(Path::new(&package)),
+        None,
+        None,
+        None,
+    )
 }
 #[test]
 #[ignore = "Requires pinned frpc and frps plugins and the private official binary pair"]
 fn approved_frp_package_and_host_lifecycle() -> Result<()> {
     let dir = env::var_os("FLYENV_TEST_FRP_PLUGINS").expect("pinned plugins");
-    sandbox(None, None, None, None, Some(Path::new(&dir)), None)
+    sandbox(None, None, None, None, Some(Path::new(&dir)), None, None)
 }
 fn sandbox(
     package: Option<&Path>,
@@ -150,6 +166,7 @@ fn sandbox(
     kafka: Option<&Path>,
     frp: Option<&Path>,
     opensearch: Option<&Path>,
+    llama: Option<&Path>,
 ) -> Result<()> {
     let tmp = tempfile::Builder::new()
         .prefix(if kafka.is_some() {
@@ -226,6 +243,9 @@ fn sandbox(
     }
     if let Some(file) = shortcuts {
         fs::copy(file, base.join("shortcuts-package"))?;
+    }
+    if let Some(file) = llama {
+        fs::copy(file, base.join("llama-package"))?;
     }
     if let Some(package) = package {
         fs::copy(package, base.join("memory-package"))?;

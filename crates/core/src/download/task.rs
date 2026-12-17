@@ -74,12 +74,33 @@ impl Transfer {
         destination: &Path,
         work: impl FnOnce(&InstallContext) -> Result<()> + Send + 'static,
     ) -> Result<Progress> {
+        self.begin(version, destination, false, work)
+    }
+
+    /// A provider with a rollback strategy may replace an existing installation.
+    /// The worker must verify the old target and activate through commit.
+    pub fn start_replacement(
+        self: &Arc<Self>,
+        version: &str,
+        destination: &Path,
+        work: impl FnOnce(&InstallContext) -> Result<()> + Send + 'static,
+    ) -> Result<Progress> {
+        self.begin(version, destination, true, work)
+    }
+
+    fn begin(
+        self: &Arc<Self>,
+        version: &str,
+        destination: &Path,
+        replacement: bool,
+        work: impl FnOnce(&InstallContext) -> Result<()> + Send + 'static,
+    ) -> Result<Progress> {
         flyenv_platform::command::check_active()?;
         let mut task = lock(&self.0)?;
         if task.cancel.is_some() {
             return Err(Error::new("busy", "A download is active"));
         }
-        if destination.try_exists()? {
+        if !replacement && destination.try_exists()? {
             return Err(Error::new("installed", "Destination already exists"));
         }
         let (tx, rx) = watch::channel(false);
@@ -239,6 +260,19 @@ impl InstallContext {
             .tempdir_in(parent)?)
     }
 
+    /// Order a short provider-specific activation against user cancellation.
+    /// No transfer or progress calls are allowed from inside the callback.
+    pub fn commit(&self, activate: impl FnOnce() -> Result<()>) -> Result<()> {
+        let mut task = lock(&self.transfer.0)?;
+        self.ensure_active()?;
+        if task.published {
+            return Err(Error::new("installed", self.destination.display()));
+        }
+        activate()?;
+        task.published = true;
+        Ok(())
+    }
+
     /// Publish only a child of this operation's private staging directory.
     /// The same mutex orders publication and cancellation.
     pub fn publish(&self, staging: tempfile::TempDir, root: &Path) -> Result<()> {
@@ -248,14 +282,13 @@ impl InstallContext {
         if !root.is_dir() || root == staged || !root.starts_with(&staged) {
             return Err(Error::new("outsideRoot", root.display()));
         }
-        let mut task = lock(&self.transfer.0)?;
-        self.ensure_active()?;
-        if dest.try_exists()? {
-            return Err(Error::new("installed", dest.display()));
-        }
-        fs::rename(root, dest)?;
-        task.published = true;
-        drop(task);
+        self.commit(|| {
+            if dest.try_exists()? {
+                return Err(Error::new("installed", dest.display()));
+            }
+            fs::rename(root, dest)?;
+            Ok(())
+        })?;
         if let Err(error) = staging.close() {
             self.update(|progress| {
                 progress.warning = Some(format!(
@@ -337,6 +370,32 @@ mod tests {
             transfer.start("2", &dest, |_| Ok(())).unwrap_err().code,
             "installed"
         );
+    }
+
+    #[test]
+    fn replacement_obeys_cancellation_and_publishes_once() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let destination = root.path().join("current");
+        fs::write(&destination, "old")?;
+        let transfer = Arc::new(Transfer::default());
+        transfer.start_replacement("v", &destination, |ctx| {
+            ctx.transfer.cancel()?;
+            ctx.commit(|| panic!("cancelled operation cannot activate"))
+        })?;
+        assert_eq!(wait_done(&transfer).state, TransferState::Cancelled);
+        assert_eq!(fs::read(&destination)?, b"old");
+        transfer.start_replacement("v", &destination, |ctx| {
+            ctx.commit(|| {
+                fs::write(ctx.destination(), "new")?;
+                Ok(())
+            })?;
+            ctx.transfer.cancel()?;
+            assert!(ctx.commit(|| panic!("already committed")).is_err());
+            ctx.ensure_active()
+        })?;
+        assert_eq!(wait_done(&transfer).state, TransferState::Installed);
+        assert_eq!(fs::read(&destination)?, b"new");
+        Ok(())
     }
 
     fn response(raw: &'static [u8], expected: Option<&str>) -> (Result<String>, Progress) {

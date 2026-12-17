@@ -1490,6 +1490,7 @@ dependencies = [
  "flyenv-java",
  "flyenv-js-runtime",
  "flyenv-kafka",
+ "flyenv-llama-cpp",
  "flyenv-mailpit",
  "flyenv-maven",
  "flyenv-mcp",
@@ -1911,6 +1912,24 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "flyenv-llama-cpp"
+version = "0.1.0"
+dependencies = [
+ "flyenv-core",
+ "flyenv-module-api",
+ "flyenv-platform",
+ "flyenv-shared",
+ "libc",
+ "regex",
  "reqwest",
  "serde",
  "serde_json",

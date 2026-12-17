@@ -236,8 +236,8 @@
     ],
     "implementation": [
       "crates/modules/ollama/src/models.rs",
-      "crates/modules/ollama/src/models/hardware.rs",
-      "src/modules/Ollama/ModelSize.ts",
+      "crates/platform/src/hardware.rs",
+      "src/core/ModelSize.ts",
       "src/modules/Ollama/Models.tsx"
     ],
     "acceptance": "docs/v1/modules/ollama.md",

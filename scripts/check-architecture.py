@@ -18,10 +18,22 @@ ALLOWED = {
 FEATURE_DEPS = {"flyenv-core", "flyenv-module-api", "flyenv-shared", "flyenv-platform", "flyenv-terminal"}
 IMPORTS = re.compile(r'''(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)([\"'])([^"'\n]+)\1''')
 
+def feature_manifest(path):
+    parts = tuple(path.replace(chr(92), "/").split("/"))
+    return parts[-4:-2] == ("crates", "modules") or (
+        parts[-4:-3] == ("plugins",) and parts[-2:] == ("fork", "Cargo.toml")
+    )
+
+
+def optional_module_pages(root):
+    yield from (root / "src/plugins").glob("*/Module.ts*")
+    yield from (root / "plugins").glob("*/render/Module.ts*")
+
+
 def rust_edges(packages):
     errors = []
     names = {p["name"] for p in packages}
-    modules = {p["name"] for p in packages if "/crates/modules/" in p["manifest_path"].replace(chr(92), "/")}
+    modules = {p["name"] for p in packages if feature_manifest(p["manifest_path"])}
     graph = {}
     for package in packages:
         name = package["name"]
@@ -127,7 +139,7 @@ def manifests(root, packages):
     backend, frontend, errors = {}, {}, []
     for package in packages:
         manifest = Path(package["manifest_path"])
-        if not manifest.is_relative_to(root / "crates/modules"):
+        if not feature_manifest(str(manifest)):
             continue
         text = "\n".join(p.read_text() for p in (manifest.parent / "src").rglob("*.rs"))
         declarations = re.findall(r'pub const MANIFEST\s*:\s*ModuleManifest\s*=\s*ModuleManifest\s*\{\s*type_flag:\s*"([^"]+)",\s*capabilities:\s*&\[([^\]]*)\]', text)
@@ -139,7 +151,7 @@ def manifests(root, packages):
                 errors.append("duplicate backend module " + key)
             backend[key] = sorted(re.findall(r'"([^"]+)"', caps))
     for module in [*(root / "src/modules").glob("*/Module.ts*"),
-                   *(root / "src/plugins").glob("*/Module.ts*")]:
+                   *optional_module_pages(root)]:
         text = module.read_text()
         metadata = module.parent / "Navigation.ts"
         if metadata.is_file():
@@ -284,7 +296,7 @@ def main():
     if "--runtime" in sys.argv:
         # Optional service modules require an approved package. An empty home
         # must expose none of them in the built-in registry.
-        optional = {key for p in (ROOT / "src/plugins").glob("*/Module.ts*")
+        optional = {key for p in optional_module_pages(ROOT)
                     for key in re.findall(r'typeFlag:\s*"([^"]+)"', p.read_text())}
         errors += registered_modules(ROOT, {k:v for k,v in declared.items() if k not in optional})
     for error in errors:

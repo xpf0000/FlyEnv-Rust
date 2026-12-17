@@ -1,0 +1,267 @@
+[
+  {
+    "id": "LCP01",
+    "owner": "宿主批准与服务入口",
+    "source": [
+      "plugins/llamacpp/plugin.json",
+      "plugins/llamacpp/render/Module.ts",
+      "plugins/llamacpp/render/aside.vue"
+    ],
+    "implementation": [
+      "crates/application/src/plugins/services.rs",
+      "plugins/llama-cpp/render/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/llamacpp-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/llamacpp-plugin-pre.md",
+      "post": "docs/v1/reviews/llamacpp-plugin-post.md"
+    },
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/llamacpp-plugin/market.log"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-application --lib approved_llama_package_and_host_lifecycle -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/llamacpp-plugin/market.log"
+      }
+    }
+  },
+  {
+    "id": "LCP02",
+    "owner": "五页导航与离开保护",
+    "source": [
+      "plugins/llamacpp/render/Index.vue",
+      "src/render/core/Module.ts"
+    ],
+    "implementation": [
+      "plugins/llama-cpp/render/Module.tsx",
+      "src/core/AppModules.ts"
+    ],
+    "acceptance": "docs/v1/modules/llamacpp-plugin.md",
+    "depends": [
+      "LCP01",
+      "LCP20"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/llamacpp-plugin-pre.md",
+      "post": "docs/v1/reviews/llamacpp-plugin-post.md"
+    },
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/llamacpp-plugin/window.log"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-llama-plugin.py --runtime <native> --model <gguf> --screenshots-dir <output>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/llamacpp-plugin/window.log"
+      }
+    }
+  },
+  {
+    "id": "LCP03",
+    "owner": "服务模型选择与端点",
+    "source": [
+      "plugins/llamacpp/render/Index.vue",
+      "plugins/llamacpp/render/controller.ts"
+    ],
+    "implementation": [
+      "plugins/llama-cpp/render/ServiceTools.tsx",
+      "plugins/llama-cpp/render/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/llamacpp-plugin.md",
+    "depends": [
+      "LCP01",
+      "LCP29"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/llamacpp-plugin-pre.md",
+      "post": "docs/v1/reviews/llamacpp-plugin-post.md"
+    },
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/llamacpp-plugin/window.log"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-llama-plugin.py --runtime <native> --model <gguf> --screenshots-dir <output>",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/llamacpp-plugin/window.log"
+      }
+    }
+  },
+  {
+    "id": "LCP04",
+    "owner": "官方发布清单与频道",
+    "source": [
+      "plugins/llamacpp/render/runtime/Index.vue",
+      "plugins/llamacpp/fork/release.ts"
+    ],
+    "implementation": [
+      "plugins/llama-cpp/render/runtime/Index.tsx",
+      "plugins/llama-cpp/fork/src/runtime/github.rs"
+    ],
+    "acceptance": "docs/v1/modules/llamacpp-plugin.md",
+    "depends": [
+      "LCP01"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/llamacpp-plugin-pre.md",
+      "post": "docs/v1/reviews/llamacpp-plugin-post.md"
+    },
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/llamacpp-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-llama-cpp -- --include-ignored --test-threads=1",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/llamacpp-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "LCP05",
+    "owner": "已安装运行时的身份",
+    "source": [
+      "plugins/llamacpp/fork/LlamaCpp/index.ts",
+      "plugins/llamacpp/shared/runtime.ts"
+    ],
+    "implementation": [
+      "plugins/llama-cpp/fork/src/runtime.rs",
+      "plugins/llama-cpp/render/runtime/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/llamacpp-plugin.md",
+    "depends": [
+      "LCP04"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/llamacpp-plugin-pre.md",
+      "post": "docs/v1/reviews/llamacpp-plugin-post.md"
+    },
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/llamacpp-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-llama-cpp -- --include-ignored --test-threads=1",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/llamacpp-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "LCP06",
+    "owner": "下载暂存、摘要与原子替换",
+    "source": [
+      "plugins/llamacpp/fork/runtime.ts",
+      "plugins/llamacpp/tests/runtime-install.test.ts"
+    ],
+    "implementation": [
+      "plugins/llama-cpp/fork/src/runtime.rs",
+      "plugins/llama-cpp/fork/src/runtime/archive.rs",
+      "plugins/llama-cpp/fork/src/runtime/publish.rs"
+    ],
+    "acceptance": "docs/v1/modules/llamacpp-plugin.md",
+    "depends": [
+      "LCP04",
+      "LCP05"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/llamacpp-plugin-pre.md",
+      "post": "docs/v1/reviews/llamacpp-plugin-post.md"
+    },
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/llamacpp-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-llama-cpp -- --include-ignored --test-threads=1",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/llamacpp-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "LCP07",
+    "owner": "每个运行时的任务与进程",
+    "source": [
+      "plugins/llamacpp/render/controller.ts",
+      "plugins/llamacpp/fork/LlamaCpp/index.ts"
+    ],
+    "implementation": [
+      "plugins/llama-cpp/fork/src/lib.rs",
+      "plugins/llama-cpp/render/runtime/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/llamacpp-plugin.md",
+    "depends": [
+      "LCP06",
+      "LCP30"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/llamacpp-plugin-pre.md",
+      "post": "docs/v1/reviews/llamacpp-plugin-post.md"
+    },
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/llamacpp-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-llama-cpp -- --include-ignored --test-threads=1",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/llamacpp-plugin.md"
+      }
+    }
+  }
+]

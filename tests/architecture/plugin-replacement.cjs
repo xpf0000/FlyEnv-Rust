@@ -72,6 +72,7 @@ const createNtpModule = () => {
   }
 }
 dependencies.set("./Frp/Module", {})
+dependencies.set("../../plugins/llama-cpp/render/Module", {})
 dependencies.set("./OpenSearch/Module", { createOpenSearchModule: () => ({ ...base, typeFlag: "opensearch" }) })
 dependencies.set("./Kafka/Module", { createKafkaModule: openJava => ({ ...base, typeFlag: "kafka", openJava }) })
 dependencies.set("./NtpServer/Module", { createNtpModule })

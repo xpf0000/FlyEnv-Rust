@@ -26,6 +26,11 @@ static FRPC_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
 static FRPS_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("frps.json")).expect("reviewed frps manifest")
 });
+const LLAMA: &str = flyenv_llama_cpp::MANIFEST.type_flag;
+static LLAMA_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../../plugins/llama-cpp/official.json"))
+        .expect("reviewed llama.cpp manifest")
+});
 const NTP: &str = flyenv_ntp_server::MANIFEST.type_flag;
 const KAFKA: &str = flyenv_kafka::MANIFEST.type_flag;
 static NTP_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
@@ -55,6 +60,7 @@ pub(super) struct Services {
     ntp: Slot,
     kafka: Slot,
     opensearch: Slot,
+    llama: Slot,
     dependencies: OnceLock<ServiceDependencies>,
 }
 
@@ -105,6 +111,7 @@ impl Services {
             FRPS => Some(&self.frps),
             NTP => Some(&self.ntp),
             OPENSEARCH => Some(&self.opensearch),
+            LLAMA => Some(&self.llama),
             KAFKA => Some(&self.kafka),
             _ => None,
         }
@@ -125,6 +132,9 @@ impl Services {
                 NTP => &*NTP_PACKAGE,
                 OPENSEARCH if self.dependencies.get().is_some() => &*OPENSEARCH_PACKAGE,
                 KAFKA if self.dependencies.get().is_some() => &*KAFKA_PACKAGE,
+                LLAMA if cfg!(target_arch = "aarch64") && self.dependencies.get().is_some() => {
+                    &*LLAMA_PACKAGE
+                }
                 _ => continue,
             };
             let state = records
@@ -149,6 +159,7 @@ impl Services {
             (NTP, &self.ntp),
             (KAFKA, &self.kafka),
             (OPENSEARCH, &self.opensearch),
+            (LLAMA, &self.llama),
             (FRPC, &self.frpc),
             (FRPS, &self.frps),
         ] {
@@ -226,6 +237,18 @@ impl Catalog {
                             deps.environment.clone(),
                         )?
                         .with_withdrawal(move || pending.load(Order::Acquire) > 0),
+                    ))
+                })?;
+                Ok(registry)
+            }
+            LLAMA if cfg!(target_arch = "aarch64") => {
+                let mut registry = ModuleRegistry::default();
+                let writers = self.runtime.services.llama.1.clone();
+                registry.register(flyenv_llama_cpp::MANIFEST, move || {
+                    let pending = writers.clone();
+                    Ok(Arc::new(
+                        flyenv_llama_cpp::LlamaModule::new(&root)?
+                            .with_withdrawal(move || pending.load(Order::Acquire) > 0),
                     ))
                 })?;
                 Ok(registry)

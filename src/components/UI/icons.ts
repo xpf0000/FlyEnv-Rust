@@ -83,6 +83,7 @@ import i_swoole_cli from "../../../assets/icons/swoole_cli.svg"
 import i_rustfs from "../../../assets/icons/rustfs.svg"
 import i_hermes from "../../../assets/icons/hermes.svg"
 import i_cliproxyapi from "../../../assets/icons/cliproxyapi.svg"
+import i_ai from "../../../assets/icons/ai.svg"
 import i_ollama from "../../../assets/icons/ollama.svg"
 import i_antigravity from "../../../assets/icons/antigravity.svg"
 import i_dns2 from "../../../assets/icons/dns2.svg"
@@ -212,6 +213,7 @@ export const images = {
   rustfs: i_rustfs,
   hermes: i_hermes,
   cliproxyapi: i_cliproxyapi,
+  ai: i_ai,
   ollama: i_ollama,
   antigravity: i_antigravity,
   dns2: i_dns2,

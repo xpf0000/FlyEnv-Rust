@@ -6,6 +6,7 @@ members = [
     "crates/application",
     "crates/plugin-worker",
     "crates/modules/*",
+    "plugins/llama-cpp/fork",
     "crates/platform",
     "crates/shared",
     "crates/terminal",

@@ -32,7 +32,9 @@ export default function AppShell(p: {
   const appLog = signal(false)
   const activity = signal(false)
   const navigate = (id: string) => {
-    if (p.modules.select(id)) p.sessions.hide()
+    void p.modules.navigate(id).then(opened => {
+      if (opened && p.modules.activeId() === id) p.sessions.hide()
+    })
   }
   bootstrap(p.modules, p.sessions)
   let warmed = false

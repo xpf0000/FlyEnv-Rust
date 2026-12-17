@@ -14,7 +14,6 @@ use serde::{
 use sha2::{Digest, Sha256};
 use std::{fmt, path::Path, process::Command, time::Duration};
 
-mod hardware;
 const OWNER: &str = "ollama-model";
 const CACHE: &str = "models-mac.json";
 const URL: &str = "https://api.one-env.com/api/version/fetch";
@@ -172,7 +171,7 @@ impl OllamaModule {
         vec![
             ModuleOperation::new("localModels", |r: LocalRequest| self.local_models(r.target)),
             ModuleOperation::new("modelLibrary", |_: Empty| library(&self.owner.path)),
-            ModuleOperation::new("hardware", |_: Empty| hardware::read()),
+            ModuleOperation::new("hardware", |_: Empty| flyenv_platform::hardware::read()),
             ModuleOperation::new("modelOpen", |request: Change| self.model_open(request)),
         ]
     }

@@ -1,0 +1,16 @@
+   Compiling flyenv-llama-cpp v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/plugins/llama-cpp/fork)
+   Compiling flyenv-application v0.1.0 (/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/crates/application)
+    Finished `test` profile [unoptimized] target(s) in 8.31s
+     Running unittests src/lib.rs (/private/tmp/flyenv-v1-cargo/debug/build/flyenv-application/4bdb154d4036c554/out/flyenv_application-4bdb154d4036c554)
+
+running 1 test
+
+running 1 test
+Pinned llama.cpp package installed, admitted, disabled, re-enabled, reinstalled and removed
+test licensing::market_flow::marketplace_install_reinstall_upgrade_and_uninstall ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 114 filtered out; finished in 0.23s
+
+test licensing::market_flow::llama_flow::approved_llama_package_and_host_lifecycle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 114 filtered out; finished in 0.24s

@@ -4,6 +4,8 @@ pub mod discovery_env;
 #[cfg(target_os = "macos")]
 pub mod fonts;
 #[cfg(target_os = "macos")]
+pub mod hardware;
+#[cfg(target_os = "macos")]
 pub mod interfaces;
 #[cfg(target_os = "macos")]
 pub mod macos_login;
