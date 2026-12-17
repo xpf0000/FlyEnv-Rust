@@ -8,6 +8,7 @@ import math
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,7 +121,11 @@ def main():
     shared = {name: json.loads((COMMON.parent / (name + ".json")).read_text()) for name in SHARED}
     targets = [(render(common), ROOT / "src/bridge/Wire.ts")]
     targets.extend((render(shared[name]), target) for name, target in SHARED.items())
-    for contract in sorted([*FEATURES.rglob("contract.json"), *(ROOT / "src/plugins").rglob("contract.json")]):
+    for contract in sorted([
+        *FEATURES.rglob("contract.json"),
+        *(ROOT / "src/plugins").rglob("contract.json"),
+        *(ROOT / "plugins").rglob("contract.json"),
+    ]):
         spec = json.loads(contract.read_text())
         owner = spec.pop("module")
         if owner in features:
@@ -166,6 +171,14 @@ def main():
             for name in ("prepareSystemHosts", "commitSystemHosts"):
                 features["hosts"]["operations"].pop(name)
             features["cron"]["operations"].pop("systemTasks")
+        if sys.platform == "darwin":
+            path = Path(temp) / "llama-cpp-private.json"
+            subprocess.run(["cargo", "test", "--locked", "-p", "flyenv-llama-cpp", "--lib",
+                            "private_llama_catalog_wire_samples"], check=True, cwd=ROOT,
+                           env={**os.environ, "FLYENV_LLAMA_WIRE_SAMPLES": str(path)})
+            data["modules"]["llama-cpp"] = json.loads(path.read_text())
+        else:
+            features.pop("llama-cpp")
     samples(common, data["common"])
     if data["modules"].keys() != features.keys():
         raise ValueError("module contract coverage differs")

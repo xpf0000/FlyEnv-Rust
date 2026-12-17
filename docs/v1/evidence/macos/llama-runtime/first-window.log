@@ -1,0 +1,34 @@
+✓ built the Rust crate flyenv-native (675ms)
+→ attached to macOS (Mac arm64) (the development session on port 61567)
+✓ App.tsx › steps (9.7s)
+✓ 1 test: 1 passed, 0 failed (9.7s)
+✓ built the Rust crate flyenv-native (702ms)
+→ attached to macOS (Mac arm64) (the development session on port 61567)
+✗ App.tsx › steps (20.5s)
+    `id:service-stop-%2Fprivate%2Fvar%2Ffolders%2F9n%2F6ydwdld97ld7n328sqtygvwh0000gn%2FT%2Fflyenv-llama-cold-5sbf6dk0%2Fdata%2Fllama-cpp%2Fruntimes%2Fb13368-macos-arm64-metal%2Fllama-b13368%2Fllama-server` showing never happened in 16000 ms; on screen: ["AI", "llama.cpp", "Settings", "Service", "Version Management", "Models", "Settings", "Logs", "llama.cpp", "Configure", "Selected model: stories260K.gguf", "Version", "Path", "Remark", "Env", "Alias", "Service", "Action", "b13368", "/private/var/folders/9n/6ydwdld97ld7n328sqtygvwh0000gn/T/flyenv-llama-cold-5sbf6dk0/data/llama-cpp/runtimes/b13368-macos-arm64-metal"]
+error 1 test: 0 passed, 1 failed (20.5s)
+✓ built the Rust crate flyenv-native (33.4s)
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn The @font-face rule is not supported. Skipped.
+warn plugins/llama-cpp/render/ServiceTools.tsx:58:73: unknown class `flex-shrink`
+✓ built App.tsx (3.4 MB js, 2.7 MB bytecode, 673ms)
+✓ built the development host for macOS (33.5s)
+• macOS (Mac arm64) connected, build 1
+warn macOS: macos: Tokens(Tokens is not supported on this platform and is ignored
+warn macOS: The @font-face rule is not supported. Skipped.
+warn macOS: The @font-face rule is not supported. Skipped.
+
+Traceback (most recent call last):
+  File "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/tests/ui/verify-llama-plugin.py", line 258, in <module>
+    main()
+  File "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/tests/ui/verify-llama-plugin.py", line 248, in main
+    official_runtime(Path(tmp).resolve(), args.screenshots_dir, archive, args.model,
+  File "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/tests/ui/verify-llama-plugin.py", line 193, in official_runtime
+    step('await app.waitUntil(()=>app.texts().includes("Uninstall"),{timeout:16000})\n'
+  File "/Users/x/Desktop/WorkSpace/GitHub/FlyEnv-Rust/tests/ui/native_window.py", line 53, in steps
+    result.check_returncode()
+  File "/opt/homebrew/Cellar/python@3.12/3.12.12_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 502, in check_returncode
+    raise CalledProcessError(self.returncode, self.args, self.stdout,
+subprocess.CalledProcessError: Command '['nsh', 'test', 'App.tsx', '--attach=61567']' returned non-zero exit status 1.

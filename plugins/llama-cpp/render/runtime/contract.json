@@ -1,0 +1,18 @@
+{
+  "module": "llama-cpp",
+  "Channel": ["stable", "prerelease"],
+  "CatalogRequest": {"channel": "Channel", "refresh": "boolean"},
+  "Release": {
+    "version": "string",
+    "url": "string",
+    "installed": "boolean",
+    "managed": "boolean",
+    "removalIdentity?": "string",
+    "size": "uint53",
+    "promotedAs": "string?"
+  },
+  "Catalog": {"rows": "Release[]", "warning": "string?"},
+  "operations": {
+    "runtimeCatalog": {"args": "CatalogRequest", "result": "Catalog"}
+  }
+}

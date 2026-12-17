@@ -1,0 +1,2 @@
+fixture stage=write db=IndexedDB/file__0.indexeddb.leveldb origin=file:// id=localforage/keyvaluepairs keys=["flyenv-llama-cpp-models","flyenv-llama-cpp-settings","flyenv-llama-cpp-settings-v2"]
+fixture stage=read db=IndexedDB/file__0.indexeddb.leveldb origin=file:// id=localforage/keyvaluepairs keys=["flyenv-llama-cpp-models","flyenv-llama-cpp-settings","flyenv-llama-cpp-settings-v2"]

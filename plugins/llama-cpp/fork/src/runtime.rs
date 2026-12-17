@@ -41,6 +41,8 @@ pub(crate) enum Channel {
 #[serde(rename_all = "camelCase")]
 struct Variant {
     release: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    promoted_as: Option<String>,
     asset_name: String,
     asset_url: String,
     size: u64,
@@ -66,6 +68,7 @@ struct Manifest {
     arch: String,
     backend: String,
     executable: Option<PathBuf>,
+    promoted_as: Option<String>,
     cuda_version: Option<String>,
     companion: Option<serde_json::Value>,
 }
@@ -73,6 +76,7 @@ struct Manifest {
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct Runtime {
     pub release: String,
+    pub promoted_as: Option<String>,
     pub bin: PathBuf,
     pub path: PathBuf,
     pub backend: String,
@@ -81,10 +85,12 @@ pub(crate) struct Runtime {
 }
 
 #[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct CatalogRow {
     #[serde(flatten)]
     pub release: ReleaseInfo,
     pub size: u64,
+    pub promoted_as: Option<String>,
 }
 
 fn invalid() -> Error {
@@ -166,6 +172,7 @@ fn read_runtime(path: &Path, release: &str) -> Result<Runtime> {
         .map_err(|e| Error::new("manifest", e))?;
     Ok(Runtime {
         release: release.into(),
+        promoted_as: doc.promoted_as.filter(|tag| valid(tag)),
         bin,
         path: path.into(),
         backend: doc.backend,
@@ -231,7 +238,12 @@ fn merge(pins: &[Variant], installed: Vec<Runtime>) -> Vec<CatalogRow> {
         .collect();
     let mut rows = Vec::new();
     for pin in pins {
-        let identity = local.remove(&pin.release).map(|row| row.identity);
+        let installed = local.remove(&pin.release);
+        let promoted_as = pin
+            .promoted_as
+            .clone()
+            .or_else(|| installed.as_ref()?.promoted_as.clone());
+        let identity = installed.map(|row| row.identity);
         rows.push(CatalogRow {
             release: ReleaseInfo {
                 version: pin.release.clone(),
@@ -241,6 +253,7 @@ fn merge(pins: &[Variant], installed: Vec<Runtime>) -> Vec<CatalogRow> {
                 removal_identity: identity,
             },
             size: pin.size,
+            promoted_as,
         });
     }
     for (version, row) in local {
@@ -253,28 +266,50 @@ fn merge(pins: &[Variant], installed: Vec<Runtime>) -> Vec<CatalogRow> {
                 removal_identity: Some(row.identity),
             },
             size: 0,
+            promoted_as: row.promoted_as,
         });
     }
     rows
 }
 
-pub(crate) fn catalog_rows(
-    root: &Path,
-    channel: Channel,
-    refresh: bool,
-) -> Result<Vec<CatalogRow>> {
+#[derive(Serialize)]
+pub(crate) struct Catalog {
+    pub rows: Vec<CatalogRow>,
+    pub warning: Option<String>,
+}
+
+fn merge_catalog(pins: Result<github::Rows>, local: Vec<Runtime>) -> Result<Catalog> {
+    match pins {
+        Ok(pins) => Ok(Catalog {
+            rows: merge(&pins, local),
+            warning: None,
+        }),
+        Err(error) if matches!(error.code, "closing" | "cancelled") => Err(error),
+        Err(error) => Ok(Catalog {
+            rows: merge(&[], local),
+            warning: Some(error.message),
+        }),
+    }
+}
+
+pub(crate) fn catalog_rows(root: &Path, channel: Channel, refresh: bool) -> Result<Catalog> {
+    flyenv_platform::command::check_active()?;
     let before = directory(root)?;
-    let pins = request_io(github::releases(channel, refresh))?;
+    let pins = request_io(github::releases(channel, refresh));
+    flyenv_platform::command::check_active()?;
     if directory(root)? != before {
         return Err(invalid());
     }
-    Ok(merge(&pins, scan(root)?))
+    merge_catalog(pins, scan(root)?)
 }
 pub(crate) fn catalog(root: &Path, channel: Channel, refresh: bool) -> Result<Vec<ReleaseInfo>> {
-    Ok(catalog_rows(root, channel, refresh)?
-        .into_iter()
-        .map(|row| row.release)
-        .collect())
+    let result = catalog_rows(root, channel, refresh)?;
+    if let Some(warning) = result.warning
+        && result.rows.is_empty()
+    {
+        return Err(Error::new("catalog", warning));
+    }
+    Ok(result.rows.into_iter().map(|row| row.release).collect())
 }
 
 pub(crate) fn install(

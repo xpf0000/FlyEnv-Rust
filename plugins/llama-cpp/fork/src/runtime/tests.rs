@@ -39,6 +39,7 @@ fn original_manifest_default_binary_and_nested_executable_are_preserved() -> Res
     assert_eq!(rows[0].bin, a.bin);
     let pins = [Variant {
         release: TAG.into(),
+        promoted_as: None,
         asset_name: "asset".into(),
         asset_url: "https://github.com/".into(),
         size: 120,
@@ -147,5 +148,49 @@ fn probe_distinguishes_signal_nonzero_and_tail_without_touching_existing_files()
         assert!(error.message.len() < 65000);
         assert_eq!(verify(&root, &active.bin)?.identity, active.identity);
     }
+    Ok(())
+}
+
+#[test]
+fn network_failure_keeps_verified_local_runtime_rows_and_the_problem() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let row = fixture(&target(&root, TAG)?, TAG, SERVER, "exit 0")?;
+    let local = scan(&root)?;
+    let result = merge_catalog(Err(Error::new("network", "offline")), local.clone())?;
+    assert_eq!(result.warning.as_deref(), Some("offline"));
+    assert_eq!(
+        result.rows[0].release.removal_identity.as_deref(),
+        Some(row.identity.as_str())
+    );
+    assert!(merge_catalog(Err(Error::new("closing", "closed")), local).is_err());
+    Ok(())
+}
+
+#[test]
+fn private_llama_catalog_wire_samples() -> Result<()> {
+    let Some(output) = std::env::var_os("FLYENV_LLAMA_WIRE_SAMPLES") else {
+        return Ok(());
+    };
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let local = fixture(&target(&root, TAG)?, TAG, SERVER, "exit 0")?;
+    let release = Variant {
+        release: "b13368".into(),
+        promoted_as: Some("v1.2.0".into()),
+        asset_name: "llama-b13368-bin-macos-arm64.tar.gz".into(),
+        asset_url: "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-macos-arm64.tar.gz".into(),
+        size: 17_629_551,
+        sha256: None,
+    };
+    let pins = std::sync::Arc::new(vec![release]);
+    let merged = merge_catalog(Ok(pins), vec![local])?;
+    let data = serde_json::json!({
+        "runtimeCatalog": {
+            "args": {"channel":"stable","refresh":true},
+            "result": merged
+        }
+    });
+    fs::write(output, data.to_string())?;
     Ok(())
 }

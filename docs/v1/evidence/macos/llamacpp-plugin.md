@@ -23,7 +23,7 @@ python3 -B tests/ui/verify-llama-plugin.py --runtime "$FLYENV_LLAMA_TEST_BIN" \
   --model /path/to/stories260K.gguf --screenshots-dir "$(mktemp -d)"
 ~~~
 
-仍待经正常版本页冷装官方运行时归档、实际 Finder 选中与剪贴板、真实投影及模板、全部中英同态及 800 点交互、既有用户数据导入和不同版本更新。原版 [37 组双语截图](original/llamacpp-plugin/README.md) 使用合成模型与状态。当前实窗截图采用真实小模型进行行为确认，完整视觉复核需以同数据对照。
+[正常版本页后来通过了官方运行时冷装及双版本切换](llama-runtime/README.md)。仍待实际 Finder 选中与剪贴板、真实投影及模板、全部中英同态及 800 点交互、既有用户数据导入和不同版本更新。原版 [37 组双语截图](original/llamacpp-plugin/README.md) 使用合成模型与状态。当前实窗截图采用真实小模型进行行为确认，完整视觉复核需以同数据对照。
 
 ## 定向公共回归
 

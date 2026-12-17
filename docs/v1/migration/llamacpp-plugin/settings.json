@@ -26,7 +26,8 @@
       "linux": "N/A"
     },
     "evidence": [
-      "docs/v1/evidence/macos/llamacpp-plugin.md"
+      "docs/v1/evidence/macos/llamacpp-plugin.md",
+      "docs/v1/evidence/macos/llama-runtime/original-storage.log"
     ],
     "platformRuns": {
       "macos": {

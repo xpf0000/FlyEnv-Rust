@@ -1,6 +1,6 @@
 // FlyEnv c39c72d plugins/llamacpp/render/runtime/Index.vue.
 import { cleanup, signal, View } from "nsh"
-import type { Download, Installation, Version } from "../../../../src/bridge"
+import type { Download, Installation } from "../../../../src/bridge"
 import { ModuleClient } from "../../../../src/bridge/ModuleClient"
 import { StaticTable } from "../../../../src/components/VersionManager/StaticTable"
 import type { StaticSource, StaticVersion } from "../../../../src/components/VersionManager/Provider"
@@ -11,11 +11,9 @@ import { fail, notify } from "../../../../src/core/Notification"
 import { t } from "../../../../src/lang"
 import { LlamaCppT as T } from "../lang"
 
-type Channel = "stable" | "prerelease"
-type Release = Version & { size?: number }
+import type { Channel, Operations as CatalogOperations, Release } from "./Wire"
 type TransferQuery = { version: string }
-type Operations = {
-  runtimeCatalog: { args: { channel: Channel; refresh: boolean }; result: Release[] }
+type Operations = CatalogOperations & {
   runtimeInstall: { args: TransferQuery & { channel: Channel }; result: Download }
   runtimeProgress: { args: TransferQuery; result: Download }
   runtimeCancel: { args: TransferQuery; result: Download }
@@ -56,15 +54,20 @@ function watchProgress(client: ModuleClient<Installation, Operations>, version: 
 export function createRuntimeVersions(refreshInstalled: () => Promise<boolean>) {
   const client = new ModuleClient<Installation, Operations>("llama-cpp")
   const channel = signal<Channel>("stable")
-  const rows = signal(new Map<string, StaticController>())
+  const rows = signal(new Map<string, { release: StaticVersion; owner: StaticController }>())
   let disposed = false
   let requestedChannel: Channel = "stable"
+  const releaseWarning = signal("")
   const listedChannel = signal<Channel>("stable")
   const fetchRows = async (refresh: boolean): Promise<StaticVersion[]> => {
     const selected = requestedChannel = channel()
-    const releases = await client.specific("runtimeCatalog", { channel: selected, refresh })
+    const result = await client.specific("runtimeCatalog", { channel: selected, refresh })
     listedChannel.set(selected)
-    return releases.map(release => ({ ...release, name: releaseName(release) }))
+    releaseWarning.set(result.warning ?? "")
+    return result.rows.map(release => ({
+      ...release, name: releaseName(release),
+      displayVersion: release.promotedAs ? release.promotedAs + " · " + release.version : undefined,
+    }))
   }
 
   const operations: StaticOperations = {
@@ -83,9 +86,13 @@ export function createRuntimeVersions(refreshInstalled: () => Promise<boolean>) 
     fail,
   }
   const listing = new StaticController(operations)
-  const ownerFor = (version: string) => {
+  const ownerFor = (release: StaticVersion) => {
+    const { version } = release
     const prior = rows().get(version)
-    if (prior) return prior
+    if (prior) {
+      rows.set(new Map(rows()).set(version, { release, owner: prior.owner }))
+      return prior.owner
+    }
     const owner = new StaticController({
       ...operations,
       watch: receive => watchProgress(client, version, receive),
@@ -97,18 +104,25 @@ export function createRuntimeVersions(refreshInstalled: () => Promise<boolean>) 
         return listing.catalog()
       },
     })
-    rows.set(new Map(rows()).set(version, owner))
+    rows.set(new Map(rows()).set(version, { release, owner }))
     return owner
   }
-  const busyRows = () => Array.from(rows().values()).some(row => row.active() || row.busy())
+  const busyRows = () => Array.from(rows().values()).some(({ owner }) => owner.active() || owner.busy())
   const idle = { transfer: () => null, active: () => false, busy: () => false, cancel: async () => {} }
   const source: StaticSource = {
     catalog: () => {
-      if (listedChannel() === channel()) return listing.catalog()
-      return listing.catalog().map(row => row.installed ? row : { ...row, disabled: true })
+      const listed = listing.catalog()
+      const switching = listedChannel() !== channel()
+      const visible = switching ? listed.map(row => row.installed ? row : { ...row, disabled: true }) : listed
+      const present = new Set(visible.map(row => row.version))
+      // The running transfer keeps its control during an offline refresh or
+      // a channel change. Retired downloads and removed rows drop away.
+      const active = [...rows().values()].filter(({ release, owner }) =>
+        !release.installed && !present.has(release.version) && (owner.active() || owner.busy()))
+      return [...visible, ...active.map(({ release }) => ({ ...release, disabled: true }))]
     },
     loading: listing.loading,
-    error: listing.error,
+    error: () => listing.error() || releaseWarning(),
     enter: () => {
       const selected = channel()
       const older = listing.loading() && requestedChannel !== selected
@@ -120,13 +134,13 @@ export function createRuntimeVersions(refreshInstalled: () => Promise<boolean>) 
       return () => { mounted = false }
     },
     refresh: () => listing.refresh(() => fetchRows(true)),
-    forRow: item => rows().get(item.version) ?? idle,
+    forRow: item => rows().get(item.version)?.owner ?? idle,
     ...idle,
     download: async item => {
-      if (!disposed && !source.loading() && listedChannel() === channel()) await ownerFor(item.version).download(item)
+      if (!disposed && !source.loading() && listedChannel() === channel()) await ownerFor(item).download(item)
     },
     uninstall: async item => {
-      if (!disposed) await ownerFor(item.version).uninstall(item)
+      if (!disposed) await ownerFor(item).uninstall(item)
     },
   }
   const choose = (value: string) => {
@@ -159,7 +173,7 @@ export function createRuntimeVersions(refreshInstalled: () => Promise<boolean>) 
     dispose() {
       disposed = true
       listing.dispose()
-      for (const row of rows().values()) row.dispose()
+      for (const { owner } of rows().values()) owner.dispose()
     },
   }
 }

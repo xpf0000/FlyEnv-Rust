@@ -131,22 +131,23 @@
     "strategy": "ADAPT",
     "reviews": {
       "pre": "docs/v1/reviews/llamacpp-plugin-pre.md",
-      "post": "docs/v1/reviews/llamacpp-plugin-post.md"
+      "post": "docs/v1/reviews/llamacpp-runtime-post.md"
     },
     "status": "IN_PROGRESS",
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "N/A",
       "linux": "N/A"
     },
     "evidence": [
-      "docs/v1/evidence/macos/llamacpp-plugin.md"
+      "docs/v1/evidence/macos/llamacpp-plugin.md",
+      "docs/v1/evidence/macos/llama-runtime/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked --offline -p flyenv-llama-cpp -- --include-ignored --test-threads=1",
+        "command": "python3 -B tests/ui/verify-llama-plugin.py --official-runtime b13368 --stable-release v1.2.0 --publisher-sha256 <publisher digest> --second-runtime b13418 <publisher digest> --model <verified GGUF> --screenshots-dir <output>",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/llamacpp-plugin.md"
+        "artifact": "docs/v1/evidence/macos/llama-runtime/README.md"
       }
     }
   },
@@ -168,22 +169,23 @@
     "strategy": "ADAPT",
     "reviews": {
       "pre": "docs/v1/reviews/llamacpp-plugin-pre.md",
-      "post": "docs/v1/reviews/llamacpp-plugin-post.md"
+      "post": "docs/v1/reviews/llamacpp-runtime-post.md"
     },
     "status": "IN_PROGRESS",
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "N/A",
       "linux": "N/A"
     },
     "evidence": [
-      "docs/v1/evidence/macos/llamacpp-plugin.md"
+      "docs/v1/evidence/macos/llamacpp-plugin.md",
+      "docs/v1/evidence/macos/llama-runtime/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked --offline -p flyenv-llama-cpp -- --include-ignored --test-threads=1",
+        "command": "python3 -B tests/ui/verify-llama-plugin.py --official-runtime b13368 --stable-release v1.2.0 --publisher-sha256 <publisher digest> --second-runtime b13418 <publisher digest> --model <verified GGUF> --screenshots-dir <output>",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/llamacpp-plugin.md"
+        "artifact": "docs/v1/evidence/macos/llama-runtime/README.md"
       }
     }
   },
@@ -207,22 +209,23 @@
     "strategy": "ADAPT",
     "reviews": {
       "pre": "docs/v1/reviews/llamacpp-plugin-pre.md",
-      "post": "docs/v1/reviews/llamacpp-plugin-post.md"
+      "post": "docs/v1/reviews/llamacpp-runtime-post.md"
     },
     "status": "IN_PROGRESS",
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "N/A",
       "linux": "N/A"
     },
     "evidence": [
-      "docs/v1/evidence/macos/llamacpp-plugin.md"
+      "docs/v1/evidence/macos/llamacpp-plugin.md",
+      "docs/v1/evidence/macos/llama-runtime/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked --offline -p flyenv-llama-cpp -- --include-ignored --test-threads=1",
+        "command": "python3 -B tests/ui/verify-llama-plugin.py --official-runtime b13368 --stable-release v1.2.0 --publisher-sha256 <publisher digest> --second-runtime b13418 <publisher digest> --model <verified GGUF> --screenshots-dir <output>",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/llamacpp-plugin.md"
+        "artifact": "docs/v1/evidence/macos/llama-runtime/README.md"
       }
     }
   },
@@ -245,22 +248,23 @@
     "strategy": "ADAPT",
     "reviews": {
       "pre": "docs/v1/reviews/llamacpp-plugin-pre.md",
-      "post": "docs/v1/reviews/llamacpp-plugin-post.md"
+      "post": "docs/v1/reviews/llamacpp-runtime-post.md"
     },
     "status": "IN_PROGRESS",
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "N/A",
       "linux": "N/A"
     },
     "evidence": [
-      "docs/v1/evidence/macos/llamacpp-plugin.md"
+      "docs/v1/evidence/macos/llamacpp-plugin.md",
+      "docs/v1/evidence/macos/llama-runtime/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked --offline -p flyenv-llama-cpp -- --include-ignored --test-threads=1",
+        "command": "python3 -B tests/ui/verify-llama-plugin.py --official-runtime b13368 --stable-release v1.2.0 --publisher-sha256 <publisher digest> --second-runtime b13418 <publisher digest> --model <verified GGUF> --screenshots-dir <output>",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/llamacpp-plugin.md"
+        "artifact": "docs/v1/evidence/macos/llama-runtime/README.md"
       }
     }
   }

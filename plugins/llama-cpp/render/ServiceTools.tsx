@@ -55,7 +55,7 @@ export function ServiceTools(p: {
     </Button>
     <Popover open={open()} onOpenChange={event => open.set(event.open)} placement="bottom" align="center" offset={8}
       popupClass="rounded border border-border bg-popover shadow-md p-3"
-      trigger={<Button testID="llama-selected-model" class="h-8 min-w-0 flex-shrink items-start justify-center focus-visible:ring-2 focus-visible:ring-ring" hasPopup expanded={open()}>
+      trigger={<Button testID="llama-selected-model" class="h-8 min-w-0 shrink items-start justify-center focus-visible:ring-2 focus-visible:ring-ring" hasPopup expanded={open()}>
         <Text class="text-sm text-[#e6a23c]" style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>
           {T("selectedModel")}: {p.selected?.path ?? T("none")}
         </Text>

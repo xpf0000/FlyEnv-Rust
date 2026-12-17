@@ -18,7 +18,7 @@ use std::{
     time::Duration,
 };
 
-fn client() -> Result<Client> {
+pub(super) fn client() -> Result<Client> {
     Client::builder()
         .https_only(true)
         .user_agent("flyenv-llama-cpp-plugin")
@@ -183,6 +183,7 @@ fn cached_archives_require_both_digest_and_size() -> Result<()> {
     fs::write(&source, b"asset")?;
     let mut pin = Variant {
         release: "b1".into(),
+        promoted_as: None,
         asset_url: String::new(),
         asset_name: String::new(),
         size: 4,
