@@ -28,9 +28,9 @@ let releaseFiles
 const sidecarsAllowed = new Promise(resolve => { releaseFiles = resolve })
 const sidecarsCopied = Promise.withResolvers()
 const copies = []
-let errors, hosts, sourceRead, syncs, picker, fileSize
+let errors, hosts, sourceRead, syncs, picker
 const fs = {
-  stat: async path => fileSize ?? await stat(path),
+  stat,
   readFile: path => ({
     then(callback) {
       sourceRead = readFile(path, "utf8").then(callback)
@@ -66,14 +66,13 @@ const duplicateDomain = { ...fixture, id: "park02", root: "/fixture/site-b", por
 const legitimate = JSON.stringify([fixture, duplicateDomain])
 await apply(legitimate, { canceled: true, filePaths: [] })
 assert.deepEqual(hosts, [prior]); assert.equal(sourceRead, undefined)
-fileSize = { size: 5 * 1024 * 1024 + 1 }
-await apply(legitimate)
+const boundary = legitimate.padEnd(5 * 1024 * 1024)
+await apply(boundary + " ")
 assert.deepEqual(errors, ["base.fileBigErr"]); assert.deepEqual(hosts, [prior]); assert.equal(syncs, 0)
-fileSize = { size: 5 * 1024 * 1024 }
-await apply(legitimate)
+await apply(boundary)
 assert.deepEqual(hosts, [fixture, duplicateDomain])
 assert.equal(syncs, 1)
-assert.equal(await readFile(join(root, "host.json"), "utf8"), legitimate)
+assert.equal(await readFile(join(root, "host.json"), "utf8"), boundary)
 assert.equal(copies.length, 0, "sidecar existence checks still pending when sync already began")
 releaseFiles()
 await sidecarsCopied.promise

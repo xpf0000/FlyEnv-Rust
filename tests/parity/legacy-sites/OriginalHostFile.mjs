@@ -17,7 +17,8 @@ const site = {
   cronJobs: [{ id: "separate-owner", enabled: true }],
 }
 const first = structuredClone(site)
-const second = { ...structuredClone(site), id: "park-fixture-0001", type: "php",
+const second = { ...structuredClone(site), id: "park-fixture-0001", type: "php", useSSL: true,
+  ssl: { cert: join(work, "missing.pem"), key: join(work, "missing.key") },
   port: Object.fromEntries(Object.entries(site.port).map(([k, v]) => [k, v + 1])) }
 const hosts = [first, second]
 const sourcePath = join(original, "src/fork/module/Host/HostFile.ts")
@@ -56,6 +57,9 @@ try {
   assert.equal(hosts[0].type, "php")
   const diskAfterSave = await readFile(file, "utf8")
   assert.deepEqual(await fetchHostList(), hosts)
+  for (const path of Object.values(second.ssl)) {
+    await assert.rejects(readFile(path), { code: "ENOENT" })
+  }
   assert.equal(await readFile(file, "utf8"), diskAfterSave)
   const originalFile = await readFile(sourcePath, "utf8")
   const legacyPublic = originalFile.match(/const RSAPublickKey = `([^`]+)`/)[1]
@@ -86,5 +90,5 @@ assert.equal(resolveSitePhpVersion(site, [{ num: "83" }]), undefined)
 assert.equal(resolvePreferredWebServer({ type: "tomcat" }, new Set(), new Set()), "tomcat")
 assert.equal(resolvePreferredWebServer({ type: "node" }, new Set(), new Set()), null)
 assert.equal(resolvePreferredWebServer({ type: "php" }, new Set(["nginx"]), new Set(["caddy"])), "nginx")
-console.log("PASS fixed original host writer/reader: missing/empty, plaintext conversion, Base64 chunk round trip, damaged backup; numeric and string IDs, Unicode, PHP fallback and aliases.")
+console.log("PASS fixed original host writer/reader: missing/empty, plaintext conversion, Base64 chunk round trip, damaged backup, missing certificate paths, numeric and string IDs, Unicode, PHP fallback and aliases.")
 console.log("Isolated fixture digest:", createHash("sha256").update(await readFile(join(work, "generated-host.json"))).digest("hex"))
