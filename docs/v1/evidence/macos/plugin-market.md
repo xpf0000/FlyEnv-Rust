@@ -15,3 +15,5 @@ macOS arm64，FlyEnv c39c72d。使用临时 HOME、合成许可与回环目录�
 | node ../FlyEnv/node_modules/typescript/bin/tsc --noEmit 与 nsh check | 类型与原生构建通过。 |
 
 PH01–14 为已测子集。当前安装成功只写受管文件和状态，启用偏好不代表执行。真实运行、路由、热同步与重启、代理选择、旧安装密钥恢复、开发来源、待删重试、完整 JSON Schema 执行、授权安装的双语窗口仍待验。PH15–25 未据此标记通过。
+
+补充验证：`env PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH" RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=/private/tmp/flyenv-market-cargo CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=3 cargo test --locked -p flyenv-application licensing::market_flow::marketplace_install_reinstall_upgrade_and_uninstall -- --nocapture` 在 macOS arm64 通过。生产路由完成隔离回环下载、摘要校验、坏包回滚、升级、重启和卸载清理。`python3 tests/probes/plugin-loading/run.py` 本轮已构建并打包隔离 Probe.app，但在文件窗口可访问性等待前因当前桌面会话前台为 `com.apple.loginwindow` 退出，未计为 UI 生命周期通过。
