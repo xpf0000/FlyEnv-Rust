@@ -69,11 +69,19 @@
     "depends": ["LVER01", "LVER02", "macOS native Open panel"],
     "strategy": "ADAPT",
     "status": "IN_PROGRESS",
-    "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "N/A"},
+    "platforms": {"macos": "OS_VERIFIED", "windows": "N/A", "linux": "N/A"},
     "reviews": {
       "pre": "docs/v1/reviews/legacy-version-preferences-pre.md",
       "post": "docs/v1/reviews/legacy-version-preferences-post.md"
     },
-    "evidence": ["docs/v1/evidence/macos/legacy-versions/README.md"]
+    "evidence": [
+      "docs/v1/evidence/macos/legacy-versions/README.md",
+      "docs/v1/evidence/macos/legacy-versions/window.log"
+    ],
+    "platformRuns": {"macos": {
+      "command": "python3 -B tests/ui/verify-legacy-versions.py --nginx /opt/homebrew/bin/nginx --screenshots-dir /private/tmp/flyenv-legacy-versions-unlocked",
+      "exitCode": 0,
+      "artifact": "docs/v1/evidence/macos/legacy-versions/window.log"
+    }}
   }
 ]

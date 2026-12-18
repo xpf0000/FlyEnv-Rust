@@ -1,0 +1,10 @@
+macOS 15.0.1 arm64, c32cd62b, actual WindowServer at 1200x800 and 800x640
+python3 -B tests/ui/verify-legacy-versions.py --nginx /opt/homebrew/bin/nginx --screenshots-dir /private/tmp/flyenv-legacy-versions-unlocked
+Using two private copies of /opt/homebrew/Cellar/nginx/1.27.5/bin/nginx (1.27.5)
+Confirmed the private configuration in the native Open panel
+Confirmed the private configuration in the native Open panel
+Cancelling the AppKit preview preserved both backups, both binaries and all destination preferences
+Confirmed the private configuration in the native Open panel
+Confirmed the private configuration in the native Open panel
+Two custom folders, the exact second Nginx binary and its note survived relaunch; service remained stopped
+Exit code 0

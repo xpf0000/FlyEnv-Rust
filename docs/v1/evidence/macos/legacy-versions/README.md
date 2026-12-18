@@ -21,7 +21,9 @@ cargo test --locked -p flyenv-application --lib apache_original_wrapper_round_tr
 FLYENV_APACHE_WRAPPER=/opt/homebrew/bin/apachectl cargo test --locked -p flyenv-application --lib apache_original_wrapper_round_trip -- --ignored --nocapture
 ```
 
-开发宿主已在 1200×800 和 800×640 打开 Settings 的导入面板，执行取消、重开并点击原生文件选择器。锁屏下系统前台为 `com.apple.loginwindow`，Open 面板助手返回 18。窗口服务器图像为空，NSH 进程内图仅核对了表单控件和底部按钮。系统选择、窗口内完整导入及新签名包内执行均待复验。
+早期锁屏尝试中系统前台为 `com.apple.loginwindow`，Open 面板助手返回 18。解锁后从完整开发宿主通过四次实际 AppKit Open、分别选择 `user.json` 与备注、取消预览、重开预览、确认及重启应用。取消保留了两份备份、两份二进制和全部目标偏好。确认后选中第二个私有安装，两份扫描目录和备注均落盘，服务一直停止。[AppKit 验收日志](window.log)
+
+`legacy_versions_visual_live` 独立复核九张 WindowServer 截图。1200×800 与 800×640 的预览均完整显示可信路径说明、两份目录、软件版本和精确可执行路径。800×640 结果完整显示两份目录及备注计数。重开后的表格在侧栏展开时缩略显示路径，测试同时断言实际选中行与完整备注。该次未记录系统选择器本身的截图，也未覆盖无法恢复的警告行。
 
 ```sh
 python3 -B tests/ui/verify-legacy-versions.py --nginx /opt/homebrew/bin/nginx --screenshots-dir /private/tmp/flyenv-legacy-versions-window
