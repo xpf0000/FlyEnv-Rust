@@ -2,7 +2,7 @@ use flyenv_shared::Result;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VersionPreferences {
     pub dirs: Vec<PathBuf>,
     pub notes: BTreeMap<String, String>,

@@ -1,7 +1,7 @@
 // Write a disposable user.json using the fixed original main-process owner.
 const assert = require('node:assert/strict')
 const { execFileSync } = require('node:child_process')
-const { existsSync, realpathSync } = require('node:fs')
+const { existsSync, readFileSync, realpathSync } = require('node:fs')
 const { createRequire } = require('node:module')
 const { join, basename, dirname } = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -49,6 +49,13 @@ electron.app.whenReady().then(async () => {
   settings.setConfig('setup.lang', 'zh')
   settings.setConfig('setup.theme', 'dark')
   settings.completeModuleOnboarding({ nginx: false, hosts: true })
+  if (process.argv[4]) {
+    const fixture = realpathSync(process.argv[4])
+    assert.equal(dirname(fixture), dirname(profile))
+    const { items } = JSON.parse(readFileSync(fixture, 'utf8'))
+    settings.setConfig('setup.nginx.dirs', items.map(item => item.path))
+    settings.setConfig('server.nginx.current', items[1])
+  }
   assert.equal(settings.getConfig('moduleOnboardingVersion'), 1)
   assert(existsSync(join(profile, 'user.json')))
   electron.app.exit(0)

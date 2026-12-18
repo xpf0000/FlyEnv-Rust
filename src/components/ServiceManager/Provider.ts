@@ -64,7 +64,7 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
     refresh(): Promise<unknown>
     choose(): Promise<string | null>
     get(): string[]
-    save(paths: string[]): Promise<void>
+    save(paths: string[], expected?: readonly string[]): Promise<void>
   }
   componentColumns?: { label: string; value(item: Item): string }[]
   rowColumn?: {

@@ -2,6 +2,8 @@ import { cleanup, Image, reduceMotion, Scroll, signal, Text, View, windowSize } 
 import { Button, Dialog, Tooltip } from "nsh/base"
 import { registerMessages, t } from "../../lang"
 import { fail } from "../../core/Notification"
+import { BackendError } from "../../bridge"
+import { ScanDirectoriesChanged } from "../../core/Module/VersionPreferences"
 import { Action, button, font } from "../UI"
 import { icon } from "../UI/icons"
 import type { ServiceManagerProvider } from "./Provider"
@@ -10,6 +12,7 @@ registerMessages("scanDirs", {
   title: ["Custom Version Folder Path", "自定义版本路径"],
   hint: ["Customize the version path, it will automatically find the executable file in the bin&sbin directory of this path.",
     "自定义版本路径, 会自动在此路径的bin&sbin目录下, 查找可执行文件"],
+  changed: ["The scan folders changed. Reload the list before saving.", "扫描目录已变更，请重新载入列表后再修改。"],
 })
 
 export function DirectoryButton(p: { compact?: boolean; open(): void }) {
@@ -60,7 +63,12 @@ export function Directories(p: { provider: Source; close(): void }) {
     try {
       await work()
     } catch (cause) {
-      if (active) error.set(String(cause))
+      if (active) {
+        const changedFolders = cause instanceof ScanDirectoriesChanged ||
+          cause instanceof BackendError && cause.code === "conflict"
+        if (changedFolders) retry = load
+        error.set(changedFolders ? t("scanDirs.changed") : String(cause))
+      }
       else fail(cause)
     } finally {
       if (active) pending.set(false)
@@ -78,9 +86,9 @@ export function Directories(p: { provider: Source; close(): void }) {
     ready.set(true)
   }
   void run(load)
-  const save = async (next: string[]) => {
-    retry = () => save(next)
-    const writing = source.save(next)
+  const save = async (next: string[], expected: readonly string[]) => {
+    retry = () => save(next, expected)
+    const writing = source.save(next, expected)
     writes.set(source, writing)
     try {
       await writing
@@ -91,17 +99,21 @@ export function Directories(p: { provider: Source; close(): void }) {
     if (active) paths.set([...source.get()])
   }
   const choose = (index?: number) => run(async () => {
+    const expected = paths()
     const chosen = await source.choose()
     if (!active || !chosen) return
-    const next = [...paths()]
+    const next = [...expected]
     if (index === undefined) next.push(chosen)
     else {
       if (chosen === next[index]) return
       next[index] = chosen
     }
-    await save(next)
+    await save(next, expected)
   })
-  const remove = (at: number) => run(() => save(paths().filter((_, index) => index !== at)))
+  const remove = (at: number) => run(() => {
+    const expected = paths()
+    return save(expected.filter((_, index) => index !== at), expected)
+  })
   const height = () => Math.max(105, 40 + paths().length * 62)
   const tool = button + " group items-center justify-center"
   const tint = " tint-disabled dark:tint-white group-hover:tint-primary"

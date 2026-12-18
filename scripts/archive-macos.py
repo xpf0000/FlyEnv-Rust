@@ -81,7 +81,7 @@ def archive(dist, worker=None):
         collect_notices(stage / "Licenses", "macos-app", host, include_worker=True)
         migration = stage / "Migration Tools" / "llama.cpp"
         migration.mkdir(parents=True)
-        for name in ("README.md", "export.py", "Export.cjs"):
+        for name in ("README.md", "Version Notes.md", "export.py", "Export.cjs"):
             shutil.copyfile(ROOT / "scripts" / "legacy-llama" / name, migration / name)
         zipped = stage.parent / output.name
         subprocess.run(["ditto", "-c", "-k", "--norsrc", stage, zipped], check=True)

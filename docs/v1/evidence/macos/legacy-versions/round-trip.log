@@ -1,0 +1,8 @@
+macOS 15.0.1 arm64, fixed original FlyEnv c39c72d
+python3 -B tests/parity/version-notes/run.py --native-nginx /opt/homebrew/bin/nginx
+darwin arm64 Electron 39.8.10 file:// localforage/keyvaluepairs
+running 1 test
+original Electron user.json and notes restored two real same-version Nginx copies; selection, notes, rescan and source hashes verified; stopped
+test version_migration::tests::real::original_version_backup_round_trip ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 129 filtered out; finished in 1.01s
+Original version preference round trip passed with two separate Nginx 1.27.5 executables

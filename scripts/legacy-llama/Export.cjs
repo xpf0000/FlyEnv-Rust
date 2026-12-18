@@ -2,7 +2,7 @@ const { writeFile } = require('node:fs/promises')
 const path = require('node:path')
 const { app, BrowserWindow } = require('electron')
 
-async function readLlamaSettings() {
+async function readSettings(versionNotes) {
   const malformed = (key) => new Error(`Invalid ${key} in the copied FlyEnv settings`)
   const record = (value) => Object.prototype.toString.call(value) === '[object Object]'
   const open = indexedDB.open('localforage')
@@ -17,9 +17,8 @@ async function readLlamaSettings() {
     open.onerror = () => missing ? resolve(null) : reject(new Error('Could not open copied IndexedDB'))
     open.onblocked = () => reject(new Error('Copied IndexedDB is blocked'))
   })
-  if (!db) return { models: [], legacySettings: null, settingsV2: null }
-
   const read = (key) => new Promise((resolve, reject) => {
+    if (!db) return resolve(null)
     const transaction = db.transaction('keyvaluepairs', 'readonly')
     // getAll distinguishes a missing key from a key containing a malformed wrapper.
     const request = transaction.objectStore('keyvaluepairs').getAll(IDBKeyRange.only(key), 1)
@@ -38,9 +37,18 @@ async function readLlamaSettings() {
   })
 
   try {
-    if (!db.objectStoreNames.contains('keyvaluepairs')) {
+    if (db && !db.objectStoreNames.contains('keyvaluepairs')) {
       throw new Error('Missing keyvaluepairs object store in copied localForage database')
     }
+    if (versionNotes) {
+      const key = 'flyenv-installed-version-notes'
+      const notes = (await read(key)) ?? {}
+      if (!record(notes) || Object.values(notes).some((note) => typeof note !== 'string')) {
+        throw malformed(key)
+      }
+      return { format: key, version: 1, notes }
+    }
+
     const modelsKey = 'flyenv-llama-cpp-models'
     const modelData = await read(modelsKey)
     const models = modelData ?? []
@@ -61,7 +69,7 @@ async function readLlamaSettings() {
     if (legacySettings !== null && !record(legacySettings)) throw malformed(legacyKey)
     return { models, settingsV2, legacySettings }
   } finally {
-    db.close()
+    db?.close()
   }
 }
 
@@ -78,7 +86,8 @@ function omitPrivateFields(key, value) {
 }
 
 async function main() {
-  const [, , session, output] = process.argv
+  const [, , session, output, mode] = process.argv
+  const versionNotes = mode === 'version-notes'
   app.setPath('userData', session)
   app.setPath('sessionData', session)
   app.commandLine.appendSwitch('disable-background-networking')
@@ -93,8 +102,10 @@ async function main() {
   })
   try {
     await window.loadFile(page)
-    const settings = await window.webContents.executeJavaScript(`(${readLlamaSettings})()`)
-    await writeFile(output, JSON.stringify(settings, omitPrivateFields), { flag: 'wx', mode: 0o600 })
+    const settings = await window.webContents.executeJavaScript(`(${readSettings})(${versionNotes})`)
+    await writeFile(output, JSON.stringify(settings, versionNotes ? null : omitPrivateFields), {
+      flag: 'wx', mode: 0o600,
+    })
   } finally {
     window.destroy()
   }

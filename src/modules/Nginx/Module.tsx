@@ -12,6 +12,8 @@ import {
   refreshStatus,
   running,
   refreshAfterChange,
+  refreshVersionPreferences,
+  fail,
   selected,
   service,
   serviceBusy,
@@ -117,6 +119,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     refreshInstalled: () => {
       void refreshAfterChange()
     },
+    refreshVersionPreferences: () => { void refreshVersionPreferences(current).catch(fail) },
     dispose: () => {
       invalidateInstalled()
       packages.dispose()

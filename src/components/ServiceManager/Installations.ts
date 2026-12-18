@@ -1,7 +1,7 @@
-import { request, type Installation, type Service } from "../../bridge"
+import { request, type Installation, type Service, type VersionPreferenceChange } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { InstalledController, InstallationsController } from "../../core/Module/ModuleInstalledItem"
-import { VersionPreferencesStore, type VersionPreferences } from "../../core/Module/VersionPreferences"
+import { sameScanDirectories, VersionPreferencesStore, type VersionPreferences } from "../../core/Module/VersionPreferences"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 import type { ServiceManagerProvider } from "./Provider"
@@ -13,7 +13,8 @@ function discovery(module: string, client: TableClient, current: () => boolean, 
     module,
     {
       read: () => request<VersionPreferences>(module + "Preferences.get"),
-      save: (values) => request<VersionPreferences>(module + "Preferences.save", values),
+      save: (value, expected) => request<VersionPreferences>(
+        module + "Preferences.saveChecked", { value, expected } satisfies VersionPreferenceChange),
     },
     current,
   )
@@ -33,14 +34,16 @@ function discovery(module: string, client: TableClient, current: () => boolean, 
       const pending = removed
       await preferences.load()
       if (!current()) return []
-      const report = await client.scanReport(preferences.directories(), force)
+      const dirs = [...preferences.directories()]
+      const selected = preferences.confirmed()
+      const report = await client.scanReport(dirs, force)
       if ((pending || selectFirst) && pending === removed && current() && !report.error) {
         const remaining = report.items.filter(item => item.bin !== pending?.bin && item.version)
         const first = remaining[0]
         try {
-          // Recheck in the serialized save so a newer user choice wins.
-          if (first) await preferences.choose(first.bin, () =>
-            pending === removed && !remaining.some(item => item.bin === preferences.confirmed()))
+          if (first) await preferences.choose(first.bin, (_, profile) =>
+            pending === removed && profile.selected === selected && sameScanDirectories(profile.dirs, dirs) &&
+            !remaining.some(item => item.bin === profile.selected))
           if (pending === removed) removed = undefined
         } catch (error) {
           if (current()) fail(error)
@@ -56,8 +59,8 @@ function discovery(module: string, client: TableClient, current: () => boolean, 
 function bindings(module: string, name: string, client: TableClient, current: () => boolean,
   preferences: VersionPreferencesStore, list: InstallationsController<Installation>) {
   const verified = (bin: string) => list.installations().some((item) => item.bin === bin)
-  const select = async (bin: string, allowed = () => true) => {
-    await preferences.choose(bin, path => allowed() && verified(path))
+  const select = async (bin: string, allowed: (profile: VersionPreferences) => boolean = () => true) => {
+    await preferences.choose(bin, (path, profile) => allowed(profile) && verified(path))
     if (current()) list.selected.set(verified(preferences.confirmed()) ? preferences.confirmed() : "")
   }
   const provider: ServiceManagerProvider<Installation> = {
@@ -78,7 +81,7 @@ function bindings(module: string, name: string, client: TableClient, current: ()
     directories: {
       get: preferences.directories,
       choose: client.chooseScanDirectory,
-      load: () => preferences.load(),
+      load: () => preferences.load(true),
       save: preferences.saveDirectories,
       refresh: async () => current() && list.refreshAfterChange(),
     },
@@ -106,7 +109,7 @@ export function serviceInstallationTable(module: string, name: string, client: S
           const state = await options.switchVersion(bin)
           if (state.state === "running" && state.bin === bin) {
             try {
-              await select(bin, () => source.confirmedSelection() === previous)
+              await select(bin, profile => profile.selected === previous)
             } catch (error) {
               if (current()) fail(error)
             }

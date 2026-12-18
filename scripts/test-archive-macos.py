@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import runpy
 import subprocess
+import sys
 import tempfile
 
 
@@ -54,9 +55,11 @@ def test_archive(app, worker):
             line.split()[0] for line in subset}
         assert any(licenses.glob("rustix-*/LICENSE*"))
         migration = unpacked / "Migration Tools" / "llama.cpp"
-        for name in ("README.md", "export.py", "Export.cjs"):
+        for name in ("README.md", "Version Notes.md", "export.py", "Export.cjs"):
             assert (migration / name).read_bytes() == (
                 release["ROOT"] / "scripts" / "legacy-llama" / name).read_bytes()
+        help_text = subprocess.check_output([sys.executable, migration / "export.py", "--help"], text=True)
+        assert "--version-notes" in help_text
         digest = hashlib.sha256(output.read_bytes()).digest()
         linked = private / "worker-link"
         linked.symlink_to(worker)

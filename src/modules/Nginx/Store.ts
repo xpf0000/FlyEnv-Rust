@@ -1,14 +1,10 @@
 import { signal } from "nsh"
-import { BackendError, request } from "../../bridge"
+import { BackendError, request, type VersionPreferenceChange, type VersionPreferences as NginxPreferences } from "../../bridge"
 import { nginx, type Installation } from "./Api"
 import { fail as notifyFailure, notify } from "../../core/Notification"
 import { InstalledController } from "../../core/Module/ModuleInstalledItem"
+import { checkScanDirectories } from "../../core/Module/VersionPreferences"
 
-interface NginxPreferences {
-  dirs: string[]
-  notes: Record<string, string>
-  selected: string
-}
 const emptyProfile: NginxPreferences = { dirs: [], notes: {}, selected: "" }
 export const profile = signal<NginxPreferences>(emptyProfile)
 export const profileLoaded = signal(false)
@@ -17,7 +13,9 @@ let profileRevision = 0
 function persistProfile(change: (saved: NginxPreferences) => NginxPreferences) {
   profileRevision++
   const write = writes.then(async () => {
-    const next = await request<NginxPreferences>("nginxPreferences.save", change(profile()))
+    const expected = await request<NginxPreferences>("nginxPreferences.get")
+    const next = await request<NginxPreferences>("nginxPreferences.saveChecked",
+      { expected, value: change(expected) } satisfies VersionPreferenceChange)
     profile.set(next)
   })
   writes = write.catch(fail)
@@ -34,7 +32,8 @@ async function readProfile(current: () => boolean) {
   profileLoaded.set(true)
 }
 export async function ensureProfile() {
-  if (!profileLoaded()) await readProfile(() => true)
+  await writes
+  await readProfile(() => true)
 }
 export async function loadProfile(current = () => true) {
   try {
@@ -46,6 +45,15 @@ export async function loadProfile(current = () => true) {
     return false
   }
   return scan(false)
+}
+export async function refreshVersionPreferences(current: () => boolean) {
+  const revision = ++profileRevision
+  await writes
+  await readProfile(current)
+  if (current() && await refreshAfterChange() && profileRevision === revision) {
+    const bin = profile().selected
+    if (bin && installations().some(item => item.bin === bin)) selected.set(bin)
+  }
 }
 export function selectVersion(bin: string) {
   selected.set(bin)
@@ -59,8 +67,11 @@ export function saveNote(bin: string, value: string) {
     return { ...saved, notes }
   })
 }
-export async function saveDirs(dirs: string[]) {
-  await persistProfile(saved => ({ ...saved, dirs }))
+export async function saveDirs(dirs: string[], expected?: readonly string[]) {
+  await persistProfile(saved => {
+    checkScanDirectories(saved.dirs, expected)
+    return { ...saved, dirs }
+  })
 }
 export function fail(err: unknown) {
   const keys: Record<string, string> = {

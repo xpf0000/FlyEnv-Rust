@@ -1,0 +1,79 @@
+[
+  {
+    "id": "LVER01",
+    "owner": "扫描目录与已保存的安装选择",
+    "source": [
+      "src/render/components/ServiceManager/customPath.vue",
+      "src/fork/util/Version.ts",
+      "src/render/store/app.ts",
+      "src/render/core/Module/Module.ts"
+    ],
+    "implementation": [
+      "crates/application/src/version_migration/source.rs",
+      "crates/application/src/version_migration/install.rs",
+      "src/core/Module/VersionPreferences.ts",
+      "src/components/ServiceManager/Installations.ts"
+    ],
+    "acceptance": "docs/v1/modules/legacy-data.md",
+    "depends": ["user.json copy", "module preference owner", "normal installation scan and cache"],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {"macos": "OS_VERIFIED", "windows": "N/A", "linux": "N/A"},
+    "reviews": {
+      "pre": "docs/v1/reviews/legacy-version-preferences-pre.md",
+      "post": "docs/v1/reviews/legacy-version-preferences-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/legacy-versions/README.md",
+      "docs/v1/evidence/macos/legacy-versions/round-trip.log"
+    ],
+    "platformRuns": {"macos": {
+      "command": "python3 -B tests/parity/version-notes/run.py --native-nginx /opt/homebrew/bin/nginx",
+      "exitCode": 0,
+      "artifact": "docs/v1/evidence/macos/legacy-versions/round-trip.log"
+    }}
+  },
+  {
+    "id": "LVER02",
+    "owner": "独立导出与匹配旧版安装备注",
+    "source": ["src/render/util/InstalledVersionNote.ts", "src/render/store/app.ts"],
+    "implementation": [
+      "crates/application/src/version_migration/source.rs",
+      "crates/application/src/version_migration/install.rs"
+    ],
+    "acceptance": "docs/v1/modules/legacy-data.md",
+    "depends": ["original Electron storage copy", "explicit note export", "verified installation identity"],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {"macos": "OS_VERIFIED", "windows": "N/A", "linux": "N/A"},
+    "reviews": {
+      "pre": "docs/v1/reviews/legacy-version-preferences-pre.md",
+      "post": "docs/v1/reviews/legacy-version-preferences-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/legacy-versions/README.md",
+      "docs/v1/evidence/macos/legacy-versions/round-trip.log"
+    ],
+    "platformRuns": {"macos": {
+      "command": "python3 -B tests/parity/version-notes/run.py --native-nginx /opt/homebrew/bin/nginx",
+      "exitCode": 0,
+      "artifact": "docs/v1/evidence/macos/legacy-versions/round-trip.log"
+    }}
+  },
+  {
+    "id": "LVER03",
+    "owner": "设置页的显式选取、预览、取消及结果",
+    "source": ["src/main/core/ConfigManager.ts", "src/render/util/InstalledVersionNote.ts"],
+    "implementation": ["src/modules/Setup/LegacyVersions.tsx", "crates/application/src/version_migration.rs"],
+    "acceptance": "docs/v1/modules/legacy-data.md",
+    "depends": ["LVER01", "LVER02", "macOS native Open panel"],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "N/A"},
+    "reviews": {
+      "pre": "docs/v1/reviews/legacy-version-preferences-pre.md",
+      "post": "docs/v1/reviews/legacy-version-preferences-post.md"
+    },
+    "evidence": ["docs/v1/evidence/macos/legacy-versions/README.md"]
+  }
+]

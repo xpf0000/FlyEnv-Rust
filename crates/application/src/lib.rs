@@ -11,6 +11,8 @@ pub mod registry;
 mod routes;
 mod settings;
 mod terminal;
+#[cfg(target_os = "macos")]
+mod version_migration;
 mod visibility;
 
 pub use composition::legacy_transfer_route;
@@ -33,6 +35,8 @@ pub struct AppContext {
     preference_operations: std::sync::Mutex<()>,
     #[cfg(target_os = "macos")]
     legacy_preferences: settings::legacy::Import,
+    #[cfg(target_os = "macos")]
+    legacy_versions: version_migration::Import,
 }
 
 impl AppContext {
@@ -98,6 +102,8 @@ impl AppContext {
             preference_operations: Default::default(),
             #[cfg(target_os = "macos")]
             legacy_preferences: Default::default(),
+            #[cfg(target_os = "macos")]
+            legacy_versions: Default::default(),
         }
     }
 
@@ -227,6 +233,18 @@ impl AppContext {
             #[cfg(target_os = "macos")]
             ("settings", "cancelLegacyPreferences") => {
                 routes::encode(self.legacy_preferences.cancel(routes::parse(body)?)?)
+            }
+            #[cfg(target_os = "macos")]
+            ("settings", "previewLegacyVersions") => {
+                routes::encode(self.legacy_versions.preview(self, routes::parse(body)?)?)
+            }
+            #[cfg(target_os = "macos")]
+            ("settings", "applyLegacyVersions") => {
+                routes::encode(self.legacy_versions.apply(self, routes::parse(body)?)?)
+            }
+            #[cfg(target_os = "macos")]
+            ("settings", "cancelLegacyVersions") => {
+                routes::encode(self.legacy_versions.cancel(routes::parse(body)?)?)
             }
             ("application", "log") => {
                 #[derive(serde::Deserialize)]
@@ -399,10 +417,30 @@ impl AppContext {
                     .ok_or_else(|| Error::new("unsupported_capability", name))?;
                 match op {
                     "get" => routes::encode(prefs.get_preferences()?),
-                    "save" => {
-                        let value = prefs.save_preferences(routes::parse(body)?)?;
-                        registry.preferences_saved(module.manifest().type_flag, &value.dirs)?;
-                        routes::encode(value)
+                    "save" | "saveChecked" => {
+                        registry.with_version_preferences(module.manifest().type_flag, || {
+                            let submitted = if op == "saveChecked" {
+                                #[derive(serde::Deserialize)]
+                                #[serde(deny_unknown_fields)]
+                                struct Checked {
+                                    expected: flyenv_module_api::preferences::VersionPreferences,
+                                    value: flyenv_module_api::preferences::VersionPreferences,
+                                }
+                                let change: Checked = routes::parse(body)?;
+                                if prefs.get_preferences()? != change.expected {
+                                    return Err(Error::new(
+                                        "conflict",
+                                        "The module preferences changed. Try again.",
+                                    ));
+                                }
+                                change.value
+                            } else {
+                                routes::parse(body)?
+                            };
+                            let value = prefs.save_preferences(submitted)?;
+                            registry.preferences_saved(module.manifest().type_flag, &value.dirs)?;
+                            routes::encode(value)
+                        })
                     }
                     _ => Err(Error::new(
                         "unknown_operation",

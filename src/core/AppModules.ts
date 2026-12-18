@@ -41,6 +41,7 @@ export interface ModuleDefinition {
   monitor?(): boolean
   inUse?(): boolean
   refreshInstalled?(): void
+  refreshVersionPreferences?(): void
   tick?(): void
   dirty?(): boolean
   canLeave?(): Promise<boolean>

@@ -2,6 +2,7 @@ import { mount, signal, Text, View } from "nsh"
 import { Window } from "nsh/desktop"
 import { Action, Header, panel } from "../../src/components/UI"
 import { Directories, DirectoryButton } from "../../src/components/ServiceManager/Directories"
+import { checkScanDirectories } from "../../src/core/Module/VersionPreferences"
 import "../../src/components/ServiceManager/Index"
 import { locale } from "../../src/lang"
 
@@ -10,7 +11,7 @@ const a = "/Volumes/Dev Tools/已安装"
 const b = "/Users/fixture/Runtime"
 const c = "/Users/fixture/New SDK"
 const long = "/Volumes/Build Tools/开发环境/" + "SDK and Packages/".repeat(6)
-const scenarios = ["nginx", "composer", "unchanged", "read", "write", "partial", "unmount", "unmount-failure", "reopen", "reverted"] as const
+const scenarios = ["nginx", "composer", "unchanged", "read", "write", "partial", "unmount", "unmount-failure", "reopen", "reverted", "external-change"] as const
 type Scenario = typeof scenarios[number]
 
 function DirectoryCase(p: { scenario: Scenario }) {
@@ -43,9 +44,13 @@ function DirectoryCase(p: { scenario: Scenario }) {
     },
     choose: async () => {
       picks.update(n => n + 1)
+      if (mode === "external-change" && picks() === 1) {
+        saved.update(current => [...current, "/Volumes/Imported Versions"])
+      }
       return choices.shift() ?? null
     },
-    save: async (next: string[]) => {
+    save: async (next: string[], baseline?: readonly string[]) => {
+      checkScanDirectories(saved(), baseline)
       writes.update(rows => [...rows, [...next]])
       if (mode === "write" && writes().length === 1) {
         await pause()

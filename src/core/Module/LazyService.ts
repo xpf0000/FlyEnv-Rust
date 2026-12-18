@@ -2,7 +2,7 @@ import { signal } from "nsh"
 import type { ModuleDefinition } from "../AppModules"
 
 type Runtime = Required<Pick<ModuleDefinition, "page">> &
-  Pick<ModuleDefinition, "service" | "startupTargets" | "groupControl" | "refreshInstalled" | "monitor" | "tick" | "dirty" | "dispose" | "inUse" | "canLeave"> & {
+  Pick<ModuleDefinition, "service" | "startupTargets" | "groupControl" | "refreshInstalled" | "refreshVersionPreferences" | "monitor" | "tick" | "dirty" | "dispose" | "inUse" | "canLeave"> & {
     initialize(): Promise<boolean>
   }
 type Metadata = Omit<ModuleDefinition, keyof Runtime>
@@ -62,6 +62,11 @@ export function lazyModule(metadata: Metadata, create: (current: () => boolean) 
     monitor: () => !!runtime()?.monitor?.(),
     tick: () => runtime()?.tick?.(),
     refreshInstalled: () => runtime()?.refreshInstalled?.(),
+    refreshVersionPreferences: () => {
+      const owner = runtime()
+      if (owner?.refreshVersionPreferences) owner.refreshVersionPreferences()
+      else owner?.refreshInstalled?.()
+    },
     dirty: () => !!runtime()?.dirty?.(),
     canLeave: () => runtime()?.canLeave?.() ?? Promise.resolve(true),
     inUse: () => !!runtime()?.inUse?.(),

@@ -151,11 +151,14 @@ fn stop_all(
     Ok(json!(format!("{flag} stopped ({})", stopped.join(", "))))
 }
 
-fn remember(module: &dyn SoftwareModule, bin: &Path) -> Result<()> {
+fn remember(registry: &ModuleRegistry, module: &dyn SoftwareModule, bin: &Path) -> Result<()> {
     if let Some(provider) = module.preferences() {
-        let mut profile = provider.get_preferences()?;
-        profile.selected = bin.to_string_lossy().into_owned();
-        provider.save_preferences(profile)?;
+        registry.with_version_preferences(module.manifest().type_flag, || {
+            let mut profile = provider.get_preferences()?;
+            profile.selected = bin.to_string_lossy().into_owned();
+            provider.save_preferences(profile)?;
+            Ok(())
+        })?;
     }
     Ok(())
 }
@@ -232,7 +235,7 @@ service lifecycle tools."
                     }
                 }
                 if single(flag)
-                    && let Err(error) = remember(module.as_ref(), bin)
+                    && let Err(error) = remember(registry, module.as_ref(), bin)
                 {
                     tracing::warn!(
                         flag,

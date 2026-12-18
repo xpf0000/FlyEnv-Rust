@@ -14,6 +14,7 @@ import { Visibility } from "./Visibility"
 import About from "./About"
 import EditorSettings from "./EditorSettings"
 import { LegacyPreferences } from "./LegacyPreferences"
+import { LegacyVersions } from "./LegacyVersions"
 
 export default function Settings(p: { modules: AppModules; tab: { (): string; set(v: string): void } }) {
   return (
@@ -94,8 +95,9 @@ function Appearance(p: { modules: AppModules }) {
             </View>
           </View>
           <If when={platform.os === "macos"}>
-            <View class="items-start">
+            <View class="flex-row flex-wrap gap-2">
               <LegacyPreferences modules={p.modules} id="settings-legacy-preferences" />
+              <LegacyVersions modules={p.modules} />
             </View>
           </If>
         </View>

@@ -77,6 +77,15 @@ impl Catalog {
             .collect())
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn version_modules(&self, registry: &ModuleRegistry) -> Result<Vec<String>> {
+        Ok(self
+            .visible_modules(registry)?
+            .into_iter()
+            .filter(|id| self.runtime.services.slot(id).is_some())
+            .collect())
+    }
+
     pub(crate) fn new(root: &Path) -> Self {
         #[cfg(unix)]
         {

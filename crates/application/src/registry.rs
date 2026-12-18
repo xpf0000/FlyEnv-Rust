@@ -15,6 +15,7 @@ struct Entry {
     create: Factory,
     instance: Mutex<Option<Module>>,
     lifecycle: std::sync::RwLock<()>,
+    preferences: Mutex<()>,
 }
 
 #[derive(Default)]
@@ -94,6 +95,7 @@ impl ModuleRegistry {
                 create: Box::new(create),
                 instance: Mutex::default(),
                 lifecycle: Default::default(),
+                preferences: Default::default(),
             },
         );
         Ok(())
@@ -168,6 +170,19 @@ impl ModuleRegistry {
         Ok(())
     }
 
+    pub(crate) fn with_version_preferences<T>(
+        &self,
+        id: &str,
+        action: impl FnOnce() -> Result<T>,
+    ) -> Result<T> {
+        let entry = self
+            .entries
+            .get(id)
+            .ok_or_else(|| Error::new("unknown_module", id))?;
+        let _guard = lock(&entry.preferences)?;
+        action()
+    }
+
     #[cfg(target_os = "macos")]
     pub(crate) fn command_item(
         &self,
@@ -213,6 +228,18 @@ impl ModuleRegistry {
         let mut list = entry.lists.snapshot()?;
         list.module = id.to_owned();
         Ok(list)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn scan_identities(
+        &self,
+        list: &crate::installed::InstalledList,
+    ) -> Result<Option<crate::installed::Identities>> {
+        self.entries
+            .get(list.module.as_str())
+            .ok_or_else(|| Error::new("unknown_module", &list.module))?
+            .lists
+            .scan_identities(list)
     }
 
     pub(crate) fn installed(

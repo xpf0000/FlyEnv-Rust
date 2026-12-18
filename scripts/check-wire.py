@@ -180,7 +180,7 @@ def main():
         else:
             features.pop("llama-cpp")
             for name in tuple(common):
-                if name.startswith("LegacyPreference"):
+                if name.startswith(("LegacyPreference", "LegacyVersion")):
                     common.pop(name)
     samples(common, data["common"])
     if data["modules"].keys() != features.keys():

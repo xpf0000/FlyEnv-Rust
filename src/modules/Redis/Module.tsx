@@ -7,7 +7,7 @@ import { redisNavigation } from "./Navigation"
 import "./lang"
 import { lazyService } from "../../core/Module/LazyService"
 import { platform, View } from "nsh"
-import { request, type Installation } from "../../bridge"
+import { request, type Installation, type VersionPreferenceChange } from "../../bridge"
 import { RedisSelection, type RedisPreferences } from "./Selection"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { type ModuleDefinition } from "../../core/AppModules"
@@ -41,7 +41,8 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
   }, current)
   const selection = new RedisSelection({
     read: () => request<RedisPreferences>("redisPreferences.get"),
-    save: (profile) => request<RedisPreferences>("redisPreferences.save", profile),
+    save: (value, expected) => request<RedisPreferences>(
+      "redisPreferences.saveChecked", { value, expected } satisfies VersionPreferenceChange),
   }, current)
   const service = new InstalledController<Installation>({
     scan: (force) => redis.scanReport(selection.directories(), force),
@@ -104,7 +105,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
     directories: {
       get: selection.directories,
       choose: redis.chooseScanDirectory,
-      load: () => selection.load(),
+      load: () => selection.load(true),
       save: selection.saveDirectories,
       refresh: async () => current() && service.refreshAfterChange(),
     },
@@ -188,6 +189,11 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
     inUse: () => service.serviceInUse() || commander.opening() || !!files?.busy() || operations.pending() || sessions.owns("redis"),
     tick: () => { void service.refreshStatus(); void commander.tick() },
     refreshInstalled: () => void service.refreshAfterChange(),
+    refreshVersionPreferences: () => {
+      void selection.load(true).then(() => {
+        if (current()) return service.refreshAfterChange()
+      }).catch(fail)
+    },
     dispose: () => {
       commander.dispose()
       operations.dispose()

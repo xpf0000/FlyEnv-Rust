@@ -35,4 +35,33 @@ pub(super) fn samples(
     common.insert("LegacyPreferenceChange", preview["appearance"].clone());
     common.insert("LegacyPreferencePreview", json!([preview]));
     common.insert("LegacyPreferenceCommit", json!([applied]));
+
+    let directory = source.path().join("scan directory");
+    fs::create_dir(&directory).unwrap();
+    fs::write(
+        &path,
+        json!({
+            "setup":{"nginx":{"dirs":[directory]}},
+            "server":{"nginx":{"current":{
+                "version":"1.2.3","bin":directory.join("bin/nginx"),"path": directory
+            }}}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let args = json!({"preferences":path});
+    let preview = call("settings.previewLegacyVersions", args.clone());
+    let applied = call(
+        "settings.applyLegacyVersions",
+        json!({"token":preview["token"]}),
+    );
+    common.insert("LegacyVersionSources", json!([args]));
+    common.insert(
+        "LegacyVersionIdentity",
+        json!([preview["modules"][0]["selection"]]),
+    );
+    common.insert("LegacyVersionCandidate", preview["modules"].clone());
+    common.insert("LegacyVersionPreview", json!([preview]));
+    common.insert("LegacyVersionOutcome", applied["modules"].clone());
+    common.insert("LegacyVersionCommit", json!([applied]));
 }

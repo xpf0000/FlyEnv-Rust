@@ -1,5 +1,7 @@
 # 从旧版 FlyEnv 迁移 llama.cpp
 
+同一工具也支持[导出已安装版本备注](Version%20Notes.md)。
+
 退出旧版 FlyEnv，分别复制 Electron 用户资料目录和 `server/llama-cpp` 数据目录。macOS 的资料目录通常在 `~/Library/Application Support/FlyEnv`。从 PhpWebStudy 升级的安装可能仍使用 `~/Library/Application Support/PhpWebStudy`。资料副本需要包含 `IndexedDB`。保留数据副本中的 `models` 和 `runtimes`，供后续原生导入使用。旧版若指定自定义模型目录，另外复制该目录或放进数据副本的 `models`。在 `--source-models-root` 填写复制前的绝对路径。
 
 打开 macOS ZIP 中的 `Migration Tools/llama.cpp`，或在源码检出中进入 `scripts/legacy-llama`。导出需要 Python 3 和独立 Electron。实测 Electron 39.8.10。

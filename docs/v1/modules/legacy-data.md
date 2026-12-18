@@ -4,7 +4,7 @@
 
 llama.cpp 的独立副本已在生产原生窗口验证。[插件旧数据](../evidence/macos/llama-legacy/README.md) LPREF01–03 的应用偏好导入可从首次引导和设置页进入。已验证语言、主题、编辑器、模块显隐、回滚和并存。[应用偏好实窗](../evidence/macos/legacy-preferences/README.md) · [前审](../reviews/legacy-application-preferences-pre.md) · [后审](../reviews/legacy-application-preferences-post.md)
 
-扫描目录、版本选中与备注的独立前审核对了原版配置、原生缓存及包装器差异。它们使用不同的旧数据来源。[版本偏好前审](../reviews/legacy-version-preferences-pre.md)
+LVER01–03 使用 **设置 → 导入旧版软件版本设置**。扫描目录与选中项来自旧 `user.json`，备注由 macOS ZIP 的 `Migration Tools/llama.cpp/Version Notes.md` 指引从已退出的 Electron 资料副本导出。预览后确认才保存目录、探测安装并恢复匹配的选择和备注。先提交通过确认的规范目录，再走普通模块的版本列表和缓存。现有版本选择和同安装的备注保留。扫描失败时保留独立提交的目录，结果逐模块报告。[前审](../reviews/legacy-version-preferences-pre.md) · [真实备份、失败回归与窗口证据](../evidence/macos/legacy-versions/README.md)
 
 - 允许用户分别选取旧设置与服务根，预览将迁移的内容、目标与已有冲突。先按实际文件身份和权限验证输入。
 - 使用独立目标验证第一次导入、重复执行、同名冲突、部分失败及回滚。校验源副本中的数据、配置和凭证在流程前后逐字节一致。

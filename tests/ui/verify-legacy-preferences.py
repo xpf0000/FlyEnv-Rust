@@ -35,15 +35,15 @@ def viewport(width, height):
             f'expect(size?.width).toBe({width})\nexpect(size?.height).toBe({height})\n')
 
 
-def choose(step, helper, source):
+def choose(step, helper, source, *, control=IMPORT + "-choose", action="import-private-legacy-preferences"):
     command = subprocess.check_output(["/bin/ps", "-axo", "pid=,ppid=,command="], text=True)
     rows = [line.split(None, 2) for line in command.splitlines() if len(line.split(None, 2)) == 3]
     runners = {pid for pid, parent, args in rows if parent == str(os.getpid())
                and Path(args.split()[0]).name == "nsh" and args.split()[1:3] == ["run", "App.tsx"]}
     [pid] = [pid for pid, parent, args in rows if parent in runners
              and f"/{HOST} --dev-server " in args and "--app-id com.flyenv.native.poc" in args]
-    with subprocess.Popen([helper, pid, HOST, "import-private-legacy-preferences", source]) as panel:
-        step(press(IMPORT + "-choose"))
+    with subprocess.Popen([helper, pid, HOST, action, source]) as panel:
+        step(press(control))
         assert panel.wait(timeout=25) == 0, f"Native Open panel helper returned {panel.returncode}"
     paths = [str(source), str(source).removeprefix("/private")]
     step(f'await app.waitUntil(() => {json.dumps(paths)}.some(path => app.texts().includes(path)), '

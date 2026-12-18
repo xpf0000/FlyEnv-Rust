@@ -165,6 +165,49 @@ export interface LegacyPreferenceCommit {
   settings: AppPreferences
   startup: ModuleStartup
 }
+export interface VersionPreferences {
+  dirs: string[]
+  notes: Record<string,string>
+  selected: string
+}
+export interface VersionPreferenceChange {
+  expected: VersionPreferences
+  value: VersionPreferences
+}
+export interface LegacyVersionSources {
+  preferences?: string
+  notes?: string
+}
+export interface LegacyVersionIdentity {
+  bin: string
+  path: string
+  version: string
+}
+export interface LegacyVersionCandidate {
+  module: string
+  directories: string[]
+  selection?: LegacyVersionIdentity
+  notes: number
+  invalidEntries: number
+}
+export interface LegacyVersionPreview {
+  token: string
+  modules: LegacyVersionCandidate[]
+  unavailable: string[]
+}
+export interface LegacyVersionOutcome {
+  module: string
+  changed: boolean
+  directories: number
+  selected?: string
+  notes: number
+  warnings: string[]
+  error?: WireError
+}
+export interface LegacyVersionCommit {
+  modules: LegacyVersionOutcome[]
+  unavailable: string[]
+}
 export interface InstalledQuery {
   targets: ListTarget[]
   mode: QueryMode

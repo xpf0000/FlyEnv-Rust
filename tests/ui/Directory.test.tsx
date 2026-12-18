@@ -123,6 +123,22 @@ test("pending write locks actions and dismissal, retry reuses the same choice", 
   await check(app, "scans", [[a, b]])
 })
 
+test("reloading a stale directory dialog keeps folders imported elsewhere", async () => {
+  const app = await launch("external-change")
+  const imported = "/Volumes/Imported Versions"
+  await app.press(entry)
+  await app.press(add)
+  await app.waitFor(retry)
+  await check(app, "saved", [a, imported])
+  await check(app, "writes", [])
+  await app.press(retry)
+  await app.waitUntil(() => app.texts().includes(imported))
+  await app.press(add)
+  await check(app, "saved", [a, imported, c])
+  await app.press(close)
+  await check(app, "scans", [[a, imported, c]])
+})
+
 test("close after partial success refreshes just the committed paths even if rescan fails", async () => {
   const app = await launch("partial")
   await app.press(entry)

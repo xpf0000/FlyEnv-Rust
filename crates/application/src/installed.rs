@@ -93,7 +93,7 @@ struct Flight {
 }
 
 #[cfg(target_os = "macos")]
-type Identities =
+pub(crate) type Identities =
     Arc<std::collections::BTreeMap<PathBuf, flyenv_platform::version_cache::Fingerprint>>;
 
 #[cfg(target_os = "macos")]
@@ -142,6 +142,13 @@ impl ListCache {
     #[cfg(target_os = "macos")]
     pub(crate) fn snapshot(&self) -> Result<InstalledList> {
         Ok(lock(&self.state)?.last.clone())
+    }
+    #[cfg(target_os = "macos")]
+    pub(crate) fn scan_identities(&self, list: &InstalledList) -> Result<Option<Identities>> {
+        let current = lock(&self.state)?;
+        Ok((current.last.state == ListStatus::Ready
+            && Arc::ptr_eq(&current.last.items, &list.items))
+        .then(|| Arc::clone(&current.identities)))
     }
     pub(crate) fn known_installations(&self) -> Result<Arc<[Installation]>> {
         Ok(Arc::clone(&lock(&self.state)?.last.items))

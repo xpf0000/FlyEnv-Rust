@@ -1,15 +1,27 @@
 import { signal } from "nsh"
+import type { VersionPreferences } from "../../bridge"
 
-export interface VersionPreferences {
-  dirs: string[]
-  notes: Record<string, string>
-  selected: string
-}
+export type { VersionPreferences }
 export interface VersionPreferencesStorage {
   read(): Promise<VersionPreferences>
-  save(profile: VersionPreferences): Promise<VersionPreferences>
+  save(profile: VersionPreferences, expected: VersionPreferences): Promise<VersionPreferences>
 }
 
+const generations = new Map<string, number>()
+const generation = (module: string) => generations.get(module) ?? 0
+export function invalidateVersionPreferences(module: string) {
+  generations.set(module, generation(module) + 1)
+}
+
+export class ScanDirectoriesChanged extends Error {
+  constructor() { super("Scan directories changed. Reload them before saving.") }
+}
+export function sameScanDirectories(current: readonly string[], expected: readonly string[]) {
+  return current.length === expected.length && current.every((path, index) => path === expected[index])
+}
+export function checkScanDirectories(current: readonly string[], expected?: readonly string[]) {
+  if (expected && !sameScanDirectories(current, expected)) throw new ScanDirectoriesChanged()
+}
 // A new runtime must observe any save already dispatched by the preceding owner.
 const pending = new Map<string, Promise<void>>()
 function ordered<T>(module: string, work: () => Promise<T>) {
@@ -23,6 +35,7 @@ function ordered<T>(module: string, work: () => Promise<T>) {
 export class VersionPreferencesStore {
   private profile = signal<VersionPreferences | null>(null)
   private reading?: Promise<void>
+  private observed = -1
 
   constructor(
     private readonly module: string,
@@ -34,35 +47,45 @@ export class VersionPreferencesStore {
   directories = () => this.profile()?.dirs ?? []
   note = (bin: string) => this.profile()?.notes[bin] ?? ""
 
-  load(refresh = false) {
-    if (this.profile() && !refresh) return Promise.resolve()
+  async load(refresh = false): Promise<void> {
+    if (this.profile() && this.observed === generation(this.module) && !refresh) return
     this.reading ??= ordered(this.module, async () => {
       if (!this.current()) return
+      const observed = generation(this.module)
       const profile = await this.store.read()
-      if (this.current()) this.profile.set(profile)
+      if (this.current() && observed === generation(this.module)) {
+        this.profile.set(profile)
+        this.observed = observed
+      }
     }).finally(() => { this.reading = undefined })
-    return this.reading
+    await this.reading
+    if (this.current() && this.observed !== generation(this.module)) await this.load()
   }
 
   private async update(change: (profile: VersionPreferences) => VersionPreferences | undefined) {
     if (!this.current()) return
-    await this.load()
     await ordered(this.module, async () => {
-      const profile = this.profile()
-      if (!this.current() || !profile) return
+      if (!this.current()) return
+      const observed = generation(this.module)
+      const profile = await this.store.read()
+      if (!this.current()) return
       const next = change(profile)
-      if (!next) return
-      const saved = await this.store.save(next)
-      if (this.current()) this.profile.set(saved)
+      const saved = next ? await this.store.save(next, profile) : profile
+      if (this.current() && observed === generation(this.module)) {
+        this.profile.set(saved)
+        this.observed = observed
+      }
     })
   }
 
-  async choose(bin: string, verified: (path: string) => boolean) {
-    if (!verified(bin)) return
-    await this.update(profile => verified(bin) ? { ...profile, selected: bin } : undefined)
+  async choose(bin: string, verified: (path: string, profile: VersionPreferences) => boolean) {
+    await this.update(profile => verified(bin, profile) ? { ...profile, selected: bin } : undefined)
   }
 
-  saveDirectories = (dirs: string[]) => this.update(profile => ({ ...profile, dirs }))
+  saveDirectories = (dirs: string[], expected?: readonly string[]) => this.update(profile => {
+    checkScanDirectories(profile.dirs, expected)
+    return { ...profile, dirs }
+  })
 
   forgetRemoved = (bin: string) => this.update(profile => {
     if (profile.selected !== bin && !Object.hasOwn(profile.notes, bin)) return

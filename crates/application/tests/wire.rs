@@ -334,6 +334,11 @@ fn serialize_bridge_contracts() {
     );
     common.insert("EditorPreferencePatch", json!([patch["editorConfig"]]));
     common.insert("AppPreferencePatch", json!([patch]));
+    let profile = call("nginxPreferences.get", Value::Null);
+    let checked = json!({"expected":profile, "value":profile});
+    let saved = call("nginxPreferences.saveChecked", checked.clone());
+    common.insert("VersionPreferences", json!([saved]));
+    common.insert("VersionPreferenceChange", json!([checked]));
     #[cfg(target_os = "macos")]
     legacy_preferences::samples(&mut common, &call);
     common.insert("ListTarget", json!(query.targets));

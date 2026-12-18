@@ -79,14 +79,15 @@ fn digest(text: &str) -> String {
     format!("{:x}", Sha256::digest(text.as_bytes()))
 }
 
-fn source(root: &Path, path: &Path) -> Result<String> {
+pub(crate) fn read_copy(root: &Path, path: &Path) -> Result<String> {
     if !path.is_absolute() {
         return Err(Error::new(
             "argument",
             "Choose an absolute backup file path",
         ));
     }
-    if path.canonicalize()?.starts_with(root.canonicalize()?) {
+    let canonical = path.canonicalize()?;
+    if root.try_exists()? && canonical.starts_with(root.canonicalize()?) {
         return Err(Error::new(
             "argument",
             "Choose an original configuration copy outside FlyEnv's data directory",
@@ -112,7 +113,7 @@ impl Import {
         }
         modules.retain(|module| supported.contains(*module));
         visibility::locked(root, || {
-            let raw = source(root, &input.path)?;
+            let raw = read_copy(root, &input.path)?;
             let receipt = digest(&raw);
             let before = Snapshot::read(root)?;
             let mut target = super::get(root).map_err(|error| Error::new("settings", error))?;
@@ -171,7 +172,7 @@ impl Import {
             pending.take().expect("validated preview")
         };
         visibility::locked(root, || {
-            if digest(&source(root, &plan.picked)?) != plan.source
+            if digest(&read_copy(root, &plan.picked)?) != plan.source
                 || Snapshot::read(root)? != plan.before
             {
                 return Err(Error::new(
