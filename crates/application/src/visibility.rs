@@ -4,15 +4,18 @@ use flyenv_shared::{Error, Result, preferences};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, path::Path};
 
-const FILE: &str = "module-visibility.json";
+pub(crate) const FILE: &str = "module-visibility.json";
 const CURRENT_VERSION: u32 = 1;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Preferences {
+pub(crate) struct Preferences {
     show_item: BTreeMap<String, bool>,
     #[serde(default)]
     onboarding_version: Option<u32>,
+    #[cfg(target_os = "macos")]
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    legacy_imports: std::collections::BTreeSet<String>,
 }
 
 #[derive(Deserialize)]
@@ -49,25 +52,50 @@ pub(crate) struct Completion {
     state: ModuleStartup,
 }
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     id != "settings" && !id.is_empty() && id.len() <= 160 && !id.chars().any(char::is_control)
 }
 
 impl Preferences {
+    fn initial(existing_user: bool) -> Self {
+        Self {
+            onboarding_version: Some(if existing_user { CURRENT_VERSION } else { 0 }),
+            ..Default::default()
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn read_current(root: &Path) -> Result<Self> {
+        crate::settings::legacy::read_consistently(root, |snapshot| match snapshot {
+            Some(snapshot) => match snapshot.visibility {
+                Some(bytes) => {
+                    serde_json::from_str(&bytes).map_err(|error| Error::new("settings", error))
+                }
+                None => Ok(Self::initial(snapshot.appearance.is_some())),
+            },
+            None => Self::read(root),
+        })
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn read_current(root: &Path) -> Result<Self> {
+        Self::read(root)
+    }
+
     fn items(self) -> Vec<VisibilityItem> {
         self.show_item
             .into_iter()
             .map(|(module, visible)| VisibilityItem { module, visible })
             .collect()
     }
-    fn startup(self) -> ModuleStartup {
+    pub(crate) fn startup(self) -> ModuleStartup {
         ModuleStartup {
             onboarding_version: self.onboarding_version.unwrap_or(CURRENT_VERSION),
             visibility: self.items(),
         }
     }
 
-    fn read(root: &Path) -> Result<Self> {
+    pub(crate) fn read(root: &Path) -> Result<Self> {
         if root.join(FILE).is_symlink() {
             return Err(Error::new(
                 "ownership",
@@ -83,17 +111,49 @@ impl Preferences {
         }
         let existing_user = previous.try_exists()?;
         if existing_user {
-            super::settings::get(root).map_err(|e| Error::new("settings", e))?;
+            super::settings::read_current(root).map_err(|e| Error::new("settings", e))?;
         }
-        Ok(Self {
-            show_item: BTreeMap::new(),
-            onboarding_version: Some(if existing_user { CURRENT_VERSION } else { 0 }),
-        })
+        Ok(Self::initial(existing_user))
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn imported_from(&self, receipt: &str) -> bool {
+        self.legacy_imports.contains(receipt)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn onboarding_pending(&self) -> bool {
+        self.onboarding_version == Some(0)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn restore_legacy(
+        &mut self,
+        visible: BTreeMap<String, bool>,
+        onboarding: u32,
+        receipt: String,
+    ) -> Vec<VisibilityItem> {
+        let mut restored = Vec::new();
+        for (module, visible) in visible {
+            if let std::collections::btree_map::Entry::Vacant(entry) =
+                self.show_item.entry(module.clone())
+            {
+                entry.insert(visible);
+                restored.push(VisibilityItem { module, visible });
+            }
+        }
+        self.onboarding_version = Some(
+            self.onboarding_version
+                .unwrap_or(CURRENT_VERSION)
+                .max(onboarding),
+        );
+        self.legacy_imports.insert(receipt);
+        restored
     }
 }
 
 pub(crate) fn get(root: &Path) -> Result<Vec<VisibilityItem>> {
-    Ok(Preferences::read(root)?.items())
+    Ok(Preferences::read_current(root)?.items())
 }
 
 struct VisibilityLock(fs::File);
@@ -127,22 +187,32 @@ fn persist(root: &Path, prefs: Preferences) -> Result<Preferences> {
     preferences::write(root, FILE, prefs).map_err(|e| Error::new("settings", e))
 }
 
+pub(crate) fn locked<T>(root: &Path, action: impl FnOnce() -> Result<T>) -> Result<T> {
+    let _lock = exclusive(root)?;
+    #[cfg(target_os = "macos")]
+    crate::settings::legacy::recover(root)?;
+    action()
+}
+
 pub(crate) fn startup(root: &Path) -> Result<ModuleStartup> {
     if root.join(FILE).try_exists()? {
-        return Ok(Preferences::read(root)?.startup());
+        return Ok(Preferences::read_current(root)?.startup());
     }
-    let _lock = exclusive(root)?;
+    locked(root, || read_or_initialize(root).map(Preferences::startup))
+}
+
+fn read_or_initialize(root: &Path) -> Result<Preferences> {
     let prefs = Preferences::read(root)?;
     if root.join(FILE).try_exists()? {
-        return Ok(prefs.startup());
+        return Ok(prefs);
     }
     // Record the original distinction before any normal preferences write.
-    Ok(persist(root, prefs)?.startup())
+    persist(root, prefs)
 }
 
 pub(crate) fn before_appearance_save(root: &Path) -> Result<()> {
     if !root.join(FILE).try_exists()? && !root.join("settings.json").try_exists()? {
-        startup(root)?;
+        read_or_initialize(root)?;
     }
     Ok(())
 }
@@ -160,7 +230,10 @@ pub(crate) fn complete(root: &Path, request: Complete) -> Result<Completion> {
     {
         return Err(Error::new("argument", "Invalid onboarding targets"));
     }
-    let _lock = exclusive(root)?;
+    locked(root, || complete_locked(root, request))
+}
+
+fn complete_locked(root: &Path, request: Complete) -> Result<Completion> {
     let mut prefs = Preferences::read(root)?;
     if prefs.onboarding_version.unwrap_or(CURRENT_VERSION) >= CURRENT_VERSION {
         return Ok(Completion {
@@ -187,7 +260,10 @@ pub(crate) fn update(root: &Path, patch: Patch) -> Result<Vec<VisibilityItem>> {
     {
         return Err(Error::new("argument", "Invalid visibility targets"));
     }
-    let _lock = exclusive(root)?;
+    locked(root, || update_locked(root, patch))
+}
+
+fn update_locked(root: &Path, patch: Patch) -> Result<Vec<VisibilityItem>> {
     let mut prefs = Preferences::read(root)?;
     if patch
         .onboarding_version

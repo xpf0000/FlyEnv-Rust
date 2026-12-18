@@ -3,6 +3,9 @@
 #[path = "wire/ai_cli.rs"]
 mod ai_cli;
 #[cfg(target_os = "macos")]
+#[path = "wire/legacy_preferences.rs"]
+mod legacy_preferences;
+#[cfg(target_os = "macos")]
 #[path = "wire/mcp.rs"]
 mod mcp;
 #[cfg(target_os = "macos")]
@@ -324,6 +327,15 @@ fn serialize_bridge_contracts() {
         )]),
     );
     common.insert("VisibilityItem", visibility);
+    let patch = json!({"accent":"#2468ac","editorConfig":{"fontSize":14}});
+    assert_eq!(
+        call("settings.patch", patch.clone())["editorConfig"]["fontSize"],
+        14.0
+    );
+    common.insert("EditorPreferencePatch", json!([patch["editorConfig"]]));
+    common.insert("AppPreferencePatch", json!([patch]));
+    #[cfg(target_os = "macos")]
+    legacy_preferences::samples(&mut common, &call);
     common.insert("ListTarget", json!(query.targets));
     common.insert("InstalledQuery", json!([query]));
     common.insert("InstalledList", results);

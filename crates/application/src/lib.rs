@@ -30,6 +30,9 @@ pub struct AppContext {
     terminal: Arc<TerminalRuntime>,
     admission: Arc<admission::Admission>,
     license: Arc<licensing::Authority>,
+    preference_operations: std::sync::Mutex<()>,
+    #[cfg(target_os = "macos")]
+    legacy_preferences: settings::legacy::Import,
 }
 
 impl AppContext {
@@ -92,6 +95,9 @@ impl AppContext {
             admission: modules.admission.clone(),
             modules,
             license,
+            preference_operations: Default::default(),
+            #[cfg(target_os = "macos")]
+            legacy_preferences: Default::default(),
         }
     }
 
@@ -148,6 +154,24 @@ impl AppContext {
         operation: &str,
         body: &str,
     ) -> Result<String> {
+        let _preference_operation = if name == "settings"
+            && matches!(
+                operation,
+                "get"
+                    | "patch"
+                    | "save"
+                    | "visibility"
+                    | "setVisibility"
+                    | "moduleStartup"
+                    | "completeOnboarding"
+                    | "previewLegacyPreferences"
+                    | "applyLegacyPreferences"
+                    | "cancelLegacyPreferences"
+            ) {
+            Some(flyenv_shared::lock(&self.preference_operations)?)
+        } else {
+            None
+        };
         match (name, operation) {
             ("settings", "licenseStatus") => {
                 routes::parse::<licensing::Empty>(body)?;
@@ -174,6 +198,35 @@ impl AppContext {
             }
             ("settings", "setVisibility") => {
                 routes::encode(visibility::update(&self.root, routes::parse(body)?)?)
+            }
+            #[cfg(target_os = "macos")]
+            ("settings", "previewLegacyPreferences") => {
+                let mut supported: std::collections::BTreeSet<_> = self
+                    .modules
+                    .manifests()
+                    .into_iter()
+                    .map(|module| module.type_flag.to_owned())
+                    .collect();
+                if supported.contains("php") {
+                    supported.insert("php-fpm".into());
+                }
+                if let Ok(plugins) = self.plugins.visible_modules(&self.modules) {
+                    supported.extend(plugins);
+                }
+                routes::encode(self.legacy_preferences.preview(
+                    &self.root,
+                    routes::parse(body)?,
+                    &supported,
+                )?)
+            }
+            #[cfg(target_os = "macos")]
+            ("settings", "applyLegacyPreferences") => routes::encode(
+                self.legacy_preferences
+                    .apply(&self.root, routes::parse(body)?)?,
+            ),
+            #[cfg(target_os = "macos")]
+            ("settings", "cancelLegacyPreferences") => {
+                routes::encode(self.legacy_preferences.cancel(routes::parse(body)?)?)
             }
             ("application", "log") => {
                 #[derive(serde::Deserialize)]
@@ -304,10 +357,12 @@ impl AppContext {
             ("settings", "get") => {
                 routes::encode(settings::get(&self.root).map_err(|e| Error::new("settings", e))?)
             }
-            ("settings", "save") => routes::encode(
-                settings::save(&self.root, routes::parse(body)?)
-                    .map_err(|e| Error::new("settings", e))?,
-            ),
+            ("settings", "save") => {
+                routes::encode(settings::save(&self.root, routes::parse(body)?)?)
+            }
+            ("settings", "patch") => {
+                routes::encode(settings::patch(&self.root, routes::parse(body)?)?)
+            }
             ("terminal", "catalogOpen") => {
                 use flyenv_module_api::package_catalog::{
                     CatalogChange, CatalogOpen, OfficialBrew,

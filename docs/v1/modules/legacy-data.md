@@ -2,7 +2,7 @@
 
 **状态**　原版目录识别及部分既有格式已复验。完整副本导入待接入。[原版路径、权限和实测](../reviews/legacy-data-pre.md)
 
-llama.cpp 的独立副本已在生产原生窗口验证。[插件旧数据](../evidence/macos/llama-legacy/README.md) 应用偏好另有固定原版输入及消费者前审。[偏好副本](../reviews/legacy-application-preferences-pre.md)
+llama.cpp 的独立副本已在生产原生窗口验证。[插件旧数据](../evidence/macos/llama-legacy/README.md) LPREF01–03 的应用偏好导入可从首次引导和设置页进入。已验证语言、主题、编辑器、模块显隐、回滚和并存。[应用偏好实窗](../evidence/macos/legacy-preferences/README.md) · [前审](../reviews/legacy-application-preferences-pre.md) · [后审](../reviews/legacy-application-preferences-post.md)
 
 - 允许用户分别选取旧设置与服务根，预览将迁移的内容、目标与已有冲突。先按实际文件身份和权限验证输入。
 - 使用独立目标验证第一次导入、重复执行、同名冲突、部分失败及回滚。校验源副本中的数据、配置和凭证在流程前后逐字节一致。

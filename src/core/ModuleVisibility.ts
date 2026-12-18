@@ -30,10 +30,10 @@ export class ModuleVisibility {
     this.modules.applyVisibility(Object.fromEntries(items.map(item => [item.module, item.visible])))
   }
 
-  async load() {
+  async load(showLoading = true) {
     this.active = true
     const epoch = ++this.epoch
-    this.state.set("loading")
+    if (showLoading) this.state.set("loading")
     try {
       // A late read cannot restore the pre-write snapshot.
       await this.queue

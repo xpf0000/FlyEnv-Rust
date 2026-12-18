@@ -1,0 +1,98 @@
+[
+  {
+    "id": "LPREF01",
+    "owner": "应用偏好与首次引导",
+    "source": [
+      "src/main/core/ConfigManager.ts",
+      "src/main/core/ModuleOnboardingConfig.ts",
+      "src/main/core/LanguageCoordinator.ts",
+      "src/render/core/ASide.ts"
+    ],
+    "implementation": [
+      "crates/application/src/settings/legacy/mapping.rs",
+      "src/modules/Setup/LegacyPreferences.tsx",
+      "src/app/Onboarding/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/legacy-data.md",
+    "depends": ["native preferences", "macOS module registration", "macOS file chooser"],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {"macos":"OS_VERIFIED","windows":"N/A","linux":"N/A"},
+    "reviews": {
+      "pre":"docs/v1/reviews/legacy-application-preferences-pre.md",
+      "post":"docs/v1/reviews/legacy-application-preferences-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/legacy-preferences/README.md",
+      "docs/v1/evidence/macos/legacy-preferences/window.log"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command":"python3 -B tests/ui/verify-legacy-preferences.py --original ../FlyEnv --screenshots-dir /tmp/flyenv-legacy-preferences-evidence",
+        "exitCode":0,
+        "artifact":"docs/v1/evidence/macos/legacy-preferences/window.log"
+      }
+    }
+  },
+  {
+    "id": "LPREF02",
+    "owner": "新旧应用偏好并存、快照确认与重复拒绝",
+    "source": [
+      "src/main/core/ConfigManager.ts",
+      "src/main/core/ModuleOnboardingConfig.ts",
+      "src/render/store/app.ts"
+    ],
+    "implementation": [
+      "crates/application/src/settings/legacy.rs",
+      "crates/application/src/settings.rs",
+      "crates/application/src/visibility.rs"
+    ],
+    "acceptance": "docs/v1/modules/legacy-data.md",
+    "depends": ["LPREF01"],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {"macos":"OS_VERIFIED","windows":"N/A","linux":"N/A"},
+    "reviews": {
+      "pre":"docs/v1/reviews/legacy-application-preferences-pre.md",
+      "post":"docs/v1/reviews/legacy-application-preferences-post.md"
+    },
+    "evidence": ["docs/v1/evidence/macos/legacy-preferences/README.md"],
+    "platformRuns": {
+      "macos": {
+        "command":"cargo test --locked --offline -p flyenv-application --lib settings::legacy",
+        "exitCode":0,
+        "artifact":"docs/v1/evidence/macos/legacy-preferences/README.md"
+      }
+    }
+  },
+  {
+    "id": "LPREF03",
+    "owner": "导入提交、开机恢复与运行消费者",
+    "source": [
+      "src/main/core/ConfigManager.ts",
+      "src/main/core/LanguageCoordinator.ts",
+      "src/main/Application.ts"
+    ],
+    "implementation": [
+      "crates/application/src/settings/legacy/transaction.rs",
+      "crates/application/src/settings.rs"
+    ],
+    "acceptance": "docs/v1/modules/legacy-data.md",
+    "depends": ["LPREF02"],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {"macos":"OS_VERIFIED","windows":"N/A","linux":"N/A"},
+    "reviews": {
+      "pre":"docs/v1/reviews/legacy-application-preferences-pre.md",
+      "post":"docs/v1/reviews/legacy-application-preferences-post.md"
+    },
+    "evidence": ["docs/v1/evidence/macos/legacy-preferences/README.md"],
+    "platformRuns": {
+      "macos": {
+        "command":"cargo test --locked --offline -p flyenv-application --lib --test onboarding --test editor_preferences",
+        "exitCode":0,
+        "artifact":"docs/v1/evidence/macos/legacy-preferences/README.md"
+      }
+    }
+  }
+]

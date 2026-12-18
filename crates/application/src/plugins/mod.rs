@@ -66,6 +66,17 @@ pub(crate) struct Catalog {
 }
 
 impl Catalog {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn visible_modules(&self, registry: &ModuleRegistry) -> Result<Vec<String>> {
+        Ok(self
+            .inspect_report(registry)?
+            .items
+            .into_iter()
+            .filter(|item| item.executable && item.enabled_preference != Some(false))
+            .map(|item| item.module)
+            .collect())
+    }
+
     pub(crate) fn new(root: &Path) -> Self {
         #[cfg(unix)]
         {

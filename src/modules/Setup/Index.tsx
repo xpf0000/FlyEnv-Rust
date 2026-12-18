@@ -13,6 +13,7 @@ import { PluginMarket } from "./Plugins/Index"
 import { Visibility } from "./Visibility"
 import About from "./About"
 import EditorSettings from "./EditorSettings"
+import { LegacyPreferences } from "./LegacyPreferences"
 
 export default function Settings(p: { modules: AppModules; tab: { (): string; set(v: string): void } }) {
   return (
@@ -21,7 +22,7 @@ export default function Settings(p: { modules: AppModules; tab: { (): string; se
         <Segments id="setup-tabs" value={p.tab()} onChange={v => p.tab.set(v)}
           items={["base", "module", "editor", "licenses", "about", "plugins"].map(value => ({ value, title: t("setup." + value) }))} />
       </View>
-      <If when={p.tab() === "base"}><Appearance /></If>
+      <If when={p.tab() === "base"}><Appearance modules={p.modules} /></If>
       <If when={p.tab() === "module"}><Visibility modules={p.modules} /></If>
       <If when={p.tab() === "editor"}><EditorSettings /></If>
       <If when={p.tab() === "licenses"}><License /></If>
@@ -30,7 +31,7 @@ export default function Settings(p: { modules: AppModules; tab: { (): string; se
     </View>
   )
 }
-function Appearance() {
+function Appearance(p: { modules: AppModules }) {
   const update = (changes: Partial<Preferences>) =>
     void saveSettings(changes).catch(fail)
   return (
@@ -92,6 +93,11 @@ function Appearance() {
               </Each>
             </View>
           </View>
+          <If when={platform.os === "macos"}>
+            <View class="items-start">
+              <LegacyPreferences modules={p.modules} id="settings-legacy-preferences" />
+            </View>
+          </If>
         </View>
       </Scroll>
     </View>

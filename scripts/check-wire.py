@@ -179,6 +179,9 @@ def main():
             data["modules"]["llama-cpp"] = json.loads(path.read_text())
         else:
             features.pop("llama-cpp")
+            for name in tuple(common):
+                if name.startswith("LegacyPreference"):
+                    common.pop(name)
     samples(common, data["common"])
     if data["modules"].keys() != features.keys():
         raise ValueError("module contract coverage differs")

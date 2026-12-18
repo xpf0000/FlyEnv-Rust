@@ -56,8 +56,17 @@ let llamaPicker = ["choose-private-folder", "import-private-config"].contains(Co
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
         .deletingLastPathComponent(), prefix: "flyenv-llama-legacy-window-")
+let legacyPreferencesPicker = CommandLine.arguments[3] == "import-private-legacy-preferences"
+    && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && {
+        let source = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        let profile = source.deletingLastPathComponent()
+        return source.lastPathComponent == "user.json" && profile.lastPathComponent == "original-profile"
+            && isPrivateFixture(profile.deletingLastPathComponent(), prefix: "flyenv-legacy-preferences-")
+    }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (flutterPicker || llamaPicker) ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
+      (flutterPicker || llamaPicker || legacyPreferencesPicker)
+                    ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
     exit(2)
@@ -512,10 +521,10 @@ func openPrivateConfig() -> Int32 {
     let packagedFixture = isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-mongodb-")
     guard (packagedFixture && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-")
             && file.lastPathComponent == "FlyEnv-Input.conf")
-            || (llamaPicker && file.lastPathComponent == "FlyEnv-Llama-Backup.json"),
+            || (llamaPicker && file.lastPathComponent == "FlyEnv-Llama-Backup.json") || legacyPreferencesPicker,
           (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     else { return 6 }
-    if llamaPicker {
+    if llamaPicker || legacyPreferencesPicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }
@@ -801,6 +810,7 @@ if action == "choose-private-folder" { exit(choosePrivateFolder()) }
 if ["export-private-config", "export-to-new-private-folder"].contains(action) { exit(exportPrivateConfig()) }
 if action == "decide-config-overwrite" { exit(decideConfigOverwrite()) }
 if action == "import-private-config" { exit(openPrivateConfig()) }
+if action == "import-private-legacy-preferences" && legacyPreferencesPicker { exit(openPrivateConfig()) }
 
 let deadline = Date().addingTimeInterval(14)
 while Date() < deadline && !application.isTerminated {

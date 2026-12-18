@@ -123,9 +123,47 @@ export interface AppPreferences {
   codeFont?: string
   editorConfig?: EditorConfig
 }
+export interface AppPreferencePatch {
+  locale?: AppLocale
+  theme?: AppTheme
+  accent?: string
+  trayStyle?: TrayStyle
+  appFont?: string
+  codeFont?: string
+  editorConfig?: EditorPreferencePatch
+}
+export interface EditorPreferencePatch {
+  theme?: EditorTheme
+  fontSize?: number
+  lineHeight?: number
+}
 export interface VisibilityItem {
   module: string
   visible: boolean
+}
+export interface LegacyPreferenceSource {
+  path: string
+  modules: string[]
+}
+export interface LegacyPreferenceApproval {
+  token: string
+}
+export type LegacyPreferenceWarning = "unsupportedLanguage" | "invalidPreference" | "unsupportedModules" | "existingVisibility"
+export interface LegacyPreferenceChange {
+  field: string
+  from: string
+  to: string
+}
+export interface LegacyPreferencePreview {
+  token: string
+  appearance: LegacyPreferenceChange[]
+  visibility: VisibilityItem[]
+  completesOnboarding: boolean
+  warnings: LegacyPreferenceWarning[]
+}
+export interface LegacyPreferenceCommit {
+  settings: AppPreferences
+  startup: ModuleStartup
 }
 export interface InstalledQuery {
   targets: ListTarget[]

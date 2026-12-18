@@ -1,9 +1,10 @@
-import { computed, Image, Scroll, signal, Text, View, windowSize } from "nsh"
+import { computed, Image, platform, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Button, Dialog, Toggle } from "nsh/base"
 import type { AppModules } from "../../core/AppModules"
 import { Action } from "../../components/UI/index"
 import { locale, registerMessages, t } from "../../lang/index"
 import { presetModuleLabels, presets, presetVisibility, type Preset } from "./Presets"
+import { LegacyPreferences } from "../../modules/Setup/LegacyPreferences"
 import php from "../../../assets/icons/onboarding/php.svg"
 import node from "../../../assets/icons/onboarding/nodejs.svg"
 import java from "../../../assets/icons/onboarding/java.svg"
@@ -126,6 +127,9 @@ export function Onboarding(p: { modules: AppModules }) {
               <Text class="text-sm text-foreground">{t("onboarding.all")}</Text>
             </Button>
             <View class="flex-row flex-wrap justify-end gap-2">
+              <If when={platform.os === "macos"}>
+                <LegacyPreferences modules={p.modules} id="onboarding-legacy-preferences" disabled={store.saving()} />
+              </If>
               <Action
                 id="onboarding-customize"
                 label={t("onboarding.customize")}

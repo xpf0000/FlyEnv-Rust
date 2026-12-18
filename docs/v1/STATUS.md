@@ -6,6 +6,7 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
+| 旧版应用偏好 | [LPREF01–03](modules/legacy-data.md) 首次引导及设置页经系统选择器通过预览、取消、导入和重开。两个窗口、权限拒写、目录同步 EIO、恢复及 DNS 提交前读取已复测。签名包与其他旧数据所有者继续验收。 [证据](evidence/macos/legacy-preferences/README.md) · [后审](reviews/legacy-application-preferences-post.md) |
 | 公共 Homebrew 安装入口 | [HBS01–10](modules/brew-setup.md) 的缺失页、取消和拒绝已在 OpenSearch 双语实窗复验。登录 PATH 顺序、统一入口和显式重检通过隔离测试，连续查询增加的 shell 和版本探测均为零。跨模块重挂、组合页及提权后的取消继续验收。 [实窗与登录检测](evidence/macos/brew-setup/) · [独立后审](reviews/brew-setup-post.md) |
 | llama.cpp 插件 | [LCP01–33](modules/llamacpp-plugin.md) 五个正式页面已接入 macOS arm64。官方 0.2.11 插件包市场安装及同版本重装、主窗口双语已验。正常版本页冷装两个官方运行时，真实推理、切版和运行中卸载通过。原版 Electron 副本经生产 AppKit 选择器完成取消、导入和重开。55 项定向 Rust 回归通过。跨版本插件包更新、更多原版同态复拍和签名包内导入待验。 [运行时实测](evidence/macos/llama-runtime/README.md) · [旧数据副本](evidence/macos/llama-legacy/README.md) · [视觉后审](reviews/llamacpp-plugin-visual.md) |
 | PHP 项目 | [PHPJ1–5](modules/php-projects.md) 第一标签已接入。[实测](evidence/macos/php-projects.md)双 PHP HTTP、独立 FPM、侧栏启停、重开、快编换 CLI 和十组对照。[后审](reviews/php-projects-post.md)修正冷启动状态及 FPM 失败传播。终端授权、外部 PID、旧数据与托盘实点待验。 |

@@ -1,7 +1,11 @@
 pub use flyenv_platform::paths::data_dir;
+#[cfg(target_os = "macos")]
+pub(crate) mod legacy;
 use flyenv_shared::preferences::{read, write};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+
+const FILE: &str = "settings.json";
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
 pub struct Settings {
@@ -39,6 +43,26 @@ struct EditorConfig {
     theme: EditorTheme,
     font_size: f64,
     line_height: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct EditorPatch {
+    theme: Option<EditorTheme>,
+    font_size: Option<f64>,
+    line_height: Option<f64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Patch {
+    locale: Option<String>,
+    theme: Option<String>,
+    accent: Option<String>,
+    tray_style: Option<TrayStyle>,
+    app_font: Option<String>,
+    code_font: Option<String>,
+    editor_config: Option<EditorPatch>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
@@ -97,40 +121,97 @@ impl Settings {
     }
 }
 
-pub fn get(root: &Path) -> Result<Settings, String> {
-    if !root
-        .join("settings.json")
-        .try_exists()
-        .map_err(|e| e.to_string())?
-    {
-        // ConfigManager initializes a new profile with vs-dark. Existing files
-        // without editorConfig keep the original renderer fallback (auto).
-        return Ok(Settings {
-            editor_config: Some(EditorConfig {
-                theme: EditorTheme::VsDark,
-                font_size: 16.0,
-                line_height: 2.0,
-            }),
-            ..Settings::default()
-        });
+fn initial() -> Settings {
+    // ConfigManager initializes a new profile with vs-dark. Existing files
+    // without editorConfig keep the original renderer fallback (auto).
+    Settings {
+        editor_config: Some(EditorConfig {
+            theme: EditorTheme::VsDark,
+            font_size: 16.0,
+            line_height: 2.0,
+        }),
+        ..Settings::default()
     }
-    let value: Settings = read(root, "settings.json")?;
+}
+
+#[cfg(target_os = "macos")]
+pub fn get(root: &Path) -> Result<Settings, String> {
+    legacy::read_consistently(root, |snapshot| {
+        let result = if let Some(snapshot) = snapshot {
+            decode(snapshot.appearance.as_deref().map(str::as_bytes))
+        } else {
+            read_current(root)
+        };
+        result.map_err(|error| flyenv_shared::Error::new("settings", error))
+    })
+    .map_err(|error| error.message)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn get(root: &Path) -> Result<Settings, String> {
+    read_current(root)
+}
+
+pub(crate) fn read_current(root: &Path) -> Result<Settings, String> {
+    match std::fs::read(root.join(FILE)) {
+        Ok(bytes) => decode(Some(&bytes)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(initial()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+fn decode(bytes: Option<&[u8]>) -> Result<Settings, String> {
+    let Some(bytes) = bytes else {
+        return Ok(initial());
+    };
+    let value: Settings = serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
     value.validate()?;
     Ok(value)
 }
 
-pub fn save(root: &Path, mut settings: Settings) -> Result<Settings, String> {
+pub fn save(root: &Path, settings: Settings) -> flyenv_shared::Result<Settings> {
+    super::visibility::locked(root, || {
+        save_locked(root, settings).map_err(|error| flyenv_shared::Error::new("settings", error))
+    })
+}
+
+pub(crate) fn patch(root: &Path, patch: Patch) -> flyenv_shared::Result<Settings> {
+    super::visibility::locked(root, || {
+        let mapped = |error| flyenv_shared::Error::new("settings", error);
+        let mut current = get(root).map_err(mapped)?;
+        current.locale = patch.locale.unwrap_or(current.locale);
+        current.theme = patch.theme.unwrap_or(current.theme);
+        current.accent = patch.accent.unwrap_or(current.accent);
+        current.tray_style = patch.tray_style.or(current.tray_style);
+        current.app_font = patch.app_font.or(current.app_font);
+        current.code_font = patch.code_font.or(current.code_font);
+        if let Some(editor) = patch.editor_config {
+            let current = current.editor_config.get_or_insert(EditorConfig {
+                theme: EditorTheme::Auto,
+                font_size: 16.0,
+                line_height: 2.0,
+            });
+            if let Some(theme) = editor.theme {
+                current.theme = theme;
+            }
+            current.font_size = editor.font_size.unwrap_or(current.font_size);
+            current.line_height = editor.line_height.unwrap_or(current.line_height);
+        }
+        save_locked(root, current).map_err(mapped)
+    })
+}
+fn save_locked(root: &Path, mut settings: Settings) -> Result<Settings, String> {
     settings.validate()?;
     super::visibility::before_appearance_save(root).map_err(|e| e.message)?;
     // An older client may omit fields that have already been committed.
     // Read the actual file here so a first legacy save keeps its original shape.
-    let current: Settings = read(root, "settings.json")?;
+    let current: Settings = read(root, FILE)?;
     settings.tray_style = settings.tray_style.or(current.tray_style);
     settings.app_font = settings.app_font.or(current.app_font);
     settings.code_font = settings.code_font.or(current.code_font);
     settings.editor_config = settings.editor_config.or(current.editor_config);
     settings.validate()?;
-    write(root, "settings.json", settings)
+    write(root, FILE, settings)
 }
 
 #[cfg(test)]
