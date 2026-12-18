@@ -73,8 +73,15 @@ let legacyVersionsPicker = CommandLine.arguments[3] == "import-private-legacy-ve
             && profile.lastPathComponent == "original-profile"
             && isPrivateFixture(profile.deletingLastPathComponent(), prefix: "flyenv-legacy-versions-")
     }()
+let legacySitesPicker = CommandLine.arguments[3] == "import-private-legacy-sites"
+    && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && {
+        let source = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        return source.lastPathComponent == "generated-host-plain.json"
+            && isPrivateFixture(source.deletingLastPathComponent(), prefix: "flyenv-legacy-sites-import-")
+    }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker)
+      (flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -531,10 +538,10 @@ func openPrivateConfig() -> Int32 {
     guard (packagedFixture && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-")
             && file.lastPathComponent == "FlyEnv-Input.conf")
             || (llamaPicker && file.lastPathComponent == "FlyEnv-Llama-Backup.json")
-            || legacyPreferencesPicker || legacyVersionsPicker,
+            || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker,
           (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     else { return 6 }
-    if llamaPicker || legacyPreferencesPicker || legacyVersionsPicker {
+    if llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else {
             let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
@@ -826,6 +833,7 @@ if action == "decide-config-overwrite" { exit(decideConfigOverwrite()) }
 if action == "import-private-config" { exit(openPrivateConfig()) }
 if action == "import-private-legacy-preferences" && legacyPreferencesPicker { exit(openPrivateConfig()) }
 if action == "import-private-legacy-versions" && legacyVersionsPicker { exit(openPrivateConfig()) }
+if action == "import-private-legacy-sites" && legacySitesPicker { exit(openPrivateConfig()) }
 
 let deadline = Date().addingTimeInterval(14)
 while Date() < deadline && !application.isTerminated {

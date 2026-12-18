@@ -5,6 +5,9 @@ mod app_log;
 pub mod command_env;
 mod composition;
 pub mod installed;
+mod legacy_rsa;
+#[cfg(target_os = "macos")]
+mod legacy_site_backup;
 mod licensing;
 mod plugins;
 pub mod registry;

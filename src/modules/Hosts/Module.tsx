@@ -80,7 +80,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     const edit = (row?: Site, seed?: Seed) => {
       const base = snapshot()
       if (!base || busy()) return
-      const { id, ...site } = row ?? { id: undefined, ...emptySite(), ...seed }
+      const { id, legacyReview: _legacyReview, ...site } = row ?? { id: undefined, legacyReview: undefined, ...emptySite(), ...seed }
       error.set("")
       dirty.set(false)
       seeded.set(!!seed)
@@ -183,6 +183,16 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     </If>
     return {
       page: () => <><Page createProject={picker?.fromSite} snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
+        legacyImport={platform.os === "macos" ? {
+          preview: path => client.specific("previewLegacySites", { path }),
+          cancel: token => client.specific("cancelLegacySites", { token }),
+          apply: async token => {
+            const result = await client.specific("applyLegacySites", { token })
+            if (!current()) return
+            snapshot.set(result)
+            if (reading) refreshSnapshot()
+          },
+        } : undefined}
         siteBindings={() => client.specific("siteBindings", {})}
         copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
         siteCertificateTrust={() => client.specific("siteCertificateTrust", {})}

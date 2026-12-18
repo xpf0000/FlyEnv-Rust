@@ -36,6 +36,8 @@ pub struct HostModule {
     apply: Apply,
     mutation: Mutex<()>,
     writer: crate::writer::Writer,
+    #[cfg(target_os = "macos")]
+    legacy: Option<crate::store::legacy::Import>,
 }
 
 #[derive(Deserialize)]
@@ -71,11 +73,19 @@ impl HostModule {
             apply,
             mutation: Mutex::default(),
             writer,
+            #[cfg(target_os = "macos")]
+            legacy: None,
         }
     }
 
     pub fn with_bindings(mut self, bindings: Bindings) -> Self {
         self.bindings = bindings;
+        self
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn with_legacy_backup(mut self, read: crate::ReadLegacySiteBackup) -> Self {
+        self.legacy = Some(crate::store::legacy::Import::new(read));
         self
     }
 
@@ -85,7 +95,8 @@ impl HostModule {
         let mut bindings = (self.bindings)()?;
         bindings.retain(|binding| {
             list.items.iter().any(|site| {
-                site.id == binding.id
+                !site.legacy_review
+                    && site.id == binding.id
                     && site.draft.name == binding.name
                     && match binding.protocol {
                         SiteProtocol::Http => binding.engine.http_port(&site.draft) == binding.port,
@@ -99,7 +110,9 @@ impl HostModule {
     }
 
     pub fn sites(&self) -> Result<SiteList> {
-        self.sites.list()
+        let mut list = self.sites.list()?;
+        list.items.retain(|site| !site.legacy_review);
+        Ok(list)
     }
 
     pub fn save_site(
@@ -137,6 +150,28 @@ impl SoftwareModule for HostModule {
 
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         vec![
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("previewLegacySites", |args| {
+                self.legacy
+                    .as_ref()
+                    .ok_or_else(legacy_unavailable)?
+                    .preview(&self.sites, args)
+            }),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("cancelLegacySites", |args| {
+                self.legacy
+                    .as_ref()
+                    .ok_or_else(legacy_unavailable)?
+                    .cancel(args)
+            }),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("applyLegacySites", |args| {
+                let _edit = lock(&self.mutation)?;
+                self.legacy
+                    .as_ref()
+                    .ok_or_else(legacy_unavailable)?
+                    .apply(&self.sites, args)
+            }),
             ModuleOperation::new("systemHostsPreview", |_: Empty| {
                 crate::system_hosts::preview(&self.sites)
             }),
@@ -185,4 +220,12 @@ impl SoftwareModule for HostModule {
             }),
         ]
     }
+}
+
+#[cfg(target_os = "macos")]
+fn legacy_unavailable() -> flyenv_shared::Error {
+    flyenv_shared::Error::new(
+        "unsupported_capability",
+        "Original site backups are unavailable",
+    )
 }

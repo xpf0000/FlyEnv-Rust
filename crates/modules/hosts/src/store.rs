@@ -2,6 +2,7 @@ use flyenv_core::files;
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
     io::Write,
@@ -82,6 +83,8 @@ pub struct SiteProxy {
 #[derive(Serialize)]
 pub struct Site {
     pub id: String,
+    #[serde(rename = "legacyReview", skip_serializing_if = "std::ops::Not::not")]
+    pub legacy_review: bool,
     #[serde(flatten)]
     pub draft: SiteDraft,
 }
@@ -117,6 +120,7 @@ pub(super) enum SiteCertificateTrust {
 struct Document {
     path: PathBuf,
     revision: String,
+    exists: bool,
     rows: Vec<Value>,
 }
 
@@ -134,6 +138,8 @@ impl Drop for Sites {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) mod legacy;
 #[cfg(unix)]
 mod retired_logs;
 #[cfg(unix)]
@@ -251,6 +257,14 @@ impl SiteDraft {
     }
 
     fn check_site_inputs(&self) -> Result<()> {
+        self.check_registration()?;
+        if !self.root.is_dir() {
+            return Err(Error::new("root", "Choose an existing site directory"));
+        }
+        Ok(())
+    }
+
+    fn check_registration(&self) -> Result<()> {
         let valid_name = |name: &str| {
             let host = name.strip_prefix("*.").unwrap_or(name);
             host.len() <= 253
@@ -288,7 +302,7 @@ impl SiteDraft {
                 "Enter separate nonzero HTTP and HTTPS ports",
             ));
         }
-        if !self.root.is_absolute() || !self.root.is_dir() {
+        if !self.root.is_absolute() {
             return Err(Error::new("root", "Choose an existing site directory"));
         }
         if self.php_bin.as_ref().is_some_and(|bin| !bin.is_absolute()) {
@@ -369,6 +383,9 @@ impl SiteDraft {
             row["phpVersion"] = json!(code);
         }
         row["phpBin"] = json!(self.php_bin);
+        if let Some(fields) = row.as_object_mut() {
+            fields.remove("legacyReview");
+        }
         row
     }
 }
@@ -419,7 +436,54 @@ impl SiteDetails {
     }
 }
 
+impl Site {
+    fn from_row(row: &Value) -> Option<Self> {
+        Some(Self {
+            id: id(row)?,
+            legacy_review: row["legacyReview"] == true,
+            draft: SiteDraft {
+                details: SiteDetails::read(row),
+                name: row["name"].as_str().unwrap_or_default().to_owned(),
+                alias: row["alias"].as_str().unwrap_or_default().to_owned(),
+                root: path(row, "root"),
+                http_port: port(row, "nginx", 80),
+                // Custom legacy snippets remain private in the source document.
+                nginx_rewrite: row["nginx"]["rewrite"]
+                    .as_str()
+                    .and_then(crate::nginx::preset)
+                    .map(str::to_owned),
+                https_port: port(row, "nginx_ssl", 443),
+                apache_port: optional_port(row, "apache"),
+                apache_https_port: optional_port(row, "apache_ssl"),
+                caddy_port: optional_port(row, "caddy"),
+                caddy_https_port: optional_port(row, "caddy_ssl"),
+                frankenphp_port: optional_port(row, "frankenphp"),
+                frankenphp_https_port: optional_port(row, "frankenphp_ssl"),
+                reverse_proxy: row
+                    .get("reverseProxy")
+                    .and_then(|value| serde_json::from_value(value.clone()).ok()),
+                use_ssl: row["useSSL"].as_bool().unwrap_or(false),
+                auto_ssl: row["autoSSL"].as_bool(),
+                cert: path(&row["ssl"], "cert"),
+                key: path(&row["ssl"], "key"),
+                php_version: row["phpVersion"]
+                    .as_u64()
+                    .and_then(|code| u32::try_from(code).ok())
+                    .filter(|&code| code > 0),
+                php_bin: row["phpBin"]
+                    .as_str()
+                    .filter(|value| !value.is_empty())
+                    .map(PathBuf::from),
+            },
+        })
+    }
+}
+
 impl Document {
+    fn revision(&self) -> Option<&str> {
+        self.exists.then_some(self.revision.as_str())
+    }
+
     fn list(&self) -> SiteList {
         SiteList {
             revision: self.revision.clone(),
@@ -429,45 +493,7 @@ impl Document {
                 .rows
                 .iter()
                 .filter(|row| is_web_site(row))
-                .filter_map(|row| {
-                    Some(Site {
-                        id: id(row)?,
-                        draft: SiteDraft {
-                            details: SiteDetails::read(row),
-                            name: row["name"].as_str().unwrap_or_default().to_owned(),
-                            alias: row["alias"].as_str().unwrap_or_default().to_owned(),
-                            root: path(row, "root"),
-                            http_port: port(row, "nginx", 80),
-                            // Custom legacy snippets remain private in the source document.
-                            nginx_rewrite: row["nginx"]["rewrite"]
-                                .as_str()
-                                .and_then(crate::nginx::preset)
-                                .map(str::to_owned),
-                            https_port: port(row, "nginx_ssl", 443),
-                            apache_port: optional_port(row, "apache"),
-                            apache_https_port: optional_port(row, "apache_ssl"),
-                            caddy_port: optional_port(row, "caddy"),
-                            caddy_https_port: optional_port(row, "caddy_ssl"),
-                            frankenphp_port: optional_port(row, "frankenphp"),
-                            frankenphp_https_port: optional_port(row, "frankenphp_ssl"),
-                            reverse_proxy: row
-                                .get("reverseProxy")
-                                .and_then(|value| serde_json::from_value(value.clone()).ok()),
-                            use_ssl: row["useSSL"].as_bool().unwrap_or(false),
-                            auto_ssl: row["autoSSL"].as_bool(),
-                            cert: path(&row["ssl"], "cert"),
-                            key: path(&row["ssl"], "key"),
-                            php_version: row["phpVersion"]
-                                .as_u64()
-                                .and_then(|code| u32::try_from(code).ok())
-                                .filter(|&code| code > 0),
-                            php_bin: row["phpBin"]
-                                .as_str()
-                                .filter(|value| !value.is_empty())
-                                .map(PathBuf::from),
-                        },
-                    })
-                })
+                .filter_map(Site::from_row)
                 .collect(),
         }
     }
@@ -498,12 +524,33 @@ impl Sites {
     }
 
     fn read(&self) -> Result<Document> {
+        self.read_with_creation(true)
+    }
+
+    fn read_for_preview(&self) -> Result<Document> {
+        self.read_with_creation(false)
+    }
+
+    fn read_with_creation(&self, create: bool) -> Result<Document> {
         let root = &self.directory.path;
         if root.canonicalize()? != *root {
             return Err(Error::new("ownership", root.display()));
         }
         let path = root.join("host.json");
-        if !path.is_symlink() && !path.try_exists()? {
+        let exists = match path.symlink_metadata() {
+            Ok(_) => true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(error) => return Err(error.into()),
+        };
+        if !exists && !create {
+            return Ok(Document {
+                path,
+                revision: "missing".into(),
+                exists: false,
+                rows: Vec::new(),
+            });
+        }
+        if !exists {
             let mut file = tempfile::NamedTempFile::new_in(root)?;
             file.write_all(b"[]")?;
             file.as_file().sync_all()?;
@@ -523,6 +570,7 @@ impl Sites {
         Ok(Document {
             path,
             revision: doc.revision,
+            exists: true,
             rows,
         })
     }
@@ -539,12 +587,12 @@ impl Sites {
 
     fn update(
         &self,
-        revision: &str,
+        revision: Option<&str>,
         change: impl FnOnce(&mut Document) -> Result<()>,
     ) -> Result<SiteList> {
         let _guard = lock(&self.edit)?;
-        let mut doc = self.read()?;
-        if doc.revision != revision {
+        let mut doc = self.read_for_preview()?;
+        if doc.revision() != revision {
             return Err(Error::new(
                 "conflict",
                 "Sites changed. Reload before saving.",
@@ -553,8 +601,25 @@ impl Sites {
         change(&mut doc)?;
         let text =
             serde_json::to_string_pretty(&doc.rows).map_err(|error| Error::new("sites", error))?;
-        doc.revision =
-            files::save_private_config(&doc.path, &self.directory.path, &text, revision)?.revision;
+        if let Some(revision) = revision {
+            doc.revision =
+                files::save_private_config(&doc.path, &self.directory.path, &text, revision)?
+                    .revision;
+        } else {
+            if text.len() as u64 > files::MAX_CONFIG {
+                return Err(Error::new("size", "Configuration exceeds 8 MiB"));
+            }
+            let revision = format!("{:x}", Sha256::digest(text.as_bytes()));
+            let mut file = tempfile::NamedTempFile::new_in(&self.directory.path)?;
+            file.write_all(text.as_bytes())?;
+            file.as_file().sync_all()?;
+            if self.directory.path.canonicalize()? != self.directory.path {
+                return Err(Error::new("ownership", self.directory.path.display()));
+            }
+            file.persist_noclobber(&doc.path)
+                .map_err(|error| Error::new("conflict", error.error))?;
+            doc.revision = revision;
+        }
         Ok(doc.list())
     }
 
@@ -608,7 +673,7 @@ impl Sites {
     ) -> Result<SiteList> {
         #[cfg(unix)]
         let mut staged = None;
-        let saved = self.update(revision, |doc| {
+        let saved = self.update(Some(revision), |doc| {
             let position = key.map(|id| doc.position(id)).transpose()?;
             // Requests from earlier clients omit engine-specific fields. Keep their
             // saved values, including the missing field used for legacy fallback.
@@ -671,7 +736,7 @@ impl Sites {
             let names: BTreeSet<_> = draft.names().map(str::to_owned).collect();
             let sites = doc.list();
             let occupied = sites.items.iter().any(|row| {
-                if key == Some(&row.id) {
+                if row.legacy_review || key == Some(&row.id) {
                     return false;
                 }
                 let same_name = row.draft.names().any(|alias| names.contains(alias));
@@ -712,7 +777,11 @@ impl Sites {
                     let previous = sites
                         .items
                         .iter()
-                        .find(|row| row.id == identity && row.draft.auto_ssl == Some(true))
+                        .find(|row| {
+                            !row.legacy_review
+                                && row.id == identity
+                                && row.draft.auto_ssl == Some(true)
+                        })
                         .map(|row| &row.draft);
                     let leaf = crate::certificates::leaf(
                         &self.directory,
@@ -749,7 +818,7 @@ impl Sites {
     }
 
     pub fn remove(&self, revision: &str, key: &str) -> Result<SiteList> {
-        self.update(revision, |doc| {
+        self.update(Some(revision), |doc| {
             let index = doc.position(key)?;
             #[cfg(unix)]
             for owner in SiteLogOwner::ALL {

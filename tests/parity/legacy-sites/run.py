@@ -23,6 +23,21 @@ def run_original(original):
         for fixture in ("OriginalHostFile.mjs", "OriginalImport.mjs"):
             subprocess.run(["node", TESTS / fixture, original, scratch], cwd=scratch,
                            env=env, check=True, timeout=30)
+        app = TESTS.parents[2]
+        rust_env = dict(
+            os.environ,
+            FLYENV_LEGACY_SITE_ENCRYPTED=str(Path(scratch) / "generated-host.json"),
+            FLYENV_LEGACY_SITE_PLAINTEXT=str(Path(scratch) / "generated-host-plain.json"),
+        )
+        subprocess.run(
+            ["cargo", "test", "--locked", "-p", "flyenv-application", "--lib",
+             "legacy_site_backup::tests::decodes_backups_written_by_the_fixed_original_host_registry",
+             "--", "--ignored"],
+            cwd=app,
+            env=rust_env,
+            check=True,
+            timeout=180,
+        )
 
 
 if __name__ == "__main__":

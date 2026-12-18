@@ -35,7 +35,7 @@ pub fn render_apache(
     socket_for: impl Fn(crate::SitePhp<'_>) -> Result<PathBuf>,
 ) -> Result<ApacheHosts> {
     let mut out = ApacheHosts::default();
-    for site in &list.items {
+    for site in list.items.iter().filter(|site| !site.legacy_review) {
         let draft = &site.draft;
         let mut http = draft.apache_port.unwrap_or(0);
         let mut https = if draft.use_ssl {

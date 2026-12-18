@@ -126,7 +126,7 @@ pub fn render_nginx(
         warnings: Vec::new(),
         ports: BTreeSet::new(),
     };
-    for site in &list.items {
+    for site in list.items.iter().filter(|site| !site.legacy_review) {
         let rendered = (|| {
             let socket = site.draft.php_runtime().map(&socket_for).transpose()?;
             site_config(site, socket.as_deref())

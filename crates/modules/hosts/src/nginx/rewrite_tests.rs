@@ -38,6 +38,7 @@ fn only_the_seven_original_frameworks_replace_the_default_location() {
     let think = "location / {\n\tif (!-e $request_filename){\n\t\trewrite  ^(.*)$  /index.php?s=$1  last;   break;\n\t}\n}";
     let mut site = Site {
         id: "existing".into(),
+        legacy_review: false,
         draft: draft(&root).unwrap(),
     };
     for (framework, subdir, rule) in [
@@ -120,6 +121,7 @@ fn reject_unlisted_directives_on_save_and_direct_render_preserving_custom_legacy
     assert!(sites.list().unwrap().items.is_empty());
     let fake = Site {
         id: "direct".into(),
+        legacy_review: false,
         draft: invalid,
     };
     assert_eq!(site_config(&fake, None).unwrap_err().code, "rewrite");

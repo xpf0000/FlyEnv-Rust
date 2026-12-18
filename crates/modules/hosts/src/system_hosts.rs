@@ -23,7 +23,7 @@ pub(super) struct Preview {
 pub(super) fn entries(rows: &[Value]) -> Result<String> {
     let mut seen = HashSet::new();
     let mut result = String::new();
-    for row in rows {
+    for row in rows.iter().filter(|row| row["legacyReview"] != true) {
         let name = row["name"].as_str().unwrap_or_default();
         let alias = row["alias"].as_str().unwrap_or_default();
         let mut names: Vec<_> = std::iter::once(name)

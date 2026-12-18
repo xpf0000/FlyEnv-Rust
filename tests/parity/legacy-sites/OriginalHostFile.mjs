@@ -57,6 +57,7 @@ try {
   assert.equal(hosts[0].type, "php")
   const diskAfterSave = await readFile(file, "utf8")
   assert.deepEqual(await fetchHostList(), hosts)
+  await writeFile(join(work, "generated-host-plain.json"), JSON.stringify(hosts))
   for (const path of Object.values(second.ssl)) {
     await assert.rejects(readFile(path), { code: "ENOENT" })
   }

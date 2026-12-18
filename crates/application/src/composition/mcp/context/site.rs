@@ -18,7 +18,7 @@ fn raw_site(root: &Path, name: &str) -> Result<Value> {
         .map_err(|_| Error::new("sites", "Invalid site document"))?;
     let site = rows
         .into_iter()
-        .find(|site| site["name"] == name)
+        .find(|site| site["legacyReview"] != true && site["name"] == name)
         .ok_or_else(missing)?;
     if !site["id"].is_u64()
         && !site["id"].as_str().is_some_and(|id| {

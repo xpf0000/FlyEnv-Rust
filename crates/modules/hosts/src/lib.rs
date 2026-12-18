@@ -12,6 +12,8 @@ mod writer;
 pub use nginx::{VirtualHosts, render_nginx};
 #[cfg(unix)]
 pub use store::SiteLogOwner;
+#[cfg(target_os = "macos")]
+pub use store::legacy::{LegacySiteBackup, ReadLegacySiteBackup};
 pub use store::{Site, SiteDetails, SiteDraft, SiteList, SitePhp, SiteProxy, Sites};
 
 #[cfg(test)]

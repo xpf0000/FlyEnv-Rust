@@ -272,6 +272,16 @@ fn private_peer_wire_samples() {
             closing: Default::default(),
         },
     );
+    #[cfg(target_os = "macos")]
+    let module = {
+        let read: crate::ReadLegacySiteBackup = Arc::new(|_| {
+            Ok(crate::LegacySiteBackup {
+                digest: "wire-fixture".into(),
+                rows: vec![serde_json::json!({"name":null})],
+            })
+        });
+        module.with_legacy_backup(read)
+    };
     let methods = module.operations();
     let call = |name: &str, args: &Value| -> Result<Value> {
         let reply = methods
@@ -321,7 +331,24 @@ fn private_peer_wire_samples() {
     assert_eq!(applied, json!({"changed":true,"warning":null}));
     assert_eq!(peer.content(), "private snapshot\n");
     if let Some(path) = std::env::var_os("FLYENV_HOSTS_WIRE_SAMPLES") {
-        let samples = json!({"prepareSystemHosts":{"args":args,"result":plan},"commitSystemHosts":{"args":ticket,"result":applied}});
+        let mut samples = json!({
+            "prepareSystemHosts":{"args":args,"result":plan},
+            "commitSystemHosts":{"args":ticket,"result":applied}
+        });
+        #[cfg(target_os = "macos")]
+        {
+            let source = json!({"path":"/backup/hosts-custom.json"});
+            let preview = call("previewLegacySites", &source).unwrap();
+            let token = json!({"token":preview["token"]});
+            let cancelled = call("cancelLegacySites", &token).unwrap();
+            assert!(cancelled.as_bool().unwrap());
+            let preview = call("previewLegacySites", &source).unwrap();
+            let token = json!({"token":preview["token"]});
+            let imported = call("applyLegacySites", &token).unwrap();
+            samples["previewLegacySites"] = json!({"args":source,"result":preview});
+            samples["cancelLegacySites"] = json!({"args":token.clone(),"result":cancelled});
+            samples["applyLegacySites"] = json!({"args":token,"result":imported});
+        }
         fs::write(path, serde_json::to_vec(&samples).unwrap()).unwrap();
     }
 }

@@ -1,0 +1,488 @@
+//! Import the original registration through the same revision owner as ordinary Sites.
+use super::{Document, Site, SiteDraft, SiteList, Sites, id};
+use flyenv_shared::{Error, Result, lock};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+};
+
+pub struct LegacySiteBackup {
+    pub digest: String,
+    pub rows: Vec<Value>,
+}
+
+pub type ReadLegacySiteBackup = Arc<dyn Fn(&Path) -> Result<LegacySiteBackup> + Send + Sync>;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Source {
+    path: PathBuf,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Confirmation {
+    token: String,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Status {
+    Ready,
+    NeedsReview,
+    Existing,
+    Conflict,
+    Unsupported,
+    Invalid,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Entry {
+    id: Option<String>,
+    name: String,
+    status: Status,
+    custom_rewrite: bool,
+}
+
+#[derive(Serialize)]
+pub(crate) struct Preview {
+    token: String,
+    entries: Vec<Entry>,
+    count: usize,
+}
+
+struct Plan {
+    token: String,
+    path: PathBuf,
+    digest: String,
+    revision: Option<String>,
+    rows: Vec<Value>,
+}
+
+pub(crate) struct Import {
+    read: ReadLegacySiteBackup,
+    pending: Mutex<Option<Plan>>,
+}
+
+impl Import {
+    pub(crate) fn new(read: ReadLegacySiteBackup) -> Self {
+        Self {
+            read,
+            pending: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn preview(&self, sites: &Sites, source: Source) -> Result<Preview> {
+        let backup = (self.read)(&source.path)?;
+        let _edit = lock(&sites.edit)?;
+        let doc = sites.read_for_preview()?;
+        let (rows, entries) = merge(&doc, backup.rows);
+        let mut nonce = [0u8; 16];
+        getrandom::fill(&mut nonce).map_err(|error| Error::new("random", error))?;
+        let token = format!("{:032x}", u128::from_be_bytes(nonce));
+        let count = rows.len();
+        *lock(&self.pending)? = Some(Plan {
+            token: token.clone(),
+            path: source.path,
+            digest: backup.digest,
+            revision: doc.revision().map(str::to_owned),
+            rows,
+        });
+        Ok(Preview {
+            token,
+            entries,
+            count,
+        })
+    }
+
+    pub(crate) fn cancel(&self, args: Confirmation) -> Result<bool> {
+        let mut plan = lock(&self.pending)?;
+        if plan.as_ref().is_some_and(|plan| plan.token == args.token) {
+            plan.take();
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    pub(crate) fn apply(&self, sites: &Sites, args: Confirmation) -> Result<SiteList> {
+        let plan = {
+            let mut pending = lock(&self.pending)?;
+            if pending.as_ref().is_none_or(|plan| plan.token != args.token) {
+                return Err(Error::new("staleImport", "Preview the site backup again"));
+            }
+            pending.take().expect("checked token")
+        };
+        let source = (self.read)(&plan.path)?;
+        let changed = || {
+            Error::new(
+                "importConflict",
+                "The backup or site files changed after preview",
+            )
+        };
+        if source.digest != plan.digest {
+            return Err(changed());
+        }
+        if plan.rows.is_empty() {
+            let _edit = lock(&sites.edit)?;
+            return Ok(sites.read_for_preview()?.list());
+        }
+        sites.update(plan.revision.as_deref(), |doc| {
+            let (rows, _) = merge(doc, source.rows);
+            if rows != plan.rows {
+                return Err(changed());
+            }
+            doc.rows.extend(rows);
+            Ok(())
+        })
+    }
+}
+
+#[derive(Default)]
+struct Listeners(BTreeMap<(usize, bool, u16), BTreeSet<String>>);
+
+impl Listeners {
+    fn ports(draft: &SiteDraft) -> impl Iterator<Item = (usize, bool, u16)> {
+        draft
+            .ports()
+            .into_iter()
+            .enumerate()
+            .flat_map(|(engine, (http, https))| {
+                [(engine, false, http), (engine, true, https)]
+                    .into_iter()
+                    .filter(|(_, _, port)| *port != 0)
+            })
+    }
+
+    fn conflicts(&self, draft: &SiteDraft) -> bool {
+        Self::ports(draft).any(|(engine, tls, port)| {
+            self.0.contains_key(&(engine, !tls, port))
+                || self.0.get(&(engine, tls, port)).is_some_and(|owners| {
+                    draft
+                        .names()
+                        .any(|name| owners.contains(&name.to_ascii_lowercase()))
+                })
+        })
+    }
+
+    fn insert(&mut self, draft: &SiteDraft) {
+        for key in Self::ports(draft) {
+            self.0
+                .entry(key)
+                .or_default()
+                .extend(draft.names().map(str::to_ascii_lowercase));
+        }
+    }
+}
+
+fn candidate(row: &mut Value) -> std::result::Result<Site, Status> {
+    let fields = row.as_object_mut().ok_or(Status::Invalid)?;
+    match fields.get("type") {
+        None => (),
+        Some(Value::String(kind)) if kind.is_empty() || kind == "php" => (),
+        Some(Value::String(_)) => return Err(Status::Unsupported),
+        _ => return Err(Status::Invalid),
+    }
+    fields.remove("phpBin");
+    fields.remove("legacyReview");
+    for key in ["name", "alias", "root"] {
+        if !row[key].is_string() {
+            return Err(Status::Invalid);
+        }
+    }
+    if !row["useSSL"].is_boolean()
+        || !row["port"].is_object()
+        || !row["nginx"].is_object()
+        || !row["ssl"].is_object()
+    {
+        return Err(Status::Invalid);
+    }
+    for name in [
+        "nginx",
+        "nginx_ssl",
+        "apache",
+        "apache_ssl",
+        "caddy",
+        "caddy_ssl",
+        "frankenphp",
+        "frankenphp_ssl",
+    ] {
+        if row["port"].get(name).is_some_and(|port| {
+            !port.is_null() && port.as_u64().is_none_or(|p| p > u16::MAX.into())
+        }) {
+            return Err(Status::Invalid);
+        }
+    }
+    let mut site = Site::from_row(row).ok_or(Status::Invalid)?;
+    let draft = &mut site.draft;
+    draft.name = draft.name.trim().to_ascii_lowercase();
+    draft.alias = draft.alias.trim().to_ascii_lowercase();
+    draft.check_registration().map_err(|_| Status::Invalid)?;
+    if draft
+        .ports()
+        .iter()
+        .any(|(http, tls)| *http != 0 && http == tls)
+    {
+        return Err(Status::Invalid);
+    }
+    row["name"] = json!(draft.name);
+    row["alias"] = json!(draft.alias);
+    if row["nginx"]["rewrite"].as_str().is_some_and(|rewrite| {
+        !rewrite.trim().is_empty() && crate::nginx::preset(rewrite).is_none()
+    }) {
+        // Keep custom source text in the registry, but don't expose it as a live
+        // site when the typed provider can only render compiled-in presets.
+        site.legacy_review = true;
+    }
+    if let Some(root) = draft.root.canonicalize().ok().filter(|root| root.is_dir()) {
+        row["root"] = json!(root);
+    } else {
+        site.legacy_review = true;
+    }
+    if draft.use_ssl && (draft.auto_ssl == Some(true) || draft.check_certificate_paths().is_err()) {
+        site.legacy_review = true;
+    } else if draft.use_ssl
+        && !draft.cert.as_os_str().is_empty()
+        && !draft.key.as_os_str().is_empty()
+    {
+        // The old auto-CA belongs to the old data owner. An explicit edit can issue a native leaf.
+        match (draft.cert.canonicalize(), draft.key.canonicalize()) {
+            (Ok(cert), Ok(key)) if cert.is_file() && key.is_file() => {
+                row["ssl"]["cert"] = json!(cert);
+                row["ssl"]["key"] = json!(key);
+            }
+            _ => site.legacy_review = true,
+        }
+    }
+    if site.legacy_review {
+        row["legacyReview"] = json!(true);
+    }
+    Ok(site)
+}
+
+fn merge(doc: &Document, imported: Vec<Value>) -> (Vec<Value>, Vec<Entry>) {
+    let mut listeners = Listeners::default();
+    for site in doc
+        .list()
+        .items
+        .into_iter()
+        .filter(|site| !site.legacy_review)
+    {
+        listeners.insert(&site.draft);
+    }
+    let existing: BTreeMap<_, _> = doc
+        .rows
+        .iter()
+        .filter_map(|row| Some((id(row)?, row)))
+        .collect();
+    let mut ids = BTreeSet::new();
+    let mut additions = Vec::new();
+    let entries = imported
+        .into_iter()
+        .map(|mut row| {
+            let mut entry = Entry {
+                id: id(&row),
+                name: row["name"].as_str().unwrap_or_default().to_owned(),
+                status: Status::Invalid,
+                custom_rewrite: false,
+            };
+            match candidate(&mut row) {
+                Err(status) => entry.status = status,
+                Ok(site) => {
+                    entry.name = site.draft.name.clone();
+                    entry.custom_rewrite = site.draft.nginx_rewrite.is_none()
+                        && row["nginx"]["rewrite"]
+                            .as_str()
+                            .is_some_and(|rewrite| !rewrite.is_empty());
+                    entry.status = if let Some(old) = existing.get(&site.id) {
+                        if *old == &row {
+                            Status::Existing
+                        } else {
+                            Status::Conflict
+                        }
+                    } else if !ids.insert(site.id)
+                        || (!site.legacy_review && listeners.conflicts(&site.draft))
+                    {
+                        Status::Conflict
+                    } else {
+                        additions.push(row);
+                        if site.legacy_review {
+                            Status::NeedsReview
+                        } else {
+                            listeners.insert(&site.draft);
+                            Status::Ready
+                        }
+                    };
+                }
+            }
+            entry
+        })
+        .collect();
+    (additions, entries)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn backup() -> LegacySiteBackup {
+        LegacySiteBackup {
+            digest: "stable-backup".into(),
+            rows: vec![json!({
+                "id": 17,
+                "type": "php",
+                "name": "example.test",
+                "alias": "",
+                "root": "/missing/site/root",
+                "useSSL": false,
+                "port": {"nginx": 18080, "nginx_ssl": 0},
+                "nginx": {"rewrite": ""},
+                "ssl": {}
+            })],
+        }
+    }
+
+    #[test]
+    fn preview_and_cancel_do_not_create_the_destination_registry() {
+        let home = tempfile::tempdir().unwrap();
+        let sites = Sites::open(home.path()).unwrap();
+        let source = PathBuf::from("/backup/hosts-custom.json");
+        let importer = Import::new(Arc::new(|_| Ok(backup())));
+        let preview = importer.preview(&sites, Source { path: source }).unwrap();
+        assert_eq!(preview.count, 1);
+        assert!(!sites.directory.path.join("host.json").exists());
+        assert!(
+            importer
+                .cancel(Confirmation {
+                    token: preview.token
+                })
+                .unwrap()
+        );
+        assert!(!sites.directory.path.join("host.json").exists());
+    }
+
+    #[test]
+    fn confirmed_import_creates_registry_and_keeps_unusable_sites_staged() {
+        let home = tempfile::tempdir().unwrap();
+        let sites = Sites::open(home.path()).unwrap();
+        let importer = Import::new(Arc::new(|_| Ok(backup())));
+        let preview = importer
+            .preview(
+                &sites,
+                Source {
+                    path: PathBuf::from("/backup/hosts-custom.json"),
+                },
+            )
+            .unwrap();
+        let list = importer
+            .apply(
+                &sites,
+                Confirmation {
+                    token: preview.token,
+                },
+            )
+            .unwrap();
+        assert!(sites.directory.path.join("host.json").is_file());
+        assert_eq!(list.items.len(), 1);
+        assert!(list.items[0].legacy_review);
+        assert_eq!(list.items[0].id, "17");
+    }
+
+    #[test]
+    fn unsupported_custom_rewrite_is_preserved_but_staged_for_review() {
+        let root = tempfile::tempdir().unwrap();
+        let mut row = backup().rows.remove(0);
+        row["root"] = json!(root.path());
+        row["nginx"]["rewrite"] = json!("location / { proxy_pass http://127.0.0.1:9000; }");
+        let document = Document {
+            path: PathBuf::new(),
+            revision: String::new(),
+            exists: false,
+            rows: Vec::new(),
+        };
+
+        let (rows, entries) = merge(&document, vec![row]);
+
+        assert_eq!(entries.len(), 1);
+        assert!(matches!(entries[0].status, Status::NeedsReview));
+        assert!(entries[0].custom_rewrite);
+        assert!(rows[0]["legacyReview"].as_bool().unwrap());
+        assert_eq!(
+            rows[0]["nginx"]["rewrite"],
+            "location / { proxy_pass http://127.0.0.1:9000; }"
+        );
+        let site = Site::from_row(&rows[0]).unwrap();
+        assert!(site.legacy_review);
+        assert!(site.draft.nginx_rewrite.is_none());
+    }
+
+    #[test]
+    fn stale_preview_does_not_recreate_a_removed_registry() {
+        let home = tempfile::tempdir().unwrap();
+        let sites = Sites::open(home.path()).unwrap();
+        sites.list().unwrap();
+        let importer = Import::new(Arc::new(|_| Ok(backup())));
+        let preview = importer
+            .preview(
+                &sites,
+                Source {
+                    path: "/backup/host.json".into(),
+                },
+            )
+            .unwrap();
+        let destination = sites.directory.path.join("host.json");
+        std::fs::remove_file(&destination).unwrap();
+        assert_eq!(
+            importer
+                .apply(
+                    &sites,
+                    Confirmation {
+                        token: preview.token
+                    }
+                )
+                .err()
+                .unwrap()
+                .code,
+            "conflict"
+        );
+        assert!(!destination.exists());
+    }
+
+    #[test]
+    fn oversized_output_is_rejected_before_creating_the_registry() {
+        let home = tempfile::tempdir().unwrap();
+        let sites = Sites::open(home.path()).unwrap();
+        let importer = Import::new(Arc::new(|_| {
+            let mut source = backup();
+            let metadata = vec![vec![vec![0u8; 100]; 100]; 100];
+            source.rows[0]["metadata"] = json!(metadata);
+            assert!(serde_json::to_vec(&source.rows).unwrap().len() < 5 * 1024 * 1024);
+            Ok(source)
+        }));
+        let preview = importer
+            .preview(
+                &sites,
+                Source {
+                    path: "/backup/host.json".into(),
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            importer
+                .apply(
+                    &sites,
+                    Confirmation {
+                        token: preview.token
+                    }
+                )
+                .err()
+                .unwrap()
+                .code,
+            "size"
+        );
+        assert!(!sites.directory.path.join("host.json").exists());
+    }
+}

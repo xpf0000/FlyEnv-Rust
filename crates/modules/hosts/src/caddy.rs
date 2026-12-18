@@ -110,7 +110,7 @@ pub fn render_caddy(
     socket_for: impl Fn(crate::SitePhp<'_>) -> Result<PathBuf>,
 ) -> Result<CaddyHosts> {
     let mut out = CaddyHosts::default();
-    for site in &list.items {
+    for site in list.items.iter().filter(|site| !site.legacy_review) {
         let draft = &site.draft;
         let http = engine.http_port(draft);
         let https = engine.https_port(draft);

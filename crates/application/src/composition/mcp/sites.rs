@@ -97,7 +97,8 @@ fn dispatch(
     if name != "list_sites" && expected_revision.is_some_and(|expected| expected != revision) {
         return Err(conflict());
     }
-    let all = rows(root, revision)?;
+    let mut all = rows(root, revision)?;
+    all.retain(|row| row["legacyReview"] != true);
     let (action, target, method, request) = match name {
         "list_sites" => {
             return Ok(Value::Array(
@@ -154,12 +155,19 @@ fn dispatch(
         Err(_) => warnings.push("Could not check running web servers".into()),
     }
     let full = |site: &Value| fields::serialize(site, mask, true);
-    let host: Vec<Value> = if initial.len() == all.len() {
-        sites.iter().map(full).collect()
+    let visible = || sites.iter().filter(|site| site["legacyReview"] != true);
+    let host: Vec<Value> = if initial
+        .iter()
+        .filter(|site| site["legacyReview"] != true)
+        .count()
+        == all.len()
+    {
+        visible().map(full).collect()
     } else {
         match revision_of(&saved).and_then(|rev| rows(root, rev)) {
             Ok(current) => current
                 .iter()
+                .filter(|row| row["legacyReview"] != true)
                 .map(|row| {
                     editable(sites, row)
                         .map(full)
@@ -169,7 +177,7 @@ fn dispatch(
             Err(_) => {
                 warnings
                     .push("Could not include read-only projects. Refresh the site list.".into());
-                sites.iter().map(full).collect()
+                visible().map(full).collect()
             }
         }
     };

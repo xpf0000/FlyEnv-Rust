@@ -179,6 +179,17 @@ def main():
             data["modules"]["llama-cpp"] = json.loads(path.read_text())
         else:
             features.pop("llama-cpp")
+            hosts = features["hosts"]
+            for name in ("previewLegacySites", "cancelLegacySites", "applyLegacySites"):
+                hosts["operations"].pop(name)
+            for name in (
+                "LegacySiteSource",
+                "LegacySiteToken",
+                "LegacySiteStatus",
+                "LegacySiteEntry",
+                "LegacySitesPreview",
+            ):
+                hosts.pop(name)
             for name in tuple(common):
                 if name.startswith(("LegacyPreference", "LegacyVersion")):
                     common.pop(name)

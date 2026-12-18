@@ -54,6 +54,7 @@ export interface SiteDraft {
 }
 export interface Site {
   id: string
+  legacyReview?: boolean
   name: string
   alias: string
   root: string
@@ -80,6 +81,24 @@ export interface SiteList {
   items: Site[]
   applyError: string | null
   staged: boolean
+}
+export interface LegacySiteSource {
+  path: string
+}
+export interface LegacySiteToken {
+  token: string
+}
+export type LegacySiteStatus = "ready" | "needsReview" | "existing" | "conflict" | "unsupported" | "invalid"
+export interface LegacySiteEntry {
+  id: string | null
+  name: string
+  status: LegacySiteStatus
+  customRewrite: boolean
+}
+export interface LegacySitesPreview {
+  token: string
+  entries: LegacySiteEntry[]
+  count: number
 }
 export interface SystemHostsPreview {
   path: string
@@ -123,6 +142,9 @@ export interface HostsApplied {
   warning: string | null
 }
 export interface Operations {
+  previewLegacySites: { args: LegacySiteSource; result: LegacySitesPreview }
+  cancelLegacySites: { args: LegacySiteToken; result: boolean }
+  applyLegacySites: { args: LegacySiteToken; result: SiteList }
   systemHostsWriterStatus: { args: NoArgs; result: HostsWriterStatus }
   prepareSystemHosts: { args: HostsPreparation; result: HostsConfirmation }
   commitSystemHosts: { args: HostsTicket; result: HostsApplied }

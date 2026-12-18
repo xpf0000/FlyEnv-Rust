@@ -1,7 +1,5 @@
 use base64::{Engine, alphabet::STANDARD, engine::GeneralPurpose, engine::general_purpose::NO_PAD};
-use rsa::{
-    BoxedUint, RsaPublicKey, hazmat::rsa_encrypt, pkcs8::DecodePublicKey, traits::PublicKeyParts,
-};
+use rsa::{RsaPublicKey, pkcs8::DecodePublicKey};
 use std::sync::OnceLock;
 
 const PUBLIC_KEY: &str = include_str!("legacy-public.pub");
@@ -36,30 +34,9 @@ fn recover(key: &RsaPublicKey, code: &str) -> Option<Proof> {
     }
     let encoding = GeneralPurpose::new(&STANDARD, NO_PAD.with_decode_allow_trailing_bits(true));
     let proof = encoding.decode(input).ok()?;
-    if proof.len() != key.size() {
-        return None;
-    }
-    let modulus = key.n().as_ref();
-    let signature = BoxedUint::from_be_slice(&proof, modulus.bits_precision()).ok()?;
-    if signature >= modulus {
-        return None;
-    }
-
-    // The original issuer signs a raw identifier using PKCS#1 v1.5 type 1.
-    // Recover it with the public key and require 00 01, >=8 FF bytes, 00 and nonempty UTF-8.
-    let decoded = rsa_encrypt(key, &signature).ok()?.to_be_bytes();
-    let padded = decoded.get(decoded.len().checked_sub(key.size())?..)?;
-    let body = padded.strip_prefix(&[0, 1])?;
-    let padding = body.iter().take_while(|byte| **byte == 0xff).count();
-    if padding < 8 {
-        return None;
-    }
-    let identity = body.get(padding..)?.strip_prefix(&[0])?;
-    if identity.is_empty() {
-        return None;
-    }
+    let identity = crate::legacy_rsa::recover_block(key, &proof)?;
     Some(Proof {
-        identity: String::from_utf8(identity.to_vec()).ok()?,
+        identity: String::from_utf8(identity).ok()?,
         code: base64::engine::general_purpose::STANDARD.encode(proof),
     })
 }
@@ -77,6 +54,7 @@ pub(super) fn synthetic(code: &str) -> Option<Proof> {
 mod tests {
     use super::*;
     use base64::engine::general_purpose::STANDARD as ENCODER;
+    use rsa::traits::PublicKeyParts;
 
     #[test]
     fn recovers_only_a_legacy_type_one_proof_from_the_correct_issuer() {

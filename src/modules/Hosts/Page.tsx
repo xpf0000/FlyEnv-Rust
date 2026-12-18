@@ -7,6 +7,7 @@ import { button, Glyph, Action, ChoiceField, Empty, Field, font, IconButton, pan
 import { t } from "../../lang"
 import { siteText as text } from "./lang"
 import { SystemHosts, type HostsWriter } from "./SystemHosts"
+import { LegacySiteImport, type LegacySiteActions } from "./LegacySiteImport"
 import type { Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateTrust, SiteEngine, SiteProtocol, SystemHostsPreview } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
@@ -46,6 +47,7 @@ interface PageProps {
   versionError: string
   lookup(): void
   createProject?: () => void
+  legacyImport?: LegacySiteActions
   edit(site?: Site): void
   close(): void
   save(site: SiteDraft): void
@@ -61,35 +63,40 @@ interface PageProps {
   refresh(): void
 }
 
-function ProjectMenu(p: { open(): void; disabled: boolean }) {
+function SiteMenu(p: { project?: () => void; importSites?: () => void; disabled: boolean }) {
   const menu = signal(false)
   return <Popover placement="bottom" align="end" offset={8} open={menu()} onOpenChange={e => menu.set(e.open)}
     popupClass="rounded bg-popover py-1 border border-border shadow-md"
     trigger={<Button testID="site-more" accessibilityLabel={text("more")} disabled={p.disabled}
       class={button + " size-8 border border-border"}><Glyph name="more1" size={18} /></Button>}>
-    <Button testID="site-create-project" accessibilityLabel={text("newProject")}
+    <If when={!!p.importSites}><Button testID="site-import-backup" accessibilityLabel={text("importBackup")}
+      class="h-9 px-4 justify-center hover:bg-accent" onPress={() => { menu.set(false); p.importSites?.() }}>
+      <Text class={font}>{text("importBackup")}</Text>
+    </Button></If>
+    <If when={!!p.project}><Button testID="site-create-project" accessibilityLabel={text("newProject")}
       tooltip={<Tooltip placement="bottom" delay={600} class="rounded bg-popover border border-border p-3">
         <Text class="max-w-[400px] text-sm text-popover-foreground">{text("projectTip")}</Text>
       </Tooltip>}
-      class="h-9 px-4 justify-center hover:bg-accent" onPress={() => { menu.set(false); p.open() }}>
+      class="h-9 px-4 justify-center hover:bg-accent" onPress={() => { menu.set(false); p.project?.() }}>
       <Text class={font}>{text("newProject")}</Text>
-    </Button>
+    </Button></If>
   </Popover>
 }
 
 export function Page(p: PageProps) {
   const search = signal("")
   const hostsOpen = signal(false)
+  const importOpen = signal(false)
   const items = () => {
     const filter = search().trim().toLowerCase()
     return p.snapshot?.items.filter(site => [site.name, site.alias, site.root].some(value =>
       value.toLowerCase().includes(filter))) ?? []
   }
-  const apache = () => supportsApache && (p.snapshot?.items.some(site => site.apachePort || (site.useSsl && site.apacheHttpsPort)) || !!p.snapshot?.applyError?.includes("Apache:"))
-  const caddy = () => supportsCaddy && !!p.snapshot?.items.some(site =>
-    (site.caddyPort ?? 0) >= 1024 || (site.useSsl && (site.caddyHttpsPort ?? 0) >= 1024))
-  const frankenphp = () => supportsCaddy && !!p.snapshot?.items.some(site =>
-    frankenphpPort(site) >= 1024 || (site.useSsl && frankenphpHttpsPort(site) >= 1024))
+  const apache = () => supportsApache && (p.snapshot?.items.some(site => !site.legacyReview && (site.apachePort || (site.useSsl && site.apacheHttpsPort))) || !!p.snapshot?.applyError?.includes("Apache:"))
+  const caddy = () => supportsCaddy && !!p.snapshot?.items.some(site => !site.legacyReview &&
+    ((site.caddyPort ?? 0) >= 1024 || (site.useSsl && (site.caddyHttpsPort ?? 0) >= 1024)))
+  const frankenphp = () => supportsCaddy && !!p.snapshot?.items.some(site => !site.legacyReview &&
+    (frankenphpPort(site) >= 1024 || (site.useSsl && frankenphpHttpsPort(site) >= 1024)))
   const multiple = () => apache() || caddy() || frankenphp()
   const bindings = signal<SiteBinding[]>([])
   let request = 0
@@ -143,12 +150,13 @@ export function Page(p: PageProps) {
       </View>
       <Action id="site-open-hosts" label={text("openHosts")} onPress={() => hostsOpen.set(true)} />
       <IconButton id="site-refresh" name="icon_refresh" label={t("refresh")} disabled={p.busy} onPress={p.refresh} />
-      <If when={!!p.snapshot?.items.length && !p.snapshot?.applyError}>
+      <If when={!!p.snapshot?.items.some(site => !site.legacyReview) && !p.snapshot?.applyError}>
         <Action id="site-apply" label={text(multiple() ? "applyServers" : "apply")} disabled={p.busy} onPress={p.apply} />
       </If>
       <Action id="site-add" label={text("add")} disabled={p.busy || !p.snapshot} onPress={() => p.edit()} />
-      <If when={!!p.createProject}>
-        <ProjectMenu open={() => p.createProject?.()} disabled={p.busy || !!p.draft || !p.snapshot} />
+      <If when={!!p.createProject || !!p.legacyImport}>
+        <SiteMenu project={p.createProject} importSites={p.legacyImport ? () => importOpen.set(true) : undefined}
+          disabled={p.busy || !!p.draft || !p.snapshot} />
       </If>
     </View>
     <If when={!!p.snapshot?.applyError}>
@@ -172,7 +180,11 @@ export function Page(p: PageProps) {
           <View class="min-w-[180px] flex-1 gap-1">
             <Text class={font + " font-semibold"}>{site().name}</Text>
             <Text class="select-text text-xs text-muted-foreground" style={{numberOfLines: 2}}>{site().root}</Text>
+            <If when={!!site().legacyReview}>
+              <Text testID={"site-review-" + site().id} class="text-xs text-muted-foreground">{text("reviewImportedSite")}</Text>
+            </If>
           </View>
+          <If when={!site().legacyReview}>
           <Action id={"site-http-" + site().id} label={"HTTP " + site().httpPort} onPress={() => visit(site())} />
           <If when={site().useSsl && site().httpsPort > 0}><Action id={"site-https-" + site().id}
             label={"HTTPS " + site().httpsPort} onPress={() => visit(site(), true)} /></If>
@@ -196,12 +208,16 @@ export function Page(p: PageProps) {
             <Action id={"site-frankenphp-https-" + site().id} label={"FrankenPHP HTTPS " + frankenphpHttpsPort(site())}
               disabled={!p.frankenphpRunning || !binding(site(), "frankenphp", "https")} onPress={() => void visitBound(site(), "frankenphp", "https")} />
           </If>
+          </If>
           <Action id={"site-edit-" + site().id} label={text("editAction")} disabled={p.busy} onPress={() => p.edit(site())} />
           <Action id={"site-remove-" + site().id} label={t("remove")} disabled={p.busy} onPress={() => p.remove(site())} />
         </View>}</Each>
       </If>
     </Scroll>
     <If when={hostsOpen()}><SystemHosts read={p.readHosts} writer={p.hostsWriter} close={() => hostsOpen.set(false)} /></If>
+    <If when={importOpen() && !!p.legacyImport}>
+      <LegacySiteImport actions={p.legacyImport!} close={() => importOpen.set(false)} />
+    </If>
     <If when={!!p.draft}>
       <Editor state={p.draft!} busy={p.busy} error={p.error} versions={p.versions} versionError={p.versionError}
         lookup={p.lookup} close={p.close} save={p.save} change={p.change}

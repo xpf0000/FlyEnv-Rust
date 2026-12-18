@@ -97,7 +97,7 @@ pub fn remove_private_files(root: &Path, directory: &Path, names: &[String]) -> 
 }
 
 const LOG_CHUNK: u64 = 64 * 1024;
-const MAX_CONFIG: u64 = 8 * 1024 * 1024;
+pub const MAX_CONFIG: u64 = 8 * 1024 * 1024;
 fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }

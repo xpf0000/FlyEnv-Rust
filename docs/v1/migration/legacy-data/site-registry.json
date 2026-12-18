@@ -2,40 +2,122 @@
   {
     "id": "LHOST01",
     "owner": "macOS 站点登记副本的格式识别与只读预览",
-    "source": ["src/fork/module/Host/HostFile.ts", "src/render/components/Host/Index.vue"],
-    "implementation": [],
+    "source": [
+      "src/fork/module/Host/HostFile.ts",
+      "src/render/components/Host/Index.vue"
+    ],
+    "implementation": [
+      "crates/application/src/legacy_site_backup.rs",
+      "crates/modules/hosts/src/store/legacy.rs",
+      "src/modules/Hosts/LegacySiteImport.tsx"
+    ],
     "acceptance": "docs/v1/modules/legacy-data.md",
-    "depends": ["explicit host.json or hosts-custom.json copy", "pinned original writer", "private preview"],
+    "depends": [
+      "explicit host.json or hosts-custom.json copy",
+      "pinned original writer",
+      "private preview"
+    ],
     "strategy": "ADAPT",
-    "status": "MISSING",
-    "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "N/A"},
-    "reviews": {"pre": "docs/v1/reviews/legacy-site-registry-pre.md"},
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/legacy-site-registry-pre.md",
+      "post": "docs/v1/reviews/legacy-site-registry-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/legacy-sites.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/legacy-sites.md",
+        "command": "python3 -B tests/parity/legacy-sites/run.py --original ../FlyEnv",
+        "exitCode": 0
+      }
+    }
   },
   {
     "id": "LHOST02",
     "owner": "普通站点的 ID、引擎端口和运行时归属",
-    "source": ["src/shared/app.d.ts", "src/shared/siteRuntime.ts", "src/fork/module/Host/index.ts"],
-    "implementation": [],
+    "source": [
+      "src/shared/app.d.ts",
+      "src/shared/siteRuntime.ts",
+      "src/fork/module/Host/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/hosts/src/store/legacy.rs",
+      "crates/modules/hosts/src/store.rs"
+    ],
     "acceptance": "docs/v1/modules/legacy-data.md",
-    "depends": ["LHOST01", "native Sites owner and revision", "existing site identities"],
+    "depends": [
+      "LHOST01",
+      "native Sites owner and revision",
+      "existing site identities"
+    ],
     "strategy": "ADAPT",
-    "status": "MISSING",
-    "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "N/A"},
-    "reviews": {"pre": "docs/v1/reviews/legacy-site-registry-pre.md"},
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/legacy-site-registry-pre.md",
+      "post": "docs/v1/reviews/legacy-site-registry-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/legacy-sites.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/legacy-sites.md",
+        "command": "cargo test --locked -p flyenv-hosts --lib",
+        "exitCode": 0
+      }
+    }
   },
   {
     "id": "LHOST03",
     "owner": "原版旁车、运行和系统同步的独立归属",
-    "source": ["src/render/components/Host/Index.vue", "src/fork/module/Host/index.ts", "src/fork/module/Host/UnixHosts.ts"],
-    "implementation": [],
+    "source": [
+      "src/render/components/Host/Index.vue",
+      "src/fork/module/Host/index.ts",
+      "src/fork/module/Host/UnixHosts.ts"
+    ],
+    "implementation": [
+      "crates/modules/hosts/src/module.rs",
+      "crates/modules/hosts/src/system_hosts.rs",
+      "crates/application/src/composition.rs"
+    ],
     "acceptance": "docs/v1/modules/legacy-data.md",
-    "depends": ["LHOST02", "site runtime owners", "authorized system operation"],
+    "depends": [
+      "LHOST02",
+      "site runtime owners",
+      "authorized system operation"
+    ],
     "strategy": "ADAPT",
-    "status": "MISSING",
-    "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "N/A"},
-    "reviews": {"pre": "docs/v1/reviews/legacy-site-registry-pre.md"},
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/legacy-site-registry-pre.md",
+      "post": "docs/v1/reviews/legacy-site-registry-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/legacy-sites.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/legacy-sites.md",
+        "command": "cargo test --locked -p flyenv-hosts --lib",
+        "exitCode": 0
+      }
+    }
   }
 ]

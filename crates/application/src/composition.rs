@@ -208,8 +208,10 @@ pub(crate) fn register(
                 {
                     let old_apache = lock(&apache)?.as_ref().and_then(Weak::upgrade);
                     let needed = registered.list()?.items.iter().any(|row| {
-                        row.draft.apache_port.unwrap_or(0) > 0
-                            || (row.draft.use_ssl && row.draft.apache_https_port.unwrap_or(0) > 0)
+                        !row.legacy_review
+                            && (row.draft.apache_port.unwrap_or(0) > 0
+                                || (row.draft.use_ssl
+                                    && row.draft.apache_https_port.unwrap_or(0) > 0))
                     });
                     let pending =
                         registered.pending_log_removals(flyenv_hosts::SiteLogOwner::Apache);
@@ -251,8 +253,9 @@ pub(crate) fn register(
                                 let needed =
                                     catalog.as_ref().map_err(Clone::clone)?.items.iter().any(
                                         |row| {
-                                            engine.http_port(&row.draft) >= 1024
-                                                || engine.https_port(&row.draft) >= 1024
+                                            !row.legacy_review
+                                                && (engine.http_port(&row.draft) >= 1024
+                                                    || engine.https_port(&row.draft) >= 1024)
                                         },
                                     );
                                 let pending =
@@ -296,6 +299,13 @@ pub(crate) fn register(
                 }
             }),
         );
+        #[cfg(target_os = "macos")]
+        let host_module = {
+            let app_root = hosts_root.clone();
+            host_module.with_legacy_backup(Arc::new(move |path| {
+                crate::legacy_site_backup::read(&app_root, path)
+            }))
+        };
         #[cfg(unix)]
         let host_module = host_module.with_bindings(Arc::new(move || {
             let mut bindings = Vec::new();
@@ -897,6 +907,7 @@ pub(crate) fn register(
                 let names = Arc::new(
                     list.items
                         .iter()
+                        .filter(|row| !row.legacy_review)
                         .flat_map(|row| row.draft.names())
                         .map(|s| s.trim_end_matches('.').to_ascii_lowercase())
                         .collect(),
