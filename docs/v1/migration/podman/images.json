@@ -1,0 +1,282 @@
+[
+  {
+    "id": "POD12",
+    "owner": "podman 版本预设",
+    "source": [
+      "src/render/components/Podman/class/Podman.ts",
+      "src/render/components/Podman/officialImages.ts",
+      "src/fork/module/Podman/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/podman/src/tags.rs",
+      "src/modules/Podman/Resources/Model.ts"
+    ],
+    "acceptance": "docs/v1/modules/podman.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/podman-pre.md",
+      "post": "docs/v1/reviews/podman-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "podman_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 POD12 核对版本预设，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/podman/README.md",
+      "docs/v1/evidence/macos/podman.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-podman --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/podman.md"
+      }
+    }
+  },
+  {
+    "id": "POD13",
+    "owner": "podman 镜像表",
+    "source": [
+      "src/render/components/Podman/image/image.vue",
+      "src/render/components/Podman/image/imageAdd.vue"
+    ],
+    "implementation": [
+      "src/modules/Podman/Resources/Index.tsx",
+      "src/modules/Podman/Resources/ImageAdd.tsx"
+    ],
+    "acceptance": "docs/v1/modules/podman.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/podman-pre.md",
+      "post": "docs/v1/reviews/podman-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "podman_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_visual",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 POD13 核对镜像表，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/podman/README.md",
+      "docs/v1/evidence/macos/podman.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-podman.py --language en --section resources --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/podman.md"
+      }
+    }
+  },
+  {
+    "id": "POD14",
+    "owner": "podman 拉取和归档",
+    "source": [
+      "src/render/components/Podman/class/Image.ts",
+      "src/render/components/Podman/class/Machine.ts"
+    ],
+    "implementation": [
+      "crates/modules/podman/src/tasks.rs",
+      "src/modules/Podman/Sessions.tsx"
+    ],
+    "acceptance": "docs/v1/modules/podman.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/podman-pre.md",
+      "post": "docs/v1/reviews/podman-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "podman_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 POD14 核对拉取和归档，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/podman/README.md",
+      "docs/v1/evidence/macos/podman.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-podman --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/podman.md"
+      }
+    }
+  },
+  {
+    "id": "POD15",
+    "owner": "podman 改标签",
+    "source": [
+      "src/render/components/Podman/class/Image.ts"
+    ],
+    "implementation": [
+      "crates/modules/podman/src/tasks.rs",
+      "src/modules/Podman/Resources/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/podman.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/podman-pre.md",
+      "post": "docs/v1/reviews/podman-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "podman_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 POD15 核对改标签，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/podman/README.md",
+      "docs/v1/evidence/macos/podman.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-podman --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/podman.md"
+      }
+    }
+  },
+  {
+    "id": "POD16",
+    "owner": "podman 删除镜像",
+    "source": [
+      "src/render/components/Podman/class/Image.ts",
+      "src/fork/module/Podman/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/podman/src/inventory.rs",
+      "src/modules/Podman/Panels.tsx"
+    ],
+    "acceptance": "docs/v1/modules/podman.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/podman-pre.md",
+      "post": "docs/v1/reviews/podman-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "podman_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "pod_rust_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单 POD16 核对删除镜像，边界见模块清单。"
+      },
+      {
+        "stage": "post",
+        "resolution": "隔离实测、修正与未覆盖条件见后审及 macOS 记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/original/podman/README.md",
+      "docs/v1/evidence/macos/podman.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-podman --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/podman.md"
+      }
+    }
+  }
+]

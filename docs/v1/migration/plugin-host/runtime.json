@@ -1,0 +1,311 @@
+[
+  {
+    "id": "PH15",
+    "owner": "plugins 渲染适配",
+    "source": [
+      "src/render/core/Plugin.ts",
+      "src/render/core/PluginStyles.ts"
+    ],
+    "implementation": [
+      "src/plugins/Registry.tsx"
+    ],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [],
+    "strategy": "REDESIGN",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单逐项核对渲染适配。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PH16",
+    "owner": "plugins 模块注册",
+    "source": [
+      "src/render/core/AppModules.ts"
+    ],
+    "implementation": [
+      "src/app/Composition.ts",
+      "src/modules/Setup/Plugins/controller.ts"
+    ],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单逐项核对模块注册。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PH17",
+    "owner": "plugins 后台适配",
+    "source": [
+      "src/fork/PluginLoader.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [],
+    "strategy": "REDESIGN",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单逐项核对后台适配。"
+      }
+    ],
+    "evidence": [],
+    "platformRuns": {}
+  },
+  {
+    "id": "PH18",
+    "owner": "plugins 服务交接",
+    "source": [
+      "src/main/plugins/PluginManager.ts"
+    ],
+    "implementation": [
+      "crates/application/src/plugins/services.rs",
+      "src/plugins/Registry.tsx",
+      "src/core/AppModules.ts"
+    ],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [],
+    "strategy": "REUSE",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md",
+      "post": "docs/v1/reviews/ntp-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "ntp_native_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单逐项核对服务交接。"
+      },
+      {
+        "stage": "post",
+        "resolution": "目录替换、撤权和服务交接已复核，仍有待验边界见实测记录。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ntp-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_TEST_NTP_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/ntp-server-0.1.7.flyenv-plugin\" cargo test --offline --locked -p flyenv-application --lib -- --exact licensing::market_flow::approved_ntp_package_and_host_lifecycle --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ntp-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "PH19",
+    "owner": "plugins 独占根",
+    "source": [
+      "src/main/core/PluginWorkerRegistry.ts",
+      "src/fork/runtime/DataRootLease.ts"
+    ],
+    "implementation": [
+      "crates/application/src/plugins/workers.rs",
+      "crates/application/src/plugins/workers/root.rs",
+      "crates/plugin-worker/src/lease.rs"
+    ],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md",
+      "post": "docs/v1/reviews/ai-memory-engine-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单逐项核对独占根。"
+      },
+      {
+        "stage": "post",
+        "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory-engine.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins:: licensing::market_flow",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+      }
+    }
+  },
+  {
+    "id": "PH20",
+    "owner": "plugins 进程回收",
+    "source": [
+      "src/fork/runtime/PluginWorkerRuntime.ts",
+      "src/main/core/ForkItem.ts"
+    ],
+    "implementation": [
+      "crates/application/src/plugins/workers/process.rs",
+      "crates/plugin-worker/src/main.rs",
+      "crates/application/src/plugins/runtime.rs"
+    ],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md",
+      "post": "docs/v1/reviews/ai-memory-engine-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单逐项核对进程回收。"
+      },
+      {
+        "stage": "post",
+        "resolution": "进程、兼容及缓存实测见证据，普通入口与动态 MCP 尚待验证。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory-engine.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins:: licensing::market_flow",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+      }
+    }
+  }
+]

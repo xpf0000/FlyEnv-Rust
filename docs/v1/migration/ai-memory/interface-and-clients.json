@@ -1,0 +1,730 @@
+[
+  {
+    "id": "AM12",
+    "owner": "ai-memory 入口",
+    "source": [
+      "plugins/ai-memory/render/Module.ts"
+    ],
+    "implementation": [
+      "src/plugins/AIMemory/render/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对入口。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "AM13",
+    "owner": "ai-memory 查找",
+    "source": [
+      "plugins/ai-memory/render/Index.vue"
+    ],
+    "implementation": [
+      "src/plugins/AIMemory/render/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对查找。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "AM14",
+    "owner": "ai-memory 控制器",
+    "source": [
+      "plugins/ai-memory/render/controller.ts"
+    ],
+    "implementation": [
+      "src/plugins/AIMemory/render/controller.ts"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对控制器。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "AM15",
+    "owner": "ai-memory 浏览",
+    "source": [
+      "plugins/ai-memory/render/MemoryUniverse.vue"
+    ],
+    "implementation": [
+      "src/plugins/AIMemory/render/MemoryUniverse.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对浏览。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "AM16",
+    "owner": "ai-memory 渲染",
+    "source": [
+      "plugins/ai-memory/render/MemoryUniverse.vue"
+    ],
+    "implementation": [
+      "src/plugins/AIMemory/render/neural/Scene.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "REDESIGN",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对渲染。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "AM17",
+    "owner": "ai-memory 编辑",
+    "source": [
+      "plugins/ai-memory/render/MemoryEditor.vue"
+    ],
+    "implementation": [
+      "src/plugins/AIMemory/render/editor/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对编辑。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "AM18",
+    "owner": "ai-memory 操作",
+    "source": [
+      "plugins/ai-memory/render/MemoryOperation.vue"
+    ],
+    "implementation": [
+      "src/plugins/AIMemory/render/editor/Operation.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对操作。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "AM19",
+    "owner": "ai-memory 调用审计",
+    "source": [
+      "plugins/ai-memory/render/MemoryCalls.vue"
+    ],
+    "implementation": [
+      "src/plugins/AIMemory/render/calls/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对调用审计。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory-calls.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "AM20",
+    "owner": "ai-memory 连接",
+    "source": [
+      "plugins/ai-memory/render/MemoryConnect.vue"
+    ],
+    "implementation": [
+      "src/plugins/AIMemory/render/connect/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对连接。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "AM21",
+    "owner": "ai-memory 客户端",
+    "source": [
+      "plugins/ai-memory/render/connect-service.ts"
+    ],
+    "implementation": [
+      "src/plugins/AIMemory/render/connect/connect-manager.ts"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对客户端。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "AM22",
+    "owner": "ai-memory 手动配置",
+    "source": [
+      "plugins/ai-memory/render/connect-controller.ts"
+    ],
+    "implementation": [
+      "src/plugins/AIMemory/render/connect/Preview.tsx"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-page-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "memory_page_post",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对手动配置。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "AM23",
+    "owner": "ai-memory 规则",
+    "source": [
+      "plugins/ai-memory/fork/rules-installer.ts"
+    ],
+    "implementation": [
+      "crates/application/src/plugins/memory/install.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-maintenance-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "worker_parent",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对规则。"
+      },
+      {
+        "stage": "post",
+        "resolution": "修复路径状态、规则锁与保存过滤器，桌面流程仍待完整实测。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory-engine.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib plugins::memory::install",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+      }
+    }
+  },
+  {
+    "id": "AM24",
+    "owner": "ai-memory 规则保护",
+    "source": [
+      "plugins/ai-memory/fork/rules-installer.ts"
+    ],
+    "implementation": [
+      "crates/application/src/plugins/memory/install.rs"
+    ],
+    "acceptance": "docs/v1/modules/ai-memory.md",
+    "depends": [
+      "PH19",
+      "PH20"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/ai-memory-pre.md",
+      "post": "docs/v1/reviews/ai-memory-maintenance-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "worker_parent",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 AM 独立清单核对规则保护。"
+      },
+      {
+        "stage": "post",
+        "resolution": "修复路径状态、规则锁与保存过滤器，桌面流程仍待完整实测。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory-engine.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-application --lib plugins::memory::install",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/ai-memory-engine.md"
+      }
+    }
+  }
+]

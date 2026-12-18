@@ -1,0 +1,275 @@
+[
+  {
+    "id": "PH21",
+    "owner": "plugins 工具目录",
+    "source": [
+      "src/main/core/PluginMCPRegistry.ts"
+    ],
+    "implementation": [
+      "crates/application/src/plugins/runtime/tools.rs",
+      "crates/modules/mcp/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md",
+      "post": "docs/v1/reviews/plugin-mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "mcp_generation_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单逐项核对工具目录。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins:: licensing::market_flow",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PH22",
+    "owner": "plugins 工具发现",
+    "source": [
+      "src/main/core/MCPServer.ts"
+    ],
+    "implementation": [
+      "src/modules/MCP/Tools.tsx",
+      "src/modules/MCP/State.ts"
+    ],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md",
+      "post": "docs/v1/reviews/plugin-mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "mcp_generation_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单逐项核对工具发现。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ai-memory-calls.py",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PH23",
+    "owner": "plugins 调用校验",
+    "source": [
+      "src/main/core/PluginMCPRegistry.ts"
+    ],
+    "implementation": [
+      "crates/application/src/plugins/runtime/tools.rs",
+      "crates/application/src/plugins/runtime/args.rs",
+      "crates/modules/mcp/src/approval.rs"
+    ],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md",
+      "post": "docs/v1/reviews/plugin-mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "mcp_generation_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单逐项核对调用校验。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins:: licensing::market_flow",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PH24",
+    "owner": "plugins 权限核验",
+    "source": [
+      "src/shared/plugin/PluginMCP.ts",
+      "src/main/core/MCPServer.ts"
+    ],
+    "implementation": [
+      "crates/application/src/plugins/runtime/tools.rs",
+      "crates/modules/mcp/src/rpc.rs"
+    ],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md",
+      "post": "docs/v1/reviews/plugin-mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "mcp_generation_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单逐项核对权限核验。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins:: licensing::market_flow",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "PH25",
+    "owner": "plugins 审计",
+    "source": [
+      "src/main/core/PluginMCPAudit.ts",
+      "src/main/core/MCPAudit.ts"
+    ],
+    "implementation": [
+      "crates/application/src/plugins/audit.rs",
+      "crates/modules/mcp/src/audit.rs"
+    ],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md",
+      "post": "docs/v1/reviews/plugin-mcp-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pod_front_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "mcp_generation_review",
+        "result": "RECHECK_PENDING"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按独立清单逐项核对审计。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实五工具及窗口已联验。系统对话框、未知结果和全部适配器覆盖见实测边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/ai-memory.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins:: licensing::market_flow",
+        "artifact": "docs/v1/evidence/macos/ai-memory.md",
+        "exitCode": 0
+      }
+    }
+  }
+]

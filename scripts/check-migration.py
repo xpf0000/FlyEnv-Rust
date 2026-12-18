@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RECORDS = ROOT / "docs/v1"
 BASELINE = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 BEHAVIOR_DIRECTORY = Path("docs/v1/migration")
-MAX_BEHAVIOR_FILE_BYTES = 64 * 1024
+MAX_BEHAVIOR_FILE_KIB = 32
+MAX_BEHAVIOR_FILE_BYTES = MAX_BEHAVIOR_FILE_KIB * 1024
 PLATFORMS = {"macos", "windows", "linux"}
 RUN_STATES = {"OS_VERIFIED", "FIXTURE_VERIFIED", "COMPILED_ONLY"}
 
@@ -176,6 +177,9 @@ def check_behaviors(items, sources, root):
 
 
 def load_behaviors(root):
+    old_tracker = root / BEHAVIOR_DIRECTORY.parent / "MIGRATION-TRACKER.json"
+    require(not old_tracker.exists() and not old_tracker.is_symlink(),
+            f"{old_tracker.relative_to(root)}: put behavior records in {BEHAVIOR_DIRECTORY}/ by work package")
     paths = sorted((root / BEHAVIOR_DIRECTORY).rglob("*.json"))
     require(paths, "empty migration directory")
     behaviors = []
@@ -186,7 +190,7 @@ def load_behaviors(root):
         package = path.stem if len(parts) == 1 else parts[0]
         record = artifact(root, relative.as_posix(), BEHAVIOR_DIRECTORY, ".json")
         require(record.stat().st_size <= MAX_BEHAVIOR_FILE_BYTES,
-                f"{relative}: exceeds 64 KiB, split this package by topic")
+                f"{relative}: exceeds {MAX_BEHAVIOR_FILE_KIB} KiB, split this package by topic")
         try:
             entries = json.loads(record.read_text(encoding="utf-8"))
         except ValueError as error:

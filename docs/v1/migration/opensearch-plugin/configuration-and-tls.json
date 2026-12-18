@@ -1,0 +1,452 @@
+[
+  {
+    "id": "OSP12",
+    "owner": "opensearch 配置文件",
+    "source": [
+      "plugins/opensearch/render/Config.vue"
+    ],
+    "implementation": [
+      "src/plugins/OpenSearch/Config.tsx",
+      "crates/modules/opensearch/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "REUSE",
+    "reviews": {
+      "pre": "docs/v1/reviews/opensearch-plugin-pre.md",
+      "post": "docs/v1/reviews/opensearch-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "os_plugin_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "osp_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 OSP 独立清单核对配置文件。"
+      },
+      {
+        "stage": "post",
+        "resolution": "补配置链接失效、签发互斥、证书更新、面板停止和授权检查。剩余边界见实测。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-opensearch-plugin.py --language en --screenshots-dir \"$(mktemp -d)\"",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/opensearch-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "OSP13",
+    "owner": "opensearch 开发状态",
+    "source": [
+      "plugins/opensearch/render/store.ts",
+      "plugins/opensearch/render/Config.vue"
+    ],
+    "implementation": [
+      "src/plugins/OpenSearch/Settings.ts",
+      "src/plugins/OpenSearch/Config.tsx"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/opensearch-plugin-pre.md",
+      "post": "docs/v1/reviews/opensearch-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "os_plugin_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "osp_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 OSP 独立清单核对开发状态。"
+      },
+      {
+        "stage": "post",
+        "resolution": "补配置链接失效、签发互斥、证书更新、面板停止和授权检查。剩余边界见实测。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "node --test tests/architecture/opensearch.cjs",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/opensearch-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "OSP14",
+    "owner": "opensearch 开发模式",
+    "source": [
+      "plugins/opensearch/fork/OpenSearch/security.ts"
+    ],
+    "implementation": [
+      "crates/modules/opensearch/src/security.rs"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "REUSE",
+    "reviews": {
+      "pre": "docs/v1/reviews/opensearch-plugin-pre.md",
+      "post": "docs/v1/reviews/opensearch-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "os_plugin_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "osp_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 OSP 独立清单核对开发模式。"
+      },
+      {
+        "stage": "post",
+        "resolution": "补配置链接失效、签发互斥、证书更新、面板停止和授权检查。剩余边界见实测。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-opensearch --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/opensearch-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "OSP15",
+    "owner": "opensearch 日志",
+    "source": [
+      "plugins/opensearch/render/Logs.vue",
+      "plugins/opensearch/fork/OpenSearch/homebrew.ts"
+    ],
+    "implementation": [
+      "src/plugins/OpenSearch/Module.tsx",
+      "crates/modules/opensearch/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "REUSE",
+    "reviews": {
+      "pre": "docs/v1/reviews/opensearch-plugin-pre.md",
+      "post": "docs/v1/reviews/opensearch-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "os_plugin_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "osp_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 OSP 独立清单核对日志。"
+      },
+      {
+        "stage": "post",
+        "resolution": "补配置链接失效、签发互斥、证书更新、面板停止和授权检查。剩余边界见实测。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-opensearch --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/opensearch-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "OSP16",
+    "owner": "opensearch 证书面板",
+    "source": [
+      "plugins/opensearch/render/Config.vue",
+      "plugins/opensearch/render/LocalTLS.ts"
+    ],
+    "implementation": [
+      "src/plugins/OpenSearch/Config.tsx",
+      "src/plugins/OpenSearch/Settings.ts"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "REUSE",
+    "reviews": {
+      "pre": "docs/v1/reviews/opensearch-plugin-pre.md",
+      "post": "docs/v1/reviews/opensearch-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "os_plugin_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "osp_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 OSP 独立清单核对证书面板。"
+      },
+      {
+        "stage": "post",
+        "resolution": "补配置链接失效、签发互斥、证书更新、面板停止和授权检查。剩余边界见实测。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-opensearch-plugin.py --language en --screenshots-dir \"$(mktemp -d)\"",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/opensearch-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "OSP17",
+    "owner": "opensearch 签发时序",
+    "source": [
+      "plugins/opensearch/render/LocalTLS.ts",
+      "plugins/opensearch/fork/OpenSearch/index.ts"
+    ],
+    "implementation": [
+      "src/plugins/OpenSearch/Settings.ts",
+      "crates/modules/opensearch/src/operations.rs"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/opensearch-plugin-pre.md",
+      "post": "docs/v1/reviews/opensearch-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "os_plugin_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "osp_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 OSP 独立清单核对签发时序。"
+      },
+      {
+        "stage": "post",
+        "resolution": "补配置链接失效、签发互斥、证书更新、面板停止和授权检查。剩余边界见实测。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "node --test tests/architecture/opensearch.cjs",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/opensearch-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "OSP18",
+    "owner": "opensearch 签发校验",
+    "source": [
+      "plugins/opensearch/fork/OpenSearch/tls.ts"
+    ],
+    "implementation": [
+      "crates/modules/opensearch/src/tls/issuer.rs"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "REUSE",
+    "reviews": {
+      "pre": "docs/v1/reviews/opensearch-plugin-pre.md",
+      "post": "docs/v1/reviews/opensearch-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "os_plugin_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "osp_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 OSP 独立清单核对签发校验。"
+      },
+      {
+        "stage": "post",
+        "resolution": "补配置链接失效、签发互斥、证书更新、面板停止和授权检查。剩余边界见实测。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-opensearch --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/opensearch-plugin.md"
+      }
+    }
+  },
+  {
+    "id": "OSP19",
+    "owner": "opensearch 配置提交",
+    "source": [
+      "plugins/opensearch/fork/OpenSearch/tls.ts"
+    ],
+    "implementation": [
+      "crates/modules/opensearch/src/tls.rs",
+      "crates/modules/opensearch/src/tls/yaml.rs"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/opensearch-plugin-pre.md",
+      "post": "docs/v1/reviews/opensearch-plugin-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "os_plugin_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "osp_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 OSP 独立清单核对配置提交。"
+      },
+      {
+        "stage": "post",
+        "resolution": "补配置链接失效、签发互斥、证书更新、面板停止和授权检查。剩余边界见实测。"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-opensearch --lib",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/opensearch-plugin.md"
+      }
+    }
+  }
+]

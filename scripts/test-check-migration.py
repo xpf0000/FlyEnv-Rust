@@ -85,8 +85,17 @@ class BehaviorGateTests(unittest.TestCase):
         self.write(path, json.dumps([dict(self.item, acceptance="docs/v1/modules/other.md")]))
         with self.assertRaisesRegex(ValueError, "record must refer to"):
             gate.load_behaviors(self.root)
-        self.write(path, json.dumps([self.item]) + " " * gate.MAX_BEHAVIOR_FILE_BYTES)
-        with self.assertRaisesRegex(ValueError, "exceeds 64 KiB"):
+        boundary = json.dumps([self.item]).ljust(32 * 1024)
+        self.write(path, boundary)
+        self.assertEqual(gate.load_behaviors(self.root), [self.item])
+        self.write(path, boundary + " ")
+        with self.assertRaisesRegex(ValueError, "exceeds 32 KiB"):
+            gate.load_behaviors(self.root)
+
+    def test_rejects_recreated_aggregate_even_with_valid_package(self):
+        self.write("docs/v1/migration/example.json", json.dumps([self.item]))
+        self.write("docs/v1/MIGRATION-TRACKER.json", "[]")
+        with self.assertRaisesRegex(ValueError, r"MIGRATION-TRACKER\.json: put behavior records"):
             gate.load_behaviors(self.root)
 
     def test_reference_roles_and_files(self):
