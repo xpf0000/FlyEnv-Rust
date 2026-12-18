@@ -8,6 +8,7 @@
 | --- | --- |
 | 旧版应用偏好 | [LPREF01–03](modules/legacy-data.md) 首次引导及设置页经系统选择器通过预览、取消、导入和重开。两个窗口、权限拒写、目录同步 EIO、恢复及 DNS 提交前读取已复测。签名包与其他旧数据所有者继续验收。 [证据](evidence/macos/legacy-preferences/README.md) · [后审](reviews/legacy-application-preferences-post.md) |
 | 旧版软件版本偏好 | [LVER01–03](migration/legacy-data/version-preferences.json) 原版 Electron 备份经生产桥接完成预览、取消、确认和重开，按路径恢复两份同版本安装中的正确选择和备注。目录失败、迟到的自动选择及 Apple／Homebrew Apache 包装器已独立复验。桌面锁屏使 AppKit 文件选择后的实窗操作待复验。[实测](evidence/macos/legacy-versions/README.md) · [后审](reviews/legacy-version-preferences-post.md) |
+| 旧版站点登记 | [LHOST01–03](migration/legacy-data/site-registry.json) 独立前审和固定原版复跑已证实正常 `host.json` 的 Base64 块与页面导出的明文格式、两类 ID、旁车与系统同步顺序。下一步接入普通 Sites 的副本预览及确认。[前审与复跑命令](reviews/legacy-site-registry-pre.md) |
 | 应用偏好预检包 | macOS arm64 `0e9e0c92` 从干净检出构建。解包、校验和及应用与 worker 的本地签名已复验。锁屏使正常引导及导入窗口的系统操作待实测。 [包与独立尝试](evidence/macos/release-preflight-0e9e0c92.md) |
 | 公共 Homebrew 安装入口 | [HBS01–10](modules/brew-setup.md) 的缺失页、取消和拒绝已在 OpenSearch 双语实窗复验。登录 PATH 顺序、统一入口和显式重检通过隔离测试，连续查询增加的 shell 和版本探测均为零。跨模块重挂、组合页及提权后的取消继续验收。 [实窗与登录检测](evidence/macos/brew-setup/) · [独立后审](reviews/brew-setup-post.md) |
 | llama.cpp 插件 | [LCP01–33](modules/llamacpp-plugin.md) 五个正式页面已接入 macOS arm64。官方 0.2.11 插件包市场安装及同版本重装、主窗口双语已验。正常版本页冷装两个官方运行时，真实推理、切版和运行中卸载通过。原版 Electron 副本经生产 AppKit 选择器完成取消、导入和重开。55 项定向 Rust 回归通过。跨版本插件包更新、更多原版同态复拍和签名包内导入待验。 [运行时实测](evidence/macos/llama-runtime/README.md) · [旧数据副本](evidence/macos/llama-legacy/README.md) · [视觉后审](reviews/llamacpp-plugin-visual.md) |

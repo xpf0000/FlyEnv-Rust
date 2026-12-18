@@ -1,0 +1,41 @@
+[
+  {
+    "id": "LHOST01",
+    "owner": "macOS 站点登记副本的格式识别与只读预览",
+    "source": ["src/fork/module/Host/HostFile.ts", "src/render/components/Host/Index.vue"],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/legacy-data.md",
+    "depends": ["explicit host.json or hosts-custom.json copy", "pinned original writer", "private preview"],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "N/A"},
+    "reviews": {"pre": "docs/v1/reviews/legacy-site-registry-pre.md"},
+    "evidence": []
+  },
+  {
+    "id": "LHOST02",
+    "owner": "普通站点的 ID、引擎端口和运行时归属",
+    "source": ["src/shared/app.d.ts", "src/shared/siteRuntime.ts", "src/fork/module/Host/index.ts"],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/legacy-data.md",
+    "depends": ["LHOST01", "native Sites owner and revision", "existing site identities"],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "N/A"},
+    "reviews": {"pre": "docs/v1/reviews/legacy-site-registry-pre.md"},
+    "evidence": []
+  },
+  {
+    "id": "LHOST03",
+    "owner": "原版旁车、运行和系统同步的独立归属",
+    "source": ["src/render/components/Host/Index.vue", "src/fork/module/Host/index.ts", "src/fork/module/Host/UnixHosts.ts"],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/legacy-data.md",
+    "depends": ["LHOST02", "site runtime owners", "authorized system operation"],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {"macos": "NOT_RUN", "windows": "N/A", "linux": "N/A"},
+    "reviews": {"pre": "docs/v1/reviews/legacy-site-registry-pre.md"},
+    "evidence": []
+  }
+]
