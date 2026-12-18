@@ -13,7 +13,7 @@ import { PluginMarket } from "./Plugins/Index"
 import { Visibility } from "./Visibility"
 import About from "./About"
 import EditorSettings from "./EditorSettings"
-import { LegacyPreferences } from "./LegacyPreferences"
+import { LegacyPreferences } from "../../components/Settings/LegacyPreferences"
 import { LegacyVersions } from "./LegacyVersions"
 
 export default function Settings(p: { modules: AppModules; tab: { (): string; set(v: string): void } }) {

@@ -1,4 +1,10 @@
 export const commonMessages = {
+  "setup.editorSettings": ["Editor Settings", "编辑器设置"],
+  "setup.appFont": ["UI Font", "界面字体"],
+  "setup.codeFont": ["Code Font", "代码块字体"],
+  "setup.fontSize": ["Font Size", "字体大小"],
+  "setup.lineHeight": ["Line Height", "行高"],
+  "setup.trayStyle": ["Tray Popup Style", "托盘弹窗样式"],
   operationFailed: ["Operation failed", "操作失败"],
   portInUse: ["The configured port is in use.", "配置的端口已被占用。"],
   permission: [

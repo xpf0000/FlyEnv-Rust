@@ -10,7 +10,7 @@
     ],
     "implementation": [
       "crates/application/src/settings/legacy/mapping.rs",
-      "src/modules/Setup/LegacyPreferences.tsx",
+      "src/components/Settings/LegacyPreferences.tsx",
       "src/app/Onboarding/Index.tsx"
     ],
     "acceptance": "docs/v1/modules/legacy-data.md",

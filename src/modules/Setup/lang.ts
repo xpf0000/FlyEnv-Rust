@@ -31,14 +31,9 @@ registerMessages("setup", {
     "模块"
   ],
   editor: ["UI", "UI"],
-  editorSettings: ["Editor Settings", "编辑器设置"],
-  appFont: ["UI Font", "界面字体"],
-  codeFont: ["Code Font", "代码块字体"],
   appFontTips: ["Set the font used for the application UI. Leave empty to use the default system font", "设置应用程序界面使用的字体，留空则使用默认系统字体"],
   codeFontTips: ["Set the font used for terminal, editor and other code areas. Leave empty to use the default monospace font", "设置终端、编辑器等代码区域使用的字体，留空则使用默认等宽字体"],
   fontName: ["Name", "名称"],
-  fontSize: ["Font Size", "字体大小"],
-  lineHeight: ["Line Height", "行高"],
   auto: ["Auto", "自动"],
   licenses: ["License", "许可证"],
   licenseCurrent: ["Current License Status", "当前许可证状态"],
@@ -67,7 +62,6 @@ registerMessages("setup", {
     "如果FlyEnv有帮助到你. 为了项目更好的发展, 烦请star和赞助. 感谢",
   ],
   aboutSponsor: ["Sponsor", "赞助"],
-  trayStyle: ["Tray Popup Style", "托盘弹窗样式"],
   classic: ["Classic", "经典"],
   modern: ["Modern", "现代"],
 })
