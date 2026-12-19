@@ -1,6 +1,7 @@
 //! Pure desktop tool operations and the user's private tool preferences.
 mod converters;
 mod encrypt_decrypt_text;
+mod image_compress;
 mod json_converter;
 mod legacy;
 mod mime;
@@ -103,6 +104,7 @@ struct CustomChange {
 }
 
 pub struct Tools {
+    images: image_compress::Images,
     owner: ManagedDirectory,
     files: Mutex<()>,
 }
@@ -112,9 +114,15 @@ impl Tools {
         let owner = ManagedDirectory::open(root, MANIFEST.type_flag)?;
         owner.mark_initialized()?;
         Ok(Self {
+            images: image_compress::Images::new(&owner.path),
             owner,
             files: Mutex::new(()),
         })
+    }
+
+    pub fn with_image_entitlement(mut self, entitlement: impl Fn() -> Result<bool> + Send + Sync + 'static) -> Self {
+        self.images.set_entitlement(entitlement);
+        self
     }
 
     fn file(&self) -> Result<PathBuf> {
@@ -294,6 +302,12 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("decryptText", encrypt_decrypt_text::decrypt),
             ModuleOperation::new("convertJson", json_converter::convert),
             ModuleOperation::new("jsonSplit", |args| self.json_split(args)),
+            ModuleOperation::new("imageCompressSettings", |_: Empty| self.images.settings()),
+            ModuleOperation::new("imageCompressSaveSettings", |args| self.images.save_settings(args)),
+            ModuleOperation::new("imageCompressScan", image_compress::scan),
+            ModuleOperation::new("imageCompressBatch", |args| self.images.batch(args)),
+            ModuleOperation::new("imageCompressPreview", |args| self.images.preview(args)),
+            ModuleOperation::new("imageCompressExport", |args| self.images.export(args)),
             ModuleOperation::new("mimeCatalog", |_: Empty| Ok(mime::catalog())),
             ModuleOperation::new("customTools", |_: Empty| self.custom_tools()),
             ModuleOperation::new("setCustom", |args| self.set_custom(args)),

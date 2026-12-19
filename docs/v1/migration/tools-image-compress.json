@@ -1,0 +1,228 @@
+[
+  {
+    "id": "image-compress.entry",
+    "owner": "Tools ImageCompress",
+    "source": [
+      "src/render/components/Tools/ImageCompress/Module.ts",
+      "src/render/components/Tools/ImageCompress/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/ImageCompress/Index.tsx",
+      "src/modules/Tools/Module.tsx"
+    ],
+    "depends": [
+      "Tools production entry"
+    ],
+    "acceptance": "docs/v1/modules/tools-image-compress.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-image-compress-pre.md",
+      "post": "docs/v1/reviews/tools-image-compress-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-image-compress/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tools-image-compress.py --smoke-only",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
+      }
+    }
+  },
+  {
+    "id": "image-compress.scan",
+    "owner": "Tools ImageCompress",
+    "source": [
+      "src/render/components/Tools/ImageCompress/BatchImage.vue",
+      "src/render/components/Tools/ImageCompress/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/tools/src/image_compress/mod.rs",
+      "src/modules/Tools/ImageCompress/Controller.ts"
+    ],
+    "depends": [
+      "Tools production entry"
+    ],
+    "acceptance": "docs/v1/modules/tools-image-compress.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-image-compress-pre.md",
+      "post": "docs/v1/reviews/tools-image-compress-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-image-compress/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tools-image-compress.py --smoke-only",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
+      }
+    }
+  },
+  {
+    "id": "image-compress.batch",
+    "owner": "Tools ImageCompress",
+    "source": [
+      "src/render/components/Tools/ImageCompress/BatchImage.vue",
+      "src/render/components/Tools/ImageCompress/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/tools/src/image_compress/mod.rs",
+      "crates/application/src/composition.rs"
+    ],
+    "depends": [
+      "Tools production entry"
+    ],
+    "acceptance": "docs/v1/modules/tools-image-compress.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-image-compress-pre.md",
+      "post": "docs/v1/reviews/tools-image-compress-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-image-compress/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-tools",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
+      }
+    }
+  },
+  {
+    "id": "image-compress.settings",
+    "owner": "Tools ImageCompress",
+    "source": [
+      "src/render/components/Tools/ImageCompress/BasicConfig.vue",
+      "src/render/components/Tools/ImageCompress/CompressConfig.vue",
+      "src/render/components/Tools/ImageCompress/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/ImageCompress/Controller.ts",
+      "src/modules/Tools/ImageCompress/Config.tsx"
+    ],
+    "depends": [
+      "Tools production entry"
+    ],
+    "acceptance": "docs/v1/modules/tools-image-compress.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-image-compress-pre.md",
+      "post": "docs/v1/reviews/tools-image-compress-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-image-compress/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-tools",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
+      }
+    }
+  },
+  {
+    "id": "image-compress.effects",
+    "owner": "Tools ImageCompress",
+    "source": [
+      "src/render/components/Tools/ImageCompress/EffectsConfig.vue",
+      "src/render/components/Tools/ImageCompress/TextureConfig.vue",
+      "src/render/components/Tools/ImageCompress/WatermarkConfig.vue"
+    ],
+    "implementation": [
+      "crates/modules/tools/src/image_compress/codec.rs",
+      "crates/modules/tools/src/image_compress/effects.rs"
+    ],
+    "depends": [
+      "Tools production entry"
+    ],
+    "acceptance": "docs/v1/modules/tools-image-compress.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-image-compress-pre.md",
+      "post": "docs/v1/reviews/tools-image-compress-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-image-compress/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-tools",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
+      }
+    }
+  },
+  {
+    "id": "image-compress.preview",
+    "owner": "Tools ImageCompress",
+    "source": [
+      "src/render/components/Tools/ImageCompress/BasePreview.vue",
+      "src/render/components/Tools/ImageCompress/CompressPreview.vue",
+      "src/render/components/Tools/ImageCompress/EffectsPreview.vue"
+    ],
+    "implementation": [
+      "crates/modules/tools/src/image_compress/mod.rs",
+      "src/modules/Tools/ImageCompress/Index.tsx",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "depends": [
+      "Tools production entry"
+    ],
+    "acceptance": "docs/v1/modules/tools-image-compress.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-image-compress-pre.md",
+      "post": "docs/v1/reviews/tools-image-compress-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-image-compress/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --offline --locked -p flyenv-tools",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
+      }
+    }
+  }
+]

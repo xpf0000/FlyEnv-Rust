@@ -100,11 +100,66 @@ export interface Operations {
   decryptText: { args: TextCipherInput; result: Conversion }
   convertJson: { args: JsonInput; result: JsonOutput }
   jsonSplit: { args: JsonSplitInput; result: JsonSplit }
+  imageCompressSettings: { args: NoArgs; result: ImageSettings }
+  imageCompressSaveSettings: { args: ImageConfig; result: boolean }
+  imageCompressScan: { args: ImagePaths; result: ImageItem[] }
+  imageCompressBatch: { args: ImageBatchInput; result: ImageBatch }
+  imageCompressPreview: { args: ImagePreviewInput; result: ImagePreview }
+  imageCompressExport: { args: ImageExport; result: boolean }
   mimeCatalog: { args: NoArgs; result: MimeCatalog }
   customTools: { args: NoArgs; result: CustomTools }
   setCustom: { args: CustomChange; result: CustomTools }
   previewLegacyTools: { args: LegacyToolsSource; result: LegacyToolsPreview }
   applyLegacyTools: { args: LegacyToolsApproval; result: CustomTools }
+}
+export interface ImageSettings {
+  config: string
+  trial: string
+}
+export interface ImageConfig {
+  config: string
+}
+export interface ImagePaths {
+  paths: string[]
+}
+export interface ImageBatchInput {
+  paths: string[]
+  directory: string
+  overwrite: boolean
+  config: string
+}
+export interface ImagePreviewInput {
+  path: string
+  kind: string
+  format: string
+  config: string
+}
+export interface ImageExport {
+  path: string
+  previewId: string
+}
+export interface ImageInfo {
+  width: number
+  height: number
+  size: number
+  format: string
+}
+export interface ImageItem {
+  path: string
+  info: ImageInfo | null
+  error: string | null
+  output: string | null
+}
+export interface ImageBatch {
+  items: ImageItem[]
+  trial: string
+}
+export interface ImagePreview {
+  original: ImageInfo
+  result: ImageInfo
+  before: string
+  after: string
+  previewId: string
 }
 export interface JsonInput {
   text: string

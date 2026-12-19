@@ -53,6 +53,7 @@ pub(crate) fn register(
     #[cfg(target_os = "macos")]
     let tunnel_license = license.clone();
     let cron_root = root.to_owned();
+    let image_license = Arc::clone(&license);
     registry.register(flyenv_cron::MANIFEST, move || {
         let license = Arc::clone(&license);
         let module = flyenv_cron::Cron::new(&cron_root)?.with_entitlement(move || license.active());
@@ -60,7 +61,8 @@ pub(crate) fn register(
     })?;
     let tools_root = root.to_owned();
     registry.register(flyenv_tools::MANIFEST, move || {
-        Ok(Arc::new(flyenv_tools::Tools::new(&tools_root)?))
+        let license = Arc::clone(&image_license);
+        Ok(Arc::new(flyenv_tools::Tools::new(&tools_root)?.with_image_entitlement(move || license.active())))
     })?;
     let nginx_environment = Arc::clone(&environment);
     let directory = root.to_owned();

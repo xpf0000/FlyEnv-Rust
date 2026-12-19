@@ -10,6 +10,7 @@ registerMessages("tools", {
   crypto: ["Crypto", "加密"],
   converter: ["Converter", "转换"],
   web: ["Web", "网页"],
+  images: ["Images and Videos", "图片和视频"],
   code: ["Code", "代码"],
   httpStatusCodesTitle: ["HTTP Status Codes", "HTTP状态码"],
   mimeTypesTitle: ["MIME Types", "MIME类型"],

@@ -188,5 +188,30 @@ pub fn samples(app: &AppContext) -> Value {
         json!(["url-parse", legacy_id, "JsonParse"])
     );
     assert_eq!(apply["result"]["items"][1]["id"], legacy_id);
-    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
+    let images = tempfile::tempdir().unwrap();
+    let input = images.path().join("fixture.png");
+    let bad = images.path().join("bad.png");
+    let output = images.path().join("output");
+    std::fs::create_dir(&output).unwrap();
+    // One-pixel, opaque grayscale PNG.
+    const PIXEL: &[u8] = &[137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0, 0, 0, 58, 126, 155, 85, 0, 0, 0, 10, 73, 68, 65, 84, 120, 156, 99, 248, 15, 0, 1, 1, 1, 0, 177, 56, 246, 20, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130];
+    std::fs::write(&input, PIXEL).unwrap();
+    std::fs::write(&bad, b"broken").unwrap();
+    let config = json!({"format":"png"}).to_string();
+    let image_settings = sample("imageCompressSettings", json!({}));
+    let image_save = sample("imageCompressSaveSettings", json!({"config":config}));
+    let image_scan = sample("imageCompressScan", json!({"paths":[input,bad,input]}));
+    assert_eq!(image_scan["result"].as_array().unwrap().len(), 2);
+    assert_eq!(image_scan["result"][0]["info"]["width"], 1);
+    assert!(image_scan["result"][1]["error"].is_string());
+    let image_batch = sample("imageCompressBatch", json!({"paths":[input,bad],"directory":output,"overwrite":false,"config":config}));
+    assert_eq!(image_batch["result"]["trial"], "started");
+    assert!(image_batch["result"]["items"][1]["error"].is_string());
+    assert!(output.join("fixture.png").is_file());
+    assert_eq!(std::fs::read(&input).unwrap(), PIXEL);
+    let image_preview = sample("imageCompressPreview", json!({"path":input,"kind":"basic","format":"png","config":config}));
+    let exported = output.join("export.png");
+    let image_export = sample("imageCompressExport", json!({"path":exported,"previewId":image_preview["result"]["previewId"]}));
+    assert!(exported.is_file());
+    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
 }

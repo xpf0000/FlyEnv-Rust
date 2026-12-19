@@ -10,6 +10,7 @@ import urlIcon from "../../../assets/icons/tools/url.svg"
 import { chmodCalculatorTool } from "./ChmodCalculator"
 import { gitCheatsheetTool, regexCheatsheetTool } from "./Cheatsheets"
 import { createBase64Tool, createUriTool, createUrlTool } from "./Converter"
+import { createImageCompressTool } from "./ImageCompress/Index"
 import { createEscapeHtmlTool } from "./EscapeHTML"
 import { createEncryptDecryptTextTool } from "./EncryptDecryptText"
 import { createHashTextTool } from "./HashText"
@@ -28,7 +29,7 @@ export function createToolsModule(): ModuleDefinition {
     createHashTextTool(client), createEncryptDecryptTextTool(client), timestampTool,
     createUrlTool(client), createBase64Tool(client), createUriTool(client),
     createJsonConverterTool(client), createMimeTypesTool(client), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
-    createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(),
+    createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(), createImageCompressTool(client),
   ]
   type Tool = (typeof definitions)[number]
   const active = signal<string | undefined>(undefined)
@@ -244,7 +245,7 @@ export function createToolsModule(): ModuleDefinition {
             <If when={!!custom()?.items.length}>
               <AsideGroup label={tr("custom")} prefix="tools-aside" tools={customDefinitions()} />
             </If>
-            <Each of={["crypto", "converter", "web", "code", "development"].filter(category => definitions.some(tool => tool.category === category))} key={category => category}>
+            <Each of={["crypto", "converter", "web", "code", "development", "images"].filter(category => definitions.some(tool => tool.category === category))} key={category => category}>
               {category => <AsideGroup label={tr(category())} prefix="tools-aside"
                 tools={definitions.filter(tool => tool.category === category())} />}
             </Each>

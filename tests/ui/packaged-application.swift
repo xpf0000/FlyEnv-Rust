@@ -107,8 +107,24 @@ let jsonConverterPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-mac
             return false
         }
     }()
+let imagePicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && {
+        let target = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        let root = target.deletingLastPathComponent()
+        switch CommandLine.arguments[3] {
+        case "import-private-image":
+            return target.lastPathComponent == "FlyEnv-Input.png" && isPrivateFixture(root, prefix: "flyenv-image-test-")
+        case "choose-private-folder", "export-private-image":
+            return ["FlyEnv-Positive-Output", "FlyEnv-Positive-Backup", "FlyEnv-Positive-Export"].contains(target.lastPathComponent)
+                && isPrivateFixture(root, prefix: "flyenv-image-test-")
+        case "cancel-open-panel", "cancel-save-panel":
+            return isPrivateFixture(target, prefix: "flyenv-image-test-")
+        default:
+            return false
+        }
+    }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker)
+      (flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker || imagePicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -377,11 +393,11 @@ func confirmPanel(accepting titles: [String], matching destination: (AXUIElement
 func choosePrivateFolder() -> Int32 {
     let requested = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let fixture = requested.deletingLastPathComponent()
-    guard flutterPicker || llamaPicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
+    guard flutterPicker || llamaPicker || imagePicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
           requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
           (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    if flutterPicker || llamaPicker {
+    if flutterPicker || llamaPicker || imagePicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }
@@ -463,10 +479,10 @@ func confirmConfigExport(in folder: URL) -> Int32 {
 func exportPrivateConfig() -> Int32 {
     let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
     guard (isPrivateFixture(folder.deletingLastPathComponent())
-           && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || jsonConverterPicker,
+           && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || jsonConverterPicker || imagePicker,
           (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    if jsonConverterPicker {
+    if jsonConverterPicker || imagePicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }
@@ -570,10 +586,10 @@ func openPrivateConfig() -> Int32 {
     guard (packagedFixture && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-")
             && file.lastPathComponent == "FlyEnv-Input.conf")
             || (llamaPicker && file.lastPathComponent == "FlyEnv-Llama-Backup.json")
-            || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker,
+            || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker || imagePicker,
           (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     else { return 6 }
-    if llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker {
+    if llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker || imagePicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else {
             let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
@@ -895,6 +911,8 @@ if action == "import-private-legacy-tools" && legacyToolsPicker { exit(openPriva
 if action == "import-private-json-converter" && jsonConverterPicker { exit(openPrivateConfig()) }
 if action == "export-private-json-converter" && jsonConverterPicker { exit(exportPrivateConfig()) }
 if action == "verify-json-converter-reveal" && jsonConverterPicker { exit(verifyJsonConverterReveal()) }
+if action == "import-private-image" && imagePicker { exit(openPrivateConfig()) }
+if action == "export-private-image" && imagePicker { exit(exportPrivateConfig()) }
 
 let deadline = Date().addingTimeInterval(14)
 while Date() < deadline && !application.isTerminated {

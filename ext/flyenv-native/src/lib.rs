@@ -405,6 +405,23 @@ impl FlyEnv {
         .map_err(|e| failure("worker", e))?
     }
 
+    /// Choose source images or directories for the image compression tool.
+    pub async fn choose_image_compress_paths(batch: bool) -> Result<Vec<String>, String> {
+        use nsh_core::file_dialog::{FileFilter, OpenDialog};
+        let filter = FileFilter::new("Images", ["jpeg", "jpg", "png", "webp", "avif", "gif", "tiff", "heif"]);
+        let dialog = if batch { OpenDialog::files_and_folders().multiple(true) } else { OpenDialog::files() };
+        Ok(pick_paths(dialog.filter(filter)).await?.unwrap_or_default().into_iter()
+            .map(|path| path.to_string_lossy().into_owned()).collect())
+    }
+
+    /// Open a batch destination or reveal an exported image.
+    pub async fn show_image_compress_output(path: String, directory: bool) -> Result<(), String> {
+        let path = std::path::PathBuf::from(path);
+        if !path.is_absolute() { return Err("Expected an absolute image path".to_owned()); }
+        if directory { open_path(path).await } else { reveal_path(path).await }
+            .map_err(|error| failure("reveal", error))
+    }
+
     /// Open structured text with the original JSON Converter's file filter.
     pub async fn import_json_converter() -> Result<Option<String>, String> {
         let dialog = nsh_core::file_dialog::OpenDialog::files().filter(

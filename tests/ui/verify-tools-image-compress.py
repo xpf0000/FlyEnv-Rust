@@ -1,0 +1,149 @@
+"""Drive the production image compression page in an isolated macOS window."""
+import argparse
+import json
+import os
+import struct
+import subprocess
+import tempfile
+import time
+import zlib
+from pathlib import Path
+from native_window import live_window
+from node_window import application_environment, show_node_navigation
+
+ROOT = Path(__file__).resolve().parents[2]
+EVIDENCE = ROOT / "docs/v1/evidence/macos/tools-image-compress"
+PREFIX = "id:image-compress-"
+
+
+def png(path):
+    def chunk(tag, value):
+        return struct.pack(">I", len(value)) + tag + value + struct.pack(">I", zlib.crc32(tag + value))
+    width, height = 64, 32
+    row = b"\0" + bytes([20, 90, 200]) * width
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(row * height)) + chunk(b"IEND", b""))
+
+
+def click(name):
+    return f'await app.waitFor("{PREFIX}{name}")\nawait app.press("{PREFIX}{name}")\n'
+
+
+HOST = "nsh-app-flyenv-native-macos-host"
+
+
+def host_pid():
+    output = subprocess.check_output(["/bin/ps", "-axo", "pid=,ppid=,command="], text=True)
+    rows = [line.split(None, 2) for line in output.splitlines() if len(line.split(None, 2)) == 3]
+    runners = {pid for pid, parent, command in rows if parent == str(os.getpid())
+               and Path(command.split()[0]).name == "nsh" and command.split()[1:3] == ["run", "App.tsx"]}
+    [pid] = [pid for pid, parent, command in rows if parent in runners and f"/{HOST} --dev-server " in command]
+    return pid
+
+
+def choose(step, helper, control, action, path):
+    with subprocess.Popen([helper, host_pid(), HOST, action, path]) as panel:
+        step(click(control))
+        assert panel.wait(timeout=25) == 0, f"{action} ended with {panel.returncode}"
+
+
+def await_file(path):
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        if path.is_file():
+            contents = path.read_bytes()
+            if len(contents) >= 24:
+                return contents
+        time.sleep(0.1)
+    raise AssertionError(f"No completed export at {path}")
+
+
+def png_dimensions(contents):
+    assert contents.startswith(b"\x89PNG\r\n\x1a\n")
+    return struct.unpack(">II", contents[16:24])
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--smoke-only", action="store_true", help="verify navigation and drag-and-drop without system panels")
+args = parser.parse_args()
+
+with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-image-test-") as temp:
+    root = Path(temp).resolve()
+    home = root / "data"
+    home.mkdir()
+    show_node_navigation(home)
+    flags = home / "module-visibility.json"
+    visibility = json.loads(flags.read_text())
+    inventory = json.loads((ROOT / "docs/v1/INVENTORY.json").read_text())
+    for entry in inventory["entries"]:
+        if entry["id"].startswith("module."):
+            visibility["showItem"][entry["id"].split(".", 1)[1]] = False
+    visibility["showItem"].update(node=False, tools=True)
+    flags.write_text(json.dumps(visibility))
+    (home / "settings.json").write_text('{"locale":"zh-CN","theme":"light","accent":"#409eff"}')
+    source = root / "FlyEnv-Input.png"
+    broken = root / "broken.png"
+    broken.write_bytes(b"broken image")
+    png(source)
+    output = EVIDENCE if os.environ.get("FLYENV_IMAGE_RECORD") == "1" else root
+    helper = root / "drive-panel"
+    if not args.smoke_only:
+        subprocess.run(["/usr/bin/swiftc", ROOT / "tests/ui/packaged-application.swift", "-o", helper],
+                       check=True, timeout=90)
+    private_user = root / "user"
+    private_user.mkdir()
+    env = application_environment(root, root / "fnm", root / "nvm")
+    env.update(HOME=str(private_user), CFFIXED_USER_HOME=str(private_user), ZDOTDIR=str(private_user),
+               LANG="en_US.UTF-8")
+    destination, backup, exported = (root / ("FlyEnv-Positive-" + label)
+                                     for label in ("Output", "Backup", "Export"))
+    for directory in (destination, backup, exported):
+        directory.mkdir()
+    original = source.read_bytes()
+    with live_window("App.tsx", home, env=env, startup_timeout=900, background=args.smoke_only) as step:
+        step('await app.setViewport(1200, 800)\n'
+             'await app.wait(400)\nawait app.scroll("id:sidebar", 5000)\n'
+             'await app.waitFor("id:nav-tools")\nawait app.press("id:nav-tools")\n'
+             'await app.waitFor("id:tools-open-ImageCompress")\nawait app.press("id:tools-open-ImageCompress")\n'
+             'await app.waitFor("id:image-compress-batch")\n'
+             'await app.wait(300)\n'
+             f'await app.screenshot({json.dumps(str(output / "rust-batch-1200-zh-light.png"))})\n'
+             f'await app.dropFiles("{PREFIX}files", {json.dumps([source.as_uri(), broken.as_uri()])})\n'
+             'await app.waitUntil(() => app.texts().includes("64x32"), {timeout: 16000})\n'
+             'await app.waitUntil(() => app.texts().some(t => t.includes("Unsupported")), {timeout: 16000})\n'
+             f'await app.screenshot({json.dumps(str(output / "rust-batch-files-1200-zh-light.png"))})\n'
+             + click("tab-basic")
+             + f'await app.waitFor("{PREFIX}field-width")\n')
+
+        print("IMG-UI-01: Tools navigation, valid and invalid file drop, and Basic tab passed", flush=True)
+        if args.smoke_only:
+            raise SystemExit(0)
+        step(f'await app.type("{PREFIX}field-width", "32")\n'
+             + f'await app.scroll("{PREFIX}config-scroll", 1000)\n')
+        choose(step, helper, "pick-basic", "cancel-open-panel", root)
+        assert list(exported.iterdir()) == []
+        choose(step, helper, "pick-basic", "import-private-image", source)
+        step('await app.waitUntil(() => app.texts().some(text => text.includes("32×16")), {timeout: 16000})\n'
+             + f'await app.screenshot({json.dumps(str(output / "rust-basic-preview-1200-zh-light.png"))})\n')
+        choose(step, helper, "save-basic", "cancel-save-panel", root)
+        assert list(exported.iterdir()) == []
+        choose(step, helper, "save-basic", "export-private-image", exported)
+        assert png_dimensions(await_file(exported / "flyenv-compress-test.png")) == (32, 16)
+        assert source.read_bytes() == original
+        print("IMG-UI-02: native Open/Save cancellation, preview and decoded export dimensions passed", flush=True)
+        step(click("tab-batch"))
+        choose(step, helper, "destination", "choose-private-folder", destination)
+        step(click("run"))
+        assert png_dimensions(await_file(destination / source.name)) == (32, 16)
+        assert not (destination / broken.name).exists()
+        assert source.read_bytes() == original
+        print("IMG-UI-03: mixed batch produced one valid resized image and preserved the source", flush=True)
+        step(click("overwrite"))
+        choose(step, helper, "destination", "choose-private-folder", backup)
+        step(click("run"))
+        assert await_file(backup / source.name) == original
+        deadline = time.monotonic() + 20
+        while source.read_bytes() == original and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert png_dimensions(await_file(source)) == (32, 16)
+        print("IMG-UI-04: native backup folder, original-byte backup and overwritten image passed", flush=True)
