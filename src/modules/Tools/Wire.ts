@@ -94,4 +94,46 @@ export interface Operations {
   setCustom: { args: CustomChange; result: CustomTools }
   previewLegacyTools: { args: LegacyToolsSource; result: LegacyToolsPreview }
   applyLegacyTools: { args: LegacyToolsApproval; result: CustomTools }
+  codeLibrary: { args: NoArgs; result: CodeLibrary }
+  setCodeLibrary: { args: CodeLibraryChange; result: CodeLibrary }
+}
+export interface CodeLibraryLanguage {
+  type: string
+  show: boolean
+}
+export interface CodeLibraryGroup {
+  id: string
+  type: string
+  name: string
+}
+export interface CodeLibraryItem {
+  id: string
+  groupID: string
+  value: string
+  json?: string
+  fromType: string
+  fromPath?: string
+  to?: string
+  toValue: string
+  toLang?: string
+  comment: string
+  name: string
+}
+export interface CodeLibrary {
+  revision: string
+  langs: CodeLibraryLanguage[]
+  group: CodeLibraryGroup[]
+  items: CodeLibraryItem[]
+  langType: string
+  groupID: string
+  itemID: string
+}
+export interface CodeLibraryChange {
+  revision: string
+  langs: CodeLibraryLanguage[]
+  group: CodeLibraryGroup[]
+  items: CodeLibraryItem[]
+  langType: string
+  groupID: string
+  itemID: string
 }

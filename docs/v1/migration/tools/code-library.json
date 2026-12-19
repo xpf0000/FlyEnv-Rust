@@ -9,7 +9,15 @@
       "src/render/components/Tools/CodeLibrary/groupContent.vue",
       "src/render/components/Tools/CodeLibrary/groupChange.vue"
     ],
-    "implementation": [],
+    "implementation": [
+      "crates/modules/tools/src/code_library.rs",
+      "crates/modules/tools/src/lib.rs",
+      "src/modules/Tools/CodeLibrary.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/Wire.ts",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/lang.ts"
+    ],
     "acceptance": "docs/v1/modules/tools.md",
     "depends": [
       "tools.converter-directory",
@@ -17,16 +25,19 @@
       "explicit import of legacy IndexedDB data"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "IN_PROGRESS",
     "platforms": {
       "macos": "NOT_RUN",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tools-code-library-pre.md"
+      "pre": "docs/v1/reviews/tools-code-library-pre.md",
+      "post": "docs/v1/reviews/tools-code-library-post.md"
     },
-    "evidence": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-code-library.md"
+    ],
     "platformRuns": {}
   }
 ]

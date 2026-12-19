@@ -9,6 +9,7 @@ import { t } from "../../lang"
 import urlIcon from "../../../assets/icons/tools/url.svg"
 import { createBase64Tool, createUriTool, createUrlTool } from "./Converter"
 import { createHashTextTool } from "./HashText"
+import { createCodeLibraryTool } from "./CodeLibrary"
 import { LegacyToolsImport } from "./LegacyImport"
 import { timestampTool } from "./Timestamp"
 import { toolText as tr } from "./lang"
@@ -16,7 +17,7 @@ import type { CustomTool, CustomTools, Operations } from "./Wire"
 
 export function createToolsModule(): ModuleDefinition {
   const client = new ModuleClient<Installation, Operations>("tools")
-  const definitions = [createHashTextTool(client), timestampTool, createUrlTool(client), createBase64Tool(client), createUriTool(client)]
+  const definitions = [createHashTextTool(client), timestampTool, createUrlTool(client), createBase64Tool(client), createUriTool(client), createCodeLibraryTool(client)]
   type Tool = (typeof definitions)[number]
   const active = signal<string | undefined>(undefined)
   const search = signal("")
@@ -231,7 +232,7 @@ export function createToolsModule(): ModuleDefinition {
             <If when={!!custom()?.items.length}>
               <AsideGroup label={tr("custom")} prefix="tools-aside" tools={customDefinitions()} />
             </If>
-            <Each of={["crypto", "converter", "web"]} key={category => category}>
+            <Each of={["crypto", "converter", "web", "code"]} key={category => category}>
               {category => <AsideGroup label={tr(category())} prefix="tools-aside"
                 tools={definitions.filter(tool => tool.category === category())} />}
             </Each>

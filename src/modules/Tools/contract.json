@@ -18,6 +18,11 @@
   "LegacyToolsSource": {"path":"string","builtInIds":"string[]"},
   "LegacyToolsApproval": {"path":"string","revision":"string","sourceRevision":"string","builtInIds":"string[]"},
   "LegacyToolsPreview": {"revision":"string","sourceRevision":"string","links":"CustomTool[]","favorites":"number","conflicts":"number"},
+  "CodeLibraryLanguage": {"type":"string","show":"boolean"},
+  "CodeLibraryGroup": {"id":"string","type":"string","name":"string"},
+  "CodeLibraryItem": {"id":"string","groupID":"string","value":"string","json?":"string","fromType":"string","fromPath?":"string","to?":"string","toValue":"string","toLang?":"string","comment":"string","name":"string"},
+  "CodeLibrary": {"revision":"string","langs":"CodeLibraryLanguage[]","group":"CodeLibraryGroup[]","items":"CodeLibraryItem[]","langType":"string","groupID":"string","itemID":"string"},
+  "CodeLibraryChange": {"revision":"string","langs":"CodeLibraryLanguage[]","group":"CodeLibraryGroup[]","items":"CodeLibraryItem[]","langType":"string","groupID":"string","itemID":"string"},
   "operations": {
     "favorites": {"args":"NoArgs","result":"Favorites"},
     "setFavorite": {"args":"Favorite","result":"Favorites"},
@@ -28,6 +33,8 @@
     "customTools": {"args":"NoArgs","result":"CustomTools"},
     "setCustom": {"args":"CustomChange","result":"CustomTools"},
     "previewLegacyTools": {"args":"LegacyToolsSource","result":"LegacyToolsPreview"},
-    "applyLegacyTools": {"args":"LegacyToolsApproval","result":"CustomTools"}
+    "applyLegacyTools": {"args":"LegacyToolsApproval","result":"CustomTools"},
+    "codeLibrary": {"args":"NoArgs","result":"CodeLibrary"},
+    "setCodeLibrary": {"args":"CodeLibraryChange","result":"CodeLibrary"}
   }
 }
