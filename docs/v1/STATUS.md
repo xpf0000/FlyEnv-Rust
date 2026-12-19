@@ -1,5 +1,7 @@
 # IN_PROGRESS
 
+2026-12-19 按用户要求暂停持续 Goal，并保存当前工具箱检查点。下一会话从 [交接文档](GOAL-HANDOFF.md) 复接。当前源码尚未生成发行候选包。
+
 本次 V1 只实现并验收 macOS，以固定原版在 macOS 的实际行为为准。第三方系统软件构建由原版已集成的包管理器处理。Windows 和 Linux 的既有证据保留为历史记录。[任务边界](GOAL.md)
 
 固定原版 c39c72d，开发起点 A8.6。注册清单核对 174 个入口（含 71 个内置模块、38 个工具和 14 条插件目录记录）。其中 71 个内置模块已有普通入口及部分 macOS 实测，完整行为和平台状态按迁移清单逐项追踪。W1 的 Static 固定列及 Service 横滚已在合法 800／960 点、英中与同态原版实测。共享 Configuration 的缩略图和源码视口保留已在正常 Nginx AppKit 复验。其余公共界面与系统交互按清单推进。已实跑 macOS arm64 打包预检，V1 候选尚待全范围验收。Release 硬条件见 RELEASE-CHECKLIST.md。
@@ -111,19 +113,20 @@
 | 官方插件原版复跑 | Command Shortcuts 的 29 项及真实 API 1 包安装、禁用重开与卸载通过。AI Memory 的 226 项及真实 API 2 回环 MCP/渲染 IPC 和重开通过。两个原生适配的后续进展见上方。[快捷命令](reviews/plugin-command-shortcuts-pre.md) · [AI Memory](reviews/plugin-ai-memory-pre.md) |
 | 离线许可证 | 使用原版发布公钥核对本机绑定。正式设置窗口验证拒绝无效代码、清空输入、重试及未知状态。合成隔离凭据使 Cron 与启动组第二项在重开后保留，目录锁故障同时传播至两模块。原版 user.json 的显式导入已通过私有副本，真实选择器、账号在线状态和其他消费者待验。[独立复验](reviews/license-offline-post.md) · [正常窗口](evidence/macos/setup-local.md) |
 | 工具箱 | 正式窗口已验证反向搜索、Unicode Base64、URL 参数和 URI 编解码。收藏侧栏与原分类都可打开同一工具，关闭重开和取消收藏已通过双窗口实测。原版 JSON 核心已在 Chromium 隔离复跑七类输入，并记录清空旧输出、合法零值和 TOML 整数边界。原版自定义工具已复跑旧文件、按 ID 编辑与删除关联收藏。Hash Text 已在 macOS arm64 800×600 与 1200×600 实窗通过算法、编码、滚动和系统剪贴板测试。原版 Hash Text 同状态截图未能取得，仍标为 IMPLEMENTED，视觉像素对照待补。自定义链接在 macOS 1200×800 实窗已通过新增、首页卡片收藏/编辑/删除、详情页打开/收藏/编辑/删除及删除后重开。旧版 `server/app.tools.json` 副本导入已在 macOS 1200×800 通过 AppKit 选择、预览、取消、确认、重复导入和重启读回，Rust 额外覆盖源文件身份、目标修订、空目标及内置 ID 冲突。独立后审仍有内嵌预览、外部浏览器窗口证据和同状态视觉对照待验，保留 IN_PROGRESS。[自定义链接实测](evidence/macos/tools-custom-links.md) · [旧数据导入实测](evidence/macos/tools-legacy-import.md) · [自定义链接后审](reviews/tools-custom-links-post.md) · [窗口实测](evidence/macos/tools.md) · [Hash Text 实测](evidence/macos/tools-hash-text/README.md) · [Hash Text 后审](reviews/tools-hash-text-post.md) · [Hash Text 视觉审查](reviews/tools-hash-text-visual.md) · [独立后审](reviews/tools-converters-post.md) · [视觉后审](reviews/tools-converters-visual-post.md) · [收藏复测](evidence/macos/tools-favorites.md) · [JSON 调查](reviews/tools-json-pre.md) · [自定义工具调查](reviews/tools-custom-links-pre.md) |
-| 其余工具 | [时间戳](migration/tools/timestamp.json)已接入普通窗口。1200 点纽约时区已实测日期浏览、键盘、滚动、空值取消和跨夏令时合并，800×600 中文深色已完成实机与视觉对照。最新实机历史秒级时区断言失败，继续定位原生 JS 时区、剪贴板及弹层外点击并复跑。[实测与续接](evidence/macos/tools-timestamp.md) · [工具箱行为基线](modules/tools.md) |
+| 其余工具 | [时间戳](migration/tools/timestamp.json)已接入普通窗口。1200 点纽约时区已实测日期浏览、键盘、滚动、空值取消和跨夏令时合并，800×600 中文深色已完成实机与视觉对照。历史秒级时区修订后纽约 1200 点全程通过，UTC 1200 点与中文深色 800 点也已复跑。系统双击剪贴板和弹层外点击待实测。[实测与续接](evidence/macos/tools-timestamp.md) · [工具箱行为基线](modules/tools.md) |
+| 工具箱交接检查点 | JSON Parse 双档实际文件面板、保存字节和 Finder 已验，后审要求修正同格式输出、数字键及 720 点分隔条。HTTP/MIME 1200 点交互通过，Git 复制定位失败，Regex 后续步骤未运行。HTML、Chmod、Token 仅有新版夹具结果。全部保持 IN_PROGRESS。[JSON](evidence/macos/tools-json.md) · [参考工具](evidence/macos/tools-references.md) · [基础工具](evidence/macos/tools-basic-fixture.md) |
 | 工具箱范围 | 2026-12-19 用户明确移除代码图书馆、代码演练场及网站抓取，均记为 N/A。删除后的 Rust、wire、架构、迁移清单及实际 macOS 工具箱收藏回归通过，独立后审 PASS。[范围清单](migration/tools/excluded.json) · [回归证据](evidence/macos/tools-favorites.md#2026-12-19-撤项回归) |
 | Node 项目工具 | 配置/日志抽屉、项目间同名文件、保存冲突和清空已[独立复查](reviews/node-project-files-post.md)。npm、Yarn、pnpm 经过两套真实 Node 的正常 AppKit 脚本执行、恢复相同 PID、非零退出与回收，[脚本后审](reviews/node-package-scripts-post.md)。 |
 
 上一集成点实测 fmt、locked workspace check/test、Clippy、NSH、架构运行时和负例、wire、调度及完整性检查通过。ohmyrust strict 退出 2，42 条警告均来自生成的 .nsh runner；其 fmt、Clippy、test、deny 和 machete 分项通过。新增的目录探测计数回归已通过。首启引导的落盘、竞争提交与旧数据兼容已通过公开路由测试；首启显式释放文件锁后连续 100 轮 onboarding 路由测试通过，独立复跑 30 轮通过。正式 Redis 集成后 workspace test、Clippy、架构与 wire 门禁通过。
 
-macOS arm64 集成预检 `eae1a62` 的 ZIP 保留在 `dist/v1-preflight-macos-eae1a62`。干净源码构建、校验、许可证和解包签名通过。包内通过真实 Nginx、原生目录选择与替换、配置面板取消及另存、Finder 选中配置和访问日志。PostgreSQL 17.10 与 18.4 的实际写入、重开读取、切换和回收通过。Redis 7.2.1 与 8.6.0 已通过同一签名包的 RDB 持久化、重开及退出回收。[集成验收](evidence/macos/release-preflight-eae1a62.md)
+macOS arm64 集成预检 `eae1a62` 的历史 ZIP 目录为 `dist/v1-preflight-macos-eae1a62`。干净源码构建、校验、许可证和解包签名通过。包内通过真实 Nginx、原生目录选择与替换、配置面板取消及另存、Finder 选中配置和访问日志。PostgreSQL 17.10 与 18.4 的实际写入、重开读取、切换和回收通过。Redis 7.2.1 与 8.6.0 已通过同一签名包的 RDB 持久化、重开及退出回收。[集成验收](evidence/macos/release-preflight-eae1a62.md)
 
-定向预检包 `9fcd5da` 用真实 Nginx 和 Redis 验证清空确认绑定原文件。轮转后确认保留替换日志，重新查看后 Nginx 可正常清空，原服务继续响应。Redis 两版数据重开和 Modern 托盘再次通过。独立后审核对了发布包和原生红绿证据。ZIP 保留在 `dist/v1-preflight-macos-9fcd5da`。[定向回归](evidence/macos/release-preflight-9fcd5da.md) · [独立后审](reviews/log-file-actions-9fcd5da-post.md)
+定向预检包 `9fcd5da` 用真实 Nginx 和 Redis 验证清空确认绑定原文件。轮转后确认保留替换日志，重新查看后 Nginx 可正常清空，原服务继续响应。Redis 两版数据重开和 Modern 托盘再次通过。独立后审核对了发布包和原生红绿证据。历史 ZIP 目录为 `dist/v1-preflight-macos-9fcd5da`。[定向回归](evidence/macos/release-preflight-9fcd5da.md) · [独立后审](reviews/log-file-actions-9fcd5da-post.md)
 
 同一签名包从八个正常进程窗口复验首次启动、锁失败重试、坏偏好恢复、自定义显隐与重开，也通过英中、深色和强调色的正常保存。显示全部与固定原版 macOS 的 71 个模块键逐项一致。独立实拍完成两个尺寸和主题的四图对照，记录 Settings 页签、卡片尺寸与自定义入口差异。[包内设置](evidence/macos/packaged-onboarding-9fcd5da.md) · [独立视觉对照](reviews/signed-onboarding-9fcd5da-post.md)
 
-macOS 签名预检包 `a9130f5` 的设置提交与恢复通过原生回归和独立后审。语言拒写时窗口和 Modern 托盘保持英文，成功后 Modern 和 Classic 原生托盘使用中文。坏设置文件在拒写时保留，恢复后只保存本次改动。ZIP 位于 `dist/v1-preflight-macos-a9130f5`。原版 34 个内置键、自定义目录和更多消费者仍独立跟踪。[包内证据](evidence/macos/release-preflight-a9130f5.md) · [独立后审](reviews/appearance-commit-post.md)
+macOS 签名预检包 `a9130f5` 的设置提交与恢复通过原生回归和独立后审。语言拒写时窗口和 Modern 托盘保持英文，成功后 Modern 和 Classic 原生托盘使用中文。坏设置文件在拒写时保留，恢复后只保存本次改动。历史 ZIP 目录为 `dist/v1-preflight-macos-a9130f5`。原版 34 个内置键、自定义目录和更多消费者仍独立跟踪。[包内证据](evidence/macos/release-preflight-a9130f5.md) · [独立后审](reviews/appearance-commit-post.md)
 
 主线 62d4bf4 在 macOS arm64 通过锁定工作区测试，227 项通过，60 项按前置条件跳过。Clippy、架构、wire、调度和迁移清单通过。该轮独立代理曾暂不可用，现已恢复。Go 新建项目已复跑原版及文件碰撞，生产接入等待独立前审。[集成回归](evidence/macos/integration-62d4bf4.md) · [Go 原版](reviews/go-templates-pre.md)
 
