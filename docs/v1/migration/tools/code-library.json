@@ -1,0 +1,32 @@
+[
+  {
+    "id": "tools.code-library",
+    "owner": "Code Library / private snippet and group storage",
+    "source": [
+      "src/render/components/Tools/CodeLibrary/Module.ts",
+      "src/render/components/Tools/CodeLibrary/setup.ts",
+      "src/render/components/Tools/CodeLibrary/content.vue",
+      "src/render/components/Tools/CodeLibrary/groupContent.vue",
+      "src/render/components/Tools/CodeLibrary/groupChange.vue"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory",
+      "private document persistence",
+      "explicit import of legacy IndexedDB data"
+    ],
+    "strategy": "ADAPT",
+    "status": "MISSING",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-code-library-pre.md"
+    },
+    "evidence": [],
+    "platformRuns": {}
+  }
+]

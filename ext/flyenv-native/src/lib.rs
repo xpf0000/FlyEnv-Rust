@@ -56,6 +56,11 @@ fn subscribe(route: String, listener: Callback<String>, cx: CallCx<'_>) -> Stop 
 
 #[module]
 impl FlyEnv {
+    /// System time-zone offset in milliseconds at a Unix millisecond.
+    pub fn local_time_offset(epoch: f64) -> Option<i32> {
+        flyenv_application::local_time_offset(epoch)
+    }
+
     /// Observe Http Serve state while its window is visible.
     #[cfg(target_os = "macos")]
     pub fn watch_http_serve(#[args(snapshot)] listener: Callback<String>, cx: CallCx<'_>) -> Stop {

@@ -44,3 +44,7 @@ python3 -B tests/ui/verify-command-shortcuts.py --screenshots-dir "$(mktemp -d)"
 回归通过 19 项前端测试、7 项 Rust 测试（含固定原版归档）、插件替换回归、TypeScript 和迁移清单检查。提交内容在隔离检出中通过全仓架构检查及架构自测。本地工作树另有进行中的 flyenv-llama-cpp，其模块清单待补。ohmyrust 全仓扫描有 350 个错误，本次插件和实验目录未被报告。
 
 在当前工作树执行 `nsh build --release` 成功，Rust 扩展 flyenv-native 与 App.tsx 均完成构建。NSH 跳过不支持的 @font-face，未生成发行安装包。
+
+### 2026-12-19 复跑
+
+在当前工作树再次执行 `python3 -B tests/probes/plugin-loading/run.py command-shortcuts`，macOS arm64 通过。此次构建生成 626734 字节和 626941 字节的本地 7z 包，回环 HTTP 共收到四次请求。安装 1.0.0、摘要错误更新、无效页面更新、成功切换到 2.0.0、重启读回、卸载、重装 1.0.0 和再次卸载全部通过。实验仍使用预编译 NSH runner，两个 Rust worker 通过 `codesign --verify`，签名为 ad-hoc。该结果补充了 2026-12-17 的同一流程证据，不改变正式宿主动态加载、公网分发、第三方隔离和中断恢复仍待验的结论。

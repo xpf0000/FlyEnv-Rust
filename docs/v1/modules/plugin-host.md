@@ -26,6 +26,14 @@
 
 ## 市场与管理进度
 
+### 插件源目录与宿主适配器边界
+
+当前仓库保留两层目录。`plugins/<id>/` 是可打包的插件源目录，包含前端、Rust fork、共享代码、语言包和 `plugin.json`。已完成独立包闭环验证的 Command Shortcuts 位于 `plugins/command-shortcuts/`。llama.cpp 的完整源代码位于 `plugins/llama-cpp/`，其宿主清单仍由现有官方清单承接。
+
+Kafka、NTP Server、FRP 和 OpenSearch 当前由 `src/plugins/<id>/`、`crates/modules/<id>/` 及 `crates/application/src/plugins/<id>.json` 组成静态宿主适配器。`src/plugins/Registry.tsx` 和 Rust 宿主逐项核对安装身份、来源、启用状态与代次，运行时不加载归档中的任意 Vue、Node 或第三方脚本。直接把这些适配器目录移动到 `plugins/` 会绕过现有注册和权限门禁，因此本轮保持目录与职责分离，并把补齐独立源包列为后续插件工作包。
+
+[目录审查记录](../migration/plugin-host/package-layout.json)
+
 [PH01–14 实测](../evidence/macos/plugin-market.md) 与[后审问题](../reviews/plugin-market-post.md)。原版 Setup/Plugins 迁至同名目录。控制器拥有刷新代次和每个插件的忙状态，关闭页面后不再导航。应用根保有安装队列，相同操作共享在途结果。下载、校验和暂存失败不改清单，发布失败回退移动，回退失败保留恢复目录。仅替换有身份凭据的版本。卸载后目录仍含其他文件时，记录目录设备与 inode，只允许在身份相同且目标空缺时新增版本。
 
 尚无运行时的条目明确显示启用偏好与无法执行。PH15–20 接入前不得在运行时注册未验证的插件。后续按 PH21–25 验证动态工具并与 [AI Memory](ai-memory.md) 联测。

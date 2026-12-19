@@ -1,0 +1,61 @@
+[
+  {
+    "id": "PH26",
+    "owner": "插件源目录与宿主适配器边界",
+    "source": [
+      "plugins/command-shortcuts/plugin.json",
+      "plugins/llamacpp/plugin.json",
+      "src/main/plugins/PluginManager.ts",
+      "src/fork/PluginLoader.ts"
+    ],
+    "implementation": [
+      "plugins/command-shortcuts/plugin.json",
+      "plugins/command-shortcuts/render/Module.tsx",
+      "plugins/command-shortcuts/fork/main.rs",
+      "plugins/llama-cpp/official.json",
+      "plugins/llama-cpp/render/Module.tsx",
+      "plugins/llama-cpp/fork/src/lib.rs",
+      "src/plugins/Registry.tsx",
+      "crates/application/src/plugins/kafka.json",
+      "crates/application/src/plugins/ntp-server.json",
+      "crates/application/src/plugins/frpc.json",
+      "crates/application/src/plugins/frps.json",
+      "crates/application/src/plugins/opensearch.json"
+    ],
+    "acceptance": "docs/v1/modules/plugin-host.md",
+    "depends": [
+      "PH01",
+      "PH15",
+      "PH16",
+      "PH17"
+    ],
+    "strategy": "REDESIGN",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/plugin-host-pre.md",
+      "post": "docs/v1/reviews/plugin-market-post.md"
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "Command Shortcuts 已完成独立包构建、安装、失败更新保护、成功更新、重启读回和卸载回收。Kafka、NTP Server、FRP、OpenSearch 保持静态宿主适配器，避免绕过安装身份与权限门禁。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/command-shortcuts.md",
+      "docs/v1/evidence/macos/plugin-market.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/probes/plugin-loading/run.py command-shortcuts",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+      }
+    }
+  }
+]

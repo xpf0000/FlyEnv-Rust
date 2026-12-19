@@ -52,7 +52,15 @@
       "macos": {
         "command": "FLYENV_TEST_SHORTCUTS_ARCHIVE=\"$(cd ../FlyEnv && pwd)/dist/plugins-release/command-shortcuts-0.1.3.flyenv-plugin\" cargo test --locked --offline -p flyenv-application --lib -- --include-ignored plugins::shortcuts licensing::market_flow::approved_shortcuts",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+        "artifact": "docs/v1/evidence/macos/command-shortcuts.md",
+        "additionalRuns": [
+          {
+            "command": "python3 -B tests/probes/plugin-loading/run.py command-shortcuts",
+            "exitCode": 0,
+            "date": "2026-12-19",
+            "artifact": "docs/v1/evidence/macos/command-shortcuts.md"
+          }
+        ]
       }
     }
   },
