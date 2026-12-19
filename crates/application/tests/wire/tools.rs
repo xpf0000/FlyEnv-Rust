@@ -79,6 +79,20 @@ pub fn samples(app: &AppContext) -> Value {
             "component":"https://example.com/docs"
         })
     );
+    let code_library = sample("codeLibrary", json!({}));
+    assert!(!code_library["result"]["langs"].as_array().unwrap().is_empty());
+    let mut code_change_args = code_library["result"].clone();
+    code_change_args["items"] = json!([{
+        "id":"snippet-1",
+        "groupID":"",
+        "value":"print(1)",
+        "fromType":"python",
+        "toValue":"",
+        "comment":"wire",
+        "name":"Example"
+    }]);
+    let code_change = sample("setCodeLibrary", code_change_args);
+    assert_eq!(code_change["result"]["items"][0]["name"], "Example");
     let source = tempfile::NamedTempFile::new().unwrap();
     let legacy_id = "11112222333344445555666677778888";
     assert_eq!(legacy_id.len(), 32);
@@ -98,5 +112,5 @@ pub fn samples(app: &AppContext) -> Value {
         json!(["url-parse", legacy_id, "JsonParse"])
     );
     assert_eq!(apply["result"]["items"][1]["id"], legacy_id);
-    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
+    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"customTools":custom,"setCustom":custom_change,"codeLibrary":code_library,"setCodeLibrary":code_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
 }
