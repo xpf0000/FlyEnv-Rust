@@ -1,4 +1,6 @@
 mod codec;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod destination;
 mod effects;
 mod system_codec;
 
@@ -30,6 +32,7 @@ pub(super) struct Images {
     root: PathBuf,
     settings: Mutex<()>,
     batch: Mutex<()>,
+    progress: Mutex<Vec<Item>>,
     previews: Mutex<HashMap<String, SavedPreview>>,
     next_preview: AtomicU64,
     entitlement: Box<Entitlement>,
@@ -88,7 +91,7 @@ pub(super) struct Export {
     preview_id: String,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ImageInfo {
     width: u32,
@@ -97,7 +100,7 @@ struct ImageInfo {
     format: String,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Item {
     path: PathBuf,
@@ -134,6 +137,7 @@ impl Images {
             root: root.to_owned(),
             settings: Mutex::new(()),
             batch: Mutex::new(()),
+            progress: Mutex::new(Vec::new()),
             previews: Mutex::new(HashMap::new()),
             next_preview: AtomicU64::new(0),
             entitlement: Box::new(|| Ok(false)),
@@ -282,6 +286,10 @@ impl Images {
         Ok(true)
     }
 
+    pub(super) fn progress(&self) -> Result<Vec<Item>> {
+        Ok(lock(&self.progress)?.clone())
+    }
+
     pub(super) fn batch(&self, input: BatchInput) -> Result<Batch> {
         let _guard = self
             .batch
@@ -301,6 +309,8 @@ impl Images {
                 "Choose a destination outside FlyEnv's private data",
             ));
         }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let destination = destination::Directory::open(&directory)?;
         let trial = self.start_trial()?;
         let mut seen = HashSet::new();
         let paths: Vec<_> = input
@@ -316,7 +326,7 @@ impl Images {
             })
             .collect();
         let base = common_directory(&paths);
-        let mut plan = HashMap::new();
+        let mut plan = Vec::new();
         let mut uses = HashMap::new();
         let sources: HashSet<_> = paths.iter().map(|path| fold_path(path)).collect();
         for path in &paths {
@@ -327,62 +337,109 @@ impl Images {
                     *uses.entry(fold_path(backup)).or_insert(0) += 1;
                 }
             }
-            plan.insert(path, planned);
+            plan.push((path, planned));
         }
-        let items = paths
-            .iter()
-            .map(|path| {
-                let outcome = (|| {
-                    if path.starts_with(&self.root) || path.is_symlink() {
-                        return Err(problem(
-                            "Select an image outside FlyEnv’s private data and symbolic links",
-                        ));
-                    }
-                    let (output, backup) = plan
-                        .remove(path)
-                        .ok_or_else(|| problem("Image destination is missing"))??;
-                    for target in std::iter::once(&output).chain(backup.iter()) {
-                        if uses.get(&fold_path(target)) != Some(&1)
-                            || (sources.contains(&fold_path(target))
-                                && !(input.overwrite && target == path && *target == output))
-                        {
-                            return Err(problem("Image destinations overlap"));
+        // Bound peak memory: every worker owns decoded pixels and encoder buffers.
+        let workers = std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(2)
+            .min(plan.len());
+        let queue = Mutex::new(plan.into_iter().enumerate());
+        let items = std::thread::scope(|scope| {
+            let worker = || -> Result<Vec<(usize, Item)>> {
+                let mut done = Vec::new();
+                loop {
+                    let next = lock(&queue)?.next();
+                    let Some((index, (path, planned))) = next else {
+                        break;
+                    };
+                    let outcome = (|| {
+                        if path.starts_with(&self.root) || path.is_symlink() {
+                            return Err(problem(
+                                "Select an image outside FlyEnv’s private data and symbolic links",
+                            ));
                         }
-                    }
-                    let (bytes, decoded, original) = load(path)?;
-                    let format = format.unwrap_or(&original.format);
-                    let image = transform(decoded, &config, matches!(format, "jpeg" | "jpg"))?;
-                    let encoded = encode(&image, format, &config)?;
-                    if let Some(backup) = backup.as_ref() {
-                        safe_parent(&directory, backup)?;
-                        if backup.try_exists()? {
-                            if read_image(backup)? != bytes {
-                                return Err(problem("A different backup already exists"));
+                        let (output, backup) = planned?;
+                        for target in std::iter::once(&output).chain(backup.iter()) {
+                            if Path::new(&fold_path(target)).starts_with(fold_path(&self.root)) {
+                                return Err(problem(
+                                    "Choose a destination outside FlyEnv’s private data",
+                                ));
                             }
-                        } else {
-                            publish(backup, &bytes, false)?;
+                            if uses.get(&fold_path(target)) != Some(&1)
+                                || (sources.contains(&fold_path(target))
+                                    && !(input.overwrite && target == path && *target == output))
+                            {
+                                return Err(problem("Image destinations overlap"));
+                            }
                         }
-                    }
-                    if input.overwrite && read_image(path)? != bytes {
-                        return Err(problem("Source image changed during processing"));
-                    }
-                    if !input.overwrite || &output != path {
-                        safe_parent(
-                            if input.overwrite {
-                                path.parent()
-                                    .ok_or_else(|| problem("Missing source directory"))?
-                            } else {
-                                &directory
-                            },
-                            &output,
-                        )?;
-                    }
-                    publish(&output, &encoded, input.overwrite && &output == path)?;
-                    Ok((info(&image, encoded.len(), format), output))
-                })();
-                item(path.clone(), outcome)
-            })
-            .collect();
+                        #[cfg(any(target_os = "macos", target_os = "linux"))]
+                        let source = destination::Source::new(path)?;
+                        #[cfg(any(target_os = "macos", target_os = "linux"))]
+                        let (bytes, decoded, original) = decode(source.bytes()?)?;
+                        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+                        let (bytes, decoded, original) = load(path)?;
+                        let format = format.unwrap_or(&original.format);
+                        let image = transform(decoded, &config, matches!(format, "jpeg" | "jpg"))?;
+                        let encoded = codec::encode_source(&image, format, &config, &bytes)?;
+                        #[cfg(any(target_os = "macos", target_os = "linux"))]
+                        if let Some(backup) = backup.as_ref() {
+                            destination.save(&directory, backup, &bytes, true)?;
+                            source.publish(path, &bytes, &output, &encoded)?;
+                        } else {
+                            destination.save(&directory, &output, &encoded, false)?;
+                        }
+                        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+                        {
+                            if let Some(backup) = backup.as_ref() {
+                                safe_parent(&directory, backup)?;
+                                if backup.try_exists()? {
+                                    if read_image(backup)? != bytes {
+                                        return Err(problem("A different backup already exists"));
+                                    }
+                                } else {
+                                    publish(backup, &bytes, false)?;
+                                }
+                            }
+                            if input.overwrite && read_image(path)? != bytes {
+                                return Err(problem("Source image changed during processing"));
+                            }
+                            if !input.overwrite || &output != path {
+                                safe_parent(
+                                    if input.overwrite {
+                                        path.parent()
+                                            .ok_or_else(|| problem("Missing source directory"))?
+                                    } else {
+                                        &directory
+                                    },
+                                    &output,
+                                )?;
+                            }
+                            publish(&output, &encoded, input.overwrite && &output == path)?;
+                        }
+                        Ok((info(&image, encoded.len(), format), output))
+                    })();
+                    let result = item(path.clone(), outcome);
+                    lock(&self.progress)?.push(result.clone());
+                    done.push((index, result));
+                }
+                Ok(done)
+            };
+            let handles: Vec<_> = (1..workers).map(|_| scope.spawn(worker)).collect();
+            let mut done = worker()?;
+            for handle in handles {
+                done.extend(
+                    handle
+                        .join()
+                        .map_err(|_| problem("Image worker failed"))??,
+                );
+            }
+            Ok::<_, Error>(done)
+        });
+        lock(&self.progress)?.clear();
+        let mut items = items?;
+        items.sort_unstable_by_key(|(index, _)| *index);
+        let items = items.into_iter().map(|(_, item)| item).collect();
         Ok(Batch { items, trial })
     }
 }
@@ -440,6 +497,7 @@ fn destinations(
     Ok((output, backup))
 }
 
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn safe_parent(base: &Path, output: &Path) -> Result<()> {
     let parent = output
         .parent()
@@ -524,7 +582,10 @@ fn heif_format(bytes: &[u8]) -> Option<&'static str> {
 }
 
 fn load(path: &Path) -> Result<(Vec<u8>, DynamicImage, ImageInfo)> {
-    let bytes = read_image(path)?;
+    decode(read_image(path)?)
+}
+
+fn decode(bytes: Vec<u8>) -> Result<(Vec<u8>, DynamicImage, ImageInfo)> {
     if let Some(format) = heif_format(&bytes) {
         let image = system_codec::decode(&bytes, format)?;
         let info = info(&image, bytes.len(), format);
@@ -572,6 +633,17 @@ fn item(path: PathBuf, outcome: Result<(ImageInfo, PathBuf)>) -> Item {
 }
 
 pub(super) fn scan(input: Paths) -> Result<Vec<Item>> {
+    let mut items = list(input)?;
+    for row in &mut items {
+        if row.error.is_none() {
+            let outcome = load(&row.path).map(|(_, _, info)| (info, PathBuf::new()));
+            *row = item(row.path.clone(), outcome);
+        }
+    }
+    Ok(items)
+}
+
+pub(super) fn list(input: Paths) -> Result<Vec<Item>> {
     let mut stack: Vec<_> = input.paths.into_iter().rev().collect();
     let mut seen = HashSet::new();
     let mut items = Vec::new();
@@ -622,27 +694,32 @@ pub(super) fn scan(input: Paths) -> Result<Vec<Item>> {
                 Err(error) => items.push(item(path, Err(error.into()))),
             }
         } else if suffix(&path).is_some() {
-            let outcome = load(&path).map(|(_, _, info)| (info, PathBuf::new()));
-            items.push(item(path, outcome));
+            items.push(Item {
+                path,
+                info: None,
+                error: None,
+                output: None,
+            });
         }
     }
     Ok(items)
 }
 
 fn preview_data(image: &DynamicImage) -> Result<String> {
-    let small = if image.width() > 600 || image.height() > 400 {
-        image.thumbnail(600, 400)
-    } else {
-        image.clone()
-    };
-    Ok(format!(
-        "data:image/png;base64,{}",
-        STANDARD.encode(encode(&small, "png", &Value::Null)?)
-    ))
+    // Preserve detail on wide displays without sending full-sized files over the bridge.
+    for (width, height) in [(2400, 1440), (1200, 720), (600, 400)] {
+        let small = (image.width() > width || image.height() > height)
+            .then(|| image.thumbnail(width, height));
+        let bytes = encode(small.as_ref().unwrap_or(image), "png", &Value::Null)?;
+        if bytes.len() <= 1024 * 1024 {
+            return Ok(format!("data:image/png;base64,{}", STANDARD.encode(bytes)));
+        }
+    }
+    Err(problem("Image preview exceeds the transfer limit"))
 }
 
 fn render_preview(input: PreviewInput) -> Result<(Preview, Vec<u8>)> {
-    let (_, original, metadata) = load(&input.path)?;
+    let (bytes, original, metadata) = load(&input.path)?;
     let config = parse_config(&input.config)?;
     let (format, config) = match input.kind.as_str() {
         "basic" => (
@@ -670,8 +747,13 @@ fn render_preview(input: PreviewInput) -> Result<(Preview, Vec<u8>)> {
         _ => return Err(problem("Invalid image preview")),
     };
     let before = preview_data(&original)?;
-    let result = transform(original, &config, matches!(format.as_str(), "jpeg" | "jpg"))?;
-    let encoded = encode(&result, &format, &config)?;
+    let result = transform(
+        original,
+        &config,
+        matches!(format.as_str(), "jpeg" | "jpg")
+            || (input.kind == "effects" && config["format"] == "jpeg"),
+    )?;
+    let encoded = codec::encode_source(&result, &format, &config, &bytes)?;
     let after = if matches!(format.as_str(), "avif" | "heif") {
         preview_data(&system_codec::decode(&encoded, &format)?)?
     } else {

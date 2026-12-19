@@ -304,6 +304,8 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("jsonSplit", |args| self.json_split(args)),
             ModuleOperation::new("imageCompressSettings", |_: Empty| self.images.settings()),
             ModuleOperation::new("imageCompressSaveSettings", |args| self.images.save_settings(args)),
+            ModuleOperation::new("imageCompressList", image_compress::list),
+            ModuleOperation::new("imageCompressProgress", |_: Empty| self.images.progress()),
             ModuleOperation::new("imageCompressScan", image_compress::scan),
             ModuleOperation::new("imageCompressBatch", |args| self.images.batch(args)),
             ModuleOperation::new("imageCompressPreview", |args| self.images.preview(args)),

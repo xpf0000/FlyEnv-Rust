@@ -187,3 +187,171 @@ fn png_palette_and_quality_reach_the_encoder() {
     };
     assert!(indexed(25) < indexed(90));
 }
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[test]
+fn pinned_source_and_destination_reject_changes_and_symlinks() {
+    use std::os::unix::fs::symlink;
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path().canonicalize().unwrap();
+    let input = base.join("input.png");
+    let bytes = fixture(&input);
+    let source = destination::Source::new(&input).unwrap();
+    fs::rename(&input, base.join("old.png")).unwrap();
+    fs::write(&input, &bytes).unwrap();
+    assert!(source.publish(&input, &bytes, &input, b"new").is_err());
+    let source = destination::Source::new(&input).unwrap();
+    fs::write(&input, b"changed").unwrap();
+    assert!(source.publish(&input, &bytes, &input, b"new").is_err());
+    assert_eq!(fs::read(&input).unwrap(), b"changed");
+
+    let out = base.join("out");
+    fs::create_dir(&out).unwrap();
+    let dir = destination::Directory::open(&out).unwrap();
+    symlink(&base, out.join("redirect")).unwrap();
+    assert!(
+        dir.save(&out, &out.join("redirect/unexpected.png"), &bytes, false)
+            .is_err()
+    );
+    assert!(!base.join("unexpected.png").exists());
+    fs::rename(&out, base.join("gone")).unwrap();
+    fs::create_dir(&out).unwrap();
+    assert!(
+        dir.save(&out, &out.join("test.png"), &bytes, false)
+            .is_err()
+    );
+    assert_eq!(fs::read_dir(out).unwrap().count(), 0);
+}
+
+#[test]
+fn errors_leave_sources_intact_and_retryable() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path().canonicalize().unwrap();
+    let input = base.join("input.png");
+    let bytes = fixture(&input);
+    let out = base.join("out");
+    fs::create_dir(&out).unwrap();
+    let private = tempfile::tempdir().unwrap();
+    let images = Images::new(&private.path().canonicalize().unwrap());
+    let run = |directory: &Path, overwrite: bool| {
+        images
+            .batch(BatchInput {
+                paths: vec![input.clone()],
+                directory: directory.to_owned(),
+                overwrite,
+                config: "{\"width\": 24}".into(),
+            })
+            .unwrap()
+            .items
+            .remove(0)
+    };
+    assert!(run(&base, false).error.is_some());
+    assert!(run(&base, true).error.is_some());
+    fs::write(out.join("input.png"), b"unrelated").unwrap();
+    assert!(run(&out, true).error.is_some());
+    assert_eq!(fs::read(&input).unwrap(), bytes);
+    assert_eq!(fs::read(out.join("input.png")).unwrap(), b"unrelated");
+    fs::remove_file(out.join("input.png")).unwrap();
+    assert!(run(&out, true).error.is_none());
+    assert_eq!(fs::read(out.join("input.png")).unwrap(), bytes);
+}
+
+#[test]
+fn scan_lists_paths_first_and_batch_reports_progress_without_reordering() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path().canonicalize().unwrap();
+    let bad = base.join("bad.png");
+    fs::write(&bad, b"bad").unwrap();
+    let good = base.join("good.png");
+    fixture(&good);
+    let paths = vec![bad, good];
+    let listed = list(Paths {
+        paths: paths.clone(),
+    })
+    .unwrap();
+    assert!(listed.iter().all(|i| i.info.is_none() && i.error.is_none()));
+    let scanned = scan(Paths {
+        paths: paths.clone(),
+    })
+    .unwrap();
+    assert!(scanned[0].error.is_some());
+    assert_eq!(scanned[1].info.as_ref().unwrap().width, 48);
+
+    let private = tempfile::tempdir().unwrap();
+    let images = Images::new(&private.path().canonicalize().unwrap());
+    let out = base.join("out");
+    fs::create_dir(&out).unwrap();
+    let request = || BatchInput {
+        paths: paths.clone(),
+        directory: out.clone(),
+        overwrite: false,
+        config: "{\"width\":1024,\"withoutEnlargement\":false}".into(),
+    };
+    std::thread::scope(|scope| {
+        let work = scope.spawn(|| images.batch(request()).unwrap());
+        let mut progress = false;
+        while !work.is_finished() {
+            if !images.progress().unwrap().is_empty() {
+                progress = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let results = work.join().unwrap();
+        assert!(progress);
+        assert_eq!(results.items[0].path, paths[0]);
+        assert!(results.items[0].error.is_some());
+        assert!(results.items[1].output.is_some());
+        assert!(images.progress().unwrap().is_empty());
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn aliases_and_explicit_links_are_not_overwritten() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path().canonicalize().unwrap();
+    let out = base.join("out");
+    fs::create_dir(&out).unwrap();
+    let first = base.join("Photo.jpg");
+    let second = base.join("photo.png");
+    let link = base.join("linked.png");
+    let bytes = fixture(&first);
+    fixture(&second);
+    std::os::unix::fs::symlink(&first, &link).unwrap();
+    assert!(
+        scan(Paths {
+            paths: vec![link.clone()]
+        })
+        .unwrap()[0]
+            .error
+            .is_some()
+    );
+    let private = tempfile::tempdir().unwrap();
+    let images = Images::new(&private.path().canonicalize().unwrap());
+    let result = images
+        .batch(BatchInput {
+            paths: vec![first.clone(), second, link],
+            directory: out,
+            overwrite: true,
+            config: "{\"format\":\"png\"}".into(),
+        })
+        .unwrap();
+    assert!(result.items.iter().all(|item| item.error.is_some()));
+    assert_eq!(fs::read(first).unwrap(), bytes);
+}
+
+#[test]
+fn centered_image_mark_uses_string_pixels_and_ignores_disabled_offsets() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("mark.png");
+    fixture(&path);
+    let base = DynamicImage::new_rgba8(32, 24);
+    let config = json!({"watermark":{"enabled":true, "type":"image",
+        "position":{"horizontal":"center","vertical":"middle","offsetX":20,"offsetY":20},
+        "imageOptions":{"imagePath":path,"width":" 8 ","height":"25%","opacity":1}}});
+    let output = effects::apply_overlays(base, &config).unwrap().to_rgba8();
+    for (x, y, pixel) in output.enumerate_pixels() {
+        assert_eq!(pixel[3] != 0, (12..20).contains(&x) && (9..15).contains(&y));
+    }
+}

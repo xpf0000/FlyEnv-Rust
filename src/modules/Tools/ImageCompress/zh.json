@@ -157,7 +157,7 @@
     "single": "单水印"
   },
   "formats": {
-    "jpeg": "跳过",
+    "jpeg": "JPEG",
     "png": "PNG",
     "webp": "WebP",
     "avif": "AVIF",
@@ -169,7 +169,7 @@
     "srgb": "sRGB",
     "rgb": "RGB",
     "cmyk": "CMYK",
-    "lab": "实验室",
+    "lab": "Lab",
     "bw": "黑白"
   }
 }

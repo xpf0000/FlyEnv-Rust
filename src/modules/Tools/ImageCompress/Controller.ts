@@ -1,6 +1,6 @@
 import { signal } from "nsh"
 import { FlyEnv } from "flyenv-native"
-import { fail } from "../../../core/Notification"
+import { fail, notify } from "../../../core/Notification"
 import type { ToolClient } from "../Client"
 import type { ImageItem, ImagePreview } from "../Wire"
 
@@ -100,9 +100,25 @@ export function createImageController(client: ToolClient) {
     try {
       for (let selection = scanQueue.shift(); selection; selection = scanQueue.shift()) {
         try {
-          const items = await client.specific("imageCompressScan", { paths: selection })
+          const items = await client.specific("imageCompressList", { paths: selection })
           const seen = new Set(rows().map(item => item.path))
-          rows.set([...rows(), ...items.filter(item => !seen.has(item.path) && seen.add(item.path))])
+          const added = items.filter(item => !seen.has(item.path) && seen.add(item.path))
+          rows.set([...rows(), ...added])
+          const queue = added.filter(item => !item.error).values()
+          async function fetchInfo() {
+            for (const item of queue) {
+              let result: ImageItem
+              try {
+                const [decoded] = await client.specific("imageCompressScan", { paths: [item.path] })
+                if (!decoded || decoded.path !== item.path) throw new Error(item.path)
+                result = decoded
+              } catch (cause) {
+                result = { ...item, error: message(cause) }
+              }
+              rows.set(rows().map(row => row.path === item.path ? result : row))
+            }
+          }
+          await Promise.all([fetchInfo(), fetchInfo()])
         } catch (cause) {
           error.set(message(cause))
         }
@@ -139,23 +155,38 @@ export function createImageController(client: ToolClient) {
       return
     }
     running.set(true)
+    if (trial() === "available") notify(undefined, started)
     error.set("")
     const request = { directory, overwrite: overwrite(), config: JSON.stringify(config()), paths: rows().map(row => row.path) }
     rows.set(rows().map(row => ({ ...row, result: undefined })))
+    function showResults(items: ImageItem[]) {
+      const results = new Map(items.map(item => [item.path, item]))
+      rows.set(rows().map(row => ({ ...row, result: results.get(row.path) })))
+    }
+    let finished = false
+    let reported = 0
+    async function poll() {
+      const items = await client.specific("imageCompressProgress", {}).catch(() => undefined)
+      if (finished || !items) return
+      if (items.length > reported) {
+        reported = items.length
+        showResults(items)
+      }
+      timer = setTimeout(poll, 150)
+    }
+    let timer = setTimeout(poll, 150)
     try {
       const batch = await client.specific("imageCompressBatch", request)
-      const results = new Map(batch.items.map(item => [item.path, item]))
-      rows.set(rows().map(row => ({ ...row, result: results.get(row.path) })))
-      if (batch.trial === "started") {
-        trial.set("running")
-        error.set(started)
-      }
+      showResults(batch.items)
+      if (batch.trial === "started") trial.set("running")
       void FlyEnv.showImageCompressOutput(directory, true).catch(fail)
     } catch (cause) {
       error.set(message(cause))
       const status = await client.specific("imageCompressSettings", {}).catch(() => undefined)
       if (status) trial.set(status.trial)
     } finally {
+      finished = true
+      clearTimeout(timer)
       running.set(false)
     }
   }
@@ -186,13 +217,14 @@ export function createImageController(client: ToolClient) {
     } catch (cause) { error.set(message(cause)) }
   }
   async function pickOverlay(key: string) {
-    const selection = await choose(() => FlyEnv.chooseImageCompressPaths(false))
-    if (selection?.[0]) edit(key, selection[0])
+    const path = await choose(() => FlyEnv.chooseImageWatermark())
+    if (path) edit(key, path)
   }
 
   return {
     init, edit, config, rows, loading, scanning, running, picking, overwrite, output, backup, error, trial,
     get(key: string) { return key.split(".").reduce<unknown>((value, segment) => object(value)[segment], config()) },
+    reveal(path: string) { void FlyEnv.showImageCompressOutput(path, false).catch(fail) },
     scan, pickSources, pickDirectory, run, preview, render, pickPreview, exportPreview, pickOverlay,
     remove(paths: Set<string>) { rows.set(rows().filter(row => !paths.has(row.path))) },
   }

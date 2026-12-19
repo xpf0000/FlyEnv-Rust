@@ -75,6 +75,32 @@ fn load_overlay(path: &Value) -> Result<RgbaImage> {
         .as_str()
         .filter(|value| !value.is_empty())
         .ok_or_else(|| problem("Select an overlay image"))?;
+    if path.to_ascii_lowercase().ends_with(".svg") {
+        use resvg::{tiny_skia, usvg};
+        let bytes = super::read_image(std::path::Path::new(path))?;
+        if bytes.len() > 2 * 1024 * 1024 {
+            return Err(problem("SVG watermark exceeds 2 MiB"));
+        }
+        let mut options = usvg::Options::default();
+        options.image_href_resolver.resolve_data = Box::new(|_, _, _| None);
+        options.image_href_resolver.resolve_string = Box::new(|_, _| None);
+        let tree = usvg::Tree::from_data(&bytes, &options).map_err(problem)?;
+        let size = tree.size().to_int_size();
+        let (w, h) = (size.width(), size.height());
+        if u64::from(w) * u64::from(h) > MAX_PIXELS || w.max(h) > 16384 {
+            return Err(problem("SVG watermark exceeds the pixel limit"));
+        }
+        let mut canvas = tiny_skia::Pixmap::new(w, h).ok_or_else(|| problem("Invalid SVG size"))?;
+        resvg::render(
+            &tree,
+            tiny_skia::Transform::identity(),
+            &mut canvas.as_mut(),
+        );
+        return Ok(RgbaImage::from_fn(w, h, |x, y| {
+            let c = canvas.pixels()[(y * w + x) as usize].demultiply();
+            Rgba([c.red(), c.green(), c.blue(), c.alpha()])
+        }));
+    }
     let (_, image, _) = super::load(std::path::Path::new(path))?;
     Ok(image.into_rgba8())
 }
@@ -119,22 +145,43 @@ fn texture(pixels: &mut RgbaImage, config: &Value) -> Result<()> {
     let opacity = number(config, "opacity", 0.3).clamp(0., 1.);
     let mode = config["blendMode"].as_str().unwrap_or("over");
     let (sin, cos) = number(config, "angle", 0.).to_radians().sin_cos();
-    let custom = (kind == "custom")
-        .then(|| load_overlay(&config["customImage"]))
-        .transpose()?;
+    if kind == "custom" {
+        let tile = load_overlay(&config["customImage"])?;
+        let (w, h) = pixels.dimensions();
+        let factor = (f64::from(w) / f64::from(tile.width()))
+            .min(f64::from(h) / f64::from(tile.height()))
+            * scale.min(1.);
+        let (tw, th) = (
+            f64::from(tile.width()) * factor,
+            f64::from(tile.height()) * factor,
+        );
+        // Inverse-map a centered, rotated contain rectangle without allocating a scaled canvas.
+        let fit = (f64::from(w) / (tw * cos.abs() + th * sin.abs()))
+            .min(f64::from(h) / (tw * sin.abs() + th * cos.abs()))
+            .min(1.);
+        for (x, y, target) in pixels.enumerate_pixels_mut() {
+            let dx = (f64::from(x) + 0.5 - f64::from(w) / 2.) / (factor * fit);
+            let dy = (f64::from(y) + 0.5 - f64::from(h) / 2.) / (factor * fit);
+            let sx = dx * cos + dy * sin + (f64::from(tile.width()) - 1.) / 2.;
+            let sy = -dx * sin + dy * cos + (f64::from(tile.height()) - 1.) / 2.;
+            if sx >= -0.5
+                && sy >= -0.5
+                && sx < f64::from(tile.width()) - 0.5
+                && sy < f64::from(tile.height()) - 0.5
+            {
+                let source = tile.get_pixel(sx.round() as u32, sy.round() as u32);
+                blend(target, *source, opacity, mode);
+            }
+        }
+        return Ok(());
+    }
     for (x, y, target) in pixels.enumerate_pixels_mut() {
         let dx = (f64::from(x) * cos + f64::from(y) * sin) / scale;
         let dy = (-f64::from(x) * sin + f64::from(y) * cos) / scale;
         let (rx, ry) = (dx.rem_euclid(size), dy.rem_euclid(size));
         let source = match kind {
-            "custom" => custom.as_ref().map(|tile| {
-                *tile.get_pixel(
-                    dx.rem_euclid(f64::from(tile.width())) as u32,
-                    dy.rem_euclid(f64::from(tile.height())) as u32,
-                )
-            }),
-            "dot" if (rx - size / 2.).hypot(ry - size / 2.) <= dot / 2. => Some(tint),
-            "line" if ry < line => Some(tint),
+            "dot" if (rx - size / 2.).hypot(ry - size / 2.) <= dot => Some(tint),
+            "line" if (rx - ry).abs() <= line * std::f64::consts::FRAC_1_SQRT_2 => Some(tint),
             "grid" if rx < line || ry < line => Some(tint),
             "noise" => {
                 let noise = x.wrapping_mul(73_856_093) ^ y.wrapping_mul(19_349_663);
@@ -177,7 +224,7 @@ fn watermark_text(content: &Value) -> Result<RgbaImage> {
         .sum::<u32>()
         .max(1);
     let height = (size * 1.4).ceil() as u32;
-    if u64::from(width) * u64::from(height) > 20_000_000 {
+    if u64::from(width) * u64::from(height) > MAX_PIXELS {
         return Err(problem("Watermark exceeds the pixel limit"));
     }
     let tint = color(content["color"].as_str(), [128, 128, 128, 255]);
@@ -222,7 +269,11 @@ fn watermark(pixels: &mut RgbaImage, config: &Value) -> Result<()> {
             value
                 .as_f64()
                 .or_else(|| {
-                    let percent = value.as_str()?.strip_suffix('%')?.parse::<f64>().ok()?;
+                    let text = value.as_str()?.trim();
+                    if let Ok(pixels) = text.parse::<f64>() {
+                        return Some(pixels);
+                    }
+                    let percent = text.strip_suffix('%')?.parse::<f64>().ok()?;
                     Some(f64::from(total) * percent / 100.)
                 })
                 .filter(|value| value.is_finite() && *value > 0.)
@@ -237,6 +288,9 @@ fn watermark(pixels: &mut RgbaImage, config: &Value) -> Result<()> {
             let adjusted_h = h
                 .unwrap_or_else(|| w.unwrap_or(1.) / ratio)
                 .clamp(1., f64::from(height));
+            if u64::from(stamp.width()) * adjusted_h as u64 > MAX_PIXELS {
+                return Err(problem("Watermark resize exceeds the pixel limit"));
+            }
             stamp = imageops::resize(
                 &stamp,
                 adjusted_w as u32,
@@ -251,18 +305,20 @@ fn watermark(pixels: &mut RgbaImage, config: &Value) -> Result<()> {
         i64::from(width) - i64::from(stamp.width()),
         i64::from(height) - i64::from(stamp.height()),
     );
-    let offset_x = number(position, "offsetX", 20.) as i64;
-    let offset_y = number(position, "offsetY", 20.) as i64;
+    let offset_x = number(position, "offsetX", 20.).clamp(-100000., 100000.) as i64;
+    let offset_y = number(position, "offsetY", 20.).clamp(-100000., 100000.) as i64;
     let left = match position["horizontal"].as_str() {
         Some("left") => offset_x,
         Some("right") => remaining.0 - offset_x,
-        _ => remaining.0 / 2 + offset_x,
-    };
+        _ => remaining.0 / 2,
+    }
+    .max(0);
     let top = match position["vertical"].as_str() {
         Some("top") => offset_y,
         Some("bottom") => remaining.1 - offset_y,
-        _ => remaining.1 / 2 + offset_y,
-    };
+        _ => remaining.1 / 2,
+    }
+    .max(0);
     let repeat = config["repeat"] == "tile";
     let spacing = number(config, "spacing", 100.).clamp(0., 10_000.) as i64;
     for (x, y, target) in pixels.enumerate_pixels_mut() {

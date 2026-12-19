@@ -1,3 +1,4 @@
+mod metadata;
 use flyenv_shared::{Error, Result};
 use image::{DynamicImage, ImageEncoder, ImageFormat, ImageReader, Rgba, imageops};
 use serde_json::Value;
@@ -82,7 +83,7 @@ fn resize_checked(
     image: &DynamicImage,
     width: u32,
     height: u32,
-    filter: imageops::FilterType,
+    config: &Value,
 ) -> Result<DynamicImage> {
     if width > MAX_DIMENSION
         || height > MAX_DIMENSION
@@ -91,7 +92,50 @@ fn resize_checked(
     {
         return Err(problem("The requested resize exceeds the pixel limit"));
     }
-    Ok(image.resize_exact(width, height, filter))
+    use fast_image_resize::{Filter, FilterType, ResizeAlg, ResizeOptions, Resizer};
+    fn sinc(t: f64) -> f64 {
+        let v = t * std::f64::consts::PI;
+        if v == 0. { 1. } else { v.sin() / v }
+    }
+    let filter = match config["kernel"].as_str() {
+        Some("nearest") => {
+            return Ok(image.resize_exact(width, height, imageops::FilterType::Nearest));
+        }
+        Some("linear") => FilterType::Bilinear,
+        Some("lanczos2") => FilterType::Custom(
+            Filter::new(
+                "Lanczos2",
+                |x| {
+                    if x.abs() < 2. {
+                        sinc(x) * sinc(x / 2.)
+                    } else {
+                        0.
+                    }
+                },
+                2.,
+            )
+            .map_err(problem)?,
+        ),
+        Some("lanczos3") => FilterType::Lanczos3,
+        _ => FilterType::CatmullRom,
+    };
+    let algorithm = if enabled(config, "fastShrinkOnLoad") {
+        ResizeAlg::SuperSampling(filter, 2)
+    } else {
+        ResizeAlg::Convolution(filter)
+    };
+    if u64::from(image.height()) * u64::from(width) > MAX_PIXELS {
+        return Err(problem("Resize intermediate exceeds the pixel limit"));
+    }
+    let mut out = image::RgbaImage::new(width, height);
+    Resizer::new()
+        .resize(
+            &image.to_rgba8(),
+            &mut out,
+            &ResizeOptions::new().resize_alg(algorithm),
+        )
+        .map_err(problem)?;
+    Ok(DynamicImage::ImageRgba8(out))
 }
 
 fn resize(image: DynamicImage, config: &Value) -> Result<DynamicImage> {
@@ -103,12 +147,6 @@ fn resize(image: DynamicImage, config: &Value) -> Result<DynamicImage> {
             .map(|value| value as u32)
     };
     let (target_width, target_height) = (target("width"), target("height"));
-    let filter = match config["kernel"].as_str() {
-        Some("nearest") => imageops::FilterType::Nearest,
-        Some("linear") => imageops::FilterType::Triangle,
-        Some("lanczos2" | "lanczos3") => imageops::FilterType::Lanczos3,
-        _ => imageops::FilterType::CatmullRom,
-    };
     let limit = |factor: f64| {
         let factor = if config["withoutEnlargement"].as_bool() != Some(false) {
             factor.min(1.)
@@ -126,11 +164,11 @@ fn resize(image: DynamicImage, config: &Value) -> Result<DynamicImage> {
         (None, None) => Ok(image),
         (Some(w), None) => {
             let ratio = limit(f64::from(w) / f64::from(width));
-            resize_checked(&image, scale(width, ratio), scale(height, ratio), filter)
+            resize_checked(&image, scale(width, ratio), scale(height, ratio), config)
         }
         (None, Some(h)) => {
             let ratio = limit(f64::from(h) / f64::from(height));
-            resize_checked(&image, scale(width, ratio), scale(height, ratio), filter)
+            resize_checked(&image, scale(width, ratio), scale(height, ratio), config)
         }
         (Some(w), Some(h)) => {
             let rw = f64::from(w) / f64::from(width);
@@ -159,9 +197,9 @@ fn resize(image: DynamicImage, config: &Value) -> Result<DynamicImage> {
                     crop_width,
                     crop_height,
                 );
-                return resize_checked(&cropped, w, h, filter);
+                return resize_checked(&cropped, w, h, config);
             }
-            resize_checked(&image, new_width, new_height, filter)
+            resize_checked(&image, new_width, new_height, config)
         }
     }
 }
@@ -173,6 +211,9 @@ pub(super) fn transform(
 ) -> Result<DynamicImage> {
     if u64::from(image.width()) * u64::from(image.height()) > MAX_PIXELS {
         return Err(problem("Image exceeds the processing pixel limit"));
+    }
+    if enabled(config, "trim") {
+        image = super::effects::trim(image);
     }
     image = resize(image, config)?;
     if enabled(config, "flip") {
@@ -188,7 +229,7 @@ pub(super) fn transform(
         0. => image,
         angle => super::effects::rotate(image, angle)?,
     };
-    let blur = number(config, "blur", 0.).clamp(0., 20.);
+    let blur = number(config, "blur", 0.).clamp(0., 100.);
     if blur > 0. {
         image = image.blur(blur as f32);
     }
@@ -235,14 +276,25 @@ pub(super) fn transform(
     if enabled(config, "normalise") {
         image = super::effects::normalize(image);
     }
-    if enabled(config, "trim") {
-        image = super::effects::trim(image);
+    #[cfg(target_os = "macos")]
+    {
+        image = metadata::map_space(image, &config["toColorspace"])?;
     }
     image = super::effects::apply_overlays(image, config)?;
     Ok(apply_edges(image, config, jpeg))
 }
 
 pub(super) fn encode(image: &DynamicImage, format: &str, config: &Value) -> Result<Vec<u8>> {
+    encode_source(image, format, config, &[])
+}
+
+pub(super) fn encode_source(
+    image: &DynamicImage,
+    format: &str,
+    config: &Value,
+    source: &[u8],
+) -> Result<Vec<u8>> {
+    let meta = metadata::Metadata::read(source, config)?;
     let compressed = config["compressOpen"].as_bool() != Some(false);
     let quality = |key: &str, default: f64| {
         (if compressed {
@@ -276,6 +328,26 @@ pub(super) fn encode(image: &DynamicImage, format: &str, config: &Value) -> Resu
                 };
                 encoder.set_chroma_sampling_pixel_sizes(sampling, sampling);
                 let mut output = encoder.start_compress(Vec::new())?;
+                if let Some(icc) = &meta.icc {
+                    // JPEG APP2 sequences start at one. mozjpeg 0.10.13 uses zero.
+                    let chunks = icc.chunks(65533 - 14);
+                    let count = u8::try_from(chunks.len())
+                        .map_err(|_| problem("ICC profile exceeds JPEG capacity"))?;
+                    for (index, chunk) in chunks.enumerate() {
+                        let mut marker = b"ICC_PROFILE\0".to_vec();
+                        marker.extend([index as u8 + 1, count]);
+                        marker.extend(chunk);
+                        output.write_marker(mozjpeg::Marker::APP(2), &marker);
+                    }
+                }
+                if let Some(exif) = &meta.exif {
+                    if exif.len() > 65527 {
+                        return Err(problem("EXIF exceeds JPEG marker capacity"));
+                    }
+                    let mut marker = b"Exif\0\0".to_vec();
+                    marker.extend(exif);
+                    output.write_marker(mozjpeg::Marker::APP(1), &marker);
+                }
                 output.write_scanlines(pixels.as_raw())?;
                 Ok(output.finish()?)
             })
@@ -284,7 +356,10 @@ pub(super) fn encode(image: &DynamicImage, format: &str, config: &Value) -> Resu
         "png" => {
             let rgba = image.to_rgba8();
             let options = &config["png"];
-            let mut encoder = png::Encoder::new(&mut bytes, rgba.width(), rgba.height());
+            let mut info = png::Info::with_size(rgba.width(), rgba.height());
+            info.icc_profile = meta.icc.map(Into::into);
+            info.exif_metadata = meta.exif.map(Into::into);
+            let mut encoder = png::Encoder::with_info(&mut bytes, info).map_err(problem)?;
             let level = if compressed {
                 number(options, "compressionLevel", 6.).clamp(0., 9.) as u8
             } else {
@@ -309,11 +384,20 @@ pub(super) fn encode(image: &DynamicImage, format: &str, config: &Value) -> Resu
                 encoder.set_color(png::ColorType::Indexed);
                 encoder.set_palette(
                     palette
-                        .chunks_exact(4)
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
                         .flat_map(|p| p[..3].iter().copied())
                         .collect::<Vec<_>>(),
                 );
-                encoder.set_trns(palette.chunks_exact(4).map(|p| p[3]).collect::<Vec<_>>());
+                encoder.set_trns(
+                    palette
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .map(|p| p[3])
+                        .collect::<Vec<_>>(),
+                );
                 encoder
                     .write_header()
                     .map_err(problem)?
@@ -352,35 +436,73 @@ pub(super) fn encode(image: &DynamicImage, format: &str, config: &Value) -> Resu
                     .encode_advanced(&options)
                     .map_err(|e| problem(format!("{e:?}")))?,
             );
+            meta.webp(
+                &mut bytes,
+                pixels.width(),
+                pixels.height(),
+                pixels.pixels().any(|p| p[3] < 255),
+            )?;
         }
         "avif" => {
             let rgba = image.to_rgba8();
             let speed = 10 - number(&config["avif"], "effort", 4.).clamp(1., 9.) as u8;
-            image::codecs::avif::AvifEncoder::new_with_speed_quality(
+            if compressed && enabled(&config["avif"], "lossless") {
+                let png = encode_source(
+                    image,
+                    "png",
+                    &serde_json::json!({"withMetadata":config["withMetadata"],"withIccProfile":config["withIccProfile"]}),
+                    source,
+                )?;
+                return super::system_codec::lossless_avif(&png, speed);
+            }
+            let mut encoder = image::codecs::avif::AvifEncoder::new_with_speed_quality(
                 &mut bytes,
                 speed,
                 quality("avif", 50.) as u8,
-            )
-            .write_image(
-                rgba.as_raw(),
-                rgba.width(),
-                rgba.height(),
-                image::ExtendedColorType::Rgba8,
-            )
-            .map_err(problem)?;
+            );
+            if let Some(exif) = meta.exif {
+                encoder.set_exif_metadata(exif).map_err(problem)?;
+            }
+            encoder
+                .write_image(
+                    rgba.as_raw(),
+                    rgba.width(),
+                    rgba.height(),
+                    image::ExtendedColorType::Rgba8,
+                )
+                .map_err(problem)?;
         }
-        "heif" => return super::system_codec::encode_heif(image, quality("heif", 50.) as u32),
-        "gif" | "tiff" => image
-            .write_to(
-                &mut Cursor::new(&mut bytes),
-                if format == "gif" {
-                    ImageFormat::Gif
-                } else {
-                    ImageFormat::Tiff
-                },
-            )
+        "heif" => {
+            let png = encode_source(
+                image,
+                "png",
+                &serde_json::json!({"withMetadata":config["withMetadata"],"withIccProfile":config["withIccProfile"]}),
+                source,
+            )?;
+            return super::system_codec::encode_heif(&png, quality("heif", 50.) as u32);
+        }
+        "tiff" => {
+            let mut encoder = image::codecs::tiff::TiffEncoder::new(Cursor::new(&mut bytes));
+            if let Some(icc) = meta.icc {
+                encoder.set_icc_profile(icc).map_err(problem)?;
+            }
+            let rgba = image.to_rgba8();
+            encoder
+                .write_image(
+                    rgba.as_raw(),
+                    rgba.width(),
+                    rgba.height(),
+                    image::ExtendedColorType::Rgba8,
+                )
+                .map_err(problem)?;
+        }
+        "gif" => image
+            .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Gif)
             .map_err(problem)?,
         _ => return Err(problem(format!("Unsupported output format: {format}"))),
     }
     Ok(bytes)
 }
+
+#[cfg(test)]
+mod tests;

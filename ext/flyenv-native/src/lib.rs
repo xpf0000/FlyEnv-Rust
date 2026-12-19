@@ -414,6 +414,14 @@ impl FlyEnv {
             .map(|path| path.to_string_lossy().into_owned()).collect())
     }
 
+    /// Image watermarks can also use SVG artwork.
+    pub async fn choose_image_watermark() -> Result<Option<String>, String> {
+        use nsh_core::file_dialog::{FileFilter, OpenDialog};
+        let filter = FileFilter::new("Images", ["jpeg", "jpg", "png", "webp", "avif", "gif", "tiff", "heif", "svg"]);
+        Ok(pick_paths(OpenDialog::files().filter(filter)).await?.and_then(|paths| paths.into_iter().next())
+            .map(|path| path.to_string_lossy().into_owned()))
+    }
+
     /// Open a batch destination or reveal an exported image.
     pub async fn show_image_compress_output(path: String, directory: bool) -> Result<(), String> {
         let path = std::path::PathBuf::from(path);

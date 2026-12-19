@@ -102,6 +102,8 @@ export interface Operations {
   jsonSplit: { args: JsonSplitInput; result: JsonSplit }
   imageCompressSettings: { args: NoArgs; result: ImageSettings }
   imageCompressSaveSettings: { args: ImageConfig; result: boolean }
+  imageCompressList: { args: ImagePaths; result: ImageItem[] }
+  imageCompressProgress: { args: NoArgs; result: ImageItem[] }
   imageCompressScan: { args: ImagePaths; result: ImageItem[] }
   imageCompressBatch: { args: ImageBatchInput; result: ImageBatch }
   imageCompressPreview: { args: ImagePreviewInput; result: ImagePreview }

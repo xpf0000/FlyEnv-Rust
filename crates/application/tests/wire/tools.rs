@@ -200,6 +200,11 @@ pub fn samples(app: &AppContext) -> Value {
     let config = json!({"format":"png"}).to_string();
     let image_settings = sample("imageCompressSettings", json!({}));
     let image_save = sample("imageCompressSaveSettings", json!({"config":config}));
+    let image_list = sample("imageCompressList", json!({"paths":[input,bad,input]}));
+    assert_eq!(image_list["result"].as_array().unwrap().len(), 2);
+    assert!(image_list["result"][1]["error"].is_null());
+    let image_progress = sample("imageCompressProgress", json!({}));
+    assert_eq!(image_progress["result"], json!([]));
     let image_scan = sample("imageCompressScan", json!({"paths":[input,bad,input]}));
     assert_eq!(image_scan["result"].as_array().unwrap().len(), 2);
     assert_eq!(image_scan["result"][0]["info"]["width"], 1);
@@ -213,5 +218,5 @@ pub fn samples(app: &AppContext) -> Value {
     let exported = output.join("export.png");
     let image_export = sample("imageCompressExport", json!({"path":exported,"previewId":image_preview["result"]["previewId"]}));
     assert!(exported.is_file());
-    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
+    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
 }
