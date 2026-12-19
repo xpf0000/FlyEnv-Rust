@@ -178,12 +178,29 @@ export function createToolsModule(): ModuleDefinition {
   }
 
   function Card(p: { tool: AnyTool; prefix: string }) {
-    return <View class={outline + " min-w-[158px] flex-1 max-w-[230px] p-2"}>
+    const custom = (): CustomTool | undefined => "custom" in p.tool ? p.tool.custom : undefined
+    return <View class={outline + " min-w-[158px] flex-1 max-w-[230px] p-2 relative"}>
       <Button testID={p.prefix + "-" + p.tool.id} onPress={() => open(p.tool.id)}
         class="min-h-20 items-center justify-center gap-2 rounded hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
         <Image src={p.tool.icon} class="size-[30px] tint-foreground" />
         <Text class="text-sm text-foreground" style={{ numberOfLines: 1 }}>{p.tool.label()}</Text>
       </Button>
+      <If when={!!custom()}>
+        <View class="absolute right-3 top-3 flex-row gap-1">
+          <Button testID={p.prefix + "-favorite-" + p.tool.id} accessibilityLabel={liked(p.tool.id) ? tr("unfavorite") : tr("favorite")}
+            disabled={busy()} onPress={() => like(p.tool.id)} class="size-6 items-center justify-center rounded hover:bg-accent">
+            <Text class="text-sm text-foreground">{liked(p.tool.id) ? "★" : "☆"}</Text>
+          </Button>
+          <Button testID={p.prefix + "-edit-" + p.tool.id} accessibilityLabel={tr("editTool")}
+            disabled={busy()} onPress={() => editCustom(custom())} class="size-6 items-center justify-center rounded hover:bg-accent">
+            <Text class="text-xs text-foreground">✎</Text>
+          </Button>
+          <Button testID={p.prefix + "-delete-" + p.tool.id} accessibilityLabel={tr("delete")}
+            disabled={busy()} onPress={() => void deleteCustom(custom()!)} class="size-6 items-center justify-center rounded hover:bg-accent">
+            <Text class="text-xs text-foreground">×</Text>
+          </Button>
+        </View>
+      </If>
     </View>
   }
 
