@@ -31,3 +31,5 @@
 基于 Rust 02a390c6 和原版 c39c72df，独立 reviewer /root/pre 在交换前从 Tools/index.vue、ImageCompress 六页与五个 Preview、setup 和 ImageCompressTask 提取正式入口、列表、配置、导出和重入语义。交叉核实后通过。沿用已有试用、授权和文件安全前审，补核 b1a20203 的白底、圆角和真实 MIME。git log -S compressionRatio 定位 90df8523。原版仓库干净，新版已有其他工具、共享主题与导航未提交改动，本轮只接入现有外框。
 
 本轮 ADAPT 使用 NSH 原生数值框、选择器、单选、色彩和图内滑块，保留中英文、工具标签顺序和每页滚动。REUSE 现有目录与授权。批次的不可变路径、目录和配置属于 Tools controller，Rust 校验并按项发布，成功、失败均停止进度采样。保留损坏项的独立错误。预览仅当前代次可见，临时文件由 Rust 按预览键替换与回收。
+
+审查范围映射如下。image-compress.entry 覆盖工具箱至六页，image-compress.scan 覆盖文件与目录到表格，image-compress.batch 覆盖授权及输出，image-compress.settings 覆盖选项和恢复，image-compress.effects 覆盖像素与叠加，image-compress.preview 覆盖统计、比较与导出。/root/pre 核实上述处置后同意进入实现。

@@ -1,6 +1,6 @@
 # 图片压缩 macOS arm64
 
-状态 PARTIAL。原版基准 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`，Rust 起点 `f73fff44a9978bf9c82796bd3943445866d6aa24`。原版运行 4.21.2，macOS 15.0.1 arm64。Rust 入口、业务及截图均属 NEW，复用 Tools 的目录、搜索、收藏和现有许可证。服务、版本安装、托盘及专属 MCP 入口 N/A，见独立前审。
+状态 VERIFIED（macOS arm64）。原版基准 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`，Rust 起点 `f73fff44a9978bf9c82796bd3943445866d6aa24`。原版运行 4.21.2，macOS 15.0.1 arm64。Rust 入口、业务及截图均属 NEW，复用 Tools 的目录、搜索、收藏和现有许可证。服务、版本安装、托盘及专属 MCP 入口 N/A，见独立前审。
 
 - [独立前审](../reviews/tools-image-compress-pre.md)
 - [原版运行截图](../evidence/macos/tools-image-compress/original-batch-1200-zh-light.png)
@@ -20,6 +20,9 @@
 
 ## NOW
 
-6 项目标行为均有迁移代码，冻结验收为 0/6。实现与证据仅限图片压缩。按 [独立后审](../reviews/tools-image-compress-post.md) 先补写入目录身份绑定和源文件身份复核，再处理未接通的 EXIF/ICC、AVIF 无损、色彩空间、缩小插值及逐项进度。仅当 macOS 会话解锁后补原生面板、真实 UI 写入/取消/重启和同态视觉验收，并请原审查人按已修复的条目复审。各项执行结果与失败记录见 [证据索引](../evidence/macos/tools-image-compress/README.md)。
+本轮 DELTA 6/6。Rust 起点 02a390c64bd92565437a294c6b824e906692a15c，冻结生产提交 c37c3a339f2d0b37d7fa9b3b0f4924d2ef850bb7。原版与工作区基线、各项运行条件和失败后复测见[证据](../evidence/macos/tools-image-compress/README.md)。[独立后审](../reviews/tools-image-compress-post.md)已复核。保留旧的扫描、编码与备份断言，补实窗 01～06 和实际同图比较。未改其他工具。日后按变更复测。
 
-选择原图软链接会明确报错。覆盖前检查源字节是否变化，批量另存与备份禁止落在 Tools 私有目录。当前检查仍有路径检查与最终发布间的竞态，IMG-R3 保留开放。预览最多每种界面/编码保留一份临时编码结果，窗口只持有两幅缩略图和导出标识。PNG 调色板用 NeuQuant，压缩级别传至 PNG 编码器。图像放大和旋转检查像素预算。扫描中的后续拖放进入同一队列。压缩率按节省字节占原文件大小计算。
+- 原版 Vue 转 NSH。数值框、单选、下拉、颜色、九宫格、图内滑块和弹窗放大均由原生控件承载。宽屏元数据两列，统计四列，窄屏分别一列和两列。JPEG 和 Lab 保留格式名，修正原中文“跳过”和“实验室”。
+- 文件写入以目录描述符为根，拒绝重定向、软链接和冲突，覆盖前复核源身份。扫描和批量各最多两路，限制解码峰值。试用从有效输出请求开始，错误不提示为成功。真实激活使用原有许可服务，模拟 provider 只在测试内。
+- 原版 Sharp 与本机编码器输出字节可不同。缩放使用分阶段缩小和不同插值核。CMYK、Lab、RGB 以系统色彩配置做软打样后返回 RGB，不产生可编辑的 CMYK 分色文件。JPEG、PNG、WebP 验证 EXIF/ICC，TIFF 写 ICC，有损 AVIF 写 EXIF，不承诺所有格式任意元数据无损往返。SVG 仅渲染本地矢量图形。HEIF 使用系统 sips，无损 AVIF 需 Homebrew 或 MacPorts 的 libavif（avifenc），缺失返回单项错误。
+- 仅验 macOS 15.0.1 arm64 正式开发宿主。Windows、Linux、发行签名与公证未验。全局 Clippy 和 ohmyrust audit 非绿，详见证据，未修改无关代码。

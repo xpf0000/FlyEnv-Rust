@@ -117,7 +117,7 @@
 | JSON Parse | `tools.json-converter` 本轮同格式输出、JavaScript 数字索引排序及 720 点偏好读回已通过独立前后审和 macOS arm64 验收，状态 VERIFIED。[目标验收](modules/tools-json.md) · [证据](evidence/macos/tools-json.md) |
 | EncryptDecryptText | macOS arm64 单工具 Goal 完成。八项行为 VERIFIED，四种 CryptoJS 4.2 口令算法通过 Unicode／NUL 固定盐向量、生产 wire round trip、正常 Tools 入口、失败提示及 800／1280 布局验收。原版固定于 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。[目标记录](modules/tools-encrypt-decrypt-text.md) · [行为矩阵](migration/tools-encrypt-decrypt-text/encrypt-decrypt-text.json) · [证据](evidence/macos/encrypt-decrypt-text/README.md) · [独立后审](reviews/tools-encrypt-decrypt-text-post.md) |
 | 正则备忘录 | macOS arm64 单工具 Goal 完成，3 项行为 VERIFIED、10 项断言通过，包含正文表格、滚动、收藏重启、系统剪贴板和浏览器跳转。[目标记录](modules/tools-regex-cheatsheet.md) · [验收证据](evidence/macos/tools-regex-cheatsheet/README.md) · [独立后审](reviews/tools-regex-cheatsheet-post.md) |
-| 图片压缩 | macOS arm64 已接入正式入口，实窗批量空态、拖放正常和损坏图片通过。Rust 已验七种输出与原字节备份。系统面板受锁屏阻塞，独立后审与冻结验收未闭合，状态 PARTIAL。[目标记录](modules/tools-image-compress.md) |
+| 图片压缩 | macOS arm64 VERIFIED，六页、逐项批量、备份覆盖、五类预览与重启已验。[目标记录](modules/tools-image-compress.md) |
 | 工具箱范围 | 2026-12-19 用户明确移除代码图书馆、代码演练场及网站抓取，均记为 N/A。删除后的 Rust、wire、架构、迁移清单及实际 macOS 工具箱收藏回归通过，独立后审 PASS。[范围清单](migration/tools/excluded.json) · [回归证据](evidence/macos/tools-favorites.md#2026-12-19-撤项回归) |
 | Node 项目工具 | 配置/日志抽屉、项目间同名文件、保存冲突和清空已[独立复查](reviews/node-project-files-post.md)。npm、Yarn、pnpm 经过两套真实 Node 的正常 AppKit 脚本执行、恢复相同 PID、非零退出与回收，[脚本后审](reviews/node-package-scripts-post.md)。 |
 

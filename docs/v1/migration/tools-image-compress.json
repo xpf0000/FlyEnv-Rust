@@ -15,7 +15,7 @@
     ],
     "acceptance": "docs/v1/modules/tools-image-compress.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -30,11 +30,28 @@
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-tools-image-compress.py --smoke-only",
+        "command": "python3 -B tests/ui/verify-tools-image-compress.py --smoke-only",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
       }
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "正式入口和窄窗标签"
+      }
+    ]
   },
   {
     "id": "image-compress.scan",
@@ -52,7 +69,7 @@
     ],
     "acceptance": "docs/v1/modules/tools-image-compress.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -67,11 +84,28 @@
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-tools-image-compress.py --smoke-only",
+        "command": "python3 -B tests/ui/verify-tools-image-compress.py --smoke-only",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
       }
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "先列路径再逐项读取，保留独立错误"
+      }
+    ]
   },
   {
     "id": "image-compress.batch",
@@ -82,16 +116,18 @@
     ],
     "implementation": [
       "crates/modules/tools/src/image_compress/mod.rs",
-      "crates/application/src/composition.rs"
+      "crates/application/src/composition.rs",
+      "crates/modules/tools/src/image_compress/destination.rs",
+      "src/modules/Tools/ImageCompress/Controller.ts"
     ],
     "depends": [
       "Tools production entry"
     ],
     "acceptance": "docs/v1/modules/tools-image-compress.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
@@ -104,11 +140,28 @@
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --offline --locked -p flyenv-tools",
+        "command": "python3 -B tests/ui/verify-tools-image-compress.py",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
       }
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "目录和源身份核验、独立结果及备份覆写"
+      }
+    ]
   },
   {
     "id": "image-compress.settings",
@@ -127,9 +180,9 @@
     ],
     "acceptance": "docs/v1/modules/tools-image-compress.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
@@ -142,11 +195,28 @@
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --offline --locked -p flyenv-tools",
+        "command": "python3 -B tests/ui/verify-tools-image-compress.py --restart-only",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
       }
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "原生控件和重启读回"
+      }
+    ]
   },
   {
     "id": "image-compress.effects",
@@ -158,16 +228,18 @@
     ],
     "implementation": [
       "crates/modules/tools/src/image_compress/codec.rs",
-      "crates/modules/tools/src/image_compress/effects.rs"
+      "crates/modules/tools/src/image_compress/effects.rs",
+      "crates/modules/tools/src/image_compress/codec/metadata.rs",
+      "crates/modules/tools/src/image_compress/system_codec.rs"
     ],
     "depends": [
       "Tools production entry"
     ],
     "acceptance": "docs/v1/modules/tools-image-compress.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
@@ -180,11 +252,28 @@
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --offline --locked -p flyenv-tools",
+        "command": "python3 -B tests/ui/verify-tools-image-compress.py --narrow-only",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
       }
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "编码、素材和水印逐像素验证"
+      }
+    ]
   },
   {
     "id": "image-compress.preview",
@@ -197,16 +286,17 @@
     "implementation": [
       "crates/modules/tools/src/image_compress/mod.rs",
       "src/modules/Tools/ImageCompress/Index.tsx",
-      "ext/flyenv-native/src/lib.rs"
+      "ext/flyenv-native/src/lib.rs",
+      "src/modules/Tools/ImageCompress/Preview.tsx"
     ],
     "depends": [
       "Tools production entry"
     ],
     "acceptance": "docs/v1/modules/tools-image-compress.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
@@ -219,10 +309,27 @@
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --offline --locked -p flyenv-tools",
+        "command": "python3 -B tests/ui/verify-tools-image-compress.py",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tools-image-compress/README.md"
       }
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "五种预览、双向统计和原生导出"
+      }
+    ]
   }
 ]

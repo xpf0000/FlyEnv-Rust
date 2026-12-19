@@ -65,6 +65,7 @@ def png_dimensions(contents):
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--smoke-only", action="store_true", help="verify navigation and drag-and-drop without system panels")
+parser.add_argument("--restart-only", action="store_true")
 parser.add_argument("--narrow-only", action="store_true")
 parser.add_argument("--compare", nargs=2, type=Path, metavar=("BASIC_PNG", "JPEG_PNG"))
 args = parser.parse_args()
@@ -148,39 +149,42 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-image-test-") as tem
                 raise SystemExit(0)
             step(f'await app.type("{PREFIX}field-width", "32")\n'
                  + f'await app.scroll("{PREFIX}config-scroll", 1000)\n')
-            choose(step, helper, "pick-basic", "cancel-open-panel", root)
-            assert list(exported.iterdir()) == []
-            choose(step, helper, "pick-basic", "import-private-image", source)
-            step('await app.waitUntil(() => app.texts().some(text => text.includes("32 × 16")), {timeout: 16000})\n')
-            step(f'await app.scroll("{PREFIX}config-scroll", -2000)')
-            step(shot("basic-result"))
-            step(f'await app.scroll("{PREFIX}config-scroll", 2000)')
-            choose(step, helper, "save-basic", "cancel-save-panel", root)
-            assert list(exported.iterdir()) == []
-            choose(step, helper, "save-basic", "export-private-image", exported)
-            assert png_dimensions(await_file(exported / "flyenv-compress-test.png")) == (32, 16)
-            assert source.read_bytes() == original
-            print("IMG-UI-02: native Open/Save cancellation, preview and decoded export dimensions passed", flush=True)
-            step(click("tab-compress") + f'await app.scroll("{PREFIX}config-scroll", 2000)')
-            choose(step, helper, "pick-compress", "import-private-image", source)
-            step(f'await app.waitFor("{PREFIX}comparison")\nawait app.scroll("{PREFIX}config-scroll", 2000)')
-            step(shot("jpeg-result") + f'await app.drag("{PREFIX}comparison", {{x:180}})\n' + shot("jpeg-drag"))
-            step(click("tab-batch"))
-            choose(step, helper, "destination", "choose-private-folder", destination)
-            step(click("run"))
-            assert png_dimensions(await_file(destination / source.name)) == (32, 16)
-            assert not (destination / broken.name).exists()
-            assert source.read_bytes() == original
-            print("IMG-UI-03: mixed batch produced one valid resized image and preserved the source", flush=True)
-            step(click("overwrite"))
-            choose(step, helper, "destination", "choose-private-folder", backup)
-            step(click("run"))
-            assert await_file(backup / source.name) == original
-            deadline = time.monotonic() + 20
-            while source.read_bytes() == original and time.monotonic() < deadline:
-                time.sleep(0.1)
-            assert png_dimensions(await_file(source)) == (32, 16)
-            print("IMG-UI-04: native backup folder, original-byte backup and overwritten image passed", flush=True)
+            if args.restart_only:
+                step(click("field-format") + 'await app.press("text:PNG")\nawait app.wait(500)')
+            else:
+                choose(step, helper, "pick-basic", "cancel-open-panel", root)
+                assert list(exported.iterdir()) == []
+                choose(step, helper, "pick-basic", "import-private-image", source)
+                step('await app.waitUntil(() => app.texts().some(text => text.includes("32 × 16")), {timeout: 16000})\n')
+                step(f'await app.scroll("{PREFIX}config-scroll", -2000)')
+                step(shot("basic-result"))
+                step(f'await app.scroll("{PREFIX}config-scroll", 2000)')
+                choose(step, helper, "save-basic", "cancel-save-panel", root)
+                assert list(exported.iterdir()) == []
+                choose(step, helper, "save-basic", "export-private-image", exported)
+                assert png_dimensions(await_file(exported / "flyenv-compress-test.png")) == (32, 16)
+                assert source.read_bytes() == original
+                print("IMG-UI-02: native Open/Save cancellation, preview and decoded export dimensions passed", flush=True)
+                step(click("tab-compress") + f'await app.scroll("{PREFIX}config-scroll", 2000)')
+                choose(step, helper, "pick-compress", "import-private-image", source)
+                step(f'await app.waitFor("{PREFIX}comparison")\nawait app.scroll("{PREFIX}config-scroll", 2000)')
+                step(shot("jpeg-result") + f'await app.drag("{PREFIX}comparison", {{x:180}})\n' + shot("jpeg-drag"))
+                step(click("tab-batch"))
+                choose(step, helper, "destination", "choose-private-folder", destination)
+                step(click("run"))
+                assert png_dimensions(await_file(destination / source.name)) == (32, 16)
+                assert not (destination / broken.name).exists()
+                assert source.read_bytes() == original
+                print("IMG-UI-03: mixed batch produced one valid resized image and preserved the source", flush=True)
+                step(click("overwrite"))
+                choose(step, helper, "destination", "choose-private-folder", backup)
+                step(click("run"))
+                assert await_file(backup / source.name) == original
+                deadline = time.monotonic() + 20
+                while source.read_bytes() == original and time.monotonic() < deadline:
+                    time.sleep(0.1)
+                assert png_dimensions(await_file(source)) == (32, 16)
+                print("IMG-UI-04: native backup folder, original-byte backup and overwritten image passed", flush=True)
 
 
     (home / "settings.json").write_text('{"locale":"en","theme":"dark","accent":"#409eff"}')
@@ -191,7 +195,12 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-image-test-") as tem
         if not args.narrow_only:
             saved = json.loads((home / "tools/image-compress.json").read_text())
             assert saved["config"]["width"] == 32
+            if args.restart_only:
+                step('await app.waitUntil(() => app.texts().includes("PNG"))')
+                assert saved["config"]["format"] == "png"
             print("IMG-UI-05: width persisted after restart", flush=True)
+        if args.restart_only:
+            raise SystemExit(0)
         for tab in ("effects", "watermark", "texture"):
             enable = "" if tab == "effects" else click("field-" + tab + ".enabled")
             step(click("tab-" + tab) + enable + shot(tab + "-800-en-dark")

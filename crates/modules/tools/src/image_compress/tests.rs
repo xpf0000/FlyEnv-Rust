@@ -355,3 +355,34 @@ fn centered_image_mark_uses_string_pixels_and_ignores_disabled_offsets() {
         assert_eq!(pixel[3] != 0, (12..20).contains(&x) && (9..15).contains(&y));
     }
 }
+
+#[test]
+fn settings_reopen_checks_current_entitlement_and_preserves_invalid_data() {
+    let private = tempfile::tempdir().unwrap();
+    let dir = private.path().canonicalize().unwrap();
+    let mut images = Images::new(&dir);
+    let path = images.file();
+    fs::write(&path, b"invalid json").unwrap();
+    assert!(images.settings().is_err());
+    assert!(
+        images
+            .save_settings(ImageConfig {
+                config: "{}".into()
+            })
+            .is_err()
+    );
+    assert_eq!(fs::read(&path).unwrap(), b"invalid json");
+    images
+        .write_preferences(&Preferences {
+            config: json!({"width":32}),
+            trial_start: now().unwrap() - TRIAL_SECONDS - 10,
+        })
+        .unwrap();
+    assert_eq!(images.settings().unwrap().trial, "expired");
+    images.set_entitlement(|| Ok(true));
+    assert_eq!(images.settings().unwrap().trial, "licensed");
+    assert_eq!(images.start_trial().unwrap(), "licensed");
+    let reopened = Images::new(&dir);
+    assert_eq!(reopened.preferences().unwrap().config["width"], 32);
+    assert_eq!(reopened.settings().unwrap().trial, "expired");
+}
