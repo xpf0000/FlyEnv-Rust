@@ -39,10 +39,59 @@ export interface UrlParts {
   search: string
   params: Parameter[]
 }
+export interface HashTextInput {
+  text: string
+}
+export interface HashDigest {
+  algorithm: string
+  binary: string
+  hex: string
+  base64: string
+  base64url: string
+}
+export interface CustomTool {
+  id: string
+  label: string
+  component: string
+}
+export interface CustomTools {
+  revision: string
+  items: CustomTool[]
+  favoriteIds: string[]
+}
+export interface CustomChange {
+  id: string
+  label: string
+  component: string
+  revision: string
+  delete: boolean
+}
+export interface LegacyToolsSource {
+  path: string
+  builtInIds: string[]
+}
+export interface LegacyToolsApproval {
+  path: string
+  revision: string
+  sourceRevision: string
+  builtInIds: string[]
+}
+export interface LegacyToolsPreview {
+  revision: string
+  sourceRevision: string
+  links: CustomTool[]
+  favorites: number
+  conflicts: number
+}
 export interface Operations {
   favorites: { args: NoArgs; result: Favorites }
   setFavorite: { args: Favorite; result: Favorites }
   convertBase64: { args: Base64Input; result: Conversion }
   parseUrl: { args: UrlInput; result: UrlParts }
   convertUriComponent: { args: UriInput; result: Conversion }
+  hashText: { args: HashTextInput; result: HashDigest[] }
+  customTools: { args: NoArgs; result: CustomTools }
+  setCustom: { args: CustomChange; result: CustomTools }
+  previewLegacyTools: { args: LegacyToolsSource; result: LegacyToolsPreview }
+  applyLegacyTools: { args: LegacyToolsApproval; result: CustomTools }
 }

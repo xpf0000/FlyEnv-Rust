@@ -180,19 +180,64 @@ pub fn import_config(path: &Path) -> Result<String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NONBLOCK);
+        options.custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW);
     }
     let file = options.open(path)?;
-    if !file.metadata()?.is_file() {
+    let before = file.metadata()?;
+    if !before.is_file() {
         return Err(Error::new(
             "argument",
             "Select a regular configuration file",
         ));
     }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if before.nlink() != 1 {
+            return Err(Error::new(
+                "ownership",
+                "Refusing a multiply linked configuration file",
+            ));
+        }
+    }
+    let identity = |metadata: &std::fs::Metadata| {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            (
+                metadata.dev(),
+                metadata.ino(),
+                metadata.len(),
+                metadata.ctime(),
+                metadata.ctime_nsec(),
+            )
+        }
+        #[cfg(not(unix))]
+        {
+            (metadata.len(), metadata.modified().ok())
+        }
+    };
+    let expected = identity(&before);
     let mut bytes = Vec::new();
-    file.take(LIMIT + 1).read_to_end(&mut bytes)?;
+    (&file).take(LIMIT + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > LIMIT {
         return Err(Error::new("size", "Configuration import exceeds 5 MiB"));
+    }
+    if identity(&file.metadata()?) != expected {
+        return Err(Error::new(
+            "importConflict",
+            "Configuration file changed while reading",
+        ));
+    }
+    if path
+        .symlink_metadata()
+        .map(|metadata| identity(&metadata) != expected)
+        .unwrap_or(true)
+    {
+        return Err(Error::new(
+            "importConflict",
+            "Configuration file changed while reading",
+        ));
     }
     decode(&bytes).map(|(_, text)| text)
 }

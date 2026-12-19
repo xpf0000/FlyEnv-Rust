@@ -32,5 +32,71 @@ pub fn samples(app: &AppContext) -> Value {
         json!({"direction":"encode","text":"a b+"}),
     );
     assert_eq!(uri["result"], json!({"text":"a%20b%2B"}));
-    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri})
+    let hashes = sample("hashText", json!({"text":"abc"}));
+    assert_eq!(
+        hashes["result"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["algorithm"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        [
+            "MD5",
+            "SHA1",
+            "SHA256",
+            "SHA224",
+            "SHA512",
+            "SHA384",
+            "SHA3",
+            "RIPEMD160"
+        ]
+    );
+    assert_eq!(
+        hashes["result"][0]["hex"],
+        "900150983cd24fb0d6963f7d28e17f72"
+    );
+    assert_eq!(
+        hashes["result"][6]["hex"],
+        "18587dc2ea106b9a1563e32b3312421ca164c7f1f07bc922a9c83d77cea3a1e5d0c69910739025372dc14ac9642629379540c17e2a65b19d77aa511a9d00bb96"
+    );
+    let custom = sample("customTools", json!({}));
+    assert_eq!(custom["result"]["items"], json!([]));
+    let custom_change = sample(
+        "setCustom",
+        json!({
+            "id":"docs",
+            "label":"Docs",
+            "component":"https://example.com/docs",
+            "revision":custom["result"]["revision"],
+            "delete":false
+        }),
+    );
+    assert_eq!(
+        custom_change["result"]["items"][0],
+        json!({
+            "id":"docs",
+            "label":"Docs",
+            "component":"https://example.com/docs"
+        })
+    );
+    let source = tempfile::NamedTempFile::new().unwrap();
+    let legacy_id = "11112222333344445555666677778888";
+    assert_eq!(legacy_id.len(), 32);
+    let backup = json!({"custom":[{"id":legacy_id,"label":"Old docs","component":"https://example.com/old","isCustom":true}], "like":["url-parse",legacy_id,"JsonParse"]});
+    std::fs::write(source.path(), backup.to_string()).unwrap();
+    let preview = sample(
+        "previewLegacyTools",
+        json!({"path":source.path(), "builtInIds":["Timestamp","url-parse","url-encode","base64-string-converter"]}),
+    );
+    assert_eq!(preview["result"]["favorites"], 2);
+    let apply = sample(
+        "applyLegacyTools",
+        json!({"path":source.path(), "revision":preview["result"]["revision"], "sourceRevision":preview["result"]["sourceRevision"], "builtInIds":["Timestamp","url-parse","url-encode","base64-string-converter"]}),
+    );
+    assert_eq!(
+        apply["result"]["favoriteIds"],
+        json!(["url-parse", legacy_id, "JsonParse"])
+    );
+    assert_eq!(apply["result"]["items"][1]["id"], legacy_id);
+    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
 }

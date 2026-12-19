@@ -10,11 +10,24 @@
   "UrlInput": {"url":"string"},
   "Parameter": {"name":"string","value":"string"},
   "UrlParts": {"protocol":"string","username":"string","password":"string","hostname":"string","port":"string","pathname":"string","search":"string","params":"Parameter[]"},
+  "HashTextInput": {"text":"string"},
+  "HashDigest": {"algorithm":"string","binary":"string","hex":"string","base64":"string","base64url":"string"},
+  "CustomTool": {"id":"string","label":"string","component":"string"},
+  "CustomTools": {"revision":"string","items":"CustomTool[]","favoriteIds":"string[]"},
+  "CustomChange": {"id":"string","label":"string","component":"string","revision":"string","delete":"boolean"},
+  "LegacyToolsSource": {"path":"string","builtInIds":"string[]"},
+  "LegacyToolsApproval": {"path":"string","revision":"string","sourceRevision":"string","builtInIds":"string[]"},
+  "LegacyToolsPreview": {"revision":"string","sourceRevision":"string","links":"CustomTool[]","favorites":"number","conflicts":"number"},
   "operations": {
     "favorites": {"args":"NoArgs","result":"Favorites"},
     "setFavorite": {"args":"Favorite","result":"Favorites"},
     "convertBase64": {"args":"Base64Input","result":"Conversion"},
     "parseUrl": {"args":"UrlInput","result":"UrlParts"},
-    "convertUriComponent": {"args":"UriInput","result":"Conversion"}
+    "convertUriComponent": {"args":"UriInput","result":"Conversion"},
+    "hashText": {"args":"HashTextInput","result":"HashDigest[]"},
+    "customTools": {"args":"NoArgs","result":"CustomTools"},
+    "setCustom": {"args":"CustomChange","result":"CustomTools"},
+    "previewLegacyTools": {"args":"LegacyToolsSource","result":"LegacyToolsPreview"},
+    "applyLegacyTools": {"args":"LegacyToolsApproval","result":"CustomTools"}
   }
 }

@@ -5,8 +5,8 @@
 - 首页和收藏支持工具标签与查询的双向包含，按固定原版规则处理大小写。收藏以工具 ID 保存在私有 `tools/app.tools.json`，原文件中的未知 ID、自定义数组和其他属性会保留。修改使用修订检查，冲突会提示重新读取。
 - Base64 标准与 URL 安全模式独立选择，UTF-8 文本按原版转换。无效输入清除旧结果，再编辑或切换模式可恢复。URL Parser 保留 URL 字段的原样与解码后查询值，重复键取最后项，规范数字键排在其他属性之前。解析过程没有网络请求。
 - URL Encode and Decode 使用 URI component 语义处理百分号编码、加号、多字节字符和无效 UTF-8。结果复制在原生页面上由用户显式触发。
-- 原版应用根配置的显式导入、自定义工具、悬浮入口和其他工具待交付。当前三件工具的正常窗口、持久化和平台范围见[macOS 实测](../evidence/macos/tools.md)。
+- 旧版工具偏好支持从用户选择的 `server/app.tools.json` 副本显式导入。预览绑定源文件摘要和当前修订，确认前再次读取源文件，取消不会创建目标文件。自定义链接按 ID、顺序和收藏关系合并，历史 ID 保留，当前内置 ID 冲突会跳过并显示计数。源文件不写回，目标通过原子配置写入。macOS 原生导入仍以 AppKit 验收脚本为准，证据见[工具旧数据导入](../evidence/macos/tools-legacy-import.md)。
 - 自定义工具验收覆盖旧文件显式导入、稳定 ID、有序收藏、编辑后保存、删除后移除收藏、取消和重开。原版实际 store 已用私有副本复跑，正式接入待独立前审。[原版自定义工具调查](../reviews/tools-custom-links-pre.md)
-- 时间戳工具验收覆盖两向单位转换、本地时区、零点与负值、复制和关闭后停止计时。原版组件已用 Vue 在 UTC 与 America/New_York 复跑，正式接入待独立前审。[原版时间戳调查](../reviews/tools-timestamp-pre.md)
-- Hash Text 验收覆盖八种算法、四种编码、当前行复制及窄窗滚动。原版 `SHA3` 行的 Keccak-512 输出已有两份独立向量复验，正式接入待独立前审。[原版摘要调查](../reviews/tools-hash-text-pre.md)
+- 时间戳已接入正式 Tools 页面。macOS 1200×800 纽约与 UTC、800×600 中文深色已跑两向转换、单位、日期输入、历史秒级时区、日历导航、嵌套时间选择、清空和重开。当前时间复制的系统剪贴板验证与同状态视觉对照仍待完成。[迁移条目](../migration/tools/timestamp.json) · [复现记录](../evidence/macos/tools-timestamp.md) · [独立后审](../reviews/tools-timestamp-post.md)
+- Hash Text 保留 Crypto 分类、原版八种算法和共同编码选择，`SHA3` 标签按历史实现计算 Keccak-512。四种编码在 Rust 中依据输入 UTF-8 字节生成，单行复制调用原生剪贴板。macOS 800×600 与 1200×600 实窗已验证空输入、八种算法、四种编码、滚动及系统剪贴板。标签内容区按原版 `w-16` 为 64px，外层 prepend 槽保留左右各 20px 内边距。固定原版源码与运行结果已核对，原版隔离 Electron 同状态截图仍待宿主挂载恢复。[原版调查](../reviews/tools-hash-text-pre.md) · [macOS 证据](../evidence/macos/tools-hash-text/README.md) · [独立后审](../reviews/tools-hash-text-post.md)
 - Code Library 验收覆盖旧片段与分组、按语言选择、批量操作及读写失败恢复。原版真实 IndexedDB 已复跑，确认快速修改会重复保存，读失败后未重试。正式接入待独立前审。[原版代码库调查](../reviews/tools-code-library-pre.md)

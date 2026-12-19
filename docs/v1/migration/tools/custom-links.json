@@ -1,0 +1,49 @@
+[
+  {
+    "id": "tools.custom-links-and-legacy-preferences",
+    "owner": "Tools directory and private tool preferences",
+    "source": [
+      "src/render/components/Tools/store.ts",
+      "src/render/components/Tools/Index.vue",
+      "src/render/components/Tools/add.vue"
+    ],
+    "implementation": [
+      "crates/modules/tools/src/lib.rs",
+      "crates/modules/tools/src/legacy.rs",
+      "crates/modules/tools/src/legacy/tests.rs",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/LegacyImport.tsx",
+      "src/modules/Tools/Wire.ts",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/lang.ts"
+    ],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory",
+      "original app.tools.json copy",
+      "native external-link, preference and AppKit file operations"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-custom-links-pre.md",
+      "post": "docs/v1/reviews/tools-custom-links-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-custom-links.md",
+      "docs/v1/evidence/macos/tools-legacy-import.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "RUSTUP_TOOLCHAIN=stable python3 -B tests/ui/verify-legacy-tools-import.py --original ../FlyEnv --screenshots-dir /tmp/flyenv-tools-legacy-import",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-legacy-import.md"
+      }
+    }
+  }
+]

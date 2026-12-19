@@ -1,5 +1,6 @@
 //! Pure desktop tool operations and the user's private tool preferences.
 mod converters;
+mod legacy;
 
 use flyenv_core::files;
 use flyenv_module_api::module::{ModuleManifest, ModuleOperation, SoftwareModule};
@@ -34,6 +35,35 @@ struct Favorites {
     items: Vec<String>,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize)]
+struct CustomTool {
+    id: String,
+    label: String,
+    component: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CustomTools {
+    revision: String,
+    items: Vec<CustomTool>,
+    favorite_ids: Vec<String>,
+}
+
+impl CustomTools {
+    fn from_preferences(revision: String, preferences: Preferences) -> Self {
+        Self {
+            revision,
+            items: preferences
+                .custom
+                .into_iter()
+                .filter_map(|value| serde_json::from_value(value).ok())
+                .collect(),
+            favorite_ids: preferences.like,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Empty {}
@@ -44,6 +74,16 @@ struct Favorite {
     id: String,
     revision: String,
     liked: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CustomChange {
+    id: String,
+    label: String,
+    component: String,
+    revision: String,
+    delete: bool,
 }
 
 pub struct Tools {
@@ -115,6 +155,70 @@ impl Tools {
             items: preferences.like,
         })
     }
+
+    fn custom_tools(&self) -> Result<CustomTools> {
+        let _guard = lock(&self.files)?;
+        let (revision, data) = self.read(&self.file()?)?;
+        Ok(CustomTools::from_preferences(revision, data))
+    }
+
+    fn set_custom(&self, input: CustomChange) -> Result<CustomTools> {
+        if input.id.is_empty()
+            || input.id.len() > 80
+            || !input
+                .id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        {
+            return Err(Error::new("argument", "Invalid custom tool ID"));
+        }
+        if !input.delete && (input.label.trim().is_empty() || input.component.trim().is_empty()) {
+            return Err(Error::new(
+                "argument",
+                "Custom tool name and address are required",
+            ));
+        }
+        let _guard = lock(&self.files)?;
+        let path = self.file()?;
+        let (mut revision, mut preferences) = self.read(&path)?;
+        if input.revision != revision {
+            return Err(Error::new(
+                "conflict",
+                "Custom tools changed. Reload before editing.",
+            ));
+        }
+        let index = preferences
+            .custom
+            .iter()
+            .position(|value| value.get("id").and_then(Value::as_str) == Some(input.id.as_str()));
+        if input.delete {
+            if let Some(index) = index {
+                preferences.custom.remove(index);
+                preferences.like.retain(|id| id != &input.id);
+            }
+        } else {
+            let mut value = index
+                .and_then(|index| preferences.custom.get(index).cloned())
+                .filter(Value::is_object)
+                .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+            let object = value.as_object_mut().expect("custom tool object");
+            object.insert("id".into(), Value::String(input.id));
+            object.insert("label".into(), Value::String(input.label.trim().into()));
+            object.insert(
+                "component".into(),
+                Value::String(input.component.trim().into()),
+            );
+            if let Some(index) = index {
+                preferences.custom[index] = value;
+            } else {
+                preferences.custom.insert(0, value);
+            }
+        }
+        let text =
+            serde_json::to_string(&preferences).map_err(|error| Error::new("tools", error))?;
+        revision = files::save_private_config(&path, &self.owner.path, &text, &revision)?.revision;
+        Ok(CustomTools::from_preferences(revision, preferences))
+    }
 }
 
 impl SoftwareModule for Tools {
@@ -136,6 +240,11 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("convertBase64", converters::convert),
             ModuleOperation::new("parseUrl", converters::url),
             ModuleOperation::new("convertUriComponent", converters::uri_component),
+            ModuleOperation::new("hashText", converters::hash_text),
+            ModuleOperation::new("customTools", |_: Empty| self.custom_tools()),
+            ModuleOperation::new("setCustom", |args| self.set_custom(args)),
+            ModuleOperation::new("previewLegacyTools", |args| self.preview_legacy(args)),
+            ModuleOperation::new("applyLegacyTools", |args| self.apply_legacy(args)),
         ]
     }
 }
@@ -173,6 +282,69 @@ mod tests {
         let (_, preferences) = restored.read(&file).unwrap();
         assert_eq!(preferences.like, after.items);
         assert_eq!(preferences.custom[0]["id"], "old-custom");
+        assert_eq!(preferences.extra["extra"], "keep");
+    }
+
+    #[test]
+    fn custom_tools_upsert_validate_delete_and_preserve_legacy_fields() {
+        let root = tempfile::tempdir().unwrap();
+        let tools = Tools::new(root.path()).unwrap();
+        let file = tools.file().unwrap();
+        std::fs::write(
+            &file,
+            br#"{"like":["old-custom"],"custom":[{"id":"old-custom","label":"Existing","component":"https://old.example","legacy":true}],"extra":"keep"}"#,
+        )
+        .unwrap();
+        let (revision, _) = tools.read(&file).unwrap();
+        let updated = tools
+            .set_custom(CustomChange {
+                id: "old-custom".into(),
+                label: "Updated".into(),
+                component: "https://new.example/path".into(),
+                revision: revision.clone(),
+                delete: false,
+            })
+            .unwrap();
+        assert_eq!(updated.items[0].label, "Updated");
+        let (_, preferences) = tools.read(&file).unwrap();
+        assert_eq!(preferences.custom[0]["legacy"], true);
+        assert_eq!(preferences.extra["extra"], "keep");
+        let stale = tools
+            .set_custom(CustomChange {
+                id: "old-custom".into(),
+                label: "Stale".into(),
+                component: "https://stale.example".into(),
+                revision,
+                delete: false,
+            })
+            .err()
+            .unwrap();
+        assert_eq!(stale.code, "conflict");
+        let (revision, _) = tools.read(&file).unwrap();
+        let error = tools
+            .set_custom(CustomChange {
+                id: "new-custom".into(),
+                label: "New".into(),
+                component: "  ".into(),
+                revision: revision.clone(),
+                delete: false,
+            })
+            .err()
+            .unwrap();
+        assert_eq!(error.code, "argument");
+        let deleted = tools
+            .set_custom(CustomChange {
+                id: "old-custom".into(),
+                label: "Updated".into(),
+                component: "https://new.example/path".into(),
+                revision,
+                delete: true,
+            })
+            .unwrap();
+        assert!(deleted.items.is_empty());
+        assert!(deleted.favorite_ids.is_empty());
+        let (_, preferences) = tools.read(&file).unwrap();
+        assert!(preferences.like.is_empty());
         assert_eq!(preferences.extra["extra"], "keep");
     }
 }

@@ -19,15 +19,17 @@ const { code } = transformSync(source, { loader: 'ts', format: 'cjs', target: 'n
 async function verify() {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'flyenv-legacy-tools-'))
   const settings = path.join(root, 'app.tools.json')
-  const stored = { like: ['legacy-link', 'UrlParse'], custom: [
-    { id: 'legacy-link', label: '旧链接', component: 'https://example.test/reference', isCustom: true, type: 'Custom', index: 0 },
+  const existingId = '11112222333344445555666677778888'
+  const newId = 'aaaabbbbccccddddeeeeffff00001111'
+  const stored = { like: [existingId, 'url-parse', 'UrlParse'], custom: [
+    { id: existingId, label: '旧链接', component: 'https://example.test/reference', isCustom: true, type: 'Custom', index: 0 },
   ] }
   const launched = []
   let gate = Promise.resolve()
   let pendingWrite = Promise.resolve()
   const modules = {
     vue: originalRequire('vue'),
-    '@/util/Index': { uuid: () => 'new-fixture-id' },
+    '@/util/Index': { uuid: () => newId },
     '@/util/path-browserify': { join: path.join },
     '@/util/NodeFn': {
       fs: {
@@ -71,7 +73,7 @@ async function verify() {
     gate = new Promise(resolve => { publish = resolve })
     await store.doAdd({ label: 'Build notes', component: 'https://example.test/builds' })
     assert.equal(store.adding, false)
-    assert.equal(store.custom[0].id, 'new-fixture-id')
+    assert.equal(store.custom[0].id, newId)
     assert.deepEqual(await read(), stored)
     publish()
     await pendingWrite
@@ -80,12 +82,13 @@ async function verify() {
     await pendingWrite
     store.doLike(store.custom[0])
     await pendingWrite
-    assert.deepEqual((await read()).like, ['legacy-link', 'UrlParse', 'new-fixture-id'])
+    assert.deepEqual((await read()).like, [...stored.like, newId])
 
     const restored = await load()
-    await restored.doAdd({ id: 'new-fixture-id', label: 'Updated notes', component: 'https://example.test/updated' })
+    await restored.doAdd({ id: newId, label: 'Updated notes', component: 'https://example.test/updated' })
     await pendingWrite
     assert.equal((await read()).custom[0].label, 'Updated notes')
+    if (process.argv[3]) await fs.copyFile(settings, path.resolve(process.argv[3]), fs.constants.COPYFILE_EXCL)
     restored.openUrl(restored.custom[0].component)
     assert.deepEqual(launched, ['https://example.test/updated'])
     restored.doDel(restored.custom[0])
