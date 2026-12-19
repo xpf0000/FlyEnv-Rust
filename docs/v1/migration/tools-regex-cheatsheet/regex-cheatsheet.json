@@ -1,0 +1,251 @@
+[
+  {
+    "id": "tools.regex-cheatsheet",
+    "owner": "正则备忘录",
+    "source": [
+      "src/render/components/Tools/RegexCheatsheet/Module.ts",
+      "src/render/components/Tools/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/Cheatsheets.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts"
+    ],
+    "acceptance": "docs/v1/modules/tools-regex-cheatsheet.md",
+    "depends": [
+      "tools.converter-directory"
+    ],
+    "strategy": "REUSE",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-regex-cheatsheet-pre.md",
+      "post": "docs/v1/reviews/tools-regex-cheatsheet-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/regex_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/regex_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "实窗和目标 fixture 的证据及已记录原生适配差异见后审"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tools-regex-cheatsheet.py --width 1200 --screenshots-dir /tmp/flyenv-regex-evidence",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "REGEX-NAV",
+        "status": "PASSED",
+        "level": "AppKit",
+        "coverage": "标题、开发分类、搜索、首页和工具目录入口",
+        "evidence": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md",
+        "sourceBlob": "394bcd48bf5fb93fbe4395acb8b75736a0e97431"
+      },
+      {
+        "id": "REGEX-FAVORITE",
+        "status": "PASSED",
+        "level": "AppKit",
+        "coverage": "添加收藏并从首页重新打开",
+        "evidence": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md",
+        "sourceBlob": "394bcd48bf5fb93fbe4395acb8b75736a0e97431"
+      },
+      {
+        "id": "REGEX-PERSIST",
+        "status": "PASSED",
+        "level": "OS",
+        "coverage": "同数据根重启和取消收藏磁盘读回",
+        "evidence": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md",
+        "sourceBlob": "394bcd48bf5fb93fbe4395acb8b75736a0e97431"
+      }
+    ]
+  },
+  {
+    "id": "tools.regex-cheatsheet.document",
+    "owner": "正则备忘录",
+    "source": [
+      "src/render/components/Tools/RegexCheatsheet/index.vue",
+      "src/render/components/Tools/RegexCheatsheet/regex-memo.content.md"
+    ],
+    "implementation": [
+      "src/modules/Tools/Cheatsheets.tsx",
+      "src/modules/Tools/reference/regex-en.json"
+    ],
+    "acceptance": "docs/v1/modules/tools-regex-cheatsheet.md",
+    "depends": [
+      "tools.regex-cheatsheet"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-regex-cheatsheet-pre.md",
+      "post": "docs/v1/reviews/tools-regex-cheatsheet-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/regex_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/regex_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "实窗和目标 fixture 的证据及已记录原生适配差异见后审"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tools-regex-cheatsheet.py --width 1200 --screenshots-dir /tmp/flyenv-regex-evidence",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "REGEX-ROWS",
+        "status": "PASSED",
+        "level": "fixture + AppKit",
+        "coverage": "九张双列表格及 50 条数据行、空格、管道和反向引用",
+        "evidence": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md",
+        "sourceBlob": "394bcd48bf5fb93fbe4395acb8b75736a0e97431"
+      },
+      {
+        "id": "REGEX-DOCUMENT",
+        "status": "PASSED",
+        "level": "fixture + AppKit",
+        "coverage": "正文原文、标题层级、两层列表与语言回退",
+        "evidence": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md",
+        "sourceBlob": "394bcd48bf5fb93fbe4395acb8b75736a0e97431"
+      },
+      {
+        "id": "REGEX-SCROLL",
+        "status": "PASSED",
+        "level": "AppKit",
+        "coverage": "两档窗口滚动、重开回到顶部、超宽上限",
+        "evidence": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md",
+        "sourceBlob": "394bcd48bf5fb93fbe4395acb8b75736a0e97431"
+      },
+      {
+        "id": "REGEX-SELECT-COPY",
+        "status": "PASSED",
+        "level": "OS",
+        "coverage": "拖选正文从 AppKit 复制到系统剪贴板",
+        "evidence": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md",
+        "sourceBlob": "394bcd48bf5fb93fbe4395acb8b75736a0e97431"
+      }
+    ]
+  },
+  {
+    "id": "tools.regex-cheatsheet.links",
+    "owner": "正则备忘录",
+    "source": [
+      "src/render/components/Tools/RegexCheatsheet/index.vue",
+      "src/render/components/Tools/RegexCheatsheet/regex-memo.content.md",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Cheatsheets.tsx"
+    ],
+    "acceptance": "docs/v1/modules/tools-regex-cheatsheet.md",
+    "depends": [
+      "tools.regex-cheatsheet.document"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-regex-cheatsheet-pre.md",
+      "post": "docs/v1/reviews/tools-regex-cheatsheet-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/regex_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/regex_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "实窗和目标 fixture 的证据及已记录原生适配差异见后审"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tools-regex-cheatsheet.py --width 1200 --screenshots-dir /tmp/flyenv-regex-evidence --link-fixture-only",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "REGEX-LINK-ROLE",
+        "status": "PASSED",
+        "level": "AppKit",
+        "coverage": "两个可访问链接、Tab 焦点与 Return",
+        "evidence": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md",
+        "sourceBlob": "394bcd48bf5fb93fbe4395acb8b75736a0e97431"
+      },
+      {
+        "id": "REGEX-OPEN-OS",
+        "status": "PASSED",
+        "level": "OS",
+        "coverage": "鼠标双链接与键盘第二链接进入默认浏览器",
+        "evidence": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md",
+        "sourceBlob": "394bcd48bf5fb93fbe4395acb8b75736a0e97431"
+      },
+      {
+        "id": "REGEX-NONLINK",
+        "status": "PASSED",
+        "level": "AppKit",
+        "coverage": "普通正文点击不打开 URL",
+        "evidence": "docs/v1/evidence/macos/tools-regex-cheatsheet/README.md",
+        "sourceBlob": "394bcd48bf5fb93fbe4395acb8b75736a0e97431"
+      }
+    ]
+  }
+]

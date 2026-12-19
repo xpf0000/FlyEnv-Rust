@@ -101,38 +101,5 @@
       "docs/v1/evidence/macos/original/reference-tools/README.md"
     ],
     "platformRuns": {}
-  },
-  {
-    "id": "tools.regex-cheatsheet",
-    "owner": "正则备忘录及参考链接",
-    "source": [
-      "src/render/components/Tools/RegexCheatsheet/Module.ts",
-      "src/render/components/Tools/RegexCheatsheet/index.vue",
-      "src/render/components/Tools/RegexCheatsheet/regex-memo.content.md"
-    ],
-    "implementation": [
-      "src/modules/Tools/Cheatsheets.tsx",
-      "src/modules/Tools/reference/regex-en.json"
-    ],
-    "acceptance": "docs/v1/modules/tools.md",
-    "depends": [
-      "tools.converter-directory"
-    ],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "NOT_RUN",
-      "windows": "N/A",
-      "linux": "N/A"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/tools-references-pre.md",
-      "post": "docs/v1/reviews/tools-references-post.md"
-    },
-    "evidence": [
-      "docs/v1/evidence/macos/tools-references.md",
-      "docs/v1/evidence/macos/original/reference-tools/README.md"
-    ],
-    "platformRuns": {}
   }
 ]
