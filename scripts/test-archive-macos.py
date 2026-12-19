@@ -54,6 +54,9 @@ def test_archive(app, worker):
         assert {"rustix", "unicode-normalization", "serde_json", "uuid"} <= {
             line.split()[0] for line in subset}
         assert any(licenses.glob("rustix-*/LICENSE*"))
+        for name, version in (("mime-types", "3.0.2"), ("mime-db", "1.54.0")):
+            notice = release["ROOT"] / "crates/modules/tools/src/mime" / (name + ".LICENSE")
+            assert (licenses / f"{name}-{version}.txt").read_bytes() == notice.read_bytes()
         migration = unpacked / "Migration Tools" / "llama.cpp"
         for name in ("README.md", "Version Notes.md", "export.py", "Export.cjs"):
             assert (migration / name).read_bytes() == (

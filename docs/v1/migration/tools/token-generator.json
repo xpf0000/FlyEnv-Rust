@@ -1,0 +1,39 @@
+[
+  {
+    "id": "tools.token-generator",
+    "owner": "Tools directory / ephemeral token generator",
+    "source": [
+      "src/render/components/Tools/TokenGenerator/Module.ts",
+      "src/render/components/Tools/TokenGenerator/index.vue",
+      "src/render/components/Tools/TokenGenerator/store.ts",
+      "src/shared/random.ts",
+      "src/lang/en/token-generator.json",
+      "src/lang/zh/token-generator.json"
+    ],
+    "implementation": ["src/modules/Tools/TokenGenerator.tsx", "src/modules/Tools/Client.ts"],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": ["Tools directory", "native clipboard", "NSH random integer source"],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": { "macos": "FIXTURE_VERIFIED", "windows": "N/A", "linux": "N/A" },
+    "reviews": { "post": "docs/v1/reviews/tools-basic-post.md" },
+    "evidence": [
+      "docs/v1/evidence/macos/original/tools-basic/README.md",
+      "docs/v1/evidence/macos/tools-basic-fixture.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "RUSTC=\"$HOME/.cargo/bin/rustc\" nsh test tests/ui/SmallTools.test.tsx",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-basic-fixture.md"
+      }
+    },
+    "acceptanceChecks": [
+      "Uppercase and lowercase switches on the left, numbers and symbols on the right. Defaults are all enabled except symbols and length is 64.",
+      "Each switch, length change, and Refresh regenerates the visible token. Disabled groups contribute nothing and all-off yields an empty string. The exact original alphabets are preserved, including omitted N and n.",
+      "Slider supports every integer 1–512. The read-only output grows with wrapping. Copy uses the currently displayed value.",
+      "Reopening preserves options and regenerates the token. The selected alphabet repeated once per output character is sampled without replacement, using the existing NSH random integer source."
+    ],
+    "history": ["4d6bb6e0 uses the common Refresh translation.", "41722017 makes the textarea rows prop numeric and preserves its autosize behavior."]
+  }
+]

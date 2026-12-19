@@ -1,6 +1,8 @@
 //! Pure desktop tool operations and the user's private tool preferences.
 mod converters;
+mod json_converter;
 mod legacy;
+mod mime;
 
 use flyenv_core::files;
 use flyenv_module_api::module::{ModuleManifest, ModuleOperation, SoftwareModule};
@@ -62,6 +64,17 @@ impl CustomTools {
             favorite_ids: preferences.like,
         }
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonSplitInput {
+    width: Option<u32>,
+}
+
+#[derive(Serialize)]
+struct JsonSplit {
+    width: u32,
 }
 
 #[derive(Deserialize)]
@@ -156,6 +169,37 @@ impl Tools {
         })
     }
 
+    fn json_split(&self, input: JsonSplitInput) -> Result<JsonSplit> {
+        if input
+            .width
+            .is_some_and(|width| !(280..=900).contains(&width))
+        {
+            return Err(Error::new(
+                "argument",
+                "JSON editor split width is out of range",
+            ));
+        }
+        let _guard = lock(&self.files)?;
+        let path = self.file()?;
+        let (revision, mut preferences) = self.read(&path)?;
+        if let Some(width) = input.width {
+            preferences
+                .extra
+                .insert("jsonSplitWidth".into(), Value::from(width));
+            let text =
+                serde_json::to_string(&preferences).map_err(|error| Error::new("tools", error))?;
+            files::save_private_config(&path, &self.owner.path, &text, &revision)?;
+        }
+        let width = preferences
+            .extra
+            .get("jsonSplitWidth")
+            .and_then(Value::as_u64)
+            .and_then(|width| u32::try_from(width).ok())
+            .filter(|width| (280..=900).contains(width))
+            .unwrap_or(720);
+        Ok(JsonSplit { width })
+    }
+
     fn custom_tools(&self) -> Result<CustomTools> {
         let _guard = lock(&self.files)?;
         let (revision, data) = self.read(&self.file()?)?;
@@ -241,6 +285,9 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("parseUrl", converters::url),
             ModuleOperation::new("convertUriComponent", converters::uri_component),
             ModuleOperation::new("hashText", converters::hash_text),
+            ModuleOperation::new("convertJson", json_converter::convert),
+            ModuleOperation::new("jsonSplit", |args| self.json_split(args)),
+            ModuleOperation::new("mimeCatalog", |_: Empty| Ok(mime::catalog())),
             ModuleOperation::new("customTools", |_: Empty| self.custom_tools()),
             ModuleOperation::new("setCustom", |args| self.set_custom(args)),
             ModuleOperation::new("previewLegacyTools", |args| self.preview_legacy(args)),

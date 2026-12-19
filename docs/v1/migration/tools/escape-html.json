@@ -1,0 +1,36 @@
+[
+  {
+    "id": "tools.escape-html",
+    "owner": "Tools directory / independent HTML entity conversion panes",
+    "source": [
+      "src/render/components/Tools/EscapeHTML/Module.ts",
+      "src/render/components/Tools/EscapeHTML/index.vue",
+      "src/render/components/Tools/EscapeHTML/store.ts"
+    ],
+    "implementation": ["src/modules/Tools/EscapeHTML.tsx", "src/modules/Tools/Client.ts"],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": ["tools.converter-directory", "native clipboard"],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": { "macos": "FIXTURE_VERIFIED", "windows": "N/A", "linux": "N/A" },
+    "reviews": { "post": "docs/v1/reviews/tools-basic-post.md" },
+    "evidence": [
+      "docs/v1/evidence/macos/original/tools-basic/README.md",
+      "docs/v1/evidence/macos/tools-basic-fixture.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "RUSTC=\"$HOME/.cargo/bin/rustc\" nsh test tests/ui/SmallTools.test.tsx",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-basic-fixture.md"
+      }
+    },
+    "acceptanceChecks": [
+      "Default sample appears in both directions immediately and remains independent when either input changes.",
+      "Escape and unescape exactly the five Lodash entities in one pass. Preserve unsupported entities, Unicode and line breaks.",
+      "Copy either rendered value, including empty. Drafts remain in the Tools instance while changing pages.",
+      "Four multiline fields preserve original headers and read-only results. Both cards remain reachable by scrolling and use the 1280-point two-column breakpoint."
+    ],
+    "history": ["94291e9d added the scroll container that retains access to stacked cards."]
+  }
+]

@@ -59,6 +59,9 @@ pub fn samples(app: &AppContext) -> Value {
         hashes["result"][6]["hex"],
         "18587dc2ea106b9a1563e32b3312421ca164c7f1f07bc922a9c83d77cea3a1e5d0c69910739025372dc14ac9642629379540c17e2a65b19d77aa511a9d00bb96"
     );
+    let mime = sample("mimeCatalog", json!({}));
+    assert_eq!(mime["result"]["extensions"].as_array().unwrap().len(), 1015);
+    assert_eq!(mime["result"]["types"].as_array().unwrap().len(), 1239);
     let custom = sample("customTools", json!({}));
     assert_eq!(custom["result"]["items"], json!([]));
     let custom_change = sample(
@@ -79,6 +82,29 @@ pub fn samples(app: &AppContext) -> Value {
             "component":"https://example.com/docs"
         })
     );
+    let json_converter = sample(
+        "convertJson",
+        json!({"text":"{z:1,a:{y:2,b:3}}","target":"json","sort":"asc"}),
+    );
+    assert_eq!(json_converter["result"]["detected"], "JSON");
+    assert!(
+        json_converter["result"]["text"]
+            .as_str()
+            .unwrap()
+            .find("\"b\"")
+            .unwrap()
+            < json_converter["result"]["text"]
+                .as_str()
+                .unwrap()
+                .find("\"y\"")
+                .unwrap()
+    );
+    let split = sample("jsonSplit", json!({"width": 430}));
+    assert_eq!(split["result"]["width"], 430);
+    assert_eq!(
+        app.request("tools.ext.jsonSplit", r#"{}"#).unwrap(),
+        r#"{"width":430}"#
+    );
     let source = tempfile::NamedTempFile::new().unwrap();
     let legacy_id = "11112222333344445555666677778888";
     assert_eq!(legacy_id.len(), 32);
@@ -98,5 +124,5 @@ pub fn samples(app: &AppContext) -> Value {
         json!(["url-parse", legacy_id, "JsonParse"])
     );
     assert_eq!(apply["result"]["items"][1]["id"], legacy_id);
-    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
+    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
 }

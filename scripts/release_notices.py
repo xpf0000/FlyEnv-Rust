@@ -35,6 +35,9 @@ def collect_notices(notices, runner, target, *, include_worker=False):
         packages[key] = package
     notices.mkdir()
     shutil.copyfile(ROOT / "docs/LICENSE-FlyEnv.txt", notices / "FlyEnv.txt")
+    mime_sources = ROOT / "crates/modules/tools/src/mime"
+    shutil.copyfile(mime_sources / "mime-types.LICENSE", notices / "mime-types-3.0.2.txt")
+    shutil.copyfile(mime_sources / "mime-db.LICENSE", notices / "mime-db-1.54.0.txt")
     index = {}
     for (name, version), pkg in sorted(packages.items()):
         source = Path(pkg["manifest_path"]).parent

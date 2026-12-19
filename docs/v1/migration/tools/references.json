@@ -1,0 +1,138 @@
+[
+  {
+    "id": "tools.http-status-codes",
+    "owner": "HTTP 状态码资料页",
+    "source": [
+      "src/render/components/Tools/HTTPStatusCodes/Module.ts",
+      "src/render/components/Tools/HTTPStatusCodes/index.vue",
+      "src/render/components/Tools/HTTPStatusCodes/http-status-codes.constants.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/HttpStatusCodes.tsx",
+      "src/modules/Tools/reference/HttpStatusCodes.ts"
+    ],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-references-pre.md",
+      "post": "docs/v1/reviews/tools-references-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-references.md",
+      "docs/v1/evidence/macos/original/reference-tools/README.md"
+    ],
+    "platformRuns": {}
+  },
+  {
+    "id": "tools.mime-types",
+    "owner": "MIME 与扩展名查询",
+    "source": [
+      "src/render/components/Tools/MIMETypes/Module.ts",
+      "src/render/components/Tools/MIMETypes/index.vue",
+      "src/main/core/AppNodeFn.ts",
+      "yarn.lock"
+    ],
+    "implementation": [
+      "src/modules/Tools/MimeTypes.tsx",
+      "crates/modules/tools/src/mime/mod.rs",
+      "src/modules/Tools/contract.json"
+    ],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-references-pre.md",
+      "post": "docs/v1/reviews/tools-references-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-references.md",
+      "docs/v1/evidence/macos/original/reference-tools/README.md"
+    ],
+    "platformRuns": {}
+  },
+  {
+    "id": "tools.git-cheatsheet",
+    "owner": "Git 备忘录和逐行复制",
+    "source": [
+      "src/render/components/Tools/GitCheatsheet/Module.ts",
+      "src/render/components/Tools/GitCheatsheet/index.vue",
+      "src/render/components/Tools/GitCheatsheet/lang/git-memo.en.md",
+      "src/render/components/Tools/GitCheatsheet/lang/git-memo.vi.md"
+    ],
+    "implementation": [
+      "src/modules/Tools/Cheatsheets.tsx",
+      "src/modules/Tools/reference/git-en.json",
+      "src/modules/Tools/reference/git-vi.json"
+    ],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-references-pre.md",
+      "post": "docs/v1/reviews/tools-references-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-references.md",
+      "docs/v1/evidence/macos/original/reference-tools/README.md"
+    ],
+    "platformRuns": {}
+  },
+  {
+    "id": "tools.regex-cheatsheet",
+    "owner": "正则备忘录及参考链接",
+    "source": [
+      "src/render/components/Tools/RegexCheatsheet/Module.ts",
+      "src/render/components/Tools/RegexCheatsheet/index.vue",
+      "src/render/components/Tools/RegexCheatsheet/regex-memo.content.md"
+    ],
+    "implementation": [
+      "src/modules/Tools/Cheatsheets.tsx",
+      "src/modules/Tools/reference/regex-en.json"
+    ],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-references-pre.md",
+      "post": "docs/v1/reviews/tools-references-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-references.md",
+      "docs/v1/evidence/macos/original/reference-tools/README.md"
+    ],
+    "platformRuns": {}
+  }
+]

@@ -87,8 +87,28 @@ let legacyToolsPicker = CommandLine.arguments[3] == "import-private-legacy-tools
         return source.lastPathComponent == "app.tools.json"
             && isPrivateFixture(source.deletingLastPathComponent(), prefix: "flyenv-legacy-tools-window-")
     }()
+let jsonConverterPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && {
+        let target = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        switch CommandLine.arguments[3] {
+        case "import-private-json-converter":
+            return ["FlyEnv-Input.json", "FlyEnv-Empty.json"].contains(target.lastPathComponent)
+                && isPrivateFixture(target.deletingLastPathComponent(), prefix: "flyenv-json-converter-")
+        case "export-private-json-converter":
+            return target.lastPathComponent == "FlyEnv-Json-Export"
+                && isPrivateFixture(target.deletingLastPathComponent(), prefix: "flyenv-json-converter-")
+        case "verify-json-converter-reveal":
+            let folder = target.deletingLastPathComponent()
+            return target.lastPathComponent == "json-converter.json" && folder.lastPathComponent == "FlyEnv-Json-Export"
+                && isPrivateFixture(folder.deletingLastPathComponent(), prefix: "flyenv-json-converter-")
+        case "cancel-open-panel", "cancel-save-panel":
+            return isPrivateFixture(target, prefix: "flyenv-json-converter-")
+        default:
+            return false
+        }
+    }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker)
+      (flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -382,13 +402,14 @@ func fileURL(_ node: AXUIElement, _ name: String) -> URL? {
     return url.resolvingSymlinksInPath()
 }
 
-func fileSelected(_ file: URL, in window: AXUIElement) -> Bool {
+func fileSelected(_ file: URL, in window: AXUIElement,
+                  children: [String] = ["AXChildren", "AXSheets"]) -> Bool {
     func matchesFile(_ node: AXUIElement) -> Bool {
         if let url = fileURL(node, "AXURL") { return url == file }
         return matchesLabel(node, file.lastPathComponent) ||
             findElement(in: [node]) { matchesLabel($0, file.lastPathComponent) } != nil
     }
-    return findElement(in: [window]) { node in
+    return findElement(in: [window], children: children) { node in
         let role = attribute(node, "AXRole") as? String ?? ""
         if attribute(node, "AXSelected") as? Bool == true {
             if matchesLabel(node, file.lastPathComponent) {
@@ -441,10 +462,14 @@ func confirmConfigExport(in folder: URL) -> Int32 {
 
 func exportPrivateConfig() -> Int32 {
     let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
-    guard isPrivateFixture(folder.deletingLastPathComponent()),
-          folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-"),
+    guard (isPrivateFixture(folder.deletingLastPathComponent())
+           && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || jsonConverterPicker,
           (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
+    if jsonConverterPicker {
+        _ = application.activate(options: [])
+        guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
+    }
     let navigation = showInSavePanel(folder)
     guard navigation == 0 else { return navigation }
     if action == "export-to-new-private-folder" {
@@ -545,10 +570,10 @@ func openPrivateConfig() -> Int32 {
     guard (packagedFixture && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-")
             && file.lastPathComponent == "FlyEnv-Input.conf")
             || (llamaPicker && file.lastPathComponent == "FlyEnv-Llama-Backup.json")
-            || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker,
+            || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker,
           (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     else { return 6 }
-    if llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker {
+    if llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else {
             let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
@@ -626,6 +651,31 @@ func verifyFinderReveal() -> Int32 {
     }
     fputs("Unable to confirm Finder's selection of the private \(file.lastPathComponent).\n", stderr)
     return 8
+}
+
+func verifyJsonConverterReveal() -> Int32 {
+    guard jsonConverterPicker,
+          let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+    else { return 6 }
+    let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
+    let folder = file.deletingLastPathComponent()
+    let marker = "FlyEnv-Finder-Witness-" + folder.deletingLastPathComponent().lastPathComponent
+    let finderApp = AXUIElementCreateApplication(finder.processIdentifier)
+    AXUIElementSetMessagingTimeout(finderApp, 0.6)
+    guard waitFor({
+        let windows = attribute(finderApp, "AXWindows") as? [AXUIElement] ?? []
+        return windows.contains { window in
+            let correctFolder = ["AXDocument", "AXURL"].contains { fileURL(window, $0) == folder }
+            let contents = ["AXChildren", "AXContents", "AXRows", "AXVisibleChildren"]
+            let matchesMarker = findElement(in: [window], children: contents) { matchesLabel($0, marker) } != nil
+            return (correctFolder || matchesMarker) && fileSelected(file, in: window, children: contents)
+        }
+    }) else {
+        fputs("Unable to confirm Finder's selection of the private JSON export.\n", stderr)
+        return 8
+    }
+    print("Finder selected the exact private JSON export")
+    return 0
 }
 
 func dragPrivateWindow() -> Int32 {
@@ -842,6 +892,9 @@ if action == "import-private-legacy-preferences" && legacyPreferencesPicker { ex
 if action == "import-private-legacy-versions" && legacyVersionsPicker { exit(openPrivateConfig()) }
 if action == "import-private-legacy-sites" && legacySitesPicker { exit(openPrivateConfig()) }
 if action == "import-private-legacy-tools" && legacyToolsPicker { exit(openPrivateConfig()) }
+if action == "import-private-json-converter" && jsonConverterPicker { exit(openPrivateConfig()) }
+if action == "export-private-json-converter" && jsonConverterPicker { exit(exportPrivateConfig()) }
+if action == "verify-json-converter-reveal" && jsonConverterPicker { exit(verifyJsonConverterReveal()) }
 
 let deadline = Date().addingTimeInterval(14)
 while Date() < deadline && !application.isTerminated {

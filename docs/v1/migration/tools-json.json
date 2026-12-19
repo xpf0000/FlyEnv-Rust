@@ -10,7 +10,17 @@
       "src/render/util/JsonSort.ts",
       "src/shared/toml.ts"
     ],
-    "implementation": [],
+    "implementation": [
+      "crates/modules/tools/src/json_converter.rs",
+      "crates/modules/tools/src/lib.rs",
+      "crates/modules/tools/Cargo.toml",
+      "ext/flyenv-native/src/lib.rs",
+      "src/modules/Tools/JsonConverter.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/Wire.ts",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/lang.ts"
+    ],
     "acceptance": "docs/v1/modules/tools-json.md",
     "depends": [
       "tools.converter-directory",
@@ -18,16 +28,25 @@
       "typed input, conversion and generation rules"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "IN_PROGRESS",
     "platforms": {
-      "macos": "NOT_RUN",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tools-json-pre.md"
+      "pre": "docs/v1/reviews/tools-json-pre.md",
+      "post": "docs/v1/reviews/tools-json-post.md"
     },
-    "evidence": [],
-    "platformRuns": {}
+    "evidence": [
+      "docs/v1/evidence/macos/tools-json.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "PATH=\"$HOME/.cargo/bin:$PATH\" python3 -B tests/ui/verify-tools-json.py --screenshots-dir /tmp/flyenv-json-converter-evidence",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-json.md"
+      }
+    }
   }
 ]

@@ -7,16 +7,27 @@ import type { ModuleDefinition } from "../../core/AppModules"
 import { fail } from "../../core/Notification"
 import { t } from "../../lang"
 import urlIcon from "../../../assets/icons/tools/url.svg"
+import { chmodCalculatorTool } from "./ChmodCalculator"
+import { gitCheatsheetTool, regexCheatsheetTool } from "./Cheatsheets"
 import { createBase64Tool, createUriTool, createUrlTool } from "./Converter"
+import { createEscapeHtmlTool } from "./EscapeHTML"
 import { createHashTextTool } from "./HashText"
+import { httpStatusCodesTool } from "./HttpStatusCodes"
+import { createJsonConverterTool } from "./JsonConverter"
 import { LegacyToolsImport } from "./LegacyImport"
+import { createMimeTypesTool } from "./MimeTypes"
 import { timestampTool } from "./Timestamp"
+import { createTokenGeneratorTool } from "./TokenGenerator"
 import { toolText as tr } from "./lang"
 import type { CustomTool, CustomTools, Operations } from "./Wire"
 
 export function createToolsModule(): ModuleDefinition {
   const client = new ModuleClient<Installation, Operations>("tools")
-  const definitions = [createHashTextTool(client), timestampTool, createUrlTool(client), createBase64Tool(client), createUriTool(client)]
+  const definitions = [
+    createHashTextTool(client), timestampTool, createUrlTool(client), createBase64Tool(client), createUriTool(client),
+    createJsonConverterTool(client), createMimeTypesTool(client), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
+    createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(),
+  ]
   type Tool = (typeof definitions)[number]
   const active = signal<string | undefined>(undefined)
   const search = signal("")
@@ -231,7 +242,7 @@ export function createToolsModule(): ModuleDefinition {
             <If when={!!custom()?.items.length}>
               <AsideGroup label={tr("custom")} prefix="tools-aside" tools={customDefinitions()} />
             </If>
-            <Each of={["crypto", "converter", "web", "code"].filter(category => definitions.some(tool => tool.category === category))} key={category => category}>
+            <Each of={["crypto", "converter", "web", "code", "development"].filter(category => definitions.some(tool => tool.category === category))} key={category => category}>
               {category => <AsideGroup label={tr(category())} prefix="tools-aside"
                 tools={definitions.filter(tool => tool.category === category())} />}
             </Each>

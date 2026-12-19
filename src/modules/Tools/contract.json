@@ -25,9 +25,19 @@
     "parseUrl": {"args":"UrlInput","result":"UrlParts"},
     "convertUriComponent": {"args":"UriInput","result":"Conversion"},
     "hashText": {"args":"HashTextInput","result":"HashDigest[]"},
+    "convertJson": {"args":"JsonInput","result":"JsonOutput"},
+    "jsonSplit": {"args":"JsonSplitInput","result":"JsonSplit"},
+    "mimeCatalog": {"args":"NoArgs","result":"MimeCatalog"},
     "customTools": {"args":"NoArgs","result":"CustomTools"},
     "setCustom": {"args":"CustomChange","result":"CustomTools"},
     "previewLegacyTools": {"args":"LegacyToolsSource","result":"LegacyToolsPreview"},
     "applyLegacyTools": {"args":"LegacyToolsApproval","result":"CustomTools"}
-  }
+  },
+  "JsonInput": {"text":"string","target":"string","sort":"string"},
+  "JsonOutput": {"text":"string","detected":"string","language":"string"},
+  "JsonSplitInput": {"width?":"u32"},
+  "JsonSplit": {"width":"u32"},
+  "MimeExtensions": {"mimeType":"string","extensions":"string[]"},
+  "ExtensionType": {"extension":"string","mimeType":"string"},
+  "MimeCatalog": {"extensions":"MimeExtensions[]","types":"ExtensionType[]"}
 }

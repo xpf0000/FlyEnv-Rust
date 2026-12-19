@@ -1,0 +1,36 @@
+[
+  {
+    "id": "tools.chmod-calculator",
+    "owner": "Tools directory / permission matrix and command text",
+    "source": [
+      "src/render/components/Tools/ChmodCalculator/Module.ts",
+      "src/render/components/Tools/ChmodCalculator/index.vue",
+      "src/render/components/Tools/ChmodCalculator/chmod-calculator.service.ts",
+      "src/render/components/Tools/ChmodCalculator/chmod-calculator.types.ts"
+    ],
+    "implementation": ["src/modules/Tools/ChmodCalculator.tsx", "src/modules/Tools/Client.ts"],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": ["Tools directory", "native clipboard"],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": { "macos": "FIXTURE_VERIFIED", "windows": "N/A", "linux": "N/A" },
+    "reviews": { "post": "docs/v1/reviews/tools-basic-post.md" },
+    "evidence": [
+      "docs/v1/evidence/macos/original/tools-basic/README.md",
+      "docs/v1/evidence/macos/tools-basic-fixture.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "RUSTC=\"$HOME/.cargo/bin/rustc\" nsh test tests/ui/SmallTools.test.tsx",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-basic-fixture.md"
+      }
+    },
+    "acceptanceChecks": [
+      "The 3 × 3 grid retains Owner, Group, Public columns and Read, Write, Execute rows.",
+      "All 512 combinations produce three octal digits and nine symbolic characters in the original order.",
+      "Copy the read-only chmod command from the suffix button. No filesystem permissions are changed.",
+      "Opening the page creates a fresh unchecked matrix."
+    ]
+  }
+]

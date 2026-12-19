@@ -90,8 +90,39 @@ export interface Operations {
   parseUrl: { args: UrlInput; result: UrlParts }
   convertUriComponent: { args: UriInput; result: Conversion }
   hashText: { args: HashTextInput; result: HashDigest[] }
+  convertJson: { args: JsonInput; result: JsonOutput }
+  jsonSplit: { args: JsonSplitInput; result: JsonSplit }
+  mimeCatalog: { args: NoArgs; result: MimeCatalog }
   customTools: { args: NoArgs; result: CustomTools }
   setCustom: { args: CustomChange; result: CustomTools }
   previewLegacyTools: { args: LegacyToolsSource; result: LegacyToolsPreview }
   applyLegacyTools: { args: LegacyToolsApproval; result: CustomTools }
+}
+export interface JsonInput {
+  text: string
+  target: string
+  sort: string
+}
+export interface JsonOutput {
+  text: string
+  detected: string
+  language: string
+}
+export interface JsonSplitInput {
+  width?: number
+}
+export interface JsonSplit {
+  width: number
+}
+export interface MimeExtensions {
+  mimeType: string
+  extensions: string[]
+}
+export interface ExtensionType {
+  extension: string
+  mimeType: string
+}
+export interface MimeCatalog {
+  extensions: MimeExtensions[]
+  types: ExtensionType[]
 }

@@ -213,8 +213,16 @@ impl FlyEnv {
         let dialog = nsh_core::file_dialog::SaveDialog::new()
             .file_name("flyenv-memory-rules".to_owned())
             .filter(nsh_core::file_dialog::FileFilter::new("Markdown", ["md"]));
-        let Some(path) = pick_save_path(dialog).await? else {return Ok(false)};
-        blocking(move || context()?.export_memory_rules(&path,zh).map_err(|e|failure("memory",e))).await.map_err(|e|failure("worker",e))??;
+        let Some(path) = pick_save_path(dialog).await? else {
+            return Ok(false);
+        };
+        blocking(move || {
+            context()?
+                .export_memory_rules(&path, zh)
+                .map_err(|e| failure("memory", e))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
         Ok(true)
     }
 
@@ -225,7 +233,9 @@ impl FlyEnv {
             .and_then(|value| value.to_str())
             .ok_or_else(|| "Invalid filename".to_owned())?;
         let dialog = nsh_core::file_dialog::SaveDialog::new().file_name(name.to_owned());
-        Ok(pick_save_path(dialog).await?.map(|path| path.to_string_lossy().into_owned()))
+        Ok(pick_save_path(dialog)
+            .await?
+            .map(|path| path.to_string_lossy().into_owned()))
     }
 
     /// A file setting stores only the path. Selection grants no read or write access.
@@ -244,8 +254,11 @@ impl FlyEnv {
     }
 
     /// Return the chosen path only. Never load the key into JavaScript.
-    pub async fn choose_certificate_path(current: String, kind: String) -> Result<Option<String>, String> {
-        use nsh_core::file_dialog::{OpenDialog, FileFilter};
+    pub async fn choose_certificate_path(
+        current: String,
+        kind: String,
+    ) -> Result<Option<String>, String> {
+        use nsh_core::file_dialog::{FileFilter, OpenDialog};
         let filter = match kind.as_str() {
             "crt" => FileFilter::new("Certificate", ["crt", "pem", "cer", "cert"]),
             "key" => FileFilter::new("Private key", ["key", "pem"]),
@@ -253,10 +266,14 @@ impl FlyEnv {
         };
         let mut dialog = OpenDialog::files().filter(filter);
         let path = std::path::Path::new(&current);
-        if path.is_absolute() && let Some(parent) = path.parent() {
+        if path.is_absolute()
+            && let Some(parent) = path.parent()
+        {
             dialog = dialog.directory(parent);
         }
-        Ok(pick_paths(dialog).await?.and_then(|paths| paths.into_iter().next())
+        Ok(pick_paths(dialog)
+            .await?
+            .and_then(|paths| paths.into_iter().next())
             .map(|path| path.to_string_lossy().into_owned()))
     }
 
@@ -386,6 +403,58 @@ impl FlyEnv {
         })
         .await
         .map_err(|e| failure("worker", e))?
+    }
+
+    /// Open structured text with the original JSON Converter's file filter.
+    pub async fn import_json_converter() -> Result<Option<String>, String> {
+        let dialog = nsh_core::file_dialog::OpenDialog::files().filter(
+            nsh_core::file_dialog::FileFilter::new(
+                "Parse File",
+                [
+                    "txt", "json", "js", "xml", "plist", "yml", "yaml", "php", "ts", "mjs", "ini",
+                    "conf", "cnf",
+                ],
+            ),
+        );
+        let Some(path) = pick_paths(dialog)
+            .await?
+            .and_then(|paths| paths.into_iter().next())
+        else {
+            return Ok(None);
+        };
+        blocking(move || {
+            context()?
+                .import_config_snapshot(&path)
+                .map(Some)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))?
+    }
+
+    /// Save the JSON Converter's editable output and reveal the saved file.
+    pub async fn export_json_converter(
+        suggested_name: String,
+        text: String,
+    ) -> Result<bool, String> {
+        let filename = suggested_name
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or("json-converter.txt");
+        let dialog = nsh_core::file_dialog::SaveDialog::new().file_name(filename);
+        let Some(path) = pick_save_path(dialog).await? else {
+            return Ok(false);
+        };
+        let saved = path.clone();
+        blocking(move || {
+            context()?
+                .export_config_snapshot(&path, &text)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        reveal_path(saved).await.map_err(|e| failure("reveal", e))?;
+        Ok(true)
     }
 
     /// Export the supplied draft snapshot to the user's chosen destination.
