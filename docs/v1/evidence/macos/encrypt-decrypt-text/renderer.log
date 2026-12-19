@@ -1,0 +1,3 @@
+encrypt-decrypt-original-800-zh-dark {"width":800,"height":800,"cards":[{"x":186.3203125,"y":140,"width":570.6796875,"height":409},{"x":186.3203125,"y":561,"width":570.6796875,"height":409}]}
+encrypt-decrypt-original-1280-en-light {"width":1280,"height":800,"cards":[{"x":563,"y":140,"width":331,"height":409},{"x":906,"y":140,"width":331,"height":409}]}
+Pinned EncryptDecryptText defaults, default decryption and responsive cards passed.

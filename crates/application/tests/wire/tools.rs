@@ -59,6 +59,44 @@ pub fn samples(app: &AppContext) -> Value {
         hashes["result"][6]["hex"],
         "18587dc2ea106b9a1563e32b3312421ca164c7f1f07bc922a9c83d77cea3a1e5d0c69910739025372dc14ac9642629379540c17e2a65b19d77aa511a9d00bb96"
     );
+    let unicode_text = "  中文🙂\n\0x  ";
+    let encrypted = sample(
+        "encryptText",
+        json!({"algorithm":"AES","text":unicode_text,"secret":"my secret key"}),
+    );
+    let encrypted_again = sample(
+        "encryptText",
+        json!({"algorithm":"AES","text":unicode_text,"secret":"my secret key"}),
+    );
+    assert_ne!(
+        encrypted["result"]["text"],
+        encrypted_again["result"]["text"]
+    );
+    for algorithm in ["AES", "TripleDES", "Rabbit", "RC4"] {
+        let encrypted = if algorithm == "AES" {
+            encrypted.clone()
+        } else {
+            sample(
+                "encryptText",
+                json!({"algorithm":algorithm,"text":unicode_text,"secret":"my secret key"}),
+            )
+        };
+        assert!(
+            encrypted["result"]["text"]
+                .as_str()
+                .unwrap()
+                .starts_with("U2FsdGVkX1")
+        );
+        let decrypted = sample(
+            "decryptText",
+            json!({"algorithm":algorithm,"text":encrypted["result"]["text"],"secret":"my secret key"}),
+        );
+        assert_eq!(decrypted["result"], json!({"text":unicode_text}));
+    }
+    let decrypted = sample(
+        "decryptText",
+        json!({"algorithm":"AES","text":encrypted["result"]["text"],"secret":"my secret key"}),
+    );
     let mime = sample("mimeCatalog", json!({}));
     assert_eq!(mime["result"]["extensions"].as_array().unwrap().len(), 1015);
     assert_eq!(mime["result"]["types"].as_array().unwrap().len(), 1239);
@@ -150,5 +188,5 @@ pub fn samples(app: &AppContext) -> Value {
         json!(["url-parse", legacy_id, "JsonParse"])
     );
     assert_eq!(apply["result"]["items"][1]["id"], legacy_id);
-    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
+    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
 }

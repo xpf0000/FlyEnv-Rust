@@ -1,5 +1,6 @@
 //! Pure desktop tool operations and the user's private tool preferences.
 mod converters;
+mod encrypt_decrypt_text;
 mod json_converter;
 mod legacy;
 mod mime;
@@ -289,6 +290,8 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("parseUrl", converters::url),
             ModuleOperation::new("convertUriComponent", converters::uri_component),
             ModuleOperation::new("hashText", converters::hash_text),
+            ModuleOperation::new("encryptText", encrypt_decrypt_text::encrypt),
+            ModuleOperation::new("decryptText", encrypt_decrypt_text::decrypt),
             ModuleOperation::new("convertJson", json_converter::convert),
             ModuleOperation::new("jsonSplit", |args| self.json_split(args)),
             ModuleOperation::new("mimeCatalog", |_: Empty| Ok(mime::catalog())),

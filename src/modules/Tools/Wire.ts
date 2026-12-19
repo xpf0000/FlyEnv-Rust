@@ -49,6 +49,12 @@ export interface HashDigest {
   base64: string
   base64url: string
 }
+export type CipherAlgorithm = "AES" | "TripleDES" | "Rabbit" | "RC4"
+export interface TextCipherInput {
+  algorithm: CipherAlgorithm
+  text: string
+  secret: string
+}
 export interface CustomTool {
   id: string
   label: string
@@ -90,6 +96,8 @@ export interface Operations {
   parseUrl: { args: UrlInput; result: UrlParts }
   convertUriComponent: { args: UriInput; result: Conversion }
   hashText: { args: HashTextInput; result: HashDigest[] }
+  encryptText: { args: TextCipherInput; result: Conversion }
+  decryptText: { args: TextCipherInput; result: Conversion }
   convertJson: { args: JsonInput; result: JsonOutput }
   jsonSplit: { args: JsonSplitInput; result: JsonSplit }
   mimeCatalog: { args: NoArgs; result: MimeCatalog }

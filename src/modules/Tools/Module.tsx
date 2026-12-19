@@ -11,6 +11,7 @@ import { chmodCalculatorTool } from "./ChmodCalculator"
 import { gitCheatsheetTool, regexCheatsheetTool } from "./Cheatsheets"
 import { createBase64Tool, createUriTool, createUrlTool } from "./Converter"
 import { createEscapeHtmlTool } from "./EscapeHTML"
+import { createEncryptDecryptTextTool } from "./EncryptDecryptText"
 import { createHashTextTool } from "./HashText"
 import { httpStatusCodesTool } from "./HttpStatusCodes"
 import { createJsonConverterTool } from "./JsonConverter"
@@ -24,7 +25,8 @@ import type { CustomTool, CustomTools, Operations } from "./Wire"
 export function createToolsModule(): ModuleDefinition {
   const client = new ModuleClient<Installation, Operations>("tools")
   const definitions = [
-    createHashTextTool(client), timestampTool, createUrlTool(client), createBase64Tool(client), createUriTool(client),
+    createHashTextTool(client), createEncryptDecryptTextTool(client), timestampTool,
+    createUrlTool(client), createBase64Tool(client), createUriTool(client),
     createJsonConverterTool(client), createMimeTypesTool(client), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
     createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(),
   ]

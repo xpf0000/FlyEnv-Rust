@@ -1,0 +1,39 @@
+vite v6.4.3 building for production...
+transforming...
+✓ 7 modules transformed.
+✗ Build failed in 639ms
+node:internal/modules/run_main:138
+    triggerUncaughtException(
+    ^
+
+Could not resolve "./fixture-adapters.mjs" from "tools-renderer.mjs"
+file: /private/tmp/flyenv-encryption-tools-iezh1ur8/tools-renderer.mjs
+    at getRollupError (file:///private/tmp/flyenv-encryption-tools-iezh1ur8/node_modules/rollup/dist/es/shared/parseAst.js:317:41)
+    at error (file:///private/tmp/flyenv-encryption-tools-iezh1ur8/node_modules/rollup/dist/es/shared/parseAst.js:313:42)
+    at ModuleLoader.handleInvalidResolvedId (file:///private/tmp/flyenv-encryption-tools-iezh1ur8/node_modules/rollup/dist/es/shared/node-entry.js:21928:24)
+    at file:///private/tmp/flyenv-encryption-tools-iezh1ur8/node_modules/rollup/dist/es/shared/node-entry.js:21888:26 {
+  code: 'UNRESOLVED_IMPORT',
+  exporter: './fixture-adapters.mjs',
+  id: '/private/tmp/flyenv-encryption-tools-iezh1ur8/tools-renderer.mjs',
+  watchFiles: [
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/index.html',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/tools-renderer.mjs',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/package.json',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/node_modules/vue/dist/vue.runtime.esm-bundler.js',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/node_modules/element-plus/es/index.mjs',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/src/render/index.scss',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/src/render/style/light.scss',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/src/render/style/index.scss',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/src/render/style/theme/light-tokens.scss',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/tailwind.config.ts',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/src/render/style/dark.scss',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/src/render/components/Tools/Index.vue',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/node_modules/element-plus/es/locale/lang/zh-cn.mjs',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/node_modules/element-plus/dist/index.css',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/src/render/components/VueSvgIcon/use.vue',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/src/render/components/VueSvgIcon/svg.vue',
+    '/private/tmp/flyenv-encryption-tools-iezh1ur8/src/render/components/Tools/store.ts'
+  ]
+}
+
+Node.js v22.22.1
