@@ -28,7 +28,7 @@
       "typed input, conversion and generation rules"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "N/A",
@@ -41,9 +41,31 @@
     "evidence": [
       "docs/v1/evidence/macos/tools-json.md"
     ],
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "json_source_review (independent agent)",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "json_source_review (independent agent)",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "Same-format PHP, YAML, XML, and PList now use their original formatter routes, JavaScript integer-index keys retain enumeration order, and persisted width distinguishes a saved 720-point value from the default. Covered by focused Rust, wire, NSH, and AppKit reopen tests."
+      },
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "Independent post-review found no blocker or high-priority defect in the implementation or its targeted verification."
+      }
+    ],
     "platformRuns": {
       "macos": {
-        "command": "PATH=\"$HOME/.cargo/bin:$PATH\" python3 -B tests/ui/verify-tools-json.py --screenshots-dir /tmp/flyenv-json-converter-evidence",
+        "command": "PATH=\"$HOME/.cargo/bin:$PATH\" python3 -B tests/ui/verify-tools-json.py --screenshots-dir /tmp/flyenv-json-converter-goal",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tools-json.md"
       }

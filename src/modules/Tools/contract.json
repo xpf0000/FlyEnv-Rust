@@ -36,7 +36,7 @@
   "JsonInput": {"text":"string","target":"string","sort":"string"},
   "JsonOutput": {"text":"string","detected":"string","language":"string"},
   "JsonSplitInput": {"width?":"u32"},
-  "JsonSplit": {"width":"u32"},
+  "JsonSplit": {"width":"u32","hasSavedWidth":"boolean"},
   "MimeExtensions": {"mimeType":"string","extensions":"string[]"},
   "ExtensionType": {"extension":"string","mimeType":"string"},
   "MimeCatalog": {"extensions":"MimeExtensions[]","types":"ExtensionType[]"}

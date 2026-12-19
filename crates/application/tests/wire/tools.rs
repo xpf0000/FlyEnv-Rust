@@ -99,11 +99,37 @@ pub fn samples(app: &AppContext) -> Value {
                 .find("\"y\"")
                 .unwrap()
     );
+    let same_format = sample(
+        "convertJson",
+        json!({
+            "text":"<?php return array('items'=>array(1,2),'name'=>'FlyEnv');",
+            "target":"php",
+            "sort":"none"
+        }),
+    );
+    assert_eq!(same_format["result"]["detected"], "PHP");
+    assert!(
+        same_format["result"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("\"items\" => array(")
+    );
+    let integer_keys = sample(
+        "convertJson",
+        json!({
+            "text":"{\"10\":10,\"2\":2,\"z\":1,\"a\":2}",
+            "target":"json",
+            "sort":"desc"
+        }),
+    );
+    let sorted = integer_keys["result"]["text"].as_str().unwrap();
+    assert!(sorted.find("\"2\": 2,").unwrap() < sorted.find("\"10\": 10,").unwrap());
+    assert!(sorted.find("\"10\": 10,").unwrap() < sorted.find("\"z\": 1,").unwrap());
     let split = sample("jsonSplit", json!({"width": 430}));
     assert_eq!(split["result"]["width"], 430);
     assert_eq!(
         app.request("tools.ext.jsonSplit", r#"{}"#).unwrap(),
-        r#"{"width":430}"#
+        r#"{"width":430,"hasSavedWidth":true}"#
     );
     let source = tempfile::NamedTempFile::new().unwrap();
     let legacy_id = "11112222333344445555666677778888";

@@ -6,10 +6,18 @@ import type { JsonInput, JsonSplitInput } from "../../src/modules/Tools/Wire"
 
 let releaseSlow: (() => void) | undefined
 const saved = signal("")
+const splitDescription = signal("Default 720")
+let savedSplitWidth: number | null = null
 const imported = signal<string | null>(null)
 const client = {
   async specific(name: string, args: JsonInput | JsonSplitInput) {
-    if (name === "jsonSplit") return { width: "width" in args ? args.width ?? 720 : 720 }
+    if (name === "jsonSplit") {
+      if ("width" in args && args.width !== undefined) savedSplitWidth = args.width
+      const width = savedSplitWidth ?? 720
+      const hasSavedWidth = savedSplitWidth !== null
+      splitDescription.set(hasSavedWidth ? `Saved ${width}` : `Default ${width}`)
+      return { width, hasSavedWidth }
+    }
     if (name !== "convertJson" || !("text" in args)) throw new Error("unexpected tools operation")
     if (args.text === '{"slow":true}') await new Promise<void>(resolve => { releaseSlow = resolve })
     const sortValue = (value: unknown): unknown => {
@@ -32,5 +40,5 @@ const tool = createJsonConverterTool(client, {
 mount(() => <Window id="main"><View class="flex-1 p-3">
   <Button testID="fixture-empty-import" onPress={() => imported.set("")}><Text>Empty import</Text></Button>
   <Button testID="fixture-finish-slow" onPress={() => releaseSlow?.()}><Text>Finish slow</Text></Button>
-  <Text testID="fixture-saved">{saved()}</Text>{tool.page()}
+  <Text testID="fixture-saved">{saved()}</Text><Text testID="fixture-split">{splitDescription()}</Text>{tool.page()}
 </View></Window>)

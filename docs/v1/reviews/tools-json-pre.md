@@ -28,3 +28,7 @@ macOS arm64 上，隔离的 Chromium renderer 执行固定版 `JSONStoreTab`、�
 文件对话框覆盖 txt、json、js、xml、plist、yml、yaml、php、ts、mjs、ini、conf、cnf，取消和空路径无副作用。保存取消无副作用，成功后写文件、提示成功并在 Finder 中显示。切换标签抑制编辑器回调，卸载销毁两个编辑器。历史提交还包括 `9a852d51`、`5722fbb9`、`fc8cb7fe` 和 `0dcb9869`。原版未提供专用 JSON 回归测试。
 
 适用于本轮的最小迁移可以先覆盖 JSON5/JavaScript、PHP、YAML、XML、PList、TOML、URL 探测，以及 JSON、压缩 JSON、JavaScript、TypeScript、YAML、XML、PList、TOML 输出。Go、Rust、Java、Kotlin、MySQL、JSDoc 和旧编辑器格式化依赖保持未迁移时，清单必须继续为 `MISSING` 或 `IN_PROGRESS`。
+
+## 2026-12-19 增量前审结论
+
+`tools.json-converter` 的 Reviewer `json_source_review (independent agent)` 独立对照固定原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`，在未查看主 Agent 清单前核对本轮三个未闭合点。确认 PHP、YAML、XML 和 PList 同格式转换仍执行原版生成/格式化路径；排序后的整数索引属性按 JavaScript 枚举规则数值升序先于普通字符串键，普通键遵循所选排序方向；`720` 点是有效显式保存宽度，必须与首次居中的默认宽度区分。已将三项纳入本轮实现和断言，没有扩大到其他工具。

@@ -49,3 +49,13 @@ for (const width of [800, 1200]) {
     await app.waitUntil(() => app.texts().includes("manually edited"))
   })
 }
+
+test("JSON Converter keeps an explicitly saved 720px split", async () => {
+  const app = await open("./JsonConverterProbe.tsx", { platform: "macos", width: 2400, height: 800 })
+  await app.waitFor("id:json-converter-page")
+  await app.waitFor("Default 720")
+  const currentWidth = app.layout("id:json-converter-input")?.width ?? 0
+  await app.drag("id:json-converter-splitter", { x: 710 - currentWidth })
+  await app.waitFor("Saved 720")
+  expect(Math.abs((app.layout("id:json-converter-input")?.width ?? 0) - 720) <= 1).toBe(true)
+})

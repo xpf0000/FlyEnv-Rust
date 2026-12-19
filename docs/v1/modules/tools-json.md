@@ -8,3 +8,7 @@
 | 输出与排序 | 核对 JSON 缩进、压缩、JavaScript、PHP、YAML、XML、PList、TOML、TypeScript、Go Struct/BSON、Rust Serde、Java、Kotlin、MySQL、JSDoc。嵌套对象排序保留数组项顺序。 |
 | 界面 | 从 Tools 正常入口验证 800 和 1200 点下的并排编辑器、输出工具栏、增删标签、输入区域焦点和编辑器滚动。分隔条偏好通过 Rust 私有配置存储。按原版同状态截图复核控件顺序、尺寸和主题。 |
 | 原生文件操作 | 使用隔离目录验证原版文件过滤列表、读取空文件、取消打开和保存、导出当前已编辑结果、写入后提示和 Finder 选中。原生保存对话框预填与输出格式对应的文件名。 |
+
+## 当前单工具目标状态
+
+`tools.json-converter` 本轮缺陷闭环已验收。四类同格式目标继续走原版 formatter，数字索引键遵循 JavaScript 对象枚举，显式保存的 `720` 点分隔条在重启后恢复。独立前审和后审均通过，macOS arm64 正常入口、Rust、wire、NSH 与 AppKit 回归结果见[证据记录](../evidence/macos/tools-json.md)。

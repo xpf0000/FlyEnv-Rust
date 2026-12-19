@@ -72,9 +72,11 @@ struct JsonSplitInput {
     width: Option<u32>,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct JsonSplit {
     width: u32,
+    has_saved_width: bool,
 }
 
 #[derive(Deserialize)]
@@ -190,14 +192,16 @@ impl Tools {
                 serde_json::to_string(&preferences).map_err(|error| Error::new("tools", error))?;
             files::save_private_config(&path, &self.owner.path, &text, &revision)?;
         }
-        let width = preferences
+        let saved_width = preferences
             .extra
             .get("jsonSplitWidth")
             .and_then(Value::as_u64)
             .and_then(|width| u32::try_from(width).ok())
-            .filter(|width| (280..=900).contains(width))
-            .unwrap_or(720);
-        Ok(JsonSplit { width })
+            .filter(|width| (280..=900).contains(width));
+        Ok(JsonSplit {
+            width: saved_width.unwrap_or(720),
+            has_saved_width: saved_width.is_some(),
+        })
     }
 
     fn custom_tools(&self) -> Result<CustomTools> {
@@ -345,6 +349,38 @@ mod tests {
         assert_eq!(preferences.like, after.items);
         assert_eq!(preferences.custom[0]["id"], "old-custom");
         assert_eq!(preferences.extra["extra"], "keep");
+    }
+
+    #[test]
+    fn json_split_distinguishes_default_width_from_saved_720() {
+        let root = tempfile::tempdir().unwrap();
+        let tools = Tools::new(root.path()).unwrap();
+        assert_eq!(
+            tools.json_split(JsonSplitInput { width: None }).unwrap(),
+            JsonSplit {
+                width: 720,
+                has_saved_width: false,
+            }
+        );
+        assert_eq!(
+            tools
+                .json_split(JsonSplitInput { width: Some(720) })
+                .unwrap(),
+            JsonSplit {
+                width: 720,
+                has_saved_width: true,
+            }
+        );
+        drop(tools);
+
+        let restored = Tools::new(root.path()).unwrap();
+        assert_eq!(
+            restored.json_split(JsonSplitInput { width: None }).unwrap(),
+            JsonSplit {
+                width: 720,
+                has_saved_width: true,
+            }
+        );
     }
 
     #[test]

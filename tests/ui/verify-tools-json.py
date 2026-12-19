@@ -102,6 +102,8 @@ def verify(base, output, width):
              + press("target") + 'await app.press("role:option[JSON Minify]")\n'
              + text('{"z":1,"a":{"y":2,"b":3}}')
              + press("target") + 'await app.press("role:option[JSON]")\n'
+             + text('    "z": 1,'))
+        step(replace(INPUT, '{"z":1,"a":{"y":2,"b":3}}')
              + text('    "z": 1,') + press("add-tab")
              + replace(INPUT, '{"second":true}') + text('    "second": true')
              + press("tab-tab-1") + text('    "z": 1,')
@@ -122,9 +124,28 @@ def verify(base, output, width):
         assert exported.read_text() == "Manually edited output"
         subprocess.run([helper, host_pid(), HOST, "verify-json-converter-reveal", exported],
                        check=True, timeout=30)
+        step('await app.setViewport(2400, 800)\nawait app.wait(200)\n'
+             + 'const beforeSplit = app.layout("id:json-converter-input")!\n'
+             + 'await app.drag("id:json-converter-splitter", {x: 710 - beforeSplit.width})\n'
+             + 'await app.waitUntil(() => Math.abs(app.layout("id:json-converter-input")!.width - 720) <= 1)\n'
+             + 'await app.wait(300)\n')
         assert source.read_text() == '{"imported":true}' and empty.read_bytes() == b""
         print(f"{width}px: both production panes, format/sort/tab state, filtered import, empty import, "
               "open/save cancellation, editable export and Finder reveal verified.", flush=True)
+
+    preference_files = list(home.rglob("app.tools.json"))
+    assert len(preference_files) == 1, f"Expected one isolated tools preference file, found {preference_files}"
+    preferences = json.loads(preference_files[0].read_text())
+    assert preferences["jsonSplitWidth"] == 720
+
+    with live_window("App.tsx", home, env=env, startup_timeout=900, background=False) as step:
+        step('await app.setViewport(2400, 800)\n'
+             'await app.scroll("id:sidebar", 3000)\n'
+             'await app.waitFor("id:nav-tools")\nawait app.press("id:nav-tools")\n'
+             'await app.waitFor("id:tools-open-JsonParse")\nawait app.press("id:tools-open-JsonParse")\n'
+             'await app.waitFor("id:json-converter-page")\n'
+             'await app.waitUntil(() => Math.abs(app.layout("id:json-converter-input")!.width - 720) <= 1)\n')
+    print(f"{width}px: explicitly saved 720pt splitter persisted and was restored after reopening.", flush=True)
 
 
 if __name__ == "__main__":

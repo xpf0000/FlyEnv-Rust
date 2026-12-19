@@ -113,6 +113,7 @@ export interface JsonSplitInput {
 }
 export interface JsonSplit {
   width: number
+  hasSavedWidth: boolean
 }
 export interface MimeExtensions {
   mimeType: string

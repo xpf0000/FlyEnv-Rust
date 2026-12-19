@@ -86,8 +86,8 @@ export function createJsonConverterTool(client: ModuleClient<Installation, Opera
     splitLoaded.set(true)
     const revision = dividerRevision
     try {
-      const width = (await client.specific("jsonSplit", {})).width
-      if (revision === dividerRevision) preferredWidth.set(width === 720 ? null : width)
+      const split = await client.specific("jsonSplit", {})
+      if (revision === dividerRevision) preferredWidth.set(split.hasSavedWidth ? split.width : null)
     } catch (error) { fail(error) }
   }
   const saveSplit = () => {

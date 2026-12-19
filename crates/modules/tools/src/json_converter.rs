@@ -54,7 +54,6 @@ pub(crate) fn convert(input: Input) -> Result<Output> {
         "json-minify" => ("json", serde_json::to_string(&data).map_err(invalid)?),
         "js" => ("javascript", javascript_value(&data, 0)),
         "ts" => ("typescript", typescript(&data)),
-        "php" if detected == "PHP" && input.sort == "none" => ("php", php_source(&input.text)),
         "php" => ("php", php_output(&data)),
         "goStruct" => ("go", go_struct(&data, false)),
         "goBson" => ("go", go_bson(&data)),
@@ -63,11 +62,8 @@ pub(crate) fn convert(input: Input) -> Result<Output> {
         "Kotlin" => ("kotlin", kotlin_class(&data)),
         "MySQL" => ("mysql", mysql_schema(&data)),
         "JSDoc" => ("javascript", jsdoc(&data)),
-        "yaml" if detected == "YAML" && input.sort == "none" => ("yaml", input.text),
         "yaml" => ("yaml", serde_yaml_ng::to_string(&data).map_err(invalid)?),
-        "xml" if detected == "XML" && input.sort == "none" => ("xml", input.text),
         "xml" => ("xml", render_xml(&data)?),
-        "plist" if detected == "PList" && input.sort == "none" => ("xml", input.text),
         "plist" => {
             let mut bytes = Vec::new();
             plist::to_writer_xml(&mut bytes, &data).map_err(invalid)?;
@@ -158,16 +154,28 @@ fn sort(value: &mut Node, descending: bool) {
                 sort(child, descending);
             }
             map.sort_by(|left, _, right, _| {
-                if descending {
-                    right.cmp(left)
-                } else {
-                    left.cmp(right)
+                match (javascript_index(left), javascript_index(right)) {
+                    (Some(left), Some(right)) => left.cmp(&right),
+                    (Some(_), None) => std::cmp::Ordering::Less,
+                    (None, Some(_)) => std::cmp::Ordering::Greater,
+                    (None, None) if descending => right.cmp(left),
+                    (None, None) => left.cmp(right),
                 }
             });
         }
         Node::Array(items) => items.iter_mut().for_each(|item| sort(item, descending)),
         _ => {}
     }
+}
+
+fn javascript_index(key: &str) -> Option<u32> {
+    if key == "0" {
+        return Some(0);
+    }
+    if key.is_empty() || key.starts_with('0') || !key.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    key.parse::<u32>().ok().filter(|index| *index < u32::MAX)
 }
 
 fn xml_node(node: roxmltree::Node<'_, '_>) -> Node {
@@ -389,6 +397,22 @@ mod tests {
     }
 
     #[test]
+    fn sorting_matches_javascript_integer_key_enumeration() {
+        let text = r#"{"10":10,"2":2,"z":1,"a":2,"nested":{"11":11,"3":3,"b":1,"a":2},"items":[{"10":10,"2":2,"y":1,"x":2}]}"#;
+        let ascending = convert_text(text, "json-minify", "asc");
+        assert_eq!(
+            ascending.text,
+            r#"{"2":2,"10":10,"a":2,"items":[{"2":2,"10":10,"x":2,"y":1}],"nested":{"3":3,"11":11,"a":2,"b":1},"z":1}"#
+        );
+
+        let descending = convert_text(text, "json-minify", "desc");
+        assert_eq!(
+            descending.text,
+            r#"{"2":2,"10":10,"z":1,"nested":{"3":3,"11":11,"b":1,"a":2},"items":[{"2":2,"10":10,"y":1,"x":2}],"a":2}"#
+        );
+    }
+
+    #[test]
     fn supports_php_input_and_every_original_generator_target() {
         let php =
             "<?php return array('name' => 'FlyEnv', 'items' => array(1, 2), 'enabled' => true);";
@@ -586,14 +610,47 @@ mod tests {
         let url = convert_text("https://example.test/p?a=one&a=two", "json-minify", "none");
         assert!(url.text.contains(r#""ParamObject":{"a":"two"}"#));
     }
-}
 
-fn php_source(text: &str) -> String {
-    let trimmed = text.trim();
-    if trimmed.starts_with("<?php") {
-        trimmed.to_owned()
-    } else {
-        format!("<?php\n{trimmed}")
+    #[test]
+    fn same_format_targets_run_their_formatters() {
+        let php = "<?php return array('items'=>array(1,2), 'name'=>'FlyEnv');";
+        let php_output = convert_text(php, "php", "none");
+        assert_eq!(php_output.detected, "PHP");
+        assert_ne!(php_output.text, php);
+        assert!(php_output.text.starts_with("<?php\n"));
+        assert_eq!(
+            convert_text(&php_output.text, "json-minify", "none").text,
+            r#"{"items":[1,2],"name":"FlyEnv"}"#
+        );
+
+        let yaml = "name:    FlyEnv\nitems:\n - 1\n - 2\n";
+        let yaml_output = convert_text(yaml, "yaml", "none");
+        assert_eq!(yaml_output.detected, "YAML");
+        assert_ne!(yaml_output.text, yaml);
+        assert_eq!(
+            convert_text(&yaml_output.text, "json-minify", "none").text,
+            r#"{"name":"FlyEnv","items":[1,2]}"#
+        );
+
+        let xml = "<root flag=\"yes\"><item>A</item><item>B</item></root>";
+        let xml_output = convert_text(xml, "xml", "none");
+        assert_eq!(xml_output.detected, "XML");
+        assert_ne!(xml_output.text, xml);
+        assert!(xml_output.text.starts_with("<?xml"));
+        assert_eq!(
+            convert_text(&xml_output.text, "json-minify", "none").text,
+            r#"{"root":{"-flag":"yes","item":["A","B"]}}"#
+        );
+
+        let plist = r#"<?xml version="1.0"?><plist version="1.0"><dict><key>name</key><string>FlyEnv</string><key>items</key><array><integer>1</integer><integer>2</integer></array></dict></plist>"#;
+        let plist_output = convert_text(plist, "plist", "none");
+        assert_eq!(plist_output.detected, "PList");
+        assert_ne!(plist_output.text, plist);
+        assert!(plist_output.text.contains("<dict>"));
+        assert_eq!(
+            convert_text(&plist_output.text, "json-minify", "none").text,
+            r#"{"name":"FlyEnv","items":[1,2]}"#
+        );
     }
 }
 
