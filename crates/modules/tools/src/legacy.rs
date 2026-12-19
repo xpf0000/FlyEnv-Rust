@@ -186,12 +186,17 @@ fn merge(
     }
     target.custom.extend(added);
 
+    // The original registry includes three tools explicitly withdrawn from V1.
+    let removed_tools = ["CodeLibrary", "CodePlay", "SiteSucker"];
     let mut favorites: HashSet<_> = target.like.iter().cloned().collect();
     let before = target.like.len();
     target
         .like
         .extend(legacy.like.unwrap_or_default().into_iter().filter(|id| {
-            !id.trim().is_empty() && !conflicts.contains(id) && favorites.insert(id.clone())
+            !id.trim().is_empty()
+                && !removed_tools.contains(&id.as_str())
+                && !conflicts.contains(id)
+                && favorites.insert(id.clone())
         }));
     let preview = Preview {
         revision,

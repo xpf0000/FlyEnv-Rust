@@ -29,7 +29,7 @@ fn import_preserves_order_unknown_ids_and_repeatability() -> Result<()> {
     let old = link(OLD, "旧链接", "https://user.example/old");
     let current = json!({"like":["Timestamp"],"custom":[saved],"extra":10}).to_string();
     fs::write(&path, &current)?;
-    let backup = json!({"like":[SAVED,"url-parse",OLD,OLD,"JsonParse","UrlParse"],
+    let backup = json!({"like":[SAVED,"url-parse",OLD,OLD,"JsonParse","UrlParse","CodeLibrary","CodePlay","SiteSucker"],
         "custom":[old,link(SAVED,"Previous link","https://user.example/conflict")]})
     .to_string();
     fs::write(&source, &backup)?;

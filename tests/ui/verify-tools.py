@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-tools-appkit-") as temporary:
     path.write_text(json.dumps(flags))
     preferences = home / "tools" / "app.tools.json"
     env = application_environment(base, base / "fnm", base / "nvm")
-    enter = ('await app.waitFor("id:nav-tools")\nawait app.press("id:nav-tools")\n'
+    enter = ('await app.scroll("id:sidebar",3000)\nawait app.waitFor("id:nav-tools")\nawait app.press("id:nav-tools")\n'
              'await app.waitFor("id:tools-page")\n')
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(enter + 'await app.waitFor("id:tools-open-base64-string-converter")\n'
@@ -67,7 +67,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-tools-appkit-") as temporary:
               'await app.waitFor("id:tools-aside-favorite-url-parse")')
         assert json.loads(preferences.read_text())["like"] == ["base64-string-converter", "url-parse"]
     previous = json.loads(preferences.read_text())
-    previous["like"].insert(1, "previous-tool")
+    removed = ["CodeLibrary", "CodePlay", "SiteSucker"]
+    previous["like"][1:1] = ["previous-tool", *removed]
     preferences.write_text(json.dumps(previous))
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(enter + 'await app.waitFor("id:tools-featured-base64-string-converter")\n'
@@ -75,6 +76,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-tools-appkit-") as temporary:
               'const labels=app.texts(); const saved=labels.slice(labels.indexOf("Favorites")+1,labels.indexOf("Converter"));\n'
               'expect(saved.indexOf("Base64 String Converter")>=0 && saved.indexOf("URL Parser")>saved.indexOf("Base64 String Converter")).toBe(true)\n'
               'expect(app.shows("id:tools-aside-favorite-previous-tool")).toBe(false)\n'
+              + ''.join(
+                  f'expect(app.shows("id:{prefix}-{tool}")).toBe(false)\n'
+                  for tool in removed
+                  for prefix in ("tools-open", "tools-featured", "tools-aside", "tools-aside-favorite")
+              ) +
               'await app.press("id:tools-aside-favorite-base64-string-converter")\n'
               'await app.waitFor("text:Remove from Favorites")\n'
               'await app.press("id:tools-favorite")\nawait app.waitFor("text:Add to Favorites")\n'
@@ -83,6 +89,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-tools-appkit-") as temporary:
               'await app.press("id:tools-aside-favorite-url-parse")\nawait app.press("id:tools-favorite")\n'
               'await app.waitUntil(()=>!app.shows("id:tools-aside-favorite-url-parse"))\n'
               'await app.press("id:tools-home")\n'
-              'await app.waitUntil(()=>!app.shows("id:tools-featured-base64-string-converter"))')
-        assert json.loads(preferences.read_text())["like"] == ["previous-tool"]
+              'await app.waitUntil(()=>!app.shows("id:tools-featured-base64-string-converter"))\n'
+              'expect(app.texts().includes("Favorites")).toBe(false)')
+        assert json.loads(preferences.read_text())["like"] == ["previous-tool", *removed]
     print("Normal Tools window converted Unicode, parsed URL fields, and persisted favorites across windows.")

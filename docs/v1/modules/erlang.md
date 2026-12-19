@@ -10,4 +10,4 @@
 | ERL4 | ServiceManager/base.vue 六列，手动目录、刷新、路径、备注、PATH、别名、管理操作。Tool/path.ts 不为 Erlang 添加专用环境变量。沿用管理器目录所有权，不直接删除系统安装。版本选择由所属模块保存，版本缓存与运行服务独立。 |
 | ERL5 | macOS 两个来源 Homebrew、MacPorts 和 https://github.com/erlang/otp/releases/，无 Static。brewinfo 查 erlang 和严格的 @数字及点，portinfo 限 erlang 加可选数字、The Erlang Programming Language、固定 /opt/local/lib/erlang/bin/erl。区分已安装配方和可用程序。目录和管理器行操作复用 CatalogSpec 和 PTY，受理、取消、失败、刷新、退出均由现有管理器持有。验证真实只读目录、隔离终端与程序，第三方软件构建完全留给包管理器。 |
 
-b4850900 引入 Erlang，36e08db5 走语言项目，ade8411f 的版本探测，c9264299 补空配置日志。043533fa 的 bin-version-cache-test、version-manager-online-cache-test 和 version-manager-static-installed-sync-test 的适用断言只读核对，不引入其他平台来源。原版 CodePlayground 的 languageDetector、setup.ts、index.vue 消费已安装列表，保留到对应工具项独立验收。旧键 flyenv-erlang-projects 留在旧数据副本兼容验证，未推定已导入。
+b4850900 引入 Erlang，36e08db5 走语言项目，ade8411f 的版本探测，c9264299 补空配置日志。043533fa 的 bin-version-cache-test、version-manager-online-cache-test 和 version-manager-static-installed-sync-test 的适用断言只读核对，不引入其他平台来源。原版 CodePlayground 的 languageDetector、setup.ts、index.vue 消费已安装列表，根据 2026-12-19 用户指示，该工具已移出 V1 范围。旧键 flyenv-erlang-projects 留在旧数据副本兼容验证，未推定已导入。

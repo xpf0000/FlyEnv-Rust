@@ -1,0 +1,65 @@
+[
+  {
+    "id": "tools.code-library",
+    "owner": "代码图书馆 (CodeLibrary)",
+    "source": [
+      "src/render/components/Tools/CodeLibrary/Module.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [],
+    "strategy": "NOT_APPLICABLE",
+    "status": "N/A",
+    "platforms": {
+      "macos": "N/A",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {},
+    "evidence": [],
+    "platformRuns": {},
+    "note": "2026-12-19 用户明确移出 V1 产品范围，见 docs/v1/GOAL.md。"
+  },
+  {
+    "id": "tools.code-playground",
+    "owner": "代码演练场 (CodePlay)",
+    "source": [
+      "src/render/components/Tools/CodePlayground/Module.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [],
+    "strategy": "NOT_APPLICABLE",
+    "status": "N/A",
+    "platforms": {
+      "macos": "N/A",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {},
+    "evidence": [],
+    "platformRuns": {},
+    "note": "2026-12-19 用户明确移出 V1 产品范围，见 docs/v1/GOAL.md。"
+  },
+  {
+    "id": "tools.site-sucker",
+    "owner": "网站抓取 (SiteSucker)",
+    "source": [
+      "src/render/components/Tools/SiteSucker/Module.ts"
+    ],
+    "implementation": [],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [],
+    "strategy": "NOT_APPLICABLE",
+    "status": "N/A",
+    "platforms": {
+      "macos": "N/A",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {},
+    "evidence": [],
+    "platformRuns": {},
+    "note": "2026-12-19 用户明确移出 V1 产品范围，见 docs/v1/GOAL.md。"
+  }
+]

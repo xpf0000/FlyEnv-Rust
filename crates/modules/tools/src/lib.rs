@@ -1,5 +1,4 @@
 //! Pure desktop tool operations and the user's private tool preferences.
-mod code_library;
 mod converters;
 mod legacy;
 
@@ -220,29 +219,6 @@ impl Tools {
         revision = files::save_private_config(&path, &self.owner.path, &text, &revision)?.revision;
         Ok(CustomTools::from_preferences(revision, preferences))
     }
-    fn code_library_file(&self) -> Result<PathBuf> {
-        let path = self.owner.path.join("code-library.json");
-        if !path.is_symlink() && !path.try_exists()? {
-            let mut file = tempfile::NamedTempFile::new_in(&self.owner.path)?;
-            file.write_all(br#"{}"#)?;
-            file.as_file().sync_all()?;
-            file.persist_noclobber(&path).map_err(|error| error.error)?;
-        }
-        files::checked_private_file(&path, &self.owner.path)
-    }
-
-    fn code_library(&self) -> Result<code_library::Snapshot> {
-        let _guard = lock(&self.files)?;
-        let path = self.code_library_file()?;
-        let (_, snapshot) = code_library::read(&path, &self.owner.path)?;
-        Ok(snapshot)
-    }
-
-    fn set_code_library(&self, input: code_library::Snapshot) -> Result<code_library::Snapshot> {
-        let _guard = lock(&self.files)?;
-        let path = self.code_library_file()?;
-        code_library::write(&path, &self.owner.path, input)
-    }
 }
 
 impl SoftwareModule for Tools {
@@ -266,8 +242,6 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("convertUriComponent", converters::uri_component),
             ModuleOperation::new("hashText", converters::hash_text),
             ModuleOperation::new("customTools", |_: Empty| self.custom_tools()),
-            ModuleOperation::new("codeLibrary", |_: Empty| self.code_library()),
-            ModuleOperation::new("setCodeLibrary", |args| self.set_code_library(args)),
             ModuleOperation::new("setCustom", |args| self.set_custom(args)),
             ModuleOperation::new("previewLegacyTools", |args| self.preview_legacy(args)),
             ModuleOperation::new("applyLegacyTools", |args| self.apply_legacy(args)),
@@ -278,6 +252,21 @@ impl SoftwareModule for Tools {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn withdrawn_tools_have_no_registered_operations() {
+        let root = tempfile::tempdir().unwrap();
+        let tools = Tools::new(root.path()).unwrap();
+        let operations = tools.operations();
+        for name in [
+            "codeLibrary",
+            "setCodeLibrary",
+            "previewCodeLibraryLegacy",
+            "applyCodeLibraryLegacy",
+        ] {
+            assert!(!operations.iter().any(|operation| operation.name == name));
+        }
+    }
 
     #[test]
     fn favorites_keep_legacy_data_and_reject_a_stale_edit() {

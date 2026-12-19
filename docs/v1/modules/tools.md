@@ -9,4 +9,4 @@
 - 自定义工具验收覆盖旧文件显式导入、稳定 ID、有序收藏、编辑后保存、删除后移除收藏、取消和重开。原版实际 store 已用私有副本复跑，正式接入待独立前审。[原版自定义工具调查](../reviews/tools-custom-links-pre.md)
 - 时间戳已接入正式 Tools 页面。macOS 1200×800 纽约与 UTC、800×600 中文深色已跑两向转换、单位、日期输入、历史秒级时区、日历导航、嵌套时间选择、清空和重开。当前时间复制的系统剪贴板验证与同状态视觉对照仍待完成。[迁移条目](../migration/tools/timestamp.json) · [复现记录](../evidence/macos/tools-timestamp.md) · [独立后审](../reviews/tools-timestamp-post.md)
 - Hash Text 保留 Crypto 分类、原版八种算法和共同编码选择，`SHA3` 标签按历史实现计算 Keccak-512。四种编码在 Rust 中依据输入 UTF-8 字节生成，单行复制调用原生剪贴板。macOS 800×600 与 1200×600 实窗已验证空输入、八种算法、四种编码、滚动及系统剪贴板。标签内容区按原版 `w-16` 为 64px，外层 prepend 槽保留左右各 20px 内边距。固定原版源码与运行结果已核对，原版隔离 Electron 同状态截图仍待宿主挂载恢复。[原版调查](../reviews/tools-hash-text-pre.md) · [macOS 证据](../evidence/macos/tools-hash-text/README.md) · [独立后审](../reviews/tools-hash-text-post.md)
-- Code Library 验收覆盖旧片段与分组、按语言选择、批量操作及读写失败恢复。原版真实 IndexedDB 已复跑，确认快速修改会重复保存，读失败后未重试。正式接入待独立前审。[原版代码库调查](../reviews/tools-code-library-pre.md)
+- 2026-12-19 用户明确取消代码图书馆（CodeLibrary）、代码演练场（CodePlay）及网站抓取（SiteSucker）。原版仍有这三个注册入口；新版 V1 移除专属页面、桥接操作、存储及导入实现。已有用户数据保留在原位置，旧收藏仅展示当前注册工具，显式旧版工具导入跳过上述三个已取消的收藏 ID。[范围记录](../migration/tools/excluded.json)

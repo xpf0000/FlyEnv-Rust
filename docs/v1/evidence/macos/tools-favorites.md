@@ -7,3 +7,12 @@ macOS arm64，普通 `App.tsx` 入口，1200×800pt 英文浅色窗口。固定�
 - Base64 首次尚未收藏，左树直接显示按原版序号排列的分类项。[窗口](tools/tools-base64.png)
 - URI 已有 Base64 收藏，左树仍保留 Converter 里的同名入口。[窗口](tools/tools-uri.png)
 - URL 同态显示收藏，两个查询项的名称和值分别可选、可复制。[窗口](tools/tools-url.png)
+
+## 2026-12-19 撤项回归
+
+用户明确取消 CodeLibrary、CodePlay、SiteSucker。移除已有 CodeLibrary 专用前后端实现、桥接口、词条、专用测试与导入工具；原版登记保留 N/A。原数据文件不参与删除。
+
+- macOS arm64，`cargo test --locked -p flyenv-tools --lib` 14 项通过（包括并行 JSON 工作包的三项转换测试）。已撤路由、旧版导入及未知 ID 保留均覆盖。
+- `python3 -B scripts/check-wire.py --write --self-test`、`python3 -B scripts/check-architecture.py --runtime --self-test`、`python3 -B scripts/check-migration.py --self-test` 退出 0。TypeScript `../FlyEnv/node_modules/.bin/tsc --noEmit -p tsconfig.json` 退出 0。
+- `PATH="$HOME/.cargo/bin:$PATH" python3 -B tests/ui/verify-tools.py` 首次等待 nav-tools 失败，侧栏变长后未滚动到工具箱。测试入口加侧栏滚动后，两次正常 1200×800 AppKit 窗口均通过。既有收藏、撤项 ID 不出现在首页或侧栏、最后一个有效收藏取消后空分类消失，存储仍保留原有未知及撤项 ID。
+- 独立 reviewer code_library_review 审核当前删除 diff，PASS。原版用户自定义链接使用 UUID；人为构造与已撤原版 ID 重合的自定义链接仍作为普通用户链接处理。
