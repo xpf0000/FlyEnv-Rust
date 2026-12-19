@@ -32,4 +32,5 @@ module.exports = async ({root,w,js,until,wait}) => {
   const values=await js("Array.from(document.querySelectorAll('.host-edit.tools input'),n=>n.value)")
   for (const value of ['https:','user','pass','[::1]','3000','/a','tag','two','space','a b']) assert.ok(values.includes(value),value)
   await shot('url')
+  await require('./tools-timestamp-captures.cjs')({root,w,js,until,wait})
 }

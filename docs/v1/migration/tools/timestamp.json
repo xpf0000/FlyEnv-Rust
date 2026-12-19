@@ -1,0 +1,44 @@
+[
+  {
+    "id": "tools.unix-timestamp",
+    "owner": "Tools directory / local timestamp conversion",
+    "source": [
+      "src/render/components/Tools/Timestamp/Module.ts",
+      "src/render/components/Tools/Timestamp/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/Timestamp.tsx",
+      "src/modules/Tools/TimestampDate.ts",
+      "src/modules/Tools/TimestampCalendar.tsx",
+      "src/modules/Tools/TimestampTimePicker.tsx"
+    ],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory",
+      "local time and locale",
+      "native clipboard"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-timestamp-pre.md",
+      "post": "docs/v1/reviews/tools-timestamp-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-timestamp.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tools-timestamp.py --width 1200 --timezone America/New_York --screenshots-dir /tmp/flyenv-timestamp-final; python3 tests/ui/verify-tools-timestamp.py --width 1200 --timezone UTC --screenshots-dir /tmp/flyenv-timestamp-current-utc; python3 tests/ui/verify-tools-timestamp.py --width 800 --zh-dark --timezone UTC --screenshots-dir /tmp/flyenv-timestamp-current-zh-dark",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-timestamp.md"
+      }
+    }
+  }
+]

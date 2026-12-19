@@ -1,0 +1,67 @@
+[
+  {
+    "id": "tools.hash-text",
+    "owner": "Tools directory / offline text digests",
+    "source": [
+      "src/render/components/Tools/HashText/Module.ts",
+      "src/render/components/Tools/HashText/index.vue",
+      "src/render/components/Tools/HashText/store.ts"
+    ],
+    "implementation": [
+      "crates/modules/tools/src/converters.rs",
+      "crates/modules/tools/src/lib.rs",
+      "crates/application/src/lib.rs",
+      "src/modules/Tools/HashText.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/Client.ts",
+      "src/modules/Tools/Wire.ts",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/lang.ts"
+    ],
+    "acceptance": "docs/v1/modules/tools.md",
+    "depends": [
+      "tools.converter-directory",
+      "UTF-8 byte identity",
+      "native clipboard"
+    ],
+    "strategy": "ADAPT",
+    "status": "IMPLEMENTED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-hash-text-pre.md",
+      "post": "docs/v1/reviews/tools-hash-text-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tools-hash-text/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tools-hash-text.py --width 800 --screenshots-dir docs/v1/evidence/macos/tools-hash-text; python3 tests/ui/verify-tools-hash-text.py --width 1200 --screenshots-dir docs/v1/evidence/macos/tools-hash-text",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-hash-text/README.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hash_text_pre_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "timestamp_post_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "finding": "原版 Electron 同状态截图未能捕获，像素级视觉对照尚未完成。",
+        "resolution": "继续保留为待验证限制，不能据源码和新版截图声称像素级对齐。"
+      }
+    ]
+  }
+]

@@ -18,8 +18,8 @@ export function queryTool<T>(read: () => () => Promise<T>, receive: (value: T | 
   })
 }
 
-export function copyValue(text: string) {
+export function copyValue(text: string, successKey = "copied") {
   void Clipboard.writeText(text).then(result => {
-    notify(result === "failed" ? "clipboardError" : "copied", undefined, result === "failed")
+    notify(result === "failed" ? "clipboardError" : successKey, undefined, result === "failed")
   }, fail)
 }

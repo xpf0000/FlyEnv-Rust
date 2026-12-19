@@ -1,0 +1,11 @@
+base64 [[".el-tree",319,97,216,180],[".host-edit.tools",563,85,594,686],[".host-edit.tools .el-card",563,140,594,508],[".host-edit.tools textarea",584,299,552,115],[".host-edit.tools input",706.0625,235,0,0]]
+uri [[".el-tree",319,97,216,240],[".host-edit.tools",563,85,594,686],[".host-edit.tools .el-card",563,140,594,374],[".host-edit.tools textarea",584,249,552,73],null]
+url [[".el-tree",319,97,216,240],[".host-edit.tools",563,85,594,686],[".host-edit.tools .el-card",563,140,594,572],null,[".host-edit.tools input",595,192,530,30]]
+timestamp-1200-en-light-empty {"timezone":"America/New_York","width":1200,"height":800,"current":"rgb(1, 204, 116)","rows":[[563,160,594,136],[563,336,594,32],[563,408,594,32]]}
+Timestamp after change and blur [ '2024-11-03 01:30:00', '1730611800' ]
+timestamp-1200-en-light {"timezone":"America/New_York","width":1200,"height":800,"current":"rgb(1, 204, 116)","rows":[[563,160,594,136],[563,336,594,32],[563,408,594,32]]}
+timestamp-1200-en-light-calendar {"timezone":"America/New_York","width":1200,"height":800,"current":"rgb(1, 204, 116)","rows":[[563,160,594,136],[563,336,594,32],[563,408,594,32]]}
+timestamp-1200-en-light-clock {"timezone":"America/New_York","width":1200,"height":800,"current":"rgb(1, 204, 116)","rows":[[563,160,594,136],[563,336,594,32],[563,408,594,32]]}
+timestamp-800-zh-dark-calendar-empty {"timezone":"UTC","width":800,"height":600,"current":"rgb(1, 204, 116)","rows":[[88,160,669,136],[88,336,669,32],[88,408,669,32]]}
+timestamp-800-zh-dark {"timezone":"UTC","width":800,"height":600,"current":"rgb(1, 204, 116)","rows":[[88,160,669,136],[88,336,669,32],[88,408,669,32]]}
+Timestamp typed input, Enter, blur, Escape, clearing, and DST passed.

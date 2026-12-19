@@ -26,6 +26,16 @@ pub use settings::data_dir;
 use std::{path::PathBuf, sync::Arc};
 use terminal::TerminalRuntime;
 
+/// Local time-zone offset at a Unix millisecond, including historical seconds.
+pub fn local_time_offset(epoch: f64) -> Option<i32> {
+    use chrono::TimeZone;
+    if !epoch.is_finite() || epoch.abs() > 8_640_000_000_000_000.0 {
+        return None;
+    }
+    let date = chrono::DateTime::from_timestamp_millis(epoch as i64)?;
+    Some(chrono::Local.offset_from_utc_datetime(&date.naive_utc()).local_minus_utc() * 1000)
+}
+
 pub struct AppContext {
     app_log: app_log::AppLog,
     plugins: Arc<plugins::Catalog>,
