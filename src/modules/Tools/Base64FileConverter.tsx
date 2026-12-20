@@ -89,7 +89,7 @@ function Page() {
             if (path && !dialog()) void reader.load(path)
           }}>
           <Button testID="b64-open" class={button + " mb-4 h-[149px] gap-3 border-2 border-dashed " +
-            (dragging() ? "border-primary bg-accent" : "border-border")} disabled={dialog()} onPress={choose}>
+            (dragging() ? "border-primary bg-accent" : "border-border dark:border-foreground")} disabled={dialog()} onPress={choose}>
             <Image class="size-12 object-contain tint-foreground" src={upload} />
             <Text class={font}>{tr("fileDrop")}</Text>
           </Button>

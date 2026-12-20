@@ -14,8 +14,8 @@ try child.run()
 child.waitUntilExit()
 let after = board.changeCount
 guard after != before else { print("No system write"); exit(3) }
-let text = board.string(forType: .string)
-guard ["data:application/octet-stream;base64,AP/+gA==", ""].contains(text ?? ""), board.changeCount == after else {
+guard let text = board.string(forType: .string),
+      text == "data:application/octet-stream;base64,AP/+gA==" || (child.terminationStatus != 0 && text.isEmpty) else {
     print("Unexpected clipboard change")
     exit(4)
 }
@@ -24,6 +24,7 @@ let items = saved.map { values in
     for (type, data) in values { item.setData(data!, forType: type) }
     return item
 }
+guard board.changeCount == after else { exit(4) }
 board.clearContents()
 if !items.isEmpty && !board.writeObjects(items) { fatalError("Restore failed") }
 print("Restored pasteboard")

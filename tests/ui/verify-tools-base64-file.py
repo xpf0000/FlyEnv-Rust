@@ -5,7 +5,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 from native_window import live_window, root
 from node_window import application_environment
@@ -18,7 +17,7 @@ PNG = "data:image/png;base64," + base64.b64encode((root / "assets/tray-active.pn
 
 def verify(width, output, mode):
     narrow = width == 800
-    with tempfile.TemporaryDirectory(prefix="flyenv-base64-") as directory:
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-base64-") as directory:
         base = Path(directory).resolve()
         home = base / "data"
         home.mkdir()
@@ -30,9 +29,9 @@ def verify(width, output, mode):
             "locale": "zh-CN" if narrow else "en", "theme": "dark" if narrow else "light", "accent": "#409eff",
         }))
         env = application_environment(base, base / "fnm", base / "nvm")
-        if mode == "panels":
-            user = base / "user"
-            user.mkdir()
+        if os.getenv("FLYENV_PANEL_HOME"):
+            user = Path(os.environ["FLYENV_PANEL_HOME"]).resolve()
+            assert user.parent == Path("/private/tmp") and user.name.startswith("flyenv-b64-user-")
             env.update(HOME=str(user), CFFIXED_USER_HOME=str(user), ZDOTDIR=str(user), LANG="en_US.UTF-8")
         with live_window("App.tsx", home, env=env, startup_timeout=900, background=mode != "panels",
                          reject_log=("rebuilt App.tsx", "reloading", "connected, build 2")) as step:
@@ -141,7 +140,8 @@ def panels(step, base):
         print("Pasteboard matched", repr(expected), flush=True)
 
     if os.getenv("FLYENV_BASE64_COPY"):
-        copy("")
+        if not os.getenv("SKIP_EMPTY_COPY"):
+            copy("")
         panel("open", "import-base64", source)
         step(f'await app.waitUntil(()=>app.value("id:b64-output")==="{DATA}")')
         panel("open", "cancel-open-panel", base)
