@@ -39,3 +39,11 @@ Reviewer /root/review 在查看本轮新实现前，独立从 ../FlyEnv c39c72df
 - **mysql.packages 排序**。src/render/components/VersionManager/brew/setup.ts 的 tableData 按可用 version 降序，首段保留，后续逐段 parseInt、无数字视作 00、小于十补零，拼接后转整数，等键保持输入顺序。以 9.7.1、8.4.9、8.0.46 和多位小版本检验，不能按公式名或已安装优先。
 - **mysql.packages 安装窗口**。brew/index.vue 点击安装/卸载调用 handleBrewVersion，UpgradeDialog 用于升级。原版直接进入 PackageTerminal.vue，在版本页替换列表，顶端状态和可滚动错误、中间可伸缩 PTY、底部运行时取消和完成确认。Controller.ts、UpgradeController.ts 保留全局单任务和跨页重挂，不能将卸载视图当取消。成功或带退出码失败刷新安装及目录，独立呈现刷新错误；已取消且刷新正常自动收起。a9c8714d 和 scripts/homebrew-upgrade-{controller,transport}-test.ts 追踪共享终端和确认、取消。用隔离程序验证，不操作真实系统包，保留产品的受控授权边界。
 - **mysql.entry 其他版本**。ServiceManager/index.vue 和 setup.ts 区分稳定 run 与过渡 running。src/render/style/index.scss:2769、2894 的非当前启动按钮默认隐藏，鼠标进入整行才显示；当前运行版本显示停止、重启。点击版本文本只 emit，Mysql/Index.vue 未接。独占操作忙时锁列，稳定运行不锁其他版本启动。core/Module/ModuleInstalledItem.ts → Module.ts 的 startSingleFlight 与 onItemStart 先等停止成功，再切换当前 path/version/bin、启动目标、校验正 PID，旧停止失败或请求超时不得迟到修改。292a6cb0 引入单飞，043533fa:scripts/module-lifecycle-single-flight-test.ts 在 885e2c2b 删除前验证旧服务全停、并发首个请求生效、结束释放。需实测非当前行悬停、点击、真实进程换代与失败边界。
+
+### 反馈增量前审 · MySQL 扫描与服务页
+
+Reviewer /root/review 仅依据 ../FlyEnv c39c72dfa6bbfcd61c65fae29231b99460e8bc7c 调查，已在核对本轮实现前发送行为清单。
+
+- **mysql.entry / S1 扫描**。src/fork/module/Version/index.ts 的 allInstalledVersions 先清本批目录缓存，Mysql/index.ts 通过 util/Version.ts 扫 PATH、系统与自定义目录、AppDir、MacPorts 的 /opt/local/lib/mysql*/bin 和各 Homebrew Cellar。Cellar 来源包括标准目录、配置值、brew/nb 路径推导、--cellar 和 --prefix；枚举名称包含 mysql 的目录下所有版本，未链接版本也应可见。mysqld_safe 真实路径去重、排除 mariadb，以同目录 mysqld -V 的 Ver 数字段确定引擎版本，按数字版本降序。探测失败保留版本诊断。历史 817241a3 的二进制探测缓存与扫描目录缓存分离，安装后应发现新路径并保留未变化版本的缓存收益。
+- **mysql.packages**。mysql@8.4/8.4.13_1 是安装路径和包修订身份。服务行以引擎实际输出为准，不能因目录含下划线或无 opt 链接而漏报。brewInfoJson 返回 stable 供可用列，Brew/UpgradeCatalog.ts 分别保存 installedVersions 与包含 revision 的 availableVersion，brew/index.vue 已装列优先显示安装版本清单，缺升级信息才退回勾选。核对正式入口扫描、刷新及真实启动时二进制、数据目录与 8.4 系列对应。
+- **mysql.entry / mysql.phpmyadmin**。ServiceManager/index.vue 头部从左至右为标题、24px FolderAdd、tool-left，最右刷新。Mysql/Index.vue 插槽使用 29×29、viewBox 0 0 1024 1024 的三色内联 SVG（#CCCCCC、#6C78AF、#FB9800），600ms 顶部 phpMyAdmin 提示，点击停止冒泡并打开。服务卡片以表格结束，无 socket 文本和运行/PID 底栏。侧栏和行停止/重启图标继续反馈服务状态。展示差异不改变实际受管端点、进程监管和 phpMyAdmin 绑定。
