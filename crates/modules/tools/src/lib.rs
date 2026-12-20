@@ -4,6 +4,7 @@ mod converters;
 mod encrypt_decrypt_text;
 mod image_compress;
 mod json_converter;
+mod jwt;
 mod legacy;
 mod mime;
 mod qr;
@@ -312,6 +313,8 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("parseUrl", converters::url),
             ModuleOperation::new("convertUriComponent", converters::uri_component),
             ModuleOperation::new("hashText", converters::hash_text),
+            ModuleOperation::new("jwtSign", jwt::sign),
+            ModuleOperation::new("jwtRead", jwt::read),
             ModuleOperation::new("startRsa", |args| self.rsa.start(args)),
             ModuleOperation::new("pollRsa", |args| self.rsa.poll(args)),
             ModuleOperation::new("cancelRsa", |args| self.rsa.cancel(args)),

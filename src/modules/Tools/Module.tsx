@@ -16,6 +16,7 @@ import { createBase64Tool, createUriTool, createUrlTool } from "./Converter"
 import { createImageCompressTool } from "./ImageCompress/Index"
 import { createEscapeHtmlTool } from "./EscapeHTML"
 import { createEncryptDecryptTextTool } from "./EncryptDecryptText"
+import { createJwtTool } from "./JWT"
 import { createRsaTool } from "./RSAKeyGenerator"
 import { createHashTextTool } from "./HashText"
 import { httpStatusCodesTool } from "./HttpStatusCodes"
@@ -34,7 +35,7 @@ export function createToolsModule(): ModuleDefinition {
   const client = new ModuleClient<Installation, Operations>("tools")
   const definitions = [
     createHashTextTool(client), createEncryptDecryptTextTool(client),
-    ...(platform.os === "macos" ? [createRsaTool(client)] : []), timestampTool,
+    ...(platform.os === "macos" ? [createRsaTool(client)] : []), createJwtTool(client), timestampTool,
     createUrlTool(client), createBase64Tool(client), base64FileTool, createUriTool(client),
     createJsonConverterTool(client), createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
     createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(),

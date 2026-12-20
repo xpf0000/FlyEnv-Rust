@@ -56,6 +56,17 @@ export interface RsaPair {
   publicKey: string
   privateKey: string
 }
+export type JwtAlgorithm = "none" | "HS256" | "HS384" | "HS512"
+export interface JwtInput {
+  algorithm: JwtAlgorithm
+  secret: string
+  header: string
+  payload: string
+}
+export interface JwtParts {
+  header: string
+  payload: string
+}
 export interface HashTextInput {
   text: string
 }
@@ -129,6 +140,8 @@ export interface Operations {
   convertBase64: { args: Base64Input; result: Conversion }
   parseUrl: { args: UrlInput; result: UrlParts }
   convertUriComponent: { args: UriInput; result: Conversion }
+  jwtSign: { args: JwtInput; result: Conversion }
+  jwtRead: { args: JwtParts; result: JwtParts }
   hashText: { args: HashTextInput; result: HashDigest[] }
   startRsa: { args: RsaInput; result: RsaJob }
   pollRsa: { args: RsaJob; result: RsaPair | null }

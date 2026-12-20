@@ -41,6 +41,7 @@ registerMessages("tools", {
   regexCheatsheetTitle: ["Regex Cheatsheet", "正则备忘录"],
   escapeHtmlTitle: ["HTML Entity Encode/Decode", "HTML转义"],
   chmodCalculatorTitle: ["Chmod Calculator", "Chmod计算器"],
+  jwtTitle: ["JWT Encode/Decode", "JWT 编码/解码"],
   rsaTitle: ["RSA Key/Pair Generator", "RSA密钥对生成器"],
   rsaError: ["Could not generate the key pair. Try refreshing.", "密钥对生成失败，请刷新重试。"],
   rsaBits: ["Use a multiple of 8 from 512 to 16384.", "请输入 512 到 16384 之间的 8 的倍数。"],

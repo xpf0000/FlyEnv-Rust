@@ -72,6 +72,13 @@ pub fn samples(app: &AppContext) -> Value {
         json!({"direction":"encode","text":"a b+"}),
     );
     assert_eq!(uri["result"], json!({"text":"a%20b%2B"}));
+    let signed = sample(
+        "jwtSign",
+        json!({"algorithm":"none","secret":"","header":"{}","payload":"{}"}),
+    );
+    assert_eq!(signed["result"]["text"], "e30.e30.");
+    let parsed = sample("jwtRead", json!({"header":"e30","payload":"e30"}));
+    assert_eq!(parsed["result"]["payload"], "{}");
     let hashes = sample("hashText", json!({"text":"abc"}));
     assert_eq!(
         hashes["result"]
@@ -260,7 +267,7 @@ pub fn samples(app: &AppContext) -> Value {
     assert!(exported.is_file());
     let capture = sample("capturer", json!({"action":"load","key":[],"dir":"","name":"","chinese":false}));
     assert_eq!(capture["result"]["name"], "flyenv-capturer-{timestamp}");
-    let mut operations = json!({"generateQr":qr,"capturer":capture,"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply});
+    let mut operations = json!({"generateQr":qr,"capturer":capture,"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"jwtSign":signed,"jwtRead":parsed,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply});
     operations
         .as_object_mut()
         .unwrap()

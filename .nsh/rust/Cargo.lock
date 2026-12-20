@@ -2723,6 +2723,7 @@ dependencies = [
  "flyenv-shared",
  "fontdue",
  "getrandom 0.4.4",
+ "hmac",
  "image",
  "indexmap",
  "json5",
