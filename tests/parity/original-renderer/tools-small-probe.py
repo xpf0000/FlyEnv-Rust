@@ -60,6 +60,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=HERE.parents[3] / "FlyEnv")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
-    parser.add_argument("--scenario", choices=["tools-small", "keycode"], default="tools-small")
+    parser.add_argument("--scenario", choices=["tools-small", "keycode", "base64-file"], default="tools-small")
     args = parser.parse_args()
     capture(args.original_checkout.resolve(), args.screenshots_dir.resolve(), scenario=args.scenario)

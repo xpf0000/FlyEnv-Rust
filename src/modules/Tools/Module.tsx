@@ -1,3 +1,4 @@
+import { base64FileTool } from "./Base64FileConverter"
 import { Image, openUrl, platform, reduceMotion, Scroll, signal, Text, View, windowSize, type JSX, type KeyEvent } from "nsh"
 import { Button, Dialog, Input } from "nsh/base"
 import type { Installation } from "../../bridge"
@@ -32,7 +33,7 @@ export function createToolsModule(): ModuleDefinition {
   const client = new ModuleClient<Installation, Operations>("tools")
   const definitions = [
     createHashTextTool(client), createEncryptDecryptTextTool(client), timestampTool,
-    createUrlTool(client), createBase64Tool(client), createUriTool(client),
+    createUrlTool(client), createBase64Tool(client), base64FileTool, createUriTool(client),
     createJsonConverterTool(client), createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
     createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(),
     createQrTool(client),

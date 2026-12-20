@@ -2322,6 +2322,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "flyenv-application",
+ "mime_guess",
  "nsh-base",
  "nsh-core",
  "serde_json",

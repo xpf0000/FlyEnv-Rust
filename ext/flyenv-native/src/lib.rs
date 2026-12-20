@@ -1,3 +1,4 @@
+mod base64_file;
 mod highlight;
 #[cfg(target_os = "macos")]
 mod http_serve_drop;
@@ -75,6 +76,47 @@ async fn export_qr(destination: std::path::PathBuf, response: String) -> Result<
 
 #[module]
 impl FlyEnv {
+    /// Read the first dropped file or ask for a single file.
+    pub async fn import_base64_file(path: Option<String>) -> Result<Option<String>, String> {
+        let path = if let Some(path) = path {
+            std::path::PathBuf::from(path)
+        } else {
+            let Some(path) = pick_paths(nsh_core::file_dialog::OpenDialog::files())
+                .await?
+                .and_then(|paths| paths.into_iter().next())
+            else {
+                return Ok(None);
+            };
+            path
+        };
+        blocking(move || {
+            base64_file::encode(&path)
+                .map(Some)
+                .map_err(|e| failure("read", e))
+        })
+        .await
+        .map_err(|e| failure("worker", e))?
+    }
+
+    /// Decode canonical payload only. The native panel owns overwrite confirmation.
+    pub async fn export_base64_file(payload: String) -> Result<bool, String> {
+        let dialog = nsh_core::file_dialog::SaveDialog::new().file_name("base64.bin");
+        let Some(path) = pick_save_path(dialog).await? else {
+            return Ok(false);
+        };
+        let saved = blocking(move || {
+            let bytes = base64_file::decode(&payload).map_err(|e| failure("base64", e))?;
+            context()?
+                .export_media_snapshot(&path, &bytes)
+                .map(|()| path)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        reveal_path(saved).await.map_err(|e| failure("reveal", e))?;
+        Ok(true)
+    }
+
     /// System time-zone offset in milliseconds at a Unix millisecond.
     pub fn local_time_offset(epoch: f64) -> Option<i32> {
         flyenv_application::local_time_offset(epoch)
