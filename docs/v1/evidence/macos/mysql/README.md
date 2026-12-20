@@ -33,3 +33,13 @@ b7338706 生产代码。用 tests/ui/verify-mysql.py 的 App.tsx 后台 AppKit �
 - R1 7135723f 窗口 63280。python3 -B tests/ui/verify-mysql.py /tmp/mysql-reset --scenario reset。取消维护后 PID 不变且无管理记录；生成测试值只更新本地记录时原 PID 未变，列表出现错误与重试。确认重置后验证 PID 更新、列表恢复、[抽屉状态](recovery.png)及最终停服。真实新旧口令、逐用户及多库导回另见 [DB-ACCOUNT.1–4、DB-RESET.1–2、DB-BACKUP.1–3](../mysql-management.md)。
 - L1 使用 ohmyrust doctor --json --cwd .、cargo check --locked -p flyenv-mysql-family、cargo clippy --locked -p flyenv-mysql-family --all-targets -- -D warnings、nsh check 和针对 Composition.ts 的 TypeScript 检查。只执行目标检查，未运行全 workspace gate。
 - L2 组合根注入 Hosts 与 MySQL 实现。首次架构检查指出跨模块私有导入，改由 Composition 组合后 python3 scripts/check-architecture.py --runtime 和 --self-test 通过。python3 scripts/check-wire.py --write --self-test 初版 583 方法，因增加 bindAdminSite 补跑后 81 DTO/枚举、584 方法，错误样本被拒绝。管理操作只暴露给 mysql，MariaDB 不注册。状态型 wire 外形夹具另有真实调用验证。冻结 SHA 后仅文档更新不失效。
+
+## 用户反馈后的冻结验收
+
+P3 旧截图与只检查行存在的断言失效，以下证据替换该结论。生产代码 03f8036e 和 6330d175，后续 499ae4eb 只修订测试。运行 python3 -B tests/ui/verify-mysql.py /tmp/myfinal --scenario 加下列场景名，App.tsx 1200×800，独立根，拒绝热重载。
+
+- P3 packages 64052。真实管理器只读，[中文列表](brew.png) 严格断言 mysql、mysql@9.7、mysql@8.4、mysql@8.0 的全序和更新按钮。已安装 9.6.0。[切至 MacPorts](port.png) 仍列出 mysql57，显示本机索引过期的警告。63745 的 waitUntil 返回数字，改为布尔后 63897 英文通过。64003 中文设置漏填 accent，修复夹具后 64052 同时断言中文表头和没有错误。
+- P4 install 63971。隔离脚本 tests/fixtures/mysql-catalog/brew 读写临时标志，用真实 PTY 和普通产品按钮执行。脚本声明真实 Cellar 位置以验证同根守卫，不调用系统 brew。增加三段伪版本 8.91.0 验证原版排序键。[安装](install.png) 替换列表，从服务页[返回](reattached.png) 后保持输出。[成功](finished.png) 确定后恢复列表，确认卸载，随后模拟[失败 17](failed.png) 与取消自动回表，命令计数无重放。
+- P5 install 63971。[安装未结束时从服务页启动](parallel.png) 实际 9.6.0，PID 51296。卸载测试版本、失败和取消后 PID 不变，最终停服。63860 初验后增加目标符号链接保护、禁用获取 PTY 前的取消，因而在 63971 重新验证。cargo test --locked -p flyenv-core --lib package_manager 通过 50 项，含同目标、近似名称、符号链接、依赖与缺失路径。普通写入之间继续串行。没有实际安装、更新或删除本机系统包。
+- E4 switch 64065。同一临时端口，9.6.0 PID 53081 运行时[悬停目标行](hover.png)，点击启动后[切至 5.7.44](switched.png) PID 53157。检查旧 PID 文件已消失、进程路径、数据目录和停服回收。64005 二次打开配置时保留常用页，等待原文编辑器超时，改为等待实际可见的端口输入框。
+- L1/L2 增量通过 cargo clippy --locked -p flyenv-core -p flyenv-mysql-family --all-targets -- -D warnings、nsh check、TypeScript Composition.ts、python3 scripts/check-architecture.py --runtime 和 --self-test。沿用 P1、P2 与 SQL 验收。未更改跨桥序列化字段，BrewLookup 是模块内部声明。

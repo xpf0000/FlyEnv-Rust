@@ -59,6 +59,11 @@
         "id": "E3",
         "result": "PASSED",
         "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "E4",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
       }
     ],
     "evidence": [
@@ -134,16 +139,27 @@
     "owner": "MySQL package catalog",
     "source": [
       "src/fork/module/Mysql/index.ts",
-      "src/render/components/VersionManager/port/setup.ts"
+      "src/render/components/VersionManager/port/setup.ts",
+      "src/render/components/VersionManager/brew/setup.ts",
+      "src/render/components/VersionManager/brew/PackageTerminal.vue",
+      "src/render/components/VersionManager/brew/UpgradeController.ts"
     ],
     "implementation": [
       "crates/modules/mysql-family/src/lib.rs",
-      "src/modules/MySQLFamily/Module.tsx"
+      "src/modules/MySQLFamily/Module.tsx",
+      "src/components/VersionManager/PackageSources.ts",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "src/components/VersionManager/brew/Updates.ts",
+      "src/components/VersionManager/ManagerContent.tsx",
+      "src/components/VersionManager/ManagerTable.tsx",
+      "crates/core/src/package_manager/catalog/installation.rs",
+      "crates/core/src/package_manager/catalog/operation.rs"
     ],
     "acceptance": "docs/v1/modules/mysql.md",
     "depends": [
       "CatalogOperations",
-      "TerminalSessions"
+      "TerminalSessions",
+      "BrewUpdates"
     ],
     "strategy": "ADAPT",
     "status": "VERIFIED",
@@ -170,6 +186,10 @@
       {
         "stage": "post",
         "resolution": "Preserve manager path receipt. Isolated PTY exercised both port names and nonzero exit."
+      },
+      {
+        "stage": "post",
+        "resolution": "Replaced incomplete P3 with full catalog order and added inline terminal lifecycle and independent rack admission."
       }
     ],
     "assertions": [
@@ -185,6 +205,16 @@
       },
       {
         "id": "P3",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "P4",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "P5",
         "result": "PASSED",
         "evidence": "docs/v1/evidence/macos/mysql/README.md"
       }

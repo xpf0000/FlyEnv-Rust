@@ -82,7 +82,7 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 
 ### 验证 MySQL 单模块
 
-从 [MySQL 验收入口](v1/modules/mysql.md) 定位断言与冻结版本。使用已装的 mysqld 和同目录客户端，按 [管理测试](v1/evidence/macos/mysql-management.md) 设置 FLYENV_TEST_MYSQL_BIN。窗口使用 python3 -B tests/ui/verify-mysql.py /tmp/mysql-checks，按需加 --scenario reset、packages 或 site，site 还需 --php 指向 php-fpm。脚本新建临时根、端口和测试账号，输出目录放在仓库外。site 会下载校验过的 phpMyAdmin，仅在测试根建站，不改系统 hosts。
+从 [MySQL 验收入口](v1/modules/mysql.md) 定位断言与冻结版本。使用已装的 mysqld 和同目录客户端，按 [管理测试](v1/evidence/macos/mysql-management.md) 设置 FLYENV_TEST_MYSQL_BIN。窗口使用 python3 -B tests/ui/verify-mysql.py /tmp/mysql-checks，按需加 --scenario reset、packages、install、switch 或 site。packages 对应验收日的四个真实公式和更新按钮，目录变动后需对照可用版本检查预期。install 使用隔离 brew 和实际 Homebrew mysql，switch 另需 MacPorts mysql57，site 还需 --php 指向 php-fpm。脚本新建临时根、端口和测试账号，输出目录放在仓库外。site 会下载校验过的 phpMyAdmin，仅在测试根建站，不改系统 hosts。
 
 ### 验证 Unix 定时任务
 
