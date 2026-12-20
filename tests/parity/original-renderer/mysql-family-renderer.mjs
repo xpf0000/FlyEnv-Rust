@@ -7,6 +7,7 @@ import "./src/render/style/index.scss"
 import "./src/render/style/dark.scss"
 import "./src/render/style/light.scss"
 import { editor } from "monaco-editor/esm/vs/editor/editor.api.js"
+import { overlays } from "./mysql-family-adapters.mjs"
 import MySQL from "./src/render/components/Mysql/Index.vue"
 import MariaDB from "./src/render/components/MariaDB/Index.vue"
 import Icon from "./src/render/components/VueSvgIcon/use.vue"
@@ -31,6 +32,7 @@ const app = createApp({
   render: () =>
     h("div", { id: "container", style: { display: "flex", height: "100vh" } }, [
       h(Symbols),
+      ...overlays.value,
       h(
         "div",
         {

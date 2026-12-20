@@ -1,0 +1,36 @@
+import { registerMessages, t } from "../../lang"
+
+registerMessages("mysqlManage", {
+  root: ["root password", "root密码"],
+  change: ["Change {user} password", "修改{user}密码"],
+  save: ["Update password", "更新密码"],
+  reset: ["Reset password", "重置密码"],
+  resetConfirm: ["Change the MySQL password for {user} and restart this instance?", "确定更改 MySQL 用户 {user} 的密码并重启此实例？"],
+  hint: ["Update saves the password in FlyEnv only. Reset changes the MySQL account.", "更新仅保存到 FlyEnv。重置会更改 MySQL 账号的密码。"],
+  stopped: ["Please run MySQL first", "请先运行 MySQL"],
+  name: ["Database name", "数据库名"],
+  add: ["Add database", "添加数据库"],
+  dbPlaceholder: ["Please enter database name", "请输入数据库名称"],
+  dbInvalid: ["Use 3–64 letters, digits or underscores, starting with a letter.", "数据库名必须以字母开头，3–64个字符，只能包含字母、数字和下划线"],
+  charset: ["Character set", "字符集"],
+  collation: ["Collation", "排序规则"],
+  default: ["Server default", "服务器默认"],
+  user: ["Username", "用户名"],
+  userPlaceholder: ["Please enter username", "请输入用户名"],
+  userInvalid: ["Use 3–32 letters, digits or underscores, starting with a letter.", "用户名必须以字母开头，3–32个字符，只能包含字母、数字和下划线"],
+  password: ["Password", "密码"],
+  generate: ["Generate password", "生成密码"],
+  show: ["Show password", "显示密码"],
+  hide: ["Hide password", "隐藏密码"],
+  invalid: ["Use at least 3 characters without Chinese characters, quotes or ampersands.", "密码至少3个字符，不能包含中文、引号或 &"],
+  mark: ["Comment", "备注"],
+  backup: ["Database backup", "数据库备份"],
+  dir: ["Save location settings", "保存地址设置"],
+  all: ["Select all databases", "选择全部数据库"],
+  empty: ["No Data", "暂无数据"],
+  success: ["Success", "操作成功"],
+  copied: ["Copied to clipboard", "已复制到剪贴板"],
+  changed: ["Instance changed. Reopen this form.", "实例已变更，请重新打开此表单。"],
+})
+
+export const tr = (key: string, params?: Record<string, string>) => t("mysqlManage." + key, params)

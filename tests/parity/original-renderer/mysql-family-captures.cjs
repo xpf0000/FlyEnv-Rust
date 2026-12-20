@@ -18,6 +18,21 @@ module.exports = async ({ root, w, until, js, wait }) => {
     await wait(250)
     fs.writeFileSync(path.join(root, "original-" + name + ".png"), (await w.webContents.capturePage()).toPNG())
   }
+  if (profiles.mysql.manage) {
+    await open("mysql", "9.6", "9.6")
+    await capture("mysql-service")
+    await js("document.querySelector('.el-table__row td:last-child button.status').dispatchEvent(new MouseEvent('mouseenter'))")
+    await until("Array.from(document.querySelectorAll('.host-list-menu li')).some(li => li.textContent.trim() === 'Manage' && li.offsetWidth)")
+    await js("Array.from(document.querySelectorAll('.host-list-menu li')).find(li => li.textContent.trim() === 'Manage' && li.offsetWidth).click()")
+    await until("document.querySelector('.el-drawer .el-table__empty-text')")
+    await wait(500)
+    await capture("mysql-manage")
+    await js("Array.from(document.querySelectorAll('.el-drawer button')).find(el => el.textContent.trim() === 'Add database').click()")
+    await until("document.querySelector('.el-dialog input')")
+    await wait(500)
+    await capture("mysql-add")
+    return
+  }
   for (const family of ["mysql", "mariadb"]) {
     const { rows, order } = profiles[family]
     assert.equal(rows.length, 2)

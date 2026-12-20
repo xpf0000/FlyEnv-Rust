@@ -1,3 +1,7 @@
+import { mysqlSite } from "../modules/Hosts/MySQLSite"
+import { MysqlCommon } from "../modules/MySQL/Common"
+import Manage from "../modules/MySQL/Manage"
+import { adminSite } from "../modules/MySQL/AdminSite"
 import { market } from "../modules/Setup/Plugins/controller"
 import { beginPluginChange, registerPlugins } from "../plugins/Registry"
 import { FlyEnv } from "flyenv-native"
@@ -140,7 +144,9 @@ export const modules: AppModules = new AppModules(
       pending: () => java.pending() || maven.pending(),
       dispose: () => { java.dispose(); maven.dispose() },
     }
-  }, openLicense), ...createSqlModules(), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createZincSearchModule(), createCloudflaredModule(sessions), createTunnelModule(), ...createAiCliModules(), createN8nModule(), createHermesModule(), createOpenClawModule(), createPodmanModule(), mcp, createPureFtpdModule(sessions), createFtpSrvModule(), createOllamaModule(sessions), createNumaModule(sessions), createCliProxyAPIModule(sessions), createRustFSModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createNeo4jModule(() => { if (modules.select("java")) sessions.hide() }), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(sessions), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }, openLicense), ...createSqlModules(sessions, {
+    MysqlCommon, Manage, site: current => adminSite(mysqlSite(siteVersions, engine => !!modules.get(engine)?.service?.running()), current),
+  }), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createZincSearchModule(), createCloudflaredModule(sessions), createTunnelModule(), ...createAiCliModules(), createN8nModule(), createHermesModule(), createOpenClawModule(), createPodmanModule(), mcp, createPureFtpdModule(sessions), createFtpSrvModule(), createOllamaModule(sessions), createNumaModule(sessions), createCliProxyAPIModule(sessions), createRustFSModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createNeo4jModule(() => { if (modules.select("java")) sessions.hide() }), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(sessions), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

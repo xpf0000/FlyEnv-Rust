@@ -1,4 +1,4 @@
-import { computed, ref } from "vue"
+import { computed, ref, shallowRef, h } from "vue"
 import { AppStore as baseStore, I18nT as commonTranslation } from "./fixture-adapters.mjs"
 import profiles from "./mysql-family-profiles.json"
 
@@ -25,9 +25,19 @@ export const BrewStore = () => ({
 })
 export const AppModuleSetup = () => ({ tab: ref(0), checkVersion() {} })
 export const MysqlStore = () => ({ all: [] })
-export const MySQLManage = { init() {} }
-export function AsyncComponentShow() { throw Error("Unmeasured management window") }
-export const ServiceActionStore = { pathSeting: {}, allPath: [], isInAppEnv: () => false }
+export const MySQLManage = {
+  init() {}, databaseRaw: [], userPassword: {}, databaseSaved: {}, backuping: {},
+  async fetchDatabase() { return [] },
+}
+export const overlays = shallowRef([])
+export const AsyncComponentSetup = () => ({ show: ref(true), closedFn() {} })
+export function AsyncComponentShow(view, props) {
+  if (!profiles.mysql.manage) throw Error("Unmeasured management window")
+  overlays.value = [...overlays.value, h(view, props)]
+  return Promise.resolve()
+}
+export function handleWriteHosts() { throw Error("Read-only capture") }
+export const ServiceActionStore = { fetchPath() {}, pathSeting: {}, allPath: [], isInAppEnv: () => false }
 export const Setup = () => ({
   fetching: ref(false), appStore: AppStore(), versions: ref(rows),
   versionRunning: computed(() => rows.some(row => row.running)),
