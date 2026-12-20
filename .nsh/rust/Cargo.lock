@@ -2719,6 +2719,7 @@ dependencies = [
  "fast_image_resize",
  "flyenv-core",
  "flyenv-module-api",
+ "flyenv-platform",
  "flyenv-shared",
  "fontdue",
  "getrandom 0.4.4",

@@ -13,6 +13,7 @@ csscolorparser = "0.8"
 des = "0.7.0"
 flyenv-core = { path = "../../core" }
 flyenv-module-api = { path = "../../module-api" }
+flyenv-platform = { path = "../../platform" }
 flyenv-shared = { path = "../../shared" }
 fontdue = "0.9"
 getrandom = "0.4"

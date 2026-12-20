@@ -7,6 +7,7 @@ mod json_converter;
 mod legacy;
 mod mime;
 mod qr;
+mod rsa;
 
 use flyenv_core::files;
 use flyenv_module_api::module::{ModuleManifest, ModuleOperation, SoftwareModule};
@@ -106,6 +107,7 @@ struct CustomChange {
 }
 
 pub struct Tools {
+    rsa: rsa::Generator,
     capture: std::sync::Arc<capturer::Capture>,
     images: image_compress::Images,
     owner: ManagedDirectory,
@@ -117,6 +119,7 @@ impl Tools {
         let owner = ManagedDirectory::open(root, MANIFEST.type_flag)?;
         owner.mark_initialized()?;
         Ok(Self {
+            rsa: rsa::Generator::default(),
             capture: capturer::Capture::new(&owner.path, || Ok(false)),
             images: image_compress::Images::new(&owner.path),
             owner,
@@ -286,6 +289,10 @@ impl Tools {
 }
 
 impl SoftwareModule for Tools {
+    fn shutdown(&self) -> Result<()> {
+        self.rsa.stop()
+    }
+
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
@@ -305,6 +312,9 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("parseUrl", converters::url),
             ModuleOperation::new("convertUriComponent", converters::uri_component),
             ModuleOperation::new("hashText", converters::hash_text),
+            ModuleOperation::new("startRsa", |args| self.rsa.start(args)),
+            ModuleOperation::new("pollRsa", |args| self.rsa.poll(args)),
+            ModuleOperation::new("cancelRsa", |args| self.rsa.cancel(args)),
             ModuleOperation::new("encryptText", encrypt_decrypt_text::encrypt),
             ModuleOperation::new("decryptText", encrypt_decrypt_text::decrypt),
             ModuleOperation::new("generateQr", qr::generate),

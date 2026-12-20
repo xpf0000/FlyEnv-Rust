@@ -8,6 +8,36 @@ pub fn samples(app: &AppContext) -> Value {
             .unwrap();
         json!({"args": args, "result": serde_json::from_str::<Value>(&actual).unwrap()})
     };
+    let rsa = if cfg!(target_os = "macos") {
+        assert!(
+            app.request("tools.ext.startRsa", r#"{"bits":513}"#)
+                .is_err()
+        );
+        let start = sample("startRsa", json!({"bits": 2048}));
+        let job = start["result"].clone();
+        let mut poll = sample("pollRsa", job.clone());
+        for _ in 0..200 {
+            if !poll["result"].is_null() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            poll = sample("pollRsa", job.clone());
+        }
+        // Never include generated keys in the exported wire samples.
+        for field in ["publicKey", "privateKey"] {
+            assert!(poll["result"][field].as_str().unwrap().ends_with("\r\n"));
+            poll["result"][field] = json!("redacted");
+        }
+        let cancel = sample("cancelRsa", job);
+        assert_eq!(cancel["result"], false);
+        json!({"startRsa":start,"pollRsa":poll,"cancelRsa":cancel})
+    } else {
+        json!({
+            "startRsa":{"args":{"bits":2048},"result":{"id":1}},
+            "pollRsa":{"args":{"id":1},"result":null},
+            "cancelRsa":{"args":{"id":1},"result":false}
+        })
+    };
     let qr = sample(
         "generateQr",
         json!({"text":"FlyEnv", "foreground":"#000000ff", "background":"#ffffffff", "level":"medium"}),
@@ -230,5 +260,10 @@ pub fn samples(app: &AppContext) -> Value {
     assert!(exported.is_file());
     let capture = sample("capturer", json!({"action":"load","key":[],"dir":"","name":"","chinese":false}));
     assert_eq!(capture["result"]["name"], "flyenv-capturer-{timestamp}");
-    json!({"generateQr":qr,"capturer":capture,"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
+    let mut operations = json!({"generateQr":qr,"capturer":capture,"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply});
+    operations
+        .as_object_mut()
+        .unwrap()
+        .extend(rsa.as_object().unwrap().clone());
+    operations
 }

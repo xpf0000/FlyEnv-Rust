@@ -46,6 +46,16 @@ export interface UrlParts {
   search: string
   params: Parameter[]
 }
+export interface RsaInput {
+  bits: number
+}
+export interface RsaJob {
+  id: number
+}
+export interface RsaPair {
+  publicKey: string
+  privateKey: string
+}
 export interface HashTextInput {
   text: string
 }
@@ -120,6 +130,9 @@ export interface Operations {
   parseUrl: { args: UrlInput; result: UrlParts }
   convertUriComponent: { args: UriInput; result: Conversion }
   hashText: { args: HashTextInput; result: HashDigest[] }
+  startRsa: { args: RsaInput; result: RsaJob }
+  pollRsa: { args: RsaJob; result: RsaPair | null }
+  cancelRsa: { args: RsaJob; result: boolean }
   encryptText: { args: TextCipherInput; result: Conversion }
   decryptText: { args: TextCipherInput; result: Conversion }
   convertJson: { args: JsonInput; result: JsonOutput }
