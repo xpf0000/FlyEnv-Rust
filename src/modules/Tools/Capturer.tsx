@@ -32,11 +32,14 @@ export function createCapturerTool(api = { captureRequest, chooseCaptureDirector
     let alive = true
     let generation = 0
 
+    let finishing = Promise.resolve()
     function stop() {
       if (!recording()) return
-      generation++
+      const ticket = ++generation
       recording.set(false)
-      void api.recordShortcut(false).catch(fail)
+      finishing = api.recordShortcut(false).then(last => {
+        if (alive && generation === ticket && last.length) key.set(last)
+      }).catch(error => { if (alive) fail(error) })
     }
     async function start() {
       if (recording() || busy()) return
@@ -45,7 +48,7 @@ export function createCapturerTool(api = { captureRequest, chooseCaptureDirector
       try {
         while (alive && generation === ticket) {
           const next = await api.recordShortcut(true)
-          if (generation === ticket && next.length) key.set(next)
+          if (generation === ticket && next.length && next.join("+") !== key().join("+")) key.set(next)
         }
       } catch (error) {
         if (alive && generation === ticket) {
@@ -61,6 +64,8 @@ export function createCapturerTool(api = { captureRequest, chooseCaptureDirector
       stop()
       busy.set(true)
       try {
+        if (action === "save") await finishing
+        if (!alive) return
         if (action === "choose") {
           const path = await api.chooseCaptureDirectory()
           if (alive && path) dir.set(path)
@@ -90,7 +95,7 @@ export function createCapturerTool(api = { captureRequest, chooseCaptureDirector
       return <Button testID={"capturer-" + p.action} accessibilityLabel={text()} disabled={busy()}
         tooltip={locked() ? <Tip text={tr("capturerLocked")} fileTool /> : undefined}
         class={button + " h-8 flex-row gap-1 px-4 " + (locked() ? "bg-warning" : "bg-primary hover:bg-primary-hover")}
-        onPress={() => { if (!locked()) void run(p.action) }}>
+        onPress={() => { void run(p.action) }}>
         <If when={locked()}><Glyph name="lock" size={14} onPrimary /></If>
         <Text class="text-sm text-primary-foreground">{text()}</Text>
       </Button>
@@ -106,7 +111,7 @@ export function createCapturerTool(api = { captureRequest, chooseCaptureDirector
           <View class="mb-2 h-[22px] flex-row items-center gap-2">
             <Text class={font}>{tr("capturerShortcut")}</Text>
             <Button testID="capturer-clear" class={button + " size-5"} accessibilityLabel={tr("capturerClear")}
-              onPress={() => { stop(); key.set([]) }}>
+              onPress={() => { stop(); generation++; key.set([]) }}>
               <Glyph name="Delete" size={14} />
             </Button>
           </View>

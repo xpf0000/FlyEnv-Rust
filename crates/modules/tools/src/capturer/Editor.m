@@ -203,7 +203,7 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
     NSArray<NSDictionary *> *_windows;
     NSImage *(^_fetch)(CGWindowID);
     void (^_finish)(NSImage *,BOOL);
-    BOOL _chinese, _selected, _fixed, _hand;
+    BOOL _chinese, _selected, _fixed, _hand, _windowFailed;
     NSRect _rect, _original, _bar, _options;
     NSPoint _cursor, _start;
     CGFloat _scale;
@@ -315,6 +315,13 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
     [size drawAtPoint:NSMakePoint(chip.origin.x+8,chip.origin.y+6)
         withAttributes:@{NSFontAttributeName:[NSFont systemFontOfSize:10], NSForegroundColorAttributeName:NSColor.labelColor}];
     if (!_selected || (_gesture==Adjust && _handle>=0)) [self drawMagnifier];
+    if (_windowFailed) {
+        NSString *message=_chinese?@"未能获取窗口图像，请重新选择或拖动截图":@"Window unavailable. Select again or drag a region.";
+        NSRect banner=NSMakeRect((NSWidth(self.bounds)-360)/2,44,360,36);
+        rounded(banner,NSColor.windowBackgroundColor,6);
+        [message drawAtPoint:NSMakePoint(banner.origin.x+12,banner.origin.y+9)
+            withAttributes:@{NSFontAttributeName:[NSFont systemFontOfSize:13],NSForegroundColorAttributeName:NSColor.labelColor}];
+    }
     if (!NSIsEmptyRect(_bar)) {
         rounded(_bar,NSColor.windowBackgroundColor,6);
         [NSColor.separatorColor setFill];
@@ -520,6 +527,7 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
 }
 
 - (void)mouseDown:(NSEvent *)event {
+    _windowFailed=NO;
     _start=_cursor=[self point:event];
     if (!_selected) {
         [self hover];
@@ -633,7 +641,17 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
         if (NSIsEmptyRect(_rect)) {
             _fixed=YES;
             _rect=_original;
-            if (_hover) _windowImage=_fetch(_hover);
+            if (_hover) {
+                _windowImage=_fetch(_hover);
+                if (!_windowImage) {
+                    // A crop of the desktop could expose the occluding window.
+                    _windowFailed=YES;
+                    _fixed=NO;
+                    _gesture=Idle;
+                    self.needsDisplay=YES;
+                    return;
+                }
+            }
             if (!_windowImage) _rect=NSIntersectionRect(_rect,self.bounds);
         }
         _selected=YES;

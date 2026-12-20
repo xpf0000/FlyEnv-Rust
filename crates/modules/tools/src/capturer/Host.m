@@ -157,9 +157,8 @@ static NSArray *record(void) {
                                        }
                                        return nil;
                                      }];
-  NSArray *result = pressed ?: @[];
-  pressed = nil;
-  return result;
+  // Keep the final chord available until leave, even while a poll is in flight.
+  return pressed ?: @[];
 }
 
 static void closeSession(void) {
@@ -326,8 +325,11 @@ static NSDictionary *perform(NSDictionary *request) {
   BOOL zh = [request[@"zh"] boolValue];
   if ([action isEqual:@"record"])
     return @{@"key" : record()};
-  if ([action isEqual:@"stop"])
+  if ([action isEqual:@"stop"]) {
+    NSArray *last = pressed ?: @[];
     stopRecording();
+    return @{@"key" : last};
+  }
   if ([action isEqual:@"bind"] && !bindKeys(request[@"key"]))
     return @{
       @"error" : zh ? @"快捷键无效或已被占用"
