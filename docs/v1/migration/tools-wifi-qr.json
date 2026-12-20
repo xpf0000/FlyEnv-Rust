@@ -227,6 +227,12 @@
         "name": "共用控制器忽略旧响应、普通二维码回归",
         "level": "NSH + AppKit",
         "result": "PASSED"
+      },
+      {
+        "id": "WQ3.5",
+        "name": "连续调色保留预览尺寸和滚动位置，等待时禁存，完成后导出新色",
+        "level": "AppKit + Vision + NSH",
+        "result": "PASSED"
       }
     ]
   },

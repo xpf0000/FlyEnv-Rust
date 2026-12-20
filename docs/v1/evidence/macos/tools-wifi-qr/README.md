@@ -19,3 +19,9 @@
 - WQ3.4 L2。共享 Colors / Result 与 queryTool 调用抽取影响普通 QR。a953e286 执行 nsh test tests/ui/Qr.test.tsx --target macos 2/2，通过迟到请求与未绑定实时回调的 picker。c168a9f3 后 50232 运行 python3 -B tests/ui/verify-tools-qr.py --screenshots-dir /tmp/wqordinary --stages default controls，退出 0，原默认网址解码、尺寸、纠错切换、颜色和短窗滚动均通过。共享控制器未再改动。
 
 工程检查均退出 0。nsh check 在初版和补布局后执行，python3 scripts/check-architecture.py、另加 --runtime 与 --self-test，python3 scripts/check-migration.py。窗口探针最终版本 850cd9cf。无新 wire、Rust、权限、模块 manifest 或发行资源，不跑全工作区。复用限对应代码、依赖、探针和环境未改变时。
+
+## WQ3.5 连续调色 · db7d5cf6
+
+用户报告滚动闪烁。原 WQ3.2 只检查调色结束后的画面，不能证明连续拖动时的位置。原 Vue watch 在 await 完成后换图，546aa953 每次 active change 先清 preview，WiFi 连带卸载整个结果区。正式入口滚到底部，运行 python3 -B tests/ui/verify-tools-qr.py --wifi --screenshots-dir /tmp/wqfinal --stages drag。50409 首次前景拖动后 y 从 73 跳到 152，采样高度已回到 698，退出 1。
+
+db7d5cf6 同一开发宿主，50456 drag 退出 0。前景、背景各拖 x=90、-80、110，六次拖后卡高均 698、y 均 73，预览高 192 且 y 不变，[清除后截图](drag.png) Vision 解码通过。未逐帧采集。50467 单独 --stages input 退出 0，复核缺项、超容与恢复。nsh test tests/ui/Qr.test.tsx --target macos 3/3，延迟响应期间保图、禁存和完成后导出新色，迟到请求和旧 picker 语义通过。nsh check、架构和迁移检查通过。仅更新预览和保存可用条件，未改原生文件链。

@@ -8,3 +8,5 @@
 - WQ4 NodeFn → AppNodeFn 写完再定位，复用 saveToolQr 单次不可变快照、系统创建/覆盖/取消、受控写入、错误释放重试。没有长期任务、服务、版本、网络接入、账号或配置链。只持久化收藏与明确导出。
 
 git log -- 组件目录及 -S useWifiQRCode --all，0dcb9869 引入，3e7b8558 / 860ed2b9 多语言，ade8411f IPC，afe9faff 修复 Promise 成功后定位及拒写提示。未找到历史 WiFi 专测。原版共享样式 index/light/dark.scss、Element Plus form-item 与实际窗口度量作为基准。
+
+WQ3.5 增量前审 /root/pre 核实连续调色不应卸载预览。相同内容和纠错级别允许保图，更新期间禁存，凭证变化立即撤图。
