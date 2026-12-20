@@ -31,3 +31,11 @@ Reviewer /root/review 独立调查后与主清单对照，以下均同意进入�
 | mysql.reset | NEW。确认后独占维护、认证、恢复，覆盖错误旧凭据与过期请求。 |
 | mysql.backup | NEW。按实例及同安装 dump、多选、部分失败、目录与回灌。 |
 | mysql.phpmyadmin | NEW。服务与管理两个入口，复用 Host，验证已有站点和安装链，保持系统权限边界。 |
+
+## 反馈增量前审 · mysql.packages 与 mysql.entry
+
+Reviewer /root/review 在查看本轮新实现前，独立从 ../FlyEnv c39c72dfa6bbfcd61c65fae29231b99460e8bc7c 调查，已向主代理发送差异检查点。仅重开以下行为。
+
+- **mysql.packages 排序**。src/render/components/VersionManager/brew/setup.ts 的 tableData 按可用 version 降序，首段保留，后续逐段 parseInt、无数字视作 00、小于十补零，拼接后转整数，等键保持输入顺序。以 9.7.1、8.4.9、8.0.46 和多位小版本检验，不能按公式名或已安装优先。
+- **mysql.packages 安装窗口**。brew/index.vue 点击安装/卸载调用 handleBrewVersion，UpgradeDialog 用于升级。原版直接进入 PackageTerminal.vue，在版本页替换列表，顶端状态和可滚动错误、中间可伸缩 PTY、底部运行时取消和完成确认。Controller.ts、UpgradeController.ts 保留全局单任务和跨页重挂，不能将卸载视图当取消。成功或带退出码失败刷新安装及目录，独立呈现刷新错误；已取消且刷新正常自动收起。a9c8714d 和 scripts/homebrew-upgrade-{controller,transport}-test.ts 追踪共享终端和确认、取消。用隔离程序验证，不操作真实系统包，保留产品的受控授权边界。
+- **mysql.entry 其他版本**。ServiceManager/index.vue 和 setup.ts 区分稳定 run 与过渡 running。src/render/style/index.scss:2769、2894 的非当前启动按钮默认隐藏，鼠标进入整行才显示；当前运行版本显示停止、重启。点击版本文本只 emit，Mysql/Index.vue 未接。独占操作忙时锁列，稳定运行不锁其他版本启动。core/Module/ModuleInstalledItem.ts → Module.ts 的 startSingleFlight 与 onItemStart 先等停止成功，再切换当前 path/version/bin、启动目标、校验正 PID，旧停止失败或请求超时不得迟到修改。292a6cb0 引入单飞，043533fa:scripts/module-lifecycle-single-flight-test.ts 在 885e2c2b 删除前验证旧服务全停、并发首个请求生效、结束释放。需实测非当前行悬停、点击、真实进程换代与失败边界。
