@@ -35,10 +35,10 @@ export function createToolsModule(): ModuleDefinition {
   const client = new ModuleClient<Installation, Operations>("tools")
   const definitions = [
     createHashTextTool(client), createEncryptDecryptTextTool(client),
-    ...(platform.os === "macos" ? [createRsaTool(client)] : []), createJwtTool(client), timestampTool,
+    ...(platform.os === "macos" ? [createRsaTool(client)] : []), timestampTool,
     createUrlTool(client), createBase64Tool(client), base64FileTool, createUriTool(client),
     createJsonConverterTool(client), createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
-    createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(),
+    createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(), createJwtTool(client),
     createQrTool(client),
     createWifiQrTool(client),
     ...(platform.os === "macos" ? [createCapturerTool()] : []), createImageCompressTool(client),
