@@ -8,6 +8,7 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
+| Keycode信息 | [tool.keycode-info](modules/tools-keycode-info.md) macOS arm64 VERIFIED，1 项行为、11 条断言通过。 |
 | WiFi二维码生成 | [tool.wifi-qr-code-generator](modules/tools-wifi-qr.md) macOS arm64 VERIFIED，4 项行为、14 条断言通过。 |
 | 二维码生成 | [tool.qr-code-generator](modules/tools-qr.md) macOS arm64 VERIFIED，4 项行为、16 条断言通过。 |
 | 屏幕截图 | [tool.Capturer](modules/tools-capturer.md) macOS arm64 VERIFIED，7 项行为、24 项断言通过。 |

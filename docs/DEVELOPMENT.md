@@ -12,6 +12,7 @@
 | 配置与日志 | [模块文件入口](../src/modules/Nginx/Files.tsx)、[文档 controller](../src/core/Module/DocumentController.ts) | [模块路径](../crates/modules/nginx/src/files.rs)、[文件修订与游标](../crates/core/src/files.rs)、[初始配置](../crates/modules/nginx/src/nginx.conf) |
 | 侧栏应用日志 | [只读抽屉](../src/app/layout/AppLog.tsx)、[共享日志编辑器](../src/components/Log/index.tsx) | [应用日志 owner](../crates/application/src/app_log.rs)、[私有日志文件与读取游标](../crates/core/src/files.rs)、[原版及实机验收](v1/evidence/macos/app-log.md) |
 | 包管理与终端恢复 | [Homebrew controller](../src/components/VersionManager/brew/Controller.ts)、[终端会话](../src/components/Terminal/Sessions.ts) | [受控命令](../crates/core/src/package_manager/homebrew.rs)、[终端资源](../crates/application/src/terminal.rs)、[通用 PTY](../crates/terminal/src/session.rs) |
+| 工具箱 → Web → Keycode 信息 | [注册与键盘事件](../src/modules/Tools/Module.tsx)、[字段与复制](../src/modules/Tools/KeycodeInfo.tsx) | 按键只留在当前页。[AppKit 验收](v1/evidence/macos/keycode-info/README.md)使用隔离数据根，系统复制用 Swift 包装器保存并恢复剪贴板。 |
 | 偏好、通知、外观、语言 | [应用设置](../src/store/Preferences.ts)、[通知中心](../src/core/Notification.ts)、[主题](../src/theme/index.ts)、[词典注册](../src/lang/index.ts) | [应用偏好](../crates/application/src/settings.rs)、[模块偏好](../crates/modules/nginx/src/preferences.rs)、[持久化](../crates/shared/src/preferences.rs) |
 
 [模块接入步骤](architecture/ADDING-A-MODULE.md) · [原版设计映射](architecture/LEGACY-MAPPING.md) · [功能对照](FEATURE-MAPPING.md)

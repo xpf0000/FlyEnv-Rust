@@ -1,0 +1,123 @@
+[
+  {
+    "id": "tools.keycode-info",
+    "owner": "Tools / KeycodeInfo mounted page",
+    "source": [
+      "src/render/core/AppTool.ts",
+      "src/render/components/Tools/Index.vue",
+      "src/render/components/Tools/KeycodeInfo/Module.ts",
+      "src/render/components/Tools/KeycodeInfo/index.vue",
+      "src/render/util/NodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/KeycodeInfo.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/Client.ts"
+    ],
+    "depends": [
+      "Tools catalog and favorites",
+      "NSH KeyEvent",
+      "AppKit pasteboard"
+    ],
+    "acceptance": "docs/v1/modules/tools-keycode-info.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-keycode-info-pre.md",
+      "post": "docs/v1/reviews/tools-keycode-info-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "Use focusable selectable values instead of AppKit field editors and verify keydown after focus changes."
+      },
+      {
+        "stage": "post",
+        "resolution": "Separated partial 51248 evidence from 51532 selection pass and updated NOW with final status and both IDs."
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/keycode-info/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "RUSTC=$HOME/.cargo/bin/rustc swift tests/ui/keycode-clipboard.swift",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/keycode-info/README.md"
+      }
+    },
+    "acceptanceChecks": {
+      "K.A1": {
+        "result": "PASSED",
+        "level": "AppKit",
+        "check": "Open from Tools search in English and Chinese. Web order MIME, Keycode, HTTP."
+      },
+      "K.A2": {
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "Persist only the favorite ID, reopen with no event."
+      },
+      "K.B1": {
+        "result": "PASSED",
+        "level": "AppKit",
+        "check": "Initial hint only and matching empty card at 800/1200."
+      },
+      "K.B2": {
+        "result": "PASSED",
+        "level": "AppKit",
+        "check": "Shift+A heading, hint and five read-only rows in source order."
+      },
+      "K.C1": {
+        "result": "PASSED",
+        "level": "headless",
+        "check": "Virtual keys, repeat, blank code, space and modifier ordering."
+      },
+      "K.C2": {
+        "result": "PASSED",
+        "level": "headless",
+        "check": "Electron-specific macOS Clear, ISO and right Command values."
+      },
+      "K.C3": {
+        "result": "PASSED",
+        "level": "AppKit",
+        "check": "AppKit keydown survives card, favorite, row and fold focus, keyup leaves values intact."
+      },
+      "K.C4": {
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "Targeted native right Shift and keypad events distinguish locations."
+      },
+      "K.D1": {
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "Each suffix copies the actual value and reports success."
+      },
+      "K.D2": {
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "ArrowLeft after copy replaces data and None copies empty text."
+      },
+      "K.D3": {
+        "result": "PASSED",
+        "level": "fixture",
+        "check": "Failed or rejected writes never notify success."
+      }
+    }
+  }
+]

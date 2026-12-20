@@ -92,7 +92,11 @@ def verify(width, output, system_copy, hardware):
             expect(app.texts()).toContain("KeyB")
             await app.keyboard.press("c")
             await app.waitFor("text:KeyC")
-            await app.press("id:keycode-code")
+            const code = app.layout("id:keycode-code")
+            await app.drag("id:keycode-code", {x: -code.width / 2})
+            ''')
+            shot("selection")
+            steps('''
             await app.keyboard.press("d")
             await app.waitFor("text:KeyD")
             await app.press("id:tools-fold")
@@ -107,6 +111,15 @@ def verify(width, output, system_copy, hardware):
             expect(app.count("id:keycode-key")).toBe(0)
             await app.keyboard.press("enter")
             await app.waitFor("text:13")
+            await app.press("id:tools-home")
+            if (!app.shows("id:tools-aside-keycode-info")) await app.press("id:tools-fold")
+            await app.press("id:tools-aside-keycode-info")
+            await app.waitFor("id:keycode-card")
+            expect(app.count("id:keycode-heading")).toBe(0)
+            await app.keyboard.press("space")
+            await app.waitFor("text:Space")
+            await app.keyboard.press("tab")
+            await app.waitFor("text:Tab")
             ''')
             assert json.loads((home / "tools/app.tools.json").read_text())["like"] == ["keycode-info"]
 
