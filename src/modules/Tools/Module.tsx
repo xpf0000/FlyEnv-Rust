@@ -1,4 +1,4 @@
-import { Image, openUrl, reduceMotion, Scroll, signal, Text, View, windowSize, type JSX } from "nsh"
+import { Image, openUrl, platform, reduceMotion, Scroll, signal, Text, View, windowSize, type JSX } from "nsh"
 import { Button, Dialog, Input } from "nsh/base"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -7,6 +7,8 @@ import type { ModuleDefinition } from "../../core/AppModules"
 import { fail } from "../../core/Notification"
 import { t } from "../../lang"
 import urlIcon from "../../../assets/icons/tools/url.svg"
+import { createCapturerTool } from "./Capturer"
+import { captureRequest } from "./CapturerClient"
 import { chmodCalculatorTool } from "./ChmodCalculator"
 import { gitCheatsheetTool, regexCheatsheetTool } from "./Cheatsheets"
 import { createBase64Tool, createUriTool, createUrlTool } from "./Converter"
@@ -29,7 +31,8 @@ export function createToolsModule(): ModuleDefinition {
     createHashTextTool(client), createEncryptDecryptTextTool(client), timestampTool,
     createUrlTool(client), createBase64Tool(client), createUriTool(client),
     createJsonConverterTool(client), createMimeTypesTool(client), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
-    createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(), createImageCompressTool(client),
+    createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(),
+    ...(platform.os === "macos" ? [createCapturerTool()] : []), createImageCompressTool(client),
   ]
   type Tool = (typeof definitions)[number]
   const active = signal<string | undefined>(undefined)
@@ -300,5 +303,6 @@ export function createToolsModule(): ModuleDefinition {
   }
   return { typeFlag: "tools", moduleType: "other", label: { en: "Tools", zh: "工具箱" }, icon: "tool",
     asideIndex: 21, isService: false, isTray: false, capabilities: [], initialize: () => custom() ? Promise.resolve(true) : loadAll(),
+    prewarm: () => { if (platform.os === "macos") void captureRequest("load").catch(fail) },
     page: () => <Page />, inUse: busy, dispose: () => { alive = false } }
 }

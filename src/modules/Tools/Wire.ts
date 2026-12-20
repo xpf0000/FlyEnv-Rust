@@ -89,7 +89,23 @@ export interface LegacyToolsPreview {
   favorites: number
   conflicts: number
 }
+export interface CaptureRequest {
+  action: string
+  key: string[]
+  dir: string
+  name: string
+  chinese: boolean
+}
+export interface CaptureState {
+  key: string[]
+  dir: string
+  name: string
+  trialStartTime: number
+  locked: boolean
+  active: boolean
+}
 export interface Operations {
+  capturer: { args: CaptureRequest; result: CaptureState }
   favorites: { args: NoArgs; result: Favorites }
   setFavorite: { args: Favorite; result: Favorites }
   convertBase64: { args: Base64Input; result: Conversion }

@@ -2711,6 +2711,7 @@ dependencies = [
  "aes 0.7.5",
  "base64 0.22.1",
  "block-modes",
+ "cc",
  "color_quant",
  "csscolorparser",
  "des",

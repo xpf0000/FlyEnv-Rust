@@ -218,5 +218,7 @@ pub fn samples(app: &AppContext) -> Value {
     let exported = output.join("export.png");
     let image_export = sample("imageCompressExport", json!({"path":exported,"previewId":image_preview["result"]["previewId"]}));
     assert!(exported.is_file());
-    json!({"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
+    let capture = sample("capturer", json!({"action":"load","key":[],"dir":"","name":"","chinese":false}));
+    assert_eq!(capture["result"]["name"], "flyenv-capturer-{timestamp}");
+    json!({"capturer":capture,"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
 }

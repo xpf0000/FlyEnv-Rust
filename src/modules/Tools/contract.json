@@ -20,7 +20,10 @@
   "LegacyToolsSource": {"path":"string","builtInIds":"string[]"},
   "LegacyToolsApproval": {"path":"string","revision":"string","sourceRevision":"string","builtInIds":"string[]"},
   "LegacyToolsPreview": {"revision":"string","sourceRevision":"string","links":"CustomTool[]","favorites":"number","conflicts":"number"},
+  "CaptureRequest": {"action":"string","key":"string[]","dir":"string","name":"string","chinese":"boolean"},
+  "CaptureState": {"key":"string[]","dir":"string","name":"string","trialStartTime":"number","locked":"boolean","active":"boolean"},
   "operations": {
+    "capturer": {"args":"CaptureRequest","result":"CaptureState"},
     "favorites": {"args":"NoArgs","result":"Favorites"},
     "setFavorite": {"args":"Favorite","result":"Favorites"},
     "convertBase64": {"args":"Base64Input","result":"Conversion"},
