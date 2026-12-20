@@ -47,13 +47,103 @@ pub(super) fn samples(app: &AppContext, root: &Path, family: &str) -> Value {
         )
         .is_err()
     );
-    json!({"documentTarget":{"args":args,"result":target}})
+    let mut data = json!({"documentTarget":{"args":args,"result":target}});
+    if family == "mysql" {
+        data.as_object_mut()
+            .unwrap()
+            .extend(management(&bin).as_object().unwrap().clone());
+        for op in ["generatePassword", "adminSiteStatus", "adminSiteCancel"] {
+            data[op]["result"] = put(&format!("mysql.ext.{op}"), &json!({}));
+        }
+        assert_eq!(
+            data["generatePassword"]["result"].as_str().unwrap().len(),
+            16
+        );
+        for (op, sample) in data.as_object().unwrap() {
+            let mut bad = sample["args"].clone();
+            bad["unexpected"] = json!(true);
+            assert!(
+                app.request(&format!("mysql.ext.{op}"), &bad.to_string())
+                    .is_err()
+            );
+        }
+    } else {
+        assert!(app.request("mariadb.ext.generatePassword", "{}").is_err());
+    }
+    data
 }
 
 #[cfg(not(unix))]
 pub(super) fn samples(_: &AppContext, _: &Path, family: &str) -> Value {
-    json!({"documentTarget":{"args":{},"result":{
+    let mut data = json!({"documentTarget":{"args":{},"result":{
         "series":"9.6","kind":format!("{family}:fixture"),"socket":"/fixture/owned.sock",
         "errorKind":format!("{family}:fixture:error"),"slowKind":format!("{family}:fixture:slow")
-    }}})
+    }}});
+    if family == "mysql" {
+        data.as_object_mut().unwrap().extend(
+            management(Path::new("/fixture/mysqld"))
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+    }
+    data
+}
+
+// Shape fixtures for stateful routes. mysql_management.rs exercises their real effects.
+fn management(bin: &Path) -> Value {
+    let mut samples = json!({});
+    let status = json!({"root":null,"state":"idle","percent":null,"error":null});
+    for op in ["adminSiteInstall", "adminSiteStatus", "adminSiteCancel"] {
+        samples[op] = json!({"args":{},"result":status});
+    }
+    samples["generatePassword"] = json!({"args":{},"result":"sample"});
+    for (op, mut args, result) in [
+        (
+            "listDatabases",
+            json!({}),
+            json!({"rows":[{"database":"demo","user":"usr","users":["usr"],"mark":"","hasPassword":true}],"backupDir":""}),
+        ),
+        ("savedPassword", json!({"user":"usr"}), json!("")),
+        (
+            "savePassword",
+            json!({"user":"usr","password":"sample"}),
+            json!(true),
+        ),
+        (
+            "resetPassword",
+            json!({"user":"usr","password":"sample"}),
+            json!(true),
+        ),
+        (
+            "saveMark",
+            json!({"user":"usr","database":"demo","mark":"new"}),
+            json!(true),
+        ),
+        (
+            "saveBackupDir",
+            json!({"backupDir":"/fixture"}),
+            json!(true),
+        ),
+        (
+            "openBackupDir",
+            json!({"backupDir":"/fixture"}),
+            json!(true),
+        ),
+        (
+            "addDatabase",
+            json!({"database":"demo","user":"usr","password":"sample","charset":"utf8mb4","collation":""}),
+            json!(true),
+        ),
+        (
+            "backupDatabases",
+            json!({"databases":["demo"],"backupDir":"/fixture"}),
+            json!({"files":["demo.sql"],"errors":[]}),
+        ),
+    ] {
+        args["bin"] = json!(bin);
+        args["generation"] = json!(1);
+        samples[op] = json!({"args":args,"result":result});
+    }
+    samples
 }

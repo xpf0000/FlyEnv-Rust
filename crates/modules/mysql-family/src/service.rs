@@ -57,7 +57,7 @@ impl SqlModule {
         }
         Ok(())
     }
-    fn ensure_cold(&self, doc: &Documents) -> Result<()> {
+    pub(super) fn ensure_cold(&self, doc: &Documents) -> Result<()> {
         let path = doc.data.join(".flyenv-server.pid");
         if path.try_exists()? || path.is_symlink() {
             self.checked_optional(&path)?;
@@ -112,7 +112,7 @@ impl SqlModule {
             self.selected(Some(bin))
         }
     }
-    fn runtime(&self, action: ServiceAction, bin: &Path, target: &str) -> Result<()> {
+    pub(super) fn runtime(&self, action: ServiceAction, bin: &Path, target: &str) -> Result<()> {
         let guard = lock(&self.files)?;
         let doc = self.resolve(action, bin)?;
         if doc.target.kind != target {

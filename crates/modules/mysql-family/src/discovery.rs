@@ -13,6 +13,7 @@ pub(super) struct Install {
     pub prefix: PathBuf,
     pub client: PathBuf,
     pub initializer: Option<PathBuf>,
+    dump: Option<(PathBuf, Fingerprint)>,
     tools: BTreeMap<PathBuf, (PathBuf, Fingerprint)>,
 }
 impl Install {
@@ -62,13 +63,37 @@ impl Install {
             }
             tools.insert(path.to_owned(), (real.clone(), Fingerprint::read(&real)?));
         }
+        // A missing or damaged optional dumper must not hide a working server.
+        let dump = (family == Family::Mysql)
+            .then(|| {
+                let path = bin.with_file_name("mysqldump").canonicalize().ok()?;
+                if !path.starts_with(prefix) || !path.is_file() {
+                    return None;
+                }
+                Some((path.clone(), Fingerprint::read(&path).ok()?))
+            })
+            .flatten();
         Ok(Self {
+            dump,
             prefix: prefix.into(),
             version,
             client,
             initializer,
             tools,
         })
+    }
+    pub(super) fn dump(&self, bin: &Path) -> Result<PathBuf> {
+        self.verify()?;
+        if let Some((path, identity)) = &self.dump
+            && bin.with_file_name("mysqldump").canonicalize().as_ref().ok() == Some(path)
+            && Fingerprint::read(path).as_ref().ok() == Some(identity)
+        {
+            return Ok(path.clone());
+        }
+        Err(Error::new(
+            "installation",
+            "Missing or changed mysqldump; refresh installations",
+        ))
     }
     pub fn verify(&self) -> Result<()> {
         for (path, (real, identity)) in &self.tools {

@@ -1,9 +1,11 @@
 //! Independent MySQL and MariaDB foreground service owners.
 #![cfg(unix)]
+mod admin_site;
 mod discovery;
 mod document;
 mod initialize;
 
+mod management;
 mod service;
 mod socket;
 use flyenv_core::version_preferences;
@@ -29,7 +31,14 @@ pub mod mysql {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
         type_flag: "mysql",
-        capabilities: &["installations", "service", "check", "config", "logs"],
+        capabilities: &[
+            "installations",
+            "packageCatalog",
+            "service",
+            "check",
+            "config",
+            "logs",
+        ],
     };
 }
 pub mod mariadb {
@@ -77,6 +86,8 @@ pub struct SqlModule {
     files: Mutex<()>,
     service: Mutex<flyenv_core::service::OwnedService>,
     operation: Mutex<()>,
+    admin_site: Arc<flyenv_core::download::Transfer>,
+    last_backup: Mutex<Option<PathBuf>>,
     active_port: Mutex<Option<u16>>,
     // Keep AF_UNIX paths short even when the application data directory is deeply nested.
     sockets: tempfile::TempDir,
@@ -109,6 +120,8 @@ impl SqlModule {
             files: Default::default(),
             service: Default::default(),
             operation: Default::default(),
+            admin_site: Default::default(),
+            last_backup: Default::default(),
             active_port: Default::default(),
         })
     }
@@ -183,25 +196,52 @@ impl SoftwareModule for SqlModule {
     fn logs(&self) -> Option<&dyn LogProvider> {
         Some(self)
     }
+    fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
+        use flyenv_module_api::package_catalog::{BrewLookup, CatalogSpec, PortQuery};
+        (self.family == Family::Mysql).then_some(CatalogSpec {
+            package: "mysql",
+            brew_lookup: BrewLookup::Versioned,
+            official_brew: None,
+            row_actions: true,
+            port_description: "Multithreaded SQL database server",
+            port_version: None,
+            port_package: Some(PortQuery {
+                installed: Some(|name| {
+                    Path::new("/opt/local/lib")
+                        .join(name)
+                        .join("bin/mysqld_safe")
+                        .is_file()
+                }),
+                ..PortQuery::from("mysql")
+            }),
+            port_companions: Some(|name| vec![format!("{name}-server")]),
+        })
+    }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Selected {
             bin: Option<PathBuf>,
         }
-        vec![ModuleOperation::new("documentTarget", |r: Selected| {
+        let mut operations = vec![ModuleOperation::new("documentTarget", |r: Selected| {
             let _guard = lock(&self.files)?;
             Ok(match r.bin {
                 Some(bin) => self.documents(&bin)?,
                 None => self.selected(None)?,
             }
             .target)
-        })]
+        })];
+        if self.family == Family::Mysql {
+            operations.extend(self.management_operations());
+            operations.extend(self.site_operations());
+        }
+        operations
     }
     fn shutdown(&self) -> Result<()> {
+        let download = self.admin_site.shutdown(std::time::Duration::from_secs(5));
         let _op = lock(&self.operation)?;
         self.stop(flyenv_module_api::service::ServiceAction::Stop)
-            .map(|_| ())
+            .and(download)
     }
 }
 impl Drop for SqlModule {
