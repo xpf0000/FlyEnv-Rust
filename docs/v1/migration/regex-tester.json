@@ -1,0 +1,226 @@
+[
+  {
+    "id": "tool.regex-tester.R1",
+    "owner": "Tools 目录与会话",
+    "source": [
+      "src/render/components/Tools/RegexTester/Module.ts",
+      "src/render/components/Tools/RegexTester/index.vue",
+      "src/render/components/Tools/RegexTester/store.ts",
+      "src/render/components/Tools/RegexTester/regex-tester.service.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/RegexTester/Index.tsx",
+      "src/modules/Tools/RegexTester/Store.ts",
+      "src/modules/Tools/RegexTester/Diagram.ts",
+      "src/modules/Tools/RegexTester/randexp.d.ts"
+    ],
+    "acceptance": "docs/v1/modules/regex-tester.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "src/modules/Tools/RegexTester/randexp.js"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/regex-tester-pre.md",
+      "post": "docs/v1/reviews/regex-tester-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/regex-tester/README.md"
+    ],
+    "assertions": {
+      "R1.1": {
+        "check": "Development 2、原图标、双语标题、搜索卡片与侧树",
+        "status": "PASSED"
+      },
+      "R1.2": {
+        "check": "收藏持久化，重开保留草稿，重启清空",
+        "status": "PASSED"
+      },
+      "R1.3": {
+        "check": "英文浅色与中文深色的四卡和布局",
+        "status": "PASSED"
+      },
+      "R1.4": {
+        "check": "键盘、组合、拖动、点击与提示",
+        "status": "PASSED"
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-regex-tester.py wide narrow session controls",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/regex-tester/README.md"
+      }
+    }
+  },
+  {
+    "id": "tool.regex-tester.R2",
+    "owner": "Tools 正则匹配",
+    "source": [
+      "src/render/components/Tools/RegexTester/Module.ts",
+      "src/render/components/Tools/RegexTester/index.vue",
+      "src/render/components/Tools/RegexTester/store.ts",
+      "src/render/components/Tools/RegexTester/regex-tester.service.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/RegexTester/Index.tsx",
+      "src/modules/Tools/RegexTester/Store.ts",
+      "src/modules/Tools/RegexTester/Diagram.ts",
+      "src/modules/Tools/RegexTester/randexp.d.ts"
+    ],
+    "acceptance": "docs/v1/modules/regex-tester.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "src/modules/Tools/RegexTester/randexp.js"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/regex-tester-pre.md",
+      "post": "docs/v1/reviews/regex-tester-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/regex-tester/README.md"
+    ],
+    "assertions": {
+      "R2.1": {
+        "check": "d 半开区间、命名与数字组、UTF-16、首条和全局",
+        "status": "PASSED"
+      },
+      "R2.2": {
+        "check": "零宽停止、未参与捕获清全表",
+        "status": "PASSED"
+      },
+      "R2.3": {
+        "check": "默认 gsu、六开关、u 优先与旗标异常",
+        "status": "PASSED"
+      },
+      "R2.4": {
+        "check": "非法式错误、清表和恢复",
+        "status": "PASSED"
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-regex-tester.py wide controls",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/regex-tester/README.md"
+      }
+    }
+  },
+  {
+    "id": "tool.regex-tester.R3",
+    "owner": "Tools 样例与图解",
+    "source": [
+      "src/render/components/Tools/RegexTester/Module.ts",
+      "src/render/components/Tools/RegexTester/index.vue",
+      "src/render/components/Tools/RegexTester/store.ts",
+      "src/render/components/Tools/RegexTester/regex-tester.service.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/RegexTester/Index.tsx",
+      "src/modules/Tools/RegexTester/Store.ts",
+      "src/modules/Tools/RegexTester/Diagram.ts",
+      "src/modules/Tools/RegexTester/randexp.d.ts"
+    ],
+    "acceptance": "docs/v1/modules/regex-tester.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "src/modules/Tools/RegexTester/randexp.js"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/regex-tester-pre.md",
+      "post": "docs/v1/reviews/regex-tester-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "a39c8524 按节点判别字符类，RegexClass 与 classes 实窗通过"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/regex-tester/README.md"
+    ],
+    "assertions": {
+      "R3.1": {
+        "check": "仅改式重采样、去名、失败隔离和超限清空",
+        "status": "PASSED"
+      },
+      "R3.2": {
+        "check": "初挂、分组、分支、重复及无效清图，区分转义连字符、范围和嵌套类",
+        "status": "PASSED"
+      },
+      "R3.3": {
+        "check": "非贪婪与长图横滚",
+        "status": "PASSED"
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-regex-tester.py diagram long classes",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/regex-tester/README.md"
+      }
+    }
+  }
+]
