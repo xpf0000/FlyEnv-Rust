@@ -112,3 +112,15 @@ fn system_policy_is_enforced_without_touching_system_files() {
     fs::write(&path, [0xff]).unwrap();
     assert!(p.read().is_err());
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn actual_system_paths_are_read_only() {
+    let temp = tempfile::tempdir().unwrap();
+    for file in ["/etc/paths", "/etc/profile"] {
+        let path = Path::new(file);
+        if path.exists() {
+            assert!(Profile::select(temp.path(), path).unwrap().read_only);
+        }
+    }
+}

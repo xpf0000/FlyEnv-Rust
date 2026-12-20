@@ -39,13 +39,14 @@ function EnvDrawer(p: { file: OpenFile; client: ToolClient; close(): void }) {
     asking.set(false)
     saving.set(true)
     feedback.set("")
+    const text = draft()
     try {
       snapshot = await p.client.specific("systemEnvSave", {
-        path, text: draft(), revision: snapshot.revision, identity: snapshot.identity,
+        path, text, revision: snapshot.revision, identity: snapshot.identity,
       })
       if (alive) {
         failed.set(false)
-        feedback.set(t("success"))
+        if (text === draft()) feedback.set(t("success"))
       } else notify("success")
     } catch (error) {
       if (alive) {
@@ -56,6 +57,11 @@ function EnvDrawer(p: { file: OpenFile; client: ToolClient; close(): void }) {
       if (alive) saving.set(false)
     }
   }
+  keymap.bind("escape", () => {
+    if (asking()) asking.set(false)
+    else if (find()) find.set(false)
+    else p.close()
+  }, { when: "always", overFocused: true })
   keymap.bind("mod+s", requestSave)
   keymap.bind("mod+f", () => find.set(true))
   keymap.bind("mod+alt+f", () => find.set(true))
@@ -89,9 +95,9 @@ function EnvDrawer(p: { file: OpenFile; client: ToolClient; close(): void }) {
           <Action label="↑" onPress={() => editor?.run("findPrevious")} />
           <Action label="↓" onPress={() => editor?.run("findNext")} />
           <If when={!document.readOnly}>
-            <Field placeholder={t("replace")} value={replacement()} onChange={v => replacement.set(v)} />
+            <Field id="env-replacement" placeholder={t("replace")} value={replacement()} onChange={v => replacement.set(v)} />
             <Action label={t("replace")} onPress={() => editor?.replace(replacement())} />
-            <Action label={t("replaceAll")} onPress={() => void editor?.replaceAll(replacement())} />
+            <Action id="env-replace-all" label={t("replaceAll")} onPress={() => void editor?.replaceAll(replacement())} />
           </If>
           <IconButton id="env-find-close" name="close" label={t("close")} onPress={() => find.set(false)} />
         </View>
