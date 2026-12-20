@@ -1,0 +1,300 @@
+[
+  {
+    "id": "QR1",
+    "owner": "Tools 导航和收藏",
+    "source": [
+      "src/render/components/Tools/QRCodeGenerator/Module.ts",
+      "src/render/core/AppTool.ts",
+      "src/render/components/Tools/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/QRCodeGenerator.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts"
+    ],
+    "depends": [
+      "Tools",
+      "Native Shell AppKit"
+    ],
+    "acceptance": "docs/v1/modules/tools-qr.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-qr-pre.md",
+      "post": "docs/v1/reviews/tools-qr-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-qr/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-qr.py --screenshots-dir /tmp/flyenv-qr-evidence --stages default navigation",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-qr/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "QR1.1",
+        "name": "按稳定 ID 搜索打开，双语标题、图标及初值",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR1.2",
+        "name": "收藏写入与重开复位",
+        "result": "PASSED"
+      }
+    ]
+  },
+  {
+    "id": "QR2",
+    "owner": "二维码表单",
+    "source": [
+      "src/render/components/Tools/QRCodeGenerator/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/QRCodeGenerator.tsx",
+      "src/components/UI/ColorPicker.tsx"
+    ],
+    "depends": [
+      "Tools",
+      "Native Shell AppKit"
+    ],
+    "acceptance": "docs/v1/modules/tools-qr.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-qr-pre.md",
+      "post": "docs/v1/reviews/tools-qr-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-qr/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-qr.py --screenshots-dir /tmp/flyenv-qr-evidence --stages controls",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-qr/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "QR2.1",
+        "name": "双尺寸、滚动及无裁切",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR2.2",
+        "name": "四档纠错、展开和取消",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR2.3",
+        "name": "两色实时预览、透明度、关闭保留、清空与确认",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR2.4",
+        "name": "无实时回调的公共控件仍延迟提交",
+        "result": "PASSED"
+      }
+    ]
+  },
+  {
+    "id": "QR3",
+    "owner": "页面请求与 Rust 编码器",
+    "source": [
+      "src/render/components/Tools/QRCodeGenerator/useQRCode.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/QRCodeGenerator.tsx",
+      "crates/modules/tools/src/qr.rs",
+      "src/modules/Tools/contract.json"
+    ],
+    "depends": [
+      "Tools",
+      "Native Shell AppKit"
+    ],
+    "acceptance": "docs/v1/modules/tools-qr.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-qr-pre.md",
+      "post": "docs/v1/reviews/tools-qr-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "空白或超容时失效预览并禁存，迟到结果不回填。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-qr/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-qr.py --screenshots-dir /tmp/flyenv-qr-evidence --stages input",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-qr/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "QR3.1",
+        "name": "即时默认生成和 Vision 解码",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR3.2",
+        "name": "输入法组合与空白禁存",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR3.3",
+        "name": "超容失效与恢复、trim 后中文解码",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR3.4",
+        "name": "四级字节边界及数字压缩",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR3.5",
+        "name": "迟到请求不能覆盖新结果",
+        "result": "PASSED"
+      }
+    ]
+  },
+  {
+    "id": "QR4",
+    "owner": "原生保存面板与 media snapshot",
+    "source": [
+      "src/render/components/Tools/QRCodeGenerator/index.vue",
+      "src/render/util/NodeFn.ts",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/QRCodeGenerator.tsx",
+      "ext/flyenv-native/src/lib.rs",
+      "crates/core/src/files.rs",
+      "src/bridge/index.ts"
+    ],
+    "depends": [
+      "Tools",
+      "Native Shell AppKit"
+    ],
+    "acceptance": "docs/v1/modules/tools-qr.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-qr-pre.md",
+      "post": "docs/v1/reviews/tools-qr-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "只在 export_media_snapshot 成功后 reveal，失败展示解析后的消息。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-qr/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-qr.py --screenshots-dir /tmp/flyenv-qr-evidence --stages cancel save overwrite failure",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-qr/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "QR4.1",
+        "name": "取消无写",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR4.2",
+        "name": "默认文件名、1024 PNG 与中文解码",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR4.3",
+        "name": "Finder 精确选中",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR4.4",
+        "name": "覆盖取消保留原内容、确认替换",
+        "result": "PASSED"
+      },
+      {
+        "id": "QR4.5",
+        "name": "受管根失败无写及重试新建目录",
+        "result": "PASSED"
+      }
+    ]
+  }
+]

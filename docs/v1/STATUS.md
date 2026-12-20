@@ -8,6 +8,7 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
+| 二维码生成 | [tool.qr-code-generator](modules/tools-qr.md) macOS arm64 VERIFIED，4 项行为、16 条断言通过。 |
 | 屏幕截图 | [tool.Capturer](modules/tools-capturer.md) macOS arm64 VERIFIED，7 项行为、24 项断言通过。 |
 | 旧版应用偏好 | [LPREF01–03](modules/legacy-data.md) 首次引导及设置页经系统选择器通过预览、取消、导入和重开。两个窗口、权限拒写、目录同步 EIO、恢复及 DNS 提交前读取已复测。签名包与其他旧数据所有者继续验收。 [证据](evidence/macos/legacy-preferences/README.md) · [后审](reviews/legacy-application-preferences-post.md) |
 | 旧版软件版本偏好 | [LVER01–03](migration/legacy-data/version-preferences.json) 原版 Electron 备份经生产桥接完成预览、取消、确认和重开。开发宿主通过四次 AppKit 选文件及实际窗口确认，两份同版本安装按路径正确区分，重开后选择和备注一致。目录失败、迟到的自动选择及 Apple／Homebrew Apache 包装器已独立复验。[实测](evidence/macos/legacy-versions/README.md) · [后审](reviews/legacy-version-preferences-post.md) |
