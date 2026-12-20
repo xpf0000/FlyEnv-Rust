@@ -106,7 +106,10 @@
     "implementation": [
       "src/modules/MySQL/Common.tsx",
       "src/modules/MySQLFamily/Module.tsx",
-      "crates/modules/mysql-family/src/document.rs"
+      "crates/modules/mysql-family/src/document.rs",
+      "src/modules/MySQL/Manage.tsx",
+      "crates/modules/mysql-family/src/socket.rs",
+      "crates/modules/mysql-family/src/service.rs"
     ],
     "acceptance": "docs/v1/modules/mysql.md",
     "depends": [
@@ -140,6 +143,16 @@
         "id": "C1",
         "result": "PASSED",
         "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "C2",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "C3",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
       }
     ],
     "evidence": [
@@ -147,7 +160,7 @@
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-final",
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-sock-final --scenario management --mysql /opt/homebrew/opt/mysql@8.0/bin/mysqld",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/mysql/README.md"
       }

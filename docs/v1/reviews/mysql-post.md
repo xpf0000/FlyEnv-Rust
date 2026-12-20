@@ -72,3 +72,23 @@ Reviewer /root/review 复核 6d99e983..9dd2f0ca、视口测试 a1ff2931、实际
 - **同尺寸切换通过**。64782 的截屏实际为 2400×1600 像素，只按 1200×800 点计。64837 的 app.setViewport 明确设置 1448×1055，three-stopped.png 与 three-switched.png 均为 2896×2110 像素。中文浅色下三行路径可见，悬停另一行后从 9.6 切至 5.7，旧 PID 文件消失，核对新进程命令和 data-5.7，再停服回收。
 
 本轮无新增阻塞发现。以上结论限 macOS arm64 已有安装与隔离数据，不推及外部终端直接执行旧版 mysqld、缺失依赖的自动安装或其他平台。
+
+### Socket 配置、管理和共享端点独立增量后审
+
+Reviewer /root/review，基于 95c7c671 后的 MySQL 工作树、固定原版 c39c72df 以及本次实机测试。此次覆盖原先“常规服务始终使用只读私有 socket”的结论，不影响 MariaDB。
+
+- **mysql.common / mysql.entry**。新模板省略 port 和 socket 两行，常用面板显示 3306、/tmp/mysql.sock，初始均未勾选。这与原版显式写入默认项的表示不同。缺失或空 socket 的运行默认值一致。支持启用、去引号、带空格路径和关闭后回退，校验绝对路径与长度。旧版仅完全匹配生成模板时返回新默认内容，保留磁盘 revision，不在读取时写回；修改过的 port、socket 或附加注释不匹配此分支。旧默认文件在实际保存前磁盘可能仍显示旧路径，应以读取结果及运行中 SQL 为准。
+- **端点所有权**。常规启动前及初始化后检查目标 socket 与 .lock 是否已存在。已有链接、锁和活动监听直接报错，不主动删除。never_replace_a_socket_symlink_or_lock 单测覆盖锁文件原文、悬空链接及占用失败后仍可连接的 UnixListener。启动记录 active_endpoint，管理依赖安装、运行代次、peer PID、SQL 版本、端口与 datadir 核验。即使文件修改也不会把运行任务重定向到新配置。
+- **mysql.accounts / mysql.backup / mysql.reset**。查询与导出使用同安装客户端和当前运行 socket；准备及重置操作隔离在私有端点，维护客户端跟随，成功后从正式配置重新启动。管理抽屉停止与重启图标为 22 点，运行停止图标使用成功色。首次窗口日志出现 rebuilt App.tsx，不当作冻结结果。
+- **mysql.phpmyadmin**。绑定当前 socket 的路径和 inode，类型或 inode 变化时配置返回 503。重启或切换后需从 FlyEnv 重新打开以更新绑定。沿用旧私有模板完整比对，对新模板完整比对路径及 inode，已修正路径含分隔字样时的解析。对用户编辑过的配置拒绝覆盖。inode 是防止误连的额外检查，不代表持续的进程身份证明。
+
+**7936bb75 增量结论**。核对 5 个模块单测和 manage_owned_server 21.14s 通过，后者覆盖含空格的 socket、运行时更换磁盘配置仍可对当前实例建库、密码维护、多库逻辑备份与新实例回灌。首次及 52142 宿主报告 rebuilt，均不计为冻结通过。独立复查 8.0.46 下的四组通过窗口：
+
+- 52197 reset，确认前取消不换 PID，仅保存错误值触发重试，提交重置后 PID 更新，recovery.png 可见绿色暂停形停止按钮和普通重启图标，最终停止清理。
+- 52227 site，defaults.png 和 common.png 对照显示默认未选与自定义启用状态，实际 SQL 返回含空格的自定义路径，PHP mysqli 认证读取正确端口，修改生成文件后保留自定义内容，停服后配置拒绝连接。
+- 52250 switch，实际连接 /tmp/mysql.sock 并核对 @@socket，8.0.46 运行时悬停切换至 5.7.44，核对 PID 与进程命令并停止。没有用原版命名管道或外部系统服务代替。
+- 52273 / 52306 management，/tmp/msrun-final 通过。复核 /tmp/mysql-sock-final 中 defaults、common、manage、backup 四张图，默认值未勾选，启用后指向带空格的自定义路径，管理抽屉可见绿色停止和普通重启按钮。SQL 核对实际 socket，创建 sampledb、写入中文备注、备份文件内容及重开备注检查通过，停服清理 PID 和自定义 socket。
+
+**旧模板回归**。核对工作树 mysql_family.rs 与 /tmp/mslegacylog，two_series_preserve_authenticated_data_and_reject_foreign_targets 通过（22.02s）。测试按隔离目录和 uid 构造旧私有路径，改端口并附注释的配置原样返回，未改模板读为新默认且磁盘原文保留，保存后启动用 SQL 核实 /tmp/mysql.sock。覆盖相对路径、上级目录、单引号及换行注入拒绝。此项使用构造的旧文件，未操作用户真实数据库。
+
+以上运行端点、配置交互、维护、备份、站点及运行颜色的增量复审通过。保留共享路径占用即拒绝启动的安全行为。

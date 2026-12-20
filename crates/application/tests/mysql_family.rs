@@ -102,6 +102,37 @@ fn two_series_preserve_authenticated_data_and_reject_foreign_targets() {
         let config = call(&app, "configRead", json!({"target":target["kind"]}));
         let default = call(&app, "configDefault", json!({"target":target["kind"]}));
         assert_eq!(config["text"], default);
+        let config = if family == "mysql" && i == 0 {
+            use sha2::{Digest, Sha256};
+            use std::os::unix::fs::MetadataExt;
+            let profile = root.join("mysql");
+            let uid = profile.metadata().unwrap().uid();
+            let digest = format!(
+                "{:x}",
+                Sha256::digest(profile.as_os_str().as_encoded_bytes())
+            );
+            let series = target["series"].as_str().unwrap();
+            let file = profile.join(format!("my-{series}.cnf"));
+            let endpoint = Path::new("/tmp")
+                .canonicalize()
+                .unwrap()
+                .join(format!("flyenv-db-{uid}-{}/{series}.sock", &digest[..24]));
+            let legacy = default.as_str().unwrap().replace(
+                "datadir=",
+                &format!("port = 3306\nsocket=\"{}\"\ndatadir=", endpoint.display()),
+            );
+            let customized = legacy.replace("3306", "3333") + "# keep\n";
+            fs::write(&file, &customized).unwrap();
+            assert_eq!(call(&app, "configRead", json!({}))["text"], customized);
+            fs::write(&file, &legacy).unwrap();
+            let migrated = call(&app, "configRead", json!({}));
+            assert_eq!(migrated["text"], default);
+            assert_eq!(fs::read_to_string(file).unwrap(), legacy);
+            migrated
+        } else {
+            config
+        };
+
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
         let text = config["text"].as_str().unwrap().replace("port = 3306", "")

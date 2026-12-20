@@ -12,7 +12,7 @@ b7338706 生产代码。用 tests/ui/verify-mysql.py 的 App.tsx 后台 AppKit �
 
 - E1/E2 运行 python3 -B tests/ui/verify-mysql.py /tmp/mysql-final。窗口 62896、62930。点击 MySQL，选择 9.6.0，核对五个标签、行菜单、85% 抽屉、空列表、600 点建库表单和空用户名。1200×800 英文浅色，9.6 运行、5.7.44 停止。用 python3 tests/parity/original-renderer/mysql-family-manage.py 生成原版 Vue 只读夹具同状态对照。原版保留组标签供核对，原生未注册。工具栏用通用网页图标，显示私有套接字。
 - E3 运行 nsh test tests/ui/MySQLManage.test.tsx --target macos，11b26e8d 的 800/1200 两档 AppKit 夹具通过。名称同步、短名拒绝、切换字符集清校对、勾选、显隐、取消口令表单。后审发现的用户名初始值由 E2 在真实窗口补验。
-- C1 同 E1，常用项从 3306 改临时端口，保存后断言 my-9.6.cnf，再从安装行启动。私有 socket 只读，query_cache_size 仅 5.x 显示。
+- C1 同 E1，常用项从 3306 改临时端口，保存后断言 my-9.6.cnf，再从安装行启动。当时的只读 socket 已由 C2 取代，query_cache_size 仅 5.x 显示。
 - A1/B1 同 E1，输入 sampledb、选择 utf8mb4_bin、创建并验证设置文件 0600，中文备注回车保存，勾选并通过下拉设置目录，导出 SQL 含该库名。关闭抽屉、停止到 PID 消失，同目录重开，在管理页启停并读回备注。首次 11b26e8d 连续窗口命令在备份前连接断开，根因未确定。按临时目录和进程收据核实，回收残留进程；补异常回收、分步等待弹窗和落盘，改用独立输出目录，冻结窗口通过。
 - [原版服务](original/original-mysql-service.png) / [原生服务](service.png) · [原版管理](original/original-mysql-manage.png) / [原生管理](manage.png) · [原版新增](original/original-mysql-add.png) / [原生新增](add.png) · [常用配置](common.png) · [备份](backup.png)。建库截图仅含临时空实例的随机测试值，实例已删除。
 
@@ -52,3 +52,14 @@ P3 旧截图与只检查行存在的断言失效，以下证据替换该结论�
 - E6 三个启动目标。运行 python3 -B tests/ui/verify-mysql.py /tmp/mysql-three-final --scenario versions --mysql 加实际程序。[64738 MySQL 9.6.0](running-9.6.png) 使用 /opt/homebrew/opt/mysql/bin/mysqld，[64782 MySQL 8.4.13](running-8.4.png) 使用 /opt/homebrew/opt/mysql@8.4/bin/mysqld，[64758 MySQL 5.7.44](running-5.7.png) 使用 /opt/local/lib/mysql57/bin/mysqld。用客户端分别执行 SELECT VERSION(),@@datadir，确认返回值和独立目录，停服后确认 PID 文件消失。首轮测试脚本直接运行损坏的 9.6 服务端获取预期值，改为同安装客户端读取参考版本并核验真实 SQL。64647 未提供 PHP 运行时导致等待弹窗超时，补 --php ~/Library/PhpWebStudy/app/static-php-8.4.23/sbin/php-fpm 验证[图标与安装确认](admin-entry.png)，取消无下载。64703 同时检查宿主时出现热重载，废弃。64782 单独重跑，临时 native_window.py 调整 --window-size 仍实际为 1200×800。
 - E4 64837。python3 -B tests/ui/verify-mysql.py /tmp/mysql-three-final --scenario switch 使用 app.setViewport(1448,1055)，实测输出 2896×2110。[9.6 选中](three-stopped.png) → 9.6 启动 → 悬停 5.7 行启动 → [5.7 运行](three-switched.png)。核对 PID 换代和命令行后停止。按原版移除常驻 socket 文字与普通底栏，连接信息在配置中，运行程序失去对应行时保留紧急停止。只在 MySQL 使用 64 点头部和 59 点表格行。测试 PATH 前置服务器目录，环境变量勾选随真实路径变化。共享侧栏遵循本仓库可见性偏好，未恢复具名群组。
 - 回归。FLYENV_TEST_SQL_BINS=/opt/homebrew/opt/mysql/bin/mysqld:/opt/homebrew/opt/mysql@8.4/bin/mysqld cargo test --locked -p flyenv-application --test mysql_family two_series -- --ignored 验证两套真实实例。FLYENV_TEST_MYSQL_BIN=/opt/homebrew/opt/mysql@8.4/bin/mysqld cargo test --locked -p flyenv-application --test mysql_management manage_owned_server -- --ignored 通过，含备份、改密和导回。cargo test --locked -p flyenv-mysql-family 的四项测试、对应包 clippy --all-targets -- -D warnings、nsh check、TypeScript Composition.ts、python3 scripts/check-architecture.py 均通过。无桥接字段变化。
+
+### 7936bb75 · 配置和管理复验
+
+使用 macOS arm64 的 AppKit 产品窗口，运行 python3 -B tests/ui/verify-mysql.py /tmp/mysql-sock-场景 --scenario 场景 --mysql /opt/homebrew/opt/mysql@8.0/bin/mysqld。重置、建站和切换另传 --php ~/Library/PhpWebStudy/app/static-php-8.4.23/sbin/php-fpm。前两轮 management 出现 rebuilt App.tsx，舍弃这两轮窗口证据。
+
+- C2 [初始配置](socket-defaults.png) 和 [开启并输入](socket-edit.png)。依用户截图，新生成文件省略 port 和 socket 两行，UI 显示未勾选的 3306 与 /tmp/mysql.sock。原版 Config.vue 默认文本显式包含两行。勾选、关掉再开启，输入含空格的绝对路径，保存并以客户端 --protocol=SOCKET 读取 @@socket。8.x 不显示 5.x 专用的 query_cache_size。对带引号的值，表单显示去引号后的路径。重复项仍需源码处理。
+- C3 [运行中的管理抽屉](socket-running.png)。停止图标为成功色，停止和重启均 22 点。52197 reset 确认取消不换 PID、维护换 PID、恢复连接、停止释放文件。52227 site 下载并校验 phpMyAdmin，用 PHP mysqli 读取同一实例端口，手改配置保持不动，停服后拒绝连接。切换或重启使 socket inode 改变时，需从 FlyEnv 再次打开站点。52250 switch 经 /tmp/mysql.sock 启动 8.0.46，直切 5.7.44，确认 PID 和数据目录后停止。
+- FLYENV_TEST_MYSQL_BIN=/opt/homebrew/opt/mysql@8.0/bin/mysqld cargo test --locked -p flyenv-application --test mysql_management manage_owned_server -- --ignored 通过。保存不同目标尚未重启时，建库仍发往原进程。独立实例的导出与导回通过。
+- 52273 和 52306 management 使用 /tmp/mysql-sock-final。中文实窗 1451×1055，打开配置、输入、保存、启动、建库、中文备注、备份、关停，再次打开同一临时根，从管理抽屉启动及检查备注后停止。两次会话均无热重载。
+- FLYENV_TEST_SQL_BINS=/opt/homebrew/opt/mysql/bin/mysqld:/opt/homebrew/opt/mysql@8.4/bin/mysqld cargo test --locked -p flyenv-application --test mysql_family two_series -- --ignored 通过。9.6 和 8.4 实查 @@socket，旧版精确模板在内存按默认值打开，读取不改磁盘，定制端口和注释原样读取，拒绝相对、父目录和重复项。
+- L1/L2 运行 cargo test --locked -p flyenv-mysql-family，5 项通过，覆盖占用、链接和 PHP 模板。cargo clippy --locked -p flyenv-mysql-family --all-targets -- -D warnings、ohmyrust doctor --json --cwd .、nsh check、Composition.ts 类型检查、python3 scripts/check-architecture.py 和 python3 scripts/check-migration.py 通过。桥接类型未变，沿用版本管理与安装窗口证据。
