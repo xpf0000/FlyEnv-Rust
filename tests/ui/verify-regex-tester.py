@@ -10,7 +10,7 @@ from node_window import application_environment
 out = root / "docs/v1/evidence/macos/regex-tester"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("cases", nargs="*")
-cases = parser.parse_args().cases or ["wide","narrow","session","controls","diagram","long"]
+cases = parser.parse_args().cases or ["wide","narrow","session","controls","diagram","long","classes"]
 
 
 def edit(field, value):
@@ -69,6 +69,14 @@ def run(width, selected):
                      'await app.drag("id:regex-text-resize",{y:36})\nexpect(app.layout("id:regex-text").height>130).toBe(true)\n'
                      'await app.hover("id:regex-v")\nawait app.wait(1000)')
                 shot("controls")
+            if selected == "classes":
+                pattern = r"[0\-9][\da][0-9]"
+                step('await app.type("id:regex-pattern","old")\nawait app.keyboard.press("mod+a")\n'
+                     f'await app.paste("id:regex-pattern",{{text:{json.dumps(pattern)}}})\n' +
+                     check("regex-pattern",pattern) + edit("regex-text","-a5 4a5") +
+                     'await app.waitFor("id:regex-row-0")\nexpect(app.shows("id:regex-row-4")).toBe(false)\n'
+                     'await app.scroll("id:regex-scroll",3000)\nawait app.wait(400)')
+                shot("classes")
             if selected == "long":
                 step(edit("regex-pattern","(abcde){2}" * 8 + "z+?") +
                      'await app.scroll("id:regex-scroll",3000)\nawait app.wait(400)\n'

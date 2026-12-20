@@ -12,16 +12,31 @@ function line(c: Context, x: number, y: number, end: number, bottom = y) {
 }
 
 const char = (n: number) => JSON.stringify(String.fromCharCode(n)).slice(1, -1)
+// Compare the complete token structure. Joining characters first would turn
+// the three literals in [0\-9] into the range [0-9].
+const shorthand = new Map<string, string>()
+for (const code of ["d", "D", "s", "S", "w", "W", "."]) {
+  const source = code === "." ? code : "\\" + code
+  shorthand.set(JSON.stringify(parse(source).stack?.[0]), source)
+}
+const classChar = (n: number) => [45, 93, 94].includes(n) ? "\\" + char(n) : char(n)
+function classPart(node: Node): string {
+  if (node.type === 7) return classChar(node.value)
+  if (node.type === 4) return classChar(node.from) + "-" + classChar(node.to)
+  return shorthand.get(JSON.stringify(node)) ?? label(node)
+}
+
 function label(node: Node): string {
   switch (node.type) {
     case 2: return ({ "^": "Start of line", "$": "End of line", b: "word boundary", B: "non-word boundary" } as Record<string, string>)[node.value]
     case 3: {
-      const set = node.set.map(label).join("")
-      if (set === "0-9") return node.not ? "non-digit" : "digit"
-      if (set === "_a-zA-Z0-9") return node.not ? "non-word" : "word"
-      if (node.not && set === "\\n\\r\u2028\u2029") return "any character"
-      if (set.startsWith("\\t\\n\\u000b\\f\\r ")) return node.not ? "non-whitespace" : "whitespace"
-      return "[" + (node.not ? "^" : "") + set + "]"
+      const code = shorthand.get(JSON.stringify(node))
+      if (code === ".") return "any character"
+      if (code) {
+        const name = code.toLowerCase() === "\\d" ? "digit" : code.toLowerCase() === "\\w" ? "word" : "whitespace"
+        return node.not ? "non-" + name : name
+      }
+      return "[" + (node.not ? "^" : "") + node.set.map(classPart).join("") + "]"
     }
     case 4: return char(node.from) + "-" + char(node.to)
     case 6: return "Back reference #" + node.value
