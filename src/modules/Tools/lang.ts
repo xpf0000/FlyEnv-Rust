@@ -46,6 +46,7 @@ registerMessages("tools", {
   httpStatusCodesTitle: ["HTTP Status Codes", "HTTP状态码"],
   mimeTypesTitle: ["MIME Types", "MIME类型"],
   gitCheatsheetTitle: ["Git Cheatsheet", "GIT备忘录"],
+  regexTesterTitle: ["Regex Tester", "正则测试"],
   regexCheatsheetTitle: ["Regex Cheatsheet", "正则备忘录"],
   escapeHtmlTitle: ["HTML Entity Encode/Decode", "HTML转义"],
   chmodCalculatorTitle: ["Chmod Calculator", "Chmod计算器"],

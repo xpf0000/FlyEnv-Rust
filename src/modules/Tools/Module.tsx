@@ -18,6 +18,7 @@ import { createImageCompressTool } from "./ImageCompress/Index"
 import { createEscapeHtmlTool } from "./EscapeHTML"
 import { createEncryptDecryptTextTool } from "./EncryptDecryptText"
 import { createJwtTool } from "./JWT"
+import { createRegexTester } from "./RegexTester/Index"
 import { createRsaTool } from "./RSAKeyGenerator"
 import { createHashTextTool } from "./HashText"
 import { httpStatusCodesTool } from "./HttpStatusCodes"
@@ -39,7 +40,7 @@ export function createToolsModule(): ModuleDefinition {
     ...(platform.os === "macos" ? [createRsaTool(client)] : []), timestampTool,
     createUrlTool(client), createBase64Tool(client), base64FileTool, createUriTool(client),
     createJsonConverterTool(client), ...(platform.os === "macos" ? [createSystemEnvTool(client)] : []),
-    createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
+    createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool, createRegexTester(),
     createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(), createJwtTool(client),
     createQrTool(client),
     createWifiQrTool(client),
