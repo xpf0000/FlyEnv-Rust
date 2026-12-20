@@ -1,0 +1,406 @@
+[
+  {
+    "id": "tool.rsa-key-generator.R1",
+    "owner": "Tools · Tools 目录",
+    "source": [
+      "src/render/components/Tools/RSAKeyGenerator/Module.ts",
+      "src/render/components/Tools/RSAKeyGenerator/index.vue",
+      "src/render/components/Tools/RSAKeyGenerator/store.ts",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/RSAKeyGenerator.tsx",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/rsa.rs"
+    ],
+    "acceptance": "docs/v1/modules/rsa-key-generator.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "macOS LibreSSL"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
+      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-rsa.py --case navigation",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      }
+    },
+    "assertions": {
+      "R1.1": {
+        "check": "正式侧栏 Crypto → 标题、图标",
+        "status": "PASSED"
+      },
+      "R1.2": {
+        "check": "收藏、Home、搜索重开",
+        "status": "PASSED"
+      }
+    }
+  },
+  {
+    "id": "tool.rsa-key-generator.R2",
+    "owner": "Tools · 位数",
+    "source": [
+      "src/render/components/Tools/RSAKeyGenerator/Module.ts",
+      "src/render/components/Tools/RSAKeyGenerator/index.vue",
+      "src/render/components/Tools/RSAKeyGenerator/store.ts",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/RSAKeyGenerator.tsx",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/rsa.rs"
+    ],
+    "acceptance": "docs/v1/modules/rsa-key-generator.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "macOS LibreSSL"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
+      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-rsa.py --case controls",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      }
+    },
+    "assertions": {
+      "R2.1": {
+        "check": "默认 2048，按键步进 8",
+        "status": "PASSED"
+      },
+      "R2.2": {
+        "check": "非倍数失败，改值恢复",
+        "status": "PASSED"
+      },
+      "R2.3": {
+        "check": "滑条与重入保留 bits",
+        "status": "PASSED"
+      }
+    }
+  },
+  {
+    "id": "tool.rsa-key-generator.R3",
+    "owner": "Tools · 生成",
+    "source": [
+      "src/render/components/Tools/RSAKeyGenerator/Module.ts",
+      "src/render/components/Tools/RSAKeyGenerator/index.vue",
+      "src/render/components/Tools/RSAKeyGenerator/store.ts",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/RSAKeyGenerator.tsx",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/rsa.rs"
+    ],
+    "acceptance": "docs/v1/modules/rsa-key-generator.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "macOS LibreSSL"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
+      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-rsa.py --case layout",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      }
+    },
+    "assertions": {
+      "R3.1": {
+        "check": "首次自动生成、刷新换对",
+        "status": "PASSED"
+      },
+      "R3.2": {
+        "check": "SPKI / PKCS#1 配对与 CRLF",
+        "status": "PASSED"
+      }
+    }
+  },
+  {
+    "id": "tool.rsa-key-generator.R4",
+    "owner": "Tools · 生命周期",
+    "source": [
+      "src/render/components/Tools/RSAKeyGenerator/Module.ts",
+      "src/render/components/Tools/RSAKeyGenerator/index.vue",
+      "src/render/components/Tools/RSAKeyGenerator/store.ts",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/RSAKeyGenerator.tsx",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/rsa.rs"
+    ],
+    "acceptance": "docs/v1/modules/rsa-key-generator.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "macOS LibreSSL"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
+      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-rsa.py --case layout",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      }
+    },
+    "assertions": {
+      "R4.1": {
+        "check": "512 成功、16384 启动、越界拒绝",
+        "status": "PASSED"
+      },
+      "R4.2": {
+        "check": "350ms 合并、双清空、失败重试与迟到隔离",
+        "status": "PASSED"
+      },
+      "R4.3": {
+        "check": "替换、取消、shutdown 和宿主异常退出回收",
+        "status": "PASSED"
+      },
+      "R4.4": {
+        "check": "配置和宿主日志无私钥",
+        "status": "PASSED"
+      }
+    }
+  },
+  {
+    "id": "tool.rsa-key-generator.R5",
+    "owner": "Tools · 复制",
+    "source": [
+      "src/render/components/Tools/RSAKeyGenerator/Module.ts",
+      "src/render/components/Tools/RSAKeyGenerator/index.vue",
+      "src/render/components/Tools/RSAKeyGenerator/store.ts",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/RSAKeyGenerator.tsx",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/rsa.rs"
+    ],
+    "acceptance": "docs/v1/modules/rsa-key-generator.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "macOS LibreSSL"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
+      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "swiftc tests/ui/rsa-pasteboard.swift -o /tmp/rsa-pasteboard && /tmp/rsa-pasteboard",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      }
+    },
+    "assertions": {
+      "R5.1": {
+        "check": "公钥按钮写系统剪贴板",
+        "status": "PASSED"
+      },
+      "R5.2": {
+        "check": "私钥按钮写系统剪贴板",
+        "status": "PASSED"
+      },
+      "R5.3": {
+        "check": "空值复制",
+        "status": "PASSED"
+      }
+    }
+  },
+  {
+    "id": "tool.rsa-key-generator.R6",
+    "owner": "Tools · 布局",
+    "source": [
+      "src/render/components/Tools/RSAKeyGenerator/Module.ts",
+      "src/render/components/Tools/RSAKeyGenerator/index.vue",
+      "src/render/components/Tools/RSAKeyGenerator/store.ts",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/RSAKeyGenerator.tsx",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/rsa.rs"
+    ],
+    "acceptance": "docs/v1/modules/rsa-key-generator.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "macOS LibreSSL"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
+      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-rsa.py --case layout",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      }
+    },
+    "assertions": {
+      "R6.1": {
+        "check": "800 中文深色单列",
+        "status": "PASSED"
+      },
+      "R6.2": {
+        "check": "1280 英文浅色双列",
+        "status": "PASSED"
+      },
+      "R6.3": {
+        "check": "自动增高与滚动",
+        "status": "PASSED"
+      }
+    }
+  }
+]

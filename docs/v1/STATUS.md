@@ -8,6 +8,7 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
+| RSA密钥对生成器 | [tool.rsa-key-generator](modules/rsa-key-generator.md) macOS arm64 VERIFIED，6 项行为、17 条断言通过。 |
 | Base64 文件转换器 | [tool.base64-file-converter](modules/tools-base64-file-converter.md) macOS arm64 VERIFIED，6 项行为、18 条断言通过。 |
 | Keycode信息 | [tool.keycode-info](modules/tools-keycode-info.md) macOS arm64 VERIFIED，1 项行为、11 条断言通过。 |
 | WiFi二维码生成 | [tool.wifi-qr-code-generator](modules/tools-wifi-qr.md) macOS arm64 VERIFIED，4 项行为、14 条断言通过。 |
