@@ -1,0 +1,440 @@
+[
+  {
+    "id": "B64F1",
+    "owner": "Tools / Base64FileConverter mounted page",
+    "source": [
+      "src/render/components/Tools/Base64FileConverter/index.vue",
+      "src/render/components/Tools/Index.vue",
+      "src/render/core/AppTool.ts",
+      "src/render/components/Tools/Base64FileConverter/Module.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Base64FileConverter.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts"
+    ],
+    "depends": [
+      "Tools registry",
+      "NSH AppKit",
+      "AppToolStore"
+    ],
+    "acceptance": "docs/v1/modules/tools-base64-file-converter.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-base64-file-converter-pre.md",
+      "post": "docs/v1/reviews/tools-base64-file-converter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "Converter 2，原图标、正式工具搜索和双语标题。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/base64-file-converter/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-base64-file.py /tmp/b64app flow 1200",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/base64-file-converter/README.md"
+      }
+    },
+    "acceptanceChecks": {
+      "B64F1.1": {
+        "result": "PASSED",
+        "level": "AppKit",
+        "check": "Converter 2，原图标、正式工具搜索和双语标题。"
+      },
+      "B64F1.2": {
+        "result": "PASSED",
+        "level": "AppKit",
+        "check": "收藏返回首页再开，清空输入输出。"
+      }
+    }
+  },
+  {
+    "id": "B64F2",
+    "owner": "Tools / Base64FileConverter mounted page",
+    "source": [
+      "src/render/components/Tools/Base64FileConverter/index.vue",
+      "src/render/components/Tools/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/Base64FileConverter.tsx"
+    ],
+    "depends": [
+      "Tools registry",
+      "NSH AppKit",
+      "Scroll"
+    ],
+    "acceptance": "docs/v1/modules/tools-base64-file-converter.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-base64-file-converter-pre.md",
+      "post": "docs/v1/reviews/tools-base64-file-converter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "800 中暗与 1200 英亮单列，1440 英亮等分，卡距 12，五行 115。"
+      },
+      {
+        "stage": "post",
+        "resolution": "暗色边框修复并复拍"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/base64-file-converter/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-base64-file.py /tmp/b64app layout 1440 800 1200",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/base64-file-converter/README.md"
+      }
+    },
+    "acceptanceChecks": {
+      "B64F2.1": {
+        "result": "PASSED",
+        "level": "AppKit + Electron",
+        "check": "800 中暗与 1200 英亮单列，1440 英亮等分，卡距 12，五行 115。"
+      },
+      "B64F2.2": {
+        "result": "PASSED",
+        "level": "AppKit",
+        "check": "短窗滚到 Copy，输出粘贴不改值。"
+      }
+    }
+  },
+  {
+    "id": "B64F3",
+    "owner": "Tools / Base64FileConverter mounted page",
+    "source": [
+      "src/render/components/Tools/Base64FileConverter/index.vue",
+      "src/render/util/Base64.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Base64FileConverter.tsx",
+      "src/modules/Tools/Base64File.ts"
+    ],
+    "depends": [
+      "Tools registry",
+      "NSH AppKit",
+      "NSH Image"
+    ],
+    "acceptance": "docs/v1/modules/tools-base64-file-converter.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-base64-file-converter-pre.md",
+      "post": "docs/v1/reviews/tools-base64-file-converter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "标准字母表、空串、空白、前缀、填充及非零尾位。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/base64-file-converter/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-base64-file.py /tmp/b64app flow 1200",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/base64-file-converter/README.md"
+      }
+    },
+    "acceptanceChecks": {
+      "B64F3.1": {
+        "result": "PASSED",
+        "level": "Node + Rust",
+        "check": "标准字母表、空串、空白、前缀、填充及非零尾位。"
+      },
+      "B64F3.2": {
+        "result": "PASSED",
+        "level": "AppKit + Electron",
+        "check": "AB== 双错误，原生非法值不能保存。"
+      },
+      "B64F3.3": {
+        "result": "PASSED",
+        "level": "AppKit",
+        "check": "本地 PNG 32 高，修改收起，中文输入触发校验。"
+      },
+      "B64F3.4": {
+        "result": "PASSED",
+        "level": "AppKit",
+        "check": "合法 Base64 非图片可保存，预览独立失败。"
+      }
+    }
+  },
+  {
+    "id": "B64F4",
+    "owner": "Tools / Base64FileConverter mounted page",
+    "source": [
+      "src/render/components/Tools/Base64FileConverter/index.vue",
+      "src/render/util/NodeFn.ts",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Base64FileConverter.tsx",
+      "src/modules/Tools/Base64File.ts",
+      "ext/flyenv-native/src/lib.rs",
+      "ext/flyenv-native/src/base64_file.rs",
+      "crates/core/src/files.rs"
+    ],
+    "depends": [
+      "Tools registry",
+      "NSH AppKit",
+      "SaveDialog and Finder"
+    ],
+    "acceptance": "docs/v1/modules/tools-base64-file-converter.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-base64-file-converter-pre.md",
+      "post": "docs/v1/reviews/tools-base64-file-converter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "octet-stream 原字节保存、Finder 定位。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/base64-file-converter/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "B64_PROTECTED_ONLY=1 python3 -B tests/ui/verify-tools-base64-file.py /tmp/b64app panels 1440",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/base64-file-converter/README.md"
+      }
+    },
+    "acceptanceChecks": {
+      "B64F4.1": {
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "octet-stream 原字节保存、Finder 定位。"
+      },
+      "B64F4.2": {
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "取消面板无产物，取消替换保留旧值，确认替换带空白裸串只写 a。"
+      },
+      "B64F4.3": {
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "受管路径报错，目标旧字节不变，恢复可操作。"
+      }
+    }
+  },
+  {
+    "id": "B64F5",
+    "owner": "Tools / Base64FileConverter mounted page",
+    "source": [
+      "src/render/components/Tools/Base64FileConverter/index.vue",
+      "src/render/util/Index.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Base64FileConverter.tsx",
+      "src/modules/Tools/Base64File.ts",
+      "ext/flyenv-native/src/lib.rs",
+      "ext/flyenv-native/src/base64_file.rs"
+    ],
+    "depends": [
+      "Tools registry",
+      "NSH AppKit",
+      "OpenDialog and file drop"
+    ],
+    "acceptance": "docs/v1/modules/tools-base64-file-converter.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-base64-file-converter-pre.md",
+      "post": "docs/v1/reviews/tools-base64-file-converter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "选择二进制和取消后保持完整 URL。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/base64-file-converter/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-base64-file.py /tmp/b64app flow 1200",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/base64-file-converter/README.md"
+      }
+    },
+    "acceptanceChecks": {
+      "B64F5.1": {
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "选择二进制和取消后保持完整 URL。"
+      },
+      "B64F5.2": {
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "多文件首项、中文及特殊字符、缺失路径保留、重试空文件。"
+      },
+      "B64F5.3": {
+        "result": "PASSED",
+        "level": "Node + Rust",
+        "check": "迟到、读错、取消和退出隔离，目录拒读，未知类型兜底。"
+      }
+    }
+  },
+  {
+    "id": "B64F6",
+    "owner": "Tools / Base64FileConverter mounted page",
+    "source": [
+      "src/render/components/Tools/Base64FileConverter/index.vue",
+      "src/render/util/NodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Base64FileConverter.tsx",
+      "src/modules/Tools/Client.ts"
+    ],
+    "depends": [
+      "Tools registry",
+      "NSH AppKit",
+      "Pasteboard"
+    ],
+    "acceptance": "docs/v1/modules/tools-base64-file-converter.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-base64-file-converter-pre.md",
+      "post": "docs/v1/reviews/tools-base64-file-converter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "空值和完整 URL 写入系统剪贴板及成功提示。"
+      },
+      {
+        "stage": "post",
+        "resolution": "恢复前复核剪贴板类型、内容和代次"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/base64-file-converter/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "SKIP_EMPTY_COPY=1 swift tests/ui/base64-file-clipboard.swift",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/base64-file-converter/README.md"
+      }
+    },
+    "acceptanceChecks": {
+      "B64F6.1": {
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "空值和完整 URL 写入系统剪贴板及成功提示。"
+      },
+      "B64F6.2": {
+        "result": "PASSED",
+        "level": "fixture",
+        "check": "复用 K.D3 failed/reject 不报成功。"
+      }
+    }
+  }
+]

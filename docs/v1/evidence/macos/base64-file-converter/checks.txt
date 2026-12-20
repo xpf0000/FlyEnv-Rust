@@ -1,0 +1,110 @@
+
+layouts
+port 52185
+decode {"x":563,"y":140,"width":411,"height":265,"hidden":false,"clipped":false}
+encode {"x":986,"y":140,"width":411,"height":428,"hidden":false,"clipped":false}
+input {"x":584,"y":219,"width":369,"height":115,"hidden":false,"clipped":false}
+open {"x":1007,"y":219,"width":369,"height":149,"hidden":false,"clipped":false}
+output {"x":1007,"y":384,"width":369,"height":115,"hidden":false,"clipped":false}
+copy {"x":1158.5,"y":515,"width":66,"height":32,"hidden":false,"clipped":false}
+invalid {"x":563,"y":140,"width":411,"height":302,"hidden":false,"clipped":false}
+port 52196
+decode {"x":88,"y":140,"width":669,"height":265,"hidden":false,"clipped":false}
+encode {"x":88,"y":417,"width":669,"height":428,"hidden":false,"clipped":true}
+input {"x":109,"y":219,"width":627,"height":115,"hidden":false,"clipped":false}
+open {"x":109,"y":496,"width":627,"height":149,"hidden":false,"clipped":false}
+output {"x":109,"y":661,"width":627,"height":115,"hidden":false,"clipped":true}
+copy {"x":389.5,"y":792,"width":66,"height":32,"hidden":false,"clipped":true}
+invalid {"x":88,"y":140,"width":669,"height":302,"hidden":false,"clipped":false}
+port 52208
+decode {"x":563,"y":140,"width":594,"height":265,"hidden":false,"clipped":false}
+encode {"x":563,"y":417,"width":594,"height":428,"hidden":false,"clipped":true}
+input {"x":584,"y":219,"width":552,"height":115,"hidden":false,"clipped":false}
+open {"x":584,"y":496,"width":552,"height":149,"hidden":false,"clipped":false}
+output {"x":584,"y":661,"width":552,"height":115,"hidden":false,"clipped":true}
+copy {"x":827,"y":792,"width":66,"height":32,"hidden":false,"clipped":true}
+invalid {"x":563,"y":140,"width":594,"height":302,"hidden":false,"clipped":false}
+
+flow2
+port 52247
+decode {"x":563,"y":140,"width":594,"height":265,"hidden":false,"clipped":false}
+encode {"x":563,"y":417,"width":594,"height":428,"hidden":false,"clipped":true}
+input {"x":584,"y":219,"width":552,"height":115,"hidden":false,"clipped":false}
+open {"x":584,"y":496,"width":552,"height":149,"hidden":false,"clipped":false}
+output {"x":584,"y":661,"width":552,"height":115,"hidden":false,"clipped":true}
+copy {"x":827,"y":792,"width":66,"height":32,"hidden":false,"clipped":true}
+loaded {"x":584,"y":352,"width":552,"height":32,"hidden":false,"clipped":false}
+["Preview image","Save file","File to base64","Drag the file here, or click to select the file","Copy","Operation failed · No such file or directory (os error 2)"]
+
+copy
+port 52274
+decode {"x":563,"y":140,"width":411,"height":265,"hidden":false,"clipped":false}
+encode {"x":986,"y":140,"width":411,"height":428,"hidden":false,"clipped":false}
+input {"x":584,"y":219,"width":369,"height":115,"hidden":false,"clipped":false}
+open {"x":1007,"y":219,"width":369,"height":149,"hidden":false,"clipped":false}
+output {"x":1007,"y":384,"width":369,"height":115,"hidden":false,"clipped":false}
+copy {"x":1158.5,"y":515,"width":66,"height":32,"hidden":false,"clipped":false}
+Pasteboard matched ''
+The expected private packaged application was unavailable for PID 52558.
+AssertionError: 2
+Restored pasteboard
+
+copy2
+port 52457
+decode {"x":563,"y":140,"width":411,"height":265,"hidden":false,"clipped":false}
+encode {"x":986,"y":140,"width":411,"height":428,"hidden":false,"clipped":false}
+input {"x":584,"y":219,"width":369,"height":115,"hidden":false,"clipped":false}
+open {"x":1007,"y":219,"width":369,"height":149,"hidden":false,"clipped":false}
+output {"x":1007,"y":384,"width":369,"height":115,"hidden":false,"clipped":false}
+copy {"x":1158.5,"y":515,"width":66,"height":32,"hidden":false,"clipped":false}
+Confirmed the private configuration in the native Open panel
+Cancelled the native AppKit open-panel
+Pasteboard matched 'data:application/octet-stream;base64,AP/+gA=='
+Restored pasteboard
+
+save2
+port 52634
+decode {"x":563,"y":140,"width":411,"height":265,"hidden":false,"clipped":false}
+encode {"x":986,"y":140,"width":411,"height":428,"hidden":false,"clipped":false}
+input {"x":584,"y":219,"width":369,"height":115,"hidden":false,"clipped":false}
+open {"x":1007,"y":219,"width":369,"height":149,"hidden":false,"clipped":false}
+output {"x":1007,"y":384,"width":369,"height":115,"hidden":false,"clipped":false}
+copy {"x":1158.5,"y":515,"width":66,"height":32,"hidden":false,"clipped":false}
+Cancelled the native AppKit save-panel
+Confirmed the private destination in the native Save panel
+Finder selected the exact private tool export
+Selected Cancel in the native overwrite prompt for base64.bin
+✗ App.tsx › steps (5.2s)
+
+save3
+port 52761
+decode {"x":328,"y":140,"width":528.5,"height":265,"hidden":false,"clipped":false}
+encode {"x":868.5,"y":140,"width":528.5,"height":428,"hidden":false,"clipped":false}
+input {"x":349,"y":219,"width":486.5,"height":115,"hidden":false,"clipped":false}
+open {"x":889.5,"y":219,"width":486.5,"height":149,"hidden":false,"clipped":false}
+output {"x":889.5,"y":384,"width":486.5,"height":115,"hidden":false,"clipped":false}
+copy {"x":1100,"y":515,"width":66,"height":32,"hidden":false,"clipped":false}
+Selected Cancel in the native overwrite prompt for base64.bin
+Cancelled the native AppKit save-panel
+Selected Replace in the native overwrite prompt for base64.bin
+AssertionError: 18
+
+save4
+port 52806
+decode {"x":563,"y":140,"width":411,"height":265,"hidden":false,"clipped":false}
+encode {"x":986,"y":140,"width":411,"height":428,"hidden":false,"clipped":false}
+input {"x":584,"y":219,"width":369,"height":115,"hidden":false,"clipped":false}
+open {"x":1007,"y":219,"width":369,"height":149,"hidden":false,"clipped":false}
+output {"x":1007,"y":384,"width":369,"height":115,"hidden":false,"clipped":false}
+copy {"x":1158.5,"y":515,"width":66,"height":32,"hidden":false,"clipped":false}
+Selected Replace in the native overwrite prompt for base64.bin
+
+dark
+port 52746
+decode {"x":88,"y":140,"width":669,"height":265,"hidden":false,"clipped":false}
+encode {"x":88,"y":417,"width":669,"height":428,"hidden":false,"clipped":true}
+input {"x":109,"y":219,"width":627,"height":115,"hidden":false,"clipped":false}
+open {"x":109,"y":496,"width":627,"height":149,"hidden":false,"clipped":false}
+output {"x":109,"y":661,"width":627,"height":115,"hidden":false,"clipped":true}
+copy {"x":389.5,"y":792,"width":66,"height":32,"hidden":false,"clipped":true}
+invalid {"x":88,"y":140,"width":669,"height":302,"hidden":false,"clipped":false}

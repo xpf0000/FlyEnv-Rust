@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from native_window import live_window, root
 from node_window import application_environment
@@ -49,6 +50,19 @@ def verify(width, output, mode):
             expect(app.texts()).toContain("{'Base64 文件转换器' if narrow else 'Base64 File Converter'}")
             for (const id of ["decode","encode","input","open","output","copy"]) console.log(id,app.layout("id:b64-"+id))''')
             if mode == "layout":
+                step(f"""const a = app.layout("id:b64-decode"), b = app.layout("id:b64-encode")
+                expect(a.height).toBe(265)
+                expect(b.height).toBe(428)
+                expect(a.width).toBe(b.width)
+                expect(app.layout("id:b64-input").height).toBe(115)
+                expect(app.layout("id:b64-open").height).toBe(149)
+                if ({width} >= 1280) {{
+                    expect(b.x).toBe(a.x + a.width + 12)
+                    expect(b.y).toBe(a.y)
+                }} else {{
+                    expect(b.y).toBe(a.y + a.height + 12)
+                    expect(b.x).toBe(a.x)
+                }}""")
                 shot("empty")
                 step('''await app.type("id:b64-input","AB==")
                 await app.waitFor("text:Invalid base 64 string")
@@ -56,6 +70,15 @@ def verify(width, output, mode):
                 await app.waitFor("text:Invalid base 64 string image")
                 console.log("invalid",app.layout("id:b64-decode"))''')
                 shot("invalid")
+                if narrow:
+                    step('''await app.paste("id:b64-input",{text:"x"})
+                    await app.keyboard.press("mod+a")
+                    await app.paste("id:b64-input",{text:"data:image/png;base64,YQ=="})
+                    expect(app.enabled("id:b64-save")).toBe(true)
+                    expect(app.count("text:Invalid base 64 string image")).toBe(0)
+                    await app.press("id:b64-preview")
+                    await app.waitFor("text:Invalid base 64 string image")
+                    expect(app.enabled("id:b64-save")).toBe(true)''')
                 return
             if mode == "panels":
                 panels(step, base)
@@ -132,6 +155,10 @@ def panels(step, base):
         with subprocess.Popen([helper, host_pid(), HOST, action, path]) as driver:
             step(f'await app.press("id:b64-{control}")')
             assert driver.wait(timeout=30) == 0, driver.returncode
+        if action == "export-base64-Cancel":
+            # macOS returns to Save after cancelling the replacement sheet.
+            assert exported.read_bytes() == binary
+            subprocess.run([helper, host_pid(), HOST, "cancel-save-panel", base], check=True, timeout=30)
         step('await app.waitUntil(()=>app.enabled("id:b64-open"))')
 
     def copy(expected):
@@ -149,25 +176,33 @@ def panels(step, base):
         copy(DATA)
         return
 
-    step(f'await app.paste("id:b64-input",{{text:"{DATA}"}})')
-    panel("save", "cancel-save-panel", base)
-    assert list(destination.iterdir()) == [witness]
-    panel("save", "export-base64", destination)
-    assert exported.read_bytes() == binary
-    subprocess.run([helper, host_pid(), HOST, "verify-base64-reveal", exported], check=True)
-    step('await app.paste("id:b64-input",{text:"x"})\nawait app.keyboard.press("mod+a")\n'
-         'await app.paste("id:b64-input",{text:"Y Q==\\n"})')
-    panel("save", "export-base64-Cancel", destination)
-    assert exported.read_bytes() == binary
-    panel("save", "export-base64-Replace", destination)
-    assert exported.read_bytes() == b"a"
+    if os.getenv("B64_PROTECTED_ONLY"):
+        step('await app.paste("id:b64-input",{text:"YQ=="})')
+    else:
+        if os.getenv("B64_OVERWRITE_ONLY"):
+            exported.write_bytes(binary)
+        else:
+            step(f'await app.paste("id:b64-input",{{text:"{DATA}"}})')
+            panel("save", "cancel-save-panel", base)
+            assert list(destination.iterdir()) == [witness]
+            panel("save", "export-base64", destination)
+            assert exported.read_bytes() == binary
+            subprocess.run([helper, host_pid(), HOST, "verify-base64-reveal", exported], check=True)
+        step('await app.paste("id:b64-input",{text:"x"})\nawait app.keyboard.press("mod+a")\n'
+             'await app.paste("id:b64-input",{text:"Y Q==\\n"})')
+        panel("save", "export-base64-Cancel", destination)
+        assert exported.read_bytes() == binary
+        panel("save", "export-base64-Replace", destination)
+        assert exported.read_bytes() == b"a"
+        # Let Finder finish activating before the next Save sheet requests focus.
+        time.sleep(1)
     managed = base / "data" / "base64.bin"
     managed.write_bytes(b"protected")
     panel("save", "export-base64-Replace", managed.parent)
     step('await app.waitUntil(()=>app.texts().some(t=>t.includes("Save managed documents")))')
     assert managed.read_bytes() == b"protected"
     assert source.read_bytes() == binary and not witness.read_bytes()
-    print("Binary save, reveal, cancel, replace, protected path passed", flush=True)
+    print("Protected path rejected with original bytes preserved", flush=True)
 
 
 if __name__ == "__main__":
