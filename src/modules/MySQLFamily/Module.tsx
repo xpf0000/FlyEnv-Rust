@@ -22,6 +22,8 @@ import type { DocumentTarget, Operations } from "../../bridge/MySQLFamilyWire"
 
 registerMessages("mysqlFamily", {
   manage: ["Manage", "管理"],
+  log: ["Log", "日志"],
+  slow: ["Slow Log", "慢日志"],
   slowLog: ["Slow Query Log", "慢查询日志"],
   socket: ["Unix socket ({series}) · {path}", "Unix 套接字（{series}） · {path}"],
 })
@@ -52,9 +54,9 @@ function createSqlModule(server: (typeof servers)[number], sessions: TerminalSes
     const client = new ModuleClient<Installation, Operations>(id)
     const { list, provider } = serviceInstallationTable(id, label, client, current, {switchVersion: client.startVersion})
     const mysql = id === "mysql"
-    const catalogs = mysql ? new PackageSources(platform.os, false, client) : undefined
+    const catalogs = mysql ? new PackageSources(platform.os, false, client, undefined, "availableVersion") : undefined
     const packages = catalogs && new CatalogOperations(sessions, catalogs, {
-      module: id, label, installed: list.refreshAfterChange, portPresenceOnly: true,
+      module: id, label, installed: list.refreshAfterChange, portPresenceOnly: true, inlineBrew: true,
     })
     const navigation = versionTabs(!!catalogs?.options.length)
     const managed = signal<Installation[]>([]), working = signal(false)
@@ -114,8 +116,8 @@ function createSqlModule(server: (typeof servers)[number], sessions: TerminalSes
           label: "MySQL", url: "https://dev.mysql.com/downloads/mysql/",
         } }} /> }] : []),
       { id: "config", title: () => t("config"), page: documents.config },
-      { id: "error-log", title: () => t("errorLog"), page: documents.log },
-      { id: "slow-log", title: () => t("mysqlFamily.slowLog"), page: () =>
+      { id: "error-log", title: () => t(mysql ? "mysqlFamily.log" : "errorLog"), page: documents.log },
+      { id: "slow-log", title: () => t(mysql ? "mysqlFamily.slow" : "mysqlFamily.slowLog"), page: () =>
         documents.logPage(id + "-slow-log", () => t("mysqlFamily.slowLog"), "slow") },
     ]
     const scan = async () => {

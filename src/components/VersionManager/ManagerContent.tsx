@@ -47,7 +47,7 @@ export function PackageTerminal(p: { task: BrewUpdates }) {
     </View>
     <View class="h-[69px] border-t border-border flex-row items-center px-5">
       <Button testID="brew-task-end" accessibilityLabel={t(task.finished() ? "brewTask.ok" : "cancel")}
-        disabled={task.phase() === "refreshing" || (!task.finished() && task.cancelRequested())}
+        disabled={task.waitingForPackage() || task.phase() === "refreshing" || (!task.finished() && task.cancelRequested())}
         onPress={() => task.finished() ? task.dismiss() : task.cancel()}
         class={button + " h-8 px-[15px] border rounded " +
           (task.finished() ? "border-primary bg-primary hover:bg-primary-hover" : "border-border")}>

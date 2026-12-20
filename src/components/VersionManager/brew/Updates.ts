@@ -1,6 +1,6 @@
 import { signal } from "nsh"
 import {
-  BackendError, request, type BrewCancel, type BrewSetupRequest, type BrewCleanupRequest, type BrewFormulaSnapshot,
+  BackendError, request, type CatalogOpen, type BrewCancel, type BrewSetupRequest, type BrewCleanupRequest, type BrewFormulaSnapshot,
   type BrewSelection, type BrewUpgradePreview, type BrewUpgradeRequest, type PackageRow, type RelatedInstall,
 } from "../../../bridge"
 import { fail, notify } from "../../../core/Notification"
@@ -186,13 +186,18 @@ export class BrewUpdates {
   installRelated(owner: Owner, managerPath: string, name: string) {
     if (!this.busy() && owner.relatedBin) this.launch(owner, { managerPath, name, bin: owner.relatedBin })
   }
+  private catalogChange = false
+  change(owner: Owner, target: CatalogOpen["target"]) {
+    if (!this.busy()) this.launch(owner, { target })
+  }
   private launch(owner: Owner, action: { chinese: boolean } | { previewId: string; keepOldVersions: boolean } |
-    { selection: BrewSelection } | { managerPath: string; name: string; bin: string }) {
+    { selection: BrewSelection } | { target: CatalogOpen["target"] } | { managerPath: string; name: string; bin: string }) {
     if (this.visible()) this.dismiss()
     this.owner = owner
     this.relatedBin.set(owner.relatedBin ?? "")
     const token = ++this.sequence
     const key = this.key = "brew:update:" + Date.now() + ":" + token
+    this.catalogChange = "target" in action
     this.upgrade = "previewId" in action
     this.installingBrew.set("chinese" in action)
     this.phase.set("checking")
@@ -203,6 +208,8 @@ export class BrewUpdates {
       namespace: owner.module, key, title: () => owner.source === "port" ? "MacPorts" : "Homebrew", channel: nativeTerminalChannel,
       open: size => {
         const session = { ...size, key, confirmed: !size.resumeOnly }
+        if ("target" in action)
+          return request<TerminalOpened>("terminal.catalogOpen", { module: owner.module, ...session, ...action } satisfies CatalogOpen)
         if ("chinese" in action)
           return request<TerminalOpened>(owner.module + ".brewSetup", { session, ...action } satisfies BrewSetupRequest)
         if ("bin" in action)
@@ -303,14 +310,17 @@ export class BrewUpdates {
     this.phase.set(this.error() ? "failed" : "cleaned")
     if (dismiss) this.dismiss()
   }
+  waitingForPackage() {
+    return this.catalogChange && this.phase() === "checking"
+  }
   cancel() {
-    if (this.cancelRequested() || !this.owner || this.finished() || !this.visible() || this.phase() === "refreshing") return
+    if (this.waitingForPackage() || this.cancelRequested() || !this.owner || this.finished() || !this.visible() || this.phase() === "refreshing") return
     this.cancelRequested.set(true)
     if (this.phase() === "running") {
       if (this.installingBrew()) void this.closeSetup(true)
       else this.write("\x03")
     }
-    else if (!this.installingBrew()) void request<boolean>(this.owner.module + ".brewCancel", {key:this.key} satisfies BrewCancel).catch(fail)
+    else if (!this.installingBrew() && !this.catalogChange) void request<boolean>(this.owner.module + ".brewCancel", {key:this.key} satisfies BrewCancel).catch(fail)
   }
   private async recheckAfterSetup() {
     const token = this.sequence

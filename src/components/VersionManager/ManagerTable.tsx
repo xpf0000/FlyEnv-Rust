@@ -81,11 +81,12 @@ export function ManagerTable(p: {
     untracked(() => p.operations?.checkTap?.(() => mounted))
     return () => { mounted = false }
   })
+  const inline = () => !port() && !!p.operations?.inlineBrew
   const versionWidth = () => Math.min(port() ? 200 : 150, width() * 0.24)
   const installedWidth = () => Math.min(port() ? 120 : 170, width() * 0.24)
   // The original Homebrew table gives its flexible columns minimum widths of 80 and 210.
   const actionWidth = () => port() ? Math.min(120, width() * 0.23)
-    : Math.min(width() * 0.46, (width() - versionWidth() - installedWidth()) * 210 / 290)
+    : Math.min(width() * (inline() ? 0.52 : 0.46), (width() - versionWidth() - installedWidth()) * 210 / 290)
   const heading = () => width() < 650 ? faint : "text-sm font-semibold text-muted-foreground"
   const library = () => "min-w-0 flex-1 pr-2 " + (width() < 650 ? "pl-3" : "pl-9")
   const name = () => (p.manager === "brew" ? "Homebrew" : "MacPorts")
@@ -162,7 +163,7 @@ export function ManagerTable(p: {
       <Scroll class={p.catalog.data()?.rows.length ? "flex-1 min-h-0" : "h-[53px] shrink-0"}>
         <Table accessibilityLabel={name()}>
           <TableHeader>
-            <TableRow class="h-[53px] items-center border-b border-border">
+            <TableRow class={(inline() ? "h-[59px]" : "h-[53px]") + " items-center border-b border-border"}>
               <TableHead class={library()}>
                 <Text class={heading()}>{t("managerCatalog.library")}</Text>
               </TableHead>
@@ -208,7 +209,7 @@ export function ManagerTable(p: {
                 }
                 return (
                   <TableRow class={"items-center border-b border-border hover:bg-accent " +
-                    (reason() ? "min-h-[75px]" : "min-h-[49.2px]")}>
+                    (reason() ? "min-h-[75px]" : inline() ? "min-h-[55px]" : "min-h-[49.2px]")}>
                     <TableCell class={library()}>
                       <Button
                         testID={

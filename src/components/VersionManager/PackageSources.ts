@@ -175,6 +175,16 @@ export class ManagerCatalog {
   }
 }
 
+// Original brew/setup.ts ranks the available release, including the number
+// of components. Equal keys retain the catalog order.
+function releaseKey(version: string) {
+  return parseInt(version.split(".").map((part, index) => {
+    if (!index) return part
+    const value = parseInt(part)
+    return Number.isNaN(value) ? "00" : value < 10 ? "0" + value : String(value)
+  }).join(""))
+}
+
 /** A module owns the source selection and each manager's last successful read. */
 export class PackageSources {
   readonly options: Source[]
@@ -190,13 +200,18 @@ export class PackageSources {
     hasStatic: boolean,
     private readonly provider: Provider,
     managers?: readonly Manager[],
+    brewOrder: "catalog" | "availableVersion" = "catalog",
   ) {
     this.options = platformSources(os, hasStatic).filter(source => source === "static" || !managers || managers.includes(source))
     if (hasStatic || this.options.length === 1) this.selected.set(this.options[0])
     const updates = os === "macos" && provider.brewUpdates
       ? new BrewUpdates((path, names) => provider.brewUpdates!(path, names))
       : undefined
-    this.brew = new ManagerCatalog(() => provider.packageCatalog("brew"), updates)
+    this.brew = new ManagerCatalog(async () => {
+      const catalog = await provider.packageCatalog("brew")
+      if (brewOrder === "catalog") return catalog
+      return { ...catalog, rows: [...catalog.rows].sort((a, b) => releaseKey(b.version) - releaseKey(a.version)) }
+    }, updates)
     this.port = new ManagerCatalog(() => provider.packageCatalog("port"))
   }
   async load(source: Manager, force = false) {

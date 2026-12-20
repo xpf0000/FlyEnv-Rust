@@ -40,6 +40,7 @@ export interface VersionManagerProvider {
   catalogs?: PackageSources
   operations?: {
     tap?: string
+    inlineBrew?: boolean
     portPresenceOnly?: boolean
     conflictTip?(source: string): string
     checkTap?(mounted: () => boolean): void

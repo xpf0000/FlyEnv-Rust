@@ -14,6 +14,7 @@ interface Owner {
   label: string
   tap?: string
   warnSeries?: boolean
+  inlineBrew?: boolean
   portPresenceOnly?: boolean
   conflictTip?(source: string): string
   tapAttempted?(record: boolean): Promise<boolean>
@@ -23,6 +24,7 @@ interface Owner {
 export class CatalogOperations extends PackageTaskController {
   private checked = false
   private visitedBrew = false
+  get inlineBrew() { return this.owner.inlineBrew }
   get portPresenceOnly() { return this.owner.portPresenceOnly }
   get conflictTip() { return this.owner.conflictTip }
   get tap() {
@@ -126,18 +128,27 @@ export class CatalogOperations extends PackageTaskController {
     if (this.catalogs.brew.error()?.code === "tapMissing" || data?.missingTap === this.tap)
       return this.change("brew", "tap", this.tap, "", "brew tap " + this.tap, data?.program?.path)
   }
-  run(source: Manager, row: PackageRow) {
+  async run(source: Manager, row: PackageRow) {
     const program = this.catalogs[source].data()?.program
     const command = packageCommand(source, row, program)
-    if (program && command && !row.conflictingFormula && !this.catalogs[source].error())
-      this.change(
-        source,
-        row.installed.length ? "uninstall" : "install",
-        row.name,
-        row.version,
-        command,
-        program.path,
-      )
+    if (!this.active || !program || !command || row.conflictingFormula || this.catalogs[source].error()) return
+    if (source === "brew" && this.inlineBrew) {
+      if (this.brewBusy()) return
+      const action = row.installed.length ? "uninstall" : "install"
+      if (action === "uninstall" && !(await confirm(this.owner.label, t("managerCatalog.confirm", { command })))) return
+      if (this.active && !this.brewBusy()) this.updates.change(this.updateOwner(), {
+        source, action, name: row.name, version: row.version, managerPath: program.path,
+      })
+      return
+    }
+    return this.change(
+      source,
+      row.installed.length ? "uninstall" : "install",
+      row.name,
+      row.version,
+      command,
+      program.path,
+    )
   }
   addTap(tap: string, managerPath: string, refresh: () => Promise<boolean>) {
     if (!this.brewBusy()) return this.change("brew", "tap", tap, "", "brew tap " + tap, managerPath, refresh)

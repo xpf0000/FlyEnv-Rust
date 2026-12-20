@@ -18,7 +18,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("output", type=Path)
 parser.add_argument("--mysql", type=Path, default=Path("/opt/homebrew/opt/mysql/bin/mysqld"))
 parser.add_argument("--php", type=Path)
-parser.add_argument("--scenario", choices=["management", "site", "packages", "reset"], default="management")
+parser.add_argument("--scenario", choices=["management", "site", "packages", "install", "reset"], default="management")
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 server = args.mysql.resolve(strict=True)
@@ -32,7 +32,7 @@ def wait(element):
 
 
 def press(element):
-    return f'await app.waitUntil(()=>app.count("id:{element}") && app.enabled("id:{element}"),{{timeout:40000}})\nawait app.press("id:{element}")\n'
+    return f'await app.waitUntil(()=>app.count("id:{element}") > 0 && app.enabled("id:{element}"),{{timeout:40000}})\nawait app.press("id:{element}")\n'
 
 
 def paste(element, value):
@@ -101,11 +101,55 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
     config = home / "mysql" / f"my-{series}.cnf"
     record = home / "mysql" / f"management-{series}.json"
     pid = home / "mysql" / f"data-{series}" / ".flyenv-server.pid"
+    if args.scenario == "packages":
+        (home / "settings.json").write_text('{"locale":"zh-CN","theme":"light"}')
+    if args.scenario == "install":
+        assert server.is_relative_to("/opt/homebrew/Cellar/mysql")
+        (root / "fixture").touch()
+        brew = root / "brew"
+        brew.write_bytes((Path(__file__).resolve().parents[1] / "fixtures/mysql-catalog/brew").read_bytes())
+        brew.chmod(0o700)
+        env["PATH"] = str(root) + os.pathsep + env["PATH"]
     with session() as steps:
         steps(start)
-        if args.scenario == "packages":
+        if args.scenario == "install":
+            # Only this private test manager advertises this synthetic release.
+            change = "change-brew-mysql%408.91"
+            terminal = "brew-task-terminal"
+            end = "brew-task-end"
+            versions = press("tab-versions") + press("tab-brew")
+            done = 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:45000})\n'
+            steps(press("tab-config") + wait("mysql-config-editor") + press("tab-common") + wait("common-port") +
+                  'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
+                  paste("common-port", str(port)) + press("config-save") + wait("notice-close") + press("notice-close"))
+            steps(versions + wait(change) +
+                  'expect(app.texts().filter(s=>/^mysql(@[0-9.]+)?$/.test(s)).join(",")).toBe("mysql,mysql@9.7,mysql@8.4,mysql@8.91,mysql@8.0")\n' +
+                  press(change) + wait(terminal) + 'expect(app.count("id:change-brew-mysql")).toBe(0)\n')
+            eventually(lambda: (root / "started").exists())
+            steps(shot("install") + press("tab-service") + press("service-start-" + key) + wait("mysql-socket") + shot("parallel"))
+            before = pid.read_text()
+            steps(versions + wait(terminal) + shot("reattached"))
+            (root / "continue").touch()
+            steps(done + shot("finished") + press(end) + wait(change))
+            assert (root / "installed").exists() and pid.read_text() == before
+            steps('app.onDialog(()=>"Confirm")\n' + press(change) + done + press(end) + wait(change))
+            assert not (root / "installed").exists() and pid.read_text() == before
+            (root / "fail").touch()
+            steps(press(change) + done + 'expect(app.texts().some(s=>s.includes("17"))).toBe(true)\n' + shot("failed") + press(end))
+            (root / "continue").unlink()
+            (root / "started").unlink()
+            steps(press(change) + wait(terminal))
+            eventually(lambda: (root / "started").exists())
+            steps(press(end) + wait(change) + press("tab-service"))
+            assert pid.read_text() == before
+            steps(press("service-stop-" + key))
+            eventually(lambda: not pid.exists())
+            assert (root / "calls").read_text().splitlines().count("install --formula --verbose homebrew/core/mysql@8.91") == 3
+        elif args.scenario == "packages":
             steps(press("tab-versions") + wait("catalog-homepage") + press("tab-brew") +
-                  'await app.waitUntil(()=>app.texts().some(t=>t.includes("mysql@")),{timeout:50000})\n' + shot("brew") +
+                  'await app.waitUntil(()=>app.count("id:upgrade-brew-mysql") > 0 && app.texts().includes("mysql@8.4"),{timeout:50000})\n' +
+                  'expect(app.texts().filter(s=>/^mysql(@[0-9.]+)?$/.test(s)).join(",")).toBe("mysql,mysql@9.7,mysql@8.4,mysql@8.0")\n' +
+                  shot("brew") +
                   press("tab-port") +
                   'await app.waitUntil(()=>app.texts().some(t=>t.includes("mysql57")),{timeout:50000})\n' + shot("port"))
         else:

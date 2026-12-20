@@ -1,0 +1,51 @@
+#!/usr/bin/python3
+"""Private fixture. No subprocesses. Only writes within its temporary profile."""
+import json
+import os
+from pathlib import Path
+import sys
+import time
+
+base = Path(__file__).resolve().parent
+assert (base / "fixture").is_file()
+args = sys.argv[1:]
+with (base / "calls").open("a") as log:
+    print(*args, file=log)
+versions = {"mysql": "26.10.0.1", "mysql@9.7": "9.7.4.1", "mysql@8.4": "8.4.13.1",
+            "mysql@8.0": "8.0.46", "mysql@8.91": "8.91.0"}
+if args[0] == "--prefix":
+    print("/opt/homebrew")
+elif args[0] == "--cellar":
+    print("/opt/homebrew/Cellar")
+elif args[0] == "search":
+    print(*list(versions)[1:], sep="\n")
+elif args[0] in ("info", "outdated"):
+    rows = []
+    for name in args[3:]:
+        name = name.split("/")[-1]
+        version = versions[name]
+        installed = [{"version": "9.6.0"}] if name == "mysql" else []
+        if name == "mysql@8.91" and (base / "installed").exists():
+            installed = [{"version": version}]
+        rows.append(dict(name=name, full_name=name, tap="homebrew/core", versions={"stable": version},
+                         installed=installed, revision=0, pinned=False, disabled=False, outdated=False))
+    print(json.dumps({"formulae": [] if args[0] == "outdated" else rows} if "--json=v2" in args else rows))
+elif args[0] in ("install", "uninstall"):
+    assert args[1:] == ["--formula", "--verbose", "homebrew/core/mysql@8.91"]
+    assert os.environ["HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK"] == "1"
+    print("Private package operation", *args, flush=True)
+    (base / "started").touch()
+    for _ in range(900):
+        if (base / "continue").is_file():
+            break
+        time.sleep(.1)
+    else:
+        sys.exit(18)
+    if (base / "fail").exists():
+        sys.exit(17)
+    if args[0] == "install":
+        (base / "installed").touch()
+    else:
+        (base / "installed").unlink()
+else:
+    sys.exit(99)
