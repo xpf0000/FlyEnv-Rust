@@ -95,7 +95,8 @@ def verify(base, output, width, stages, wifi=False):
         if wifi:
             from wifi_qr import exercise
             exercise(step, output, width, stages, home, shot, ready, decode,
-                     lambda action, path: choose(step, helper, "save", action, path), destination)
+                     lambda action, path: choose(step, helper, "save", action, path), destination,
+                     lambda path: subprocess.run([helper, host_pid(), HOST, "verify-qr-reveal", path], check=True, timeout=30))
             return
         if "default" in stages:
             step(shot(output, f"default-{width}") +
