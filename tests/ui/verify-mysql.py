@@ -117,10 +117,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
                   press("notice-close") + press("tab-service") + press("service-start-" + key) + wait("mysql-socket") + (shot("service") if args.scenario == "management" else ""))
             assert f"port = {port}" in config.read_text()
         if args.scenario == "site":
-            steps('let seen=false;app.onDialog(()=>{seen=true;return "Confirm"})\n' + press("mysql-phpmyadmin") +
-                  'await app.waitUntil(()=>seen,{timeout:30000})\n' + wait("mysql-admin-cancel") + shot("download"))
+            steps(press("mysql-phpmyadmin") + wait("mysql-admin-dialog") + shot("site-confirm") +
+                  press("mysql-admin-cancel") + press("mysql-phpmyadmin") + press("mysql-admin-confirm") + shot("download"))
             eventually(lambda: any((home/"mysql").glob("phpMyAdmin-*/index.php")), 95)
             eventually(lambda: any("phpmyadmin.test" in p.read_text() for p in home.rglob("host.json")), 30)
+            steps(press("mysql-admin-confirm"))
             cfg = next((home/"mysql").glob("phpMyAdmin-*/config.inc.php"))
             eventually(lambda: "private MySQL socket" in cfg.read_text())
             php = args.php.parent.parent / "bin/php"

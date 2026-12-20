@@ -36,7 +36,7 @@ const servers = [
 interface MysqlFeatures {
   MysqlCommon(p: {document: DocumentController; setValid(value: boolean): void; version: string}): JSX.Element
   Manage(p: {item: Installation; list: InstalledController<Installation>; close(): void; phpMyAdmin(): void; onBusy(value: boolean): void}): JSX.Element
-  site(current: () => boolean): {busy(): boolean; percent(): number | undefined; open(target?: {bin: string; generation: number}): void; cancel(): void}
+  site(current: () => boolean): {busy(): boolean; dialog(): JSX.Element; open(target?: {bin: string; generation: number}): void}
 }
 
 export function createSqlModules(sessions: TerminalSessions, features: MysqlFeatures) {
@@ -103,12 +103,7 @@ function createSqlModule(server: (typeof servers)[number], sessions: TerminalSes
         ? {bin: service.bin, generation: service.generation} : undefined)
     }
     const tools = () => <>
-      {site ? <If when={site.percent() === undefined} else={
-        <IconButton id="mysql-admin-cancel" name="close" label={t("mysqlSite.cancel")} onPress={site.cancel} />
-      }>
-        <IconButton id="mysql-phpmyadmin" name="http" label="phpMyAdmin" disabled={site.busy()} onPress={() => openSite()} />
-      </If> : null}
-      <If when={site?.percent() !== undefined}><Text class="text-xs text-foreground">{site?.percent()}%</Text></If>
+      {site ? <IconButton id="mysql-phpmyadmin" name="http" label="phpMyAdmin" disabled={site.busy()} onPress={() => openSite()} /> : null}
       <Each of={socketOwner()} key={bin => bin}>
       {bin => <SocketDetails id={id} bin={bin()} read={target} />}
     </Each></>
@@ -131,6 +126,7 @@ function createSqlModule(server: (typeof servers)[number], sessions: TerminalSes
     return {
       page: () => <>
         <ModulePage id={id + "-tabs"} tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />
+        {site?.dialog()}
         <Each of={managed()} key={item => item.bin}>
           {row => <Manage item={row()} list={list} close={() => managed.set([])}
             phpMyAdmin={() => { const bin = row().bin; managed.set([]); openSite(bin) }} onBusy={working.set} />}

@@ -1,7 +1,8 @@
-import { openUrl, signal } from "nsh"
+import { Dialog, Progress } from "nsh/base"
+import { openUrl, signal, Text, View } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
-import { confirm } from "../../components/UI"
+import { Action } from "../../components/UI"
 import { fail, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import type { Operations } from "./Wire"
@@ -25,16 +26,53 @@ export interface SiteOwner {
 export function adminSite(sites: SiteOwner, current: () => boolean) {
   const client = new ModuleClient<Installation, Operations>("mysql")
   const busy = signal(false), percent = signal<number | undefined>(undefined)
+  const message = signal(""), done = signal(false), committing = signal(false)
+  let answer: ((accept: boolean) => void) | undefined
+  let cancelled = false
+  const prompt = (text: string) => new Promise<boolean>(resolve => {
+    answer = resolve
+    message.set(text)
+  })
+  const cancel = () => {
+    if (committing()) return
+    if (answer) answer(false)
+    else {
+      cancelled = true
+      void client.specific("adminSiteCancel", {}).catch(fail)
+    }
+  }
+  const dialog = () => <If when={!!message()}>
+    <Dialog open testID="mysql-admin-dialog" accessibilityLabel="phpMyAdmin"
+      onOpenChange={({open}) => { if (!open) cancel() }} closeOnEscape={!committing()}
+      closeOnBackdropPress={false} class="mx-auto my-auto rounded bg-form-surface p-5 shadow-lg gap-4"
+      backdropClass="bg-black/50" style={{width: 500}}>
+      <Text class="text-lg text-foreground">phpMyAdmin</Text>
+      <If when={percent() !== undefined} else={<Text class="text-sm text-foreground">{message()}</Text>}>
+        <View class="gap-3 p-4">
+          <Text class="text-center text-foreground">{percent()}%</Text>
+          <Progress value={percent() ?? 0} accessibilityLabel="phpMyAdmin"
+            trackClass="h-1.5 rounded-full bg-border" indicatorClass="h-full rounded-full bg-primary" />
+        </View>
+      </If>
+      <View class="flex-row justify-end gap-3">
+        <If when={!done()}><Action id="mysql-admin-cancel" disabled={committing()} label={t("cancel")} onPress={cancel} /></If>
+        <Action id="mysql-admin-confirm" primary label={t("confirm")} disabled={percent() !== undefined && !done()}
+          onPress={() => { const resolve = answer; answer = undefined; resolve?.(true) }} />
+      </View>
+    </Dialog>
+  </If>
   async function open(target?: {bin: string; generation: number}) {
     if (busy()) return
     busy.set(true)
+    cancelled = false
     try {
       let site = await sites.lookup()
       if (!current()) return
       if (!site.exists) {
         const php = (await sites.php()).find(item => item.version && item.bin)
         if (!php) throw new Error(t("mysqlSite.php"))
-        if (!current() || !await confirm("phpMyAdmin", t("mysqlSite.install", { version: php.version })) || !current()) return
+        if (!current() || !await prompt(t("mysqlSite.install", { version: php.version })) || !current()) return
+        percent.set(0)
         let result = await client.specific("adminSiteInstall", {})
         while (current() && !result.root) {
           if (result.state === "cancelled") return
@@ -44,23 +82,33 @@ export function adminSite(sites: SiteOwner, current: () => boolean) {
           await new Promise<void>(resolve => setTimeout(resolve, 300))
           result = await client.specific("adminSiteStatus", {})
         }
-        percent.set(undefined)
-        if (!current() || !result.root) return
+        if (!current() || !result.root || cancelled) return
+        committing.set(true)
         await sites.create(result.root, site.revision, php.bin)
         site = await sites.lookup()
+        committing.set(false)
+        percent.set(100)
+        done.set(true)
+        if (!current() || !await prompt("phpMyAdmin")) return
       }
       if (!current()) return
       if (!target) throw new Error(t("mysqlSite.running"))
       const installed = await client.specific("adminSiteStatus", {})
       if (installed.root && site.root === installed.root) {
         await client.specific("bindAdminSite", target)
-      } else if (!site.url || !await confirm("phpMyAdmin", t("mysqlSite.external"))) return
+      } else if (!site.url || !await prompt(t("mysqlSite.external"))) return
       if (!current()) return
       if (site.url) await openUrl(site.url)
       else notify("mysqlSite.pending")
     } catch (error) { if (current()) fail(error) }
-    finally { busy.set(false); percent.set(undefined) }
+    finally {
+      answer = undefined
+      message.set("")
+      busy.set(false)
+      committing.set(false)
+      done.set(false)
+      percent.set(undefined)
+    }
   }
-  return { busy, percent, open: (target?: {bin: string; generation: number}) => void open(target),
-    cancel: () => { void client.specific("adminSiteCancel", {}).catch(fail) } }
+  return { busy, dialog, open: (target?: {bin: string; generation: number}) => void open(target) }
 }
