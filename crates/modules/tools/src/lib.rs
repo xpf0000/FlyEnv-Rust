@@ -6,6 +6,7 @@ mod image_compress;
 mod json_converter;
 mod legacy;
 mod mime;
+mod qr;
 
 use flyenv_core::files;
 use flyenv_module_api::module::{ModuleManifest, ModuleOperation, SoftwareModule};
@@ -306,6 +307,7 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("hashText", converters::hash_text),
             ModuleOperation::new("encryptText", encrypt_decrypt_text::encrypt),
             ModuleOperation::new("decryptText", encrypt_decrypt_text::decrypt),
+            ModuleOperation::new("generateQr", qr::generate),
             ModuleOperation::new("convertJson", json_converter::convert),
             ModuleOperation::new("jsonSplit", |args| self.json_split(args)),
             ModuleOperation::new("capturer", |args| self.capture.request(args)),

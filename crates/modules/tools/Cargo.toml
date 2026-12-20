@@ -23,6 +23,7 @@ md-5 = "0.11"
 mozjpeg = "0.10"
 plist = "1.8.0"
 png = "0.18"
+qrcode = { version = "0.14", default-features = false }
 rabbit = "0.3.0"
 ripemd = "0.2"
 roxmltree = "0.21.2"

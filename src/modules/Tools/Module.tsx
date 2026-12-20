@@ -20,6 +20,7 @@ import { httpStatusCodesTool } from "./HttpStatusCodes"
 import { createJsonConverterTool } from "./JsonConverter"
 import { LegacyToolsImport } from "./LegacyImport"
 import { createMimeTypesTool } from "./MimeTypes"
+import { createQrTool } from "./QRCodeGenerator"
 import { timestampTool } from "./Timestamp"
 import { createTokenGeneratorTool } from "./TokenGenerator"
 import { toolText as tr } from "./lang"
@@ -32,6 +33,7 @@ export function createToolsModule(): ModuleDefinition {
     createUrlTool(client), createBase64Tool(client), createUriTool(client),
     createJsonConverterTool(client), createMimeTypesTool(client), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
     createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(),
+    createQrTool(client),
     ...(platform.os === "macos" ? [createCapturerTool()] : []), createImageCompressTool(client),
   ]
   type Tool = (typeof definitions)[number]

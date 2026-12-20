@@ -2210,6 +2210,7 @@ dependencies = [
  "mozjpeg",
  "plist",
  "png",
+ "qrcode",
  "rabbit",
  "resvg",
  "ripemd",

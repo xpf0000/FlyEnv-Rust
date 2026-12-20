@@ -10,6 +10,8 @@ registerMessages("tools", {
   crypto: ["Crypto", "加密"],
   converter: ["Converter", "转换"],
   web: ["Web", "网页"],
+  qrTitle: ["QR Code Generator", "二维码生成"],
+  qrInvalid: ["Could not generate the QR code. Try shorter text.", "无法生成二维码，请尝试缩短文本。"],
   capturer: ["Screenshot", "屏幕截图"],
   capturerShortcut: ["Screenshot Shortcut", "截图快捷键"],
   capturerHint: ["Press the keys you want to use for taking a screenshot, e.g. Ctrl+Shift+A", "请按下你想唤起截图功能的按键, 例如Ctrl+Shift+A"],

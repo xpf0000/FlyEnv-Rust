@@ -1,5 +1,7 @@
 {
   "module": "tools",
+  "QrLevel": ["low","medium","quartile","high"],
+  "QrInput": {"text":"string","foreground":"string","background":"string","level":"QrLevel"},
   "NoArgs": {},
   "Favorites": {"revision":"string","items":"string[]"},
   "Favorite": {"id":"string","revision":"string","liked":"boolean"},
@@ -23,6 +25,7 @@
   "CaptureRequest": {"action":"string","key":"string[]","dir":"string","name":"string","chinese":"boolean"},
   "CaptureState": {"key":"string[]","dir":"string","name":"string","trialStartTime":"number","locked":"boolean","active":"boolean"},
   "operations": {
+    "generateQr": {"args":"QrInput","result":"string"},
     "capturer": {"args":"CaptureRequest","result":"CaptureState"},
     "favorites": {"args":"NoArgs","result":"Favorites"},
     "setFavorite": {"args":"Favorite","result":"Favorites"},

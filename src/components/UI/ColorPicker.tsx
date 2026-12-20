@@ -10,12 +10,13 @@ export function ColorPicker(p: {
   testID?: string
   alpha?: boolean
   disabled?: boolean
+  onActiveChange?(value: string): void
   onChange(value: string): void
   onClear(): void
 }) {
   const open = signal(false)
   const draft = signal(p.value)
-  const format = () => (p.alpha ? "rgb" : "hex")
+  const format = () => (p.alpha && !p.onActiveChange ? "rgb" : "hex")
   return (
     <Popover
       open={open()}
@@ -49,7 +50,11 @@ export function ColorPicker(p: {
       <Picker
         value={draft()}
         format={format()}
-        onChange={(e) => draft.set(p.alpha ? e.formatted : e.formatted.slice(0, 7))}
+        onChange={(e) => {
+          const value = p.alpha ? e.formatted : e.formatted.slice(0, 7)
+          draft.set(value)
+          p.onActiveChange?.(value)
+        }}
         class="w-[326px] rounded border border-border bg-card p-3 shadow-lg"
       >
         <View class="h-[180px] flex-row gap-2">
@@ -71,6 +76,7 @@ export function ColorPicker(p: {
         </View>
         <If when={p.alpha}>
           <ColorSlider
+            testID="picker-alpha"
             channel="alpha"
             checkerboardColor="#cfcaca"
             checkerboardSize={6}

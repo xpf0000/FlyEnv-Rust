@@ -8,6 +8,16 @@ pub fn samples(app: &AppContext) -> Value {
             .unwrap();
         json!({"args": args, "result": serde_json::from_str::<Value>(&actual).unwrap()})
     };
+    let qr = sample(
+        "generateQr",
+        json!({"text":"FlyEnv", "foreground":"#000000ff", "background":"#ffffffff", "level":"medium"}),
+    );
+    assert!(
+        qr["result"]
+            .as_str()
+            .unwrap()
+            .starts_with("data:image/png;base64,iVBOR")
+    );
     let favorites = sample("favorites", json!({}));
     let liked = sample(
         "setFavorite",
@@ -220,5 +230,5 @@ pub fn samples(app: &AppContext) -> Value {
     assert!(exported.is_file());
     let capture = sample("capturer", json!({"action":"load","key":[],"dir":"","name":"","chinese":false}));
     assert_eq!(capture["result"]["name"], "flyenv-capturer-{timestamp}");
-    json!({"capturer":capture,"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
+    json!({"generateQr":qr,"capturer":capture,"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply})
 }

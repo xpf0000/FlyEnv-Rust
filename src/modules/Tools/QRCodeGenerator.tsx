@@ -1,0 +1,106 @@
+import { Image, Scroll, signal, Text, View, type JSX } from "nsh"
+import { Button, Input, Select } from "nsh/base"
+import { FlyEnv } from "flyenv-native"
+import icon from "../../../assets/icons/tools/qr-code-generator.svg"
+import { button, ColorPicker, font } from "../../components/UI"
+import { fail } from "../../core/Notification"
+import { queryTool, type ToolClient } from "./Client"
+import { toolText as tr } from "./lang"
+import type { QrInput, QrLevel } from "./Wire"
+
+const levels: QrLevel[] = ["low", "medium", "quartile", "high"]
+const items = levels.map(value => ({ value, title: value }))
+const black = "#000000ff"
+const white = "#ffffffff"
+
+function Field(p: { label: string; children: JSX.Element }) {
+  return <View class="mb-[18px] h-8 flex-row items-center">
+    <Text class={font + " w-[140px] shrink-0 pr-3 text-right"}>{p.label}</Text>
+    {p.children}
+  </View>
+}
+
+export function createQrTool(client: ToolClient, save = (input: QrInput) => FlyEnv.saveToolQr(JSON.stringify(input))) {
+  function Page() {
+    const text = signal("https://flyenv.com")
+    const foreground = signal(black)
+    const background = signal(white)
+    const level = signal<QrLevel>("medium")
+    const preview = signal<{ input: QrInput; src: string } | undefined>(undefined)
+    const invalid = signal(false)
+    const saving = signal(false)
+
+    queryTool(() => {
+      const input = { text: text().trim(), foreground: foreground() || black,
+        background: background() || white, level: level() }
+      preview.set(undefined)
+      invalid.set(false)
+      return async () => input.text ? { input, src: await client.specific("generateQr", input) } : undefined
+    }, (result, error) => {
+      preview.set(result)
+      invalid.set(!!error)
+    })
+
+    async function download() {
+      const snapshot = preview()
+      if (!snapshot || saving()) return
+      saving.set(true)
+      try {
+        await save(snapshot.input)
+      } catch (error) {
+        fail(error)
+      } finally {
+        saving.set(false)
+      }
+    }
+
+    return <Scroll testID="qr-scroll" class="min-h-0 flex-1">
+      <View testID="qr-card" class="shrink-0 rounded border border-border bg-card p-5 shadow-sm">
+        <Field label="Data / Text:">
+          <Input testID="qr-text" accessibilityLabel="Data / Text:" placeholder="Your link or text..."
+            class="h-8 min-w-0 flex-1 rounded border border-input bg-card px-3 text-sm text-foreground focus:border-primary"
+            autoCapitalize="none" autoCorrect={false} value={text()} onChange={({ value }) => text.set(value)} />
+        </Field>
+        <Field label="Foreground Color:">
+          <ColorPicker testID="qr-foreground" label="Foreground Color:" value={foreground()} alpha
+            onActiveChange={value => foreground.set(value)} onChange={value => foreground.set(value)}
+            onClear={() => foreground.set("")} />
+        </Field>
+        <Field label="Background Color:">
+          <ColorPicker testID="qr-background" label="Background Color:" value={background()} alpha
+            onActiveChange={value => background.set(value)} onChange={value => background.set(value)}
+            onClear={() => background.set("")} />
+        </Field>
+        <Field label="Error Resistance:">
+          <Select testID="qr-level" accessibilityLabel="Error Resistance:" items={items} value={level()}
+            onChange={({ value }) => {
+              const selected = levels.find(item => item === value)
+              if (selected) level.set(selected)
+            }}
+            class="min-w-0 flex-1 focus-visible:outline"
+            popupClass="rounded border border-input bg-dialog py-1 shadow-md"
+            itemClass="h-[34px] justify-center px-3 text-sm text-dialog-foreground focus:bg-dropdown-focus selected:text-primary selected:font-semibold"
+            trigger={<View class="h-8 flex-row items-center justify-between rounded border border-input bg-card px-3">
+              <Text class={font}>{level()}</Text>
+              <View class="mb-1 size-[7px] rotate-45 border-b border-r border-muted-foreground" />
+            </View>} />
+        </Field>
+        <View class="items-center gap-3">
+          <View class="size-48 items-center justify-center">
+            <If when={!!preview()}>
+              <Image testID="qr-preview" accessibilityLabel={tr("qrTitle")} src={preview()?.src ?? ""}
+                class="size-48" fadeDuration={0} />
+            </If>
+            <If when={invalid()}><Text testID="qr-error" class="text-center text-sm text-destructive">{tr("qrInvalid")}</Text></If>
+          </View>
+          <Button testID="qr-save" disabled={!preview() || saving()} onPress={() => void download()}
+            class={button + " h-8 w-40 rounded border border-input bg-card"}>
+            <Text class={font}>Download QR Code</Text>
+          </Button>
+        </View>
+      </View>
+    </Scroll>
+  }
+
+  return { id: "qr-code-generator", category: "images", icon, label: () => tr("qrTitle"), page: () => <Page /> }
+}

@@ -54,6 +54,25 @@ fn subscribe(route: String, listener: Callback<String>, cx: CallCx<'_>) -> Stop 
     Stop::new(move || active.set(false))
 }
 
+async fn export_qr(destination: std::path::PathBuf, response: String) -> Result<(), String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+
+    let source: String = serde_json::from_str(&response).map_err(|e| failure("json", e))?;
+    let encoded = source
+        .strip_prefix("data:image/png;base64,")
+        .ok_or_else(|| failure("qr", "Invalid QR image"))?;
+    let bytes = STANDARD.decode(encoded).map_err(|e| failure("qr", e))?;
+    let saved = destination.clone();
+    blocking(move || {
+        context()?
+            .export_media_snapshot(&destination, &bytes)
+            .map_err(|e| failure(e.code, e.message))
+    })
+    .await
+    .map_err(|e| failure("worker", e))??;
+    reveal_path(saved).await.map_err(|e| failure("reveal", e))
+}
+
 #[module]
 impl FlyEnv {
     /// System time-zone offset in milliseconds at a Unix millisecond.
@@ -549,8 +568,6 @@ impl FlyEnv {
 
     /// Export the PNG for a current, module-authorized Http Serve link.
     pub async fn save_http_serve_qr(path: String, url: String) -> Result<(), String> {
-        use base64::{Engine, engine::general_purpose::STANDARD};
-
         let parsed = url::Url::parse(&url).map_err(|e| failure("url", e))?;
         let name = match (parsed.host_str(), parsed.port()) {
             (Some(host), Some(port)) => format!("{host}-{port}"),
@@ -567,20 +584,17 @@ impl FlyEnv {
             json!({"path": path, "url": url, "export": true}).to_string(),
         )
         .await?;
-        let source: String = serde_json::from_str(&response).map_err(|e| failure("json", e))?;
-        let encoded = source
-            .strip_prefix("data:image/png;base64,")
-            .ok_or_else(|| failure("qr", "Invalid QR image"))?;
-        let bytes = STANDARD.decode(encoded).map_err(|e| failure("qr", e))?;
-        let saved = destination.clone();
-        blocking(move || {
-            context()?
-                .export_media_snapshot(&destination, &bytes)
-                .map_err(|e| failure(e.code, e.message))
-        })
-        .await
-        .map_err(|e| failure("worker", e))??;
-        reveal_path(saved).await.map_err(|e| failure("reveal", e))
+        export_qr(destination, response).await
+    }
+
+    /// Recreate only the frozen preview, never accept a path or image bytes from JS.
+    pub async fn save_tool_qr(input: String) -> Result<(), String> {
+        let dialog = nsh_core::file_dialog::SaveDialog::new().file_name("qr-code.png");
+        let Some(destination) = pick_save_path(dialog).await? else {
+            return Ok(());
+        };
+        let response = Self::request("tools.ext.generateQr".into(), input).await?;
+        export_qr(destination, response).await
     }
 
     /// Execute one application request off the UI thread and return its serialized result.
