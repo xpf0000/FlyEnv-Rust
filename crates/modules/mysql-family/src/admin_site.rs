@@ -123,15 +123,26 @@ impl SqlModule {
         let file = root.join("config.inc.php");
         flyenv_core::files::checked_private_file(&file, &root)?;
         let existing = std::fs::read_to_string(&file)?;
-        if existing != DISABLED && !existing.starts_with("<?php\n// FlyEnv private MySQL socket\n")
-        {
+        if !managed_configuration(&existing, self.endpoints.checked()?) {
             return Err(Error::new(
                 "config",
                 "Custom phpMyAdmin configuration preserved",
             ));
         }
-        let config = format!(
-            r#"<?php
+        let config = configuration(&path);
+        if existing != config {
+            use std::io::Write;
+            let mut tmp = tempfile::NamedTempFile::new_in(&self.owner.path)?;
+            tmp.write_all(config.as_bytes())?;
+            tmp.persist(&file).map_err(|e| e.error)?;
+        }
+        Ok(root)
+    }
+}
+
+fn configuration(path: &str) -> String {
+    format!(
+        r#"<?php
 // FlyEnv private MySQL socket
 if (@filetype('{path}') !== 'socket') {{
     http_response_code(503);
@@ -144,13 +155,55 @@ $cfg['Servers'][1]['socket'] = '{path}';
 $cfg['Servers'][1]['AllowNoPassword'] = false;
 $cfg['VersionCheck'] = false;
 "#
-        );
-        if existing != config {
-            use std::io::Write;
-            let mut tmp = tempfile::NamedTempFile::new_in(&self.owner.path)?;
-            tmp.write_all(config.as_bytes())?;
-            tmp.persist(&file).map_err(|e| e.error)?;
-        }
-        Ok(root)
+    )
+}
+
+fn managed_configuration(text: &str, directory: &Path) -> bool {
+    if text == DISABLED {
+        return true;
+    }
+    let Some(path) = text.lines().find_map(|line| {
+        line.strip_prefix("$cfg['Servers'][1]['socket'] = '")?
+            .strip_suffix("';")
+    }) else {
+        return false;
+    };
+    let socket = Path::new(path);
+    let numeric = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    socket.parent() == Some(directory)
+        && socket
+            .file_name()
+            .and_then(|name| name.to_str())
+            .and_then(|name| name.strip_suffix(".sock"))
+            .and_then(|series| series.split_once('.'))
+            .is_some_and(|(major, minor)| numeric(major) && numeric(minor))
+        && text == configuration(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rebind_only_unmodified_owned_configuration() {
+        let directory = Path::new("/private/tmp/flyenv-db-test");
+        let old = configuration("/private/tmp/flyenv-db-test/5.7.sock");
+        assert!(managed_configuration(DISABLED, directory));
+        assert!(managed_configuration(&old, directory));
+        assert!(!managed_configuration(
+            &(old.clone() + "// custom option"),
+            directory
+        ));
+        assert!(!managed_configuration(
+            &old.replace("localhost", "127.0.0.1"),
+            directory
+        ));
+        assert!(!managed_configuration(
+            &old,
+            Path::new("/private/tmp/other")
+        ));
+        assert!(!managed_configuration(
+            &configuration("/private/tmp/flyenv-db-test/custom.sock"),
+            directory
+        ));
     }
 }

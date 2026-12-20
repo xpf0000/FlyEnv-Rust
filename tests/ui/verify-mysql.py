@@ -18,7 +18,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("output", type=Path)
 parser.add_argument("--mysql", type=Path, default=Path("/opt/homebrew/opt/mysql/bin/mysqld"))
 parser.add_argument("--php", type=Path)
-parser.add_argument("--scenario", choices=["management", "site", "packages"], default="management")
+parser.add_argument("--scenario", choices=["management", "site", "packages", "reset"], default="management")
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 server = args.mysql.resolve(strict=True)
@@ -131,9 +131,31 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
             def login():
                 return subprocess.check_output([php, "-n", "-r", probe, cfg], text=True, timeout=10)
             assert login().strip() == str(port)
-            steps(shot("site") + press("service-stop-" + key) + wait("service-start-" + key))
+            steps(shot("site"))
+            original = cfg.read_bytes()
+            custom = original + b"// Preserve user additions.\n"
+            cfg.write_bytes(custom)
+            steps(press("mysql-phpmyadmin") +
+                  'await app.waitUntil(()=>app.texts().some(t=>t.includes("Custom phpMyAdmin configuration preserved")))\n'
+                  + shot("site-preserve"))
+            assert cfg.read_bytes() == custom
+            steps(press("notice-close") + press("service-stop-" + key) + wait("service-start-" + key))
             eventually(lambda: not pid.exists())
             assert "stopped" in login()
+        elif args.scenario == "reset":
+            before = pid.read_text()
+            steps(manage + ready + press("mysql-root") + wait("mysql-reset") +
+                  'app.onDialog(()=>"Cancel")\n' + press("mysql-reset") + wait("mysql-password"))
+            assert before == pid.read_text() and not record.exists()
+            steps(press("mysql-generate") + press("mysql-save") + wait("mysql-retry"))
+            assert before == pid.read_text()
+            steps(press("mysql-root") + wait("mysql-reset") +
+                  'app.onDialog(()=>"Confirm")\n' + press("mysql-reset") +
+                  'await app.waitUntil(()=>!app.count("id:mysql-editor") && app.enabled("id:mysql-add"),{timeout:25000})\n' +
+                  'expect(app.count("id:mysql-retry")).toBe(0)\n' + shot("recovery"))
+            assert before != pid.read_text()
+            steps(press("mysql-toggle") + ready + press("mysql-close"))
+            eventually(lambda: not pid.exists())
         elif args.scenario == "management":
             steps(manage + ready + shot("manage") + press("mysql-add") + wait("mysql-database") + 'expect(app.value("id:mysql-user")).toBe("")\n' + shot("add") +
                   paste("mysql-database", "sampledb") + press("mysql-collation") +
