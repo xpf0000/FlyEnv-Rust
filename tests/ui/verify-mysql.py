@@ -11,6 +11,7 @@ from contextlib import contextmanager
 import signal
 from urllib.parse import quote
 
+from mysql_release import release as expected_release
 from native_window import live_window
 from node_window import application_environment, show_node_navigation
 
@@ -18,12 +19,12 @@ parser = argparse.ArgumentParser()
 parser.add_argument("output", type=Path)
 parser.add_argument("--mysql", type=Path, default=Path("/opt/homebrew/opt/mysql/bin/mysqld"))
 parser.add_argument("--php", type=Path)
-parser.add_argument("--scenario", choices=["management", "site", "packages", "install", "switch", "reset"], default="management")
+parser.add_argument("--scenario", choices=["management", "site", "packages", "install", "versions", "switch", "reset"], default="management")
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 server = args.mysql.resolve(strict=True)
 key = quote(str(server), safe="")
-version = subprocess.check_output([server, "--version"], text=True).split("Ver ")[1].split()[0]
+version = expected_release(server)
 series = ".".join(version.split(".")[:2])
 
 
@@ -106,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
     alternate = Path("/opt/local/lib/mysql57/bin/mysqld").resolve()
     alt_key = quote(str(alternate), safe="")
     alt_pid = home / "mysql/data-5.7/.flyenv-server.pid"
-    if args.scenario == "packages":
+    if args.scenario in ("packages", "versions"):
         (home / "settings.json").write_text('{"locale":"zh-CN","theme":"light","accent":"#409eff"}')
     if args.scenario == "install":
         assert server.is_relative_to("/opt/homebrew/Cellar/mysql")
@@ -117,6 +118,16 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
         env["PATH"] = str(root) + os.pathsep + env["PATH"]
     with session() as steps:
         steps(start)
+        if args.scenario == "versions":
+            expected = ["9.6.0", "8.4.13", "5.7.44"]
+            assert version in expected
+            rows = ('expect(app.texts().filter(s=>/^[0-9]+[.][0-9]+[.][0-9]+$/.test(s)).join(",")).toBe("9.6.0,8.4.13,5.7.44")\n' +
+                    'expect(app.texts().some(s=>s.includes("Unix 套接字") || s.includes("PID ") || s==="已停止")).toBe(false)\n')
+            steps(rows + press("service-refresh") +
+                  'await app.waitUntil(()=>app.enabled("id:service-refresh"))\n' +
+                  wait("select-" + key) + rows + shot("stopped-" + series))
+            if args.php:
+                steps(press("mysql-phpmyadmin") + wait("mysql-admin-dialog") + shot("admin-entry") + press("mysql-admin-cancel"))
         if args.scenario == "switch":
             assert alternate.is_file() and series != "5.7"
             steps(press("select-" + alt_key) + press("tab-config") + wait("mysql-config-editor") +
@@ -138,7 +149,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
                   'expect(app.texts().filter(s=>/^mysql(@[0-9.]+)?$/.test(s)).join(",")).toBe("mysql,mysql@9.7,mysql@8.4,mysql@8.91,mysql@8.0")\n' +
                   press(change) + wait(terminal) + 'expect(app.count("id:change-brew-mysql")).toBe(0)\n')
             eventually(lambda: (root / "started").exists())
-            steps(shot("install") + press("tab-service") + press("service-start-" + key) + wait("mysql-socket") + shot("parallel"))
+            steps(shot("install") + press("tab-service") + press("service-start-" + key) + wait("service-stop-" + key) + shot("parallel"))
             before = pid.read_text()
             steps(versions + wait(terminal) + shot("reattached"))
             (root / "continue").touch()
@@ -172,9 +183,18 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
                   'await app.waitUntil(()=>app.value("id:common-port")==="3306")\n' +
                   'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
                   paste("common-port", str(port)) + shot("common") + press("config-save") +
-                  'await app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")), {timeout:20000})\n' +
-                  press("notice-close") + press("tab-service") + press("service-start-" + key) + wait("mysql-socket") + (shot("service") if args.scenario == "management" else ""))
+                  'await app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved") || s.includes("保存") || s.includes("已存")), {timeout:20000})\n' +
+                  press("notice-close") + press("tab-service") + press("service-start-" + key) + wait("service-stop-" + key) + (shot("service") if args.scenario == "management" else ""))
             assert f"port = {port}" in config.read_text()
+        if args.scenario == "versions":
+            steps(rows + shot("running-" + series))
+            sql = subprocess.check_output([server.with_name("mysql"), "--no-defaults", "-h127.0.0.1", "-P", str(port),
+                                           "-uroot", "-BN", "-e", "SELECT VERSION(),@@datadir"],
+                                          env=dict(env, MYSQL_PWD="root"), text=True)
+            release, data = sql.strip().split("\t")
+            assert release == version and Path(data).resolve() == pid.parent
+            steps(press("service-stop-" + key) + wait("service-start-" + key))
+            eventually(lambda: not pid.exists())
         if args.scenario == "switch":
             previous = pid.read_text()
             steps(f'await app.hover("id:select-{alt_key}")\nawait app.wait(300)\n' + shot("hover") +

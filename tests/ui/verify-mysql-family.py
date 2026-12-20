@@ -10,6 +10,7 @@ import time
 from contextlib import ExitStack
 from urllib.parse import quote
 
+from mysql_release import release as expected_release
 from native_window import live_window
 from node_window import application_environment, show_node_navigation
 
@@ -24,11 +25,7 @@ if args.screenshots_dir:
     args.screenshots_dir.mkdir(parents=True, exist_ok=True)
 
 families = [(name, [path.resolve(strict=True) for path in getattr(args, name)]) for name in ("mysql", "mariadb")]
-versions = {
-    name: [subprocess.check_output([bin, "--version"], text=True).split("Ver ", 1)[1].split()[0].split("-")[0]
-           for bin in bins]
-    for name, bins in families
-}
+versions = {name: [expected_release(binary) for binary in bins] for name, bins in families}
 series = {name: [".".join(version.split(".")[:2]) for version in releases] for name, releases in versions.items()}
 assert all(len(set(releases)) == 2 for releases in series.values())
 
@@ -150,7 +147,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                       'await app.waitUntil(()=>app.texts().some(s=>s.includes("Configuration check passed")), {timeout:15000})\n'
                       'await app.press("id:notice-close")' + shot(f"{name}-{release}-config") + '\n'
                       'await app.press("id:tab-service")\n' + power(current, True) +
-                      f'await app.waitFor("id:{name}-socket")' + shot(f"{name}-{release}-service"))
+                      (f'await app.waitFor("id:{name}-socket")' if name != "mysql" else "") + shot(f"{name}-{release}-service"))
                 assert config.read_text() == contents
                 if mirror:
                     (mirror / f"{name}-{release}-config.txt").write_bytes(config.read_bytes())
@@ -169,7 +166,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                 assert created == marker
                 processes[name] = int(receipt(name, i).read_text().strip())
                 if i == 1:
-                    steps(select(bins[0]) + f'await app.waitUntil(()=>app.texts().some(s=>s.includes("Unix socket ({release})")))' +
+                    indicator = (f'await app.waitFor("id:service-stop-{quote(str(current), safe="")}")' if name == "mysql" else
+                                 f'await app.waitUntil(()=>app.texts().some(s=>s.includes("Unix socket ({release})")))')
+                    steps(select(bins[0]) + indicator +
                           shot(f"{name}-{release}-other-selection") + '\n' + select(current))
                     assert running(processes[name])
                 else:

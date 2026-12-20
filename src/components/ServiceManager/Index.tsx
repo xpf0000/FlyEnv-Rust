@@ -61,6 +61,7 @@ function pathSummary(item: InstalledVersion | null) {
 }
 
 export default function ServiceManager<Item extends InstalledVersion>(p: {
+  spacious?: boolean
   showServiceStatus?: boolean
   provider: ServiceManagerProvider<Item>
   embedded?: boolean
@@ -178,12 +179,12 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const fixedSurface = fixedColumns ? " relative self-stretch justify-center bg-card" : ""
   const fixedRowSurface = fixedColumns ? fixedSurface + " group-hover/installed:bg-muted" : ""
   const tableHeading = "text-sm font-semibold text-muted-foreground"
-  const installedRow = "group/installed min-h-[53px] items-center border-b border-border hover:bg-muted"
+  const installedRow = (p.spacious ? "min-h-[59px]" : "min-h-[53px]") + " group/installed items-center border-b border-border hover:bg-muted"
 
   return (
     <View class={p.embedded ? "flex-1 min-h-0 min-w-0" : panel} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <If when={!p.embedded}>
-      <Header
+      <Header spacious={p.spacious}
         right={
           <RowButton
             size={24}
@@ -197,7 +198,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         }
       >
         <View class="flex-row items-center">
-          <Text class={p.provider.keepColumns ? font : "text-base text-foreground"}>{p.provider.name}</Text>
+          <Text class={p.spacious || p.provider.keepColumns ? font : "text-base text-foreground"}>{p.provider.name}</Text>
           <If when={!!p.provider.directories}>
             <DirectoryButton open={() => {
               // Opening a directory is an explicit choice of the service tab.
@@ -228,7 +229,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         </If>
         <Table accessibilityLabel={t("installedDir")}>
           <TableHeader>
-            <TableRow class="h-[53px] items-center border-b border-border">
+            <TableRow class={(p.spacious ? "h-[59px]" : "h-[53px]") + " items-center border-b border-border"}>
               <TableHead style={versionStyle()}>
                 <Text class={tableHeading}>{t("version")}</Text>
               </TableHead>

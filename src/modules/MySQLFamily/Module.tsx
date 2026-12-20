@@ -6,14 +6,16 @@ import VersionManager from "../../components/VersionManager/Index"
 import type { JSX } from "nsh"
 import type { InstalledController } from "../../core/Module/ModuleInstalledItem"
 import type { DocumentController } from "../../core/Module/DocumentController"
-import { cleanup, platform, signal, Text } from "nsh"
+import { Image, cleanup, platform, signal, Text } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
 import { VersionDocuments } from "../../components/ModulePage/VersionDocuments"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { IconButton, confirm } from "../../components/UI"
+import { Button } from "nsh/base"
+import phpMyAdmin from "../../../assets/icons/PhpMyAdmin.svg"
+import { button, Tip, confirm } from "../../components/UI"
 import { notify } from "../../core/Notification"
 import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
@@ -92,7 +94,7 @@ function createSqlModule(server: (typeof servers)[number], sessions: TerminalSes
       logLabel: () => t("errorLog"),
     })
     const socketOwner = () => {
-      const bin = list.running() ? list.service()?.bin : undefined
+      const bin = !mysql && list.running() ? list.service()?.bin : undefined
       return bin ? [bin] : []
     }
     const openSite = (bin?: string) => {
@@ -105,12 +107,16 @@ function createSqlModule(server: (typeof servers)[number], sessions: TerminalSes
         ? {bin: service.bin, generation: service.generation} : undefined)
     }
     const tools = () => <>
-      {site ? <IconButton id="mysql-phpmyadmin" name="http" label="phpMyAdmin" disabled={site.busy()} onPress={() => openSite()} /> : null}
+      {site ? <Button testID="mysql-phpmyadmin" accessibilityLabel="phpMyAdmin"
+        class={button + " size-8 ml-2"} tooltip={<Tip text="phpMyAdmin" fileTool />}
+        disabled={site.busy()} onPress={() => openSite()}>
+        <Image src={phpMyAdmin} class="size-[29px]" />
+      </Button> : null}
       <Each of={socketOwner()} key={bin => bin}>
       {bin => <SocketDetails id={id} bin={bin()} read={target} />}
     </Each></>
     const tabs = [
-      { id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider} tools={tools} onNavigate={mysql ? navigation.choose : undefined} /> },
+      { id: "service", title: () => t("service"), page: () => <ServiceManager spacious={mysql} showServiceStatus={!mysql} provider={provider} tools={tools} onNavigate={mysql ? navigation.choose : undefined} /> },
       ...(catalogs?.options.length ? [{ id: "versions", title: () => t("versions"), page: () =>
         <VersionManager provider={{ catalogs, operations: packages, homepage: {
           label: "MySQL", url: "https://dev.mysql.com/downloads/mysql/",
