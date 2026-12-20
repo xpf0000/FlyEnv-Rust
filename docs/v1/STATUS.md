@@ -8,6 +8,7 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
+| WiFi二维码生成 | [tool.wifi-qr-code-generator](modules/tools-wifi-qr.md) macOS arm64 VERIFIED，4 项行为、13 条断言通过。 |
 | 二维码生成 | [tool.qr-code-generator](modules/tools-qr.md) macOS arm64 VERIFIED，4 项行为、16 条断言通过。 |
 | 屏幕截图 | [tool.Capturer](modules/tools-capturer.md) macOS arm64 VERIFIED，7 项行为、24 项断言通过。 |
 | 旧版应用偏好 | [LPREF01–03](modules/legacy-data.md) 首次引导及设置页经系统选择器通过预览、取消、导入和重开。两个窗口、权限拒写、目录同步 EIO、恢复及 DNS 提交前读取已复测。签名包与其他旧数据所有者继续验收。 [证据](evidence/macos/legacy-preferences/README.md) · [后审](reviews/legacy-application-preferences-post.md) |

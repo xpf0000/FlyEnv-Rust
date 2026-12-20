@@ -1,0 +1,302 @@
+[
+  {
+    "id": "WQ1",
+    "owner": "Tools 导航收藏",
+    "source": [
+      "src/render/components/Tools/WifiQRCodeGenerator/Module.ts",
+      "src/render/core/AppTool.ts",
+      "src/render/components/Tools/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/WifiQRCodeGenerator.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts"
+    ],
+    "depends": [
+      "Tools",
+      "Native Shell AppKit",
+      "generateQr / saveToolQr"
+    ],
+    "acceptance": "docs/v1/modules/tools-wifi-qr.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-wifi-qr-pre.md",
+      "post": "docs/v1/reviews/tools-wifi-qr-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-wifi-qr/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-qr.py --wifi --screenshots-dir /tmp/wqfinal --stages export colors navigation",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-wifi-qr/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "WQ1.1",
+        "name": "目录顺序、搜索卡片、双语标题与默认表单",
+        "level": "AppKit",
+        "result": "PASSED"
+      },
+      {
+        "id": "WQ1.2",
+        "name": "收藏重开、目录重进、隔离数据与宿主日志检查",
+        "level": "OS",
+        "result": "PASSED"
+      }
+    ]
+  },
+  {
+    "id": "WQ2",
+    "owner": "WiFi 页面表单",
+    "source": [
+      "src/render/components/Tools/WifiQRCodeGenerator/index.vue",
+      "src/render/components/Tools/WifiQRCodeGenerator/useQRCode.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/WifiQRCodeGenerator.tsx",
+      "src/modules/Tools/WifiPayload.ts"
+    ],
+    "depends": [
+      "Tools",
+      "Native Shell AppKit",
+      "generateQr / saveToolQr"
+    ],
+    "acceptance": "docs/v1/modules/tools-wifi-qr.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-wifi-qr-pre.md",
+      "post": "docs/v1/reviews/tools-wifi-qr-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "原版可选第二阶段未选写 undefined",
+        "resolution": "未选省略，保留 PEAP 必选和 None 语义"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-wifi-qr/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-qr.py --wifi --screenshots-dir /tmp/wqfinal --stages personal",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-wifi-qr/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "WQ2.1",
+        "name": "个人网络、五字符转义、空格和缺项",
+        "level": "Node",
+        "result": "PASSED"
+      },
+      {
+        "id": "WQ2.2",
+        "name": "EAP 全列表、门槛和可选第二阶段",
+        "level": "Node",
+        "result": "PASSED"
+      },
+      {
+        "id": "WQ2.3",
+        "name": "取消选择、密码显隐与保值、开放及隐藏 WEP 解码",
+        "level": "AppKit + Vision",
+        "result": "PASSED"
+      },
+      {
+        "id": "WQ2.4",
+        "name": "EAP 两次筛选、PEAP 缺项、身份与匿名解码",
+        "level": "AppKit + Vision",
+        "result": "PASSED"
+      }
+    ]
+  },
+  {
+    "id": "WQ3",
+    "owner": "WiFi 页面预览",
+    "source": [
+      "src/render/components/Tools/WifiQRCodeGenerator/index.vue",
+      "src/render/components/Tools/WifiQRCodeGenerator/useQRCode.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/WifiQRCodeGenerator.tsx",
+      "src/modules/Tools/QRCodeGenerator.tsx",
+      "src/modules/Tools/Client.ts"
+    ],
+    "depends": [
+      "Tools",
+      "Native Shell AppKit",
+      "generateQr / saveToolQr"
+    ],
+    "acceptance": "docs/v1/modules/tools-wifi-qr.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-wifi-qr-pre.md",
+      "post": "docs/v1/reviews/tools-wifi-qr-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "原版缺项后仍能下载旧凭证",
+        "resolution": "失效时撤去预览与下载，拒收过期响应"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-wifi-qr/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-qr.py --wifi --screenshots-dir /tmp/wqfinal --stages input",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-wifi-qr/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "WQ3.1",
+        "name": "双尺寸 WPA 布局和预览解码",
+        "level": "AppKit + Vision",
+        "result": "PASSED"
+      },
+      {
+        "id": "WQ3.2",
+        "name": "双色与透明度、确认清除、复原解码",
+        "level": "AppKit + Vision",
+        "result": "PASSED"
+      },
+      {
+        "id": "WQ3.3",
+        "name": "清空和组合期间撤码、超容禁存、中文恢复",
+        "level": "AppKit + Vision",
+        "result": "PASSED"
+      },
+      {
+        "id": "WQ3.4",
+        "name": "共用控制器忽略旧响应、普通二维码回归",
+        "level": "NSH + AppKit",
+        "result": "PASSED"
+      }
+    ]
+  },
+  {
+    "id": "WQ4",
+    "owner": "原生保存面板与 Tools 导出",
+    "source": [
+      "src/render/components/Tools/WifiQRCodeGenerator/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/WifiQRCodeGenerator.tsx",
+      "src/modules/Tools/QRCodeGenerator.tsx"
+    ],
+    "depends": [
+      "Tools",
+      "Native Shell AppKit",
+      "generateQr / saveToolQr"
+    ],
+    "acceptance": "docs/v1/modules/tools-wifi-qr.md",
+    "strategy": "REUSE",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-wifi-qr-pre.md",
+      "post": "docs/v1/reviews/tools-wifi-qr-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-wifi-qr/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-qr.py --wifi --screenshots-dir /tmp/wqfinal --stages export colors navigation",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-wifi-qr/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "WQ4.1",
+        "name": "取消和受管路径拒写不留文件",
+        "level": "OS",
+        "result": "PASSED"
+      },
+      {
+        "id": "WQ4.2",
+        "name": "重试、默认名、1024² 内容与 Finder 定位",
+        "level": "OS + Vision",
+        "result": "PASSED"
+      },
+      {
+        "id": "WQ4.3",
+        "name": "创建目录、覆盖取消和替换",
+        "level": "OS QR4.4–5 复用",
+        "result": "PASSED"
+      }
+    ]
+  }
+]
