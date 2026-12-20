@@ -42,6 +42,49 @@ fn overwrite_requires_a_backup_and_preserves_its_original_bytes() {
 }
 
 #[test]
+fn same_directory_batch_preserves_originals_and_prior_copies() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path().canonicalize().unwrap();
+    let a = base.join("first.photo.png");
+    let b = base.join("second.png");
+    let a_bytes = fixture(&a);
+    let b_bytes = fixture(&b);
+    let prior = base.join("first.photo-compressed.png");
+    fs::write(&prior, b"unrelated").unwrap();
+    let private = tempfile::tempdir().unwrap();
+    let images = Images::new(&private.path().canonicalize().unwrap());
+    for (format, first, second) in [
+        (
+            "none",
+            "first.photo-compressed-2.png",
+            "second-compressed.png",
+        ),
+        (
+            "png",
+            "first.photo-compressed-3.png",
+            "second-compressed-2.png",
+        ),
+        ("webp", "first.photo.webp", "second.webp"),
+    ] {
+        let result = images
+            .batch(BatchInput {
+                paths: vec![a.clone(), b.clone()],
+                directory: base.clone(),
+                overwrite: false,
+                config: json!({"format":format,"width":24}).to_string(),
+            })
+            .unwrap();
+        for (row, name) in result.items.iter().zip([first, second]) {
+            assert_eq!(row.output, Some(base.join(name)), "{:?}", row.error);
+            assert_eq!(image::image_dimensions(base.join(name)).unwrap(), (24, 16));
+        }
+        assert_eq!(fs::read(&a).unwrap(), a_bytes);
+        assert_eq!(fs::read(&b).unwrap(), b_bytes);
+        assert_eq!(fs::read(&prior).unwrap(), b"unrelated");
+    }
+}
+
+#[test]
 fn destination_collision_does_not_stop_an_independent_item() {
     let root = tempfile::tempdir().unwrap();
     let png = root.path().join("same.png");
@@ -245,7 +288,9 @@ fn errors_leave_sources_intact_and_retryable() {
             .items
             .remove(0)
     };
-    assert!(run(&base, false).error.is_some());
+    let copy = run(&base, false);
+    assert_eq!(copy.output, Some(base.join("input-compressed.png")));
+    assert_eq!(fs::read(&input).unwrap(), bytes);
     assert!(run(&base, true).error.is_some());
     fs::write(out.join("input.png"), b"unrelated").unwrap();
     assert!(run(&out, true).error.is_some());

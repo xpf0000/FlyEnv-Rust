@@ -339,6 +339,19 @@ impl Images {
             }
             plan.push((path, planned));
         }
+        // Allocate copies before starting workers, with every input and planned target reserved.
+        if !input.overwrite {
+            for (path, planned) in &mut plan {
+                let Ok((output, _)) = planned else { continue };
+                let key = fold_path(output);
+                if key == fold_path(path) && uses.get(&key) == Some(&1) {
+                    *planned = copy_path(output, &sources, &uses).map(|copy| {
+                        uses.insert(fold_path(&copy), 1);
+                        (copy, None)
+                    });
+                }
+            }
+        }
         // Bound peak memory: every worker owns decoded pixels and encoder buffers.
         let workers = std::thread::available_parallelism()
             .map_or(1, usize::from)
@@ -463,6 +476,39 @@ fn common_directory(paths: &[PathBuf]) -> Option<PathBuf> {
         }
     }
     Some(common)
+}
+
+fn copy_path(
+    output: &Path,
+    sources: &HashSet<String>,
+    uses: &HashMap<String, usize>,
+) -> Result<PathBuf> {
+    let stem = output
+        .file_stem()
+        .ok_or_else(|| problem("Missing image name"))?;
+    for number in 1..=5000 {
+        let mut name = stem.to_owned();
+        name.push("-compressed");
+        if number > 1 {
+            name.push(format!("-{number}"));
+        }
+        if let Some(ext) = output.extension() {
+            name.push(".");
+            name.push(ext);
+        }
+        let candidate = output.with_file_name(name);
+        let key = fold_path(&candidate);
+        if sources.contains(&key) || uses.contains_key(&key) {
+            continue;
+        }
+        // A dangling symlink also occupies a name. Publication still requires no replacement.
+        match fs::symlink_metadata(&candidate) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(candidate),
+            Err(e) => return Err(e.into()),
+            Ok(_) => {}
+        }
+    }
+    Err(problem("No free image copy name"))
 }
 
 fn destinations(

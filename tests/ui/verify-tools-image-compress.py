@@ -67,6 +67,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--smoke-only", action="store_true", help="verify navigation and drag-and-drop without system panels")
 parser.add_argument("--restart-only", action="store_true")
 parser.add_argument("--narrow-only", action="store_true")
+parser.add_argument("--same-directory", action="store_true")
 parser.add_argument("--controls-only", action="store_true")
 parser.add_argument("--compare", nargs=2, type=Path, metavar=("BASIC_PNG", "JPEG_PNG"))
 args = parser.parse_args()
@@ -106,6 +107,11 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-image-test-") as tem
                                      for label in ("Output", "Backup", "Export"))
     for directory in (destination, backup, exported):
         directory.mkdir()
+    if args.same_directory:
+        source = source.rename(destination / source.name)
+        broken = broken.rename(destination / broken.name)
+        second = destination / "Second.png"
+        png(second)
     original = source.read_bytes()
     def shot(name):
         return 'await app.wait(350)\n' + f'await app.screenshot({json.dumps(str(output / (name + ".png")))})\n'
@@ -129,6 +135,19 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-image-test-") as tem
             print("IMG-UI-01: Tools navigation, valid and invalid file drop, and Basic tab passed", flush=True)
             step('await app.press("id:sidebar-fold")\nawait app.press("id:tools-fold")\nawait app.setViewport(1448, 1055)\n'
                  + shot("basic-empty"))
+            if args.same_directory:
+                step(f'await app.type("{PREFIX}field-width", "32")\n' + click("tab-batch")
+                     + f'await app.dropFiles("{PREFIX}files", {json.dumps([second.as_uri()])})\n'
+                     + 'await app.waitUntil(() => app.texts().filter(t => t==="64x32").length===2)\n')
+                choose(step, helper, "destination", "choose-private-folder", destination)
+                step(click("run") + 'await app.waitUntil(()=>app.texts().filter(t=>t==="32x16").length===2,{timeout:16000})\n'
+                     + shot("same-directory"))
+                for path in (source, second):
+                    assert path.read_bytes() == original
+                    assert png_dimensions(await_file(destination / (path.stem + "-compressed.png"))) == (32, 16)
+                assert not (destination / "broken-compressed.png").exists()
+                print("IMG-UI-07: two same-directory copies, both originals intact, bad item isolated", flush=True)
+                raise SystemExit(0)
             if args.compare or args.controls_only:
                 step(click("tab-texture") + click("field-texture.enabled") + shot("texture-enabled")
                      + click("field-texture.color") + shot("texture-color")
