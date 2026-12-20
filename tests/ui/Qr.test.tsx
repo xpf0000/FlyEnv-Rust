@@ -27,3 +27,18 @@ test("shared picker still commits only on OK without active change", async () =>
   await app.press("id:picker-ok")
   expect(app.texts().some(t => t.startsWith("rgb"))).toBe(true)
 })
+
+test("palette changes retain the image but only the finished color can be saved", async () => {
+  const app = await open("./QrProbe.tsx", { platform: "macos", width: 840, height: 800 })
+  await app.waitFor("id:qr-preview")
+  await app.press("id:qr-foreground")
+  await app.drag("id:picker-area", { x: 85, y: 25 })
+  await app.keyboard.press("escape")
+  await app.waitFor("text:Waiting")
+  expect(app.count("id:qr-preview")).toBe(1)
+  expect(app.enabled("id:qr-save")).toBe(false)
+  await app.press("id:finish")
+  await app.waitUntil(() => app.enabled("id:qr-save"))
+  await app.press("id:qr-save")
+  expect(app.texts().some(t => t.startsWith("https://flyenv.com/") && !t.endsWith("#000000ff"))).toBe(true)
+})

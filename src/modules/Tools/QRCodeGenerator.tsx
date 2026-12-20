@@ -1,4 +1,4 @@
-import { Image, Scroll, signal, Text, View, type JSX } from "nsh"
+import { Image, Scroll, signal, Text, untracked, View, type JSX } from "nsh"
 import { Button, Input, Select } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import icon from "../../../assets/icons/tools/qr-code-generator.svg"
@@ -25,6 +25,7 @@ export function createQrControls(client: ToolClient, text: () => string, level: 
   title: () => string, save: (input: QrInput) => Promise<void> = input => FlyEnv.saveToolQr(JSON.stringify(input))) {
   const foreground = signal(black)
   const background = signal(white)
+  const requested = signal<QrInput | undefined>(undefined)
   const preview = signal<{ input: QrInput; src: string } | undefined>(undefined)
   const invalid = signal(false)
   const saving = signal(false)
@@ -32,7 +33,10 @@ export function createQrControls(client: ToolClient, text: () => string, level: 
   queryTool(() => {
     const input = { text: text(), foreground: foreground() || black,
       background: background() || white, level: level() }
-    preview.set(undefined)
+    // Keep the last image during palette changes, never across credentials or levels.
+    const previous = untracked(() => preview()?.input)
+    if (previous?.text !== input.text || previous.level !== input.level) preview.set(undefined)
+    requested.set(input)
     invalid.set(false)
     return async () => input.text ? { input, src: await client.specific("generateQr", input) } : undefined
   }, (result, error) => {
@@ -40,8 +44,10 @@ export function createQrControls(client: ToolClient, text: () => string, level: 
     invalid.set(!!error)
   })
 
+  const current = () => preview()?.input === requested() ? preview() : undefined
+
   async function download() {
-    const snapshot = preview()
+    const snapshot = current()
     if (!snapshot || saving()) return
     saving.set(true)
     try {
@@ -78,7 +84,7 @@ export function createQrControls(client: ToolClient, text: () => string, level: 
           </If>
           <If when={invalid()}><Text testID="qr-error" class="text-center text-sm text-destructive">{tr("qrInvalid")}</Text></If>
         </View>
-        <Button testID="qr-save" disabled={!preview() || saving()} onPress={() => void download()}
+        <Button testID="qr-save" disabled={!current() || saving()} onPress={() => void download()}
           class={button + " h-8 w-40 rounded border border-input bg-card"}>
           <Text class={font}>Download QR Code</Text>
         </Button>
@@ -86,7 +92,7 @@ export function createQrControls(client: ToolClient, text: () => string, level: 
     )
   }
 
-  return { Colors, Result, visible: () => !!preview() || invalid() }
+  return { Colors, Result, visible: () => !!requested()?.text }
 }
 
 export function createQrTool(client: ToolClient, save?: (input: QrInput) => Promise<void>) {

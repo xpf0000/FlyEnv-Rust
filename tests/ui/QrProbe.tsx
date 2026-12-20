@@ -12,7 +12,7 @@ let finish: (() => void) | undefined
 const tool = createQrTool({
   async specific(name: string, input: QrInput) {
     if (name !== "generateQr") throw new Error(name)
-    if (input.text === "slow") {
+    if (input.text === "slow" || input.foreground !== "#000000ff") {
       waiting.set(true)
       await new Promise<void>(resolve => { finish = resolve })
     }

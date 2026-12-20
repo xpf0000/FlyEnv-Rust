@@ -105,3 +105,26 @@ def exercise(step, output, width, stages, home, shot, ready, decode, panel, dest
         assert json.loads(next(home.rglob("app.tools.json")).read_text())["like"] == ["wifi-qr-code-generator"]
         assert all(b"sample123" not in p.read_bytes() for p in home.rglob("*") if p.is_file())
         print("WQ1.navigation PASS", flush=True)
+    if "drag" in stages:
+        step(down + """
+const card = app.layout("id:wifi-card")!
+const preview = app.layout("id:qr-preview")!
+for (const color of ["foreground", "background"]) {
+  await app.press("id:qr-" + color)
+  await app.waitFor("id:picker-area")
+  for (const x of [90, -80, 110]) {
+    await app.drag("id:picker-area", {x, y: 25})
+    const current = app.layout("id:wifi-card")!
+    console.log("drag", color, x, card.height, current.height, card.y, current.y)
+    expect(current.height).toBe(card.height)
+    expect(current.y).toBe(card.y)
+    expect(app.layout("id:qr-preview")!.y).toBe(preview.y)
+    expect(app.layout("id:qr-preview")!.height).toBe(192)
+  }
+  await app.press("id:picker-clear")
+  await app.waitUntil(() => app.enabled("id:qr-save"))
+  expect(app.layout("id:wifi-card")!.y).toBe(card.y)
+}
+""" + shot(output, "drag"))
+        decode(output / "drag.png", payload)
+        print("WQ3.drag PASS", flush=True)
