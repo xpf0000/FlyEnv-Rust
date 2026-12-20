@@ -109,15 +109,10 @@ impl SqlModule {
             .site_snapshot(self.admin_site.snapshot()?)?
             .root
             .ok_or_else(|| Error::new("installation", "Install phpMyAdmin first"))?;
-        if socket.parent() != Some(self.endpoints.checked()?) {
-            return Err(Error::new("ownership", "Unexpected MySQL socket"));
-        }
-        // Only endpoint paths computed by Sockets and the numeric series enter PHP.
+        use std::os::unix::fs::{FileTypeExt, MetadataExt};
+        let meta = socket.symlink_metadata()?;
         let path = socket.to_string_lossy();
-        if !path
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"/.-_".contains(&b))
-        {
+        if !meta.file_type().is_socket() || !socket::valid_path(&path) {
             return Err(Error::new("path", "Unsupported socket path"));
         }
         let file = root.join("config.inc.php");
@@ -129,7 +124,7 @@ impl SqlModule {
                 "Custom phpMyAdmin configuration preserved",
             ));
         }
-        let config = configuration(&path);
+        let config = bound_configuration(&path, meta.ino());
         if existing != config {
             use std::io::Write;
             let mut tmp = tempfile::NamedTempFile::new_in(&self.owner.path)?;
@@ -158,6 +153,13 @@ $cfg['VersionCheck'] = false;
     )
 }
 
+// A shared socket can later be occupied by an unrelated server.
+fn bound_configuration(path: &str, inode: u64) -> String {
+    configuration(path).replacen("// FlyEnv private MySQL socket", &format!(
+        "// FlyEnv MySQL socket\nif (@fileinode('{path}') !== {inode}) {{ http_response_code(503); exit('The FlyEnv MySQL instance is stopped.'); }}"
+    ), 1)
+}
+
 fn managed_configuration(text: &str, directory: &Path) -> bool {
     if text == DISABLED {
         return true;
@@ -168,6 +170,19 @@ fn managed_configuration(text: &str, directory: &Path) -> bool {
     }) else {
         return false;
     };
+    if !socket::valid_path(path) {
+        return false;
+    }
+    if let Some(inode) = text
+        .lines()
+        .nth(2)
+        .and_then(|line| line.rsplit_once(" !== "))
+        .and_then(|(_, rest)| rest.split_once(')'))
+        .and_then(|(value, _)| value.parse::<u64>().ok())
+    {
+        return text == bound_configuration(path, inode);
+    }
+    // Previous releases only generated private, series-specific bindings.
     let socket = Path::new(path);
     let numeric = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     socket.parent() == Some(directory)
@@ -187,6 +202,9 @@ mod tests {
     fn rebind_only_unmodified_owned_configuration() {
         let directory = Path::new("/private/tmp/flyenv-db-test");
         let old = configuration("/private/tmp/flyenv-db-test/5.7.sock");
+        let bound = bound_configuration("/tmp/custom !== db.sock", 123);
+        assert!(managed_configuration(&bound, directory));
+        assert!(!managed_configuration(&(bound + "// edited"), directory));
         assert!(managed_configuration(DISABLED, directory));
         assert!(managed_configuration(&old, directory));
         assert!(!managed_configuration(

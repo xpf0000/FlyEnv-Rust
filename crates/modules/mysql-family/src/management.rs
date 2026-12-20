@@ -49,13 +49,15 @@ impl SqlModule {
                 "The SQL service changed. Refresh and retry.",
             ));
         }
-        let doc = {
+        let mut doc = {
             let _files = lock(&self.files)?;
             self.documents(bin)?
         };
         if running {
-            let port = lock(&self.active_port)?
-                .ok_or_else(|| Error::new("ownership", "Missing active SQL port"))?;
+            let (port, socket) = lock(&self.active_endpoint)?
+                .clone()
+                .ok_or_else(|| Error::new("ownership", "Missing active SQL endpoint"))?;
+            doc.target.socket = socket;
             if self
                 .probe(
                     &doc,

@@ -47,3 +47,11 @@ Reviewer /root/review 仅依据 ../FlyEnv c39c72dfa6bbfcd61c65fae29231b99460e8bc
 - **mysql.entry / S1 扫描**。src/fork/module/Version/index.ts 的 allInstalledVersions 先清本批目录缓存，Mysql/index.ts 通过 util/Version.ts 扫 PATH、系统与自定义目录、AppDir、MacPorts 的 /opt/local/lib/mysql*/bin 和各 Homebrew Cellar。Cellar 来源包括标准目录、配置值、brew/nb 路径推导、--cellar 和 --prefix；枚举名称包含 mysql 的目录下所有版本，未链接版本也应可见。mysqld_safe 真实路径去重、排除 mariadb，以同目录 mysqld -V 的 Ver 数字段确定引擎版本，按数字版本降序。探测失败保留版本诊断。历史 817241a3 的二进制探测缓存与扫描目录缓存分离，安装后应发现新路径并保留未变化版本的缓存收益。
 - **mysql.packages**。mysql@8.4/8.4.13_1 是安装路径和包修订身份。服务行以引擎实际输出为准，不能因目录含下划线或无 opt 链接而漏报。brewInfoJson 返回 stable 供可用列，Brew/UpgradeCatalog.ts 分别保存 installedVersions 与包含 revision 的 availableVersion，brew/index.vue 已装列优先显示安装版本清单，缺升级信息才退回勾选。核对正式入口扫描、刷新及真实启动时二进制、数据目录与 8.4 系列对应。
 - **mysql.entry / mysql.phpmyadmin**。ServiceManager/index.vue 头部从左至右为标题、24px FolderAdd、tool-left，最右刷新。Mysql/Index.vue 插槽使用 29×29、viewBox 0 0 1024 1024 的三色内联 SVG（#CCCCCC、#6C78AF、#FB9800），600ms 顶部 phpMyAdmin 提示，点击停止冒泡并打开。服务卡片以表格结束，无 socket 文本和运行/PID 底栏。侧栏和行停止/重启图标继续反馈服务状态。展示差异不改变实际受管端点、进程监管和 phpMyAdmin 绑定。
+
+### Socket 与管理按钮独立增量前审
+
+Reviewer /root/review 依据 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c 独立提取本次标准，已在查看本轮生产差异前发给主代理。
+
+- **mysql.common / mysql.entry**。src/render/components/Mysql/Config.vue 与 src/fork/module/Mysql/index.ts 的默认模板都给出 [mysqld] 下端口 3306 和 socket = /tmp/mysql.sock，文件按 X.Y。macOS 常用项为可开关字符串，读取去引号，启用后写双引号，关闭移除，500ms 同步。getMysqlSocket 去首尾空白、引号再去空白，缺失或空回退默认。普通启动在 defaults-file 外显式传 --socket，实际服务、配置、外部客户端需要一致。检查真实 SQL 的 @@socket、普通客户端默认登录、自定义绝对路径、重开、端点被占用和切换版本；已有配置不得被静默覆盖，异常时不接管或删除其他实例资源。
+- **mysql.accounts / mysql.reset / mysql.backup / mysql.phpmyadmin**。8b24415a 明确覆盖默认及配置端点。Unix mysqladmin 初设使用普通 socket；维护单独将结尾 .sock 换成 .完整版本.sock，无后缀则追加，维护客户端跟随。原版查询和建库使用 127.0.0.1 与配置端口，再尝试 localhost；694e7ef8 备份首参为该实例 defaults-file，指定回环与端口。适配时可用私有隔离初始化、维护与认证探测，管理、备份及站点应绑定实际运行代次，不能因磁盘配置改动或错误密码向无关实例发送凭据。043533fa 的 scripts/mysql-init-password-port-test.ts（885e2c2b 删除）记录 #773：曾因访问默认端口导致新实例保留空管理员口令。
+- **mysql.entry 管理抽屉**。Manage/index.vue 与 src/render/style/index.scss 的 .el-button.status 使用 22px 图标，运行态停止为 #01cc74，禁用 #7c7c7c，普通悬停 #fdab1f，启动与重启默认继承。添加库、root、phpMyAdmin 与拆分备份按钮为默认样式。Manage/setPassword.vue 重置 warning、保存 primary，Manage/addDatabase.vue 确认 primary、取消默认。应核实启动/运行/过渡禁用以及真实点击，不复用仅服务表格的截图代替抽屉。

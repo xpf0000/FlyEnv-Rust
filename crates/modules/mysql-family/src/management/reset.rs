@@ -43,13 +43,14 @@ impl Session<'_> {
         }
         outcome
     }
-    fn maintenance(&self, user: &str, password: &str, statement: &str) -> Result<()> {
+    fn maintenance(&mut self, user: &str, password: &str, statement: &str) -> Result<()> {
         let module = self.module;
         let _files = lock(&module.files)?;
         let doc = module.documents(&self.doc.bin)?;
         if doc.target.kind != self.doc.target.kind {
             return Err(Error::new("superseded", "SQL target changed"));
         }
+        self.doc.target.socket.clone_from(&doc.target.socket);
         module.ensure_cold(&doc)?;
         module.prepare(&doc)?;
         let stage = tempfile::tempdir_in(module.sockets.path())?;

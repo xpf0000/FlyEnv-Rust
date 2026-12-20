@@ -42,9 +42,16 @@ fn option_path(path: &Path) -> Result<String> {
 impl Documents {
     fn default_text(&self) -> Result<String> {
         Ok(format!(
-            "[{}]\n# Only allow connections from localhost\nbind-address = 127.0.0.1\nsql-mode=NO_ENGINE_SUBSTITUTION\nport = 3306\nsocket={}\ndatadir={}\n",
+            "[{}]\n# Only allow connections from localhost\nbind-address = 127.0.0.1\nsql-mode=NO_ENGINE_SUBSTITUTION\n{}datadir={}\n",
             self.family.server(),
-            option_path(&self.target.socket)?,
+            if self.family == Family::Mysql {
+                String::new()
+            } else {
+                format!(
+                    "port = 3306\nsocket={}\n",
+                    option_path(&self.target.socket)?
+                )
+            },
             option_path(&self.data)?
         ))
     }
@@ -54,7 +61,8 @@ impl Documents {
         }
         Ok(())
     }
-    pub fn port(&self, text: &str) -> Result<u16> {
+    pub fn endpoint(&self, text: &str) -> Result<(u16, PathBuf)> {
+        let mut address = None;
         let mut port = 3306;
         let mut section = false;
         for (idx, line) in text.lines().enumerate() {
@@ -84,6 +92,26 @@ impl Documents {
                 "port" => port = v.parse::<u16>().ok().filter(|n| *n != 0).ok_or_else(bad)?,
                 "bind-address" if v == "127.0.0.1" => (),
                 "datadir" if v == option_path(&self.data)? || Some(v) == self.data.to_str() => (),
+                "socket" if self.family == Family::Mysql => {
+                    let path = v
+                        .strip_prefix('"')
+                        .and_then(|s| s.strip_suffix('"'))
+                        .or_else(|| v.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')))
+                        .unwrap_or(v)
+                        .trim();
+                    let path = if path.is_empty() {
+                        "/tmp/mysql.sock"
+                    } else {
+                        path
+                    };
+                    if address.is_some() || !socket::valid_path(path) {
+                        return Err(Error::new(
+                            "config",
+                            "Expected one absolute MySQL socket path (maximum 103 bytes)",
+                        ));
+                    }
+                    address = Some(PathBuf::from(path));
+                }
                 "socket"
                     if v == option_path(&self.target.socket)?
                         || Some(v) == self.target.socket.to_str() => {}
@@ -120,7 +148,16 @@ impl Documents {
                 _ => return Err(bad()),
             }
         }
-        Ok(port)
+        Ok((
+            port,
+            address.unwrap_or_else(|| {
+                if self.family == Family::Mysql {
+                    PathBuf::from("/tmp/mysql.sock")
+                } else {
+                    self.target.socket.clone()
+                }
+            }),
+        ))
     }
 }
 impl SqlModule {
@@ -187,7 +224,17 @@ impl SqlModule {
             file.persist_noclobber(&doc.config).map_err(|e| e.error)?;
         }
         files::checked_private_file(&doc.config, &self.owner.path)?;
-        files::read_config(&doc.config, &self.owner.path)
+        let mut file = files::read_config(&doc.config, &self.owner.path)?;
+        if self.family == Family::Mysql {
+            // Only migrate the exact old generated defaults. Keep the disk revision
+            // for optimistic writes and never rewrite a file just by opening it.
+            let legacy = format!("port = 3306\nsocket={}\n", option_path(&doc.target.socket)?);
+            let default = doc.default_text()?;
+            if file.text == default.replace("datadir=", &(legacy + "datadir=")) {
+                file.text = default;
+            }
+        }
+        Ok(file)
     }
     fn read_bound(&self, target: Option<&str>) -> Result<ConfigFile> {
         let _guard = lock(&self.files)?;
@@ -236,7 +283,7 @@ impl ConfigProvider for SqlModule {
         let digest = revision
             .strip_prefix(&format!("{}:", doc.target.kind))
             .ok_or_else(|| Error::new("conflict", "SQL configuration target changed"))?;
-        doc.port(text)?;
+        doc.endpoint(text)?;
         self.validate_native(&doc, text)?;
         let mut file = files::save_private_config(&doc.config, &self.owner.path, text, digest)?;
         file.revision = format!("{}:{}", doc.target.kind, file.revision);

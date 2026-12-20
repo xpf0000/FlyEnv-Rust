@@ -89,7 +89,7 @@ pub struct SqlModule {
     operation: Mutex<()>,
     admin_site: Arc<flyenv_core::download::Transfer>,
     last_backup: Mutex<Option<PathBuf>>,
-    active_port: Mutex<Option<u16>>,
+    active_endpoint: Mutex<Option<(u16, PathBuf)>>,
     // Keep AF_UNIX paths short even when the application data directory is deeply nested.
     sockets: tempfile::TempDir,
     endpoints: socket::Sockets,
@@ -123,7 +123,7 @@ impl SqlModule {
             operation: Default::default(),
             admin_site: Default::default(),
             last_backup: Default::default(),
-            active_port: Default::default(),
+            active_endpoint: Default::default(),
         })
     }
 }
@@ -226,11 +226,20 @@ impl SoftwareModule for SqlModule {
         }
         let mut operations = vec![ModuleOperation::new("documentTarget", |r: Selected| {
             let _guard = lock(&self.files)?;
-            Ok(match r.bin {
+            let mut doc = match r.bin {
                 Some(bin) => self.documents(&bin)?,
                 None => self.selected(None)?,
+            };
+            if self.family == Family::Mysql {
+                let text = if doc.config.try_exists()? {
+                    self.config_file(&doc)?.text
+                } else {
+                    String::new()
+                };
+                // An invalid document must still open in the source editor.
+                doc.target.socket = doc.endpoint(&text).map(|e| e.1).unwrap_or_default();
             }
-            .target)
+            Ok(doc.target)
         })];
         if self.family == Family::Mysql {
             operations.extend(self.management_operations());

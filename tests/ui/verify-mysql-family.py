@@ -139,6 +139,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                 error_log = home / name / f"error-{release}.log"
                 slow_log = home / name / f"slow-{release}.log"
                 contents = config.read_text().replace("port = 3306", f"port = {ports[name, i]}")
+                if name == "mysql":
+                    contents += f"\nport = {ports[name, i]}\n"
                 assert contents.startswith("[mariadbd]" if name == "mariadb" else "[mysqld]")
                 if name == "mariadb" and i == 1:
                     contents = contents.replace("[mariadbd]", "[mysqld]", 1)
@@ -157,7 +159,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                 assert connected[1] == str(ports[name, i]), connected
                 assert Path(connected[2]).resolve() == receipt(name, i).parent
                 sock = Path(connected[3])
-                assert sock.is_socket() and sock.parent.stat().st_mode & 0o777 == 0o700
+                assert sock.is_socket() and (sock == Path("/tmp/mysql.sock") if name == "mysql" else sock.parent.stat().st_mode & 0o777 == 0o700)
                 assert sql(name, current, i, "SELECT VERSION();", credentials=False).returncode != 0
                 created = sql(name, current, i,
                               "CREATE DATABASE proof; CREATE TABLE proof.data(value VARCHAR(32)); "

@@ -40,16 +40,16 @@ impl SqlModule {
         }
         Ok(())
     }
-    fn checked_config(&self, doc: &Documents) -> Result<(u16, String)> {
+    fn checked_config(&self, doc: &Documents) -> Result<(u16, PathBuf, String)> {
         let text = self.config_file(doc)?.text;
-        let port = doc.port(&text)?;
+        let (port, socket) = doc.endpoint(&text)?;
         self.validate_native(doc, &text)?;
         self.checked_optional(&doc.error)?;
         self.checked_optional(&doc.slow)?;
-        Ok((port, text))
+        Ok((port, socket, text))
     }
     fn bind_port(&self, port: u16) -> Result<()> {
-        if *lock(&self.active_port)? != Some(port) {
+        if lock(&self.active_endpoint)?.as_ref().map(|e| e.0) != Some(port) {
             TcpListener::bind(("127.0.0.1", port)).map_err(|e| {
                 Error::new("port", format!("Cannot bind loopback port {port}: {e}"))
             })?;
@@ -77,10 +77,7 @@ impl SqlModule {
                 ));
             }
         }
-        if doc.target.socket.try_exists()? || doc.target.socket.is_symlink() {
-            return Err(Error::new("inUse", "SQL socket already exists"));
-        }
-        Ok(())
+        socket::available(&doc.target.socket)
     }
     fn request_stop(&self, action: ServiceAction) -> Result<()> {
         let mut owner = lock(&self.service)?;
@@ -113,14 +110,18 @@ impl SqlModule {
     }
     pub(super) fn runtime(&self, action: ServiceAction, bin: &Path, target: &str) -> Result<()> {
         let guard = lock(&self.files)?;
-        let doc = self.resolve(action, bin)?;
+        let mut doc = self.resolve(action, bin)?;
         if doc.target.kind != target {
             return Err(Error::new("superseded", "SQL configuration changed"));
         }
-        let (port, text) = self.checked_config(&doc)?;
+        let (port, socket, text) = self.checked_config(&doc)?;
+        socket::available(&socket)?;
         self.bind_port(port)?;
         self.ensure_cold(&doc)?;
         self.prepare(&doc)?;
+        // Bootstrap uses only the private endpoint. Recheck after initialization.
+        socket::available(&socket)?;
+        doc.target.socket = socket;
         let receipt = self.sockets.path().join("child.pid");
         if receipt.try_exists()? {
             fs::remove_file(&receipt)?;
@@ -139,7 +140,7 @@ impl SqlModule {
             owner.require_intent(action)?;
             owner.starting(bin);
             owner.attach(self.launch(&doc, &args, &doc.data, log, &receipt)?);
-            *lock(&self.active_port)? = Some(port);
+            *lock(&self.active_endpoint)? = Some((port, doc.target.socket.clone()));
         }
         drop(guard);
         let until = Instant::now() + Duration::from_secs(25);
@@ -170,7 +171,7 @@ impl ServiceProvider for SqlModule {
         let mut owner = lock(&self.service)?;
         let state = owner.observe(self.family.name())?;
         if !owner.has_child() {
-            *lock(&self.active_port)? = None;
+            *lock(&self.active_endpoint)? = None;
         }
         Ok(state)
     }
@@ -202,7 +203,13 @@ impl ServiceProvider for SqlModule {
                         "Another SQL version owns the active service",
                     ));
                 }
-                let (port, _) = self.checked_config(&doc)?;
+                let (port, socket, _) = self.checked_config(&doc)?;
+                if !lock(&self.active_endpoint)?
+                    .as_ref()
+                    .is_some_and(|e| e.1 == socket)
+                {
+                    socket::available(&socket)?;
+                }
                 self.bind_port(port)?;
                 if let Some(other) = state.bin.as_deref().filter(|old| *old != bin) {
                     let old = self.documents(other)?;
@@ -234,7 +241,7 @@ impl CheckProvider for SqlModule {
     fn check(&self, bin: &Path) -> Result<String> {
         let _guard = lock(&self.files)?;
         let doc = self.selected(Some(bin))?;
-        let (port, _) = self.checked_config(&doc)?;
+        let (port, _, _) = self.checked_config(&doc)?;
         Ok(format!(
             "{} {} · 127.0.0.1:{port} · {}",
             self.family.name(),

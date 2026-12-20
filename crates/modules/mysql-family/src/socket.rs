@@ -52,3 +52,57 @@ impl Drop for Sockets {
         }
     }
 }
+
+// Shared between option parsing and the generated single-quoted PHP literal.
+pub(super) fn valid_path(value: &str) -> bool {
+    value.starts_with('/')
+        && !value.ends_with('/')
+        && value.trim() == value
+        && value.len() <= 103
+        && !value.contains(['\\', '"', '\'', '#', ';'])
+        && !value.chars().any(char::is_control)
+        && !value.split('/').any(|part| matches!(part, "." | ".."))
+}
+
+pub(super) fn available(path: &Path) -> Result<()> {
+    if !path.parent().is_some_and(Path::is_dir) {
+        return Err(Error::new("path", "SQL socket directory does not exist"));
+    }
+    let mut lock = path.as_os_str().to_owned();
+    lock.push(".lock");
+    for entry in [path, Path::new(&lock)] {
+        match entry.symlink_metadata() {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e.into()),
+            Ok(_) => {
+                return Err(Error::new(
+                    "inUse",
+                    format!("SQL socket or lock already exists: {}", entry.display()),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn never_replace_a_socket_symlink_or_lock() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("mysql.sock");
+        let lock = temp.path().join("mysql.sock.lock");
+        fs::write(&lock, b"foreign").unwrap();
+        assert!(available(&path).is_err());
+        assert_eq!(fs::read(&lock).unwrap(), b"foreign");
+        fs::remove_file(&lock).unwrap();
+        std::os::unix::fs::symlink(&lock, &path).unwrap();
+        assert!(available(&path).is_err());
+        assert!(path.is_symlink());
+        fs::remove_file(&path).unwrap();
+        let _server = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        assert!(available(&path).is_err());
+        std::os::unix::net::UnixStream::connect(&path).unwrap();
+    }
+}

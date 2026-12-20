@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
     alternate = Path("/opt/local/lib/mysql57/bin/mysqld").resolve()
     alt_key = quote(str(alternate), safe="")
     alt_pid = home / "mysql/data-5.7/.flyenv-server.pid"
-    if args.scenario in ("packages", "versions", "switch"):
+    if args.scenario in ("packages", "versions", "switch", "management"):
         (home / "settings.json").write_text('{"locale":"zh-CN","theme":"light","accent":"#409eff"}')
     if args.scenario == "install":
         assert server.is_relative_to("/opt/homebrew/Cellar/mysql")
@@ -116,12 +116,24 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
         brew.write_bytes((Path(__file__).resolve().parents[1] / "fixtures/mysql-catalog/brew").read_bytes())
         brew.chmod(0o700)
         env["PATH"] = str(root) + os.pathsep + env["PATH"]
+    custom = args.scenario in ("management", "site", "reset")
+    address = Path(f"/tmp/flyenv app-{port}.sock" if custom else "/tmp/mysql.sock")
+    edit_socket = ""
+    if custom:
+        edit_socket = ('await app.press("role:checkbox[socket]")\nawait app.press("role:checkbox[socket]")\n'
+                       'await app.press("role:checkbox[socket]")\n'
+                       'await app.paste("id:common-socket",{text:"x"})\nawait app.keyboard.press("mod+a")\n' +
+                       paste("common-socket", str(address)))
     with session() as steps:
         steps(start)
+        if args.scenario == "management":
+            steps('await app.setViewport(1451,1055)\nawait app.wait(300)\n')
         if args.scenario == "versions":
             expected = ["9.6.0", "8.4.13", "5.7.44"]
+            if Path("/opt/homebrew/opt/mysql@8.0/bin/mysqld").is_file():
+                expected.insert(2, "8.0.46")
             assert version in expected
-            rows = ('expect(app.texts().filter(s=>/^[0-9]+[.][0-9]+[.][0-9]+$/.test(s)).join(",")).toBe("9.6.0,8.4.13,5.7.44")\n' +
+            rows = ('expect(app.texts().filter(s=>/^[0-9]+[.][0-9]+[.][0-9]+$/.test(s)).join(",")).toBe("' + ','.join(expected) + '")\n' +
                     'expect(app.texts().some(s=>s.includes("Unix 套接字") || s.includes("PID ") || s==="已停止")).toBe(false)\n')
             steps(rows + press("service-refresh") +
                   'await app.waitUntil(()=>app.enabled("id:service-refresh"))\n' +
@@ -133,6 +145,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
             steps('await app.setViewport(1448,1055)\nawait app.wait(300)\n' + shot("three-stopped"))
             steps(press("select-" + alt_key) + press("tab-config") + wait("mysql-config-editor") +
                   press("tab-common") + wait("common-port") +
+                  'await app.press("role:checkbox[port]")\n' +
                   'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
                   paste("common-port", str(port)) + press("config-save") + wait("notice-close") +
                   press("notice-close") + press("tab-service") + press("select-" + key))
@@ -144,6 +157,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
             versions = press("tab-versions") + press("tab-brew")
             done = 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:45000})\n'
             steps(press("tab-config") + wait("mysql-config-editor") + press("tab-common") + wait("common-port") +
+                  'await app.press("role:checkbox[port]")\n' +
                   'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
                   paste("common-port", str(port)) + press("config-save") + wait("notice-close") + press("notice-close"))
             steps(versions + wait(change) +
@@ -181,12 +195,21 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
             # The common tab remains selected after changing versions.
             open_common = "" if args.scenario == "switch" else wait("mysql-config-editor") + press("tab-common")
             steps(press("tab-config") + open_common + wait("common-port") +
-                  'await app.waitUntil(()=>app.value("id:common-port")==="3306")\n' +
+                  'await app.waitUntil(()=>app.value("id:common-port")==="3306")\n'
+                  'expect(app.value("id:common-socket")).toBe("/tmp/mysql.sock")\n'
+                  'expect(app.accessibility("role:checkbox[socket]")?.checked).toBe("false")\n' +
+                  shot("defaults") + edit_socket +
+                  'await app.press("role:checkbox[port]")\n' +
                   'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
                   paste("common-port", str(port)) + shot("common") + press("config-save") +
                   'await app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved") || s.includes("保存") || s.includes("已存")), {timeout:20000})\n' +
                   press("notice-close") + press("tab-service") + press("service-start-" + key) + wait("service-stop-" + key) + (shot("service") if args.scenario == "management" else ""))
             assert f"port = {port}" in config.read_text()
+            assert address.is_socket()
+            reported = subprocess.check_output([server.with_name("mysql"), "--no-defaults", "--protocol=SOCKET",
+                                               "--socket=" + str(address), "-uroot", "-BN", "-e", "SELECT @@socket"],
+                                              env=dict(env, MYSQL_PWD="root"), text=True)
+            assert reported.strip() == str(address)
         if args.scenario == "versions":
             steps(rows + shot("running-" + series))
             sql = subprocess.check_output([server.with_name("mysql"), "--no-defaults", "-h127.0.0.1", "-P", str(port),
@@ -213,7 +236,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
             eventually(lambda: any("phpmyadmin.test" in p.read_text() for p in home.rglob("host.json")), 30)
             steps(press("mysql-admin-confirm"))
             cfg = next((home/"mysql").glob("phpMyAdmin-*/config.inc.php"))
-            eventually(lambda: "private MySQL socket" in cfg.read_text())
+            eventually(lambda: "FlyEnv MySQL socket" in cfg.read_text())
             php = args.php.parent.parent / "bin/php"
             probe = """require $argv[1]; $s=$cfg['Servers'][1];
               $db=new mysqli($s['host'],'root','root','',0,$s['socket']);
@@ -266,4 +289,6 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
                   'expect(app.value("id:mysql-mark-sampledb")).toBe("本地验收")\n' +
                   press("mysql-toggle") + ready + press("mysql-close"))
             eventually(lambda: not pid.exists())
+    if custom:
+        assert not address.exists()
     print("PASSED", args.scenario, version)

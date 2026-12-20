@@ -110,10 +110,10 @@ export default function Manage(p: {
       </View>
       <View class="flex-1 min-h-0 m-3 rounded border border-border bg-card">
         <View class="flex-row items-center gap-2 flex-wrap border-b border-border p-3">
-          <IconButton id="mysql-toggle" name={running() ? "stop2" : "play"} label={t(running() ? "stop" : "start")} disabled={locked()}
+          <IconButton id="mysql-toggle" size={22} success={running() && !locked()} name={running() ? "stop2" : "play"} label={t(running() ? "stop" : "start")} disabled={locked()}
             onPress={() => void run(async () => { await p.list.serviceAction(running() ? "stop" : "start", bin, running()) })} />
           <If when={running()}>
-            <IconButton id="mysql-restart" name="icon_refresh" label={t("restart")} disabled={locked()}
+            <IconButton id="mysql-restart" size={22} name="icon_refresh" label={t("restart")} disabled={locked()}
               onPress={() => void run(async () => { await p.list.serviceAction("restart", bin) })} />
           </If>
           <Action id="mysql-add" label={tr("add")} disabled={locked()} onPress={() => edit("add")} />

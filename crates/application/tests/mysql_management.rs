@@ -85,7 +85,10 @@ fn start(app: &AppContext, bin: &Path) -> (u16, Value) {
     let text = config["text"]
         .as_str()
         .unwrap()
-        .replace("3306", &port.to_string())
+        .replace(
+            "[mysqld]",
+            &format!("[mysqld]\nport={port}\nsocket=\"/tmp/flyenv test-{port}.sock\""),
+        )
         .replace(
             "NO_ENGINE_SUBSTITUTION",
             "NO_ENGINE_SUBSTITUTION,NO_BACKSLASH_ESCAPES",
@@ -96,7 +99,12 @@ fn start(app: &AppContext, bin: &Path) -> (u16, Value) {
         json!({"revision":config["revision"],"text":text}),
     );
     drop(socket);
-    (port, api(app, "mysql.start", json!({"bin":bin})))
+    let state = api(app, "mysql.start", json!({"bin":bin}));
+    assert_eq!(
+        success(bin, "mysql", port, "SELECT @@socket", "root"),
+        format!("/tmp/flyenv test-{port}.sock")
+    );
+    (port, state)
 }
 
 #[test]
@@ -109,6 +117,17 @@ fn manage_owned_server() {
     let root = tmp.path().canonicalize().unwrap();
     let app = AppContext::open(root.join("source")).unwrap();
     let (port, state) = start(&app, &bin);
+    // A changed file must not redirect account operations before restart.
+    let config = api(&app, "mysql.configRead", json!({}));
+    let save_socket = |file: &Value, value: &str| {
+        api(
+            &app,
+            "mysql.configSave",
+            json!({"text": value, "revision":file["revision"]}),
+        )
+    };
+    let original = config["text"].as_str().unwrap();
+    let changed = save_socket(&config, &original.replace("flyenv test-", "flyenv next-"));
     let request = |op: &str, mut data: Value| {
         data["bin"] = json!(bin);
         data["generation"] = api(&app, "mysql.status", json!({}))["generation"].clone();
@@ -120,6 +139,7 @@ fn manage_owned_server() {
     assert!(request("addDatabase", create("mysql", "xxy")).is_err());
     assert!(request("addDatabase", create("bad;sql", "xxy")).is_err());
     call("addDatabase", create("demo_one", r"a\b#1"));
+    save_socket(&changed, original);
     call("addDatabase", create("demo_one", r"c\d#2"));
     call("addDatabase", create("demo_two", r"c\d#2"));
     assert_eq!(call("savedPassword", json!({"user":"test_user"})), r"c\d#2");

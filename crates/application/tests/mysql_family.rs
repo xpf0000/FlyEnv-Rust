@@ -104,10 +104,8 @@ fn two_series_preserve_authenticated_data_and_reject_foreign_targets() {
         assert_eq!(config["text"], default);
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
-        let text = config["text"]
-            .as_str()
-            .unwrap()
-            .replace("3306", &port.to_string())
+        let text = config["text"].as_str().unwrap().replace("port = 3306", "")
+            + &format!("\nport = {port}")
             + "\nslow_query_log=1\nlong_query_time=0\ninnodb_buffer_pool_size=32M\n";
         let cfg = call(
             &app,
@@ -144,7 +142,27 @@ fn two_series_preserve_authenticated_data_and_reject_foreign_targets() {
         assert_eq!(fs::read(data.join("keep")).unwrap(), b"customer");
         fs::remove_file(data.join("keep")).unwrap();
         fs::remove_dir(&data).unwrap();
+        if family == "mysql" {
+            assert_eq!(target["socket"], "/tmp/mysql.sock");
+            for bad in [
+                "relative",
+                "/tmp/../x",
+                "/tmp/a'bad",
+                "/tmp/a\nsocket=/tmp/b",
+            ] {
+                assert!(failed(
+                    "configSave",
+                    json!({"revision":cfg["revision"],"text":format!("{text}\nsocket={bad}")})
+                ));
+            }
+        }
         let status = call(&app, "start", json!({"bin":bin}));
+        if family == "mysql" {
+            assert_eq!(
+                success(bin, family, port, "SELECT @@socket", "root"),
+                "/tmp/mysql.sock"
+            );
+        }
         let other = call(&app, "ext.documentTarget", json!({"bin":bins[1-i]}));
         assert_ne!(other["kind"], target["kind"]);
         assert!(failed("logs", json!({"kind":other["errorKind"]})));
@@ -300,7 +318,7 @@ fn both_module_owners_run_and_shutdown_independently() {
             api(
                 &app,
                 &format!("{family}.configSave"),
-                json!({"text":cfg["text"].as_str().unwrap().replace("3306",&port.to_string()),"revision":cfg["revision"]}),
+                json!({"text":format!("{}\nport = {port}",cfg["text"].as_str().unwrap().replace("port = 3306","")),"revision":cfg["revision"]}),
             )
         };
         if family == "mariadb" {
