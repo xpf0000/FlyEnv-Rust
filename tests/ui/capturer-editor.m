@@ -45,6 +45,16 @@ static NSData *bitmap(NSImage *image) {
     return [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
 }
 
+static void assertPaint(NSImage *image, NSInteger x, NSInteger y, NSInteger color) {
+    NSBitmapImageRep *rep=(id)image.representations.firstObject;
+    NSColor *actual=[[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    NSColor *expected=paint(color);
+    assert(actual.alphaComponent==1);
+    assert(fabs(actual.redComponent-expected.redComponent)<0.01);
+    assert(fabs(actual.greenComponent-expected.greenComponent)<0.01);
+    assert(fabs(actual.blueComponent-expected.blueComponent)<0.01);
+}
+
 int main(void) {
     @autoreleasepool {
         __block NSImage *output;
@@ -72,7 +82,27 @@ int main(void) {
         for (Tool i=Box;i<=Tag;i++) {
             [v choose:i];
             v.string=@"测试 Ab";
-            [v drag:a to:b];
+            if (i==Mosaic) {
+                [v drag:a to:NSMakePoint(160,a.y)];
+                assert(!marks().count);
+                v.point=b;
+                [v mouseDown:(id)v];
+                v.point=a;
+                [v mouseDragged:(id)v];
+                assert(!marks().count && [bitmap([v render:2]) isEqual:original]);
+                [v mouseUp:(id)v];
+                [v choose:Done];
+                assertPaint(output,90,100,0);
+                assertPaint(output,180,120,0);
+                [v choose:33];
+                [v drag:NSMakePoint(120,80) to:NSMakePoint(250,200)];
+                [v choose:SaveAs];
+                assertPaint(output,90,100,0);
+                assertPaint(output,180,120,3);
+                assertPaint(output,299,279,3);
+                [v choose:Undo];
+                assertPaint([v render:2],180,120,0);
+            } else [v drag:a to:b];
             [v commitInput];
             assert(marks().count==1 && marks().firstObject.tool==i);
             NSData *added=bitmap([v render:2]);
@@ -108,6 +138,7 @@ int main(void) {
             if (i==Mosaic) {
                 [v choose:41];
                 [v drag:a to:b];
+                assertPaint([v render:2],150,140,3);
                 assert(marks().firstObject.freehand && ![bitmap([v render:2]) isEqual:original]);
                 [v choose:Undo];
             }

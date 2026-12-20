@@ -28,3 +28,12 @@ clang -fobjc-arc -Wall -Wextra -Werror -framework AppKit -framework QuartzCore -
 ```
 
 nsh check、../FlyEnv/node_modules/.bin/tsc -p tsconfig.json、rustfmt --check --edition 2024 对新增 Rust 文件及架构 --self-test 通过。L2 复用 ImageCompress 许可闭包，桥接样本同时走原压缩设置、批量、预览、导出和 Tools 收藏。交互实测涉及悬停、点击、焦点、快捷键、拖动及系统弹窗，原生即时反馈，未单独量化按压动效或测试语音辅助。
+
+## C6 纯色遮罩增量
+
+2026-12-20，起点 940ab0b8，macOS 15.0.1 arm64。用户指定替换像素化，旧 C6.a/b 中关于像素化的预期失效。原图标来自 c39c72df 的 src/render/svg/masaike.svg，AppKit 按同一路径坐标绘制。对照 [原版框选](original-overlay-mask.png)、[新版框选](rust-mask-preview.png)、[松手填充](rust-mask-filled.png)。
+
+- C6.a 运行本页前述 capturer-editor.m 命令，原先零高度仍建标注的断言失败。改为松手时提交有效交集，修正测试取样从屏幕坐标到选区内 2× 坐标后通过。覆盖反向拖动、越界、重叠覆盖和撤销、手绘纯色、原七工具回归。
+- C6.b 运行 python3 tests/parity/original-renderer/capturer-overlay.py --mask --screenshots-dir /tmp/cap-mask-original，原版隔离 Vue 通过。用上文 clang 编译的 /tmp/flyoverlay /tmp/previewmask.png /tmp/donemask.png 验证 16 点模板图标、六个色键、框内保留原图、松手后填充，退出 0。
+- python3 -B tests/ui/verify-tools-capturer.py mask 退出 0。宿主 SHA-256 2e5f97961f0407e403fb00683e79f0e2313a6e05d5e05e163ce3ad3d43c961e2，PID 20656。工具箱真实截图，选择第五个工具和绿色，逆向拖动完成。1080×680 PNG 中 520×320 遮罩的全部样本均为不透明 RGB(103,194,58)，剪贴板与文件一致。未保存真实桌面到仓库。
+- 失败处置：双实例两次在编辑器前取屏失败，第二次 AX 确认 Failed to capture screenshot。独立 ScreenCaptureKit 探针可取屏，关闭旧调试实例后单实例成功，未确定双实例根因。最初检测将无标记 PNG 经 Generic RGB 转换成 sRGB 引入色差，增加采样诊断后直接验证全部原始通道，未放宽色差容限。

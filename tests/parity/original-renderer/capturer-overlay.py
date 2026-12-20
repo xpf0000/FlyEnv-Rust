@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 
 
-def capture(original, output):
+def capture(original, output, mask):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-capturer-") as work:
         root = Path(work)
@@ -47,7 +47,7 @@ export default {
         electron = root / "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
         home = root / "sandbox-home"
         (home / "tmp").mkdir(parents=True)
-        env = dict(FLYENV_CAPTURE_VIEWS="tools", HOME=str(home), TMPDIR=str(home / "tmp") + "/",
+        env = dict(FLYENV_MASK_PROBE="1" if mask else "0", FLYENV_CAPTURE_VIEWS="tools", HOME=str(home), TMPDIR=str(home / "tmp") + "/",
                    CFFIXED_USER_HOME=str(home), PATH="/usr/bin:/bin")
         try:
             subprocess.run([electron, "vite.proof.mjs"], cwd=root, check=True,
@@ -64,7 +64,7 @@ export default {
             (output / "failure.log").write_text(failure.stdout or "Build failed")
             raise
         finally:
-            for shot in root.glob("original-overlay.png"):
+            for shot in root.glob("original-overlay*.png"):
                 shutil.copyfile(shot, output / shot.name)
 
 
@@ -72,5 +72,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=HERE.parents[3] / "FlyEnv")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--mask", action="store_true")
     args = parser.parse_args()
-    capture(args.original_checkout.resolve(), args.screenshots_dir.resolve())
+    capture(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.mask)

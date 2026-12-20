@@ -347,6 +347,8 @@
     "owner": "Tools Capturer",
     "source": [
       "src/render/capturer/RectCanvas/RectCanvas.ts",
+      "src/render/capturer/shape/Mask.ts",
+      "src/render/svg/masaike.svg",
       "src/main/core/Capturer.ts"
     ],
     "implementation": [
@@ -383,7 +385,7 @@
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-tools-capturer.py start",
+        "command": "python3 -B tests/ui/verify-tools-capturer.py mask",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tools-capturer/README.md"
       }
@@ -391,12 +393,12 @@
     "assertions": [
       {
         "id": "C6.a",
-        "name": "七工具编辑撤销",
+        "name": "七工具编辑撤销、纯色区域与手绘遮罩",
         "result": "PASSED"
       },
       {
         "id": "C6.b",
-        "name": "同状态二级栏",
+        "name": "原版马赛克图标、框选预览、六色二级栏与导出",
         "result": "PASSED"
       }
     ],

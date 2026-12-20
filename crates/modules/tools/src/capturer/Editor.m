@@ -24,6 +24,34 @@ static void rounded(NSRect r, NSColor *color, CGFloat radius) {
     [[NSBezierPath bezierPathWithRoundedRect:r xRadius:radius yRadius:radius] fill];
 }
 
+// Original render/svg/masaike.svg in 48-unit coordinates. A template keeps
+// the same diagonal tiles in light, dark and selected toolbar states.
+static NSImage *maskIcon(NSString *label) {
+    NSImage *icon=[NSImage imageWithSize:NSMakeSize(16,16) flipped:YES drawingHandler:^BOOL(NSRect bounds) {
+        CGContextRef ctx=NSGraphicsContext.currentContext.CGContext;
+        CGContextScaleCTM(ctx,NSWidth(bounds)/48,NSHeight(bounds)/48);
+        [NSColor.blackColor setFill];
+        CGContextMoveToPoint(ctx,6,38);
+        CGContextAddLineToPoint(ctx,6,10);
+        CGContextAddQuadCurveToPoint(ctx,6,6,10,6);
+        CGContextAddLineToPoint(ctx,38,6);
+        CGContextAddQuadCurveToPoint(ctx,42,6,42,10);
+        CGContextAddLineToPoint(ctx,42,38);
+        CGContextAddQuadCurveToPoint(ctx,42,42,38,42);
+        CGContextAddLineToPoint(ctx,10,42);
+        CGContextAddQuadCurveToPoint(ctx,6,42,6,38);
+        CGContextClosePath(ctx);
+        CGContextAddRect(ctx,CGRectMake(10,10,28,28));
+        CGContextEOFillPath(ctx);
+        rounded(NSMakeRect(12,12,12,12),NSColor.blackColor,1);
+        rounded(NSMakeRect(24,24,12,12),NSColor.blackColor,1);
+        return YES;
+    }];
+    icon.template=YES;
+    icon.accessibilityDescription=label;
+    return icon;
+}
+
 // Handles use a 3 x 3 grid, skipping the center. Keep the opposite point
 // fixed so dragging through it naturally flips the selection.
 static NSPoint handlePoint(NSRect r, NSInteger h) {
@@ -142,7 +170,7 @@ static void placeImage(NSImage *image, NSRect r) {
     }
 }
 
-- (void)draw:(NSImage *)mosaic selection:(NSRect)selection handles:(BOOL)handles {
+- (void)drawWithHandles:(BOOL)handles {
     NSRect r = span(_a,_b);
     [paint(_color) set];
     if (_tool==Text || _tool==Tag) {
@@ -159,26 +187,8 @@ static void placeImage(NSImage *image, NSRect r) {
         }
         [_label drawAtPoint:NSMakePoint(NSMinX(r)+6,NSMinY(r)+5) withAttributes:self.attributes];
         if (handles) { [paint(3) setFill]; NSFrameRect(r); }
-    } else if (_tool==Mosaic) {
-        [NSGraphicsContext saveGraphicsState];
-        if (_freehand) {
-            CGContextRef ctx = NSGraphicsContext.currentContext.CGContext;
-            CGContextBeginPath(ctx);
-            for (NSInteger i=0;i<_line.elementCount;i++) {
-                NSPoint p;
-                [_line elementAtIndex:i associatedPoints:&p];
-                if (!i) CGContextMoveToPoint(ctx,p.x,p.y);
-                else CGContextAddLineToPoint(ctx,p.x,p.y);
-            }
-            CGContextSetLineWidth(ctx,self.width);
-            CGContextSetLineJoin(ctx,kCGLineJoinRound);
-            CGContextSetLineCap(ctx,kCGLineCapRound);
-            CGContextReplacePathWithStrokedPath(ctx);
-            CGContextClip(ctx);
-        } else NSRectClip(r);
-        NSGraphicsContext.currentContext.imageInterpolation=NSImageInterpolationNone;
-        placeImage(mosaic,selection);
-        [NSGraphicsContext restoreGraphicsState];
+    } else if (_tool==Mosaic && !_freehand) {
+        NSRectFill(r);
     } else if (_tool==Arrow) {
         if (!NSEqualPoints(_a,_b)) [self.arrow fill];
         if (handles) { knob(_a); knob(_b); }
@@ -190,15 +200,15 @@ static void placeImage(NSImage *image, NSRect r) {
         path.lineCapStyle=NSLineCapStyleRound;
         path.lineJoinStyle=NSLineJoinStyleRound;
         [path stroke];
-        if (handles && _tool!=Pen) boxHandle(r,NSZeroPoint,YES);
+        if (handles && !_freehand) boxHandle(r,NSZeroPoint,YES);
     }
 }
 @end
 
-typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
+typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, SelectMask, Adjust, Create, Edit };
 
 @interface FlyCaptureView : NSView <NSTextViewDelegate> {
-    NSImage *_screen, *_windowImage, *_mosaic;
+    NSImage *_screen, *_windowImage;
     NSBitmapImageRep *_pixels;
     NSArray<NSDictionary *> *_windows;
     NSImage *(^_fetch)(CGWindowID);
@@ -296,7 +306,11 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
     else placeImage(_screen,self.bounds);
     for (FlyMark *m in _marks) {
         if (_input && m==_active) continue;
-        [m draw:_mosaic selection:_rect handles:editing && m==_active];
+        [m drawWithHandles:editing && m==_active];
+    }
+    if (editing && _gesture==SelectMask) {
+        [paint(3) setFill];
+        NSFrameRectWithWidth(span(_start,_cursor),2);
     }
     [NSGraphicsContext restoreGraphicsState];
 }
@@ -345,10 +359,7 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
     CGContextTranslateCTM(ctx,0,h);
     CGContextScaleCTM(ctx,w/NSWidth(_rect),-h/NSHeight(_rect));
     CGContextTranslateCTM(ctx,-NSMinX(_rect),-NSMinY(_rect));
-    if (scale<_scale) {
-        if (_windowImage) placeImage(_windowImage,_rect);
-        else placeImage(_screen,self.bounds);
-    } else [self drawContent:NO];
+    [self drawContent:NO];
     [NSGraphicsContext restoreGraphicsState];
     NSImage *result=[[NSImage alloc] initWithSize:NSMakeSize(w,h)];
     [result addRepresentation:rep];
@@ -357,7 +368,7 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
 
 - (NSButton *)button:(NSInteger)tag symbol:(NSString *)symbol label:(NSString *)label
                    x:(CGFloat)x y:(CGFloat)y selected:(BOOL)selected {
-    NSImage *icon=[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:label];
+    NSImage *icon=tag==Mosaic ? maskIcon(label) : [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:label];
     NSButton *b=[NSButton buttonWithTitle:icon ? @"" : label target:self action:@selector(press:)];
     b.image=icon;
     b.bordered=NO;
@@ -385,7 +396,7 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
     BOOL below=NSMaxY(r)+90<=NSHeight(self.bounds);
     CGFloat y=below ? NSMaxY(r)+8 : (NSMinY(r)>=90 ? NSMinY(r)-44 : NSMaxY(r)-44);
     _bar=NSMakeRect(x,y,390,36);
-    NSArray *icons=@[@"square",@"circle",@"arrow.up.right",@"pencil",@"square.grid.3x3.fill",@"textformat",
+    NSArray *icons=@[@"square",@"circle",@"arrow.up.right",@"pencil",@"",@"textformat",
                       @"tag",@"arrow.uturn.backward",@"square.and.arrow.down",@"xmark",@"checkmark"];
     NSArray *labels=_chinese ? @[@"矩形",@"椭圆",@"箭头",@"画笔",@"马赛克",@"文字",@"标签",@"撤销",@"另存为",@"退出",@"完成"]
         : @[@"Rectangle",@"Ellipse",@"Arrow",@"Draw",@"Mosaic",@"Text",@"Tag",@"Undo",@"Save As",@"Exit",@"Done"];
@@ -396,7 +407,7 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
     }
     if (!_tool) return;
     y+=below ? 46:-46;
-    _options=NSMakeRect(x,y,_tool==Mosaic?174:302,36);
+    _options=NSMakeRect(x,y,_tool==Mosaic?382:302,36);
     for (int i=0;i<3;i++) {
         NSString *label=(_chinese?@[@"小",@"中",@"大"]:@[@"Small",@"Medium",@"Large"])[i];
         NSButton *b=[self button:20+i symbol:_tool>=Text?@"textformat":@"circle.fill" label:label
@@ -407,12 +418,12 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
     if (_tool==Mosaic) {
         [self button:40 symbol:@"rectangle.dashed" label:_chinese?@"区域":@"Area" x:x+124 y:y+18 selected:!_hand];
         [self button:41 symbol:@"hand.draw" label:_chinese?@"自由":@"Freehand" x:x+156 y:y+18 selected:_hand];
-    } else {
-        NSArray *names=_chinese ? @[@"红色",@"橙色",@"绿色",@"蓝色",@"灰色",@"白色"] : @[@"Red",@"Orange",@"Green",@"Blue",@"Gray",@"White"];
-        for (int i=0;i<6;i++) {
-            NSButton *b=[self button:30+i symbol:@"square.fill" label:names[i] x:x+124+i*32 y:y+18 selected:_colors[_tool]==i];
-            b.contentTintColor=paint(i);
-        }
+    }
+    CGFloat paletteX=x+(_tool==Mosaic ? 204 : 124);
+    NSArray *names=_chinese ? @[@"红色",@"橙色",@"绿色",@"蓝色",@"灰色",@"白色"] : @[@"Red",@"Orange",@"Green",@"Blue",@"Gray",@"White"];
+    for (int i=0;i<6;i++) {
+        NSButton *b=[self button:30+i symbol:@"square.fill" label:names[i] x:paletteX+i*32 y:y+18 selected:_colors[_tool]==i];
+        b.contentTintColor=paint(i);
     }
 }
 
@@ -526,6 +537,13 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
     } else [NSCursor.arrowCursor set];
 }
 
+// Masks stay below ordinary annotations. Newer opaque colors cover older masks.
+- (void)addMask:(FlyMark *)mask {
+    NSUInteger index=0;
+    while (index<_marks.count && _marks[index].tool==Mosaic) index++;
+    [_marks insertObject:mask atIndex:index];
+}
+
 - (void)mouseDown:(NSEvent *)event {
     _windowFailed=NO;
     _start=_cursor=[self point:event];
@@ -565,9 +583,10 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
             _before=_active;
         }
     } else if (!typing && _tool) {
-        if (_tool==Mosaic && !_mosaic) {
-            _mosaic=[self render:_scale/20];
-            if (!_mosaic) { NSBeep(); return; }
+        if (_tool==Mosaic && !_hand) {
+            _gesture=SelectMask;
+            self.needsDisplay=YES;
+            return;
         }
         [self checkpoint];
         _active=[FlyMark new];
@@ -580,7 +599,7 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
             _active.line=[NSBezierPath bezierPath];
             [_active.line moveToPoint:_start];
         }
-        if (_tool==Mosaic) [_marks insertObject:_active atIndex:0];
+        if (_tool==Mosaic) [self addMask:_active];
         else [_marks addObject:_active];
         if (_tool>=Text) [self beginInput];
         else _gesture=Create;
@@ -593,6 +612,7 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
     CGFloat dx=_cursor.x-_start.x, dy=_cursor.y-_start.y;
     switch (_gesture) {
         case SelectArea: _rect=span(_start,_cursor); break;
+        case SelectMask: break; // Only the preview follows the cursor.
         case Adjust:
             if (_handle>=0) _rect=resizeBox(_original,_handle,_cursor);
             else {
@@ -655,9 +675,19 @@ typedef NS_ENUM(NSInteger, Gesture) { Idle, SelectArea, Adjust, Create, Edit };
             if (!_windowImage) _rect=NSIntersectionRect(_rect,self.bounds);
         }
         _selected=YES;
+    } else if (_gesture==SelectMask) {
+        NSRect area=NSIntersectionRect(span(_start,_cursor),_rect);
+        if (!NSIsEmptyRect(area)) {
+            [self checkpoint];
+            FlyMark *mask=[FlyMark new];
+            mask.tool=Mosaic;
+            mask.color=_colors[Mosaic];
+            mask.a=area.origin;
+            mask.b=NSMakePoint(NSMaxX(area),NSMaxY(area));
+            [self addMask:mask];
+        }
     } else if (_gesture==Adjust) {
         if (NSIsEmptyRect(_rect)) _rect=_original;
-        _mosaic=nil;
     } else if (_gesture==Create) {
         if (NSEqualPoints(_active.a,_active.b) && (!_active.freehand || _active.line.elementCount<=2)) {
             _marks=[_history.lastObject mutableCopy];

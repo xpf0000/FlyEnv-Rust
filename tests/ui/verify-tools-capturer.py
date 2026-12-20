@@ -37,7 +37,7 @@ def run(base, mode):
     (home/"settings.json").write_text(json.dumps({"locale":"zh-CN" if narrow else "en","theme":"dark" if narrow else "light","accent":"#409eff"}))
     config=home/"tools"/"capturer.json"
     dest=base/"output"
-    if mode in ("export","as","window","expired","hide") and (not config.exists() or mode=="expired"):
+    if mode in ("export","as","window","expired","hide","mask") and (not config.exists() or mode=="expired"):
         config.parent.mkdir(exist_ok=True)
         (config.parent/"initialized").touch()
         config.write_text(json.dumps(dict(key=[],name="{index}",dir=str(dest),trialStartTime=1 if mode=="expired" else int(time.time()))))
@@ -125,6 +125,15 @@ await app.wait(500)
             print("C3 trial OK",flush=True)
         if mode=="hide":
             drive("hide")
+            return
+        if mode=="mask":
+            expected=len(list(dest.glob("*.png")))+1
+            drive("mask")
+            file=dest/f"{expected}.png"
+            wait_for(file)
+            drive("check",file)
+            drive("pixels",file)
+            print("C6 solid green mask PNG and clipboard OK",flush=True)
             return
         if mode=="window":
             expected=len(list(dest.glob("*.png")))+1

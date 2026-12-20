@@ -7,3 +7,7 @@ C1 保留 Images index=2（与 ImageCompress 同值，原版前置 QR、Wifi）�
 所有权与动效：Tools 串行配置并复用 ImageCompress 许可源；启动只恢复快捷键。主线程独占 AppKit 面板和不可变请求，重复拒绝，鼠标随动即时反馈，控件沿用公共悬停/按下和系统对话框过渡。退出、失败或交付图片后立即释放屏幕缓存和 Esc，不复用原版两分钟网页。跨页不取消已经开始的截图。无版本、服务、托盘或项目流程。
 
 对应 capturer.C1、capturer.C2、capturer.C3、capturer.C4、capturer.C5、capturer.C6、capturer.C7。
+
+## capturer.C6 纯色遮罩增量
+
+/root/pre 独立前审通过。原版 1117bc2b 的 masaike.svg、dfe36675 和 7131b55f 的 Mask.ts 及 RectCanvas.ts 确认，区域在拖动时画 2 点蓝框，松手后提交。用户要求新输出改为不透明纯色，保留手绘路径和三档宽度。新颜色应覆盖旧遮罩，普通标注仍在遮罩之上。
