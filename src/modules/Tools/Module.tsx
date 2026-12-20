@@ -1,4 +1,4 @@
-import { Image, openUrl, platform, reduceMotion, Scroll, signal, Text, View, windowSize, type JSX } from "nsh"
+import { Image, openUrl, platform, reduceMotion, Scroll, signal, Text, View, windowSize, type JSX, type KeyEvent } from "nsh"
 import { Button, Dialog, Input } from "nsh/base"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -17,6 +17,7 @@ import { createEscapeHtmlTool } from "./EscapeHTML"
 import { createEncryptDecryptTextTool } from "./EncryptDecryptText"
 import { createHashTextTool } from "./HashText"
 import { httpStatusCodesTool } from "./HttpStatusCodes"
+import { createKeycodeInfoTool } from "./KeycodeInfo"
 import { createJsonConverterTool } from "./JsonConverter"
 import { LegacyToolsImport } from "./LegacyImport"
 import { createMimeTypesTool } from "./MimeTypes"
@@ -32,7 +33,7 @@ export function createToolsModule(): ModuleDefinition {
   const definitions = [
     createHashTextTool(client), createEncryptDecryptTextTool(client), timestampTool,
     createUrlTool(client), createBase64Tool(client), createUriTool(client),
-    createJsonConverterTool(client), createMimeTypesTool(client), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
+    createJsonConverterTool(client), createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
     createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(),
     createQrTool(client),
     createWifiQrTool(client),
@@ -87,7 +88,7 @@ export function createToolsModule(): ModuleDefinition {
     custom: CustomTool
     page: () => JSX.Element
   }
-  type AnyTool = Tool | CustomEntry
+  type AnyTool = (Tool | CustomEntry) & { onKeyDown?: (event: KeyEvent) => void }
   const customDefinitions = () => (custom()?.items ?? []).map(item => ({
     id: item.id,
     icon: urlIcon,
@@ -240,8 +241,9 @@ export function createToolsModule(): ModuleDefinition {
   }
 
   function Page() {
+    const keyboardHandler = () => editor() ? undefined : selected()?.onKeyDown
     const hasAside = () => expanded() && windowSize().width >= 1000
-    return <View testID="tools-page" class="min-w-0 flex-1 flex-row gap-3">
+    return <View testID="tools-page" onKeyDown={keyboardHandler()} class="min-w-0 flex-1 flex-row gap-3">
       <If when={hasAside()}>
         <Scroll class={outline + " w-52 shrink-0"}>
           <View class="gap-2 p-3">

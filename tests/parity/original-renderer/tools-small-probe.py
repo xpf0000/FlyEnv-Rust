@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 
 
-def capture(original, output):
+def capture(original, output, *, scenario="tools-small"):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-small-tools-") as work:
         root = Path(work)
@@ -30,8 +30,8 @@ def capture(original, output):
             "clipboard = { writeText: unavailable }",
             "clipboard = { writeText: text => { window.proofCopied = text } }")
         (root / "fixture-adapters.mjs").write_text(adapters)
-        (root / "tools-adapters.mjs").write_text((HERE / "tools-small-adapters.mjs").read_text())
-        shutil.copyfile(HERE / "tools-small-captures.cjs", root / "tools-captures.cjs")
+        (root / "tools-adapters.mjs").write_text((HERE / f"{scenario}-adapters.mjs").read_text())
+        shutil.copyfile(HERE / f"{scenario}-captures.cjs", root / "tools-captures.cjs")
         electron = root / "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
         home = root / "sandbox-home"
         (home / "tmp").mkdir(parents=True)
@@ -60,5 +60,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=HERE.parents[3] / "FlyEnv")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--scenario", choices=["tools-small", "keycode"], default="tools-small")
     args = parser.parse_args()
-    capture(args.original_checkout.resolve(), args.screenshots_dir.resolve())
+    capture(args.original_checkout.resolve(), args.screenshots_dir.resolve(), scenario=args.scenario)
