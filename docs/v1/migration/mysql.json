@@ -10,7 +10,12 @@
     "implementation": [
       "src/modules/MySQLFamily/Module.tsx",
       "src/app/Composition.ts",
-      "src/modules/MySQL/Manage.tsx"
+      "src/modules/MySQL/Manage.tsx",
+      "crates/modules/mysql-family/src/runtime.rs",
+      "crates/modules/mysql-family/src/discovery.rs",
+      "crates/modules/mysql-family/src/initialize.rs",
+      "crates/modules/mysql-family/src/service.rs",
+      "src/components/ServiceManager/Index.tsx"
     ],
     "acceptance": "docs/v1/modules/mysql.md",
     "depends": [
@@ -42,6 +47,10 @@
       {
         "stage": "post",
         "resolution": "Empty initial account and database-linked edits checked in the production window."
+      },
+      {
+        "stage": "post",
+        "resolution": "Three actual servers passed discovery, refresh, independent SQL checks and shutdown despite Homebrew protobuf relinking. Original 8.4 probe failure was not directly reproducible."
       }
     ],
     "assertions": [
@@ -64,6 +73,16 @@
         "id": "E4",
         "result": "PASSED",
         "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "E5",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "E6",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
       }
     ],
     "evidence": [
@@ -71,7 +90,7 @@
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-final",
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-three-final --scenario switch",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/mysql/README.md"
       }
