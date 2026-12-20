@@ -49,6 +49,12 @@ def verify(width, output, mode):
             await app.waitFor("id:b64-input")
             expect(app.texts()).toContain("{'Base64 文件转换器' if narrow else 'Base64 File Converter'}")
             for (const id of ["decode","encode","input","open","output","copy"]) console.log(id,app.layout("id:b64-"+id))''')
+            if mode == "portrait":
+                portrait(step)
+                return
+            if mode == "preview":
+                preview(step, shot)
+                return
             if mode == "layout":
                 step(f"""const a = app.layout("id:b64-decode"), b = app.layout("id:b64-encode")
                 expect(a.height).toBe(265)
@@ -84,6 +90,57 @@ def verify(width, output, mode):
                 panels(step, base)
                 return
             workflow(step, base, shot)
+
+
+def portrait(step):
+    fixture = root / "docs/v1/evidence/macos/tray-modern-panel.png"
+    data = "data:image/png;base64," + base64.b64encode(fixture.read_bytes()).decode()
+    step(f'''await app.paste("id:b64-input",{{text:"{data}"}})
+    await app.press("id:b64-preview")
+    await app.waitUntil(()=>app.layout("id:b64-image")?.height > 500)
+    const img = app.layout("id:b64-image")
+    console.log("portrait", img)
+    expect(Math.abs(img.height - img.width * 870 / 540) <= 1).toBe(true)
+    await app.scroll("id:b64-scroll",1500)
+    await app.wait(400)
+    expect(app.layout("id:b64-save").clipped).toBe(false)
+    expect(app.layout("id:tools-detail-header").clipped).toBe(false)
+    await app.scroll("id:b64-scroll",-1500)
+    await app.wait(400)
+    await app.paste("id:b64-input",{{text:" "}})
+    await app.waitUntil(()=>app.layout("id:b64-decode").height===265)
+    expect(app.count("id:b64-image")).toBe(0)''')
+
+
+def preview(step, shot):
+    fixture = root / "docs/v1/evidence/macos/base64-file-converter/original/original-tools-base64-file-1440-empty.png"
+    data = "data:image/png;base64," + base64.b64encode(fixture.read_bytes()).decode()
+    step(f'''await app.paste("id:b64-input",{{text:"{data}"}})
+    await app.press("id:b64-preview")
+    await app.waitFor("id:b64-image")
+    await app.wait(600)
+    console.log("preview", app.layout("id:b64-image"), app.layout("id:b64-save"))''')
+    shot("preview")
+    for change in ["", 'await app.press("id:tools-fold")', 'await app.setViewport(800,800)']:
+        step(change + '''
+        await app.wait(450)
+        const input = app.layout("id:b64-input"), img = app.layout("id:b64-image")
+        const save = app.layout("id:b64-save")
+        console.log("resized", input, img, save)
+        expect(img.width).toBe(input.width)
+        expect(Math.abs(img.height - img.width * 1600 / 2880) <= 1).toBe(true)
+        expect(Math.abs(save.y - img.y - img.height - 16) <= 1).toBe(true)
+        expect(save.clipped).toBe(false)''')
+    step(f'''await app.paste("id:b64-input",{{text:" "}})
+    await app.keyboard.press("mod+a")
+    await app.paste("id:b64-input",{{text:"{PNG}"}})
+    expect(app.count("id:b64-image")).toBe(0)
+    await app.press("id:b64-preview")
+    await app.waitUntil(()=>app.layout("id:b64-image")?.height===32)
+    expect(app.layout("id:b64-image").width).toBe(32)
+    await app.scroll("id:b64-scroll",1500)
+    await app.wait(350)
+    expect(app.layout("id:b64-copy").clipped).toBe(false)''')
 
 
 def workflow(step, base, shot):

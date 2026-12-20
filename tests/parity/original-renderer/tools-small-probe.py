@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 
 
-def capture(original, output, *, scenario="tools-small"):
+def capture(original, output, *, scenario="tools-small", preview=False):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-small-tools-") as work:
         root = Path(work)
@@ -32,6 +32,10 @@ def capture(original, output, *, scenario="tools-small"):
         (root / "fixture-adapters.mjs").write_text(adapters)
         (root / "tools-adapters.mjs").write_text((HERE / f"{scenario}-adapters.mjs").read_text())
         shutil.copyfile(HERE / f"{scenario}-captures.cjs", root / "tools-captures.cjs")
+        if preview:
+            assert scenario == "base64-file"
+            fixture = HERE.parents[2] / "docs/v1/evidence/macos/base64-file-converter/original"
+            shutil.copyfile(fixture / "original-tools-base64-file-1440-empty.png", root / "preview.png")
         electron = root / "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
         home = root / "sandbox-home"
         (home / "tmp").mkdir(parents=True)
@@ -61,5 +65,6 @@ if __name__ == "__main__":
     parser.add_argument("--original-checkout", type=Path, default=HERE.parents[3] / "FlyEnv")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     parser.add_argument("--scenario", choices=["tools-small", "keycode", "base64-file"], default="tools-small")
+    parser.add_argument("--preview", action="store_true")
     args = parser.parse_args()
-    capture(args.original_checkout.resolve(), args.screenshots_dir.resolve(), scenario=args.scenario)
+    capture(args.original_checkout.resolve(), args.screenshots_dir.resolve(), scenario=args.scenario, preview=args.preview)

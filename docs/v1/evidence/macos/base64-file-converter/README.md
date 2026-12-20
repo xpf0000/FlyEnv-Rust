@@ -45,3 +45,11 @@ export FLYENV_PANEL_HOME="$(mktemp -d /tmp/flyenv-b64-user-XXXXXXXX)"。SKIP_EMP
 - 52746 layout 800，退出 0。后审发现 52196 上传虚线在暗色下过暗。只更新暗色边框再拍两图替代旧图，检查高度、列间距和虚线，增加 data:image/png;base64,YQ==，有效载荷不是图片，能保存并独立显示预览错误。亮色几何由前述实测值和原始图对照。脚本补入同一组布局断言供复现。
 
 [分段测量和事件](checks.txt)。真实面板为系统 NSOpenPanel / NSSavePanel，建议名 base64.bin，路径由面板选定。原版 saveFile 异步回调读取当前表单，现取点击快照。字节先严格解码再进入同目录临时文件、同步和原子发布，不对受管目录、符号链接和非普通目标提权。未新增用户数据迁移。
+
+## 大图预览高度回归 B64F3.5–6
+
+用户反馈后从 54900a8b 重开预览布局。原 B64F3.3 仅测 32px，未证明宽图收缩。以仓库内 2880×1600 空态截图作相同输入，不保存用户图片。修复后 Base64FileConverter.tsx Git blob 02c268b7add246b57033c22a12e2eb73d01b11d6，其他行为沿用前次证据。
+
+- python3 tests/parity/original-renderer/tools-small-probe.py --scenario base64-file --preview --screenshots-dir /tmp/b64origpreview 通过。[原版 1440×800](original/original-tools-base64-file-1440-preview.png) 图片 369×205，按钮 y573。
+- python3 -B tests/ui/verify-tools-base64-file.py /tmp/b64after preview 1440，旧版端口 53474 断言失败，369×1600、按钮 y1968。修复后 53528 通过，[新版同状态](1440-preview.png) 图片与按钮坐标一致。折叠侧栏后 489×271.5，切换 800 宽为 627×348.5，按钮距图 16 点。换小图 32×32，单列滚动可到 Copy。
+- python3 -B tests/ui/verify-tools-base64-file.py /tmp/b64after portrait 1440，53560 通过。540×870 竖图显示为 369×594.5，标题固定、滚动可到 Save，编辑后卡片恢复 265 点。nsh check 通过。均为隔离 AppKit，未改变文件、剪贴板或 Rust 接口。

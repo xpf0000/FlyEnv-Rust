@@ -18,7 +18,13 @@ function Page() {
   const payload = computed(() => canonicalPayload(input()))
   const output = signal("")
   const preview = signal("")
-  const height = signal(1)
+  const previewWidth = signal(0)
+  const naturalSize = signal({ width: 1, height: 1 })
+  const imageSize = computed(() => {
+    const { width, height } = naturalSize()
+    const fitted = Math.min(width, previewWidth() || 1)
+    return { width: fitted, height: fitted * height / width }
+  })
   const dialog = signal(false)
   const dragging = signal(false)
   const reader = fileReader(path => FlyEnv.importBase64File(path), value => output.set(value), error => fail(backendError(error)))
@@ -43,7 +49,7 @@ function Page() {
 
   function showImage() {
     if (preview()) return
-    height.set(1)
+    naturalSize.set({ width: 1, height: 1 })
     preview.set(/^data:image\/[^,]+;base64,/i.test(input()) ? input() : "invalid")
   }
 
@@ -66,10 +72,10 @@ function Page() {
           <If when={payload() === null}><Text class="text-xs text-destructive">Invalid base 64 string</Text></If>
         </View>
         <If when={!!preview()}>
-          <View class="mb-4 items-center">
+          <View class="mb-4 items-center" onLayout={({ bounds }) => previewWidth.set(bounds.size.width)}>
             <If when={preview() === "invalid"} else={<Image testID="b64-image" src={preview()}
-              class="w-full object-contain" style={{ height: height() }}
-              onLoad={({ size }) => height.set(size.height)} onError={() => preview.set("invalid")} />}>
+              class="object-contain" style={imageSize()}
+              onLoad={({ size }) => naturalSize.set(size)} onError={() => preview.set("invalid")} />}>
               <Text class={font + " leading-[21px]"}>Invalid base 64 string image</Text>
             </If>
           </View>

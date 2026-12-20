@@ -213,6 +213,16 @@
         "result": "PASSED",
         "level": "AppKit",
         "check": "合法 Base64 非图片可保存，预览独立失败。"
+      },
+      "B64F3.5": {
+        "result": "PASSED",
+        "level": "AppKit",
+        "check": "宽图随卡片等比缩小，重排后按钮紧随图片，小图不放大。"
+      },
+      "B64F3.6": {
+        "result": "PASSED",
+        "level": "AppKit",
+        "check": "竖图可滚到保存，编辑撤图恢复原高。"
       }
     }
   },
