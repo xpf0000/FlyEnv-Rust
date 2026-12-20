@@ -2,6 +2,7 @@ import { Image, Scroll, signal, Text, View, type JSX } from "nsh"
 import { Button, Input, Select } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import icon from "../../../assets/icons/tools/qr-code-generator.svg"
+import { backendError } from "../../bridge"
 import { button, ColorPicker, font } from "../../components/UI"
 import { fail } from "../../core/Notification"
 import { queryTool, type ToolClient } from "./Client"
@@ -48,7 +49,7 @@ export function createQrTool(client: ToolClient, save = (input: QrInput) => FlyE
       try {
         await save(snapshot.input)
       } catch (error) {
-        fail(error)
+        fail(backendError(error))
       } finally {
         saving.set(false)
       }

@@ -87,6 +87,23 @@ let legacyToolsPicker = CommandLine.arguments[3] == "import-private-legacy-tools
         return source.lastPathComponent == "app.tools.json"
             && isPrivateFixture(source.deletingLastPathComponent(), prefix: "flyenv-legacy-tools-window-")
     }()
+let qrPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && {
+        let target = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        let parent = target.deletingLastPathComponent()
+        switch CommandLine.arguments[3] {
+        case "export-qr", "export-qr-new", "export-qr-Cancel", "export-qr-Replace":
+            return ["QR-Export", "data"].contains(target.lastPathComponent)
+                && isPrivateFixture(parent, prefix: "flyenv-qr-")
+        case "verify-qr-reveal":
+            return target.lastPathComponent == "qr-code.png" && parent.lastPathComponent == "QR-Export"
+                && isPrivateFixture(parent.deletingLastPathComponent(), prefix: "flyenv-qr-")
+        case "cancel-save-panel":
+            return isPrivateFixture(target, prefix: "flyenv-qr-")
+        default:
+            return false
+        }
+    }()
 let jsonConverterPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && {
         let target = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
@@ -124,7 +141,7 @@ let imagePicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
         }
     }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker || imagePicker)
+      (flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker || imagePicker || qrPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -420,15 +437,19 @@ func fileURL(_ node: AXUIElement, _ name: String) -> URL? {
 
 func fileSelected(_ file: URL, in window: AXUIElement,
                   children: [String] = ["AXChildren", "AXSheets"]) -> Bool {
+    // Finder may hide the PNG suffix. The QR fixture has exactly one file with this stem.
+    func matchesName(_ node: AXUIElement) -> Bool {
+        matchesLabel(node, file.lastPathComponent)
+            || (qrPicker && matchesLabel(node, file.deletingPathExtension().lastPathComponent))
+    }
     func matchesFile(_ node: AXUIElement) -> Bool {
         if let url = fileURL(node, "AXURL") { return url == file }
-        return matchesLabel(node, file.lastPathComponent) ||
-            findElement(in: [node]) { matchesLabel($0, file.lastPathComponent) } != nil
+        return matchesName(node) || findElement(in: [node], matching: matchesName) != nil
     }
     return findElement(in: [window], children: children) { node in
         let role = attribute(node, "AXRole") as? String ?? ""
         if attribute(node, "AXSelected") as? Bool == true {
-            if matchesLabel(node, file.lastPathComponent) {
+            if matchesName(node) {
                 return fileURL(node, "AXURL").map { $0 == file } ?? true
             }
             if ["AXRow", "AXCell", "AXImage"].contains(role), matchesFile(node) { return true }
@@ -479,16 +500,16 @@ func confirmConfigExport(in folder: URL) -> Int32 {
 func exportPrivateConfig() -> Int32 {
     let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
     guard (isPrivateFixture(folder.deletingLastPathComponent())
-           && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || jsonConverterPicker || imagePicker,
+           && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || jsonConverterPicker || imagePicker || qrPicker,
           (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    if jsonConverterPicker || imagePicker {
+    if jsonConverterPicker || imagePicker || qrPicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }
     let navigation = showInSavePanel(folder)
     guard navigation == 0 else { return navigation }
-    if action == "export-to-new-private-folder" {
+    if action == "export-to-new-private-folder" || action == "export-qr-new" {
         let created = folder.appendingPathComponent("FlyEnv-Created-Config", isDirectory: true)
         var savePanel: AXUIElement?
         guard !FileManager.default.fileExists(atPath: created.path), waitFor({
@@ -552,12 +573,14 @@ func exportPrivateConfig() -> Int32 {
 }
 
 func decideConfigOverwrite() -> Int32 {
+    let identifier = qrPicker ? String(action.dropFirst("export-qr-".count)) : CommandLine.arguments[4]
+    let filename = qrPicker ? "qr-code.png" : "nginx-custom.conf"
     guard ["Cancel", "Replace"].contains(identifier) else { return 6 }
     let confirmed = waitFor {
         guard let panel = filePanel(accepting: ["Replace"]),
               findElement(in: [panel], matching: { node in
                   ["AXTitle", "AXValue", "AXDescription"].contains {
-                      (attribute(node, $0) as? String)?.contains("nginx-custom.conf") == true
+                      (attribute(node, $0) as? String)?.contains(filename) == true
                   }
               }) != nil,
               let replace = findElement(in: [panel], matching: {
@@ -571,10 +594,10 @@ func decideConfigOverwrite() -> Int32 {
         return AXUIElementPerformAction(decision, "AXPress" as CFString) == .success
     }
     guard confirmed else {
-        fputs("Unable to resolve the native overwrite prompt for nginx-custom.conf.\n", stderr)
+        fputs("Unable to resolve the native overwrite prompt for \(filename).\n", stderr)
         return 14
     }
-    print("Selected \(identifier) in the native overwrite prompt for nginx-custom.conf")
+    print("Selected \(identifier) in the native overwrite prompt for \(filename)")
     return 0
 }
 
@@ -670,7 +693,7 @@ func verifyFinderReveal() -> Int32 {
 }
 
 func verifyJsonConverterReveal() -> Int32 {
-    guard jsonConverterPicker,
+    guard jsonConverterPicker || qrPicker,
           let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
     else { return 6 }
     let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
@@ -684,13 +707,16 @@ func verifyJsonConverterReveal() -> Int32 {
             let correctFolder = ["AXDocument", "AXURL"].contains { fileURL(window, $0) == folder }
             let contents = ["AXChildren", "AXContents", "AXRows", "AXVisibleChildren"]
             let matchesMarker = findElement(in: [window], children: contents) { matchesLabel($0, marker) } != nil
+            if qrPicker && (correctFolder || matchesMarker) {
+                print("Matched private QR directory by URL=\(correctFolder), witness=\(matchesMarker)")
+            }
             return (correctFolder || matchesMarker) && fileSelected(file, in: window, children: contents)
         }
     }) else {
-        fputs("Unable to confirm Finder's selection of the private JSON export.\n", stderr)
+        fputs("Unable to confirm Finder's selection of the private tool export.\n", stderr)
         return 8
     }
-    print("Finder selected the exact private JSON export")
+    print("Finder selected the exact private tool export")
     return 0
 }
 
@@ -912,6 +938,14 @@ if action == "import-private-json-converter" && jsonConverterPicker { exit(openP
 if action == "export-private-json-converter" && jsonConverterPicker { exit(exportPrivateConfig()) }
 if action == "verify-json-converter-reveal" && jsonConverterPicker { exit(verifyJsonConverterReveal()) }
 if action == "import-private-image" && imagePicker { exit(openPrivateConfig()) }
+if action == "verify-qr-reveal" && qrPicker { exit(verifyJsonConverterReveal()) }
+if action.hasPrefix("export-qr") && qrPicker {
+    let result = exportPrivateConfig()
+    if result == 0 && ["export-qr-Cancel", "export-qr-Replace"].contains(action) {
+        exit(decideConfigOverwrite())
+    }
+    exit(result)
+}
 if action == "export-private-image" && imagePicker { exit(exportPrivateConfig()) }
 
 let deadline = Date().addingTimeInterval(14)

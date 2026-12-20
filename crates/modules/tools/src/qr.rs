@@ -79,7 +79,12 @@ pub(super) fn generate(input: Input) -> Result<String> {
     let module = |pixel| pixel * (width + 2 * MARGIN) / SIDE;
     // One bit per pixel, with the two exact RGBA values in the palette.
     let mut pixels = vec![0u8; SIDE * SIDE / 8];
-    for (y, row) in pixels.as_chunks_mut::<{ SIDE / 8 }>().0.iter_mut().enumerate() {
+    for (y, row) in pixels
+        .as_chunks_mut::<{ SIDE / 8 }>()
+        .0
+        .iter_mut()
+        .enumerate()
+    {
         let j = module(y);
         if !(MARGIN..width + MARGIN).contains(&j) {
             continue;
@@ -129,5 +134,38 @@ mod tests {
         assert!(encode(b"", EcLevel::L).is_err());
         assert!(rgba("bad color").is_err());
         assert_eq!(rgba("#12345680").unwrap(), [18, 52, 86, 128]);
+    }
+
+    #[test]
+    fn qr_palette_and_quiet_zone_match_the_preview() {
+        let image = generate(Input {
+            text: "  https://flyenv.com  ".into(),
+            foreground: "#12345680".into(),
+            background: "#abcdef40".into(),
+            level: Level::Medium,
+        })
+        .unwrap();
+        let data = STANDARD
+            .decode(image.strip_prefix("data:image/png;base64,").unwrap())
+            .unwrap();
+        let mut reader = png::Decoder::new(std::io::Cursor::new(data))
+            .read_info()
+            .unwrap();
+        assert_eq!(
+            reader.info().palette.as_deref().unwrap(),
+            &[171, 205, 239, 18, 52, 86]
+        );
+        assert_eq!(reader.info().trns.as_deref().unwrap(), &[64, 128]);
+        let mut buffer = vec![0; reader.output_buffer_size().unwrap()];
+        let frame = reader.next_frame(&mut buffer).unwrap();
+        assert_eq!((frame.width, frame.height), (1024, 1024));
+        // Version 2 (25 modules), with 4 modules of margin on each side.
+        let start = (4_usize * 1024).div_ceil(33);
+        let bit = |x: usize, y: usize| buffer[y * 128 + x / 8] & (128 >> (x % 8));
+        assert_ne!(bit(start, start), 0);
+        for i in 0..1024 {
+            assert_eq!(bit(start - 1, i) | bit(i, start - 1), 0);
+            assert_eq!(bit(1024 - start + 1, i) | bit(i, 1024 - start + 1), 0);
+        }
     }
 }
