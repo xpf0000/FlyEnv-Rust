@@ -9,6 +9,7 @@ mod legacy;
 mod mime;
 mod qr;
 mod rsa;
+mod system_env;
 
 use flyenv_core::files;
 use flyenv_module_api::module::{ModuleManifest, ModuleOperation, SoftwareModule};
@@ -300,6 +301,14 @@ impl SoftwareModule for Tools {
 
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         vec![
+            ModuleOperation::new("systemEnvFiles", |_: Empty| system_env::list()),
+            ModuleOperation::new("systemEnvRead", |args| {
+                system_env::with_profile_edit(|| system_env::read(args))
+            }),
+            ModuleOperation::new("systemEnvSave", |args| {
+                system_env::with_profile_edit(|| system_env::save(args))
+            }),
+            ModuleOperation::new("systemEnvReveal", system_env::reveal),
             ModuleOperation::new("favorites", |_: Empty| {
                 let _guard = lock(&self.files)?;
                 let (revision, data) = self.read(&self.file()?)?;

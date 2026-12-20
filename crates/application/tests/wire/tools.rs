@@ -273,4 +273,83 @@ pub fn samples(app: &AppContext) -> Value {
         .unwrap()
         .extend(rsa.as_object().unwrap().clone());
     operations
+        .as_object_mut()
+        .unwrap()
+        .extend(profile_samples().as_object().unwrap().clone());
+    operations
+}
+
+// Isolate HOME without mutating the environment of the multi-threaded test runner.
+#[cfg(target_os = "macos")]
+fn profile_samples() -> Value {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().canonicalize().unwrap();
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "tools::profile_child", "--ignored"])
+        .env("HOME", &home)
+        .env("FLYENV_TEST_PROFILE_HOME", &home)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    serde_json::from_slice(&std::fs::read(home.join("samples.json")).unwrap()).unwrap()
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "called in a subprocess with a dedicated temporary HOME"]
+fn profile_child() {
+    let Some(dir) = std::env::var_os("FLYENV_TEST_PROFILE_HOME") else {
+        return;
+    };
+    let home = std::path::PathBuf::from(dir);
+    assert_eq!(std::env::home_dir().unwrap(), home);
+    assert_eq!(home.read_dir().unwrap().count(), 0);
+    let path = home.join(".zshrc");
+    std::fs::write(&path, "# user\n").unwrap();
+    let app = AppContext::open(home.join("data")).unwrap();
+    let call = |name: &str, args: Value| {
+        let response = app
+            .request(&format!("tools.ext.{name}"), &args.to_string())
+            .unwrap();
+        json!({"args":args,"result":serde_json::from_str::<Value>(&response).unwrap()})
+    };
+    let files = call("systemEnvFiles", json!({}));
+    assert_eq!(files["result"]["items"][0], json!(path));
+    let read = call("systemEnvRead", json!({"path":path}));
+    let doc = &read["result"];
+    let save = call(
+        "systemEnvSave",
+        json!({"path":path,"text":"# changed\n","revision":doc["revision"],"identity":doc["identity"]}),
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "# changed\n");
+    assert!(
+        app.request("tools.ext.systemEnvRead", r#"{"path":"/etc/hosts"}"#)
+            .is_err()
+    );
+    assert!(
+        app.request("tools.ext.systemEnvReveal", r#"{"path":"/etc/hosts"}"#)
+            .is_err()
+    );
+    assert!(
+        app.request(
+            "tools.ext.systemEnvSave",
+            r#"{"path":"/etc/profile","text":""}"#
+        )
+        .is_err()
+    );
+    // Positive reveal opens Finder and belongs to the interactive test only.
+    let data = json!({"systemEnvFiles":files,"systemEnvRead":read,"systemEnvSave":save,
+        "systemEnvReveal":{"args":{"path":path},"result":true}});
+    std::fs::write(home.join("samples.json"), data.to_string()).unwrap();
+}
+
+#[cfg(not(target_os = "macos"))]
+fn profile_samples() -> Value {
+    let doc = json!({"text":"","identity":"id","revision":"rev","readOnly":false});
+    json!({
+        "systemEnvFiles":{"args":{},"result":{"items":[]}},
+        "systemEnvRead":{"args":{"path":".profile"},"result":doc},
+        "systemEnvSave":{"args":{"path":".profile","text":"","identity":"id","revision":"rev"},"result":doc},
+        "systemEnvReveal":{"args":{"path":".profile"},"result":true}
+    })
 }

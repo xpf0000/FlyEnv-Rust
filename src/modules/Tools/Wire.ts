@@ -7,6 +7,24 @@ export interface QrInput {
   level: QrLevel
 }
 export type NoArgs = Record<string, never>
+export interface SystemEnvFiles {
+  items: string[]
+}
+export interface SystemEnvPath {
+  path: string
+}
+export interface SystemEnvSave {
+  path: string
+  text: string
+  identity: string
+  revision: string
+}
+export interface SystemEnvDocument {
+  text: string
+  revision: string
+  identity: string
+  readOnly: boolean
+}
 export interface Favorites {
   revision: string
   items: string[]
@@ -133,6 +151,10 @@ export interface CaptureState {
   active: boolean
 }
 export interface Operations {
+  systemEnvFiles: { args: NoArgs; result: SystemEnvFiles }
+  systemEnvRead: { args: SystemEnvPath; result: SystemEnvDocument }
+  systemEnvSave: { args: SystemEnvSave; result: SystemEnvDocument }
+  systemEnvReveal: { args: SystemEnvPath; result: boolean }
   generateQr: { args: QrInput; result: string }
   capturer: { args: CaptureRequest; result: CaptureState }
   favorites: { args: NoArgs; result: Favorites }

@@ -13,6 +13,13 @@ use std::path::{Path, PathBuf};
 
 const DIR: &str = "command-env";
 
+/// Serialize direct profile I/O with managed PATH, SDK and project hook edits.
+/// Only perform the synchronous file transaction here, never UI or subprocess work.
+pub fn with_profile_edit<T>(edit: impl FnOnce() -> Result<T>) -> Result<T> {
+    let _guard = lock(&shell::EDIT)?;
+    edit()
+}
+
 // Unlike a service lease this lock never outlives the synchronous edit.
 // macOS can retain a duplicate descriptor briefly while spawning a child.
 struct Transaction(ManagedDirectory);
