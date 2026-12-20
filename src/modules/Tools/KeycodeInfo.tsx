@@ -1,4 +1,4 @@
-import { effect, Image, Scroll, signal, Text, View, type KeyEvent, type ViewRef } from "nsh"
+import { effect, Image, platform, Scroll, signal, Text, View, type KeyEvent, type ViewRef } from "nsh"
 import { Button } from "nsh/base"
 import icon from "../../../assets/icons/tools/keycode-info.svg"
 import copyIcon from "../../../assets/icons/element-plus/CopyDocument.svg"
@@ -31,12 +31,18 @@ function legacyCode(code: string) {
   return virtualKeys.get(code) ?? 0
 }
 
-export function keyFields({ key, code, modifiers: m }: KeyEvent) {
+export function keyFields({ key, code, modifiers: m }: KeyEvent, mac = platform.os === "macos") {
+  // AppKit names the keypad Clear position NumLock. Chromium reports Clear / 12.
+  if (mac && code === "NumLock") key = "Clear"
+  let number = legacyCode(code)
+  if (mac && code === "NumLock") number = 12
+  if (mac && code === "IntlBackslash") number = 192
+  if (mac && key === "Unidentified" && ["IntlRo", "IntlYen", "NumpadComma"].includes(code)) number = 0
   const side = /^(Shift|Alt|Control|Meta)(Left|Right)$/.test(code)
   const location = side ? (code.endsWith("Left") ? 1 : 2) : code.startsWith("Numpad") ? 3 : 0
   const modifiers = [m.platform && "Meta", m.shift && "Shift", m.control && "Ctrl", m.alt && "Alt"]
     .filter(Boolean).join(" + ")
-  return { key, keycode: String(legacyCode(code)), code, location: String(location), modifiers }
+  return { key, keycode: String(number), code, location: String(location), modifiers }
 }
 
 const rows = [

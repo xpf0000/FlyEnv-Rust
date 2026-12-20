@@ -25,3 +25,14 @@ test("K.C1 distinguishes character, legacy virtual key, physical position and mo
     key: "Unidentified", keycode: "0", code: "", location: "0", modifiers: "",
   })
 })
+
+test("K.C2 macOS Clear, ISO and right Command match Electron", () => {
+  const mac = (key: string, code: string) => keyFields({ key, code, repeat: false, defaultPrevented: false,
+    modifiers: { platform: code === "MetaRight", shift: false, control: false, alt: false, altGraph: false } }, true)
+  expect(mac("Unidentified", "NumLock")).toEqual({
+    key: "Clear", code: "NumLock", keycode: "12", location: "0", modifiers: "",
+  })
+  expect(mac("§", "IntlBackslash").keycode).toBe("192")
+  expect(mac("Meta", "MetaRight").keycode).toBe("93")
+  expect(mac("Unidentified", "NumpadComma").keycode).toBe("0")
+})
