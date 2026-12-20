@@ -1,0 +1,477 @@
+[
+  {
+    "id": "capturer.C1",
+    "owner": "Tools Capturer",
+    "source": [
+      "src/render/components/Tools/Capturer/index.vue",
+      "src/main/core/Capturer.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Capturer.tsx"
+    ],
+    "depends": [
+      "Tools 导航、收藏、保存、规则插入"
+    ],
+    "acceptance": "docs/v1/modules/tools-capturer.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-capturer-pre.md",
+      "post": "docs/v1/reviews/tools-capturer-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-capturer/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-capturer.py folder",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-capturer/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "C1.a",
+        "name": "原版选区",
+        "result": "PASSED"
+      },
+      {
+        "id": "C1.b",
+        "name": "草稿和命名",
+        "result": "PASSED"
+      },
+      {
+        "id": "C1.c",
+        "name": "双语布局及收藏",
+        "result": "PASSED"
+      },
+      {
+        "id": "C1.d",
+        "name": "原生目录确认取消",
+        "result": "PASSED"
+      }
+    ]
+  },
+  {
+    "id": "capturer.C2",
+    "owner": "Tools Capturer",
+    "source": [
+      "src/render/components/Tools/Capturer/setup.ts",
+      "src/main/core/Capturer.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/CapturerClient.ts"
+    ],
+    "depends": [
+      "全局快捷键、重开及清除"
+    ],
+    "acceptance": "docs/v1/modules/tools-capturer.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-capturer-pre.md",
+      "post": "docs/v1/reviews/tools-capturer-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-capturer/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-capturer.py record clear",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-capturer/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "C2.a",
+        "name": "私有偏好冲突与损坏",
+        "result": "PASSED"
+      },
+      {
+        "id": "C2.b",
+        "name": "启动注册及 Esc",
+        "result": "PASSED"
+      },
+      {
+        "id": "C2.c",
+        "name": "录制清空",
+        "result": "PASSED"
+      },
+      {
+        "id": "C2.d",
+        "name": "末键与绑定重试",
+        "result": "PASSED"
+      }
+    ]
+  },
+  {
+    "id": "capturer.C3",
+    "owner": "Tools Capturer",
+    "source": [
+      "src/render/components/Tools/Capturer/setup.ts",
+      "src/main/core/Capturer.ts"
+    ],
+    "implementation": [
+      "crates/modules/tools/src/capturer/mod.rs"
+    ],
+    "depends": [
+      "许可、三天试用"
+    ],
+    "acceptance": "docs/v1/modules/tools-capturer.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-capturer-pre.md",
+      "post": "docs/v1/reviews/tools-capturer-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-capturer/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-capturer.py expired",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-capturer/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "C3.a",
+        "name": "到期边界",
+        "result": "PASSED"
+      },
+      {
+        "id": "C3.b",
+        "name": "首用与读回",
+        "result": "PASSED"
+      },
+      {
+        "id": "C3.c",
+        "name": "到期双按钮",
+        "result": "PASSED"
+      },
+      {
+        "id": "C3.d",
+        "name": "许可切换夹具",
+        "result": "PASSED"
+      }
+    ]
+  },
+  {
+    "id": "capturer.C4",
+    "owner": "Tools Capturer",
+    "source": [
+      "src/render/capturer/App.vue",
+      "src/main/core/Capturer.ts"
+    ],
+    "implementation": [
+      "crates/modules/tools/build.rs"
+    ],
+    "depends": [
+      "主屏和隐藏入口、会话、失败回收"
+    ],
+    "acceptance": "docs/v1/modules/tools-capturer.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-capturer-pre.md",
+      "post": "docs/v1/reviews/tools-capturer-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-capturer/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-capturer.py start hide",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-capturer/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "C4.a",
+        "name": "主屏普通入口",
+        "result": "PASSED"
+      },
+      {
+        "id": "C4.b",
+        "name": "隐藏主窗",
+        "result": "PASSED"
+      },
+      {
+        "id": "C4.c",
+        "name": "关闭后迟到",
+        "result": "PASSED"
+      }
+    ],
+    "nativeFiles": [
+      "crates/modules/tools/src/capturer/Host.m",
+      "crates/modules/tools/src/capturer/Editor.m"
+    ]
+  },
+  {
+    "id": "capturer.C5",
+    "owner": "Tools Capturer",
+    "source": [
+      "src/render/capturer/RectSelector/RectSelect.ts",
+      "src/main/core/Capturer.ts"
+    ],
+    "implementation": [
+      "crates/modules/tools/build.rs"
+    ],
+    "depends": [
+      "选区、窗口和放大镜"
+    ],
+    "acceptance": "docs/v1/modules/tools-capturer.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-capturer-pre.md",
+      "post": "docs/v1/reviews/tools-capturer-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-capturer/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-capturer.py window",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-capturer/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "C5.a",
+        "name": "裁剪移动反转",
+        "result": "PASSED"
+      },
+      {
+        "id": "C5.b",
+        "name": "窗口图",
+        "result": "PASSED"
+      },
+      {
+        "id": "C5.c",
+        "name": "取窗失败回选",
+        "result": "PASSED"
+      }
+    ],
+    "nativeFiles": [
+      "crates/modules/tools/src/capturer/Host.m",
+      "crates/modules/tools/src/capturer/Editor.m"
+    ]
+  },
+  {
+    "id": "capturer.C6",
+    "owner": "Tools Capturer",
+    "source": [
+      "src/render/capturer/RectCanvas/RectCanvas.ts",
+      "src/main/core/Capturer.ts"
+    ],
+    "implementation": [
+      "crates/modules/tools/build.rs"
+    ],
+    "depends": [
+      "七工具、编辑与撤销"
+    ],
+    "acceptance": "docs/v1/modules/tools-capturer.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-capturer-pre.md",
+      "post": "docs/v1/reviews/tools-capturer-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-capturer/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-capturer.py start",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-capturer/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "C6.a",
+        "name": "七工具编辑撤销",
+        "result": "PASSED"
+      },
+      {
+        "id": "C6.b",
+        "name": "同状态二级栏",
+        "result": "PASSED"
+      }
+    ],
+    "nativeFiles": [
+      "crates/modules/tools/src/capturer/Host.m",
+      "crates/modules/tools/src/capturer/Editor.m"
+    ]
+  },
+  {
+    "id": "capturer.C7",
+    "owner": "Tools Capturer",
+    "source": [
+      "src/render/capturer/store/app.ts",
+      "src/main/core/Capturer.ts"
+    ],
+    "implementation": [
+      "crates/modules/tools/src/capturer/output.rs"
+    ],
+    "depends": [
+      "剪贴板、PNG 另存和规则输出"
+    ],
+    "acceptance": "docs/v1/modules/tools-capturer.md",
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-capturer-pre.md",
+      "post": "docs/v1/reviews/tools-capturer-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/tools-capturer/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-tools-capturer.py export",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-capturer/README.md"
+      }
+    },
+    "assertions": [
+      {
+        "id": "C7.a",
+        "name": "命名索引与保护",
+        "result": "PASSED"
+      },
+      {
+        "id": "C7.b",
+        "name": "配置保存与复制",
+        "result": "PASSED"
+      },
+      {
+        "id": "C7.c",
+        "name": "另存取消",
+        "result": "PASSED"
+      },
+      {
+        "id": "C7.d",
+        "name": "另存确认",
+        "result": "PASSED"
+      }
+    ]
+  }
+]
