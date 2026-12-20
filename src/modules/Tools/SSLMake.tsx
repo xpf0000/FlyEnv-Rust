@@ -3,7 +3,7 @@ import { cleanup, Scroll, signal, Text, View } from "nsh"
 import { Button, Dialog, Input } from "nsh/base"
 import sslIcon from "../../../assets/icons/sslmake.svg"
 import { Action, button, Glyph, IconButton } from "../../components/UI"
-import { fail, notify } from "../../core/Notification"
+import { fail, notice, notify } from "../../core/Notification"
 import { t } from "../../lang"
 import type { ToolClient } from "./Client"
 import { toolText as tr } from "./lang"
@@ -21,6 +21,7 @@ export function createSslTool(client: ToolClient) {
     const request = { domains: domains().trim(), root: root(), savePath: save() }
     checked.set(true)
     if (!request.domains || !request.savePath) return
+    if (notice()?.key === "tools.sslFail") notice.set(null)
     running.set(true)
     try {
       result.set(await client.specific("sslMake", request))
@@ -34,7 +35,7 @@ export function createSslTool(client: ToolClient) {
   function Header() {
     return <View class="min-w-0 flex-1 items-end">
       <Button testID="ssl-generate" accessibilityLabel={tr("sslGenerate")} disabled={running()}
-        class={button + " h-8 bg-primary px-4 disabled:opacity-60"} onPress={() => void generate()}>
+        class={button + " h-8 bg-primary hover:bg-primary-hover px-4 disabled:opacity-60"} onPress={() => void generate()}>
         <Text class="text-sm text-primary-foreground">{tr("sslGenerate")}{running() ? "…" : ""}</Text>
       </Button>
     </View>
@@ -77,8 +78,8 @@ export function createSslTool(client: ToolClient) {
     return <View class="h-8 flex-row">
       <Input testID={id} accessibilityLabel={label} value={value()} placeholder={label}
         autoCorrect={false} autoCapitalize="none" onChange={({ value }) => update(value)}
-        class={"min-w-0 flex-1 rounded-l border bg-background px-[10px] text-sm text-foreground " +
-          (checked() && !p.ca && !value() ? "border-error-label" : "border-input focus:border-primary")} />
+        class={"min-w-0 flex-1 rounded-l border bg-form-surface px-[10px] text-sm text-foreground " +
+          (checked() && !p.ca && !value() ? "border-form-error" : "border-input focus:border-primary")} />
       <Button testID={id + "-choose"} accessibilityLabel={label} onPress={() => void choose()}
         class="w-[46px] items-center justify-center rounded-r border border-l-0 border-input bg-muted hover:opacity-80">
         <Glyph name="FolderOpened" size={14} />
@@ -92,8 +93,8 @@ export function createSslTool(client: ToolClient) {
       <View class="flex-col gap-7 pt-7">
         <Input testID="ssl-domains" accessibilityLabel="Domains" multiline value={domains()}
           autoCapitalize="none" autoCorrect={false} placeholder="Domains (Example: *.mydomain.tld), separated by line."
-          class={"h-[136px] rounded border bg-background px-[11px] py-[5px] text-sm text-foreground " +
-            (checked() && !domains().trim() ? "border-error-label" : "border-input focus:border-primary")}
+          class={"h-[136px] rounded border bg-form-surface px-[11px] py-[5px] leading-[21px] text-sm text-foreground " +
+            (checked() && !domains().trim() ? "border-form-error" : "border-input focus:border-primary")}
           onChange={({ value }) => { domains.set(value); checked.set(false) }} />
         <PathField ca />
         <PathField ca={false} />
