@@ -268,4 +268,39 @@ mod tests {
         assert!(save("three").is_err());
         assert_eq!(std::fs::read_to_string(file).unwrap(), "invalid");
     }
+    #[test]
+    fn license_changes_are_observed_without_resetting_trial() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let tmp = tempfile::tempdir().unwrap();
+        let enabled = Arc::new(AtomicBool::new(false));
+        let read = enabled.clone();
+        let cap = Capture::new(&tmp.path().canonicalize().unwrap(), move || {
+            Ok(read.load(Ordering::Acquire))
+        });
+        let settings = Settings {
+            trial_start_time: 1,
+            ..Settings::default()
+        };
+        cap.persist(&settings, "").unwrap();
+        for active in [false, true, false] {
+            enabled.store(active, Ordering::Release);
+            let state = cap
+                .request(Input {
+                    action: "read".into(),
+                    ..Input::default()
+                })
+                .unwrap();
+            assert_eq!(state.active, active);
+            assert_eq!(state.locked, !active);
+            assert_eq!(state.settings, settings);
+        }
+        let locked = cap
+            .request(Input {
+                action: "capture".into(),
+                ..Input::default()
+            })
+            .unwrap();
+        assert!(locked.locked);
+        assert_eq!(cap.read().unwrap().0, settings);
+    }
 }
