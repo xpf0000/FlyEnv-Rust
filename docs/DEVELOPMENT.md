@@ -80,6 +80,10 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 | 第三方插件 | [签名实验及宿主缺口](PLUGIN-FEASIBILITY.md) | 已有签名包正反验签；接续验证受限能力调用、装卸、撤销和后台任务回收。现有 flyenv-native 桥仅供受信任的内置页面调用。 |
 | 桌面交互和系统安装 | [终端实机范围](TERMINAL-FEASIBILITY.md)、[配置与日志](GATE-4.md) | 已有中文输入与拖选记录。系统剪贴板往返、候选窗位置、带密码交互各自需要独立证据。实际 Homebrew 安装与卸载应在允许变更的账户中验收。 |
 
+### 验证 MySQL 单模块
+
+从 [MySQL 验收入口](v1/modules/mysql.md) 定位断言与冻结版本。使用已装的 mysqld 和同目录客户端，按 [管理测试](v1/evidence/macos/mysql-management.md) 设置 FLYENV_TEST_MYSQL_BIN。窗口使用 python3 -B tests/ui/verify-mysql.py /tmp/mysql-checks，按需加 --scenario reset、packages 或 site，site 还需 --php 指向 php-fpm。脚本新建临时根、端口和测试账号，输出目录放在仓库外。site 会下载校验过的 phpMyAdmin，仅在测试根建站，不改系统 hosts。
+
 ### 验证 Unix 定时任务
 
 安装行的 PATH 和别名由 Rust 复核最近一次有效扫描，默认数据根需明确确认才写 .bashrc 与 .zshrc。设置独立 FLYENV_POC_HOME 时只写其 command-env/profiles。用 `python3 -B tests/ui/verify-command-env.py <临时截图目录>` 测临时 HOME 的两份文件和真实 Ruby；另跑 `nsh test tests/ui/InstalledAlias.test.tsx --target macos`、`node --experimental-transform-types tests/architecture/command-environment.mjs`，详见[测试条件](v1/evidence/macos/path-alias.md)。

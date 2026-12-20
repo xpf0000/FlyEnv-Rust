@@ -1,0 +1,35 @@
+# MySQL macOS V1 · 受管实例
+
+原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，起点 a7fd953a。macOS 15.0.1 arm64、Rust 1.100.1、NSH 0.8.1。进程 PATH 前置 $HOME/.cargo/bin 解决 MacPorts rustc 1.86 版本不兼容。原版 clean，新版已有的 Tools、主题及文档差异未纳入提交，窗口使用工作树共享主题和图标。下述通过项均退出 0，保留有效。用户排除具名组。
+
+## 普通服务与消费者
+
+S1 复用 [201681f 实机](../mysql-family.md)、[848f542 窗口](../mysql-family-window.md) 和 [跨版本直切](../../../reviews/mysql-family-post.md) 的 MySQL 两版身份、数据隔离、认证拒绝、占端口恢复、错误与慢日志和重开。新增可选 dump 指纹不改变扫描缓存键，缺失不影响服务。原版 mysqld_safe 映射沿用 version_migration/install.rs。普通侧栏、托盘、startupTargets 和 MCP 仍通过同一注册服务与文档 provider，未改消费者执行分支。
+
+## 产品入口
+
+b7338706 生产代码。用 tests/ui/verify-mysql.py 的 App.tsx 后台 AppKit 开发宿主，每次新建数据根、随机端口和临时 HOME，产物在仓库外生成后归档。脚本拒绝窗口期间 rebuilt App.tsx。没有发行包或系统包写入。
+
+- E1/E2 运行 python3 -B tests/ui/verify-mysql.py /tmp/mysql-final。窗口 62896、62930。点击 MySQL，选择 9.6.0，核对五个标签、行菜单、85% 抽屉、空列表、600 点建库表单和空用户名。1200×800 英文浅色，9.6 运行、5.7.44 停止。用 python3 tests/parity/original-renderer/mysql-family-manage.py 生成原版 Vue 只读夹具同状态对照。原版保留组标签供核对，原生未注册。工具栏用通用网页图标，显示私有套接字。
+- E3 运行 nsh test tests/ui/MySQLManage.test.tsx --target macos，11b26e8d 的 800/1200 两档 AppKit 夹具通过。名称同步、短名拒绝、切换字符集清校对、勾选、显隐、取消口令表单。后审发现的用户名初始值由 E2 在真实窗口补验。
+- C1 同 E1，常用项从 3306 改临时端口，保存后断言 my-9.6.cnf，再从安装行启动。私有 socket 只读，query_cache_size 仅 5.x 显示。
+- A1/B1 同 E1，输入 sampledb、选择 utf8mb4_bin、创建并验证设置文件 0600，中文备注回车保存，勾选并通过下拉设置目录，导出 SQL 含该库名。关闭抽屉、停止到 PID 消失，同目录重开，在管理页启停并读回备注。首次 11b26e8d 连续窗口命令在备份前连接断开，根因未确定。按临时目录和进程收据核实，回收残留进程；补异常回收、分步等待弹窗和落盘，改用独立输出目录，冻结窗口通过。
+- [原版服务](original/original-mysql-service.png) / [原生服务](service.png) · [原版管理](original/original-mysql-manage.png) / [原生管理](manage.png) · [原版新增](original/original-mysql-add.png) / [原生新增](add.png) · [常用配置](common.png) · [备份](backup.png)。建库截图仅含临时空实例的随机测试值，实例已删除。
+
+## 安装来源
+
+- P1 65e59826 执行 cargo test --locked -p flyenv-application --test mysql_sources -- --include-ignored --nocapture，live_catalogs、admin_download 通过。真实只读 Homebrew 查到 mysql 与 8.0、8.4、9.7，MacPorts 按 server 描述过滤并配对 -server，识别已装 mysql57。
+- P2 同次 private_port_pair 因 /var 与 /private/var 管理器收据路径不一致失败。保留 PATH 字面值后只跑 cargo test -p flyenv-application --test mysql_sources private_port_pair 通过。私有 port 脚本、真实 PTY，拒绝缺确认请求，验证 clean 与 install 同时带 mysql987 和 mysql987-server，退出码 17 透传并关闭会话。按任务书不安装、升级或卸载真实系统包。
+- P3 b7338706 执行 python3 -B tests/ui/verify-mysql.py /tmp/mysql-pkgs --scenario packages，窗口 62973。[初次缺 HOME](brew-no-home.png)按真实错误展示，配置临时 HOME 后切换 [Homebrew](brew.png) 和 [MacPorts](port.png)，分别断言 mysql@ 与 mysql57。
+
+## phpMyAdmin
+
+- H1 同 P1，真实上游下载立即取消，无根目录，再试校验 SHA-256 并发布，复用同目录，删除测试副本的 index.php 后拒绝重新安装。下载策略固定 files.phpmyadmin.net 的 5.2.3 all-languages 和对应 .zip.sha256，未沿用原版动态 latest。
+- H2/H3 在 c6f1f2ca 窗口 63145 运行 python3 -B tests/ui/verify-mysql.py /tmp/mysql-site5 --scenario site --php /Users/x/Library/PhpWebStudy/app/static-php-8.4.23/sbin/php-fpm。首次系统异步 AlertDialog 等待超时，AX 与测试宿主同时响应又报 no dialog is shown。改用原版 500 点弹窗层次，进度用 NSH 横条。实际 [取消后重开](site-confirm.png) → 确认 → [下载](download.png) → 校验 host.json 和目录 → 完成确认 → [站点待启动](site.png)。独立临时站点，未写系统 hosts 或证书。真实 PHP mysqli 加载新站 config.inc.php 认证 SQL，@@port 等于随机端口。停止后同一脚本走 503 分支。PHP 直接读配置的验证不涉及公共 DNS、外部浏览器或已存在的第三方站点。
+- H4 7135723f 窗口 63235。后审发现仅凭注释前缀识别可能覆盖用户改动，改为匹配完整模板，cargo test --locked -p flyenv-mysql-family rebind_only_unmodified_owned_configuration 通过。重跑上面的 site 场景在全新实例完成绑定，追加自定义行后再次点击 phpMyAdmin，[显示保留提示](site-preserve.png)，校验内容逐字节不变，停止分支仍生效。
+
+## 恢复与工程检查
+
+- R1 7135723f 窗口 63280。python3 -B tests/ui/verify-mysql.py /tmp/mysql-reset --scenario reset。取消维护后 PID 不变且无管理记录；生成测试值只更新本地记录时原 PID 未变，列表出现错误与重试。确认重置后验证 PID 更新、列表恢复、[抽屉状态](recovery.png)及最终停服。真实新旧口令、逐用户及多库导回另见 [DB-ACCOUNT.1–4、DB-RESET.1–2、DB-BACKUP.1–3](../mysql-management.md)。
+- L1 使用 ohmyrust doctor --json --cwd .、cargo check --locked -p flyenv-mysql-family、cargo clippy --locked -p flyenv-mysql-family --all-targets -- -D warnings、nsh check 和针对 Composition.ts 的 TypeScript 检查。只执行目标检查，未运行全 workspace gate。
+- L2 组合根注入 Hosts 与 MySQL 实现。首次架构检查指出跨模块私有导入，改由 Composition 组合后 python3 scripts/check-architecture.py --runtime 和 --self-test 通过。python3 scripts/check-wire.py --write --self-test 初版 583 方法，因增加 bindAdminSite 补跑后 81 DTO/枚举、584 方法，错误样本被拒绝。管理操作只暴露给 mysql，MariaDB 不注册。状态型 wire 外形夹具另有真实调用验证。冻结 SHA 后仅文档更新不失效。

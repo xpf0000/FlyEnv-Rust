@@ -1,0 +1,52 @@
+# mysql · 独立后审
+
+审查人 /root/review。范围为 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c 普通 MySQL，见[前审](mysql-pre.md)。核对 a7fd953a 至 65e59826 和 11b26e8d 的生产改动、测试与 [MySQL 实机记录](../evidence/macos/mysql-management.md)，不含具名群组。以下为独立复核已运行结果，不重复执行同一 SQL 场景。
+
+## 首轮结论与处置
+
+1. **高，mysql.phpmyadmin**。原版使用默认 Unix socket，新服务使用应用根私有 socket。65e59826 admin_site.rs 只校验和发布上游文件，11b26e8d Hosts/MySQLSite.ts 创建网站时没有实例连接信息。默认 localhost 不能保证指向所选受管实例，可能触及别的本机实例。需绑定私有端点或阻止不安全的登录，核对切换版本、停服与已有站点，不能以下载通过代替建站和登录验证。
+2. **高，mysql.accounts**。重复对已有库授权时 accounts.rs 无条件写空备注，已由 account_reconciliation 首跑复现（预期保留，实得空）。另需避免无有效用户快照时清空所有保存值。对新增、授权撤回、删除用户与删除数据库分别做增量回归。
+3. **中，mysql.entry**。[原版](../evidence/macos/mysql/original/original-mysql-add.png)初始用户名空白，原生初始 root，输入库名后才被覆盖。应按模式初始化。首次正式窗口在备份步骤 NSH 连接断开，已完成的入口和建库截图有效，备份、关闭和重进需补证。
+4. **验证边界**。抽屉中触发 phpMyAdmin 时取消与进度仅在服务页工具栏，需确认可达性。备份业务按原版无单独的运行中取消按钮，文件选择取消、宿主取消与部分失败不可混算。已有站点按名称匹配，原版服务入口还查应用标记。无需为此扩大到重做其他模块。
+
+## 已核
+
+- [服务](../evidence/macos/mysql/service.png)、[管理](../evidence/macos/mysql/manage.png) 对照同目录 original，1200×800 英文浅色、9.6.0 选中运行、5.7.44 停止、空表。原版隔离窗口保留 280px 侧栏空间，无真实外框。原生侧栏、五页顺序、安装行、抽屉 x180 和工具栏、表头顺序及空态吻合。额外 socket、状态栏，phpMyAdmin 通用图标及 Error Log / Slow Query Log 文案不同。建库 600px、字符集默认、校对默认、口令生成、取消确认均在，自动焦点与确认文字适配。常用项私有 socket 不可写，9.6 隐藏 query_cache_size。800 与 1200 的 MySQLManage.test.tsx 两项通过，仅证明模拟服务的操作，不证明 OS 或代次拒绝。
+- DB-ACCOUNT、RESET、BACKUP 核对 mysql_management.rs 的实际 AppContext 请求及两版记录。运行期 generation、bin、健康探测与操作锁按请求验证，重置通过停服、无网络 init-file、真实认证和回收后独立重启。密码只在显式动作返回，私有文件仍是明文。导出同安装指纹、独立发布不覆盖、缺库与错误密码错误码、Unicode 新实例导入、外链拒绝、配置换代和旧请求拒绝有覆盖。普通服务与日志未改行为部分沿用 [旧实机](../evidence/macos/mysql-family.md) 和 [旧窗口](../evidence/macos/mysql-family-window.md)。
+- mysql.packages 按 macOS 原版仅 Brew/Port，Port 伴随 -server。实际只读目录查询及隔离 phpMyAdmin 下载、取消、重试和损坏拒绝通过。Port 私有脚本首次 /var 与 /private/var 路径断言失败，复测私有 PTY 通过，未实际安装卸载系统软件。已查 wire 输出与 Cargo/frontend 边界通过，状态型 wire 样例仍需依赖实机断言。
+
+上述开放项已反馈主代理，首轮不签整体通过。
+
+### 增量复核
+
+- 发现 2 已关闭。复查 accounts.rs 79abc0e7 按库保留备注并仅更新用户，空用户集合提前返回。account_reconciliation 实机复测 8.12s 通过，覆盖重复建库、新增第二账号、撤销权限、删除账号与数据库、重新创建。空账号集合保留凭据和备注的单测通过。
+- 发现 3 的初始值修复已核对 ManageEditor.tsx 62e71511，仅建库模式为空。后续窗口图与备份结果仍需核对。
+
+### b7338706、c6f1f2ca 增量与 ID 对照
+
+Reviewer /root/review 复查这两次 diff、verify-mysql.py、[正式窗口及截图索引](../evidence/macos/mysql/README.md) 和管理、包、站点三次执行输出（62896、62930、62973、63145），以及第二次 wire 检查（81 DTO / 枚举、584 个方法，负例被拒）。以下仅计 macOS arm64，未覆盖安装卸载真实系统软件、外部 DNS、证书变更、浏览器登录、强制杀死宿主。
+
+| ID | 后审结论 |
+| --- | --- |
+| mysql.entry | 通过 E1–E3。原生服务/管理/建库与原版同状态对照，初始用户名现为空，截图与字段断言一致，组已排除。 |
+| mysql.common | 通过 C1。常用端口从表单写入版本配置后启动，站点测试又由 PHP 认证读取实际端口。旧原文/日志仅复用 S1 对应项。 |
+| mysql.packages | 通过 P1–P3。真实目录与两来源页面、缺 HOME 错误、Port 伴随包 PTY 失败传播均已核实，实际系统写入不在授权范围。 |
+| mysql.accounts | 通过 A1、DB-ACCOUNT.1–4。表单校对与建库成功，中文备注关闭重开保持，二版本重复授权与清理增量已覆盖。 |
+| mysql.reset | 通过 DB-RESET.1–2、R1。AppContext 真实实例恢复 root 及普通用户，拒绝旧代次和探活用户。正式 AppKit 窗口验证 root 取消、仅保存与确认重置后恢复。 |
+| mysql.backup | 通过 B1、DB-BACKUP.1–3。断线后分步等待和独立数据根补测，勾选、目录、发布文件、停止与重开通过，SQL 回灌与失败保护另由后端实测。 |
+| mysql.phpmyadmin | 通过 H1–H4。下载取消、重试、站点、新弹窗、私有实例连接及用户自定义配置保护均已核实。 |
+
+站点初版问题已关闭。安装初态禁用，bindAdminSite 用 manage 的活动 bin、generation 与真实探测校验，PHP 配置明确私有 socket。以实际 PHP mysqli 读回目标端口，停止后脚本走 503 分支。现有第三方根仅提示后打开；管理抽屉先关闭再进入站点弹窗，进度与取消不再被遮挡。原生截图中下载为 0% 初态，后续由 host.json、配置与 PHP 断言确认。站点服务器未启动时只提示检查服务与解析。
+
+新增保护问题：b7338706 仅用固定注释前缀识别生成配置，若用户在原文件末尾追加自定义设置，下次绑定会覆盖。已反馈，需按完整模板验证后再覆盖。
+
+**mysql.phpmyadmin 配置保护已关闭，后审通过。** 复核 admin_site.rs blob 6a552a8a91566453ddc6496bcb2361c47cd52c69。写入前比较完整禁用模板或同一私有目录、数字 X.Y.sock 对应的完整旧模板。rebind_only_unmodified_owned_configuration 测试通过，覆盖追加文本、改主机、外目录与非系列文件的拒绝，以及原模板允许再绑定。生成 PHP 文本与原有 H2/H3 初始禁用路径语义未变，增量复用 PHP 实测。目标 crate 检查通过。
+
+### 7135723f 最终窗口增量
+
+Reviewer /root/review 核对该提交 tests/ui/verify-mysql.py、新增两次窗口执行结果及[证据索引](../evidence/macos/mysql/README.md)。均为 MySQL 9.6.0 的 App.tsx 开发宿主。
+
+- R1 窗口 63280 返回 PASSED reset。取消后 PID 不变且无管理记录。只保存生成值后 PID 不变，出现重试。确认 root 重置后 PID 改变、编辑器关闭、[管理抽屉恢复](../evidence/macos/mysql/recovery.png)、重试消失，最终停服回收。独立验证新旧凭据的证据仍为 DB-RESET。
+- H4 窗口 63235 返回 PASSED site。首次 PHP 认证确认目标端口，修改临时站点配置后再打开，[明确提示保留用户配置](../evidence/macos/mysql/site-preserve.png)，脚本断言配置逐字节未变。停服后 PHP 仍返回 stopped 分支。关闭配置覆盖风险。
+
+**最终结论**：/root/review 同意以上七项在本轮 MySQL macOS arm64 范围通过独立后审，无未解决的高优先级发现。首轮窗口连接断开的原因未定位，补验成功；系统级改写、已存在的外部站点与非 macOS 平台均不计为已实测。

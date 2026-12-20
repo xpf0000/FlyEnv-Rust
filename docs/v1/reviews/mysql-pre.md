@@ -17,3 +17,17 @@
 读取 694e7ef8 dump diff、AccountSession.ts 和 043533fa:scripts/mysql-init-password-port-test.ts（885e2c2b 删除），按 b3954113、8b24415a 保留实例端口/socket、重试与脱敏。7f510231、ac1285c3、7e39c2da、fa020056 对应反斜杠和 NO_BACKSLASH_ESCAPES、权限字面量校对、版本校对选项、无 shell dump。见 [既有原版实测](mysql-family-management-pre.md)。
 
 与主清单核对后同意开工。普通服务认证、原文和日志按 [旧窗口证据](../evidence/macos/mysql-family-window.md) 中未受影响部分复用。入口与常用配置补差，管理、软件源、phpMyAdmin 新增。已回传口令两动作、管理实例归属、Port 配套包、两处站点查询差异。后审按实际变更核对，尤其不得将未授权系统动作、旧普通服务、原版实跑或模拟结果记成新管理路径验证。
+
+## 前审 ID 回填
+
+Reviewer /root/review 独立调查后与主清单对照，以下均同意进入实现。此处仅补 ID，不追认实施阶段结果。
+
+| ID | 前审结论 |
+| --- | --- |
+| mysql.entry | DELTA。保留服务、托盘与公共开关，去除具名组及标记，核对五页与行管理。 |
+| mysql.common | DELTA。常用项与原文联动，沿用受管私有 socket 和版本校验。 |
+| mysql.packages | NEW。官网、Brew 和 Port 配套包，winx64 ZIP 不适用。 |
+| mysql.accounts | NEW。按运行实例建库授权，校对、备注、取密与仅保存密码分开验证。 |
+| mysql.reset | NEW。确认后独占维护、认证、恢复，覆盖错误旧凭据与过期请求。 |
+| mysql.backup | NEW。按实例及同安装 dump、多选、部分失败、目录与回灌。 |
+| mysql.phpmyadmin | NEW。服务与管理两个入口，复用 Host，验证已有站点和安装链，保持系统权限边界。 |

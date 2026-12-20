@@ -2,6 +2,7 @@
   {
     "id": "mysql-family.database-accounts",
     "owner": "MySQL and MariaDB management providers",
+    "remainingScope": "MariaDB only. MySQL evidence moved to mysql.json.",
     "source": [
       "src/fork/module/Mysql/index.ts",
       "src/fork/module/Mariadb/index.ts",
@@ -32,6 +33,7 @@
   {
     "id": "mysql-family.logical-backup",
     "owner": "MySQL and MariaDB management providers",
+    "remainingScope": "MariaDB only. MySQL evidence moved to mysql.json.",
     "source": [
       "src/fork/module/Mysql/index.ts",
       "src/fork/module/Mariadb/index.ts",

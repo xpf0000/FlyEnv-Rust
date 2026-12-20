@@ -1,0 +1,520 @@
+[
+  {
+    "id": "mysql.entry",
+    "owner": "MySQL service page",
+    "source": [
+      "src/render/components/Mysql/Index.vue",
+      "src/render/components/Mysql/Module.ts",
+      "src/render/components/Mysql/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/MySQLFamily/Module.tsx",
+      "src/app/Composition.ts",
+      "src/modules/MySQL/Manage.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mysql.md",
+    "depends": [
+      "mysql-family.service-profiles",
+      "ServiceManager"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mysql-pre.md",
+      "post": "docs/v1/reviews/mysql-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "Empty initial account and database-linked edits checked in the production window."
+      }
+    ],
+    "assertions": [
+      {
+        "id": "E1",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "E2",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "E3",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mysql/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-final",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    }
+  },
+  {
+    "id": "mysql.common",
+    "owner": "MySQL document controller",
+    "source": [
+      "src/render/components/Mysql/Config.vue",
+      "src/render/components/Mysql/Logs.vue"
+    ],
+    "implementation": [
+      "src/modules/MySQL/Common.tsx",
+      "src/modules/MySQLFamily/Module.tsx",
+      "crates/modules/mysql-family/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/mysql.md",
+    "depends": [
+      "VersionDocuments",
+      "CommonFields"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mysql-pre.md",
+      "post": "docs/v1/reviews/mysql-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "assertions": [
+      {
+        "id": "C1",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mysql/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-final",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    }
+  },
+  {
+    "id": "mysql.packages",
+    "owner": "MySQL package catalog",
+    "source": [
+      "src/fork/module/Mysql/index.ts",
+      "src/render/components/VersionManager/port/setup.ts"
+    ],
+    "implementation": [
+      "crates/modules/mysql-family/src/lib.rs",
+      "src/modules/MySQLFamily/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mysql.md",
+    "depends": [
+      "CatalogOperations",
+      "TerminalSessions"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mysql-pre.md",
+      "post": "docs/v1/reviews/mysql-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "Preserve manager path receipt. Isolated PTY exercised both port names and nonzero exit."
+      }
+    ],
+    "assertions": [
+      {
+        "id": "P1",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "P2",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "P3",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mysql/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-final --scenario packages",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    }
+  },
+  {
+    "id": "mysql.accounts",
+    "owner": "MySQL account session",
+    "source": [
+      "src/render/components/Mysql/Manage/index.vue",
+      "src/render/components/Mysql/Manage/database.vue",
+      "src/render/components/Mysql/Manage/manage.ts",
+      "src/render/components/Mysql/Manage/addDatabase.vue",
+      "src/fork/module/Mysql/AccountSession.ts",
+      "src/fork/module/Mysql/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/mysql-family/src/management/accounts.rs",
+      "crates/modules/mysql-family/src/management.rs",
+      "src/modules/MySQL/ManageTable.tsx",
+      "src/modules/MySQL/ManageEditor.tsx",
+      "src/modules/MySQL/Management.ts",
+      "src/modules/MySQL/contract.json"
+    ],
+    "acceptance": "docs/v1/modules/mysql.md",
+    "depends": [
+      "owned generation",
+      "private settings"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mysql-pre.md",
+      "post": "docs/v1/reviews/mysql-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "Retain notes on repeated grants, retain credentials without an account snapshot."
+      }
+    ],
+    "assertions": [
+      {
+        "id": "A1",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "DB-ACCOUNT.1",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql-management.md"
+      },
+      {
+        "id": "DB-ACCOUNT.2",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql-management.md"
+      },
+      {
+        "id": "DB-ACCOUNT.3",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql-management.md"
+      },
+      {
+        "id": "DB-ACCOUNT.4",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql-management.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mysql/README.md",
+      "docs/v1/evidence/macos/mysql-management.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-final",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    }
+  },
+  {
+    "id": "mysql.backup",
+    "owner": "MySQL backup session",
+    "source": [
+      "src/render/components/Mysql/Manage/setBackupDir.vue",
+      "src/render/components/Mysql/Manage/index.vue",
+      "src/fork/module/Mysql/DatabaseDump.ts"
+    ],
+    "implementation": [
+      "crates/modules/mysql-family/src/management/backup.rs",
+      "crates/modules/mysql-family/src/discovery.rs",
+      "src/modules/MySQL/Manage.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mysql.md",
+    "depends": [
+      "verified sibling mysqldump",
+      "authenticated socket"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mysql-pre.md",
+      "post": "docs/v1/reviews/mysql-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "Preserve partial successes. Native window rechecked after the interrupted first run."
+      }
+    ],
+    "assertions": [
+      {
+        "id": "B1",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "DB-BACKUP.1",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql-management.md"
+      },
+      {
+        "id": "DB-BACKUP.2",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql-management.md"
+      },
+      {
+        "id": "DB-BACKUP.3",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql-management.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mysql/README.md",
+      "docs/v1/evidence/macos/mysql-management.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-final",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    }
+  },
+  {
+    "id": "mysql.reset",
+    "owner": "MySQL maintenance owner",
+    "source": [
+      "src/render/components/Mysql/Manage/setPassword.vue",
+      "src/fork/module/Mysql/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/mysql-family/src/management/reset.rs",
+      "crates/modules/mysql-family/src/management.rs",
+      "src/modules/MySQL/ManageEditor.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mysql.md",
+    "depends": [
+      "owned generation",
+      "exclusive maintenance process"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mysql-pre.md",
+      "post": "docs/v1/reviews/mysql-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "assertions": [
+      {
+        "id": "DB-RESET.1",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql-management.md"
+      },
+      {
+        "id": "DB-RESET.2",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql-management.md"
+      },
+      {
+        "id": "R1",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mysql/README.md",
+      "docs/v1/evidence/macos/mysql-management.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-final --scenario reset",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    }
+  },
+  {
+    "id": "mysql.phpmyadmin",
+    "owner": "MySQL release transfer and site adapter",
+    "source": [
+      "src/render/components/ServiceManager/phpMyAdmin.vue",
+      "src/render/components/ServiceManager/setup.ts",
+      "src/fork/module/Host/Task.ts"
+    ],
+    "implementation": [
+      "crates/modules/mysql-family/src/admin_site.rs",
+      "src/modules/MySQL/AdminSite.tsx",
+      "src/modules/Hosts/MySQLSite.ts"
+    ],
+    "acceptance": "docs/v1/modules/mysql.md",
+    "depends": [
+      "verified release",
+      "hosts.saveSite",
+      "PHP",
+      "live MySQL socket"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mysql-pre.md",
+      "post": "docs/v1/reviews/mysql-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "Initially disabled. Bind after authenticated readiness and preserve customized configs."
+      }
+    ],
+    "assertions": [
+      {
+        "id": "H1",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "H2",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "H3",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "H4",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mysql/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-final --scenario site --php /Users/x/Library/PhpWebStudy/app/static-php-8.4.23/sbin/php-fpm",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    }
+  }
+]
