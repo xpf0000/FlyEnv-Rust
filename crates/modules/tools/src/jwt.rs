@@ -71,6 +71,11 @@ fn decode(mut part: String) -> Result<String> {
     let padding = (4 - part.len() % 4) % 4;
     part.extend(std::iter::repeat_n('=', padding));
     part.retain(|c| !c.is_ascii_whitespace());
+    // atob also accepts unpadded input after whitespace removal. Partial
+    // padding, however, must still fail.
+    if !part.ends_with('=') {
+        part.extend(std::iter::repeat_n('=', (4 - part.len() % 4) % 4));
+    }
     let engine = GeneralPurpose::new(
         &base64::alphabet::STANDARD,
         GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true),
@@ -90,10 +95,11 @@ mod tests {
 
     #[test]
     fn jwt_read_matches_text_decoder() {
-        for data in ["e30", "e30=", "e31", "77u/e30="] {
+        for data in ["e30", "e30 ", "e30=", "e31", "77u/e30="] {
             assert_eq!(decode(data.into()).unwrap(), "{}");
         }
         assert_eq!(decode("_w".into()).unwrap(), "�");
+        assert!(decode("YQ= ".into()).is_err());
         assert!(decode("%".into()).is_err());
         assert!(decode("a".into()).is_err());
     }
