@@ -6,6 +6,11 @@ export interface QrInput {
   background: string
   level: QrLevel
 }
+export interface SslRequest {
+  domains: string
+  root: string
+  savePath: string
+}
 export type NoArgs = Record<string, never>
 export interface SystemEnvFiles {
   items: string[]
@@ -151,6 +156,7 @@ export interface CaptureState {
   active: boolean
 }
 export interface Operations {
+  sslMake: { args: SslRequest; result: string }
   systemEnvFiles: { args: NoArgs; result: SystemEnvFiles }
   systemEnvRead: { args: SystemEnvPath; result: SystemEnvDocument }
   systemEnvSave: { args: SystemEnvSave; result: SystemEnvDocument }

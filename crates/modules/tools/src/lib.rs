@@ -9,6 +9,7 @@ mod legacy;
 mod mime;
 mod qr;
 mod rsa;
+mod ssl;
 mod system_env;
 
 use flyenv_core::files;
@@ -324,6 +325,7 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("hashText", converters::hash_text),
             ModuleOperation::new("jwtSign", jwt::sign),
             ModuleOperation::new("jwtRead", jwt::read),
+            ModuleOperation::new("sslMake", ssl::generate),
             ModuleOperation::new("startRsa", |args| self.rsa.start(args)),
             ModuleOperation::new("pollRsa", |args| self.rsa.poll(args)),
             ModuleOperation::new("cancelRsa", |args| self.rsa.cancel(args)),

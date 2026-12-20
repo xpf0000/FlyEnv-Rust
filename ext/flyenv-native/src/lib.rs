@@ -314,6 +314,15 @@ impl FlyEnv {
             .map(|path| path.to_string_lossy().into_owned()))
     }
 
+    /// Select the root certificate in Finder without adding it to Keychain.
+    pub async fn reveal_ssl_root(path: String) -> Result<(), String> {
+        let path = std::path::PathBuf::from(path);
+        if !path.is_absolute() || path.extension().and_then(|ext| ext.to_str()) != Some("crt") {
+            return Err("Invalid certificate path".into());
+        }
+        reveal_path(path).await.map_err(|e| failure("reveal", e))
+    }
+
     /// Return the chosen path only. Never load the key into JavaScript.
     pub async fn choose_certificate_path(
         current: String,
@@ -321,6 +330,7 @@ impl FlyEnv {
     ) -> Result<Option<String>, String> {
         use nsh_core::file_dialog::{FileFilter, OpenDialog};
         let filter = match kind.as_str() {
+            "rootCA" => FileFilter::new("ROOT CA Certificate", ["crt"]),
             "crt" => FileFilter::new("Certificate", ["crt", "pem", "cer", "cert"]),
             "key" => FileFilter::new("Private key", ["key", "pem"]),
             _ => return Err("Unknown certificate file kind".into()),

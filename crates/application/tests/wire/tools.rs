@@ -268,6 +268,12 @@ pub fn samples(app: &AppContext) -> Value {
     let capture = sample("capturer", json!({"action":"load","key":[],"dir":"","name":"","chinese":false}));
     assert_eq!(capture["result"]["name"], "flyenv-capturer-{timestamp}");
     let mut operations = json!({"generateQr":qr,"capturer":capture,"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"jwtSign":signed,"jwtRead":parsed,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply});
+    let ssl = json!({"domains":"*.mydomain.tld\nmydomain.tld","root":"","savePath":output});
+    operations["sslMake"] = if cfg!(target_os = "macos") {
+        sample("sslMake", ssl)
+    } else {
+        json!({"args":ssl,"result":"RootCA.crt"})
+    };
     operations
         .as_object_mut()
         .unwrap()

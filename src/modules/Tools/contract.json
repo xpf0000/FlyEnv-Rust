@@ -2,6 +2,7 @@
   "module": "tools",
   "QrLevel": ["low","medium","quartile","high"],
   "QrInput": {"text":"string","foreground":"string","background":"string","level":"QrLevel"},
+  "SslRequest": {"domains":"string","root":"string","savePath":"string"},
   "NoArgs": {},
   "SystemEnvFiles": {"items":"string[]"},
   "SystemEnvPath": {"path":"string"},
@@ -35,6 +36,7 @@
   "CaptureRequest": {"action":"string","key":"string[]","dir":"string","name":"string","chinese":"boolean"},
   "CaptureState": {"key":"string[]","dir":"string","name":"string","trialStartTime":"number","locked":"boolean","active":"boolean"},
   "operations": {
+    "sslMake": {"args":"SslRequest","result":"string"},
     "systemEnvFiles": {"args":"NoArgs","result":"SystemEnvFiles"},
     "systemEnvRead": {"args":"SystemEnvPath","result":"SystemEnvDocument"},
     "systemEnvSave": {"args":"SystemEnvSave","result":"SystemEnvDocument"},

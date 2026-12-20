@@ -1,3 +1,4 @@
+import { createSslTool } from "./SSLMake"
 import { createSystemEnvTool } from "./SystemEnv"
 import { base64FileTool } from "./Base64FileConverter"
 import { Image, openUrl, platform, reduceMotion, Scroll, signal, Text, View, windowSize, type JSX, type KeyEvent } from "nsh"
@@ -35,11 +36,12 @@ import type { CustomTool, CustomTools, Operations } from "./Wire"
 
 export function createToolsModule(): ModuleDefinition {
   const client = new ModuleClient<Installation, Operations>("tools")
+  const ssl = createSslTool(client)
   const definitions = [
     createHashTextTool(client), createEncryptDecryptTextTool(client),
     ...(platform.os === "macos" ? [createRsaTool(client)] : []), timestampTool,
     createUrlTool(client), createBase64Tool(client), base64FileTool, createUriTool(client),
-    createJsonConverterTool(client), ...(platform.os === "macos" ? [createSystemEnvTool(client)] : []),
+    createJsonConverterTool(client), ...(platform.os === "macos" ? [createSystemEnvTool(client), ssl] : []),
     createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool, createRegexTester(),
     createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(), createJwtTool(client),
     createQrTool(client),
@@ -307,17 +309,19 @@ export function createToolsModule(): ModuleDefinition {
               <Action id="tools-favorite" label={liked(active() ?? "") ? tr("unfavorite") : tr("favorite")}
                 disabled={busy() || !custom()} onPress={() => { const tool = selected(); if (tool) like(tool.id) }} />
             </If>
+            <If when={active() === ssl.id}><ssl.Header /></If>
           </View>
           <Each of={allDefinitions().filter(tool => tool.id === active())} key={tool => tool.id}>
             {tool => tool().page()}
           </Each>
         </If>
       </View>
+      {ssl.prompt()}
       <If when={!!editor()}><CustomDialog /></If>
     </View>
   }
   return { typeFlag: "tools", moduleType: "other", label: { en: "Tools", zh: "工具箱" }, icon: "tool",
     asideIndex: 21, isService: false, isTray: false, capabilities: [], initialize: () => custom() ? Promise.resolve(true) : loadAll(),
     prewarm: () => { if (platform.os === "macos") void captureRequest("load").catch(fail) },
-    page: () => <Page />, inUse: busy, dispose: () => { alive = false } }
+    page: () => <Page />, inUse: () => busy() || ssl.running(), dispose: () => { alive = false } }
 }

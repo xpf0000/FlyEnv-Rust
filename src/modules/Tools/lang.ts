@@ -1,6 +1,11 @@
 import { registerMessages, t } from "../../lang"
 
 registerMessages("tools", {
+  toolSSL: ["SSL Certificate Generator", "SSL证书"],
+  sslGenerate: ["Generate", "生成"],
+  sslPrompt: ["Prompt", "提示"],
+  sslFail: ["Fail", "操作失败"],
+  sslAlert: ['The SSL self-signed certificate is generated successfully. Locate Dev Root CA {name} in Finder. To trust it, open it in Keychain Access and select "Always Trust".', 'SSL自签名证书生成成功。确定后在访达中定位 Dev Root CA {name}。如需信任，请在钥匙串访问中打开并选择“始终信任”。'],
   toolSystemEnv: ["System Env", "环境变量"],
   toolFileNotExist: ["The file does not exist", "文件不存在"],
   toolSaveConfirm: ["Are you sure you want to save it?", "确定保存?"],
