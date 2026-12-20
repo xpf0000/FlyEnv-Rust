@@ -11,10 +11,10 @@ const extras: Record<string, [string, string]> = {
   save: ["Save image", "保存图片"], refresh: ["Refresh preview", "刷新预览"],
   trial: ["Currently without a license, you can try for three days", "当前未获得许可证, 可试用三天"],
   expired: ["The trial has expired. To continue using this feature, please obtain a license", "试用已到期, 如需继续使用此功能, 请获取许可证"],
-  textSize: ["Font size", "字号"], left: ["Left", "左"], right: ["Right", "右"], center: ["Center", "居中"],
+  textSize: ["Font size", "字体大小"], left: ["Left", "左"], right: ["Right", "右"], center: ["Center", "居中"],
   top: ["Top", "顶端"], middle: ["Middle", "居中"], bottom: ["Bottom", "底端"],
-  horizontal: ["Horizontal", "水平"], vertical: ["Vertical", "垂直"], tile: ["Tile", "平铺"],
-  spacing: ["Spacing (pixels)", "间距（像素）"], grid: ["Grid", "网格"], over: ["Normal", "正常"],
+  horizontal: ["Horizontal", "水平"], vertical: ["Vertical", "垂直"], tile: ["Grid", "网格"],
+  spacing: ["Grid spacing (pixels)", "网格间距 (像素)"], grid: ["Grid", "网格"], over: ["None", "无"],
   previous: ["Previous tab", "上一个标签"], next: ["Next tab", "下一个标签"],
 }
 

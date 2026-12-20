@@ -1,6 +1,8 @@
 import { colorScheme, effect, Image, signal, Text, View } from "nsh"
-import { Button, Dialog, Input, Slider } from "nsh/base"
-import { Tip } from "../../../components/UI"
+import { Button, Input } from "nsh/base"
+import compare from "../../../../assets/icons/image-compare.svg"
+import trend from "../../../../assets/icons/image-trend.svg"
+import { ImageViewer, Tip } from "../../../components/UI"
 import folder from "../../../../assets/icons/element-plus/FolderOpened.svg"
 import picture from "../../../../assets/icons/element-plus/Picture.svg"
 import play from "../../../../assets/icons/element-plus/VideoPlay.svg"
@@ -25,7 +27,12 @@ function Details(p: { info?: ImageInfo; original: boolean; basic: boolean }) {
   return (
     <View
       style={p.original ? undefined : surface(false)}
-      class={"gap-1.5 rounded-lg border p-3 xl:flex-1 " + (p.original ? "border-border bg-muted" : "border-input bg-accent")}
+      class={
+        "gap-1.5 rounded-lg border p-3 xl:flex-1 " +
+        (p.original
+          ? "border-[#e5e7eb] bg-[#f9fafb] dark:border-border dark:bg-muted"
+          : "border-[#bfdbfe] dark:border-input bg-accent")
+      }
     >
       <View class="mb-0.5 flex-row items-center gap-1">
         <View class={"size-2 rounded-full " + (p.original ? "bg-success" : "bg-primary")} />
@@ -35,7 +42,9 @@ function Details(p: { info?: ImageInfo; original: boolean; basic: boolean }) {
         <Text
           class={
             "rounded-full px-2 py-1 text-xs font-medium " +
-            (p.original ? "bg-accent text-primary" : "bg-success-alert text-success-label")
+            (p.original
+              ? "bg-[#dbeafe] text-[#1d4ed8] dark:bg-accent dark:text-primary"
+              : "bg-[#dcfce7] text-[#15803d] dark:bg-success-alert dark:text-success-label")
           }
         >
           {p.info?.format.toUpperCase()}
@@ -58,8 +67,8 @@ function Details(p: { info?: ImageInfo; original: boolean; basic: boolean }) {
 function Metric(p: { name: string; value: string; emphasis?: string }) {
   return (
     <View class="flex-1 items-center gap-1">
-      <Text class="text-xs text-muted-foreground">{label(p.name)}</Text>
-      <Text class={p.emphasis ? "text-lg font-bold " + p.emphasis : "text-sm font-medium text-foreground"}>{p.value}</Text>
+      <Text class="text-xs text-[#6b7280] dark:text-muted-foreground">{label(p.name)}</Text>
+      <Text class={p.emphasis ? "text-lg font-semibold " + p.emphasis : "text-sm font-medium text-foreground"}>{p.value}</Text>
     </View>
   )
 }
@@ -76,14 +85,14 @@ function Stats(p: { data?: ImagePreview; basic: boolean }) {
         <Details info={p.data?.original} original basic={p.basic} />
         <Details info={p.data?.result} original={false} basic={p.basic} />
       </View>
-      <View class="gap-3 rounded-lg border border-input bg-accent p-4" style={surface(true)}>
+      <View class="gap-3 rounded-lg border border-[#e0e7ff] dark:border-input bg-accent p-4" style={surface(true)}>
         <View class="flex-row items-center gap-2">
-          <Text class="text-base text-primary">↗</Text>
+          <Image src={trend} class="size-4 tint-[#6366f1]" />
           <Text class="flex-1 text-sm font-medium text-foreground">{label("compressionResult")}</Text>
           <Text
             class={
               "rounded-full px-2 py-1 text-xs font-medium " +
-              (reduced() ? "bg-success-alert text-success-label" : "bg-card text-destructive")
+              (reduced() ? "bg-[#dcfce7] text-[#15803d] dark:bg-success-alert dark:text-success-label" : "bg-card text-destructive")
             }
           >
             {reduced() && p.basic ? "✓ " : ""}
@@ -92,8 +101,12 @@ function Stats(p: { data?: ImagePreview; basic: boolean }) {
         </View>
         <View class="gap-3 xl:flex-row">
           <View class="flex-row gap-3 xl:flex-1">
-            <Metric name="compressionRatio" value={ratio()} emphasis={reduced() ? "text-success" : "text-destructive"} />
-            <Metric name="sizeReduction" value={kb(delta())} emphasis="text-primary" />
+            <Metric
+              name="compressionRatio"
+              value={ratio()}
+              emphasis={reduced() ? "text-[#16a34a] dark:text-success" : "text-destructive"}
+            />
+            <Metric name="sizeReduction" value={kb(delta())} emphasis="text-[#2563eb] dark:text-primary" />
           </View>
           <View class="flex-row gap-3 xl:flex-1">
             <Metric name="originalSize" value={kb(before())} />
@@ -122,6 +135,8 @@ function Compare(p: { data?: ImagePreview; slider: boolean }) {
   const split = signal(50)
   const width = signal(0)
   const enlarged = signal("")
+  let anchor = 0
+  const info = () => (enlarged() === "before" ? p.data?.original : p.data?.result)
   const cut = () => (width() * split()) / 100
   effect(() => {
     if (p.data?.previewId) split.set(50)
@@ -163,40 +178,59 @@ function Compare(p: { data?: ImagePreview; slider: boolean }) {
           <View class="absolute bottom-0 left-0 top-0 overflow-hidden" style={{ width: cut() }}>
             <Image src={p.data?.before} class="h-full shrink-0 object-contain" style={{ width: width() }} />
           </View>
-          <View class="absolute bottom-0 top-0 w-0.5 bg-primary" style={{ left: cut() - 1 }} />
-          <Slider
-            testID="image-compress-comparison"
-            accessibilityLabel={label("dragSliderPrompt")}
-            value={split()}
-            onChange={({ value }) => {
-              if (typeof value === "number") split.set(value)
-            }}
-            class="absolute inset-0 h-full w-full"
-            trackClass="h-full w-full justify-center"
-            indicatorClass="h-1"
-            thumbClass="h-12 w-8 items-center justify-center rounded-lg border-2 border-primary-foreground bg-primary shadow-lg"
-            renderThumb={() => <Text class="text-lg font-bold text-primary-foreground">‹ ›</Text>}
+          <Button
+            testID="image-compress-split-before"
+            class="absolute bottom-0 left-0 top-0"
+            style={{ width: cut() }}
+            accessibilityLabel={label("original")}
+            onPress={() => enlarged.set("before")}
           />
+          <Button
+            testID="image-compress-split-after"
+            class="absolute bottom-0 right-0 top-0"
+            style={{ left: cut() }}
+            accessibilityLabel={label("effect")}
+            onPress={() => enlarged.set("after")}
+          />
+          <View
+            testID="image-compress-comparison"
+            class="absolute bottom-0 top-0 w-8 items-center justify-center"
+            style={{ left: cut() - 16 }}
+            accessibilityLabel={label("dragSliderPrompt")}
+            onStartShouldSetResponder={() => true}
+            onResponderGrant={(e) => {
+              anchor = e.pageX - cut()
+            }}
+            onResponderMove={(e) => split.set(Math.min(100, Math.max(0, ((e.pageX - anchor) * 100) / width())))}
+          >
+            <View
+              class="absolute bottom-0 top-0 w-2"
+              style={{ backgroundImage: "linear-gradient(90deg, transparent 0%, #3b82f655 50%, transparent 100%)" }}
+            />
+            <View
+              class="h-12 w-8 items-center justify-center rounded-lg border-2 border-white bg-[#2455dc] shadow-lg"
+              style={{ backgroundImage: "linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%)" }}
+            >
+              <Image src={compare} class="size-4 tint-white" />
+            </View>
+          </View>
         </View>
         <View class="gap-2 border-t border-border p-3">
           <View class="flex-row justify-between">
             <Legend before onPress={() => enlarged.set("before")} />
             <Legend before={false} onPress={() => enlarged.set("after")} />
           </View>
-          <Text class="text-center text-xs text-muted-foreground">{label("dragSliderPrompt")}</Text>
+          <Text class="text-center text-xs text-[#6b7280] dark:text-muted-foreground">{label("dragSliderPrompt")}</Text>
         </View>
       </If>
-      <Dialog
-        open={!!enlarged()}
-        onOpenChange={({ open }) => {
-          if (!open) enlarged.set("")
-        }}
-        class="h-[90%] w-[90%]"
-      >
-        <Button class="flex-1" onPress={() => enlarged.set("")}>
-          <Image class="h-full w-full object-contain" src={enlarged() === "before" ? p.data?.before : p.data?.after} />
-        </Button>
-      </Dialog>
+      <If when={!!enlarged() && !!p.data}>
+        <ImageViewer
+          src={(enlarged() === "before" ? p.data?.before : p.data?.after) ?? ""}
+          width={info()?.width ?? 1}
+          height={info()?.height ?? 1}
+          onClose={() => enlarged.set("")}
+        />
+      </If>
     </View>
   )
 }

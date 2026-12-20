@@ -294,50 +294,52 @@ export function createImageCompressTool(client: ToolClient) {
             else={
               <Each of={[active()]} key={(name) => name}>
                 {(page) => (
-                  <Scroll
-                    testID="image-compress-config-scroll"
-                    class="min-h-0 flex-1"
-                    contentOffset={{ y: offsets.get(page()) ?? 0 }}
-                    onScroll={({ offset }) => offsets.set(page(), offset.y)}
-                  >
-                    <View class="gap-4 p-6">
-                      <If when={page() === "basic"}>
-                        <Basic state={state} />
-                      </If>
-                      <If when={page() === "compress"}>
-                        <Heading title={tr("compressConfig.title")} />
-                        <View class="flex-row border-b border-input">
-                          <Each of={codecs} key={(item) => item}>
-                            {(item) => (
-                              <Button
-                                testID={"image-compress-codec-" + item()}
-                                class="h-10 justify-center border-l border-t border-input px-4"
-                                onPress={() => codec.set(item())}
-                              >
-                                <Text class={codec() === item() ? "text-sm text-primary" : "text-sm text-muted-foreground"}>
-                                  {tr("formats." + item())}
-                                </Text>
-                              </Button>
-                            )}
-                          </Each>
-                        </View>
-                        <Compression state={state} format={codec()} />
-                        <CommonCompression state={state} />
-                      </If>
-                      <If when={page() === "effects"}>
-                        <Effects state={state} />
-                      </If>
-                      <If when={page() === "watermark"}>
-                        <Watermark state={state} />
-                      </If>
-                      <If when={page() === "texture"}>
-                        <Texture state={state} />
-                      </If>
-                      <If when={(page() !== "watermark" && page() !== "texture") || state.get(page() + ".enabled") === true}>
-                        <Preview state={state} kind={page()} format={codec()} />
-                      </If>
-                    </View>
-                  </Scroll>
+                  <View class="min-h-0 flex-1 p-6">
+                    <Scroll
+                      testID="image-compress-config-scroll"
+                      class="min-h-0 flex-1"
+                      contentOffset={{ y: offsets.get(page()) ?? 0 }}
+                      onScroll={({ offset }) => offsets.set(page(), offset.y)}
+                    >
+                      <View class={page() === "texture" || page() === "watermark" ? "gap-6" : "gap-4"}>
+                        <If when={page() === "basic"}>
+                          <Basic state={state} />
+                        </If>
+                        <If when={page() === "compress"}>
+                          <Heading title={tr("compressConfig.title")} />
+                          <View class="flex-row border-b border-input">
+                            <Each of={codecs} key={(item) => item}>
+                              {(item) => (
+                                <Button
+                                  testID={"image-compress-codec-" + item()}
+                                  class="h-10 justify-center border-l border-t border-input px-4"
+                                  onPress={() => codec.set(item())}
+                                >
+                                  <Text class={codec() === item() ? "text-sm text-primary" : "text-sm text-muted-foreground"}>
+                                    {tr("formats." + item())}
+                                  </Text>
+                                </Button>
+                              )}
+                            </Each>
+                          </View>
+                          <Compression state={state} format={codec()} />
+                          <CommonCompression state={state} />
+                        </If>
+                        <If when={page() === "effects"}>
+                          <Effects state={state} />
+                        </If>
+                        <If when={page() === "watermark"}>
+                          <Watermark state={state} />
+                        </If>
+                        <If when={page() === "texture"}>
+                          <Texture state={state} />
+                        </If>
+                        <If when={(page() !== "watermark" && page() !== "texture") || state.get(page() + ".enabled") === true}>
+                          <Preview state={state} kind={page()} format={codec()} />
+                        </If>
+                      </View>
+                    </Scroll>
+                  </View>
                 )}
               </Each>
             }

@@ -85,6 +85,11 @@ export function createImageController(client: ToolClient) {
 
   function edit(key: string, value: Value) {
     if (loading()) return
+    if (!value && (key === "watermark.enabled" || key === "texture.enabled")) {
+      const kind = key.split(".")[0]
+      generations.set(kind, (generations.get(kind) ?? 0) + 1)
+      put(kind, emptyPreview)
+    }
     const next = replace(config(), key.split("."), value)
     config.set(next)
     pending = pending.then(async () => { await client.specific("imageCompressSaveSettings", { config: JSON.stringify(next) }) })

@@ -1,24 +1,15 @@
+import { t } from "../../../lang"
+import close from "../../../../assets/icons/element-plus/Close.svg"
+import plus from "../../../../assets/icons/element-plus/Plus.svg"
+import minus from "../../../../assets/icons/element-plus/Minus.svg"
+import picture from "../../../../assets/icons/element-plus/Picture.svg"
 import arrow from "../../../../assets/icons/element-plus/ArrowRight.svg"
 import { Image, Text, View } from "nsh"
-import {
-  Button,
-  Checkbox,
-  NumberInput,
-  Radio,
-  RadioGroup,
-  ColorField,
-  ColorPicker,
-  ColorSlider,
-  ColorSwatch,
-  Input,
-  Select,
-  Slider,
-} from "nsh/base"
-import { Check, Toggle, Action } from "../../../components/UI"
+import { Button, Checkbox, NumberInput, Radio, RadioGroup, Input, Select, Slider } from "nsh/base"
+import { Check, Toggle, ColorPicker } from "../../../components/UI"
 import type { Controller } from "./Controller"
 import { tr } from "./Labels"
 
-const field = "h-8 min-w-0 rounded border border-input bg-card px-2 text-sm text-foreground"
 const labelClass = "text-sm text-foreground"
 
 export function Heading(p: { title: string }) {
@@ -35,6 +26,7 @@ function Group(p: { divider?: boolean; title: string; children?: import("nsh").J
 }
 
 const spin = "w-8 h-[15px] bg-muted border-input items-center justify-center disabled:opacity-40 hover:bg-accent"
+const side = "h-[30px] w-8 items-center justify-center bg-muted border-input disabled:opacity-40 hover:bg-accent"
 const limits: Record<string, number[]> = {
   width: [1, 9999],
   height: [1, 9999],
@@ -87,42 +79,21 @@ function Editor(p: { state: Controller; name: string; label: string; numeric?: b
         else={
           <If
             when={p.name.toLowerCase().endsWith("color")}
-            else={
-              <Input
-                class={field}
-                testID={"image-compress-field-" + p.name}
-                value={current()}
-                disabled={disabled()}
-                accessibilityLabel={p.label}
-                placeholder={p.placeholder}
-                onChange={({ value }) => p.state.edit(p.name, value)}
-              />
-            }
+            else={<EditableField state={p.state} name={p.name} label={p.label} placeholder={p.placeholder} />}
           >
             <ColorPicker
+              testID={"image-compress-field-" + p.name}
+              label={p.label}
               value={current()}
-              format="hex"
-              class="flex-row items-center gap-2"
-              onChange={(e) => p.state.edit(p.name, e.formatted)}
-            >
-              <ColorSwatch class="size-7 rounded border border-input" />
-              <ColorField format="hex" accessibilityLabel={p.label} class={field + " w-24"} />
-              <Each of={["hue", "alpha"] as const} key={(c) => c}>
-                {(c) => (
-                  <ColorSlider
-                    channel={c()}
-                    accessibilityLabel={p.label}
-                    class="h-6 min-w-8 flex-1 justify-center"
-                    trackClass="h-2 rounded-full"
-                    thumbClass="size-4 rounded-full border-2 border-input"
-                  />
-                )}
-              </Each>
-            </ColorPicker>
+              alpha={p.name !== "border.color"}
+              disabled={disabled()}
+              onChange={(value) => p.state.edit(p.name, value)}
+              onClear={() => p.state.edit(p.name, p.name === "border.color" ? "#BDBDBD" : null)}
+            />
           </If>
         }
       >
-        <View class="flex-row items-center gap-4">
+        <View class="flex-row items-center gap-[30px]">
           <If when={!simple()}>
             <Slider
               class="min-w-8 flex-1"
@@ -136,15 +107,15 @@ function Editor(p: { state: Controller; name: string; label: string; numeric?: b
                 if (typeof value === "number") set(value)
               }}
               trackClass="h-8 justify-center"
-              indicatorClass="h-1.5 rounded-full bg-border"
-              rangeClass="bg-primary"
-              thumbClass="size-4 rounded-full border-2 border-primary bg-card"
+              indicatorClass="h-1.5 rounded-full bg-[#e8eff7] dark:bg-input"
+              rangeClass={disabled() ? "bg-disabled" : "bg-primary"}
+              thumbClass={"size-5 rounded-full border-2 bg-card " + (disabled() ? "border-disabled" : "border-primary")}
             />
           </If>
           <NumberInput
             testID={"image-compress-field-" + p.name}
             accessibilityLabel={p.label}
-            controlsRight
+            controlsRight={simple()}
             min={range()[0]}
             max={range()[1]}
             step={step()}
@@ -156,15 +127,27 @@ function Editor(p: { state: Controller; name: string; label: string; numeric?: b
               else if (simple()) p.state.edit(p.name, null)
             }}
             class={
-              (simple() ? "flex-1" : "w-28") +
+              (simple() ? "flex-1" : "w-[130px]") +
               " h-8 flex-row items-center overflow-hidden rounded border border-input bg-card focus-within:border-primary disabled:bg-muted"
             }
             inputClass="h-[30px] min-w-0 flex-1 text-center text-sm text-foreground disabled:text-disabled"
-            controlsClass="border-l border-input"
-            incrementButtonClass={spin + " border-b"}
-            decrementButtonClass={spin}
-            incrementButton={<Image src={arrow} class="size-3 -rotate-90 tint-foreground" />}
-            decrementButton={<Image src={arrow} class="size-3 rotate-90 tint-foreground" />}
+            controlsClass={simple() ? "border-l border-input" : ""}
+            incrementButtonClass={simple() ? spin + " border-b" : side + " border-l"}
+            decrementButtonClass={simple() ? spin : side + " border-r"}
+            incrementButton={
+              !simple() ? (
+                <Image src={plus} class="size-3.5 tint-foreground" />
+              ) : (
+                <Image src={arrow} class="size-3 -rotate-90 tint-foreground" />
+              )
+            }
+            decrementButton={
+              !simple() ? (
+                <Image src={minus} class="size-3.5 tint-foreground" />
+              ) : (
+                <Image src={arrow} class="size-3 rotate-90 tint-foreground" />
+              )
+            }
           />
         </View>
       </If>
@@ -178,7 +161,7 @@ function Radios(p: { state: Controller; name: string; label: string; choices: Ch
   return (
     <View class="gap-2">
       <Text class={labelClass}>{p.label}</Text>
-      <RadioGroup axis="horizontal" class="flex-row gap-6" accessibilityLabel={p.label}>
+      <RadioGroup axis="horizontal" class="flex-row gap-[30px]" accessibilityLabel={p.label}>
         <Each of={p.choices} key={(choice) => choice[0]}>
           {(choice) => (
             <Radio
@@ -218,10 +201,10 @@ function ChoiceField(p: { state: Controller; name: string; label: string; choice
             if (value === "custom") p.state.edit("texture.customImage", "")
             else {
               p.state.edit("texture.color", "rgba(255,255,255,0.4)")
-              p.state.edit("texture.size", value === "line" ? 30 : 20)
-              p.state.edit("texture.lineWidth", 1)
-              p.state.edit("texture.dotSize", 2)
-              p.state.edit("texture.intensity", 0.05)
+              if (value !== "noise") p.state.edit("texture.size", value === "line" ? 30 : 20)
+              if (value === "grid" || value === "line") p.state.edit("texture.lineWidth", 1)
+              if (value === "dot") p.state.edit("texture.dotSize", 2)
+              if (value === "noise") p.state.edit("texture.intensity", 0.05)
             }
           }
         }}
@@ -278,23 +261,53 @@ function Enabled(p: { state: Controller; name: string; label: string }) {
   )
 }
 
+function EditableField(p: { state: Controller; name: string; label: string; placeholder?: string; asset?: boolean }) {
+  const value = () => String(p.state.get(p.name) ?? "")
+  return (
+    <View
+      class={
+        "h-8 flex-row items-center overflow-hidden rounded border border-input bg-card focus-within:border-primary " +
+        (p.asset ? "min-w-0 flex-1 rounded-r-none border-r-0" : "")
+      }
+    >
+      <Input
+        class="h-[30px] min-w-0 flex-1 px-2 text-sm text-foreground"
+        accessibilityLabel={p.label}
+        testID={"image-compress-field-" + p.name}
+        value={value()}
+        disabled={p.state.loading()}
+        placeholder={p.placeholder}
+        onChange={({ value }) => p.state.edit(p.name, value)}
+      />
+      <If when={!!value() && (p.asset || p.name === "watermark.content.text")}>
+        <Button
+          testID={"image-compress-clear-" + p.name}
+          accessibilityLabel={t("clear")}
+          class="size-7 items-center justify-center rounded-full hover:bg-muted"
+          onPress={() => p.state.edit(p.name, "")}
+        >
+          <Image src={close} class="size-3.5 tint-muted-foreground" />
+        </Button>
+      </If>
+    </View>
+  )
+}
+
 function Asset(p: { state: Controller; name: string; label: string }) {
   return (
     <View class="gap-2">
       <Text class={labelClass}>{p.label}</Text>
-      <View class="flex-row items-center gap-2">
-        <Input
-          class={field + " flex-1"}
-          value={String(p.state.get(p.name) ?? "")}
-          readonly
-          placeholder={tr("preview.selectImageFile")}
-        />
-        <Action
-          id={"image-compress-asset-" + p.name}
-          label={tr("preview.selectImageFile")}
+      <View class="flex-row items-center">
+        <EditableField state={p.state} name={p.name} label={p.label} asset placeholder={tr("preview.selectImageFile")} />
+        <Button
+          class="h-8 w-[46px] items-center justify-center rounded-r border border-input bg-muted"
+          testID={"image-compress-asset-" + p.name}
+          accessibilityLabel={tr("preview.selectImageFile")}
           disabled={p.state.picking()}
           onPress={() => void p.state.pickOverlay(p.name)}
-        />
+        >
+          <Image src={picture} class="size-4 tint-muted-foreground" />
+        </Button>
       </View>
     </View>
   )
@@ -461,6 +474,23 @@ export function Effects(p: { state: Controller }) {
   )
 }
 
+function PositionMark(p: { x: string; y: string; selected: boolean }) {
+  const bar = () => (p.selected ? "bg-[#60a5fa]" : "bg-[#94a3b8]")
+  return (
+    <View class="flex-1">
+      <If when={p.y !== "middle"}>
+        <View class={"absolute h-[5px] w-full rounded-sm " + (p.y === "top" ? "top-0 " : "bottom-0 ") + bar()} />
+      </If>
+      <If when={p.x !== "center"}>
+        <View class={"absolute w-[5px] h-full rounded-sm " + (p.x === "left" ? "left-0 " : "right-0 ") + bar()} />
+      </If>
+      <If when={p.x === "center" && p.y === "middle"}>
+        <View class={"flex-1 rounded-[5px] border-[5px] " + (p.selected ? "border-[#60a5fa]" : "border-[#94a3b8]")} />
+      </If>
+    </View>
+  )
+}
+
 export function Watermark(p: { state: Controller }) {
   const label = (key: string) => tr("watermarkConfig." + key)
   return (
@@ -489,14 +519,23 @@ export function Watermark(p: { state: Controller }) {
               <View class="gap-4 xl:flex-row">
                 <Editor state={p.state} name="watermark.content.opacity" label={tr("effectsConfig.opacity")} numeric />
                 <View class="flex-1 gap-2">
-                  <Check
-                    checked={p.state.get("watermark.content.backgroundColor") !== "transparent"}
-                    label={label("enableBackground")}
-                    onChange={(value) => p.state.edit("watermark.content.backgroundColor", value ? "#00000080" : "transparent")}
-                  />
-                  <If when={p.state.get("watermark.content.backgroundColor") !== "transparent"}>
-                    <Editor state={p.state} name="watermark.content.backgroundColor" label={label("backgroundColor")} />
-                  </If>
+                  <Text class={labelClass}>{label("backgroundColor")}</Text>
+                  <View class="flex-row items-center gap-2">
+                    <ColorPicker
+                      testID="image-compress-field-watermark.content.backgroundColor"
+                      label={label("backgroundColor")}
+                      alpha
+                      value={String(p.state.get("watermark.content.backgroundColor"))}
+                      disabled={p.state.get("watermark.content.backgroundColor") === "transparent"}
+                      onChange={(v) => p.state.edit("watermark.content.backgroundColor", v)}
+                      onClear={() => p.state.edit("watermark.content.backgroundColor", "transparent")}
+                    />
+                    <Check
+                      checked={p.state.get("watermark.content.backgroundColor") !== "transparent"}
+                      label={label("enableBackground")}
+                      onChange={(value) => p.state.edit("watermark.content.backgroundColor", value ? "#00000080" : "transparent")}
+                    />
+                  </View>
                 </View>
               </View>
             </View>
@@ -521,10 +560,10 @@ export function Watermark(p: { state: Controller }) {
                       {(h) => (
                         <Button
                           class={
-                            "size-9 items-center justify-center rounded border border-input hover:bg-accent " +
+                            "size-[37px] rounded-[5px] hover:bg-accent " +
                             (p.state.get("watermark.position.horizontal") === h() && p.state.get("watermark.position.vertical") === v()
-                              ? "bg-primary"
-                              : "bg-muted")
+                              ? "bg-[#bfdbfe] dark:bg-primary"
+                              : "bg-[#e2e8f0] dark:bg-muted")
                           }
                           accessibilityLabel={tr(v()) + " " + tr(h())}
                           onPress={() => {
@@ -532,7 +571,14 @@ export function Watermark(p: { state: Controller }) {
                             p.state.edit("watermark.position.vertical", v())
                           }}
                         >
-                          <View class="size-1.5 rounded-full bg-foreground" />
+                          <PositionMark
+                            x={h()}
+                            y={v()}
+                            selected={
+                              p.state.get("watermark.position.horizontal") === h() &&
+                              p.state.get("watermark.position.vertical") === v()
+                            }
+                          />
                         </Button>
                       )}
                     </Each>
@@ -581,13 +627,11 @@ export function Texture(p: { state: Controller }) {
         </If>
         <Group title={label("textureParameters")}>
           <View class="gap-4">
-            <If when={p.state.get("texture.type") !== "custom"}>
-              <Editor state={p.state} name="texture.color" label={label("textureColor")} />
-            </If>
+            <Editor state={p.state} name="texture.color" label={label("textureColor")} />
             <Editor state={p.state} name="texture.opacity" label={tr("effectsConfig.opacity")} numeric />
             <If when={["grid", "line"].includes(String(p.state.get("texture.type")))}>
-              <Editor state={p.state} name="texture.size" label={tr("spacing")} numeric />
               <Editor state={p.state} name="texture.lineWidth" label={label("lineWidth")} numeric />
+              <Editor state={p.state} name="texture.size" label={tr("spacing")} numeric />
             </If>
             <If when={p.state.get("texture.type") === "dot"}>
               <Editor state={p.state} name="texture.dotSize" label={label("dotSize")} numeric />
