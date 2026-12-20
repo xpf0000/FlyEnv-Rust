@@ -8,6 +8,17 @@ pub fn samples(app: &AppContext) -> Value {
             .unwrap();
         json!({"args": args, "result": serde_json::from_str::<Value>(&actual).unwrap()})
     };
+    let source = tempfile::NamedTempFile::new().unwrap();
+    let stat = sample("fileStat", json!({"path": source.path()}));
+    let inspect = sample("fileHashes", json!({"id":stat["result"]["id"]}));
+    assert_eq!(inspect["result"]["md5"], "d41d8cd98f00b204e9800998ecf8427e");
+    let again = sample("fileStat", stat["args"].clone());
+    let cancel = sample("cancelFileInfo", json!({"id":again["result"]["id"]}));
+    assert_eq!(cancel["result"], true);
+    assert!(
+        app.request("tools.ext.fileStat", r#"{"path":"/","extra":1}"#)
+            .is_err()
+    );
     let rsa = if cfg!(target_os = "macos") {
         assert!(
             app.request("tools.ext.startRsa", r#"{"bits":513}"#)
@@ -267,7 +278,7 @@ pub fn samples(app: &AppContext) -> Value {
     assert!(exported.is_file());
     let capture = sample("capturer", json!({"action":"load","key":[],"dir":"","name":"","chinese":false}));
     assert_eq!(capture["result"]["name"], "flyenv-capturer-{timestamp}");
-    let mut operations = json!({"generateQr":qr,"capturer":capture,"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"jwtSign":signed,"jwtRead":parsed,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply});
+    let mut operations = json!({"fileStat":stat,"fileHashes":inspect,"cancelFileInfo":cancel,"generateQr":qr,"capturer":capture,"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"jwtSign":signed,"jwtRead":parsed,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply});
     let ssl = json!({"domains":"*.mydomain.tld\nmydomain.tld","root":"","savePath":output});
     operations["sslMake"] = if cfg!(target_os = "macos") {
         sample("sslMake", ssl)

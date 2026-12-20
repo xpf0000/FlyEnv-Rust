@@ -155,7 +155,31 @@ export interface CaptureState {
   locked: boolean
   active: boolean
 }
+export interface FileSelection {
+  path: string
+}
+export interface FileJob {
+  id: number
+}
+export interface FileStats {
+  id: number
+  size: number
+  birth: number
+  change: number
+  access: number
+  modified: number
+}
+export interface FileHashes {
+  md5: string
+  sha1: string
+  sha256: string
+  sha512: string
+  sha512Base64: string
+}
 export interface Operations {
+  fileStat: { args: FileSelection; result: FileStats }
+  fileHashes: { args: FileJob; result: FileHashes }
+  cancelFileInfo: { args: FileJob; result: boolean }
   sslMake: { args: SslRequest; result: string }
   systemEnvFiles: { args: NoArgs; result: SystemEnvFiles }
   systemEnvRead: { args: SystemEnvPath; result: SystemEnvDocument }

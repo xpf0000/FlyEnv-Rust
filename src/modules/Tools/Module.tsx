@@ -1,3 +1,4 @@
+import { createFileInfoTool } from "./FileInfo"
 import { createSslTool } from "./SSLMake"
 import { createSystemEnvTool } from "./SystemEnv"
 import { base64FileTool } from "./Base64FileConverter"
@@ -42,7 +43,7 @@ export function createToolsModule(): ModuleDefinition {
     ...(platform.os === "macos" ? [createRsaTool(client)] : []), timestampTool,
     createUrlTool(client), createBase64Tool(client), base64FileTool, createUriTool(client),
     createJsonConverterTool(client), ...(platform.os === "macos" ? [createSystemEnvTool(client), ssl] : []),
-    createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool, createRegexTester(),
+    createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool, createRegexTester(), createFileInfoTool(client),
     createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(), createJwtTool(client),
     createQrTool(client),
     createWifiQrTool(client),

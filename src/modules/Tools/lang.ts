@@ -1,6 +1,8 @@
 import { registerMessages, t } from "../../lang"
 
 registerMessages("tools", {
+  toolFileInfo: ["File Info", "文件信息"],
+  fileInfoError: ["Could not read the file. Select it again to retry.", "无法读取文件，请重新选择后重试。"],
   toolSSL: ["SSL Certificate Generator", "SSL证书"],
   sslGenerate: ["Generate", "生成"],
   sslPrompt: ["Prompt", "提示"],

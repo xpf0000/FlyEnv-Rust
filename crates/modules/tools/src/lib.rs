@@ -2,6 +2,7 @@
 mod capturer;
 mod converters;
 mod encrypt_decrypt_text;
+mod file_info;
 mod image_compress;
 mod json_converter;
 mod jwt;
@@ -110,6 +111,7 @@ struct CustomChange {
 }
 
 pub struct Tools {
+    inspector: file_info::Inspector,
     rsa: rsa::Generator,
     capture: std::sync::Arc<capturer::Capture>,
     images: image_compress::Images,
@@ -122,6 +124,7 @@ impl Tools {
         let owner = ManagedDirectory::open(root, MANIFEST.type_flag)?;
         owner.mark_initialized()?;
         Ok(Self {
+            inspector: file_info::Inspector::default(),
             rsa: rsa::Generator::default(),
             capture: capturer::Capture::new(&owner.path, || Ok(false)),
             images: image_compress::Images::new(&owner.path),
@@ -293,6 +296,7 @@ impl Tools {
 
 impl SoftwareModule for Tools {
     fn shutdown(&self) -> Result<()> {
+        self.inspector.stop()?;
         self.rsa.stop()
     }
 
@@ -322,6 +326,9 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("convertBase64", converters::convert),
             ModuleOperation::new("parseUrl", converters::url),
             ModuleOperation::new("convertUriComponent", converters::uri_component),
+            ModuleOperation::new("fileStat", |args| self.inspector.stat(args)),
+            ModuleOperation::new("fileHashes", |args| self.inspector.hash(args)),
+            ModuleOperation::new("cancelFileInfo", |args| self.inspector.cancel(args)),
             ModuleOperation::new("hashText", converters::hash_text),
             ModuleOperation::new("jwtSign", jwt::sign),
             ModuleOperation::new("jwtRead", jwt::read),
