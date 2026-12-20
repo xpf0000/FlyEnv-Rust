@@ -33,6 +33,8 @@
 
 ## 按改动选择验证
 
+工具箱 → 开发 → SSL证书使用系统 /usr/bin/openssl。在隔离目录运行 `python3 -B tests/ui/verify-ssl.py wide narrow issue panels`，panels 使用辅助功能操作 AppKit 和 Finder。签发写入所选目录，复用根会更新其旁 .srl，测试不修改系统信任。[验收范围](v1/modules/sslmake.md)
+
 环境变量工具从 Tools → Development → System Env 进入。它直接读取用户 HOME 的配置，单设 FLYENV_POC_HOME 不隔离这些文件。用 `python3 -B tests/ui/verify-system-env.py save` 创建专用 HOME，其他用例见[验收索引](v1/evidence/macos/system-env/README.md)。
 
 在仓库根运行以下命令。macOS 原生测试需要图形登录会话；运行桌面用例前可执行 `export FLYENV_POC_HOME="$(mktemp -d)"`。每个并行应用实例使用独立目录，重启持久化测试则复用同一目录。完整 E2E 脚本自行创建目录和临时回环端口。

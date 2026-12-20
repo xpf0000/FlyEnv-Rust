@@ -1,0 +1,26 @@
+test ssl::tests::unsafe_or_ambiguous_input_does_not_write ... ok
+test ssl::tests::reuse_protects_originals_and_recovers ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 57 filtered out; finished in 0.50s
+Matched 81 DTOs/enums and 567 module methods.
+Cancelled the native AppKit open-panel
+Confirmed the exact private directory using the native AppKit chooser
+Cancelled the native AppKit open-panel
+Confirmed the private configuration in the native Open panel
+Finder selected the exact private tool export
+panels passed
+→ attached to macOS (xupengfeideMac-M1) (the development session on port 60321)
+generate {"x":1065.5,"y":96.5,"width":91.5,"height":32,"hidden":false,"clipped":false}
+domains {"x":563,"y":168,"width":594,"height":136,"hidden":false,"clipped":false}
+root {"x":563,"y":332,"width":548,"height":32,"hidden":false,"clipped":false}
+save {"x":563,"y":392,"width":548,"height":32,"hidden":false,"clipped":false}
+wide passed
+→ attached to macOS (xupengfeideMac-M1) (the development session on port 60349)
+generate {"x":697,"y":96.5,"width":60,"height":32,"hidden":false,"clipped":false}
+domains {"x":88,"y":168,"width":669,"height":136,"hidden":false,"clipped":false}
+root {"x":88,"y":332,"width":623,"height":32,"hidden":false,"clipped":false}
+save {"x":88,"y":392,"width":623,"height":32,"hidden":false,"clipped":false}
+narrow passed
+→ attached to macOS (xupengfeideMac-M1) (the development session on port 60391)
+issue passed
+✓ tests/ui/SSLMake.test.tsx › SSL2 keeps the submitted values and disables resubmission across remounts (5.0s)
+✓ 1 test: 1 passed, 0 failed (5.6s)

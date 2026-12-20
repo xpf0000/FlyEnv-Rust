@@ -8,6 +8,7 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
+| SSL证书工具 | [tool.SSLMake](modules/sslmake.md) macOS arm64 COMPLETE，5 项 VERIFIED，15/15 断言通过。 |
 | 正则测试 | [tool.regex-tester](modules/regex-tester.md) macOS arm64 COMPLETE，3 项 VERIFIED，11/11 断言通过。 |
 | 环境变量 | [tool.SystemEnv](modules/system-env.md) macOS arm64 COMPLETE，6 项 VERIFIED，16/16 通过。 |
 | JWT 编码/解码 | [tool.jwt-encoder-decoder](modules/jwt-encoder-decoder.md) macOS arm64 VERIFIED，3 项行为、13 条断言通过。 |

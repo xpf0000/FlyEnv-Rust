@@ -1,0 +1,21 @@
+import { expect, open, test } from "nsh/test"
+
+test("SSL2 keeps the submitted values and disables resubmission across remounts", async () => {
+  const app = await open("./SSLMakeProbe.tsx", { platform: "macos", width: 800, height: 600 })
+  await app.type("id:ssl-domains", "  local.test  ")
+  await app.type("id:ssl-save", "/tmp/original")
+  await app.press("id:ssl-generate")
+  expect(app.enabled("id:ssl-generate")).toBe(false)
+  await app.type("id:ssl-save", "-changed")
+  await app.press("id:toggle")
+  await app.press("id:toggle")
+  expect(app.value("id:ssl-save")).toBe("")
+  expect(app.enabled("id:ssl-generate")).toBe(false)
+  await app.type("id:ssl-save", "/new")
+  await app.press("id:finish")
+  await app.waitFor("id:ssl-alert")
+  await app.press("id:ssl-close")
+  expect(app.texts().includes("local.test /tmp/original")).toBe(true)
+  expect(app.value("id:ssl-save")).toBe("/new")
+  expect(app.enabled("id:ssl-generate")).toBe(true)
+})

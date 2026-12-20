@@ -1,0 +1,372 @@
+[
+  {
+    "id": "tool.SSLMake.SSL1",
+    "owner": "Tools · 入口与收藏",
+    "source": [
+      "src/render/components/Tools/Index.vue",
+      "src/render/components/Tools/SSLMake/Module.ts",
+      "src/render/components/Tools/SSLMake/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/SSLMake.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts"
+    ],
+    "acceptance": "docs/v1/modules/sslmake.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "flyenv-platform",
+      "/usr/bin/openssl"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-ssl-pre.md",
+      "post": "docs/v1/reviews/tools-ssl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/sslmake/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ssl.py wide narrow",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/sslmake/README.md"
+      }
+    },
+    "assertions": {
+      "SSL1.1": {
+        "check": "宽窗树入口、标题和图标",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "SSL1.2": {
+        "check": "窄窗搜索卡片及中文",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "SSL1.3": {
+        "check": "收藏重开并清空表单",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      }
+    }
+  },
+  {
+    "id": "tool.SSLMake.SSL2",
+    "owner": "Tools · 输入和提交",
+    "source": [
+      "src/render/components/Tools/Index.vue",
+      "src/render/components/Tools/SSLMake/Module.ts",
+      "src/render/components/Tools/SSLMake/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/SSLMake.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/sslmake.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "flyenv-platform",
+      "/usr/bin/openssl"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-ssl-pre.md",
+      "post": "docs/v1/reviews/tools-ssl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "4246bd4f 修复悬停与错误色、清除旧失败通知，复拍通过"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/sslmake/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ssl.py wide narrow panels",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/sslmake/README.md"
+      }
+    },
+    "assertions": {
+      "SSL2.1": {
+        "check": "两种尺寸主题、输入与滚动",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "SSL2.2": {
+        "check": "空提交红框与编辑恢复",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "SSL2.3": {
+        "check": "根和目录分别取消与确认",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "SSL2.4": {
+        "check": "延迟快照、禁用和重挂",
+        "status": "PASSED",
+        "level": "NSH delayed client fixture"
+      }
+    }
+  },
+  {
+    "id": "tool.SSLMake.SSL3",
+    "owner": "Tools · 根与叶",
+    "source": [
+      "src/render/components/Tools/Index.vue",
+      "src/render/components/Tools/SSLMake/Module.ts",
+      "src/render/components/Tools/SSLMake/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/SSLMake.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "crates/modules/tools/src/lib.rs",
+      "crates/modules/tools/src/ssl.rs",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/Wire.ts"
+    ],
+    "acceptance": "docs/v1/modules/sslmake.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "flyenv-platform",
+      "/usr/bin/openssl"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-ssl-pre.md",
+      "post": "docs/v1/reviews/tools-ssl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/sslmake/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ssl.py issue",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/sslmake/README.md"
+      }
+    },
+    "assertions": {
+      "SSL3.1": {
+        "check": "新建根与叶九文件、命名和权限",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "SSL3.2": {
+        "check": "链、钥证、公钥位数、签名与有效期",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "SSL3.3": {
+        "check": "critical、用途、SAN 顺序及回环",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      }
+    }
+  },
+  {
+    "id": "tool.SSLMake.SSL4",
+    "owner": "Tools · 复用与恢复",
+    "source": [
+      "src/render/components/Tools/Index.vue",
+      "src/render/components/Tools/SSLMake/Module.ts",
+      "src/render/components/Tools/SSLMake/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/SSLMake.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "crates/modules/tools/src/lib.rs",
+      "crates/modules/tools/src/ssl.rs",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/Wire.ts"
+    ],
+    "acceptance": "docs/v1/modules/sslmake.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "flyenv-platform",
+      "/usr/bin/openssl"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-ssl-pre.md",
+      "post": "docs/v1/reviews/tools-ssl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/sslmake/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ssl.py issue panels",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/sslmake/README.md"
+      }
+    },
+    "assertions": {
+      "SSL4.1": {
+        "check": "跨目录复用、仅变 srl、四项新文件",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "SSL4.2": {
+        "check": "无效目录无输出，复位重试",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "SSL4.3": {
+        "check": "危险输入、链接、冲突、错配、锁与恢复",
+        "status": "PASSED",
+        "level": "Rust macOS filesystem and OpenSSL"
+      }
+    }
+  },
+  {
+    "id": "tool.SSLMake.SSL5",
+    "owner": "Tools · 提示与定位",
+    "source": [
+      "src/render/components/Tools/Index.vue",
+      "src/render/components/Tools/SSLMake/Module.ts",
+      "src/render/components/Tools/SSLMake/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Tools/SSLMake.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/sslmake.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "flyenv-platform",
+      "/usr/bin/openssl"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-ssl-pre.md",
+      "post": "docs/v1/reviews/tools-ssl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "4246bd4f 修复悬停与错误色、清除旧失败通知，复拍通过"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/sslmake/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-ssl.py issue panels",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/sslmake/README.md"
+      }
+    },
+    "assertions": {
+      "SSL5.1": {
+        "check": "成功提示、旧错误清除和关闭",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "SSL5.2": {
+        "check": "确认定位外部根且不导入",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      }
+    }
+  }
+]

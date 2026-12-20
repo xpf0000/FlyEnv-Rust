@@ -6,11 +6,11 @@
 
 以下路径相对原版 src/render。以正式窗口 Tools 为起点，核对 components/Tools/Index.vue、SSLMake/{Module.ts,Index.vue}、style/{index,light,dark}.scss、util/Index.ts、core/Base.ts 及 src/lang/{en,zh}。
 
-1. SSL1　Development index 2，SSLMake，sslmake.svg，中文「SSL证书」英文「SSL Certificate Generator」。Tools 外层 p-5、卡片内 p-3、可折叠树 w-60、右区 p-4、工具条 pb-4。树、首页、搜索、收藏均走同一动态组件，like 插槽。切换工具卸载，表单初始三空、错误与 running 为假，未见草稿持久化。核对宽 800 与 1200、中英深浅、折叠和重开。共享外框复用现有证据，新增实际入口需同状态截图。
-2. SSL2　host-edit tools 纵排，固定 55px nav 左 text-xl 标题与收藏，右主按钮生成。下方 flex-1 滚动，main-wapper 内 gap-7 pt-7；六行不可缩放域名、可编辑根路径和保存路径，保留三个英文占位符，后两项追加目录图标。根单选 crt，保存选目录可新建，取消或空结果不改值。只有 trim 域名和非空保存路径必填，空显 #cc5441，任一字段改变清全部。检查粘贴、输入法、焦点、长路径、窄窗可滚动和编辑后重试。通过才 loading，字段原版仍可编辑。
-3. SSL3　域名换行分割逐项 trim 去空保序，首项去首个 *. 拼为「6位字母数字.域名」叶文件 stem 和 CN。空根在输出目录新建另一随机「6位.RootCA」，CN 为 Dev Root CA 加空格和根 stem。根 key/csr/cnf/crt，critical CA:TRUE、critical keyCertSign/cRLSign、SKI hash、AKI keyid:always,issuer。叶 ext/key/csr/crt，AKI keyid,issuer、CA:FALSE、digitalSignature/nonRepudiation/keyEncipherment/dataEncipherment，SAN 逐行 DNS.1 起含通配符，另加 IP.1 127.0.0.1。两者 RSA 2048 SHA256 3650 天。用隔离含空格目录实查链、扩展、有效期、钥证配对及产物。
-4. SSL4　已有根从所选路径取同 stem crt/key，根旁创建或更新 srl，独立输出目录仅写叶文件。重复签发核对序列变化及原根、旧叶不变。原版不存在根时在 cwd 按 basename 创建却从指定路径签发，异目录可能残留文件且失败。缺 key、错配、不可写、进程失败或最终缺叶 crt 均不得报成功；原版 catch 通用失败，finally 清 loading。无取消按钮；跨页工作需封存本次参数，避免重复提交、迟到回写和遗留进程。
-5. SSL5　原版 Base.Alert 使用 base.prompt、含根 stem 的 base.sslMakeAlert 与单确定按钮，finally 不等确认。关闭不定位，确定经 shell.showItemInFolder 定位根 crt，复用外部根时尤其注意目的地。原文提钥匙串和始终信任，实际不打开钥匙串、不自动信任、不安装。定位失败不撤销证书生成。
+1. tool.SSLMake.SSL1　Development index 2，SSLMake，sslmake.svg，中文「SSL证书」英文「SSL Certificate Generator」。Tools 外层 p-5、卡片内 p-3、可折叠树 w-60、右区 p-4、工具条 pb-4。树、首页、搜索、收藏均走同一动态组件，like 插槽。切换工具卸载，表单初始三空、错误与 running 为假，未见草稿持久化。核对宽 800 与 1200、中英深浅、折叠和重开。共享外框复用现有证据，新增实际入口需同状态截图。
+2. tool.SSLMake.SSL2　host-edit tools 纵排，固定 55px nav 左 text-xl 标题与收藏，右主按钮生成。下方 flex-1 滚动，main-wapper 内 gap-7 pt-7；六行不可缩放域名、可编辑根路径和保存路径，保留三个英文占位符，后两项追加目录图标。根单选 crt，保存选目录可新建，取消或空结果不改值。只有 trim 域名和非空保存路径必填，空显 #cc5441，任一字段改变清全部。检查粘贴、输入法、焦点、长路径、窄窗可滚动和编辑后重试。通过才 loading，字段原版仍可编辑。
+3. tool.SSLMake.SSL3　域名换行分割逐项 trim 去空保序，首项去首个 *. 拼为「6位字母数字.域名」叶文件 stem 和 CN。空根在输出目录新建另一随机「6位.RootCA」，CN 为 Dev Root CA 加空格和根 stem。根 key/csr/cnf/crt，critical CA:TRUE、critical keyCertSign/cRLSign、SKI hash、AKI keyid:always,issuer。叶 ext/key/csr/crt，AKI keyid,issuer、CA:FALSE、digitalSignature/nonRepudiation/keyEncipherment/dataEncipherment，SAN 逐行 DNS.1 起含通配符，另加 IP.1 127.0.0.1。两者 RSA 2048 SHA256 3650 天。用隔离含空格目录实查链、扩展、有效期、钥证配对及产物。
+4. tool.SSLMake.SSL4　已有根从所选路径取同 stem crt/key，根旁创建或更新 srl，独立输出目录仅写叶文件。重复签发核对序列变化及原根、旧叶不变。原版不存在根时在 cwd 按 basename 创建却从指定路径签发，异目录可能残留文件且失败。缺 key、错配、不可写、进程失败或最终缺叶 crt 均不得报成功；原版 catch 通用失败，finally 清 loading。无取消按钮；跨页工作需封存本次参数，避免重复提交、迟到回写和遗留进程。
+5. tool.SSLMake.SSL5　原版 Base.Alert 使用 base.prompt、含根 stem 的 base.sslMakeAlert 与单确定按钮，finally 不等确认。关闭不定位，确定经 shell.showItemInFolder 定位根 crt，复用外部根时尤其注意目的地。原文提钥匙串和始终信任，实际不打开钥匙串、不自动信任、不安装。定位失败不撤销证书生成。
 
 ## 历史与差异核销
 

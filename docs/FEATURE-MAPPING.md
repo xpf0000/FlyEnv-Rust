@@ -4,6 +4,8 @@
 
 ## 当前源码入口
 
+原版 `src/render/components/Tools/SSLMake/Index.vue` 对应 [SSL证书工具](../src/modules/Tools/SSLMake.tsx) 和 [本地签发](../crates/modules/tools/src/ssl.rs)。[macOS 验收](v1/modules/sslmake.md)
+
 | 第一轮 PoC 位置 | 当前实现 |
 |---|---|
 | `src/FlyEnv.tsx`、`src/navigation.ts` | [应用组合根](../src/app/Composition.ts)、[壳层和布局](../src/app/AppShell.tsx)、[模块注册](../src/core/AppModules.ts) |
