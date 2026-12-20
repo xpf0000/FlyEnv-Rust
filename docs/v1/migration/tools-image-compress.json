@@ -159,7 +159,7 @@
       {
         "stage": "post",
         "status": "RESOLVED",
-        "resolution": "目录和源身份核验、独立结果及备份覆写"
+        "resolution": "目录和源身份核验、独立结果及备份覆写。IMG-UI-07 关闭覆盖时同路径自动生成带编号的副本"
       }
     ]
   },

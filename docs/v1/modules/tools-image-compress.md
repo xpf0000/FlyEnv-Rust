@@ -30,3 +30,7 @@
 ### 2026-12-20 公共组件与样式增量
 
 从 1efe5f1f 到 e7c0b87d。settings、effects、preview 的 V1–V5 [复验记录](../evidence/macos/tools-image-compress/README.md)覆盖选色、清空、大图和图内拖动。公共 ImageViewer 按源尺寸布局已有预览，沿用单图 1 MiB 传输上限。公共 ColorPicker 组合 NSH 的色域、色相、透明度和文本输入，确认时提交。其他工具未接入。
+
+### IMG-UI-07 同目录另存
+
+11d0f754 修正 image-compress.batch。关闭覆盖且输出路径与该图自身重合时，自动另存为 `名称-compressed.扩展名`，已有文件继续用 `-compressed-2` 等编号。覆盖模式仍要求独立备份，多个来源争用同一目标仍拒绝。见[实窗结果](../evidence/macos/tools-image-compress/same-directory.png)。

@@ -52,3 +52,11 @@ macOS 15 arm64，中文浅色，1448 × 1055，生产 App.tsx 的工具箱入口
 - V3–V5。最终选色清空语义调整后单独执行 `python3 -B tests/ui/verify-tools-image-compress.py --controls-only`。拖选红色后确定，第二次改色用 Esc 取消，检查保存文件仍为红色。清空字色存 null，文字清空存空串。[选色弹层](watermark-color.png)与[纹理参数](texture-ok.png)使用隔离配置。显式透明仍可通过 alpha 调整。
 - 公共组件与清单检查通过。执行 `nsh check`、`nsh test tests/Gate0.test.tsx --target macos`、`nsh test tests/ui/EditorCommands.test.tsx --target macos`、`python3 scripts/check-architecture.py`、`python3 scripts/check-migration.py`。Windows、Linux 未运行。鼠标滚轮和键盘上下键缩放未单独实测。
 - 补验素材清除。切换图片水印，手动填入临时路径并点击清除，持久化 imagePath 为空串。
+
+### IMG-UI-07 同目录另存，macOS arm64
+
+9d709b5b 的旧断言将同目录另存列为失败。用户报告触发复验，新增回归先复现 Image destinations overlap，11d0f754 已修正。
+
+- `python3 -B tests/ui/verify-tools-image-compress.py --same-directory` 通过。[窗口](same-directory.png)中覆盖关闭，选择源目录，两份 64×32 PNG 均另存为 32×16，逐字节核对原图，损坏行独立报错且无输出。
+- `cargo test --locked -p flyenv-tools image_compress` 19 通过，显式追加 `image_compress::codec::tests::avif_lossless_pixel_roundtrip -- --ignored` 1 通过。含已有副本、重复运行、换格式、备份及多源冲突。
+- nsh check、架构与迁移检查通过。flyenv-tools 全目标 Clippy 普通模式通过，严格模式被 converters.rs 与 json_converter.rs 六条诊断阻断。ohmyrust doctor 和 deps 成功，仓库 audit 报 387 错误、214 警告。Windows 和 Linux 未运行。
