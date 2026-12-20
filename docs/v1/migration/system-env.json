@@ -1,0 +1,484 @@
+[
+  {
+    "id": "tool.SystemEnv.ENV01",
+    "owner": "Tools · 入口",
+    "source": [
+      "src/render/components/Tools/SystenEnv/Module.ts",
+      "src/render/components/Tools/SystenEnv/main.vue",
+      "src/render/components/Tools/SystenEnv/Index.vue",
+      "src/render/components/Tools/SystenEnv/edit.vue",
+      "src/fork/module/Tool/index.ts",
+      "src/fork/Fn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/SystemEnv.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/Wire.ts",
+      "crates/modules/tools/src/system_env.rs",
+      "crates/modules/tools/src/lib.rs",
+      "crates/core/src/command_env/mod.rs"
+    ],
+    "acceptance": "docs/v1/modules/system-env.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "core::files",
+      "command_env"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/system-env-pre.md",
+      "post": "docs/v1/reviews/system-env-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/system-env/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-system-env.py wide narrow favorite",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/system-env/README.md"
+      }
+    },
+    "assertions": {
+      "ENV01.1": {
+        "check": "Development 1、两种入口、标题无星",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "ENV01.2": {
+        "check": "目录收藏重开",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      }
+    }
+  },
+  {
+    "id": "tool.SystemEnv.ENV02",
+    "owner": "Tools · 候选文件",
+    "source": [
+      "src/render/components/Tools/SystenEnv/Module.ts",
+      "src/render/components/Tools/SystenEnv/main.vue",
+      "src/render/components/Tools/SystenEnv/Index.vue",
+      "src/render/components/Tools/SystenEnv/edit.vue",
+      "src/fork/module/Tool/index.ts",
+      "src/fork/Fn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/SystemEnv.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/Wire.ts",
+      "crates/modules/tools/src/system_env.rs",
+      "crates/modules/tools/src/lib.rs",
+      "crates/core/src/command_env/mod.rs"
+    ],
+    "acceptance": "docs/v1/modules/system-env.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "core::files",
+      "command_env"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/system-env-pre.md",
+      "post": "docs/v1/reviews/system-env-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/system-env/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-system-env.py wide",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/system-env/README.md"
+      }
+    },
+    "assertions": {
+      "ENV02.1": {
+        "check": "只显示存在路径",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "ENV02.2": {
+        "check": "七用户与二系统顺序、拒绝未知路径",
+        "status": "PASSED",
+        "level": "Rust 临时文件与系统路径"
+      }
+    }
+  },
+  {
+    "id": "tool.SystemEnv.ENV03",
+    "owner": "Tools · 列表与定位",
+    "source": [
+      "src/render/components/Tools/SystenEnv/Module.ts",
+      "src/render/components/Tools/SystenEnv/main.vue",
+      "src/render/components/Tools/SystenEnv/Index.vue",
+      "src/render/components/Tools/SystenEnv/edit.vue",
+      "src/fork/module/Tool/index.ts",
+      "src/fork/Fn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/SystemEnv.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/Wire.ts",
+      "crates/modules/tools/src/system_env.rs",
+      "crates/modules/tools/src/lib.rs",
+      "crates/core/src/command_env/mod.rs"
+    ],
+    "acceptance": "docs/v1/modules/system-env.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "core::files",
+      "command_env"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/system-env-pre.md",
+      "post": "docs/v1/reviews/system-env-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "Finder 专用目录标题与选中项复测通过"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/system-env/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-system-env.py wide narrow scroll finder",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/system-env/README.md"
+      }
+    },
+    "assertions": {
+      "ENV03.1": {
+        "check": "原版行布局与按钮",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "ENV03.2": {
+        "check": "短窗滚底",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "ENV03.3": {
+        "check": "Finder 选中临时 .zshrc",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      }
+    }
+  },
+  {
+    "id": "tool.SystemEnv.ENV04",
+    "owner": "Tools · 文件抽屉",
+    "source": [
+      "src/render/components/Tools/SystenEnv/Module.ts",
+      "src/render/components/Tools/SystenEnv/main.vue",
+      "src/render/components/Tools/SystenEnv/Index.vue",
+      "src/render/components/Tools/SystenEnv/edit.vue",
+      "src/fork/module/Tool/index.ts",
+      "src/fork/Fn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/SystemEnv.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/Wire.ts",
+      "crates/modules/tools/src/system_env.rs",
+      "crates/modules/tools/src/lib.rs",
+      "crates/core/src/command_env/mod.rs"
+    ],
+    "acceptance": "docs/v1/modules/system-env.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "core::files",
+      "command_env"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/system-env-pre.md",
+      "post": "docs/v1/reviews/system-env-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "编辑焦点 Esc 修复并验证替换重开"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/system-env/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-system-env.py wide narrow find ime conflict",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/system-env/README.md"
+      }
+    },
+    "assertions": {
+      "ENV04.1": {
+        "check": "75% 抽屉、关闭销毁",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "ENV04.2": {
+        "check": "实际查找替换、Esc 丢弃重开",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "ENV04.3": {
+        "check": "组合取消及弹窗 Esc",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "ENV04.4": {
+        "check": "丢失文件不重建",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      }
+    }
+  },
+  {
+    "id": "tool.SystemEnv.ENV05",
+    "owner": "Tools · 保存",
+    "source": [
+      "src/render/components/Tools/SystenEnv/Module.ts",
+      "src/render/components/Tools/SystenEnv/main.vue",
+      "src/render/components/Tools/SystenEnv/Index.vue",
+      "src/render/components/Tools/SystenEnv/edit.vue",
+      "src/fork/module/Tool/index.ts",
+      "src/fork/Fn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/SystemEnv.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/Wire.ts",
+      "crates/modules/tools/src/system_env.rs",
+      "crates/modules/tools/src/lib.rs",
+      "crates/core/src/command_env/mod.rs"
+    ],
+    "acceptance": "docs/v1/modules/system-env.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "core::files",
+      "command_env"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/system-env-pre.md",
+      "post": "docs/v1/reviews/system-env-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "保存反馈核对提交快照"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/system-env/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-system-env.py save conflict",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/system-env/README.md"
+      }
+    },
+    "assertions": {
+      "ENV05.1": {
+        "check": "Cmd+S 警告、取消不写",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "ENV05.2": {
+        "check": "连续确认保存、重开字节正确",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "ENV05.3": {
+        "check": "冲突保留磁盘与草稿",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      }
+    }
+  },
+  {
+    "id": "tool.SystemEnv.ENV06",
+    "owner": "Tools · 文件边界",
+    "source": [
+      "src/render/components/Tools/SystenEnv/Module.ts",
+      "src/render/components/Tools/SystenEnv/main.vue",
+      "src/render/components/Tools/SystenEnv/Index.vue",
+      "src/render/components/Tools/SystenEnv/edit.vue",
+      "src/fork/module/Tool/index.ts",
+      "src/fork/Fn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/SystemEnv.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/contract.json",
+      "src/modules/Tools/Wire.ts",
+      "crates/modules/tools/src/system_env.rs",
+      "crates/modules/tools/src/lib.rs",
+      "crates/core/src/command_env/mod.rs"
+    ],
+    "acceptance": "docs/v1/modules/system-env.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "core::files",
+      "command_env"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/system-env-pre.md",
+      "post": "docs/v1/reviews/system-env-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "系统路径只读单测通过"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/system-env/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-system-env.py wide narrow",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/system-env/README.md"
+      }
+    },
+    "assertions": {
+      "ENV06.1": {
+        "check": "只读提示与禁保存、系统文件不变",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "ENV06.2": {
+        "check": "Rust 拒绝链接、外部替换和系统写，保留 BOM、换行和权限位",
+        "status": "PASSED",
+        "level": "Rust 临时文件与系统路径"
+      }
+    }
+  }
+]

@@ -33,6 +33,8 @@
 
 ## 按改动选择验证
 
+环境变量工具从 Tools → Development → System Env 进入。它直接读取用户 HOME 的配置，单设 FLYENV_POC_HOME 不隔离这些文件。用 `python3 -B tests/ui/verify-system-env.py save` 创建专用 HOME，其他用例见[验收索引](v1/evidence/macos/system-env/README.md)。
+
 在仓库根运行以下命令。macOS 原生测试需要图形登录会话；运行桌面用例前可执行 `export FLYENV_POC_HOME="$(mktemp -d)"`。每个并行应用实例使用独立目录，重启持久化测试则复用同一目录。完整 E2E 脚本自行创建目录和临时回环端口。
 
 按实际 diff 和调用链选择回归。模块专属改动验证该模块的正常入口，以及本次触及的注册、桥接或依赖接口。共享实现改动先跑直接覆盖，再选受影响的实际消费者复验相应场景。例如共享配置布局调整时，可验证 Nginx 配置与 Redis 配置两个入口。只有影响 Nginx 或 Redis 的完整工作流，或进入约定的集成与发行验收时，才跑对应的完整实机套件。
