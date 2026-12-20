@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
     alternate = Path("/opt/local/lib/mysql57/bin/mysqld").resolve()
     alt_key = quote(str(alternate), safe="")
     alt_pid = home / "mysql/data-5.7/.flyenv-server.pid"
-    if args.scenario in ("packages", "versions"):
+    if args.scenario in ("packages", "versions", "switch"):
         (home / "settings.json").write_text('{"locale":"zh-CN","theme":"light","accent":"#409eff"}')
     if args.scenario == "install":
         assert server.is_relative_to("/opt/homebrew/Cellar/mysql")
@@ -130,6 +130,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
                 steps(press("mysql-phpmyadmin") + wait("mysql-admin-dialog") + shot("admin-entry") + press("mysql-admin-cancel"))
         if args.scenario == "switch":
             assert alternate.is_file() and series != "5.7"
+            steps('await app.setViewport(1448,1055)\nawait app.wait(300)\n' + shot("three-stopped"))
             steps(press("select-" + alt_key) + press("tab-config") + wait("mysql-config-editor") +
                   press("tab-common") + wait("common-port") +
                   'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
@@ -198,7 +199,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
         if args.scenario == "switch":
             previous = pid.read_text()
             steps(f'await app.hover("id:select-{alt_key}")\nawait app.wait(300)\n' + shot("hover") +
-                  press("service-start-" + alt_key) + wait("service-stop-" + alt_key) + shot("switched"))
+                  press("service-start-" + alt_key) + wait("service-stop-" + alt_key) +
+                  'await app.hover("id:tab-service")\nawait app.wait(300)\n' + shot("three-switched"))
             assert not pid.exists() and alt_pid.read_text() != previous
             process = subprocess.check_output(["ps", "-p", alt_pid.read_text().strip(), "-o", "command="], text=True)
             assert process.startswith(str(alternate) + " ") and str(alt_pid.parent) in process
