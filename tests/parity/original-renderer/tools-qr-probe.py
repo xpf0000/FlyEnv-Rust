@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 
 
-def capture(original, output):
+def capture(original, output, wifi=False):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-qr-tools-") as work:
         root = Path(work)
@@ -26,11 +26,11 @@ def capture(original, output):
         renderer.write_text(renderer.read_text().replace("AppToolStore.like = ['base64-string-converter']", "AppToolStore.like = []"))
         shutil.copyfile(HERE / "fixture-adapters.mjs", root / "fixture-adapters.mjs")
         (root / "tools-adapters.mjs").write_text(
-            "import qr from './src/render/components/Tools/QRCodeGenerator/Module.ts'\n"
+            f"import qr from './src/render/components/Tools/{'Wifi' if wifi else ''}QRCodeGenerator/Module.ts'\n"
             + (HERE / "tools-adapters.mjs").read_text().replace(
                 "[urlEncode, base64, urlParse, timestamp]", "[urlEncode, base64, urlParse, timestamp, qr]")
             + "\nexport const MessageError = console.error\n")
-        shutil.copyfile(HERE / "tools-qr-captures.cjs", root / "tools-captures.cjs")
+        shutil.copyfile(HERE / ("tools-wifi-captures.cjs" if wifi else "tools-qr-captures.cjs"), root / "tools-captures.cjs")
         electron = root / "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
         home = root / "sandbox-home"
         (home / "tmp").mkdir(parents=True)
@@ -59,5 +59,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=HERE.parents[3] / "FlyEnv")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--wifi", action="store_true")
     args = parser.parse_args()
-    capture(args.original_checkout.resolve(), args.screenshots_dir.resolve())
+    capture(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.wifi)

@@ -21,40 +21,79 @@ function Field(p: { label: string; children: JSX.Element }) {
   </View>
 }
 
-export function createQrTool(client: ToolClient, save = (input: QrInput) => FlyEnv.saveToolQr(JSON.stringify(input))) {
+export function createQrControls(client: ToolClient, text: () => string, level: () => QrLevel,
+  title: () => string, save: (input: QrInput) => Promise<void> = input => FlyEnv.saveToolQr(JSON.stringify(input))) {
+  const foreground = signal(black)
+  const background = signal(white)
+  const preview = signal<{ input: QrInput; src: string } | undefined>(undefined)
+  const invalid = signal(false)
+  const saving = signal(false)
+
+  queryTool(() => {
+    const input = { text: text(), foreground: foreground() || black,
+      background: background() || white, level: level() }
+    preview.set(undefined)
+    invalid.set(false)
+    return async () => input.text ? { input, src: await client.specific("generateQr", input) } : undefined
+  }, (result, error) => {
+    preview.set(result)
+    invalid.set(!!error)
+  })
+
+  async function download() {
+    const snapshot = preview()
+    if (!snapshot || saving()) return
+    saving.set(true)
+    try {
+      await save(snapshot.input)
+    } catch (error) {
+      fail(backendError(error))
+    } finally {
+      saving.set(false)
+    }
+  }
+
+  function Colors() {
+    return <View class="shrink-0">
+      <Field label="Foreground Color:">
+        <ColorPicker testID="qr-foreground" label="Foreground Color:" value={foreground()} alpha
+          onActiveChange={value => foreground.set(value)} onChange={value => foreground.set(value)}
+          onClear={() => foreground.set("")} />
+      </Field>
+      <Field label="Background Color:">
+        <ColorPicker testID="qr-background" label="Background Color:" value={background()} alpha
+          onActiveChange={value => background.set(value)} onChange={value => background.set(value)}
+          onClear={() => background.set("")} />
+      </Field>
+    </View>
+  }
+
+  function Result() {
+    return (
+      <View class="items-center gap-3">
+        <View class="size-48 items-center justify-center">
+          <If when={!!preview()}>
+            <Image testID="qr-preview" accessibilityLabel={title()} src={preview()?.src ?? ""}
+              class="size-48" fadeDuration={0} />
+          </If>
+          <If when={invalid()}><Text testID="qr-error" class="text-center text-sm text-destructive">{tr("qrInvalid")}</Text></If>
+        </View>
+        <Button testID="qr-save" disabled={!preview() || saving()} onPress={() => void download()}
+          class={button + " h-8 w-40 rounded border border-input bg-card"}>
+          <Text class={font}>Download QR Code</Text>
+        </Button>
+      </View>
+    )
+  }
+
+  return { Colors, Result, visible: () => !!preview() || invalid() }
+}
+
+export function createQrTool(client: ToolClient, save?: (input: QrInput) => Promise<void>) {
   function Page() {
     const text = signal("https://flyenv.com")
-    const foreground = signal(black)
-    const background = signal(white)
     const level = signal<QrLevel>("medium")
-    const preview = signal<{ input: QrInput; src: string } | undefined>(undefined)
-    const invalid = signal(false)
-    const saving = signal(false)
-
-    queryTool(() => {
-      const input = { text: text().trim(), foreground: foreground() || black,
-        background: background() || white, level: level() }
-      preview.set(undefined)
-      invalid.set(false)
-      return async () => input.text ? { input, src: await client.specific("generateQr", input) } : undefined
-    }, (result, error) => {
-      preview.set(result)
-      invalid.set(!!error)
-    })
-
-    async function download() {
-      const snapshot = preview()
-      if (!snapshot || saving()) return
-      saving.set(true)
-      try {
-        await save(snapshot.input)
-      } catch (error) {
-        fail(backendError(error))
-      } finally {
-        saving.set(false)
-      }
-    }
-
+    const { Colors, Result } = createQrControls(client, () => text().trim(), level, () => tr("qrTitle"), save)
     return <Scroll testID="qr-scroll" class="min-h-0 flex-1">
       <View testID="qr-card" class="shrink-0 rounded border border-border bg-card p-5 shadow-sm">
         <Field label="Data / Text:">
@@ -62,16 +101,7 @@ export function createQrTool(client: ToolClient, save = (input: QrInput) => FlyE
             class="h-8 min-w-0 flex-1 rounded border border-input bg-card px-3 text-sm text-foreground focus:border-primary"
             autoCapitalize="none" autoCorrect={false} value={text()} onChange={({ value }) => text.set(value)} />
         </Field>
-        <Field label="Foreground Color:">
-          <ColorPicker testID="qr-foreground" label="Foreground Color:" value={foreground()} alpha
-            onActiveChange={value => foreground.set(value)} onChange={value => foreground.set(value)}
-            onClear={() => foreground.set("")} />
-        </Field>
-        <Field label="Background Color:">
-          <ColorPicker testID="qr-background" label="Background Color:" value={background()} alpha
-            onActiveChange={value => background.set(value)} onChange={value => background.set(value)}
-            onClear={() => background.set("")} />
-        </Field>
+        <Colors />
         <Field label="Error Resistance:">
           <Select testID="qr-level" accessibilityLabel="Error Resistance:" items={items} value={level()}
             onChange={({ value }) => {
@@ -86,19 +116,7 @@ export function createQrTool(client: ToolClient, save = (input: QrInput) => FlyE
               <View class="mb-1 size-[7px] rotate-45 border-b border-r border-muted-foreground" />
             </View>} />
         </Field>
-        <View class="items-center gap-3">
-          <View class="size-48 items-center justify-center">
-            <If when={!!preview()}>
-              <Image testID="qr-preview" accessibilityLabel={tr("qrTitle")} src={preview()?.src ?? ""}
-                class="size-48" fadeDuration={0} />
-            </If>
-            <If when={invalid()}><Text testID="qr-error" class="text-center text-sm text-destructive">{tr("qrInvalid")}</Text></If>
-          </View>
-          <Button testID="qr-save" disabled={!preview() || saving()} onPress={() => void download()}
-            class={button + " h-8 w-40 rounded border border-input bg-card"}>
-            <Text class={font}>Download QR Code</Text>
-          </Button>
-        </View>
+        <Result />
       </View>
     </Scroll>
   }
