@@ -1,6 +1,14 @@
 import { registerMessages, t } from "../../lang"
 
 registerMessages("tools", {
+  toolSystemEnv: ["System Env", "环境变量"],
+  toolFileNotExist: ["The file does not exist", "文件不存在"],
+  toolSaveConfirm: ["Are you sure you want to save it?", "确定保存?"],
+  linuxSystemFileReadOnly: ["System environment files are read-only here. Use a terminal with administrator privileges to maintain them; your user profile files remain editable.", "系统环境文件在此只读，请在终端使用管理员权限维护；个人用户配置文件仍可编辑。"],
+  envSaving: ["Saving…", "保存中…"],
+  envOK: ["OK", "确定"],
+  envWarning: ["Warning", "温馨提示"],
+  envEdit: ["Edit", "编辑"],
   directory: ["Tools", "工具箱"],
   all: ["All Tools", "全部工具"],
   favorite: ["Add to Favorites", "添加收藏"],

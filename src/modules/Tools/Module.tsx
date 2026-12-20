@@ -1,3 +1,4 @@
+import { createSystemEnvTool } from "./SystemEnv"
 import { base64FileTool } from "./Base64FileConverter"
 import { Image, openUrl, platform, reduceMotion, Scroll, signal, Text, View, windowSize, type JSX, type KeyEvent } from "nsh"
 import { Button, Dialog, Input } from "nsh/base"
@@ -37,7 +38,8 @@ export function createToolsModule(): ModuleDefinition {
     createHashTextTool(client), createEncryptDecryptTextTool(client),
     ...(platform.os === "macos" ? [createRsaTool(client)] : []), timestampTool,
     createUrlTool(client), createBase64Tool(client), base64FileTool, createUriTool(client),
-    createJsonConverterTool(client), createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
+    createJsonConverterTool(client), ...(platform.os === "macos" ? [createSystemEnvTool(client)] : []),
+    createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool,
     createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(), createJwtTool(client),
     createQrTool(client),
     createWifiQrTool(client),
@@ -300,8 +302,10 @@ export function createToolsModule(): ModuleDefinition {
         </Scroll>}>
           <View class={row + " justify-between"}>
             <Text class="text-base font-semibold text-foreground">{selected()?.label()}</Text>
-            <Action id="tools-favorite" label={liked(active() ?? "") ? tr("unfavorite") : tr("favorite")}
-              disabled={busy() || !custom()} onPress={() => { const tool = selected(); if (tool) like(tool.id) }} />
+            <If when={active() !== "SystemEnv"}>
+              <Action id="tools-favorite" label={liked(active() ?? "") ? tr("unfavorite") : tr("favorite")}
+                disabled={busy() || !custom()} onPress={() => { const tool = selected(); if (tool) like(tool.id) }} />
+            </If>
           </View>
           <Each of={allDefinitions().filter(tool => tool.id === active())} key={tool => tool.id}>
             {tool => tool().page()}
