@@ -1,0 +1,234 @@
+[
+  {
+    "id": "tool.jwt-encoder-decoder.J1",
+    "owner": "Tools · 目录和会话",
+    "source": [
+      "src/render/components/Tools/JWT/Module.ts",
+      "src/render/components/Tools/JWT/Index.vue",
+      "src/render/components/Tools/JWT/store.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/JWT.tsx",
+      "src/modules/Tools/JwtStore.ts",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/jwt.rs"
+    ],
+    "acceptance": "docs/v1/modules/jwt-encoder-decoder.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "RustCrypto HMAC"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/jwt-encoder-decoder-pre.md",
+      "post": "docs/v1/reviews/jwt-encoder-decoder-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "b9775220 修正 Crypto 位置并验证 order"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/jwt-encoder-decoder/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-jwt.py wide narrow session order",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/jwt-encoder-decoder/README.md"
+      }
+    },
+    "assertions": {
+      "J1.1": {
+        "check": "Crypto index=4，排在现有四个工具之后、原图标、双语标题及两种入口",
+        "status": "PASSED"
+      },
+      "J1.2": {
+        "check": "收藏落盘、搜索重开保留编辑、临时密钥不落盘或日志",
+        "status": "PASSED"
+      },
+      "J1.3": {
+        "check": "800 中文深色单列与 1280 英文浅色双列、滚底、错误态",
+        "status": "PASSED"
+      },
+      "J1.4": {
+        "check": "组合输入、键盘只读、拖动增高",
+        "status": "PASSED"
+      }
+    }
+  },
+  {
+    "id": "tool.jwt-encoder-decoder.J2",
+    "owner": "Tools · 编码",
+    "source": [
+      "src/render/components/Tools/JWT/Module.ts",
+      "src/render/components/Tools/JWT/Index.vue",
+      "src/render/components/Tools/JWT/store.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/JWT.tsx",
+      "src/modules/Tools/JwtStore.ts",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/jwt.rs"
+    ],
+    "acceptance": "docs/v1/modules/jwt-encoder-decoder.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "RustCrypto HMAC"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/jwt-encoder-decoder-pre.md",
+      "post": "docs/v1/reviews/jwt-encoder-decoder-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/jwt-encoder-decoder/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-jwt.py encode",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/jwt-encoder-decoder/README.md"
+      }
+    },
+    "assertions": {
+      "J2.1": {
+        "check": "HS256 初值与自动传递",
+        "status": "PASSED"
+      },
+      "J2.2": {
+        "check": "对象限制、普通编辑不回写、切换回写和 typ 默认",
+        "status": "PASSED"
+      },
+      "J2.3": {
+        "check": "四算法 compact，空密钥、Unicode、扩展字段顺序",
+        "status": "PASSED"
+      },
+      "J2.4": {
+        "check": "非法 payload 和 header 保留旧值、关闭错误与恢复",
+        "status": "PASSED"
+      }
+    }
+  },
+  {
+    "id": "tool.jwt-encoder-decoder.J3",
+    "owner": "Tools · 解码",
+    "source": [
+      "src/render/components/Tools/JWT/Module.ts",
+      "src/render/components/Tools/JWT/Index.vue",
+      "src/render/components/Tools/JWT/store.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/JWT.tsx",
+      "src/modules/Tools/JwtStore.ts",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/jwt.rs"
+    ],
+    "acceptance": "docs/v1/modules/jwt-encoder-decoder.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "RustCrypto HMAC"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/jwt-encoder-decoder-pre.md",
+      "post": "docs/v1/reviews/jwt-encoder-decoder-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "313e95b6 修正去空白后缺失填充并验证 padding"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/jwt-encoder-decoder/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-jwt.py decode padding",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/jwt-encoder-decoder/README.md"
+      }
+    },
+    "assertions": {
+      "J3.1": {
+        "check": "旧签名配当前密钥、修复后立即传递",
+        "status": "PASSED"
+      },
+      "J3.2": {
+        "check": "外部空白原文、过期字段、算法优先和缺省回退",
+        "status": "PASSED"
+      },
+      "J3.3": {
+        "check": "错密钥警告保留内容、关闭提示分支切换",
+        "status": "PASSED"
+      },
+      "J3.4": {
+        "check": "段数、空串、Base64 空白与填充、非对象、未知算法清空后恢复",
+        "status": "PASSED"
+      },
+      "J3.5": {
+        "check": "乱序读取、签名及传递快照（Node fixture）",
+        "status": "PASSED"
+      }
+    }
+  }
+]

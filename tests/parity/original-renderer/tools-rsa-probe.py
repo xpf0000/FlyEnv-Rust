@@ -1,4 +1,4 @@
-"""Capture the fixed original RSAKeyGenerator page in a local isolated Electron renderer."""
+"""Capture the fixed original Crypto tool pages in a local isolated Electron renderer."""
 from pathlib import Path
 import os
 import shutil
@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 
 
-def capture(original: Path, output: Path):
+def capture(original: Path, output: Path, tool="rsa"):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-encryption-tools-") as work:
         root = Path(work)
@@ -24,13 +24,14 @@ def capture(original: Path, output: Path):
         (root / "index.html").write_text((HERE / "index.html").read_text().replace(
             "/renderer.mjs", "/tools-renderer.mjs"))
         (root / "error.log").touch()
-        with (root / "fixture-adapters.mjs").open("a") as adapter:
-            adapter.write("\nexport const nodeForge={rsaGenerateKeyPair:async()=>({publicKey:'',privateKey:''})}\n")
+        if tool == "rsa":
+            with (root / "fixture-adapters.mjs").open("a") as adapter:
+                adapter.write("\nexport const nodeForge={rsaGenerateKeyPair:async()=>({publicKey:'',privateKey:''})}\n")
         renderer = root / "tools-renderer.mjs"
         renderer.write_text(renderer.read_text()
             + "\nwindow.proofSelectTool = id => { AppToolStore.id = id }\n")
-        shutil.copyfile(HERE / "tools-rsa-adapters.mjs", root / "tools-adapters.mjs")
-        shutil.copyfile(HERE / "tools-rsa-captures.cjs", root / "tools-captures.cjs")
+        shutil.copyfile(HERE / f"tools-{tool}-adapters.mjs", root / "tools-adapters.mjs")
+        shutil.copyfile(HERE / f"tools-{tool}-captures.cjs", root / "tools-captures.cjs")
         env = {
             "FLYENV_CAPTURE_VIEWS": "tools",
             "HOME": str(root / "sandbox-home"),
