@@ -104,6 +104,25 @@ let qrPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
             return false
         }
     }()
+let base64Picker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && {
+        let target = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        let parent = target.deletingLastPathComponent()
+        switch CommandLine.arguments[3] {
+        case "import-base64":
+            return target.lastPathComponent == "FlyEnv-Input.bin" && isPrivateFixture(parent, prefix: "flyenv-base64-")
+        case "export-base64", "export-base64-Cancel", "export-base64-Replace":
+            return ["Binary-Export", "data"].contains(target.lastPathComponent)
+                && isPrivateFixture(parent, prefix: "flyenv-base64-")
+        case "verify-base64-reveal":
+            return target.lastPathComponent == "base64.bin" && parent.lastPathComponent == "Binary-Export"
+                && isPrivateFixture(parent.deletingLastPathComponent(), prefix: "flyenv-base64-")
+        case "cancel-save-panel", "cancel-open-panel":
+            return isPrivateFixture(target, prefix: "flyenv-base64-")
+        default:
+            return false
+        }
+    }()
 let jsonConverterPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && {
         let target = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
@@ -141,7 +160,7 @@ let imagePicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
         }
     }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker || imagePicker || qrPicker)
+      (flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || qrPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -440,7 +459,7 @@ func fileSelected(_ file: URL, in window: AXUIElement,
     // Finder may hide the PNG suffix. The QR fixture has exactly one file with this stem.
     func matchesName(_ node: AXUIElement) -> Bool {
         matchesLabel(node, file.lastPathComponent)
-            || (qrPicker && matchesLabel(node, file.deletingPathExtension().lastPathComponent))
+            || ((qrPicker || base64Picker) && matchesLabel(node, file.deletingPathExtension().lastPathComponent))
     }
     func matchesFile(_ node: AXUIElement) -> Bool {
         if let url = fileURL(node, "AXURL") { return url == file }
@@ -500,10 +519,10 @@ func confirmConfigExport(in folder: URL) -> Int32 {
 func exportPrivateConfig() -> Int32 {
     let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
     guard (isPrivateFixture(folder.deletingLastPathComponent())
-           && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || jsonConverterPicker || imagePicker || qrPicker,
+           && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || base64Picker || jsonConverterPicker || imagePicker || qrPicker,
           (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    if jsonConverterPicker || imagePicker || qrPicker {
+    if base64Picker || jsonConverterPicker || imagePicker || qrPicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }
@@ -573,8 +592,9 @@ func exportPrivateConfig() -> Int32 {
 }
 
 func decideConfigOverwrite() -> Int32 {
-    let identifier = qrPicker ? String(action.dropFirst("export-qr-".count)) : CommandLine.arguments[4]
-    let filename = qrPicker ? "qr-code.png" : "nginx-custom.conf"
+    let identifier = base64Picker ? String(action.dropFirst("export-base64-".count))
+        : qrPicker ? String(action.dropFirst("export-qr-".count)) : CommandLine.arguments[4]
+    let filename = base64Picker ? "base64.bin" : qrPicker ? "qr-code.png" : "nginx-custom.conf"
     guard ["Cancel", "Replace"].contains(identifier) else { return 6 }
     let confirmed = waitFor {
         guard let panel = filePanel(accepting: ["Replace"]),
@@ -609,10 +629,10 @@ func openPrivateConfig() -> Int32 {
     guard (packagedFixture && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-")
             && file.lastPathComponent == "FlyEnv-Input.conf")
             || (llamaPicker && file.lastPathComponent == "FlyEnv-Llama-Backup.json")
-            || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker || imagePicker,
+            || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker,
           (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     else { return 6 }
-    if llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || jsonConverterPicker || imagePicker {
+    if llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else {
             let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
@@ -693,7 +713,7 @@ func verifyFinderReveal() -> Int32 {
 }
 
 func verifyJsonConverterReveal() -> Int32 {
-    guard jsonConverterPicker || qrPicker,
+    guard base64Picker || jsonConverterPicker || qrPicker,
           let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
     else { return 6 }
     let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
@@ -938,6 +958,13 @@ if action == "import-private-json-converter" && jsonConverterPicker { exit(openP
 if action == "export-private-json-converter" && jsonConverterPicker { exit(exportPrivateConfig()) }
 if action == "verify-json-converter-reveal" && jsonConverterPicker { exit(verifyJsonConverterReveal()) }
 if action == "import-private-image" && imagePicker { exit(openPrivateConfig()) }
+if action == "import-base64" && base64Picker { exit(openPrivateConfig()) }
+if action == "verify-base64-reveal" && base64Picker { exit(verifyJsonConverterReveal()) }
+if action.hasPrefix("export-base64") && base64Picker {
+    let result = exportPrivateConfig()
+    if result == 0 && action != "export-base64" { exit(decideConfigOverwrite()) }
+    exit(result)
+}
 if action == "verify-qr-reveal" && qrPicker { exit(verifyJsonConverterReveal()) }
 if action.hasPrefix("export-qr") && qrPicker {
     let result = exportPrivateConfig()

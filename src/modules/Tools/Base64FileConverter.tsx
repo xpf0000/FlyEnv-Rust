@@ -3,6 +3,7 @@ import { Button, Input } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import icon from "../../../assets/icons/tools/base64-file.svg"
 import upload from "../../../assets/icons/tools/base64-upload.svg"
+import { backendError } from "../../bridge"
 import { button, font, outline } from "../../components/UI"
 import { fail } from "../../core/Notification"
 import { canonicalPayload, droppedPath, fileReader } from "./Base64File"
@@ -20,7 +21,7 @@ function Page() {
   const height = signal(1)
   const dialog = signal(false)
   const dragging = signal(false)
-  const reader = fileReader(path => FlyEnv.importBase64File(path), value => output.set(value), fail)
+  const reader = fileReader(path => FlyEnv.importBase64File(path), value => output.set(value), error => fail(backendError(error)))
   effect(() => () => reader.dispose())
 
   async function choose() {
@@ -35,7 +36,8 @@ function Page() {
     dialog.set(true)
     try { await FlyEnv.exportBase64File(data) }
     catch (error) {
-      fail(error, String(error).includes('"code":"reveal"') ? "tools.revealFailed" : "operationFailed")
+      const reason = backendError(error)
+      fail(reason, reason.code === "reveal" ? "tools.revealFailed" : "operationFailed")
     } finally { dialog.set(false) }
   }
 
