@@ -173,7 +173,8 @@
     ],
     "implementation": [
       "src/modules/Tools/ImageCompress/Controller.ts",
-      "src/modules/Tools/ImageCompress/Config.tsx"
+      "src/modules/Tools/ImageCompress/Config.tsx",
+      "src/components/UI/ColorPicker.tsx"
     ],
     "depends": [
       "Tools production entry"
@@ -287,7 +288,8 @@
       "crates/modules/tools/src/image_compress/mod.rs",
       "src/modules/Tools/ImageCompress/Index.tsx",
       "ext/flyenv-native/src/lib.rs",
-      "src/modules/Tools/ImageCompress/Preview.tsx"
+      "src/modules/Tools/ImageCompress/Preview.tsx",
+      "src/components/UI/ImageViewer.tsx"
     ],
     "depends": [
       "Tools production entry"

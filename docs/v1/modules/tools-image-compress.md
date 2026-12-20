@@ -26,3 +26,7 @@
 - 文件写入以目录描述符为根，拒绝重定向、软链接和冲突，覆盖前复核源身份。扫描和批量各最多两路，限制解码峰值。试用从有效输出请求开始，错误不提示为成功。真实激活使用原有许可服务，模拟 provider 只在测试内。
 - 原版 Sharp 与本机编码器输出字节可不同。缩放使用分阶段缩小和不同插值核。CMYK、Lab、RGB 以系统色彩配置做软打样后返回 RGB，不产生可编辑的 CMYK 分色文件。JPEG、PNG、WebP 验证 EXIF/ICC，TIFF 写 ICC，有损 AVIF 写 EXIF，不承诺所有格式任意元数据无损往返。SVG 仅渲染本地矢量图形。HEIF 使用系统 sips，无损 AVIF 需 Homebrew 或 MacPorts 的 libavif（avifenc），缺失返回单项错误。
 - 仅验 macOS 15.0.1 arm64 正式开发宿主。Windows、Linux、发行签名与公证未验。全局 Clippy 和 ohmyrust audit 非绿，详见证据，未修改无关代码。
+
+### 2026-12-20 公共组件与样式增量
+
+从 1efe5f1f 到 e7c0b87d。settings、effects、preview 的 V1–V5 [复验记录](../evidence/macos/tools-image-compress/README.md)覆盖选色、清空、大图和图内拖动。公共 ImageViewer 按源尺寸布局已有预览，沿用单图 1 MiB 传输上限。公共 ColorPicker 组合 NSH 的色域、色相、透明度和文本输入，确认时提交。其他工具未接入。

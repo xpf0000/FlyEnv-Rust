@@ -43,3 +43,12 @@
 - IMG-TRIAL-02 PASS。`cargo test --locked -p flyenv-tools image_compress::tests::settings_reopen` 1/1，坏配置拒绝读写且字节不变，过期后授权 provider 返回 true 可恢复使用，重开保留设置。使用模拟授权来源，未变更真实许可证。
 - 分项复跑入口为 `FLYENV_IMAGE_RECORD=1 python3 -B tests/ui/verify-tools-image-compress.py`。01～04 取前台混合批次执行，05 取 --restart-only，06 取 --narrow-only。各次独立执行，不宣称同一次从头跑通。截图中临时路径会变化，普通截图仅用测试 PNG。
 - 命令口径。批量及保存的退出 0 记录取增加重启段前的完整脚本。扩展版第一次执行通过 01～05 后在 06 的后台面板停止，按影响分别补验。宽屏 basic-result、jpeg-result、jpeg-drag 为渐变和标签箭头微调前的测试样本。最后版本的渐变和对比手柄通过 --compare 私有样本核对。保留失败记录但不入库私有图片。
+
+### 2026-12-20 图片查看与选色增量
+
+macOS 15 arm64，中文浅色，1448 × 1055，生产 App.tsx 的工具箱入口及临时数据根。起点 1efe5f1f，生产提交 e7c0b87d。用户截图指出原证据没有覆盖大图打开、色盘展开及手柄内部居中。仅替换这些受影响的视觉和交互断言，编码、批量、导出与许可证的历史结果沿用。
+
+- V1、V2。执行 `python3 -B tests/ui/verify-tools-image-compress.py --compare <3840x2160.png> <3298x1082.png>`。两个本地文件的隔离副本通过系统选图面板导入。原图和效果图点击、居中遮罩、缩放、平移、左右旋转、尺寸切换、X 和 Esc 关闭通过。压缩页手柄右拖 180 点后位移大于 150 点，再点击效果侧成功打开。用户桌面截图及含原图的结果未入库。
+- V3–V5。最终选色清空语义调整后单独执行 `python3 -B tests/ui/verify-tools-image-compress.py --controls-only`。拖选红色后确定，第二次改色用 Esc 取消，检查保存文件仍为红色。清空字色存 null，文字清空存空串。[选色弹层](watermark-color.png)与[纹理参数](texture-ok.png)使用隔离配置。显式透明仍可通过 alpha 调整。
+- 公共组件与清单检查通过。执行 `nsh check`、`nsh test tests/Gate0.test.tsx --target macos`、`nsh test tests/ui/EditorCommands.test.tsx --target macos`、`python3 scripts/check-architecture.py`、`python3 scripts/check-migration.py`。Windows、Linux 未运行。鼠标滚轮和键盘上下键缩放未单独实测。
+- 补验素材清除。切换图片水印，手动填入临时路径并点击清除，持久化 imagePath 为空串。

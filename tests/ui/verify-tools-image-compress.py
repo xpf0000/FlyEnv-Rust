@@ -67,6 +67,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--smoke-only", action="store_true", help="verify navigation and drag-and-drop without system panels")
 parser.add_argument("--restart-only", action="store_true")
 parser.add_argument("--narrow-only", action="store_true")
+parser.add_argument("--controls-only", action="store_true")
 parser.add_argument("--compare", nargs=2, type=Path, metavar=("BASIC_PNG", "JPEG_PNG"))
 args = parser.parse_args()
 
@@ -89,7 +90,7 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-image-test-") as tem
     broken.write_bytes(b"broken image")
     png(source)
     output = EVIDENCE if os.environ.get("FLYENV_IMAGE_RECORD") == "1" else root
-    if args.compare:
+    if args.compare or args.controls_only:
         output = Path(tempfile.mkdtemp(prefix="flyenv-private-comparison-"))
         print(output, flush=True)
     helper = root / "drive-panel"
@@ -128,20 +129,51 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-image-test-") as tem
             print("IMG-UI-01: Tools navigation, valid and invalid file drop, and Basic tab passed", flush=True)
             step('await app.press("id:sidebar-fold")\nawait app.press("id:tools-fold")\nawait app.setViewport(1448, 1055)\n'
                  + shot("basic-empty"))
-            if args.compare:
+            if args.compare or args.controls_only:
+                step(click("tab-texture") + click("field-texture.enabled") + shot("texture-enabled")
+                     + click("field-texture.color") + shot("texture-color")
+                     + 'await app.waitFor("id:picker-area")\nawait app.drag("id:picker-area",{x:85,y:-60})\n'
+                     + shot("texture-picked") + 'await app.press("id:picker-ok")\n' + shot("texture-ok")
+                     + click("field-texture.color")
+                     + 'await app.drag("id:picker-area",{x:-55,y:25})\nawait app.keyboard.press("escape")\n'
+                     + shot("texture-cancel") + click("field-texture.enabled") + click("tab-watermark") + click("field-watermark.enabled")
+                     + shot("watermark-enabled") + click("field-watermark.content.color") + shot("watermark-color")
+                     + 'await app.press("id:picker-clear")\n' + click("clear-watermark.content.text")
+                     + shot("watermark-cleared") + 'await app.press("text:图片水印")\n'
+                     + f'await app.type("{PREFIX}field-watermark.imageOptions.imagePath", "/tmp/overlay.png")\n'
+                     + click("clear-watermark.imageOptions.imagePath") + shot("asset-cleared")
+                     + click("field-watermark.enabled") + click("tab-basic"))
+                saved = json.loads((home / "tools/image-compress.json").read_text())["config"]
+                red, green, blue = map(int, saved["texture"]["color"].split("(")[1].split("/")[0].split())
+                assert red > 190 and green < 70 and blue < 70
+                assert saved["watermark"]["content"]["color"] is None
+                assert saved["watermark"]["content"]["text"] == ""
+                assert saved["watermark"]["imageOptions"]["imagePath"] == ""
+                if args.controls_only:
+                    raise SystemExit(0)
                 source.write_bytes(args.compare[0].read_bytes())
                 step(f'await app.type("{PREFIX}field-width", "2048")\n' + click("field-format")
                      + 'await app.press("text:WebP")\n' + shot("webp"))
                 choose(step, helper, "pick-basic", "import-private-image", source)
                 step('await app.waitUntil(() => app.texts().includes("2048 × 1152"), {timeout:45000})\n'
-                     + shot("basic-reference"))
+                     + shot("basic-reference") + f'await app.scroll("{PREFIX}config-scroll",3000)\n'
+                     + click("expand-before") + shot("viewer-open")
+                     + 'await app.press("id:viewer-out")\nawait app.press("id:viewer-out")\n' + shot("viewer-small")
+                     + 'await app.drag("id:viewer-image",{x:80,y:-35})\n' + shot("viewer-pan")
+                     + 'await app.press("id:viewer-in")\nawait app.press("id:viewer-right")\n' + shot("viewer-turn")
+                     + 'await app.press("id:viewer-left")\nawait app.press("id:viewer-fit")\n' + shot("viewer-full")
+                     + 'await app.press("id:viewer-close")\n' + click("expand-after") + shot("viewer-after")
+                     + 'await app.keyboard.press("escape")\nawait app.waitUntil(()=>!app.count("id:viewer"))\n')
                 source.write_bytes(args.compare[1].read_bytes())
                 step(click("tab-compress") + f'await app.clear("{PREFIX}field-jpeg.quality")\n'
                      + f'await app.type("{PREFIX}field-jpeg.quality", "90")\n'
                      + f'await app.scroll("{PREFIX}config-scroll",2000)')
                 choose(step, helper, "pick-compress", "import-private-image", source)
                 step(f'await app.waitFor("{PREFIX}comparison")\nawait app.scroll("{PREFIX}config-scroll",2000)\n'
-                     + shot("jpeg-reference") + f'await app.drag("{PREFIX}comparison", {{x:180}})\n' + shot("jpeg-reference-drag"))
+                     + shot("jpeg-reference")
+                     + f'const splitX=app.layout("{PREFIX}comparison").x\nawait app.drag("{PREFIX}comparison", {{x:180}})\n'
+                     + shot("jpeg-reference-drag") + f'expect(app.layout("{PREFIX}comparison").x>splitX+150).toBe(true)\n'
+                     + click("split-after") + shot("viewer-split") + 'await app.press("id:viewer-close")\n')
                 raise SystemExit(0)
             step("".join(click("tab-" + tab) + shot(tab) for tab in ["compress", "effects", "watermark", "texture"])
                  + click("tab-basic"))
