@@ -24,12 +24,15 @@ pub(super) fn allowed(name: &str, spec: &CatalogSpec) -> bool {
     if spec.brew_lookup == BrewLookup::ExactSearch {
         return name == spec.package;
     }
+    if spec.brew_lookup == BrewLookup::IndependentVersions && parts.len() != 1 {
+        return false;
+    }
     let base = parts[parts.len() - 1];
     let matches = |family: &str| {
         base == family
             || (matches!(
                 spec.brew_lookup,
-                BrewLookup::Versioned | BrewLookup::CoreAndTap
+                BrewLookup::Versioned | BrewLookup::IndependentVersions | BrewLookup::CoreAndTap
             ) && base
                 .strip_prefix(family)
                 .and_then(|s| s.strip_prefix('@'))
@@ -215,7 +218,10 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
         }
     } else {
         names.insert(spec.package.to_owned());
-        if spec.brew_lookup == BrewLookup::Versioned {
+        if matches!(
+            spec.brew_lookup,
+            BrewLookup::Versioned | BrewLookup::IndependentVersions
+        ) {
             let pattern = format!("/^{}@[0-9.]+$/", spec.package);
             match reader.read(&["search", "-q", "--formula", &pattern]) {
                 Ok(search) => {

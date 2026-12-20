@@ -14,6 +14,8 @@ pub enum BrewLookup {
     Direct,
     ExactSearch,
     Versioned,
+    /// Core server formulae with mutually independent versioned siblings.
+    IndependentVersions,
     /// Versioned formulae supplied both by Core and an optional declared tap.
     CoreAndTap,
 }

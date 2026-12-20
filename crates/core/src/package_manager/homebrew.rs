@@ -627,6 +627,7 @@ fn reserved_clients_exclude_overlapping_mutations_in_both_orders() -> flyenv_sha
         prefix,
         cellar: cellar.clone(),
         racks: Some(vec![rack]),
+        independent: vec![],
     };
     let first = coordinator.reserve_client(&manager, &bin)?;
     let second = coordinator.reserve_client(&manager, &bin)?;

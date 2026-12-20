@@ -12,16 +12,42 @@ pub(crate) struct Installation {
     pub(crate) prefix: PathBuf,
     pub(crate) cellar: PathBuf,
     pub(crate) racks: Option<Vec<PathBuf>>,
+    // Only separately installed siblings attested by a provider can opt out
+    // of the whole-Cellar guard. Never exempt an alias or unknown dependency.
+    pub(crate) independent: Vec<PathBuf>,
 }
 
 impl Installation {
+    /// A target symlink could resolve into a sibling. In that case retain the
+    /// conservative default, just as for missing or aliased sibling racks.
+    pub(super) fn allow_siblings<'a>(
+        &mut self,
+        target: &str,
+        siblings: impl Iterator<Item = &'a str>,
+    ) {
+        let target_rack = self.cellar.join(target);
+        match target_rack.symlink_metadata() {
+            Ok(metadata) if metadata.is_dir() => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            _ => return,
+        }
+        self.independent = siblings
+            .filter(|name| *name != target)
+            .map(|name| self.cellar.join(name))
+            .filter(|rack| rack.is_dir() && rack.canonicalize().is_ok_and(|path| path == *rack))
+            .collect();
+    }
+
     pub(crate) fn contains(&self, bin: Option<&Path>) -> bool {
         let Some(bin) = bin.filter(|path| path.is_absolute()) else {
             return true;
         };
         let affected = |path: &Path| {
             self.racks.as_ref().map_or_else(
-                || path.starts_with(&self.cellar),
+                || {
+                    path.starts_with(&self.cellar)
+                        && !self.independent.iter().any(|rack| path.starts_with(rack))
+                },
                 |racks| racks.iter().any(|rack| path.starts_with(rack)),
             )
         };
@@ -33,7 +59,7 @@ impl Installation {
                         .components()
                         .any(|p| p == std::path::Component::ParentDir) =>
             {
-                affected(bin)
+                self.racks.is_none() || affected(bin)
             }
             // A missing opt/bin alias under this prefix cannot prove independence.
             Err(_) => {
@@ -75,6 +101,7 @@ pub(crate) fn identify(path: &Path) -> Result<Installation> {
             prefix,
             cellar: cellar?,
             racks: None,
+            independent: vec![],
         })
     })
 }
@@ -119,6 +146,39 @@ mod tests {
     use std::os::unix::fs::symlink;
 
     #[test]
+    fn independent_versions_only_exempt_resolved_siblings() {
+        let temp = tempfile::tempdir().unwrap();
+        let prefix = temp.path().canonicalize().unwrap();
+        let cellar = prefix.join("Cellar");
+        for name in ["server", "server@8", "server@80", "dependency"] {
+            std::fs::create_dir_all(cellar.join(name)).unwrap();
+            std::fs::write(cellar.join(name).join("bin"), "").unwrap();
+        }
+        symlink(cellar.join("server@8"), prefix.join("opt")).unwrap();
+        symlink(cellar.join("server"), cellar.join("server@9")).unwrap();
+        let mut scope = Installation {
+            prefix: prefix.clone(),
+            cellar: cellar.clone(),
+            racks: None,
+            independent: vec![],
+        };
+        scope.allow_siblings("server@8", ["server", "server@8", "server@9"].into_iter());
+        assert!(!scope.contains(Some(&cellar.join("server/bin"))));
+        for bin in [
+            "opt/bin",
+            "Cellar/server@8/bin",
+            "Cellar/dependency/bin",
+            "Cellar/server@80/bin",
+            "Cellar/server/missing",
+        ] {
+            assert!(scope.contains(Some(&prefix.join(bin))), "{bin}");
+        }
+        scope.independent.clear();
+        scope.allow_siblings("server@9", ["server"].into_iter());
+        assert!(scope.contains(Some(&cellar.join("server/bin"))));
+    }
+
+    #[test]
     fn same_cellar_missing_alias_and_independent_symlink() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
@@ -135,6 +195,7 @@ mod tests {
             prefix,
             cellar,
             racks: None,
+            independent: vec![],
         };
         assert!(installation.contains(None));
         assert!(installation.contains(Some(Path::new("relative"))));

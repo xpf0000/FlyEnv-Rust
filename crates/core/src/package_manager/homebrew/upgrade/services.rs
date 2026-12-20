@@ -9,6 +9,7 @@ impl Snapshot {
             prefix: self.identity.prefix.clone(),
             cellar: self.identity.cellar.clone(),
             racks: Some(self.affected_racks.clone()),
+            independent: vec![],
         }
     }
 }

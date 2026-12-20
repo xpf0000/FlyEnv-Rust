@@ -103,7 +103,28 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Prepare
         };
         #[cfg(target_os = "macos")]
         if target.source == PackageSource::Brew {
-            return super::installation::formula_command(Some(bin), verb, &row.name, None);
+            let (mut command, mut scope) =
+                super::installation::formula_command(Some(bin), verb, &row.name, None)?;
+            if spec.brew_lookup
+                == flyenv_module_api::package_catalog::BrewLookup::IndependentVersions
+                && let Some(installation) = &mut scope
+            {
+                // Do not upgrade installed dependents as a side effect of an independent install.
+                command
+                    .env
+                    .insert("HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK".into(), "1".into());
+                installation.allow_siblings(
+                    &row.name,
+                    catalog
+                        .rows
+                        .iter()
+                        .filter(|sibling| {
+                            sibling.installation_known && !sibling.installed.is_empty()
+                        })
+                        .map(|sibling| sibling.name.as_str()),
+                );
+            }
+            return Ok((command, scope));
         }
         match target.source {
             PackageSource::Brew => vec![verb.into(), row.name.clone()],

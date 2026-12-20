@@ -200,7 +200,7 @@ impl SoftwareModule for SqlModule {
         use flyenv_module_api::package_catalog::{BrewLookup, CatalogSpec, PortQuery};
         (self.family == Family::Mysql).then_some(CatalogSpec {
             package: "mysql",
-            brew_lookup: BrewLookup::Versioned,
+            brew_lookup: BrewLookup::IndependentVersions,
             official_brew: None,
             row_actions: true,
             port_description: "Multithreaded SQL database server",
