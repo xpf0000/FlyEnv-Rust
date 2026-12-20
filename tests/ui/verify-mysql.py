@@ -18,7 +18,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("output", type=Path)
 parser.add_argument("--mysql", type=Path, default=Path("/opt/homebrew/opt/mysql/bin/mysqld"))
 parser.add_argument("--php", type=Path)
-parser.add_argument("--scenario", choices=["management", "site", "packages", "install", "reset"], default="management")
+parser.add_argument("--scenario", choices=["management", "site", "packages", "install", "switch", "reset"], default="management")
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 server = args.mysql.resolve(strict=True)
@@ -66,11 +66,13 @@ def session():
                 raise
     finally:
         # If a dev host dies, reap only its own server before removing the temporary profile.
-        if pid.is_file():
-            process = int(pid.read_text().strip())
+        for binary, stamp in [(server, pid), (alternate, alt_pid)]:
+            if not stamp.is_file():
+                continue
+            process = int(stamp.read_text().strip())
             def ours():
                 command = subprocess.run(["ps", "-p", str(process), "-o", "command="], text=True, capture_output=True).stdout
-                return command.startswith(str(server) + " ") and f"--datadir={pid.parent} " in command
+                return command.startswith(str(binary) + " ") and f"--datadir={stamp.parent} " in command
             if ours():
                 os.kill(process, signal.SIGTERM)
                 eventually(lambda: not ours(), 25)
@@ -101,8 +103,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
     config = home / "mysql" / f"my-{series}.cnf"
     record = home / "mysql" / f"management-{series}.json"
     pid = home / "mysql" / f"data-{series}" / ".flyenv-server.pid"
+    alternate = Path("/opt/local/lib/mysql57/bin/mysqld").resolve()
+    alt_key = quote(str(alternate), safe="")
+    alt_pid = home / "mysql/data-5.7/.flyenv-server.pid"
     if args.scenario == "packages":
-        (home / "settings.json").write_text('{"locale":"zh-CN","theme":"light"}')
+        (home / "settings.json").write_text('{"locale":"zh-CN","theme":"light","accent":"#409eff"}')
     if args.scenario == "install":
         assert server.is_relative_to("/opt/homebrew/Cellar/mysql")
         (root / "fixture").touch()
@@ -112,6 +117,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
         env["PATH"] = str(root) + os.pathsep + env["PATH"]
     with session() as steps:
         steps(start)
+        if args.scenario == "switch":
+            assert alternate.is_file() and series != "5.7"
+            steps(press("select-" + alt_key) + press("tab-config") + wait("mysql-config-editor") +
+                  press("tab-common") + wait("common-port") +
+                  'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
+                  paste("common-port", str(port)) + press("config-save") + wait("notice-close") +
+                  press("notice-close") + press("tab-service") + press("select-" + key))
         if args.scenario == "install":
             # Only this private test manager advertises this synthetic release.
             change = "change-brew-mysql%408.91"
@@ -149,17 +161,29 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
             steps(press("tab-versions") + wait("catalog-homepage") + press("tab-brew") +
                   'await app.waitUntil(()=>app.count("id:upgrade-brew-mysql") > 0 && app.texts().includes("mysql@8.4"),{timeout:50000})\n' +
                   'expect(app.texts().filter(s=>/^mysql(@[0-9.]+)?$/.test(s)).join(",")).toBe("mysql,mysql@9.7,mysql@8.4,mysql@8.0")\n' +
+                  'expect(app.texts().includes("可用版本")).toBe(true)\nexpect(app.count("id:notice-close")).toBe(0)\n' +
                   shot("brew") +
                   press("tab-port") +
                   'await app.waitUntil(()=>app.texts().some(t=>t.includes("mysql57")),{timeout:50000})\n' + shot("port"))
         else:
-            steps(press("tab-config") + wait("mysql-config-editor") + press("tab-common") + wait("common-port") +
+            # The common tab remains selected after changing versions.
+            open_common = "" if args.scenario == "switch" else wait("mysql-config-editor") + press("tab-common")
+            steps(press("tab-config") + open_common + wait("common-port") +
                   'await app.waitUntil(()=>app.value("id:common-port")==="3306")\n' +
                   'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
                   paste("common-port", str(port)) + shot("common") + press("config-save") +
                   'await app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")), {timeout:20000})\n' +
                   press("notice-close") + press("tab-service") + press("service-start-" + key) + wait("mysql-socket") + (shot("service") if args.scenario == "management" else ""))
             assert f"port = {port}" in config.read_text()
+        if args.scenario == "switch":
+            previous = pid.read_text()
+            steps(f'await app.hover("id:select-{alt_key}")\nawait app.wait(300)\n' + shot("hover") +
+                  press("service-start-" + alt_key) + wait("service-stop-" + alt_key) + shot("switched"))
+            assert not pid.exists() and alt_pid.read_text() != previous
+            process = subprocess.check_output(["ps", "-p", alt_pid.read_text().strip(), "-o", "command="], text=True)
+            assert process.startswith(str(alternate) + " ") and str(alt_pid.parent) in process
+            steps(press("service-stop-" + alt_key) + wait("service-start-" + alt_key))
+            eventually(lambda: not alt_pid.exists())
         if args.scenario == "site":
             steps(press("mysql-phpmyadmin") + wait("mysql-admin-dialog") + shot("site-confirm") +
                   press("mysql-admin-cancel") + press("mysql-phpmyadmin") + press("mysql-admin-confirm") + shot("download"))
