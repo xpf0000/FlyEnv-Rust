@@ -1,0 +1,80 @@
+ab818ab7 · App.tsx, per-case assertion excerpts
+
+wide · exit 0 · port 60971
+FI04 3 all five matched
+drop {"x":563,"y":140,"width":594,"height":631,"hidden":false,"clipped":false}
+open {"x":652,"y":-720.5,"width":416,"height":442,"hidden":false,"clipped":true}
+result {"x":563,"y":-184,"width":594,"height":955,"hidden":false,"clipped":true}
+SHA-512 {"x":588,"y":585,"width":544,"height":40,"hidden":false,"clipped":false}
+SHA-512-Base64 {"x":588,"y":682,"width":544,"height":40,"hidden":false,"clipped":false}
+["file size","3 Bytes","3","create time","2026-12-20T23:26:03+08:00","1797780363648.1147","change time","2026-12-20T23:26:03+08:00","1797780363648.1604","access time","2026-12-20T23:30:00+08:00","1797780600765.7844","modify time","2026-12-20T23:26:03+08:00","1797780363648.1604","MD5","900150983cd24fb0d6963f7d28e17f72","SHA-1","a9993e364706816aba3e25717850c26c9cd0d89d","SHA-256","ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","SHA-512","ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f","SHA-512-Base64","3a81oZNherrMQXNJriBBMRLm+k6JqX6iCp7u5ktV05ohkpkqJ0/BqDa6PCOj/uu9RU1EI2Q86A4qmslPpUyknw=="]
+wide passed
+
+narrow · exit 0 · port 61040
+FI04 3 all five matched
+drop {"x":88,"y":140,"width":669,"height":631,"hidden":false,"clipped":false}
+open {"x":188.5,"y":-720.5,"width":468,"height":442,"hidden":false,"clipped":true}
+result {"x":88,"y":-184,"width":669,"height":955,"hidden":false,"clipped":true}
+SHA-512 {"x":113,"y":585,"width":619,"height":40,"hidden":false,"clipped":false}
+SHA-512-Base64 {"x":113,"y":682,"width":619,"height":40,"hidden":false,"clipped":false}
+["file size","3 Bytes","3","create time","2026-12-20T23:26:03+08:00","1797780363648.1147","change time","2026-12-20T23:26:03+08:00","1797780363648.1604","access time","2026-12-20T23:30:00+08:00","1797780600765.7844","modify time","2026-12-20T23:26:03+08:00","1797780363648.1604","MD5","900150983cd24fb0d6963f7d28e17f72","SHA-1","a9993e364706816aba3e25717850c26c9cd0d89d","SHA-256","ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","SHA-512","ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f","SHA-512-Base64","3a81oZNherrMQXNJriBBMRLm+k6JqX6iCp7u5ktV05ohkpkqJ0/BqDa6PCOj/uu9RU1EI2Q86A4qmslPpUyknw=="]
+narrow passed
+
+errors · exit 0 · port 60994
+FI04 0 all five matched
+FI04 262400 all five matched
+errors passed
+
+race · exit 0 · port 61016
+FI04 0 all five matched
+race passed
+
+panel5 · exit 0 · port 61672
+FI04 3 all five matched
+panels passed
+
+permission-4 · exit 0 · port 61551
+FI04 3 all five matched
+permission passed
+
+copy2 · exit 0 · port 61589
+{"x":588,"y":585,"width":544,"height":40,"hidden":false,"clipped":false}
+copy passed
+Verified text on the system pasteboard and restored previous representations
+
+Engineering exits (including strict run before fixture literal fix)
+cargo test -p flyenv-tools --locked file_info 0
+cargo test -p flyenv-tools --locked favorites_keep 0
+cargo clippy --locked -p flyenv-tools --all-targets --no-deps -- -D warnings 101
+arch 0
+self 0
+audit 2
+deps 0
+lint 0
+denied 0
+
+wire4
+Rejected drift: AppPreferences.trayStyle: expected TrayStyle, got 'unrecognized'
+Matched 81 DTOs/enums and 570 module methods.
+0
+
+nsh
+✓ checked flyenv-native (5.6s)
+✓ built the Rust crate flyenv-native (33.6s)
+0
+
+self
+Negative fixtures rejected a renamed Cargo edge, a cycle, a private import and an aliased import.
+Discovered third module: accepted tool metadata, rejected branching, private dynamic import, missing and duplicate declarations.
+
+arch
+Cargo and frontend production boundaries passed.
+
+lint
+warning: `flyenv-tools` (lib) generated 4 warnings (run `cargo clippy --fix --lib -p flyenv-tools -- --no-deps` to apply 2 suggestions)
+warning: `flyenv-tools` (lib test) generated 6 warnings (4 duplicates) (run `cargo clippy --fix --lib -p flyenv-tools --tests -- --no-deps` to apply 2 suggestions)
+    Finished `dev` profile [unoptimized] target(s) in 3.86s
+
+denied
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.00s

@@ -32,6 +32,8 @@ def capture(original, output, *, scenario="tools-small", preview=False):
         (root / "fixture-adapters.mjs").write_text(adapters)
         (root / "tools-adapters.mjs").write_text((HERE / f"{scenario}-adapters.mjs").read_text())
         shutil.copyfile(HERE / f"{scenario}-captures.cjs", root / "tools-captures.cjs")
+        if scenario == "file-info":
+            shutil.copyfile(output / "source.txt", root / "source.txt")
         if preview:
             assert scenario == "base64-file"
             fixture = HERE.parents[2] / "docs/v1/evidence/macos/base64-file-converter/original"
@@ -64,7 +66,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=HERE.parents[3] / "FlyEnv")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
-    parser.add_argument("--scenario", choices=["tools-small", "keycode", "base64-file"], default="tools-small")
+    parser.add_argument("--scenario", choices=["tools-small", "keycode", "base64-file", "file-info"], default="tools-small")
     parser.add_argument("--preview", action="store_true")
     args = parser.parse_args()
     capture(args.original_checkout.resolve(), args.screenshots_dir.resolve(), scenario=args.scenario, preview=args.preview)

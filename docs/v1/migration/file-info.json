@@ -1,0 +1,372 @@
+[
+  {
+    "id": "tool.FileInfo.FI01",
+    "owner": "Tools · 工具目录",
+    "source": [
+      "src/render/components/Tools/FileInfo/Module.ts",
+      "src/render/components/Tools/FileInfo/Index.vue",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/FileInfo.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/file_info.rs",
+      "crates/modules/tools/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/file-info.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "flyenv-tools"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-file-info-pre.md",
+      "post": "docs/v1/reviews/tools-file-info-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/file-info/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-file-info.py wide narrow race",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/file-info/README.md"
+      }
+    },
+    "assertions": {
+      "FI01.1": {
+        "check": "1200 英文浅色目录、图标与标题",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "FI01.2": {
+        "check": "800 中文深色搜索卡片与提示",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "FI01.3": {
+        "check": "收藏回首页后从收藏重开",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      }
+    }
+  },
+  {
+    "id": "tool.FileInfo.FI02",
+    "owner": "Tools · 文件输入",
+    "source": [
+      "src/render/components/Tools/FileInfo/Module.ts",
+      "src/render/components/Tools/FileInfo/Index.vue",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/FileInfo.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/file_info.rs",
+      "crates/modules/tools/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/file-info.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "flyenv-tools"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-file-info-pre.md",
+      "post": "docs/v1/reviews/tools-file-info-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/file-info/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-file-info.py wide errors panels",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/file-info/README.md"
+      }
+    },
+    "assertions": {
+      "FI02.1": {
+        "check": "系统单文件选择并产生结果",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "FI02.2": {
+        "check": "回滚后取消面板保留结果",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "FI02.3": {
+        "check": "主区多项拖入仅取首个，结果区替换",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "FI02.4": {
+        "check": "相同成功路径不重读",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      }
+    }
+  },
+  {
+    "id": "tool.FileInfo.FI03",
+    "owner": "Tools · 属性",
+    "source": [
+      "src/render/components/Tools/FileInfo/Module.ts",
+      "src/render/components/Tools/FileInfo/Index.vue",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/FileInfo.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/file_info.rs",
+      "crates/modules/tools/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/file-info.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "flyenv-tools"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-file-info-pre.md",
+      "post": "docs/v1/reviews/tools-file-info-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/file-info/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-file-info.py wide errors",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/file-info/README.md"
+      }
+    },
+    "assertions": {
+      "FI03.1": {
+        "check": "路径、字节与四组本地 ISO 和原始毫秒",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "FI03.2": {
+        "check": "空文件及 256.25 KB",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "FI03.3": {
+        "check": "缺失清旧、同路径恢复与目录保留属性",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      }
+    }
+  },
+  {
+    "id": "tool.FileInfo.FI04",
+    "owner": "Tools · 摘要",
+    "source": [
+      "src/render/components/Tools/FileInfo/Module.ts",
+      "src/render/components/Tools/FileInfo/Index.vue",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/FileInfo.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/file_info.rs",
+      "crates/modules/tools/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/file-info.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "flyenv-tools"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-file-info-pre.md",
+      "post": "docs/v1/reviews/tools-file-info-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/file-info/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-file-info.py wide errors permission && FLYENV_EXPECTED_CLIPBOARD=\"$(printf abc | shasum -a 512 | cut -d' ' -f1)\" \"$F/clip\" python3 -B tests/ui/verify-file-info.py copy",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/file-info/README.md"
+      }
+    },
+    "assertions": {
+      "FI04.1": {
+        "check": "abc 和空文件五项与独立实现相同",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "FI04.2": {
+        "check": "262400 字节跨块摘要及源字节不变",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "FI04.3": {
+        "check": "符号链接、替换、删除、无权限、FIFO",
+        "status": "PASSED",
+        "level": "Rust + AppKit / macOS"
+      },
+      "FI04.4": {
+        "check": "长行完整选择复制",
+        "status": "PASSED",
+        "level": "AppKit + NSPasteboard"
+      }
+    }
+  },
+  {
+    "id": "tool.FileInfo.FI05",
+    "owner": "Tools · 页面及任务",
+    "source": [
+      "src/render/components/Tools/FileInfo/Module.ts",
+      "src/render/components/Tools/FileInfo/Index.vue",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Tools/FileInfo.tsx",
+      "src/modules/Tools/Module.tsx",
+      "src/modules/Tools/lang.ts",
+      "src/modules/Tools/contract.json",
+      "crates/modules/tools/src/file_info.rs",
+      "crates/modules/tools/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/file-info.md",
+    "depends": [
+      "Tools",
+      "NSH",
+      "flyenv-tools"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tools-file-info-pre.md",
+      "post": "docs/v1/reviews/tools-file-info-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/file-info/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-file-info.py wide race",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/file-info/README.md"
+      }
+    },
+    "assertions": {
+      "FI05.1": {
+        "check": "完成滚底、回滚看属性与重选",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "FI05.2": {
+        "check": "128 MiB 转空文件、退出重开无旧结果",
+        "status": "PASSED",
+        "level": "AppKit / macOS"
+      },
+      "FI05.3": {
+        "check": "任务取消、过期和 shutdown",
+        "status": "PASSED",
+        "level": "Rust / macOS"
+      }
+    }
+  }
+]
