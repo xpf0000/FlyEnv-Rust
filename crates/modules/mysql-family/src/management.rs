@@ -157,6 +157,11 @@ impl SqlModule {
                     .map(|b| ALPHABET[(b & 63) as usize] as char)
                     .collect::<String>())
             }),
+            ModuleOperation::new("bindAdminSite", |r: Target| {
+                self.manage(&r.bin, r.generation, true, |s| {
+                    self.bind_admin_site(&s.doc.target.socket)
+                })
+            }),
             ModuleOperation::new("listDatabases", |r: Target| {
                 self.manage(&r.bin, r.generation, true, |s| s.list())
             }),

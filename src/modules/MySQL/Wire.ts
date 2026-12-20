@@ -66,6 +66,7 @@ export interface SiteStatus {
   error: string | null
 }
 export interface Operations extends SharedOperations {
+  bindAdminSite: { args: Instance; result: string }
   adminSiteStatus: { args: Empty; result: SiteStatus }
   adminSiteCancel: { args: Empty; result: SiteStatus }
   adminSiteInstall: { args: Empty; result: SiteStatus }

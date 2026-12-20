@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::BTreeSet;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Create {
@@ -44,6 +45,20 @@ fn hex_string(s: &str) -> Result<String> {
         .collect::<Result<Vec<_>>>()?;
     String::from_utf8(bytes).map_err(|_| bad())
 }
+impl Settings {
+    fn reconcile(&mut self, accounts: &BTreeSet<String>, names: &[String]) -> bool {
+        // The authenticated administrator should always be present. An empty
+        // user result is not evidence that saved settings should be deleted.
+        if accounts.is_empty() {
+            return false;
+        }
+        let old = (self.notes.len(), self.passwords.len());
+        self.passwords.retain(|k, _| accounts.contains(k));
+        self.notes.retain(|k, _| names.contains(k));
+        old != (self.notes.len(), self.passwords.len())
+    }
+}
+
 impl Session<'_> {
     pub(super) fn list(&mut self) -> Result<Listing> {
         let privileges = [
@@ -75,7 +90,7 @@ impl Session<'_> {
         let mut names = vec![];
         let mut direct = BTreeMap::<String, Vec<String>>::new();
         let mut globals = vec![];
-        let mut accounts = std::collections::BTreeSet::new();
+        let mut accounts = BTreeSet::new();
         for line in answer.lines() {
             match line.split('\t').collect::<Vec<_>>().as_slice() {
                 ["D", d] => names.push(hex_string(d)?),
@@ -90,10 +105,7 @@ impl Session<'_> {
                 _ => return Err(Error::new("sql", "Unexpected grant response")),
             }
         }
-        let old = (self.settings.notes.len(), self.settings.passwords.len());
-        self.settings.passwords.retain(|k, _| accounts.contains(k));
-        self.settings.notes.retain(|k, _| names.contains(k));
-        if old != (self.settings.notes.len(), self.settings.passwords.len()) {
+        if self.settings.reconcile(&accounts, &names) {
             self.save()?;
         }
         let rows = names
@@ -174,9 +186,7 @@ impl Session<'_> {
         self.settings
             .passwords
             .insert(r.user.clone(), r.password.clone());
-        self.settings
-            .notes
-            .insert(r.database.clone(), (r.user.clone(), String::new()));
+        self.settings.notes.entry(r.database.clone()).or_default().0 = r.user.clone();
         self.save().map_err(|e| {
             Error::new(
                 "save",
@@ -184,4 +194,16 @@ impl Session<'_> {
             )
         })
     }
+}
+
+#[test]
+fn account_reconciliation_keeps_settings_when_user_query_is_empty() {
+    let mut settings = Settings::default();
+    settings.passwords.insert("alice".into(), "saved".into());
+    settings
+        .notes
+        .insert("project".into(), ("alice".into(), "memo".into()));
+    assert!(!settings.reconcile(&BTreeSet::new(), &[]));
+    assert_eq!(settings.passwords["alice"], "saved");
+    assert_eq!(settings.notes["project"].1, "memo");
 }

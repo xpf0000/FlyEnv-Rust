@@ -95,6 +95,62 @@ fn install(ctx: &InstallContext) -> Result<()> {
     if !root.join("index.php").is_file() {
         return Err(Error::new("archive", "Missing phpMyAdmin index.php"));
     }
+    std::fs::write(root.join("config.inc.php"), DISABLED)?;
     std::fs::write(root.join(".flyenv-release"), SHA256)?;
     ctx.publish(staging, &root)
+}
+
+// Never let PHP silently use a different installation's default socket.
+const DISABLED: &str = "<?php\nhttp_response_code(503); exit('Open phpMyAdmin from the running MySQL instance in FlyEnv.');\n";
+
+impl SqlModule {
+    pub(super) fn bind_admin_site(&self, socket: &Path) -> Result<PathBuf> {
+        let root = self
+            .site_snapshot(self.admin_site.snapshot()?)?
+            .root
+            .ok_or_else(|| Error::new("installation", "Install phpMyAdmin first"))?;
+        if socket.parent() != Some(self.endpoints.checked()?) {
+            return Err(Error::new("ownership", "Unexpected MySQL socket"));
+        }
+        // Only endpoint paths computed by Sockets and the numeric series enter PHP.
+        let path = socket.to_string_lossy();
+        if !path
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/.-_".contains(&b))
+        {
+            return Err(Error::new("path", "Unsupported socket path"));
+        }
+        let file = root.join("config.inc.php");
+        flyenv_core::files::checked_private_file(&file, &root)?;
+        let existing = std::fs::read_to_string(&file)?;
+        if existing != DISABLED && !existing.starts_with("<?php\n// FlyEnv private MySQL socket\n")
+        {
+            return Err(Error::new(
+                "config",
+                "Custom phpMyAdmin configuration preserved",
+            ));
+        }
+        let config = format!(
+            r#"<?php
+// FlyEnv private MySQL socket
+if (@filetype('{path}') !== 'socket') {{
+    http_response_code(503);
+    exit('The FlyEnv MySQL instance is stopped.');
+}}
+$cfg['AllowArbitraryServer'] = false;
+$cfg['Servers'][1]['auth_type'] = 'cookie';
+$cfg['Servers'][1]['host'] = 'localhost';
+$cfg['Servers'][1]['socket'] = '{path}';
+$cfg['Servers'][1]['AllowNoPassword'] = false;
+$cfg['VersionCheck'] = false;
+"#
+        );
+        if existing != config {
+            use std::io::Write;
+            let mut tmp = tempfile::NamedTempFile::new_in(&self.owner.path)?;
+            tmp.write_all(config.as_bytes())?;
+            tmp.persist(&file).map_err(|e| e.error)?;
+        }
+        Ok(root)
+    }
 }

@@ -99,6 +99,7 @@ fn management(bin: &Path) -> Value {
     }
     samples["generatePassword"] = json!({"args":{},"result":"sample"});
     for (op, mut args, result) in [
+        ("bindAdminSite", json!({}), json!("/fixture/phpMyAdmin")),
         (
             "listDatabases",
             json!({}),

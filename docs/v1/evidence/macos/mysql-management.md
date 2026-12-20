@@ -23,3 +23,10 @@ FLYENV_TEST_MYSQL_BIN=/opt/local/lib/mysql57/bin/mysqld cargo test -p flyenv-app
 - 5.7 DB-BACKUP.3 重复导出同一库，首份保留，第二份报错，0600 且无 staging 残留。DB-ACCOUNT.3 私有设置文件外链被拒，外部文件内容不变，正常设置为 0600；拒绝备份到受管目录、空表选择以及重置探活用户，PID 不变。应用关闭并重新打开后停服状态下取回已保存的独立测试值。
 - 取消路径源码核查：flyenv_platform::command::isolated_output 每次监督检查运行 check_active，调用结束发布前复核。未模拟实际导出中杀宿主。连接默认文件由 tempfile 的 Unix NamedTempFile 默认以 0600 创建，置于 0700 私有临时目录。文件发布和设置文件的实际权限由上述测试读取。
 - MySQL 9.6.0 以同一测试二进制（SHA-256 2cd852e450d69d70565f3186fa277ed502838b5837877c36cb3f36896715deda）和上述命令增加 `--locked` 复跑 manage_owned_server，20.81s 退出 0。两个版本均验证缺库 1049 与认证错误 1045，结果不含测试口令。针对诊断代码修改后的 clippy 加 `--locked` 退出 0。
+
+### DB-ACCOUNT.4 后审增量
+
+11b26e8d 上新增 account_reconciliation，9.6.0 真机确认同库第二次授权后备注由“保留”变为空。accounts.rs (blob 79abc0e7) 改为只更新库关联账号。清理分支对照原版 manage.ts 的 users.length，空用户结果保留密码和备注。测试文件 blob 73dfabf1。
+
+- `FLYENV_TEST_MYSQL_BIN=/opt/homebrew/opt/mysql/bin/mysqld cargo test --locked -p flyenv-application --test mysql_management -- --ignored account_reconciliation` 通过，8.12s。同一二进制 mysql_management-61f7fad471a2c7ce 以 /opt/local/lib/mysql57/bin/mysqld 实测 5.7.44，7.72s 通过。验证同账号重复授权、换授权账号保留备注、撤销部分权限回落至完整授权者、仍存在的账户保留密码、删账户清除其密码、删库重建无旧备注。只在独立临时数据根建删测试对象。
+- `cargo test --locked -p flyenv-mysql-family account_reconciliation` 通过。空用户集合由单元用例输入，没有在真实服务器删除管理员。`cargo clippy --locked -p flyenv-mysql-family --all-targets -- -D warnings` 退出 0。

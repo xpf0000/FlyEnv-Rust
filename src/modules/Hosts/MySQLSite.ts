@@ -13,7 +13,7 @@ export function mysqlSite(php: () => Promise<Installation[]>, running: (engine: 
       const { revision, items } = await client.specific("sites", {})
       const site = items.find(item => item.name === name)
       if (!site) return { revision, exists: false }
-      const result = { revision, exists: true }
+      const result = { revision, exists: true, root: site.root }
       if (site.legacyReview || (!site.phpBin && !site.phpVersion)) return result
       const tls = site.useSsl
       const protocol = tls ? "https" : "http"

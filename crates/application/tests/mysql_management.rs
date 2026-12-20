@@ -330,3 +330,56 @@ fn protected_records_and_no_clobber() {
     );
     reopened.shutdown().unwrap();
 }
+
+#[test]
+#[ignore = "Set FLYENV_TEST_MYSQL_BIN to an installed mysqld"]
+fn account_reconciliation() {
+    let bin = PathBuf::from(env::var_os("FLYENV_TEST_MYSQL_BIN").unwrap())
+        .canonicalize()
+        .unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().canonicalize().unwrap();
+    let app = AppContext::open(home.clone()).unwrap();
+    let (port, state) = start(&app, &bin);
+    let call = |op: &str, mut data: Value| {
+        data["bin"] = json!(bin);
+        data["generation"] = state["generation"].clone();
+        api(&app, &format!("mysql.ext.{op}"), data)
+    };
+    let create = |user: &str| {
+        call(
+            "addDatabase",
+            json!({"database":"retain_demo","user":user,"password":"test-secret","charset":"utf8mb4","collation":""}),
+        )
+    };
+    let row = || call("listDatabases", json!({}))["rows"][0].clone();
+    create("aaa");
+    call(
+        "saveMark",
+        json!({"database":"retain_demo","user":"aaa","mark":"保留"}),
+    );
+    create("aaa");
+    assert_eq!(row()["mark"], "保留");
+    create("zzz");
+    let current = row();
+    assert_eq!(current["mark"], "保留");
+    assert_eq!(current["user"], "zzz");
+    let query = |sql: &str| success(&bin, "mysql", port, sql, "root");
+    query("REVOKE SELECT ON `retain\\_demo`.* FROM 'zzz'@'localhost'");
+    assert_eq!(row()["user"], "aaa");
+    assert_eq!(call("savedPassword", json!({"user":"zzz"})), "test-secret");
+    query("DROP USER 'zzz'@'localhost'");
+    assert_eq!(row()["user"], "aaa");
+    assert_eq!(call("savedPassword", json!({"user":"zzz"})), "");
+    query("DROP DATABASE retain_demo");
+    assert!(
+        call("listDatabases", json!({}))["rows"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(call("savedPassword", json!({"user":"aaa"})), "test-secret");
+    create("aaa");
+    assert_eq!(row()["mark"], "");
+    app.shutdown().unwrap();
+}

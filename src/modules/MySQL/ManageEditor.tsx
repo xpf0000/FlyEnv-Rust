@@ -19,7 +19,7 @@ export function ManageEditor(p: {
   saved(directory?: string): Promise<void>
 }) {
   const { user, mode } = p.editor
-  const database = signal(""), account = signal(user), password = signal(p.editor.password)
+  const database = signal(""), account = signal(mode === "add" ? "" : user), password = signal(p.editor.password)
   const charset = signal("utf8mb4"), collation = signal("default"), directory = signal(p.directory)
   const error = signal("")
   const title = () => mode === "add" || mode === "dir" ? tr(mode) : tr("change", { user })

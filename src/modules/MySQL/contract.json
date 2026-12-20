@@ -13,6 +13,7 @@
   "BackupResult":{"files":"string[]","errors":"string[]"},
   "SiteStatus":{"root":"string?","state":"string","percent":"number?","error":"string?"},
   "operations":{
+    "bindAdminSite":{"args":"Instance","result":"string"},
     "adminSiteStatus":{"args":"Empty","result":"SiteStatus"},
     "adminSiteCancel":{"args":"Empty","result":"SiteStatus"},
     "adminSiteInstall":{"args":"Empty","result":"SiteStatus"},
