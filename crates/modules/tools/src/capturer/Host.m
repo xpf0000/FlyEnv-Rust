@@ -351,7 +351,7 @@ static NSDictionary *perform(NSDictionary *request) {
            : @"Currently without a license, you can try for three days";
     [a addButtonWithTitle:zh ? @"确定" : @"OK"];
     [a addButtonWithTitle:zh ? @"取消" : @"Cancel"];
-    return @{@"accept" : @([a runModal] == NSAlertFirstButtonReturn)};
+    return @{@"accept" : [a runModal] == NSAlertFirstButtonReturn ? @YES : @NO};
   }
   if ([action isEqual:@"expired"])
     alert(zh, zh ? @"试用已到期" : @"The trial has expired");
