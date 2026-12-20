@@ -87,24 +87,26 @@ export function createWifiQrTool(client: ToolClient) {
       method: method(), identity: identity(), anonymous: anonymous(), phase: phase(),
     }), () => "medium", label)
 
-    return <Scroll testID="wifi-scroll" class="min-h-0 flex-1">
-      <View testID="wifi-card" class="shrink-0 rounded border border-border bg-card p-5 shadow-sm">
-        <Choice id="wifi-encryption" label="Encryption Method" items={encryptions} value={encryption()} change={encryption.set} />
-        <Entry id="wifi-ssid" label="SSID:" placeholder="Your WiFi SSID..." value={ssid()} change={ssid.set} />
-        <Flag id="wifi-hidden" label="Hidden SSID" value={hidden()} change={hidden.set} />
-        <If when={encryption() !== "nopass"}>
-          <Entry id="wifi-password" label="Password:" placeholder="Your WiFi Password..." secret value={password()} change={password.set} />
-        </If>
-        <If when={encryption() === "WPA2-EAP"}>
-          <Choice id="wifi-method" label="EAP method:" searchable items={methods} value={method()} change={method.set} />
-          <Entry id="wifi-identity" label="Identity:" placeholder="Your EAP Identity..." value={identity()} change={identity.set} />
-          <Flag id="wifi-anonymous" label="Anonymous?" value={anonymous()} change={anonymous.set} />
-          <Choice id="wifi-phase" label="EAP Phase 2 method" searchable items={phases} value={phase()} change={phase.set} />
-        </If>
-        <Colors />
-        <If when={visible()}><Result /></If>
-      </View>
-    </Scroll>
+    return <View class="min-h-0 flex-1 p-3 pb-0">
+      <Scroll testID="wifi-scroll" class="min-h-0 flex-1">
+        <View testID="wifi-card" class="shrink-0 rounded border border-border bg-card p-5 shadow-sm">
+          <Choice id="wifi-encryption" label="Encryption Method" items={encryptions} value={encryption()} change={encryption.set} />
+          <Entry id="wifi-ssid" label="SSID:" placeholder="Your WiFi SSID..." value={ssid()} change={ssid.set} />
+          <Flag id="wifi-hidden" label="Hidden SSID" value={hidden()} change={hidden.set} />
+          <If when={encryption() !== "nopass"}>
+            <Entry id="wifi-password" label="Password:" placeholder="Your WiFi Password..." secret value={password()} change={password.set} />
+          </If>
+          <If when={encryption() === "WPA2-EAP"}>
+            <Choice id="wifi-method" label="EAP method:" searchable items={methods} value={method()} change={method.set} />
+            <Entry id="wifi-identity" label="Identity:" placeholder="Your EAP Identity..." value={identity()} change={identity.set} />
+            <Flag id="wifi-anonymous" label="Anonymous?" value={anonymous()} change={anonymous.set} />
+            <Choice id="wifi-phase" label="EAP Phase 2 method" searchable items={phases} value={phase()} change={phase.set} />
+          </If>
+          <Colors />
+          <If when={visible()}><Result /></If>
+        </View>
+      </Scroll>
+    </View>
   }
   return { id: "wifi-qr-code-generator", category: "images", icon, label, page: () => <Page /> }
 }

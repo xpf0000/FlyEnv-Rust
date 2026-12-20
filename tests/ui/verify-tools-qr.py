@@ -52,7 +52,7 @@ def choose(step, helper, control, action, path):
         assert panel.wait(timeout=25) == 0, f"Native QR panel helper returned {panel.returncode}"
 
 
-def verify(base, output, width, stages):
+def verify(base, output, width, stages, wifi=False):
     home = base / "data"
     home.mkdir()
     show_node_navigation(home)
@@ -84,13 +84,19 @@ def verify(base, output, width, stages):
                ZDOTDIR=str(private_user), LANG="en_US.UTF-8")
     ready = 'await app.waitFor("id:qr-preview")\nawait app.waitUntil(() => app.enabled("id:qr-save"))\n'
     sample = "飞行测试-123"
-    with live_window("App.tsx", home, env=env, startup_timeout=900, background=False, reject_log=("rebuilt App.tsx",)) as step:
+    tool = "wifi-qr-code-generator" if wifi else "qr-code-generator"
+    with live_window("App.tsx", home, env=env, startup_timeout=900, background=False, reject_log=("rebuilt App.tsx", "sample123")) as step:
         step(f'await app.setViewport({width}, 800)\n'
              'await app.scroll("id:sidebar", 3000)\nawait app.waitFor("id:nav-tools")\n'
              'await app.press("id:nav-tools")\nawait app.waitFor("id:tools-search")\n'
-             'await app.type("id:tools-search","qr-code-generator")\n'
-             'await app.waitFor("id:tools-open-qr-code-generator")\n'
-             'await app.press("id:tools-open-qr-code-generator")\n' + ready)
+             f'await app.type("id:tools-search","{tool}")\n'
+             f'await app.waitFor("id:tools-open-{tool}")\n'
+             f'await app.press("id:tools-open-{tool}")\n' + ('await app.waitFor("id:wifi-ssid")\n' if wifi else ready))
+        if wifi:
+            from wifi_qr import exercise
+            exercise(step, output, width, stages, home, shot, ready, decode,
+                     lambda action, path: choose(step, helper, "save", action, path), destination)
+            return
         if "default" in stages:
             step(shot(output, f"default-{width}") +
                  'expect(app.value("id:qr-text")).toBe("https://flyenv.com")\n'
@@ -183,8 +189,9 @@ if __name__ == "__main__":
     cli.add_argument("--screenshots-dir", type=Path, required=True)
     cli.add_argument("--width", choices=[800, 1200], type=int, default=1200)
     cli.add_argument("--stages", nargs="+", default=["default"])
+    cli.add_argument("--wifi", action="store_true")
     args = cli.parse_args()
     output = args.screenshots_dir.resolve()
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-qr-", dir="/tmp") as scratch:
-        verify(Path(scratch).resolve(), output, args.width, args.stages)
+        verify(Path(scratch).resolve(), output, args.width, args.stages, args.wifi)
