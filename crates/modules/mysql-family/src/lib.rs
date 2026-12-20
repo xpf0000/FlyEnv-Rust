@@ -6,6 +6,7 @@ mod document;
 mod initialize;
 
 mod management;
+mod runtime;
 mod service;
 mod socket;
 use flyenv_core::version_preferences;

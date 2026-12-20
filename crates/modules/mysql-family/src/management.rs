@@ -308,7 +308,8 @@ impl Session<'_> {
                     "mysql-query",
                 ])
                 .arg(script.path())
-                .arg(&self.doc.client)
+                .arg("/usr/bin/env")
+                .args(runtime::launch_args(&self.doc.client))
                 .arg(format!("--defaults-file={}", options.path().display()))
                 .args([
                     "--protocol=SOCKET",

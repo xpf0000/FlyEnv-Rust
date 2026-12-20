@@ -166,7 +166,35 @@ impl InstallationProvider for SqlModule {
                     || permit.check(),
                     |v| version_components(v).is_some(),
                     |bin| {
-                        let (ok, text) = permit.version_output(bin, "--version")?;
+                        let (ok, text) = if self.family == Family::Mysql {
+                            let output = permit.command_output(
+                                runtime::command(bin)
+                                    .args(["--no-defaults", "-V"])
+                                    .current_dir(bin.parent().unwrap_or(Path::new("/"))),
+                                std::time::Duration::from_secs(5),
+                            )?;
+                            if !output.status.success() {
+                                let stderr = String::from_utf8_lossy(&output.stderr);
+                                let reason = stderr
+                                    .lines()
+                                    .find(|line| line.contains("Library not loaded:"))
+                                    .unwrap_or("MySQL version probe failed");
+                                return Err(Error::new(
+                                    "installation",
+                                    format!("{reason} ({})", output.status),
+                                ));
+                            }
+                            (
+                                true,
+                                format!(
+                                    "{}{}",
+                                    String::from_utf8_lossy(&output.stderr),
+                                    String::from_utf8_lossy(&output.stdout)
+                                ),
+                            )
+                        } else {
+                            permit.version_output(bin, "--version")?
+                        };
                         let brand = text.to_ascii_lowercase().contains("mariadb");
                         text.split_once("Ver ")
                             .and_then(|(_, v)| v.split_whitespace().next())

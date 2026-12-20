@@ -76,7 +76,7 @@ impl Session<'_> {
                     .ok_or_else(|| Error::new("selection", "SQL installation changed"))?
                     .dump(&self.doc.bin)?;
                 let tmp = NamedTempFile::new_in(stage.path())?;
-                let mut command = Command::new(bin);
+                let mut command = runtime::command(&bin);
                 command
                     .arg(format!("--defaults-file={}", options.path().display()))
                     .args([

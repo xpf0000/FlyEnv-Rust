@@ -70,8 +70,8 @@ impl SqlModule {
             "LC_ALL=C".into(),
             format!("HOME={}", self.sockets.path().display()).into(),
             format!("TMPDIR={}", self.sockets.path().display()).into(),
-            doc.bin.as_os_str().into(),
         ];
+        isolated.extend(runtime::launch_args(&doc.bin));
         isolated.extend_from_slice(args);
         Ok(OwnedProcess::start_with_config(
             Path::new("/usr/bin/env"),
@@ -151,7 +151,7 @@ impl SqlModule {
         let mut options = tempfile::NamedTempFile::new_in(self.sockets.path())?;
         writeln!(options, "[client]\nuser={user}\npassword={password}")?;
         Ok(isolated_output(
-            Command::new(&doc.client)
+            runtime::command(&doc.client)
                 .arg(format!("--defaults-file={}", options.path().display()))
                 .arg("--protocol=SOCKET")
                 .arg(format!("--socket={}", doc.target.socket.display()))
@@ -219,7 +219,7 @@ impl SqlModule {
                 ]);
             cmd
         } else {
-            let mut cmd = Command::new(&doc.bin);
+            let mut cmd = runtime::command(&doc.bin);
             cmd.args(&args).arg("--initialize-insecure");
             cmd
         };

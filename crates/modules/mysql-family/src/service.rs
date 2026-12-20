@@ -7,7 +7,6 @@ use std::{
     fs::{self, File},
     io::Write,
     net::TcpListener,
-    process::Command,
     thread,
     time::{Duration, Instant},
 };
@@ -20,7 +19,7 @@ impl SqlModule {
         let mut temp = tempfile::NamedTempFile::new_in(&self.owner.path)?;
         temp.write_all(text.as_bytes())?;
         let output = isolated_output(
-            Command::new(&doc.bin)
+            runtime::command(&doc.bin)
                 .arg(format!("--defaults-file={}", temp.path().display()))
                 .args(["--verbose", "--help"])
                 .current_dir(self.sockets.path())
