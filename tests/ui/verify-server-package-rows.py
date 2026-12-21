@@ -104,9 +104,11 @@ def run(mode):
                         time.sleep(0.05)
                     assert profile in preserved, "The explicit service selection did not reach disk"
                     if module == "postgresql":
-                        steps(wait("postgresql-data-directory") + 'app.onDialog(()=>"Confirm")\n'
+                        key = quote(saved["selected"], safe="")
+                        steps(wait("postgresql-data-directory") + press("details-" + key)
+                              + press("postgresql-profile-" + key) + 'app.onDialog(()=>"Confirm")\n'
                               + press("postgresql-initialize")
-                              + 'await app.waitUntil(()=>app.texts().includes("Data directory is ready"),{timeout:90000})\n')
+                              + 'await app.waitUntil(()=>app.texts().includes("Data directory is ready"),{timeout:90000})\n' + press('postgresql-profile-close'))
                         version = subprocess.check_output([exe, "--version"], text=True).split()[2]
                         directory = home / module / (module + version.split(".")[0])
                         for path in [directory / "PG_VERSION", directory / "postgresql.conf", directory / "global" / "pg_control"]:

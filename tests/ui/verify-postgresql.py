@@ -84,6 +84,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
     saved = json.loads(visibility.read_text())
     saved["showItem"].update({"postgresql": True, "node": False})
     visibility.write_text(json.dumps(saved))
+    (home / "settings.json").write_text(json.dumps(dict(locale="en", theme="light", accent="#409eff")))
     env = application_environment(root, root / "fnm", root / "nvm")
     env["PATH"] = os.pathsep.join([*(str(bin.parent) for bin in bins), env["PATH"]])
     profiles = [home / "postgresql" / f"postgresql{major}" for major in majors]
@@ -114,10 +115,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
         steps(enter)
         for i, major in enumerate(majors):
             profile = json.dumps(str(profiles[i]))
+            key = quote(str(bins[i]), safe="")
             steps(select(i) + 'await app.waitFor("id:postgresql-data-directory")\n'
                   f'await app.waitUntil(()=>app.texts().some(s=>s.includes({profile})))\n'
+                  f'await app.press("id:details-{key}")\nawait app.press("id:postgresql-profile-{key}")\n'
+                  'await app.waitUntil(()=>app.enabled("id:postgresql-initialize"))\n'
                   'app.onDialog(()=>"Confirm")\nawait app.press("id:postgresql-initialize")\n'
-                  'await app.waitUntil(()=>app.texts().includes("Data directory is ready"),{timeout:90000})\n'
+                  'await app.waitUntil(()=>app.texts().includes("Data directory is ready"),{timeout:90000})\nawait app.press("id:postgresql-profile-close")\n'
                   'await app.press("id:tab-config")\nawait app.waitFor("id:postgresql-config-editor")')
             cfg = profiles[i] / "postgresql.conf"
             contents = f"# PostgreSQL {major} workflow fixture\n" + cfg.read_text() + f"\nlisten_addresses = '127.0.0.1'\nport = {ports[i]}\n"
@@ -127,7 +131,14 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
                   'await app.press("id:tab-service")\nawait app.press("id:tab-config")\n'
                   f'await app.waitUntil(()=>app.texts().includes("# PostgreSQL {major} workflow fixture"))' + screenshot(f"postgresql-{major}-config") + '\n'
                   'await app.press("id:tab-service")\n' + control(i, True) +
-                  'await app.waitFor("id:postgresql-socket-directory")' + screenshot(f"postgresql-{major}-service"))
+                  'await app.waitFor("id:postgresql-pgadmin-open")\nawait app.waitFor("id:postgresql-data-directory")\n'
+                  'expect(app.count("id:postgresql-initialize")).toBe(0)\n'
+                  'expect(app.enabled("id:postgresql-change-dir")).toBe(false)\n'
+                  'expect(app.layout("id:postgresql-change-dir").y<128).toBe(true)\n'
+                  + screenshot(f"postgresql-{major}-service") +
+                  f'\nawait app.press("id:details-{key}")\n'
+                  f'await app.press("id:postgresql-profile-{key}")\n'
+                  'await app.waitFor("id:postgresql-socket-directory")\nawait app.press("id:postgresql-profile-close")')
             assert cfg.read_text() == contents
             if mirror:
                 shutil.copyfile(cfg, mirror / f"postgresql-{major}.conf")
@@ -158,7 +169,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
                 original_owner_cfg = cfg.read_bytes()
                 other_contents = other_cfg.read_text() + "\n# saved while another profile was running\n"
                 steps('await app.setViewport(860,640)\n' + select(other) +
-                      f'await app.waitUntil(()=>app.texts().some(s=>s.includes({profile})))\n'
+                      f'await app.waitUntil(()=>app.texts().includes({json.dumps(str(profiles[other]))}))\n'
                       'expect(app.enabled("id:postgresql-change-dir")).toBe(false)' +
                       screenshot(f"postgresql-{major}-owner-with-other-selection") +
                       '\nawait app.setViewport(1200,800)\nawait app.press("id:tab-config")\n'
@@ -166,17 +177,29 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
                       save(other_contents))
                 assert other_cfg.read_text() == other_contents
                 steps('await app.press("id:tab-logs")\nawait app.waitFor("id:postgresql-log")\n'
-                      f'await app.waitUntil(()=>app.texts().some(s=>s.includes("port {ports[other]}")))\n'
+                      f'await app.waitUntil(()=>app.texts().join("").includes("port {ports[other]}"))\n'
                       'await app.press("id:tab-service")\n' + select(i))
                 assert cfg.read_bytes() == original_owner_cfg and int(pidfile(i)[0]) == pid
                 assert not (profiles[other] / "postmaster.pid").exists()
                 assert sql(i, "SELECT series FROM proof") == major
             steps('await app.press("id:tab-logs")\nawait app.waitFor("id:postgresql-log")\n'
-                  'await app.waitUntil(()=>app.texts().some(s=>s.includes("ready to accept connections")))' +
+                  'expect(app.count("id:postgresql-log-files")).toBe(0)\n'
+                  'expect(app.layout("id:postgresql-log").y<110).toBe(true)\n'
+                  'await app.waitUntil(()=>app.enabled("id:log-refresh"))\nawait app.press("id:log-refresh")\n'
+                  'await app.waitUntil(()=>app.texts().join("").includes("ready to accept connections"))' +
                   screenshot(f"postgresql-{major}-log"))
             if mirror:
                 shutil.copyfile(profiles[i] / "pg.log", mirror / f"postgresql-{major}.log")
             steps('await app.press("id:tab-service")\n' + control(i, False))
+            if i == 1:
+                steps('await app.press("id:tab-logs")\nawait app.waitUntil(()=>app.enabled("id:log-clear"))\n'
+                      'app.onDialog(()=>"Cancel")\nawait app.press("id:log-clear")\n'
+                      'await app.waitUntil(()=>app.enabled("id:log-clear"))')
+                assert (profiles[i] / "pg.log").stat().st_size > 0
+                steps('app.onDialog(()=>"Confirm")\nawait app.press("id:log-clear")\n'
+                      'await app.waitFor("id:notice-close")\nawait app.press("id:notice-close")\n'
+                      'await app.press("id:tab-service")')
+                assert (profiles[i] / "pg.log").stat().st_size == 0
             assert process_gone(pid) and not (profiles[i] / "postmaster.pid").exists()
             with socket.socket() as probe:
                 assert probe.connect_ex(("127.0.0.1", ports[i])) != 0

@@ -41,10 +41,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
               'await app.waitFor("id:postgresql-tabs")\nawait app.press("id:tab-service")\n'
               f'await app.waitFor("id:select-{row}")\nawait app.press("id:select-{row}")\n'
               f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n'
+              f'await app.press("id:details-{row}")\nawait app.press("id:postgresql-profile-{row}")\n'
               'await app.waitUntil(()=>app.enabled("id:postgresql-initialize"))\n'
               'expect(app.count("id:postgresql-pgadmin-open")).toBe(0)\n'
               'app.onDialog(()=>"Confirm")\nawait app.press("id:postgresql-initialize")\n'
-              'await app.waitUntil(()=>app.texts().includes("Data directory is ready"), {timeout:90000})')
+              'await app.waitUntil(()=>app.texts().includes("Data directory is ready"), {timeout:90000})\nawait app.press("id:postgresql-profile-close")')
         conf = data / "postgresql" / f"postgresql{major}" / "postgresql.conf"
         with conf.open("a") as file:
             file.write(f"\nport = {port}\nlisten_addresses = '127.0.0.1'\n")
@@ -66,10 +67,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
             time.sleep(5)
             if (list(panel.glob("packages/venv-*")) and not (panel / "deployment").exists()):
                 continue
-            steps('if(app.enabled("id:postgresql-pgadmin-open") && !app.count("id:postgresql-pgadmin-stop")){\n' +
+            if list(panel.glob("run-*/pid")):
+                break
+            steps('if(app.enabled("id:postgresql-pgadmin-open")){\n' +
                   shot("failure") + 'throw Error(JSON.stringify(app.texts().slice(-12)))\n}')
         steps('await app.waitUntil(()=>app.enabled("id:postgresql-pgadmin-open"), {timeout:60000})\n' +
-              shot("running") + 'expect(app.count("id:postgresql-pgadmin-stop")).toBe(1)')
+              shot("running") + f'await app.press("id:details-{row}")\nawait app.press("id:postgresql-diagnostics-{row}")\n'
+              'await app.waitFor("id:postgresql-pgadmin-stop")\n' + shot("diagnostics"))
         pid = int(next(panel.glob("run-*/pid")).read_text())
         os.kill(pid, 0)
         with sqlite3.connect((panel / "data/pgadmin4.db").as_uri() + "?mode=ro", uri=True) as db:
@@ -85,7 +89,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
         print(f"Inspect default browser for pgAdmin 4 at http://{address}/browser/ within 30s", flush=True)
         time.sleep(30)
         steps('await app.press("id:postgresql-pgadmin-stop")\n'
-              'await app.waitUntil(()=>!app.count("id:postgresql-pgadmin-stop"),{timeout:15000})')
+              'await app.waitUntil(()=>!app.count("id:postgresql-pgadmin-stop"),{timeout:15000})\nawait app.press("id:postgresql-diagnostics-close")')
         try:
             os.kill(pid, 0)
         except ProcessLookupError:

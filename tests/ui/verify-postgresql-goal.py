@@ -15,12 +15,13 @@ from native_window import live_window
 from node_window import application_environment, show_node_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("probe", choices=["picker", "en", "zh", "mcp", "commands", "group", "vector"])
+parser.add_argument("probe", choices=["legacy", "picker", "en", "zh", "mcp", "commands", "group", "vector"])
 parser.add_argument("output", type=Path)
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 bins = [Path(f"/opt/homebrew/opt/postgresql@{major}/bin/pg_ctl").resolve(strict=True) for major in [17, 18]]
 key = quote(str(bins[0]), safe="")
+legacy = args.probe == "legacy"
 zh = args.probe == "zh"
 picker = args.probe == "picker"
 
@@ -93,7 +94,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-goal-", dir="/tmp") a
     prefs["showItem"].update(postgresql=True, node=False, mcp=args.probe == "mcp" or picker)
     prefs["showItem"]["startup-group"] = args.probe == "group"
     visibility.write_text(json.dumps(prefs))
-    (home / "settings.json").write_text(json.dumps(dict(locale="zh-CN" if zh else "en",
+    (home / "settings.json").write_text(json.dumps(dict(locale="zh-CN" if zh or legacy else "en",
         theme="dark" if zh else "light", accent="#409eff")))
     env = application_environment(root, root / "fnm", root / "nvm")
     if args.probe == "vector":
@@ -168,8 +169,15 @@ done
             if picker:
                 profile = root / "FlyEnv-Positive-PostgreSQL"
                 choose(step, profile)
-            step('app.onDialog(()=>"Confirm")\n' + press("postgresql-initialize")
-                 + 'await app.waitUntil(()=>app.texts().includes("Data directory is ready"),{timeout:90000})')
+            details = menu + press("postgresql-profile-" + key)
+            confirm, ready = ("确定", "数据目录已就绪") if legacy else ("Confirm", "Data directory is ready")
+            if legacy:
+                step('await app.setViewport(1448,949)\n' + shot("stopped") + press("tab-logs")
+                     + 'await app.waitFor("id:postgresql-log")\nexpect(app.enabled("id:log-clear")).toBe(false)\n'
+                     + shot("missing") + press("tab-service") + menu + press("postgresql-diagnostics-" + key)
+                     + shot("diagnostics") + press("postgresql-diagnostics-close"))
+            step(details + enabled("postgresql-initialize") + f'app.onDialog(()=>"{confirm}")\n' + press("postgresql-initialize")
+                 + f'await app.waitUntil(()=>app.texts().includes("{ready}"),{{timeout:90000}})\n' + press('postgresql-profile-close'))
             cfg = profile / "postgresql.conf"
             port = free_port()
             address = "127.0.0.1"
@@ -200,6 +208,10 @@ done
                 step(press("service-start-" + key))
             step(enabled("service-stop-" + key)
                  + 'expect(app.enabled("id:postgresql-change-dir")).toBe(false)\n' + shot(args.probe + "-running"))
+            if legacy:
+                step(press("tab-logs") + enabled("log-refresh") + shot("log") + press("tab-service")
+                     + 'await app.setViewport(800,640)\nawait app.waitFor("id:service-table-scroll")\n' + shot("compact") + press("tab-logs") + shot("compact-log")
+                     + press("tab-service") + 'await app.setViewport(1448,949)\n')
             receipt = (profile / "postmaster.pid").read_text().splitlines()
             assert Path(receipt[1]) == profile and int(receipt[3]) == port
             if picker:
@@ -226,6 +238,7 @@ done
             step(press("service-stop-" + key) + enabled("service-start-" + key))
             assert not (profile / "postmaster.pid").exists()
             if picker:
-                step(press("postgresql-default-dir") + 'await app.waitUntil(()=>!app.count("id:postgresql-default-dir"))')
+                step(details + enabled("postgresql-default-dir") + press("postgresql-default-dir") + 'await app.waitUntil(()=>!app.count("id:postgresql-default-dir"))\n' + press("postgresql-profile-close")
+                     + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("postgresql17")))')
                 assert cfg.is_file()
     print(args.probe, "PASS")

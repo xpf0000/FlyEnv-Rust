@@ -3,12 +3,13 @@ import { Button } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
-import { Action, confirm } from "../../components/UI"
+import { Action, confirm, IconButton, Tip } from "../../components/UI"
+import { fail } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import type { DataProfile, DocumentTarget, Operations } from "./Wire"
 
 registerMessages("postgresqlData", {
-  data: ["Data directory", "数据目录"],
+  data: ["Data Directory", "数据文件夹"],
   activeData: ["Data directory ({major})", "数据目录（{major}）"],
   choose: ["Choose data directory", "选择数据目录"],
   reset: ["Use default directory", "使用默认目录"],
@@ -23,6 +24,8 @@ const text = (key: string, variables?: Record<string, string>) => t("postgresqlD
 
 export function Profiles(p: {
   client: ModuleClient<Installation, Operations>
+  active: boolean
+  details: boolean
   bin: string
   running: boolean
   disabled: boolean
@@ -60,7 +63,7 @@ export function Profiles(p: {
     try {
       await FlyEnv.openServiceDataDirectory("postgresql", bin)
     } catch (cause) {
-      if (mounted && bin === p.bin) error.set(String(cause))
+      if (mounted && bin === p.bin) fail(cause)
     }
   }
   const submit = async (action: "choose" | "reset" | "initialize") => {
@@ -83,21 +86,40 @@ export function Profiles(p: {
       p.afterChange()
       if (mounted) await reload(p.bin)
     } catch (cause) {
-      if (mounted) error.set(String(cause))
+      if (mounted) fail(cause)
     } finally {
       p.setBusy(false)
     }
   }
+  if (!p.details) return <View class="flex-1 min-w-0 flex-row items-center gap-1 pl-2 pr-2">
+    <Text class="shrink-0 text-sm text-foreground">{text("data") + ":"}</Text>
+    <If when={!!profile()} else={
+      <Text class="min-w-0 shrink text-sm text-muted-foreground" style={{numberOfLines: 1}}>
+        {error() || t(p.bin ? "loading" : "notSelected")}
+      </Text>
+    }>
+      <Button class="group min-w-0 shrink" testID="postgresql-open-directory"
+        tooltip={<Tip text={profile()?.data.directory ?? ""} />} accessibilityLabel={profile()?.data.directory ?? ""}
+        onPress={() => void open()}>
+        <Text testID="postgresql-data-directory" class="text-sm text-foreground group-hover:text-warning"
+          style={{numberOfLines: 1, textOverflow: "ellipsis"}}>
+          {profile()?.data.directory}
+        </Text>
+      </Button>
+    </If>
+    <IconButton name="Edit" size={14} toolWidth={20} id="postgresql-change-dir" label={text("choose")}
+      disabled={locked()} onPress={() => void submit("choose")} />
+  </View>
   return <If when={!!p.bin}>
-    <View class="flex-1 min-w-[190px] gap-2 px-2">
+    <View class="gap-2 px-2">
       <If when={!!profile()}>
-        <Button class="group min-w-0" testID="postgresql-open-directory" accessibilityLabel={profile()?.data.directory ?? ""}
+        <Button class="group min-w-0" accessibilityLabel={profile()?.data.directory ?? ""}
           onPress={() => void open()}>
-          <Text testID="postgresql-data-directory" class="text-xs text-muted-foreground group-hover:text-warning" style={{numberOfLines: 1, textOverflow: "ellipsis-middle"}}>
-            {(p.running ? text("activeData", {major: profile()!.target.major}) : text("data")) + " · " + profile()?.data.directory}
+          <Text class="text-xs text-muted-foreground group-hover:text-warning" style={{numberOfLines: 1, textOverflow: "ellipsis-middle"}}>
+            {(p.active ? text("activeData", {major: profile()!.target.major}) : text("data")) + " · " + profile()?.data.directory}
           </Text>
         </Button>
-        <If when={p.running}>
+        <If when={p.active}>
           <Text testID="postgresql-socket-directory" class="select-text text-xs text-muted-foreground" style={{numberOfLines: 1}}>
             {text("socket") + " · " + profile()?.target.socketDirectory}
           </Text>
@@ -105,7 +127,6 @@ export function Profiles(p: {
       </If>
       <View class="flex-row flex-wrap items-center gap-2">
         <Action id="postgresql-initialize" label={text("initialize")} disabled={locked()} onPress={() => void submit("initialize")} />
-        <Action id="postgresql-change-dir" label={text("choose")} disabled={locked()} onPress={() => void submit("choose")} />
         <If when={(!profile() && !!error()) || profile()?.data.directory !== profile()?.data.defaultDirectory}>
           <Action id="postgresql-default-dir" label={text("reset")} disabled={blocked()} onPress={() => void submit("reset")} />
         </If>

@@ -2,21 +2,21 @@ import { Canvas, computed, PanResponder, signal, View } from "nsh"
 import { registerMessages, t } from "../../lang"
 import { drawOverviewRows, previewLineHeight as rowHeight } from "../UI/OverviewCanvas"
 
-// Each preview row has room for 64 fixed-width glyphs in the 80 pt rail.
-const columns = 64
-
 registerMessages("logOverview", {
   label: ["Log overview", "日志缩略图"],
   line: ["Line {line} of {total}", "第 {line} 行，共 {total} 行"],
 })
 
 export function LogOverview(p: {
+  wide?: boolean
   lines: string[]
   first: number
   scroll: { top: number; viewport: number; total: number }
   jump(line: number, column: number): void
   scrollTo(top: number): void
 }) {
+  // The preview uses 2 pt fixed-width glyphs, about 1.25 pt per column.
+  const columns = p.wide ? 96 : 64
   const height = signal(0)
   const hover = signal(false)
   const dragging = signal(false)
@@ -78,7 +78,7 @@ export function LogOverview(p: {
     onPanResponderTerminate: release,
   })
 
-  return <View testID="log-overview" class="relative w-20 shrink-0 overflow-hidden bg-editor"
+  return <View testID="log-overview" class={"relative shrink-0 overflow-hidden bg-editor " + (p.wide ? "w-[120px]" : "w-20")}
     role="scrollbar" accessible
     accessibilityLabel={t("logOverview.label")}
     accessibilityValue={{

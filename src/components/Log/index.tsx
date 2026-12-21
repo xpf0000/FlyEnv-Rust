@@ -19,6 +19,7 @@ import {
 } from "../UI/index"
 
 export function LogView(p: {
+  monacoLayout?: boolean
   editorId: string
   label: string
   header?: JSX.Element
@@ -30,6 +31,15 @@ export function LogView(p: {
   presentation?: "application" | "drawer"
   fail(error: unknown): void
 }) {
+  const look = p.monacoLayout ? {
+    ...editorLook,
+    classes: {
+      ...editorLook.classes,
+      lineNumber: "text-[#237893] dark:text-[#858585]",
+      activeLineNumber: "text-[#0b216f] dark:text-[#c6c6c6]",
+      activeLine: "bg-editor",
+    },
+  } : editorLook
   let editor!: EditorRef
   let cursor: LogCursor | undefined
   let alive = true
@@ -190,10 +200,10 @@ export function LogView(p: {
                     tools.set(true)
                   }}
                   accessibilityLabel={p.label}
-                  {...editorLook}
+                  {...look}
                   fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
                 />
-                <LogOverview
+                <LogOverview wide={p.monacoLayout}
                   lines={lines()}
                   first={visible().start.line}
                   scroll={scroll()}

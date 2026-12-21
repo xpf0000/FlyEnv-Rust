@@ -33,6 +33,7 @@ export class VersionDocuments {
   constructor(private owner: FileOwner, readonly display: {
     drawer?: boolean
     configId: string
+    monacoLogLayout?: boolean
     logId: string
     logLabel(): string
     logName?: string
@@ -71,7 +72,7 @@ export class VersionDocuments {
     const { logId, logLabel, logName, sharedLog } = this.display
     if (!sharedLog) return this.logPage(logId, logLabel, logName)
     const owner = this.owner
-    return <LogView editorId={logId} label={logLabel()}
+    return <LogView monacoLayout={this.display.monacoLogLayout} editorId={logId} label={logLabel()}
       read={cursor => owner.log(sharedLog, cursor)}
       reveal={() => owner.reveal(sharedLog)}
       clear={cursor => owner.clearConfirmed ? owner.clearConfirmed(sharedLog, cursor) : owner.clear(sharedLog)} fail={fail} />
@@ -128,7 +129,7 @@ function BoundFile(p: PageProps & {target: Target}) {
   if (p.log) {
     const kind = p.log.name ? target.logs?.[p.log.name] : target.kind
     if (!kind) return <View class={panel}><Empty label={t("unavailable")} /></View>
-    return <LogView presentation={p.files.display.drawer ? "drawer" : undefined} editorId={p.log.id} label={p.log.label()}
+    return <LogView monacoLayout={p.files.display.monacoLogLayout} presentation={p.files.display.drawer ? "drawer" : undefined} editorId={p.log.id} label={p.log.label()}
       read={cursor => p.owner.log(kind, cursor)}
       reveal={() => p.owner.reveal(kind)}
       clear={cursor => p.owner.clearConfirmed ? p.owner.clearConfirmed(kind, cursor) : p.owner.clear(kind)} fail={fail} />

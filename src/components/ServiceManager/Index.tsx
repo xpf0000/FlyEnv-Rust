@@ -61,7 +61,7 @@ function pathSummary(item: InstalledVersion | null) {
 }
 
 export default function ServiceManager<Item extends InstalledVersion>(p: {
-  spacious?: boolean
+  spacious?: boolean | "rows"
   showServiceStatus?: boolean
   provider: ServiceManagerProvider<Item>
   embedded?: boolean
@@ -184,7 +184,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   return (
     <View class={p.embedded ? "flex-1 min-h-0 min-w-0" : panel} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <If when={!p.embedded}>
-      <Header spacious={p.spacious}
+      <Header spacious={p.spacious === true}
         right={
           <RowButton
             size={24}

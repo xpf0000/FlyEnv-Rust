@@ -85,10 +85,13 @@ def verify(program, binaries, base):
                 open_service(child)
                 for index, profile in enumerate(profiles):
                     select(child, index)
+                    drive(child, 'press', 'details-' + rows[index])
+                    drive(child, 'press', 'postgresql-profile-' + rows[index])
                     drive(child, 'press', 'postgresql-initialize')
                     drive(child, 'press-title', 'Confirm')
                     await_result((profile / 'postgresql.conf.default').is_file,
                                  'Private initialization did not publish a configuration', timeout=30)
+                    drive(child, 'press', 'postgresql-profile-close')
                     major = majors[index]
                     assert (profile / 'PG_VERSION').read_text().strip() == major
                     conf = profile / 'postgresql.conf'

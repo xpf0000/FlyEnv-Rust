@@ -39,8 +39,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
               f'await app.waitFor("id:select-{row}")\nawait app.press("id:select-{row}")\n'
               f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n'
               'expect(app.count("id:postgresql-pgadmin-open")).toBe(0)\n'
+              f'await app.press("id:details-{row}")\nawait app.press("id:postgresql-profile-{row}")\n'
+              'await app.waitUntil(()=>app.enabled("id:postgresql-initialize"))\n'
               'app.onDialog(()=>"Confirm")\nawait app.press("id:postgresql-initialize")\n'
-              'await app.waitUntil(()=>app.texts().includes("Data directory is ready"), {timeout:90000})')
+              'await app.waitUntil(()=>app.texts().includes("Data directory is ready"), {timeout:90000})\nawait app.press("id:postgresql-profile-close")')
         conf = data / "postgresql" / f"postgresql{major}" / "postgresql.conf"
         with conf.open("a") as file:
             file.write(f"\nport = {port}\nlisten_addresses = '127.0.0.1'\n")

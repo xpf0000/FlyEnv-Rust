@@ -1,14 +1,17 @@
-import { openUrl, signal } from "nsh"
+import { Image, openUrl, signal } from "nsh"
 import { BackendError } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import type { Installation } from "../../bridge"
-import { IconButton } from "../../components/UI"
+import { icon } from "../../components/UI/icons"
+import { Button } from "nsh/base"
+import { Glyph, Tip } from "../../components/UI"
 import { fail } from "../../core/Notification"
 import { WebPanel } from "../../core/WebPanel"
 import { registerMessages, t } from "../../lang"
 import type { Operations } from "./Wire"
 
 registerMessages("postgresql", {
+  diagnostics: ["pgAdmin diagnostics", "pgAdmin 诊断"],
   openPanel: ["Open pgAdmin 4", "打开 pgAdmin 4"],
   stopPanel: ["Stop pgAdmin 4", "停止 pgAdmin 4"],
   openingPanel: ["Opening pgAdmin 4…", "正在打开 pgAdmin 4…"],
@@ -79,11 +82,12 @@ export function createPgAdmin(client: ModuleClient<Installation, Operations>, cu
 }
 
 export function PgAdminButton(p: {panel: ReturnType<typeof createPgAdmin>}) {
-  return <><IconButton id="postgresql-pgadmin-open" name="http"
-    label={t(p.panel.opening() ? "postgresql.openingPanel" : "postgresql.openPanel")}
-    disabled={p.panel.opening() || p.panel.stopping()} onPress={() => void p.panel.open()} />
-    <If when={p.panel.opening() || p.panel.running()}>
-      <IconButton id="postgresql-pgadmin-stop" name="stop" label={t("postgresql.stopPanel")}
-        disabled={p.panel.stopping()} onPress={() => void p.panel.stop()} />
-    </If></>
+  const label = () => t(p.panel.opening() ? "postgresql.openingPanel" : "postgresql.openPanel")
+  return <Button testID="postgresql-pgadmin-open" class="group ml-[10px] size-8 items-center justify-center"
+    accessibilityLabel={label()} tooltip={<Tip text={label()} />}
+    disabled={p.panel.opening() || p.panel.stopping()} onPress={() => void p.panel.open()}>
+    <If when={p.panel.opening()} else={<Glyph name="http" success size={20} />}>
+      <Image src={icon("icon_refresh")} class="size-5 animate-spin tint-success" />
+    </If>
+  </Button>
 }

@@ -1,4 +1,5 @@
-import { platform, signal } from "nsh"
+import { platform, signal, View, windowSize } from "nsh"
+import { Dialog, Sheet } from "nsh/base"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { Installation } from "../../bridge"
 import { VersionDocuments } from "../../components/ModulePage/VersionDocuments"
@@ -6,7 +7,7 @@ import ModulePage from "../../components/ModulePage/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
 import ServiceManager from "../../components/ServiceManager/Index"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
-import { confirm } from "../../components/UI"
+import { Action, confirm } from "../../components/UI"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import VersionManager from "../../components/VersionManager/Index"
 import { versionTabs } from "../../components/VersionManager/Navigation"
@@ -29,10 +30,19 @@ export function createPostgresModule(sessions: TerminalSessions) {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("postgresql")
     const { list, provider } = serviceInstallationTable("postgresql", "PostgreSQL", client, current, {switchVersion: client.startVersion})
+    provider.keepColumns = true
     const extension = createExtension(client, current)
-    if (platform.os === "macos") provider.rowActions = item => [extension.action(item.bin)]
+    const dataBin = signal("")
+    const diagnostics = signal(false)
+    provider.rowActions = item => [
+      ...(platform.os === "macos" ? [extension.action(item.bin)] : []),
+      { id: "postgresql-profile", icon: "folder", label: t("postgresqlData.data"),
+        run: () => dataBin.set(item.bin) },
+      { id: "postgresql-diagnostics", icon: "log", label: t("postgresql.diagnostics"),
+        run: () => diagnostics.set(true) },
+    ]
     const pgadmin = createPgAdmin(client, current)
-    const logKind = signal("postgresql")
+    const logKind = signal("pgadmin-main")
     const catalogs = new PackageSources(platform.os, false, client)
     const navigation = versionTabs(catalogs.options.length > 0)
     const packages = new CatalogOperations(sessions, catalogs, {
@@ -55,37 +65,41 @@ export function createPostgresModule(sessions: TerminalSessions) {
       tools: key => client.configToolsFor(key),
       log: client.readLog,
       clear: client.clearLog,
+      clearConfirmed: client.clearConfirmedLog,
       reveal: client.revealLog,
       discard: () => confirm(t("reload"), t("discard")),
       check: { disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check") },
     }, {
-      configId: "postgresql-config-editor", logId: "postgresql-log", language: "conf", logLabel: () => t("errorLog"),
+      configId: "postgresql-config-editor", logId: "postgresql-log", monacoLogLayout: true, language: "conf", logLabel: () => t("accessLog"),
     })
     const Config = document.config
-    const tools = () => <><If when={list.running()}><PgAdminButton panel={pgadmin} /></If><Profiles client={client} bin={list.running() ? list.service()?.bin ?? "" : list.selected()} running={list.running()}
-      disabled={list.serviceBusy() || document.busy() || document.dirty()} busy={profileBusy()} setBusy={profileBusy.set}
-      afterChange={() => profileRevision.update(value => value + 1)} /></>
-    const logs = [
-      {id: "postgresql", title: () => t("errorLog"), page: () =>
-        <Each of={[profileRevision()]} key={value => value}>{() => document.log()}</Each>},
-      ...(["pgadmin-main", "pgadmin-stdout", "pgadmin-stderr"] as const).map(kind => ({
-        id: kind, title: () => t("postgresql." + kind), page: () =>
-          <LogView editorId={kind + "-log"} label={t("postgresql." + kind)}
-            read={cursor => client.readLog(kind, cursor)} reveal={() => client.revealLog(kind)}
-            clear={cursor => {
-              if (!cursor) throw new Error(t("reload"))
-              return client.clearLog(kind, cursor.id)
-            }} fail={fail} />,
-      })),
-    ]
+    const profile = (details: boolean) => <Profiles client={client} details={details}
+      bin={details ? dataBin() : list.selected()} active={list.running() && dataBin() === list.service()?.bin}
+      running={list.running()} disabled={list.serviceBusy() || document.busy() || document.dirty()}
+      busy={profileBusy()} setBusy={profileBusy.set}
+      afterChange={() => profileRevision.update(value => value + 1)} />
+    const tools = () => <>
+      <If when={list.running()}><PgAdminButton panel={pgadmin} /></If>
+      <Each of={[profileRevision()]} key={value => value}>{() => profile(false)}</Each>
+    </>
+    const logs = (["pgadmin-main", "pgadmin-stdout", "pgadmin-stderr"] as const).map(kind => ({
+      id: kind, title: () => t("postgresql." + kind), page: () =>
+        <LogView editorId={kind + "-log"} label={t("postgresql." + kind)}
+          read={cursor => client.readLog(kind, cursor)} reveal={() => client.revealLog(kind)}
+          clear={cursor => client.clearConfirmedLog(kind, cursor)} fail={fail} />,
+    }))
+    const noSelection = async () => { throw new Error(t("notSelected")) }
     const tabs = [
       { id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} tools={tools} onNavigate={navigation.choose} /> },
+        <ServiceManager spacious="rows" showServiceStatus={false} provider={provider} tools={tools} onNavigate={navigation.choose} /> },
       { id: "versions", title: () => t("versions"), page: () => <VersionManager provider={versions} /> },
       { id: "config", title: () => t("config"), page: () =>
         <Each of={[profileRevision()]} key={value => value}>{() => <Config />}</Each> },
-      { id: "logs", title: () => t("errorLog"), page: () =>
-        <ModulePage id="postgresql-log-files" tabs={logs} selected={logKind()} onChange={logKind.set} /> },
+      { id: "logs", title: () => t("accessLog"), page: () =>
+        <If when={!!list.current()} else={<LogView monacoLayout editorId="postgresql-log" label={t("accessLog")} missingFile
+          read={noSelection} reveal={noSelection} clear={noSelection} fail={fail} />}>
+          <Each of={[profileRevision()]} key={value => value}>{() => document.log()}</Each>
+        </If> },
     ]
     const scan = async () => {
       const ok = await list.scan(false)
@@ -95,6 +109,31 @@ export function createPostgresModule(sessions: TerminalSessions) {
     return {
       page: () => <>
         <ModulePage id="postgresql-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />
+        <If when={!!dataBin()}>
+          <Dialog open onOpenChange={open => { if (!open && !profileBusy()) dataBin.set("") }}
+            accessibilityLabel={t("postgresqlData.data")} backdropClass="bg-overlay" class="rounded-lg bg-card p-5">
+            <View class="gap-3" style={{width: Math.min(560, windowSize().width - 70)}}>
+              {profile(true)}
+              <Action id="postgresql-profile-close" label={t("close")} disabled={profileBusy()} onPress={() => dataBin.set("")} />
+            </View>
+          </Dialog>
+        </If>
+        <If when={diagnostics()}>
+          <Sheet open side="right" accessibilityLabel={t("postgresql.diagnostics")}
+            popupStyle={{width: Math.round(windowSize().width * .8)}} popupClass="bg-card" backdropClass="bg-overlay"
+            onOpenChange={event => { if (!event.open) diagnostics.set(false) }}>
+            <View class="flex-1 min-h-0 gap-3 p-3">
+              <View class="flex-row justify-end gap-2">
+                <If when={pgadmin.running() || pgadmin.opening()}>
+                  <Action id="postgresql-pgadmin-stop" label={t("postgresql.stopPanel")}
+                    disabled={pgadmin.stopping()} onPress={() => void pgadmin.stop()} />
+                </If>
+                <Action id="postgresql-diagnostics-close" label={t("close")} onPress={() => diagnostics.set(false)} />
+              </View>
+              <ModulePage id="postgresql-panel-logs" tabs={logs} selected={logKind()} onChange={logKind.set} />
+            </View>
+          </Sheet>
+        </If>
         {extension.page()}
       </>,
       service: {
