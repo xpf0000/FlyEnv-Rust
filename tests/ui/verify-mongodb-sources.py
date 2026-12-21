@@ -47,8 +47,13 @@ def system(steps, env):
     metadata = read("brew", "info", "--json", "--formula", *names)
     if metadata.returncode:
         assert "untrusted tap" in metadata.stderr, metadata.stderr
-        steps('await app.waitUntil(()=>app.texts().some(s=>s.includes("untrusted tap")),{timeout:50000})\n'
-              + shot("mongodb-brew-diagnostic.png"))
+        steps(wait("brew-trust-help") + "".join(
+            f'expect(app.count("id:copy-trust-{key}") + app.count("id:change-brew-{key}")).toBe(1)\n'
+            for key in (quote(name, safe="") for name in names))
+            + "".join(f'await app.waitFor("text:{name.split("/")[-1]}")\n' for name in names)
+            + shot("mongodb-brew-diagnostic.png")
+            + 'await app.setViewport(800,600)\nawait app.wait(350)\n' + shot("brew-narrow.png")
+            + 'await app.setViewport(1200,800)\n')
     else:
         row = json.loads(metadata.stdout)[0]
         steps(wait("change-brew-" + quote(row["full_name"], safe="")) + shot("mongodb-brew-catalog.png"))
@@ -96,6 +101,15 @@ def controlled(steps, private):
         uninstall = executable + (" uninstall --formula --verbose " + name if identity == brew else " clean -v mongodb\n" + executable + " uninstall --follow-dependents -v mongodb")
         change(identity, f'await app.waitUntil(()=>app.accessibility("id:{identity}")?.label==="Install",{{timeout:30000}})\n', uninstall.replace("'\"'\"'", "'\\''"))
         assert not state.exists()
+    # One rejected formula must not hide the independently readable sibling.
+    (private / "restricted").touch()
+    copy = "copy-trust-" + quote(name, safe="")
+    other = "change-brew-" + quote("mongodb/brew/mongodb-enterprise", safe="")
+    steps(click("tab-brew") + click("catalog-refresh") + wait(copy) + wait(other)
+          + f'expect(app.count("id:{brew}")).toBe(0)\n'
+          + f'await app.waitUntil(()=>app.enabled("id:{other}"))\n' + shot("mixed-trust.png"))
+    (private / "restricted").unlink()
+    steps(click("catalog-refresh") + wait(brew) + f'expect(app.count("id:{copy}")).toBe(0)\n')
     calls = (private / "calls").read_text().splitlines()
     assert calls.count("brew tap mongodb/brew") == 1
     assert calls.count("brew install --formula --verbose " + name) == calls.count("brew uninstall --formula --verbose " + name) == 1
@@ -132,7 +146,7 @@ for mode in (["system", "controlled"] if args.mode == "both" else [args.mode]):
                 exe.chmod(0o700)
             env["PATH"] = str(private) + os.pathsep + env["PATH"]
         with live_window("App.tsx", home, env=env, startup_timeout=420) as steps:
-            steps(wait("nav-mongodb") + click("nav-mongodb") + wait("version-source") +
+            steps(wait("nav-mongodb") + click("nav-mongodb") + wait("tab-versions") + click("tab-versions") + wait("version-source") +
                   'expect(app.accessibility("id:tab-versions")?.selected).toBe(true)\n')
             if mode == "system":
                 system(steps, env)

@@ -27,7 +27,7 @@ export function createMongoModule(sessions: TerminalSessions): ModuleDefinition 
     capabilities: ["installations", "packageCatalog", "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("mongodb")
-    const { list, provider } = serviceInstallationTable("mongodb", "MongoDB", client, current, {switchVersion: client.startVersion, bindRowStop: true, onError: messageError})
+    const { list, provider } = serviceInstallationTable("mongodb", "MongoDB", client, current, {switchVersion: client.startVersion, bindRowStop: true, selectFirst: true, onError: messageError})
     provider.keepColumns = true
     provider.commandsFirst = true
     provider.rowActions = () => []
@@ -40,7 +40,7 @@ export function createMongoModule(sessions: TerminalSessions): ModuleDefinition 
     }, {fileCard: true, configId: "mongodb-config-editor", logId: "mongodb-log", monacoLogLayout: true, language: "yaml", logLabel: () => t("accessLog")})
     const catalogs = new PackageSources(platform.os, false, client, undefined, "availableVersion")
     const navigation = versionTabs(catalogs.options.length > 0)
-    const packages = new CatalogOperations(sessions, catalogs, {module: "mongodb", label: "MongoDB", tap: "mongodb/brew", portPresenceOnly: true, installed: list.refreshAfterChange})
+    const packages = new CatalogOperations(sessions, catalogs, {module: "mongodb", label: "MongoDB", tap: "mongodb/brew", showFormulaNames: true, portPresenceOnly: true, installed: list.refreshAfterChange})
     const versions = {catalogs, operations: packages, homepage: platform.os === "macos" ? {
       label: "Mongodb", url: "https://www.mongodb.com/try/download/community",
     } : undefined}

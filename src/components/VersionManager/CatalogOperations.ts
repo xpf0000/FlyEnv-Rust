@@ -15,6 +15,7 @@ interface Owner {
   tap?: string
   warnSeries?: boolean
   inlineBrew?: boolean
+  showFormulaNames?: boolean
   portPresenceOnly?: boolean
   conflictTip?(source: string): string
   tapAttempted?(record: boolean): Promise<boolean>
@@ -25,6 +26,7 @@ export class CatalogOperations extends PackageTaskController {
   private checked = false
   private visitedBrew = false
   get inlineBrew() { return this.owner.inlineBrew }
+  get showFormulaNames() { return this.owner.showFormulaNames }
   get portPresenceOnly() { return this.owner.portPresenceOnly }
   get conflictTip() { return this.owner.conflictTip }
   get tap() {

@@ -254,19 +254,26 @@ fn populate(
 ) -> Result<()> {
     let mut supplied = BTreeSet::new();
     let mut core_only = false;
+    // Only this lookup obtains every name from the declared tap's filtered search.
+    // A single untrusted formula can reject the batch even if siblings are trusted.
+    let searched_tap = spec.official_brew.is_some() && spec.brew_lookup == BrewLookup::Versioned;
+    let mut trust_warning = None;
     // A confirmed missing optional tap remains actionable even if all Core
     // metadata failed. Keep the diagnostics. Cancellation still goes through partial.
     let offer_tap = result.missing_tap.is_some();
     if let Err(e) = info(reader, names, spec, result, &mut supplied, &mut inspect) {
         let untrusted = spec.official_brew.is_some() && e.message.contains("untrusted tap");
-        if (names.len() == 1 && !offer_tap)
-            || (untrusted && spec.brew_lookup != BrewLookup::CoreAndTap)
-        {
-            return Err(e);
+        if searched_tap && untrusted && e.code == "managerFailed" {
+            trust_warning = Some(e);
+        } else {
+            if (names.len() == 1 && !offer_tap)
+                || (untrusted && spec.brew_lookup != BrewLookup::CoreAndTap)
+            {
+                return Err(e);
+            }
+            core_only = untrusted;
+            partial(e, result)?;
         }
-        // Preserve the trust diagnostic and do not retry a rejected tap.
-        core_only = untrusted;
-        partial(e, result)?;
     }
     // A successful subprocess may omit only some requested names. Preserve its
     // verified rows, and retry only the missing names from a multi-name query.
@@ -278,10 +285,39 @@ fn populate(
         })
         .collect();
     for name in missing {
-        if names.len() > 1
-            && let Err(e) = info(reader, &[name], spec, result, &mut supplied, &mut inspect)
-        {
-            partial(e, result)?;
+        let restricted = if names.len() == 1 {
+            trust_warning.is_some()
+        } else {
+            match info(reader, &[name], spec, result, &mut supplied, &mut inspect) {
+                Err(e)
+                    if searched_tap
+                        && e.code == "managerFailed"
+                        && e.message.contains("untrusted tap") =>
+                {
+                    trust_warning.get_or_insert(e);
+                    true
+                }
+                Err(e) => {
+                    partial(e, result)?;
+                    false
+                }
+                Ok(()) => false,
+            }
+        };
+        if restricted {
+            // Search proves the name only. No metadata means no install/uninstall
+            // even for a client that sends a forged request with an empty version.
+            result.rows.push(PackageRow {
+                name: name.into(),
+                version: String::new(),
+                installed: Vec::new(),
+                active: None,
+                installation_known: false,
+                companions: Vec::new(),
+                conflicting_formula: None,
+                port_install_option: None,
+            });
+            continue;
         }
         if !supplied.contains(name) {
             partial(
@@ -292,6 +328,9 @@ fn populate(
                 result,
             )?;
         }
+    }
+    if let Some(error) = trust_warning {
+        partial(error, result)?;
     }
     if result.rows.is_empty() && !offer_tap {
         return Err(Error::new("catalogFormat", result.warnings.join("\n")));

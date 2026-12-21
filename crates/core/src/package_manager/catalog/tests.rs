@@ -239,12 +239,32 @@ esac"#,
     let (_tmp, bin) = fake(
         "case \"$1\" in tap) echo mongodb/brew;; search) echo mongodb/brew/mongodb-community;; info) echo 'untrusted tap mongodb/brew' >&2; exit 9;; esac",
     );
-    assert!(
-        brew::catalog(&spec, &reader(&bin))
-            .unwrap_err()
-            .message
-            .contains("untrusted tap mongodb/brew")
+    let result = brew::catalog(&spec, &reader(&bin)).unwrap();
+    assert!(result.warnings[0].contains("untrusted tap mongodb/brew"));
+    assert_eq!(result.rows.len(), 1);
+    assert!(!result.rows[0].installation_known);
+    assert!(result.rows[0].version.is_empty());
+
+    let (_tmp, bin) = fake(
+        r#"
+case "$1" in
+ tap) echo mongodb/brew;;
+ search) echo 'mongodb/brew/mongodb-community mongodb/brew/mongodb-enterprise other/tap/mongodb-community';;
+ info)
+  if [ "$#" = 4 ] && [ "$4" = mongodb/brew/mongodb-enterprise ]; then
+   printf '[{"full_name":"%s","versions":{"stable":"8.2"},"installed":[]}]' "$4"
+  else
+   echo 'untrusted tap mongodb/brew' >&2; exit 1
+  fi;;
+ *) exit 3;;
+esac"#,
     );
+    let result = brew::catalog(&spec, &reader(&bin)).unwrap();
+    assert_eq!(result.rows.len(), 2);
+    assert_eq!(result.warnings.len(), 1);
+    assert!(!result.rows[0].installation_known);
+    assert_eq!(result.rows[1].version, "8.2");
+    assert!(result.rows[1].installation_known);
 }
 
 #[test]

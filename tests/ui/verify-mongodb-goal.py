@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mongo-", dir="/tmp") as tmp:
         (base / name).chmod(0o700)
     env["PATH"] = os.pathsep.join([str(base), *(str(b.parent) for b in bins), env["PATH"]])
     with live_window("App.tsx", home, env=env, startup_timeout=1200) as step:
-        step(press("nav-mongodb") + wait("version-source") + ('await app.setViewport(800,600)\n' if zh else '') +
+        step(press("nav-mongodb") + wait("mongodb-tabs") + ('await app.setViewport(800,600)\n' if zh else '') +
              press("tab-service") + wait("select-" + second) + press("select-" + first) +
              f'await app.waitUntil(()=>app.accessibility("id:select-{first}")?.selected===true)')
         if args.only in (None, "service"):

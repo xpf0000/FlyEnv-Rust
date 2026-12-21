@@ -129,6 +129,20 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
         catalog("brew").unwrap()["rows"].as_array().unwrap().len(),
         2
     );
+    fs::write(state.join("restricted"), "").unwrap();
+    let restricted = "mongodb/brew/mongodb-community@7.0";
+    let rows = catalog("brew").unwrap();
+    assert_eq!(rows["rows"][0]["installationKnown"], false);
+    assert_eq!(rows["rows"][1]["version"], "8.2.9");
+    for action in ["install", "uninstall"] {
+        assert_eq!(
+            open("mongodb", "brew", action, restricted, "", true, false)
+                .unwrap_err()
+                .code,
+            "catalogChanged"
+        );
+    }
+    fs::remove_file(state.join("restricted")).unwrap();
     for (source, name, version) in [
         ("brew", "mongodb/brew/mongodb-community@7.0", "7.0.34"),
         ("port", "mongodb", "6.0.7"),

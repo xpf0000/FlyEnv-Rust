@@ -42,6 +42,7 @@ export interface VersionManagerProvider {
   operations?: {
     tap?: string
     inlineBrew?: boolean
+    showFormulaNames?: boolean
     portPresenceOnly?: boolean
     conflictTip?(source: string): string
     checkTap?(mounted: () => boolean): void

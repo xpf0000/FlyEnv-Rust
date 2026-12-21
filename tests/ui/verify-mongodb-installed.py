@@ -34,8 +34,28 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mongo-ui-") as tmp:
     enter = ('await app.waitFor("id:nav-mongodb")\nawait app.press("id:nav-mongodb")\n'
              'await app.waitFor("id:mongodb-tabs")\nawait app.press("id:tab-service")\n'
              + f'await app.waitFor("id:select-{first}",{{timeout:20000}})\nawait app.waitFor("id:select-{second}")\n')
+    def capture(name):
+        if not args.screenshots_dir:
+            return ""
+        return 'await app.wait(300)\nawait app.screenshot('+json.dumps(str((args.screenshots_dir/name).resolve()))+')\n'
+
     with live_window("App.tsx",home,env=env) as steps:
-        steps(enter + f'await app.press("id:select-{first}")\n'
+        # No synthetic selection or tab click before checking the actual first scan.
+        steps('await app.waitFor("id:nav-mongodb")\nawait app.press("id:nav-mongodb")\n'
+              + f'await app.waitFor("id:select-{second}",{{timeout:20000}})\n'
+              + f'expect(app.accessibility("id:select-{second}")?.selected).toBe(true)\n'
+              + f'expect(app.enabled("id:service-start-{second}")).toBe(true)\n'
+              + 'await app.waitUntil(()=>app.enabled("id:switch-mongodb"))\n'
+              + 'await app.hover("id:tab-service")\n' + capture("first-service.png")
+              + f'await app.hover("id:select-{first}")\n' + capture("second-hover.png")
+              + 'await app.press("id:tab-config")\nawait app.waitFor("id:mongodb-config-editor")\n'
+              + capture("first-config.png")
+              + 'await app.press("id:tab-logs")\nawait app.waitFor("id:log-refresh")\n'
+              + capture("first-log.png"))
+        assert json.loads((home/"mongodb/preferences.json").read_text())["selected"] == str(bins[1])
+        series = ".".join(versions[1].split(".")[:2])
+        assert "data-"+series in (home/f"mongodb/mongodb-{series}.conf").read_text()
+        steps('await app.press("id:tab-service")\n' + f'await app.press("id:select-{first}")\n'
               + f'await app.waitUntil(()=>app.accessibility("id:select-{first}")?.selected===true)\n'
               + f'await app.press("id:note-{second}")\nawait app.type("id:edit-note-{second}","test server")\n'
               + 'await app.keyboard.press("enter")\nawait app.waitFor("text:test server")\n'

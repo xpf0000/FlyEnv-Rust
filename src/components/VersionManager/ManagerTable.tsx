@@ -30,6 +30,12 @@ registerMessages("managerCatalog", {
   retained: ["Showing the last successful result.", "显示上次读取成功的结果。"],
   partialEmpty: ["No packages could be confirmed.", "未能确认软件包信息。"],
   tap: ["Add official tap {tap}", "添加官方 tap {tap}"],
+  trustHelp: [
+    "Homebrew only returned names for some formulas from {tap}. Review the source before running a copied trust command in Terminal, then refresh.",
+    "Homebrew 尚未信任 {tap} 中的部分配方，只能显示名称。请先核实来源，再在终端执行对应的信任命令并刷新。"
+  ],
+  trustCopy: ["Copy trust command", "复制信任命令"],
+  trustRequired: ["Trust required", "待信任"],
   tapMissing: ["The official Homebrew tap is missing.", "尚未添加官方 Homebrew tap。"],
   confirm: ["Run this package operation?\n{command}", "执行以下软件包操作？\n{command}"],
   empty: ["No available version", "无可用版本"],
@@ -75,6 +81,10 @@ export function ManagerTable(p: {
 }) {
   const width = signal(640)
   const port = () => p.manager === "port"
+  const formulaNames = () => !port() && !!p.operations?.showFormulaNames
+  const restricted = (row: {name: string; version: string; installationKnown: boolean}) =>
+    !port() && !!p.operations?.tap && !row.installationKnown && !row.version &&
+    row.name.startsWith(p.operations.tap + "/") && /^[a-z0-9_.+-]+\/[a-z0-9_.+-]+\/[a-z0-9][a-z0-9_.+@-]*$/i.test(row.name)
   const presence = () => port() && !!p.operations?.portPresenceOnly
   effect(() => {
     if (port() || !p.catalog.data() || p.catalog.error() || p.catalog.loading()) return
@@ -83,10 +93,10 @@ export function ManagerTable(p: {
     return () => { mounted = false }
   })
   const inline = () => !port() && !!p.operations?.inlineBrew
-  const versionWidth = () => Math.min(port() ? 200 : 150, width() * 0.24)
-  const installedWidth = () => Math.min(port() ? 120 : 170, width() * 0.24)
+  const versionWidth = () => formulaNames() ? Math.min(150, width() * 0.21) : Math.min(port() ? 200 : 150, width() * 0.24)
+  const installedWidth = () => formulaNames() ? Math.min(130, width() * 0.16) : Math.min(port() ? 120 : 170, width() * 0.24)
   // The original Homebrew table gives its flexible columns minimum widths of 80 and 210.
-  const actionWidth = () => port() ? Math.min(120, width() * 0.23)
+  const actionWidth = () => formulaNames() ? Math.min(190, width() * 0.28) : port() ? Math.min(120, width() * 0.23)
     : Math.min(width() * (inline() ? 0.52 : 0.46), (width() - versionWidth() - installedWidth()) * 210 / 290)
   const heading = () => width() < 650 ? faint : p.spacious
     ? "text-[13px] font-medium text-muted-foreground" : "text-sm font-semibold text-muted-foreground"
@@ -161,7 +171,11 @@ export function ManagerTable(p: {
       </If>
       <Each of={p.catalog.data()?.warnings ?? []}>
         {(warning) => (
-          <Text class="select-text px-3 py-1 text-sm text-muted-foreground">{warning()}</Text>
+          <If when={warning().includes("untrusted tap") && p.catalog.data()?.rows.some(restricted)}
+            else={<Text class="select-text px-3 py-1 text-sm text-muted-foreground">{warning()}</Text>}>
+            <Text testID="brew-trust-help" class="select-text px-3 py-2 text-sm text-muted-foreground"
+              tooltip={<Tip text={warning()} />}>{t("managerCatalog.trustHelp", {tap: p.operations?.tap ?? ""})}</Text>
+          </If>
         )}
       </Each>
       <Scroll class={p.catalog.data()?.rows.length ? "flex-1 min-h-0" : p.spacious ? "h-[59px] shrink-0" : "h-[53px] shrink-0"}>
@@ -192,6 +206,9 @@ export function ManagerTable(p: {
               {(row) => {
                 // The library copies the original short command. Confirmation shows
                 // the pinned manager path and exact arguments used by the PTY.
+                const displayName = () => formulaNames() && row().name.startsWith(p.operations?.tap + "/")
+                  ? row().name.split("/").pop()! : row().name
+                const trust = () => restricted(row()) ? "brew trust --formula " + row().name : ""
                 const command = () => {
                   const program = p.catalog.data()?.program
                   return packageCommand(p.manager, row(), port() && !presence() && !program?.elevated ? program : undefined)
@@ -230,8 +247,8 @@ export function ManagerTable(p: {
                         tooltip={<PackageTip text={command() || row().name} />}
                         class="min-w-0 min-h-8 justify-center rounded focus-visible:outline"
                       >
-                        <Text class={font + " hover:text-warning"} style={{ numberOfLines: 1 }}>
-                          {row().name}
+                        <Text class={font + " hover:text-warning"} style={{ numberOfLines: formulaNames() ? 3 : 1 }}>
+                          {displayName()}
                         </Text>
                       </Button>
                     </TableCell>
@@ -239,9 +256,9 @@ export function ManagerTable(p: {
                       <Text
                         class={font}
                         style={{ numberOfLines: 1 }}
-                        tooltip={<Tip text={row().version} />}
+                        tooltip={<Tip text={trust() || row().version} />}
                       >
-                        {row().version}
+                        {restricted(row()) ? t("managerCatalog.trustRequired") : row().version}
                       </Text>
                     </TableCell>
                     <TableCell style={{ width: installedWidth() }} class={"items-center px-2 " + (port() ? "gap-1" : "")}>
@@ -301,15 +318,25 @@ export function ManagerTable(p: {
                               if (!blocked() && value === snapshot()) p.operations?.cleanup?.(row(), value)
                             }} />
                         </If>
-                        <Button
-                          testID={"change-" + p.manager + "-" + encodeURIComponent(row().name)}
-                          accessibilityLabel={t(row().installed.length ? "uninstall" : "install")}
-                          class={port() && !presence() ? button + " h-8 px-2" : brewLink}
-                          disabled={blocked()}
-                          onPress={() => p.operations?.run?.(p.manager, row())}
-                        >
-                          <Text class={actionText}>{t(row().installed.length ? "uninstall" : "install")}</Text>
-                        </Button>
+                        <If when={!!trust()} else={
+                          <Button
+                            testID={"change-" + p.manager + "-" + encodeURIComponent(row().name)}
+                            accessibilityLabel={t(row().installed.length ? "uninstall" : "install")}
+                            class={port() && !presence() ? button + " h-8 px-2" : brewLink}
+                            disabled={blocked()}
+                            onPress={() => p.operations?.run?.(p.manager, row())}
+                          >
+                            <Text class={actionText}>{t(row().installed.length ? "uninstall" : "install")}</Text>
+                          </Button>
+                        }>
+                          <Button testID={"copy-trust-" + encodeURIComponent(row().name)}
+                            accessibilityLabel={t("managerCatalog.trustCopy") + " · " + row().name}
+                            tooltip={<PackageTip text={trust()} />} class="min-h-5 max-w-full justify-center focus-visible:outline disabled:opacity-50"
+                            disabled={!!p.catalog.error() || p.catalog.loading() || busy()}
+                            onPress={() => void copy(trust())}>
+                            <Text class={actionText}>{t("managerCatalog.trustCopy")}</Text>
+                          </Button>
+                        </If>
                       </TableCell>
                     </If>
                   </TableRow>

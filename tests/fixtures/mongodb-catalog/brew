@@ -16,6 +16,10 @@ case "$1" in
         fi ;;
     search) [ -f "$state/tapped" ] && printf '%s\n' "$formula" mongodb/brew/mongodb-enterprise other/tap/mongodb-community ;;
     info)
+        if [ -f "$state/restricted" ] && [ "$4" = "$formula" ]; then
+            echo 'untrusted tap mongodb/brew' >&2
+            exit 1
+        fi
         shift 3
         rows=''
         for name in "$@"; do
