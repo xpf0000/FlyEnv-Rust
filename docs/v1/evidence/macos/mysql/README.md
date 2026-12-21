@@ -63,3 +63,13 @@ P3 旧截图与只检查行存在的断言失效，以下证据替换该结论�
 - 52273 和 52306 management 使用 /tmp/mysql-sock-final。中文实窗 1451×1055，打开配置、输入、保存、启动、建库、中文备注、备份、关停，再次打开同一临时根，从管理抽屉启动及检查备注后停止。两次会话均无热重载。
 - FLYENV_TEST_SQL_BINS=/opt/homebrew/opt/mysql/bin/mysqld:/opt/homebrew/opt/mysql@8.4/bin/mysqld cargo test --locked -p flyenv-application --test mysql_family two_series -- --ignored 通过。9.6 和 8.4 实查 @@socket，旧版精确模板在内存按默认值打开，读取不改磁盘，定制端口和注释原样读取，拒绝相对、父目录和重复项。
 - L1/L2 运行 cargo test --locked -p flyenv-mysql-family，5 项通过，覆盖占用、链接和 PHP 模板。cargo clippy --locked -p flyenv-mysql-family --all-targets -- -D warnings、ohmyrust doctor --json --cwd .、nsh check、Composition.ts 类型检查、python3 scripts/check-architecture.py 和 python3 scripts/check-migration.py 通过。桥接类型未变，沿用版本管理与安装窗口证据。
+
+### E7 · 管理页服务进度 c2baa290
+
+原版 c39c72df。macOS arm64 中文浅色，AppKit 1451×1055。执行 python3 -B tests/ui/verify-mysql.py /tmp/mysql-spin57 --scenario transition --mysql /opt/local/lib/mysql57/bin/mysqld，55288 通过。服务按钮组原位切换为单个进度图标，正文保持停服提示或表格，没有加载文字。检查进度位于添加数据库左侧、建库禁用、关闭和 phpMyAdmin 可用，操作结束后按钮恢复并检查 PID。占用测试端口复验启动失败。
+
+[启动](transition-start.png) · [停止](transition-stop.png) · [重启](transition-restart.png) · [失败后恢复](transition-failed-start.png)
+
+既有服务占用默认 socket，首轮改用独立路径。8.0 的停止快于两次窗口采样，未将超时当作通过。python3 -B tests/ui/verify-mysql.py /tmp/mysql-spin-final --scenario transition --mysql /opt/homebrew/opt/mysql@8.0/bin/mysqld 在 55349 通过。为观察[停止中](transition-stop80.png)，测试核验独立进程命令、数据目录和 socket 后短暂暂停该子进程，finally 恢复。生产时序未变。
+
+nsh test tests/ui/MySQLManage.test.tsx --target macos 在 800 和 1200 宽度通过。nsh check、Composition.ts 类型检查、架构和迁移检查通过。沿用 Rust、安装和数据库证据，桥接和后端没有变化。

@@ -92,3 +92,13 @@ Reviewer /root/review，基于 95c7c671 后的 MySQL 工作树、固定原版 c3
 **旧模板回归**。核对工作树 mysql_family.rs 与 /tmp/mslegacylog，two_series_preserve_authenticated_data_and_reject_foreign_targets 通过（22.02s）。测试按隔离目录和 uid 构造旧私有路径，改端口并附注释的配置原样返回，未改模板读为新默认且磁盘原文保留，保存后启动用 SQL 核实 /tmp/mysql.sock。覆盖相对路径、上级目录、单引号及换行注入拒绝。此项使用构造的旧文件，未操作用户真实数据库。
 
 以上运行端点、配置交互、维护、备份、站点及运行颜色的增量复审通过。保留共享路径占用即拒绝启动的安全行为。
+
+### mysql.accounts / mysql.entry 管理页启停进度独立后审
+
+Reviewer /root/review。对照原版 c39c72df 的 Manage/index.vue、独立前审、6c295b1d 后的 src/modules/MySQL/Manage.tsx 与 tests/ui/verify-mysql.py 工作树。只评估 MySQL 管理抽屉。
+
+- **位置和状态通过**。管理页使用控制器和安装 bin 识别当前服务操作，单个 14 点 Loading 在卡片工具栏首位替代服务按钮组，位于建库左侧。RowButton 以 animate-spin 旋转。操作仍交给 serviceAction，目标在 finally 清除。其他版本忙时只禁用，列表读取不在正文插入加载行，数据库写操作仍有独立忙状态。关闭与 phpMyAdmin 在服务操作中可用。关闭再打开及其他版本忙分支按源码复核，未计作独立实窗操作。
+- **5.7.44 实窗通过**。核对 /tmp/mspin57 的 55288 会话及 /tmp/mysql-spin57 四图。中文浅色、1451 × 1055、自定义端口和独立 socket。启动时正文是停服提示，重启和停止时为原空表，三图进度均在同一位置。脚本逐次验证服务按钮消失、建库禁用、进度在建库左侧、正文无加载行，结束后恢复按钮并检查 PID 文件。占用端口再启动后 failed-start.png 显示恢复播放按钮，进度消失且无 PID 文件。此图验证失败后的恢复，未断言错误通知文案。
+- **8.0.46 复测通过**。此前系统 socket 占用改用独立路径，55314 会话在停止瞬态捕获超时（30.3s），不计通过。复核更新后脚本，仅在非 5.7 停止截图前读取隔离 PID 并匹配二进制、临时 datadir、独立 socket，SIGSTOP 暂停该测试服务，finally 中 SIGCONT 恢复，生产请求和 UI 时序未加延迟。/tmp/mspinfinal 的 55349 会话通过，/tmp/mysql-spin-final 四图与 5.7 同位置、同恢复结果。8.0 停止图验证等待期间的显示，不能据此推断自然停服耗时。
+
+本次进度位置与成功失败恢复通过，无阻断项。以上实窗为 macOS，原版动态状态以固定源码为准，未做原版逐帧比对。

@@ -83,6 +83,11 @@
         "id": "E6",
         "result": "PASSED",
         "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "E7",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
       }
     ],
     "evidence": [
