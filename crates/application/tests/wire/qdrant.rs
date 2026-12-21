@@ -43,5 +43,47 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         )
         .is_err()
     );
-    json!({"dashboardUrl":{"args":args,"result":result}})
+    let preview = "qdrant.ext.storagePreview";
+    let register = "qdrant.ext.registerStorage";
+    assert!(call(preview, args.clone()).is_null());
+    for name in [
+        "config",
+        "snapshots",
+        "storage/aliases",
+        "storage/collections",
+    ] {
+        fs::create_dir_all(dir.join(name)).unwrap();
+    }
+    let config = dir.join("config/config.yaml");
+    fs::write(&config, "{}").unwrap();
+    fs::write(dir.join(".qdrant-initialized"), "").unwrap();
+    let raft = dir.join("storage/raft_state.json");
+    fs::write(&raft, r#"{"this_peer_id":17}"#).unwrap();
+    let revision = call(preview, args.clone());
+    assert!(revision.is_string());
+    let request = json!({"bin":bin,"revision":revision});
+    let reject = || assert!(app.request(register, &request.to_string()).is_err());
+    fs::write(&config, "cluster: {enabled: true}").unwrap();
+    reject();
+    fs::write(&config, "service: {http_port: 7333}").unwrap();
+    reject();
+    fs::write(&config, "{}").unwrap();
+    fs::write(&raft, r#"{"this_peer_id":18}"#).unwrap();
+    reject();
+    fs::write(&raft, r#"{"this_peer_id":17}"#).unwrap();
+    let link = dir.join("snapshots/link");
+    std::os::unix::fs::symlink(&config, &link).unwrap();
+    reject();
+    fs::remove_file(link).unwrap();
+    let handle = fs::File::open(&bin).unwrap();
+    reject();
+    drop(handle);
+    let registered = call(register, request.clone());
+    assert_eq!(registered, revision);
+    reject();
+    assert!(call(preview, args.clone()).is_null());
+    assert_eq!(fs::read_to_string(raft).unwrap(), r#"{"this_peer_id":17}"#);
+    json!({"dashboardUrl":{"args":args,"result":result},
+        "storagePreview":{"args":args,"result":revision},
+        "registerStorage":{"args":request,"result":registered}})
 }

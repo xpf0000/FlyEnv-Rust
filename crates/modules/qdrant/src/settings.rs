@@ -2,6 +2,7 @@
 use super::*;
 use serde_yaml_ng::Value;
 pub(super) struct Settings {
+    pub cluster: bool,
     pub revision: String,
     pub host: Option<std::net::Ipv4Addr>,
     pub http: u16,
@@ -87,6 +88,9 @@ pub(super) fn read(bin: &Path) -> Result<Settings> {
         .map(str::to_owned)
         .collect();
     Ok(Settings {
+        cluster: yaml["cluster"]
+            .get("enabled")
+            .is_some_and(|v| v.as_bool() != Some(false)),
         revision: doc.revision,
         host: service["host"].as_str().and_then(|s| s.parse().ok()),
         http,

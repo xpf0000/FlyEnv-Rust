@@ -4,4 +4,10 @@ export interface Selected {
 }
 export interface Operations {
   dashboardUrl: { args: Selected; result: string | null }
+  storagePreview: { args: Selected; result: string | null }
+  registerStorage: { args: Registration; result: string }
+}
+export interface Registration {
+  bin: string
+  revision: string
 }

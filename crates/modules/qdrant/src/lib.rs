@@ -167,9 +167,19 @@ impl SoftwareModule for QdrantModule {
         struct Selected {
             bin: PathBuf,
         }
-        vec![ModuleOperation::new("dashboardUrl", |p: Selected| {
-            self.dashboard_url(&p.bin)
-        })]
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Registration {
+            bin: PathBuf,
+            revision: String,
+        }
+        vec![
+            ModuleOperation::new("storagePreview", |p: Selected| self.preview(&p.bin)),
+            ModuleOperation::new("registerStorage", |p: Registration| {
+                self.register(&p.bin, &p.revision)
+            }),
+            ModuleOperation::new("dashboardUrl", |p: Selected| self.dashboard_url(&p.bin)),
+        ]
     }
     fn shutdown(&self) -> Result<()> {
         let transfer = self

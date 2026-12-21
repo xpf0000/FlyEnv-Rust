@@ -1,4 +1,4 @@
-import { openUrl } from "nsh"
+import { cleanup, openUrl, signal } from "nsh"
 import { BackendError, type Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
@@ -11,17 +11,56 @@ import { managedArchiveSource } from "../../components/VersionManager/ManagedArc
 import { versionTabs } from "../../components/VersionManager/Navigation"
 import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
-import { fail } from "../../core/Notification"
+import { fail, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import type { Operations } from "./Wire"
 
 registerMessages("qdrant", {
+  register: ["Register existing Qdrant data", "登记已有 Qdrant 数据"],
+  registered: ["Data registered. Start Qdrant when ready.", "已登记数据，可手动启动 Qdrant。"],
+  backup: ["Stop the previous server and back up this installation first. Confirm to register its local storage and snapshots with FlyEnv.", "请先停止原服务并备份此安装目录。确认后，FlyEnv 将登记其中的本地数据库和快照。"],
   out: ["Log", "日志"],
   error: ["Error Log", "错误日志"],
   dashboard: ["Open Qdrant dashboard", "打开 Qdrant 仪表盘"],
   missing: ["No config file found, please reselect the version", "未找到配置文件, 请重新选择版本"],
   cleanup: ["Qdrant was removed. Some files remain.", "已移除 Qdrant，仍有部分文件需要清理。"],
 })
+
+function ExistingStorage(p: { client: ModuleClient<Installation, Operations>; bin: string }) {
+  const revision = signal<string | null>(null)
+  const busy = signal(false)
+  const bin = p.bin
+  let active = true
+  cleanup(() => { active = false })
+  const inspect = async () => {
+    const id = await p.client.specific("storagePreview", { bin })
+    if (active) revision.set(id)
+  }
+  void inspect().catch(error => { if (active) fail(error) })
+  const register = async () => {
+    const id = revision()
+    if (!id || busy()) return
+    busy.set(true)
+    try {
+      if (!await confirm(t("qdrant.register"), t("qdrant.backup") + "\n" + bin) || !active) return
+      await p.client.specific("registerStorage", { bin, revision: id })
+      if (active) revision.set(null)
+      notify("qdrant.registered")
+    } catch (error) {
+      if (active) {
+        fail(error)
+        revision.set(null)
+        await inspect()
+      }
+    } finally {
+      if (active) busy.set(false)
+    }
+  }
+  return <If when={!!revision()}>
+    <IconButton id="qdrant-register" name="folder" label={t("qdrant.register")}
+      disabled={busy()} onPress={() => void register().catch(fail)} />
+  </If>
+}
 
 export function createQdrantModule() {
   return lazyService({
@@ -72,10 +111,14 @@ export function createQdrantModule() {
     const tabs = [
       {id: "service", title: () => t("service"), page: () =>
         <ServiceManager provider={provider} onNavigate={navigation.choose}
-          tools={() => <If when={!!member()}>
+          tools={() => <>
+            <Each of={list.current() && list.service() && !list.serviceInUse() ? [list.selected()] : []} key={bin => bin}>
+              {bin => <ExistingStorage client={client} bin={bin()} />}
+            </Each>
+            <If when={!!member()}>
             <IconButton id="qdrant-web" name="http" success size={20} label={t("qdrant.dashboard")}
               onPress={() => void dashboard().catch(fail)} />
-          </If>} />},
+          </If></>} />},
       {id: "versions", title: () => t("versions"), page: () =>
         <><VersionManager provider={versions} /><RemovalPrompt /></>},
       {id: "config", title: () => t("config"), page: files.config},

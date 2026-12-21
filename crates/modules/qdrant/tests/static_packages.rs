@@ -199,3 +199,78 @@ fn a_release_without_a_publisher_digest_cannot_authorize_its_own_cache() {
         0
     );
 }
+
+#[cfg(target_arch = "aarch64")]
+#[test]
+#[ignore = "Fetches the live catalog, Qdrant 1.18.3 and the v0.2.13 dashboard from GitHub"]
+fn cold_download_after_rejecting_a_linked_cache_entry() {
+    use sha2::{Digest, Sha256};
+    use std::{
+        fs,
+        os::unix::fs::symlink,
+        time::{Duration, Instant},
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().canonicalize().unwrap();
+    let module = instance(&home);
+    let versions = module.versions().unwrap();
+    let installations = module.installations().unwrap();
+    let target = "1.18.3";
+    let row = || {
+        versions
+            .catalog()
+            .unwrap()
+            .into_iter()
+            .find(|r| r.version == target)
+            .unwrap()
+    };
+    assert!(!row().installed);
+    let cache = home.join("qdrant/cache");
+    let archive = cache.join("qdrant-1.18.3.tar.gz");
+    let dashboard = cache.join("qdrant-web-ui-v0.2.13.zip");
+    let package = home.join("qdrant/packages/qdrant-1.18.3");
+    let install = || {
+        versions.install(target).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(180);
+        loop {
+            let state = versions.progress().unwrap();
+            assert_eq!(state.version, target);
+            if matches!(state.state, TransferState::Error | TransferState::Installed) {
+                println!("{state:?}");
+                return state;
+            }
+            assert!(Instant::now() < deadline, "{state:?}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    let external = home.join("untouched");
+    fs::write(&external, b"private").unwrap();
+    symlink(&external, &archive).unwrap();
+    let failed = install();
+    assert_eq!(failed.state, TransferState::Error);
+    assert_eq!(failed.bytes, 0);
+    assert!(failed.error.unwrap().contains("qdrant-1.18.3.tar.gz"));
+    assert_eq!(fs::read(&external).unwrap(), b"private");
+    assert_eq!(fs::read_link(&archive).unwrap(), external);
+    assert!(!package.exists() && !row().installed);
+    assert_eq!(installations.installation_revision(), 0);
+
+    fs::remove_file(&archive).unwrap();
+    assert!(!archive.exists() && !dashboard.exists());
+    let done = install();
+    assert_eq!(done.state, TransferState::Installed);
+    assert_eq!(done.metadata_source, Some("GitHub release asset digest"));
+    assert_eq!(done.bytes, 27_178_392);
+    let hash = |p| format!("{:x}", Sha256::digest(fs::read(p).unwrap()));
+    let expected = "0cb040a261035c316779bd7b4cca2e6ab39faf62640d6918bbbe320e2a9a6547";
+    assert_eq!(done.sha256.as_deref(), Some(expected));
+    assert_eq!(hash(archive), expected);
+    assert_eq!(installations.installation_revision(), 1);
+    assert!(row().installed && package.join("qdrant").is_file());
+    assert!(done.warning.is_none());
+    assert_eq!(
+        hash(dashboard),
+        "46bb39569f46dd578a8060e91ce972e4feb92f1b2439fc4e63b1909e055914b7"
+    );
+    assert!(package.join("static/index.html").is_file());
+}

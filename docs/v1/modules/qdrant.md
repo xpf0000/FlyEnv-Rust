@@ -12,3 +12,7 @@
 ## 本轮状态
 
 [独立前审](../reviews/qdrant-pre.md)后，已接入五页、[服务后端](../evidence/macos/qdrant-backend.md)、[受管安装](../evidence/macos/qdrant-static.md)与[普通窗口](../evidence/macos/qdrant-window.md)。服务与传输分别由模块和公共 Transfer 持有，前者按世代和程序身份处理换代及回收，后者按受管根、版本和下载任务跟踪终态。已初始化的库不自动移除，未登记的旧数据尚不能接管。继续核对共有交互、旧数据、客户端完整下载和外部消费者。
+
+## 单目标增量
+
+起点 a95ca47a，原版 c39c72df。两条行为均为 DELTA。沿用 5697a397 的双版本服务与缓存安装证据。增量前审见 [Q1–8](../reviews/qdrant-delta-pre.md)。先补 Q3 完整下载和 Q8，再补 Q6 旧库登记及 Q1/2/5/7 消费者。登记由 QdrantModule 在 operation 和 files 锁内完成，确认绑定程序、配置、peer 和目录身份。离页销毁确认，不代用户启动。失败无覆盖，重试重新预览。

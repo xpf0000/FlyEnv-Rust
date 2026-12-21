@@ -1,4 +1,4 @@
-//! Register only fresh per-installation stores. Do not claim an existing unknown database.
+//! Automatic registration is limited to fresh stores. Do not claim an existing unknown database.
 use super::*;
 use flyenv_core::files;
 use sha2::{Digest, Sha256};
@@ -123,9 +123,79 @@ impl QdrantModule {
         if Some(&FreshStore::capture(root)?) != fresh {
             return Err(invalid());
         }
+        self.write_marker(marker, &data)
+    }
+    fn write_marker(&self, marker: PathBuf, data: &[u8]) -> Result<()> {
         let mut temp = tempfile::NamedTempFile::new_in(&self.owner.path)?;
-        temp.write_all(&data)?;
+        temp.write_all(data)?;
         temp.persist_noclobber(marker).map_err(|e| e.error)?;
         Ok(())
+    }
+}
+
+impl QdrantModule {
+    // Do not walk existing databases on a normal service page visit.
+    fn candidate(&self, bin: &Path) -> Result<Option<(String, Vec<u8>)>> {
+        let root = installation_dir(bin)?;
+        let marker = self.marker(bin);
+        let initialized = root.join(".qdrant-initialized");
+        if marker.is_symlink()
+            || marker.try_exists()?
+            || !initialized.try_exists()?
+            || lock(&self.service)?.has_child()
+            || Path::new(&self.get_preferences()?.selected) != bin
+        {
+            return Ok(None);
+        }
+        let install = self.verified_installation(bin)?;
+        files::checked_private_file(&initialized, root)?;
+        let settings = settings::read(bin)?;
+        if settings.cluster {
+            return Err(Error::new("ownership", "Cannot register a Qdrant cluster"));
+        }
+        let data = record(root)?;
+        let bytes = serde_json::to_vec(&(
+            bin,
+            install.identity,
+            directory(root)?,
+            settings.revision,
+            &data,
+        ))
+        .map_err(|_| invalid())?;
+        Ok(Some((format!("{:x}", Sha256::digest(bytes)), data)))
+    }
+
+    pub(super) fn preview(&self, bin: &Path) -> Result<Option<String>> {
+        let _files = lock(&self.files)?;
+        Ok(self.candidate(bin)?.map(|(id, _)| id))
+    }
+
+    pub(super) fn register(&self, bin: &Path, revision: &str) -> Result<String> {
+        let _op = lock(&self.operation)?;
+        let _files = lock(&self.files)?;
+        let (id, data) = self
+            .candidate(bin)?
+            .filter(|(id, _)| id == revision)
+            .ok_or_else(invalid)?;
+        // A legacy foreground server may be running outside our supervisor.
+        let output = flyenv_platform::command::command_output(
+            std::process::Command::new("/usr/sbin/lsof")
+                .arg("-Fp")
+                .arg(bin)
+                .arg(installation_dir(bin)?),
+            std::time::Duration::from_secs(5),
+        )?;
+        if output.status.code() != Some(1) || !output.stdout.is_empty() || !output.stderr.is_empty()
+        {
+            return Err(Error::new(
+                "inUse",
+                "Close the previous Qdrant instance before registering its storage",
+            ));
+        }
+        if self.candidate(bin)?.map(|(id, _)| id).as_deref() != Some(revision) {
+            return Err(invalid());
+        }
+        self.write_marker(self.marker(bin), &data)?;
+        Ok(id)
     }
 }

@@ -1,5 +1,24 @@
 {
   "module": "qdrant",
-  "Selected": {"bin": "string"},
-  "operations": {"dashboardUrl": {"args": "Selected", "result": "string?"}}
+  "Selected": {
+    "bin": "string"
+  },
+  "operations": {
+    "dashboardUrl": {
+      "args": "Selected",
+      "result": "string?"
+    },
+    "storagePreview": {
+      "args": "Selected",
+      "result": "string?"
+    },
+    "registerStorage": {
+      "args": "Registration",
+      "result": "string"
+    }
+  },
+  "Registration": {
+    "bin": "string",
+    "revision": "string"
+  }
 }
