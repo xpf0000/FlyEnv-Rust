@@ -2,15 +2,15 @@ import { signal } from "nsh"
 import { request, type Installation, type Service, type VersionPreferenceChange } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { InstalledController, InstallationsController } from "../../core/Module/ModuleInstalledItem"
-import { sameScanDirectories, VersionPreferencesStore, type VersionPreferences } from "../../core/Module/VersionPreferences"
+import { invalidateVersionPreferences, sameScanDirectories, VersionPreferencesStore, type VersionPreferences } from "../../core/Module/VersionPreferences"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 import type { ServiceManagerProvider } from "./Provider"
 
 type TableClient = Pick<ModuleClient, "scanReport" | "chooseScanDirectory" | "openInstallation">
 
-function discovery(module: string, client: TableClient, current: () => boolean, selectFirst = false) {
-  const preferences = new VersionPreferencesStore(
+function versionStore(module: string, current: () => boolean) {
+  return new VersionPreferencesStore(
     module,
     {
       read: () => request<VersionPreferences>(module + "Preferences.get"),
@@ -19,6 +19,38 @@ function discovery(module: string, client: TableClient, current: () => boolean, 
     },
     current,
   )
+}
+
+// A dependent panel may be the first consumer of a lazy runtime module.
+export async function resolveInstalledRuntime(module: string, client: Pick<TableClient, "scanReport">,
+  current: () => boolean, visible: () => boolean, changed: () => void) {
+  const preferences = versionStore(module, current)
+  await preferences.load()
+  const selected = preferences.confirmed()
+  if (!current() || (!visible() && !selected)) return false
+  const dirs = preferences.directories()
+  const report = await client.scanReport(dirs, true)
+  if (!current()) return false
+  if (report.error) throw report.error
+  const valid = report.items.filter(item => item.bin && item.version)
+  const matches = (bin: string) => valid.some(item => item.bin === bin)
+  if (matches(selected)) return true
+  if (!visible() || !valid.length) return false
+  let saving = false
+  await preferences.choose(valid[0].bin, (_, profile) => {
+    saving = visible() && profile.selected === selected && sameScanDirectories(profile.dirs, dirs)
+    return saving
+  })
+  // A committed save outlives the button that requested it.
+  if (saving) {
+    invalidateVersionPreferences(module)
+    changed()
+  }
+  return current() && sameScanDirectories(preferences.directories(), dirs) && matches(preferences.confirmed())
+}
+
+function discovery(module: string, client: TableClient, current: () => boolean, selectFirst = false) {
+  const preferences = versionStore(module, current)
   let removed: { bin: string } | undefined
   return {
     preferences,

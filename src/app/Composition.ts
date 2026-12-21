@@ -14,6 +14,8 @@ import { createNginxModule } from "../modules/Nginx/Module"
 import { createCronModule } from "../modules/Cron/Module"
 import { createToolsModule } from "../modules/Tools/Module"
 import { createStartupGroups } from "../modules/StartupGroup/Module"
+import { resolveInstalledRuntime } from "../components/ServiceManager/Installations"
+import { ModuleClient } from "../bridge/ModuleClient"
 import { createMongoModule } from "../modules/MongoDB/Module"
 import { createRabbitMQModule } from "../modules/RabbitMQ/Module"
 import { createElasticsearchModule } from "../modules/Elasticsearch/Module"
@@ -146,7 +148,9 @@ export const modules: AppModules = new AppModules(
     }
   }, openLicense), ...createSqlModules(sessions, {
     MysqlCommon, Manage, site: (current, family) => adminSite(mysqlSite(siteVersions, engine => !!modules.get(engine)?.service?.running()), current, family),
-  }), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createZincSearchModule(), createCloudflaredModule(sessions), createTunnelModule(), ...createAiCliModules(), createN8nModule(), createHermesModule(), createOpenClawModule(), createPodmanModule(), mcp, createPureFtpdModule(sessions), createFtpSrvModule(), createOllamaModule(sessions), createNumaModule(sessions), createCliProxyAPIModule(sessions), createRustFSModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createNeo4jModule(() => { if (modules.select("java")) sessions.hide() }), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(sessions), createMemcachedModule(), createMongoModule(sessions), createPostgresModule(sessions), createSetupModule(() => modules)]),
+  }), createMailpitModule(), createMinioModule(), createMeilisearchModule(), createZincSearchModule(), createCloudflaredModule(sessions), createTunnelModule(), ...createAiCliModules(), createN8nModule(), createHermesModule(), createOpenClawModule(), createPodmanModule(), mcp, createPureFtpdModule(sessions), createFtpSrvModule(), createOllamaModule(sessions), createNumaModule(sessions), createCliProxyAPIModule(sessions), createRustFSModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createNeo4jModule(() => { if (modules.select("java")) sessions.hide() }), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(sessions), createMemcachedModule(), createMongoModule(sessions, current =>
+    resolveInstalledRuntime("node", new ModuleClient("node"), current, () => modules.isVisible("node"),
+      () => modules.get("node")?.refreshVersionPreferences?.())), createPostgresModule(sessions), createSetupModule(() => modules)]),
   visibilityStorage,
 )
 modules.reset("nginx")

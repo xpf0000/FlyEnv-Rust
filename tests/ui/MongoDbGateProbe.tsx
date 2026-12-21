@@ -27,7 +27,7 @@ function Probe() {
     return {opened: true}
   })
   return <View class="flex-1 justify-center">
-    <If when={visible()}><DbGateButton panel={panel} /></If>
+    <If when={visible()}><DbGateButton panel={panel} resolveNode={async () => false} /></If>
     <Action id="toggle" label="Toggle" onPress={() => visible.set(!visible())} />
     <Action id="install" label="Install" onPress={() => { void panel.open(); void panel.tick() }} />
     <Action id="finish" label="Finish" disabled={!panel.opening()} onPress={() => finish()} />

@@ -179,7 +179,7 @@
       },
       {
         "id": "D2",
-        "check": "正常入口无 Node、外部 PID 拒绝与重试",
+        "check": "Node 失效重选、保留手选、外部 PID 拒绝与重试",
         "result": "PASSED",
         "level": "AppKit + OS",
         "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
@@ -193,7 +193,7 @@
       },
       {
         "id": "D4",
-        "check": "实际窗口安装、回环浏览器交接及联停",
+        "check": "未访问 Node 页时自动选择、实际窗口安装、回环浏览器交接及联停",
         "result": "PASSED",
         "level": "AppKit + OS",
         "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"

@@ -57,7 +57,7 @@ C1 隔离 PATH 与别名执行。C2 热重载中断后 --skip-commands 续验，
     python3 tests/ui/verify-mongodb-dbgate.py --mongod "$FLYENV_TEST_MONGODB_8" --node /opt/local/bin/node --screenshots-dir "$OUT"
     python3 tests/ui/verify-mongodb-dbgate.py --mongod "$FLYENV_TEST_MONGODB_8" --node /opt/local/bin/node --screenshots-dir "$OUT" --online
 
-D1 沿用上述认证和插件实测。D2 首次夹具假设打开服务器日志会建立面板目录，FileNotFound。改为断言无该副作用并显式模拟已初始化目录。[未选 Node 禁用、选择后可用](mongodb-dbgate.png)，[外部 PID 拒绝](dbgate-refusal.png)，提示可关闭、允许重试，停库不杀外部 PID。D3 NSH 控制器探针 1/1，离页、重复打开、手动关闭、PID 变化与销毁后迟到结果。D4 首次安装常驻通知覆盖配置标签，等编辑器超时，改为点击关闭提示后切页。
+D1 沿用上述认证和插件实测。D2 首次夹具假设打开服务器日志会建立面板目录，FileNotFound。改为断言无该副作用并显式模拟已初始化目录。[Node 自动选择后可用](mongodb-dbgate.png)，[外部 PID 拒绝](dbgate-refusal.png)，提示可关闭、允许重试，停库不杀外部 PID。D3 NSH 控制器探针 1/1，离页、重复打开、手动关闭、PID 变化与销毁后迟到结果。D4 首次安装常驻通知覆盖配置标签，等编辑器超时，改为点击关闭提示后切页。
 
 D4 复测真实私有 npm 安装与[提示](dbgate-installing.png)，手动关闭后跨页，仍禁用且不重显。数据库 52980，面板 PID 48034、回环 3000，浏览器交接未报错，匿名 HTTP 401。停库后面板 PID 文件消失、端口拒绝连接。未手工操作浏览器工作台，系统浏览器历史可能保留已失效的临时本地地址。首次服务和面板失败时临时目录删除与进程回收发生竞争，结束后确认无测试 mongod，再清除两处残留及诊断夹具。
 
@@ -100,3 +100,9 @@ P2 在 macOS arm64 App.tsx 运行 python3 tests/ui/verify-mongodb-sources.py --m
 P4 增量。原版 c39c72d 的 VersionManager/index.vue 使用 small 单选组。用户两张 2× 截图和原版 1200-port 取样一致，目标是内部 22 pt 加上下各 1 pt 边框。原生原先含边框 22 pt。仅 VersionManager 的独立及组合来源栏指定内高，其他 Segments 维持默认值。表格及按钮事件不变。
 
 macOS arm64 执行 python3 tests/ui/verify-mongodb-goal.py "$OUT" 1200 --only port 和 800 --only port，均退出 0。两个 Tab 各 22 pt，组高 24 pt。[英文浅色](source-height/mongodb-1200-port.png)选中底色 44 物理像素，边框合计 4 像素，与原版等高。标题栏中心纵坐标相差 0.5 pt，保留原有居中布局。[中文深色](source-height/mongodb-800-port.png)及在用调试窗口也通过高度断言。tsc、nsh check App.tsx、架构和迁移检查通过。
+
+### DbGate 启动增量复测
+
+原版 c39c72d 的 store/brew.ts 与 Module.ts 在模块可见时加载版本并补选，3bcbd2c6 修改依赖提示。按 MongoDB 范围，首次挂载运行中服务的面板按钮时加载 Node，保留有效手选，仅在可见且缺失或失效时按扫描顺序补选。提交前复核目录和旧值，按钮卸载后已提交的偏好仍通知 Node 页面。Rust 继续复核 Node 身份和 MongoDB PID。
+
+macOS arm64 沿用上方 D2–D4 命令。失效路径夹具首次遗漏 initialized，被目录保护拒绝，补齐后验证 Open DbGate 文案、实际可执行文件、Node 页选中、返回后保留手选和外来 PID 拒绝。另用临时隐藏 Node 的窗口用例确认无选择时禁止打开且未写选择。NSH 探针通过。全新目录未访问 Node 页面，自动选择 /opt/local/bin/node，首装通知、浏览器交接、匿名 401 和联停通过（数据库端口 55227，面板 3000）。调试窗口自动选择 v25.8.1，辅助功能显示“打开 DbGate”且可点击。未在用户实例启动面板。Windows 和 Linux 未验。

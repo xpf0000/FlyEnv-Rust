@@ -20,7 +20,7 @@ import { lazyService } from "../../core/Module/LazyService"
 import { t } from "../../lang/index"
 import type { Operations } from "./Wire"
 
-export function createMongoModule(sessions: TerminalSessions): ModuleDefinition {
+export function createMongoModule(sessions: TerminalSessions, resolveNode: (current: () => boolean) => Promise<boolean>): ModuleDefinition {
   return lazyService({
     typeFlag: "mongodb", moduleType: "dataBaseServer", label: {en: "MongoDB", zh: "MongoDB"},
     icon: "mongodb", asideIndex: 8, isService: true, isTray: true,
@@ -53,7 +53,7 @@ export function createMongoModule(sessions: TerminalSessions): ModuleDefinition 
     const noSelection = async () => { throw new Error(t("notSelected")) }
     const tabs = [
       {id: "service", title: () => t("service"), page: () => <ServiceManager showServiceStatus={false} provider={provider} onNavigate={catalogs.options.length ? navigation.choose : undefined}
-        tools={() => <If when={list.running()}><DbGateButton panel={dbGate} /></If>} />},
+        tools={() => <If when={list.running()}><DbGateButton panel={dbGate} resolveNode={resolveNode} /></If>} />},
       ...(catalogs.options.length ? [{id: "versions", title: () => t("versions"), page: () => <VersionManager provider={versions} />}] : []),
       {id: "config", title: () => t("config"), page: files.config},
       {id: "logs", title: () => t("accessLog"), page: () => <If when={!!list.current()} else={

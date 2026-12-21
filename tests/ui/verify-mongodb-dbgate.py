@@ -40,6 +40,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-dbgate-ui-") as tmp:
     env["PATH"]=os.pathsep.join([str(mongo.parent),env["PATH"]])
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
+    profile=home/"node/preferences.json"
+    if not args.online:
+        profile.parent.mkdir(exist_ok=True)
+        (profile.parent/"initialized").touch()
+        profile.write_text(json.dumps({"dirs":[],"selected":str(base/"gone/bin/node"),"notes":{}}))
     with live_window("App.tsx",home,env=env) as steps:
         suffix=quote(str(mongo),safe="")
         steps(wait("nav-mongodb")+press("nav-mongodb")+wait("mongodb-tabs")+press("tab-service")+wait("select-"+suffix)+press("select-"+suffix)+
@@ -50,13 +55,19 @@ with tempfile.TemporaryDirectory(prefix="flyenv-dbgate-ui-") as tmp:
               'await app.paste("id:mongodb-config-editor",{text:'+json.dumps(merged)+'})\nawait app.keyboard.press("mod+s")\n'+
               'await app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")))\n'+press("notice-close")+
               press("tab-service")+press("service-start-"+suffix)+wait("service-stop-"+suffix)+wait("mongodb-dbgate-open")+
-              'expect(app.enabled("id:mongodb-dbgate-open")).toBe(false)\n')
-        steps(press("nav-node")+wait("node-tabs")+press("tab-service")+wait("select-"+quote(str(node),safe=""))+
-              press("select-"+quote(str(node),safe=""))+
-              'await app.waitUntil(()=>app.accessibility('+json.dumps("id:select-"+quote(str(node),safe=""))+')?.selected===true)\n')
-        steps(press("nav-mongodb")+wait("mongodb-tabs")+press("tab-service")+wait("mongodb-dbgate-open")+
-              'await app.waitUntil(()=>app.enabled("id:mongodb-dbgate-open"))\n'+shot("mongodb-dbgate.png")+
-              press("tab-logs")+wait("mongodb-log"))
+              'await app.waitUntil(()=>app.enabled("id:mongodb-dbgate-open"),{timeout:20000})\n'
+              'expect(app.accessibility("id:mongodb-dbgate-open").label).toBe("Open DbGate")\n'+shot("mongodb-dbgate.png"))
+        selected=Path(json.loads(profile.read_text())["selected"])
+        assert selected.is_file() and os.access(selected,os.X_OK)
+        if not args.online:
+            steps(press("nav-node")+wait("node-tabs")+press("tab-service")+
+                  'await app.waitUntil(()=>app.accessibility('+json.dumps("id:select-"+quote(str(selected),safe=""))+')?.selected===true)\n'+
+                  press("select-"+quote(str(node),safe=""))+
+                  'await app.waitUntil(()=>app.accessibility('+json.dumps("id:select-"+quote(str(node),safe=""))+')?.selected===true)\n')
+            steps(press("nav-mongodb")+wait("mongodb-tabs")+press("tab-service")+wait("mongodb-dbgate-open")+
+                  'await app.waitUntil(()=>app.enabled("id:mongodb-dbgate-open"))')
+            assert json.loads(profile.read_text())["selected"]==str(node)
+        steps(press("tab-logs")+wait("mongodb-log"))
         # A genuine unrelated PID belonging to THIS isolated test. The production operation must
         # refuse to adopt it or navigate a system browser.
         panel=home/"dbgate"

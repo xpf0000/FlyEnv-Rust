@@ -2,6 +2,7 @@ import { expect, open, test } from "nsh/test"
 
 test("DbGate belongs to MongoDB across unmount and discards stale results", async () => {
   const app = await open("./MongoDbGateProbe.tsx", { platform: "macos", width: 800, height: 640 })
+  expect(app.enabled("id:mongodb-dbgate-open")).toBe(false)
   await app.press("id:install")
   await app.waitFor("id:message-info")
   await app.press("id:toggle")
