@@ -35,3 +35,7 @@
 ### 服务行菜单
 
 独立复核 pgrows 对照 c39c72df 的 PostgreSql/Index.vue、ServiceManager/index.vue 和 ServiceManager/EXT/index.vue。模块只提供左侧工具栏，行内先 PATH 后别名，扩展仅 macOS 显示。参考 6ac09a28、d8c8d79a、ade8411f。
+
+### 移除额外操作
+
+pgrows 复核 c39c72df PostgreSql/Index.vue 第 10–48、110–146 行。保留 0ca725e7 和 559fdd56 的打开中状态、目录选择与路径点击。标签没有点击事件，地球没有右键诊断。

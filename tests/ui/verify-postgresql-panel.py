@@ -11,6 +11,7 @@ import time
 from urllib.parse import quote
 
 from native_window import live_window
+from postgresql_fixture import prepare_cluster
 from node_window import application_environment, show_node_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -41,12 +42,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
               'await app.waitFor("id:postgresql-tabs")\nawait app.press("id:tab-service")\n'
               f'await app.waitFor("id:select-{row}")\nawait app.press("id:select-{row}")\n'
               f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n'
-              'await app.press("id:postgresql-profile")\n'
-              'await app.waitUntil(()=>app.enabled("id:postgresql-initialize"))\n'
-              'expect(app.count("id:postgresql-pgadmin-open")).toBe(0)\n'
-              'app.onDialog(()=>"Confirm")\nawait app.press("id:postgresql-initialize")\n'
-              'await app.waitUntil(()=>app.texts().includes("Data directory is ready"), {timeout:90000})\nawait app.press("id:postgresql-profile-close")')
+              'expect(app.count("id:postgresql-profile")).toBe(0)')
         conf = data / "postgresql" / f"postgresql{major}" / "postgresql.conf"
+        prepare_cluster(binary, conf.parent)
         with conf.open("a") as file:
             file.write(f"\nport = {port}\nlisten_addresses = '127.0.0.1'\n")
         panel = data / "postgresql" / "pgadmin4"
@@ -72,8 +70,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
             steps('if(app.enabled("id:postgresql-pgadmin-open")){\n' +
                   shot("failure") + 'throw Error(JSON.stringify(app.texts().slice(-12)))\n}')
         steps('await app.waitUntil(()=>app.enabled("id:postgresql-pgadmin-open"), {timeout:60000})\n' +
-              shot("running") + 'await app.rightClick("id:postgresql-pgadmin-open")\n'
-              'await app.waitFor("id:postgresql-pgadmin-stop")\n' + shot("diagnostics"))
+              shot("running"))
         pid = int(next(panel.glob("run-*/pid")).read_text())
         os.kill(pid, 0)
         with sqlite3.connect((panel / "data/pgadmin4.db").as_uri() + "?mode=ro", uri=True) as db:
@@ -88,14 +85,6 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
         assert address.startswith("127.0.0.1:") and 5050 <= int(address.split(":")[1]) <= 5070
         print(f"Inspect default browser for pgAdmin 4 at http://{address}/browser/ within 30s", flush=True)
         time.sleep(30)
-        steps('await app.press("id:postgresql-pgadmin-stop")\n'
-              'await app.waitUntil(()=>!app.count("id:postgresql-pgadmin-stop"),{timeout:15000})\nawait app.press("id:postgresql-diagnostics-close")')
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            pass
-        else:
-            raise AssertionError("pgAdmin still running")
         receipt = (conf.parent / "postmaster.pid").read_text().splitlines()
         assert int(receipt[3]) == port
         result = subprocess.check_output([binary.with_name("psql"), "-XAtw", "-h", receipt[4], "-p", str(port),
@@ -105,6 +94,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
         steps(f'await app.press("id:service-stop-{row}")\n'
               f'await app.waitUntil(()=>app.count("id:service-start-{row}")>0 && app.enabled("id:service-start-{row}"))\n'
               'expect(app.count("id:postgresql-pgadmin-open")).toBe(0)')
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            pass
+        else:
+            raise AssertionError("pgAdmin still running after PostgreSQL stopped")
         with socket.socket() as sock:
             assert sock.connect_ex(("127.0.0.1", port)) != 0
-        print(f"Panel stopped, SQL returned 42 and PostgreSQL port {port} reclaimed")
+        print(f"SQL returned 42 and PostgreSQL port {port} reclaimed")

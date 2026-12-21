@@ -11,6 +11,7 @@ import time
 from urllib.parse import quote
 
 from native_window import live_window
+from postgresql_fixture import prepare_cluster
 from node_window import application_environment, show_node_navigation
 
 
@@ -116,12 +117,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
         for i, major in enumerate(majors):
             profile = json.dumps(str(profiles[i]))
             steps(select(i) + 'await app.waitFor("id:postgresql-data-directory")\n'
-                  f'await app.waitUntil(()=>app.texts().some(s=>s.includes({profile})))\n'
-                  'await app.press("id:postgresql-profile")\n'
-                  'await app.waitUntil(()=>app.enabled("id:postgresql-initialize"))\n'
-                  'app.onDialog(()=>"Confirm")\nawait app.press("id:postgresql-initialize")\n'
-                  'await app.waitUntil(()=>app.texts().includes("Data directory is ready"),{timeout:90000})\nawait app.press("id:postgresql-profile-close")\n'
-                  'await app.press("id:tab-config")\nawait app.waitFor("id:postgresql-config-editor")')
+                  f'await app.waitUntil(()=>app.texts().some(s=>s.includes({profile})))\n')
+            prepare_cluster(bins[i], profiles[i])
+            steps('await app.press("id:tab-config")\nawait app.waitFor("id:postgresql-config-editor")')
             cfg = profiles[i] / "postgresql.conf"
             contents = f"# PostgreSQL {major} workflow fixture\n" + cfg.read_text() + f"\nlisten_addresses = '127.0.0.1'\nport = {ports[i]}\n"
             steps(save(contents) + 'await app.press("id:config-check")\n'
@@ -134,9 +132,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
                   'expect(app.count("id:postgresql-initialize")).toBe(0)\n'
                   'expect(app.enabled("id:postgresql-change-dir")).toBe(false)\n'
                   'expect(app.layout("id:postgresql-change-dir").y<128).toBe(true)\n'
-                  + screenshot(f"postgresql-{major}-service") +
-                  '\nawait app.press("id:postgresql-profile")\n'
-                  'await app.waitFor("id:postgresql-socket-directory")\nawait app.press("id:postgresql-profile-close")')
+                  + screenshot(f"postgresql-{major}-service"))
             assert cfg.read_text() == contents
             if mirror:
                 shutil.copyfile(cfg, mirror / f"postgresql-{major}.conf")

@@ -11,6 +11,7 @@ import time
 from urllib.parse import quote
 
 from native_window import live_window, root
+from postgresql_fixture import prepare_cluster
 from node_window import application_environment, show_node_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -110,11 +111,10 @@ def run(mode):
                         time.sleep(0.05)
                     assert profile in preserved, "The explicit service selection did not reach disk"
                     if module == "postgresql":
-                        steps(wait("postgresql-data-directory") + press("postgresql-profile") + 'app.onDialog(()=>"Confirm")\n'
-                              + press("postgresql-initialize")
-                              + 'await app.waitUntil(()=>app.texts().includes("Data directory is ready"),{timeout:90000})\n' + press('postgresql-profile-close'))
+                        steps(wait("postgresql-data-directory"))
                         version = subprocess.check_output([exe, "--version"], text=True).split()[2]
                         directory = home / module / (module + version.split(".")[0])
+                        prepare_cluster(Path(exe), directory)
                         for path in [directory / "PG_VERSION", directory / "postgresql.conf", directory / "global" / "pg_control"]:
                             documents[path] = path.read_bytes()
                 steps(press("tab-versions"))

@@ -101,3 +101,7 @@ FLYENV_POC_HOME="$(mktemp -d)" nsh test tests/ui/PackageCatalogUpgrade.test.tsx 
 ## 服务行菜单复验
 
 macOS arm64 隔离目录运行 `python3 -B tests/ui/verify-postgresql-goal.py <probe> <输出目录>`。legacy 验证 18.4 [停服](ui/menu-stopped.png)和[运行](ui/menu-running.png)均依次显示添加到环境变量、设置别名、扩展，断言打开、数据文件夹和诊断项不存在。两种状态均打开扩展和诊断。zh、en 验证 17.10 [中文深色](ui/menu-zh.png)和[英文浅色](ui/menu-en.png)，commands 验证 PATH 与别名，picker 验证目录选择与复位，均通过。nsh check、InstalledRows 3 项、InstalledAlias 8 项通过。本轮未重打发行包，未实测其他平台。
+
+## 移除额外操作
+
+按用户要求撤销上轮另设的入口，早期诊断与复位截图仅作历史记录。[18.4 服务页](ui/service-18.png) 的目录标签为文字，地球仅打开 pgAdmin。legacy 验证停服无详情按钮、运行时右键无诊断，picker 验证选择路径和打开目录。verify-postgresql-pgadmin.py 验证已有目录保护、SQL 与停机。verify-postgresql.py 首次预置过早触发非空根保护，改为完成扫描后再准备隔离测试库，复跑 17.10 和 18.4 通过，覆盖配置、日志、端口冲突、切换和重开后 SQL 数据。上述测试为 macOS arm64 开发窗口，未重跑联网安装与发行包。

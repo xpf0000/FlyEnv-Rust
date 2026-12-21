@@ -9,6 +9,7 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
+from postgresql_fixture import prepare_cluster
 from node_window import application_environment, show_node_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -39,11 +40,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
               f'await app.waitFor("id:select-{row}")\nawait app.press("id:select-{row}")\n'
               f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n'
               'expect(app.count("id:postgresql-pgadmin-open")).toBe(0)\n'
-              'await app.press("id:postgresql-profile")\n'
-              'await app.waitUntil(()=>app.enabled("id:postgresql-initialize"))\n'
-              'app.onDialog(()=>"Confirm")\nawait app.press("id:postgresql-initialize")\n'
-              'await app.waitUntil(()=>app.texts().includes("Data directory is ready"), {timeout:90000})\nawait app.press("id:postgresql-profile-close")')
+              'expect(app.count("id:postgresql-profile")).toBe(0)')
         conf = data / "postgresql" / f"postgresql{major}" / "postgresql.conf"
+        prepare_cluster(binary, conf.parent)
         with conf.open("a") as file:
             file.write(f"\nport = {port}\nlisten_addresses = '127.0.0.1'\n")
         # This private old-folder fixture triggers the normal error before installation or browser handoff.

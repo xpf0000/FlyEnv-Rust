@@ -12,6 +12,7 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
+from postgresql_fixture import prepare_cluster
 from node_window import application_environment, show_node_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -174,15 +175,13 @@ done
             if picker:
                 profile = root / "FlyEnv-Positive-PostgreSQL"
                 choose(step, profile)
-            details = press("postgresql-profile")
-            confirm, ready = ("确定", "数据目录已就绪") if legacy else ("Confirm", "Data directory is ready")
+            step('expect(app.count("id:postgresql-profile")).toBe(0)\n'
+                 'expect(app.count("id:postgresql-initialize")).toBe(0)')
             if legacy:
                 step('await app.setViewport(1448,949)\n' + shot("stopped") + press("tab-logs")
                      + 'await app.waitFor("id:postgresql-log")\nexpect(app.enabled("id:log-clear")).toBe(false)\n'
                      + shot("missing") + press("tab-service") + menu + shot("menu-stopped") + press("postgresql-extension-" + key) + press("pgvector-close"))
-                step(details + press("postgresql-panel-diagnostics") + press("postgresql-diagnostics-close"))
-            step(details + enabled("postgresql-initialize") + f'app.onDialog(()=>"{confirm}")\n' + press("postgresql-initialize")
-                 + f'await app.waitUntil(()=>app.texts().includes("{ready}"),{{timeout:90000}})\n' + press('postgresql-profile-close'))
+            prepare_cluster(bins[1 if legacy else 0], profile)
             cfg = profile / "postgresql.conf"
             port = free_port()
             address = "127.0.0.1"
@@ -216,7 +215,8 @@ done
             if legacy:
                 step(menu + shot("menu-running") + press("postgresql-extension-" + key) + press("pgvector-close")
                      + 'await app.rightClick("id:postgresql-pgadmin-open")\n'
-                     + shot("diagnostics") + press("postgresql-diagnostics-close")
+                     + 'expect(app.count("id:postgresql-panel-logs")).toBe(0)\n'
+                     + 'expect(app.count("id:postgresql-diagnostics-close")).toBe(0)\n'
                      + press("tab-logs") + enabled("log-refresh") + shot("log") + press("tab-service")
                      + 'await app.setViewport(800,640)\nawait app.waitFor("id:service-table-scroll")\n' + shot("compact") + press("tab-logs") + shot("compact-log")
                      + press("tab-service") + 'await app.setViewport(1448,949)\n')
@@ -246,7 +246,6 @@ done
             step(press("service-stop-" + key) + enabled("service-start-" + key))
             assert not (profile / "postmaster.pid").exists()
             if picker:
-                step(details + enabled("postgresql-default-dir") + press("postgresql-default-dir") + 'await app.waitUntil(()=>!app.count("id:postgresql-default-dir"))\n' + press("postgresql-profile-close")
-                     + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("postgresql17")))')
+                step('expect(app.count("id:postgresql-default-dir")).toBe(0)')
                 assert cfg.is_file()
     print(args.probe, "PASS")

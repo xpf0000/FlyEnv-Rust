@@ -9,8 +9,9 @@ import subprocess
 import tempfile
 from urllib.parse import quote
 
+from postgresql_fixture import prepare_cluster
 from node_window import show_node_navigation
-from packaged_window import await_result, launch_packaged
+from packaged_window import launch_packaged
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -85,12 +86,7 @@ def verify(program, binaries, base):
                 open_service(child)
                 for index, profile in enumerate(profiles):
                     select(child, index)
-                    drive(child, 'press', 'postgresql-profile')
-                    drive(child, 'press', 'postgresql-initialize')
-                    drive(child, 'press-title', 'Confirm')
-                    await_result((profile / 'postgresql.conf.default').is_file,
-                                 'Private initialization did not publish a configuration', timeout=30)
-                    drive(child, 'press', 'postgresql-profile-close')
+                    prepare_cluster(binaries[index], profile)
                     major = majors[index]
                     assert (profile / 'PG_VERSION').read_text().strip() == major
                     conf = profile / 'postgresql.conf'
