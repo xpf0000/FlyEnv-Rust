@@ -115,10 +115,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
         steps(enter)
         for i, major in enumerate(majors):
             profile = json.dumps(str(profiles[i]))
-            key = quote(str(bins[i]), safe="")
             steps(select(i) + 'await app.waitFor("id:postgresql-data-directory")\n'
                   f'await app.waitUntil(()=>app.texts().some(s=>s.includes({profile})))\n'
-                  f'await app.press("id:details-{key}")\nawait app.press("id:postgresql-profile-{key}")\n'
+                  'await app.press("id:postgresql-profile")\n'
                   'await app.waitUntil(()=>app.enabled("id:postgresql-initialize"))\n'
                   'app.onDialog(()=>"Confirm")\nawait app.press("id:postgresql-initialize")\n'
                   'await app.waitUntil(()=>app.texts().includes("Data directory is ready"),{timeout:90000})\nawait app.press("id:postgresql-profile-close")\n'
@@ -136,8 +135,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
                   'expect(app.enabled("id:postgresql-change-dir")).toBe(false)\n'
                   'expect(app.layout("id:postgresql-change-dir").y<128).toBe(true)\n'
                   + screenshot(f"postgresql-{major}-service") +
-                  f'\nawait app.press("id:details-{key}")\n'
-                  f'await app.press("id:postgresql-profile-{key}")\n'
+                  '\nawait app.press("id:postgresql-profile")\n'
                   'await app.waitFor("id:postgresql-socket-directory")\nawait app.press("id:postgresql-profile-close")')
             assert cfg.read_text() == contents
             if mirror:

@@ -82,7 +82,7 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 
 ### 验证 PostgreSQL 单模块
 
-服务栏编辑选中安装的数据文件夹。手动初始化和复位从行菜单进入，面板停止在「pgAdmin 诊断」。运行 `python3 -B tests/ui/verify-postgresql-goal.py legacy "$(mktemp -d)"` 可拍摄中文宽窄窗口及缺日志状态。
+服务栏编辑选中安装的数据文件夹。点击「数据文件夹」标签可手动初始化或复位。停服时从此对话框进入 pgAdmin 诊断，运行时右键单击绿色地球图标可查看诊断并单独停止面板。运行 `python3 -B tests/ui/verify-postgresql-goal.py legacy "$(mktemp -d)"` 可拍摄中文宽窄窗口及缺日志状态。
 
 使用已有 Homebrew 17、18 和临时数据根。外部目录由原生面板直接授权，普通请求只可设置私有 profiles 子目录或复位。运行中的 MCP host 为私有 socket 目录。按[断言及命令](v1/evidence/macos/postgresql-goal/README.md)选择探针。picker 需要辅助功能及前台窗口，vector 使用隔离前缀，pgAdmin 联网探针会打开默认浏览器。冻结验收期间将截图输出到仓库外的临时目录。
 

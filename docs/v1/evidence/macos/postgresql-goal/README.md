@@ -20,7 +20,7 @@
 
 | 断言 | 等级及结果（通过） |
 | --- | --- |
-| V01 行菜单与同态 | [原版英浅](original/original-postgresql-pgvector-1200-en-light.png) / [原生](pgvector-en.png)，[原版中深](original/original-postgresql-pgvector-800-zh-dark.png) / [原生](pgvector-zh.png)。双版本已停，17 未安装扩展。原版 Vue + Element Plus 回放左侧占位，文件探测适配，原生为完整窗口。首轮多出 20 点边距、英文复数、行高差，修订后 en、zh 宽 960、640，刷新、取消确认、关闭均通过。菜单沿用公共动作区顺序，扩展排在 PATH/别名之前。 |
+| V01 行菜单与同态 | [原版英浅](original/original-postgresql-pgvector-1200-en-light.png) / [原生](pgvector-en.png)，[原版中深](original/original-postgresql-pgvector-800-zh-dark.png) / [原生](pgvector-zh.png)。双版本已停，17 未安装扩展。原版 Vue + Element Plus 回放左侧占位，文件探测适配，原生为完整窗口。首轮多出 20 点边距、英文复数、行高差，修订后 en、zh 宽 960、640，刷新、取消确认、关闭均通过。首轮菜单顺序已由下方服务行菜单复验覆盖。 |
 | V02 探测与安装 | [PG-VECTOR.PROBE/PTY/LATEST](../postgresql-vector.md)。6aefda20 解耦数据卷后再次运行 extension 2/2，四类位置、缓存、v1.0.0 校验、真实托管 PTY 编译安装到临时前缀、重接与重复拒绝。首次回退 v0.7.4 独立通过。 |
 | V03 SQL | [PG-VECTOR.SQL](../postgresql-vector.md)。隔离安装产物注册至临时数据库，向量距离为 5。未写 Homebrew。 |
 | V04 取消与失败 | vector，正式窗口、复制的 17 工具、测试 pg_config 和 PGXS。[关闭重开](vector-active.png)仍可取消正在运行的构建，临时目录消失。[注入 make 失败](vector-failed.png)显示退出码 2，确认后恢复安装，未发布 control 文件，无构建目录残留。 |
@@ -97,3 +97,7 @@ python3 -Bu tests/ui/verify-server-package-rows.py --modules postgresql --mode s
 python3 -Bu tests/ui/verify-server-package-rows.py --modules postgresql --mode controlled --screenshots-dir "$out/private"
 FLYENV_POC_HOME="$(mktemp -d)" nsh test tests/ui/PackageCatalogUpgrade.test.tsx --target macos
 ```
+
+## 服务行菜单复验
+
+macOS arm64 隔离目录运行 `python3 -B tests/ui/verify-postgresql-goal.py <probe> <输出目录>`。legacy 验证 18.4 [停服](ui/menu-stopped.png)和[运行](ui/menu-running.png)均依次显示添加到环境变量、设置别名、扩展，断言打开、数据文件夹和诊断项不存在。两种状态均打开扩展和诊断。zh、en 验证 17.10 [中文深色](ui/menu-zh.png)和[英文浅色](ui/menu-en.png)，commands 验证 PATH 与别名，picker 验证目录选择与复位，均通过。nsh check、InstalledRows 3 项、InstalledAlias 8 项通过。本轮未重打发行包，未实测其他平台。

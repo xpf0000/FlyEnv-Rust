@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
               'await app.waitFor("id:postgresql-tabs")\nawait app.press("id:tab-service")\n'
               f'await app.waitFor("id:select-{row}")\nawait app.press("id:select-{row}")\n'
               f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n'
-              f'await app.press("id:details-{row}")\nawait app.press("id:postgresql-profile-{row}")\n'
+              'await app.press("id:postgresql-profile")\n'
               'await app.waitUntil(()=>app.enabled("id:postgresql-initialize"))\n'
               'expect(app.count("id:postgresql-pgadmin-open")).toBe(0)\n'
               'app.onDialog(()=>"Confirm")\nawait app.press("id:postgresql-initialize")\n'
@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
             steps('if(app.enabled("id:postgresql-pgadmin-open")){\n' +
                   shot("failure") + 'throw Error(JSON.stringify(app.texts().slice(-12)))\n}')
         steps('await app.waitUntil(()=>app.enabled("id:postgresql-pgadmin-open"), {timeout:60000})\n' +
-              shot("running") + f'await app.press("id:details-{row}")\nawait app.press("id:postgresql-diagnostics-{row}")\n'
+              shot("running") + 'await app.rightClick("id:postgresql-pgadmin-open")\n'
               'await app.waitFor("id:postgresql-pgadmin-stop")\n' + shot("diagnostics"))
         pid = int(next(panel.glob("run-*/pid")).read_text())
         os.kill(pid, 0)

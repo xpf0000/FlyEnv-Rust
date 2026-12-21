@@ -85,8 +85,7 @@ def verify(program, binaries, base):
                 open_service(child)
                 for index, profile in enumerate(profiles):
                     select(child, index)
-                    drive(child, 'press', 'details-' + rows[index])
-                    drive(child, 'press', 'postgresql-profile-' + rows[index])
+                    drive(child, 'press', 'postgresql-profile')
                     drive(child, 'press', 'postgresql-initialize')
                     drive(child, 'press-title', 'Confirm')
                     await_result((profile / 'postgresql.conf.default').is_file,

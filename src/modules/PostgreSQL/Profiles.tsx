@@ -26,6 +26,7 @@ export function Profiles(p: {
   client: ModuleClient<Installation, Operations>
   active: boolean
   details: boolean
+  showDetails(): void
   bin: string
   running: boolean
   disabled: boolean
@@ -92,7 +93,10 @@ export function Profiles(p: {
     }
   }
   if (!p.details) return <View class="flex-1 min-w-0 flex-row items-center gap-1 pl-2 pr-2">
-    <Text class="shrink-0 text-sm text-foreground">{text("data") + ":"}</Text>
+    <Button class="shrink-0 focus-visible:outline" testID="postgresql-profile" accessibilityLabel={text("data")}
+      disabled={!p.bin || p.busy} onPress={p.showDetails}>
+      <Text class="text-sm text-foreground">{text("data") + ":"}</Text>
+    </Button>
     <If when={!!profile()} else={
       <Text class="min-w-0 shrink text-sm text-muted-foreground" style={{numberOfLines: 1}}>
         {error() || t(p.bin ? "loading" : "notSelected")}

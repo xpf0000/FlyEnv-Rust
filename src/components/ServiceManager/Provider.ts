@@ -35,7 +35,9 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   staleInstallations?(): Item[]
   scanError?(): string
   openInstallation?(bin: string): Promise<void>
-  /** Show the row menu on press, with these actions between Open and PATH. */
+  /** Use the standard PATH and alias entries followed by row actions, without Open. */
+  commandsFirst?: boolean
+  /** Show the row menu on press, by default with these actions between Open and PATH. */
   rowActions?(item: Item): InstallationAction[]
   keepColumns?: boolean
   highlightEnvironment?: boolean

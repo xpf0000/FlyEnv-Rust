@@ -36,13 +36,8 @@ export function createPostgresModule(sessions: TerminalSessions) {
     const extension = createExtension(client, current)
     const dataBin = signal("")
     const diagnostics = signal(false)
-    provider.rowActions = item => [
-      ...(platform.os === "macos" ? [extension.action(item.bin)] : []),
-      { id: "postgresql-profile", icon: "folder", label: t("postgresqlData.data"),
-        run: () => dataBin.set(item.bin) },
-      { id: "postgresql-diagnostics", icon: "log", label: t("postgresql.diagnostics"),
-        run: () => diagnostics.set(true) },
-    ]
+    provider.commandsFirst = true
+    provider.rowActions = item => platform.os === "macos" ? [extension.action(item.bin)] : []
     const pgadmin = createPgAdmin(client, current)
     const logKind = signal("pgadmin-main")
     const catalogs = new PackageSources(platform.os, false, client, undefined, "availableVersion")
@@ -76,13 +71,13 @@ export function createPostgresModule(sessions: TerminalSessions) {
       configId: "postgresql-config-editor", logId: "postgresql-log", monacoLogLayout: true, language: "conf", logLabel: () => t("accessLog"),
     })
     const Config = document.config
-    const profile = (details: boolean) => <Profiles client={client} details={details}
+    const profile = (details: boolean) => <Profiles client={client} details={details} showDetails={() => dataBin.set(list.selected())}
       bin={details ? dataBin() : list.selected()} active={list.running() && dataBin() === list.service()?.bin}
       running={list.running()} disabled={list.serviceBusy() || document.busy() || document.dirty()}
       busy={profileBusy()} setBusy={profileBusy.set}
       afterChange={() => profileRevision.update(value => value + 1)} />
     const tools = () => <>
-      <If when={list.running()}><PgAdminButton panel={pgadmin} /></If>
+      <If when={list.running()}><PgAdminButton panel={pgadmin} diagnostics={() => diagnostics.set(true)} /></If>
       <Each of={[profileRevision()]} key={value => value}>{() => profile(false)}</Each>
     </>
     const logs = (["pgadmin-main", "pgadmin-stdout", "pgadmin-stderr"] as const).map(kind => ({
@@ -117,6 +112,10 @@ export function createPostgresModule(sessions: TerminalSessions) {
             accessibilityLabel={t("postgresqlData.data")} backdropClass="bg-overlay" class="rounded-lg bg-card p-5">
             <View class="gap-3" style={{width: Math.min(560, windowSize().width - 70)}}>
               {profile(true)}
+              <If when={!list.running()}>
+                <Action id="postgresql-panel-diagnostics" label={t("postgresql.diagnostics")}
+                  disabled={profileBusy()} onPress={() => { dataBin.set(""); diagnostics.set(true) }} />
+              </If>
               <Action id="postgresql-profile-close" label={t("close")} disabled={profileBusy()} onPress={() => dataBin.set("")} />
             </View>
           </Dialog>

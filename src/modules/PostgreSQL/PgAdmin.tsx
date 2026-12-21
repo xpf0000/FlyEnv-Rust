@@ -11,6 +11,7 @@ import { registerMessages, t } from "../../lang"
 import type { Operations } from "./Wire"
 
 registerMessages("postgresql", {
+  diagnosticsHint: ["Right-click for diagnostics", "右键查看诊断"],
   diagnostics: ["pgAdmin diagnostics", "pgAdmin 诊断"],
   openPanel: ["Open pgAdmin 4", "打开 pgAdmin 4"],
   stopPanel: ["Stop pgAdmin 4", "停止 pgAdmin 4"],
@@ -81,10 +82,11 @@ export function createPgAdmin(client: ModuleClient<Installation, Operations>, cu
 
 }
 
-export function PgAdminButton(p: {panel: ReturnType<typeof createPgAdmin>}) {
+export function PgAdminButton(p: {panel: ReturnType<typeof createPgAdmin>; diagnostics(): void}) {
   const label = () => t(p.panel.opening() ? "postgresql.openingPanel" : "postgresql.openPanel")
   return <Button testID="postgresql-pgadmin-open" class="group ml-[10px] size-8 items-center justify-center"
-    accessibilityLabel={label()} tooltip={<Tip text={label()} />}
+    accessibilityLabel={label()} tooltip={<Tip text={label() + " · " + t("postgresql.diagnosticsHint")} />}
+    onContextMenu={p.diagnostics}
     disabled={p.panel.opening() || p.panel.stopping()} onPress={() => void p.panel.open()}>
     <If when={p.panel.opening()} else={<Glyph name="http" success size={20} />}>
       <Image src={icon("icon_refresh")} class="size-5 animate-spin tint-success" />

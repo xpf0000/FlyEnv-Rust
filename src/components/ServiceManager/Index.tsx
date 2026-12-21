@@ -466,7 +466,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                           label={t("details")} onPress={() => openDetail(item())} />
                       }>
                         <CommandMenu module={moduleId} item={item()} suffix={testSuffix()} active={activeMenu}
-                          actions={p.provider.rowActions?.(item())}
+                          commandsFirst={p.provider.commandsFirst} actions={p.provider.rowActions?.(item())}
                           open={p.provider.openInstallation ? () => void openPath(item().bin) : undefined}
                           details={() => openDetail(item())} alias={() => aliasItem.set(item())} />
                       </If>

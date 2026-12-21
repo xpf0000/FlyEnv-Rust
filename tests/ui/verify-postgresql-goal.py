@@ -20,8 +20,8 @@ parser.add_argument("output", type=Path)
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 bins = [Path(f"/opt/homebrew/opt/postgresql@{major}/bin/pg_ctl").resolve(strict=True) for major in [17, 18]]
-key = quote(str(bins[0]), safe="")
 legacy = args.probe == "legacy"
+key = quote(str(bins[1 if legacy else 0]), safe="")
 zh = args.probe == "zh"
 picker = args.probe == "picker"
 
@@ -131,7 +131,12 @@ done
     with live_window("App.tsx", home, env=env, background=not picker, startup_timeout=1200) as step:
         step(press("nav-postgresql") + ('await app.setViewport(800,640)\n' if zh else '') +
              press("tab-service") + press("select-" + key) + enabled("postgresql-change-dir"))
-        menu = press("details-" + key)
+        menu = (press("details-" + key) + enabled("command-path-" + key)
+                + f'expect(app.count("id:command-open-{key}")).toBe(0)\n'
+                + f'expect(app.count("id:postgresql-profile-{key}")).toBe(0)\n'
+                + f'expect(app.count("id:postgresql-diagnostics-{key}")).toBe(0)\n'
+                + f'expect(app.layout("id:command-path-{key}").y<app.layout("id:command-alias-{key}").y).toBe(true)\n'
+                + f'expect(app.layout("id:command-alias-{key}").y<app.layout("id:postgresql-extension-{key}").y).toBe(true)\n')
         if args.probe in ["en", "zh"]:
             step(menu + shot("menu-" + args.probe) + press("postgresql-extension-" + key)
                  + enabled("pgvector-install") + shot("pgvector-" + args.probe)
@@ -165,17 +170,17 @@ done
                  + 'await app.waitUntil(()=>!app.count("id:alias-editor"))')
             assert "17." in subprocess.check_output([owner / "alias/pgctl17", "--version"], text=True)
         else:
-            profile = home / "postgresql/postgresql17"
+            profile = home / "postgresql" / ("postgresql18" if legacy else "postgresql17")
             if picker:
                 profile = root / "FlyEnv-Positive-PostgreSQL"
                 choose(step, profile)
-            details = menu + press("postgresql-profile-" + key)
+            details = press("postgresql-profile")
             confirm, ready = ("确定", "数据目录已就绪") if legacy else ("Confirm", "Data directory is ready")
             if legacy:
                 step('await app.setViewport(1448,949)\n' + shot("stopped") + press("tab-logs")
                      + 'await app.waitFor("id:postgresql-log")\nexpect(app.enabled("id:log-clear")).toBe(false)\n'
-                     + shot("missing") + press("tab-service") + menu + press("postgresql-diagnostics-" + key)
-                     + shot("diagnostics") + press("postgresql-diagnostics-close"))
+                     + shot("missing") + press("tab-service") + menu + shot("menu-stopped") + press("postgresql-extension-" + key) + press("pgvector-close"))
+                step(details + press("postgresql-panel-diagnostics") + press("postgresql-diagnostics-close"))
             step(details + enabled("postgresql-initialize") + f'app.onDialog(()=>"{confirm}")\n' + press("postgresql-initialize")
                  + f'await app.waitUntil(()=>app.texts().includes("{ready}"),{{timeout:90000}})\n' + press('postgresql-profile-close'))
             cfg = profile / "postgresql.conf"
@@ -209,7 +214,10 @@ done
             step(enabled("service-stop-" + key)
                  + 'expect(app.enabled("id:postgresql-change-dir")).toBe(false)\n' + shot(args.probe + "-running"))
             if legacy:
-                step(press("tab-logs") + enabled("log-refresh") + shot("log") + press("tab-service")
+                step(menu + shot("menu-running") + press("postgresql-extension-" + key) + press("pgvector-close")
+                     + 'await app.rightClick("id:postgresql-pgadmin-open")\n'
+                     + shot("diagnostics") + press("postgresql-diagnostics-close")
+                     + press("tab-logs") + enabled("log-refresh") + shot("log") + press("tab-service")
                      + 'await app.setViewport(800,640)\nawait app.waitFor("id:service-table-scroll")\n' + shot("compact") + press("tab-logs") + shot("compact-log")
                      + press("tab-service") + 'await app.setViewport(1448,949)\n')
             receipt = (profile / "postmaster.pid").read_text().splitlines()

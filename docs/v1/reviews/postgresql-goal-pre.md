@@ -31,3 +31,7 @@
 ## 版本行与错误
 
 /root/pgrows 从 c39c72df 的 ServiceManager/setup.ts、VersionManager/brew 与 port 的 setup.ts 和 index.vue 独立抽取。MessageError、分段版本降序、过期更新、多副本清理、安装卸载和 MacPorts 安装勾选复用已有策略。参考 a9c8714d、cbdebb26 和 c9388cd5。按用户同尺寸图核准表头与行距。
+
+### 服务行菜单
+
+独立复核 pgrows 对照 c39c72df 的 PostgreSql/Index.vue、ServiceManager/index.vue 和 ServiceManager/EXT/index.vue。模块只提供左侧工具栏，行内先 PATH 后别名，扩展仅 macOS 显示。参考 6ac09a28、d8c8d79a、ade8411f。

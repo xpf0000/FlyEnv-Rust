@@ -44,3 +44,7 @@
 ## 版本行与错误
 
 /root/pgrows 核对 diff、顶部错误、升级预览与双源截图，确认 MacPorts 参数透传后行距一致。按复核意见同步空表滚动区高度。见[验收](../evidence/macos/postgresql-goal/README.md#版本表与启动错误)。
+
+### 服务行菜单
+
+pgrows 复核 diff、四张窗口截图与五组探针，确认顺序与三项范围。针对停服后地球图标消失的问题，补充数据文件夹对话框中的诊断入口，主执行者复跑 legacy 通过。见[窗口实测](../evidence/macos/postgresql-goal/README.md#服务行菜单复验)。

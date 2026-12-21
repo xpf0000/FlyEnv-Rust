@@ -28,6 +28,7 @@ export function PathButton(p: Row & { summary: string }) {
 
 export function CommandMenu(p: Row & {
   active: Signal<string>
+  commandsFirst?: boolean
   actions?: InstallationAction[]
   open?: () => void
   details: () => void
@@ -65,6 +66,22 @@ export function CommandMenu(p: Row & {
     if (!pressed) timer = setTimeout(close, 220)
   }
   const style = "h-[35.6px] flex-row items-center gap-3 px-[15px] hover:bg-[#466c99]/50 dark:hover:bg-[#4f5269] focus-visible:bg-[#466c99]/50"
+  const actions = () => (
+    <Each of={p.actions ?? []} key={action => action.id}>
+      {action => (
+        <Button testID={action().id + "-" + p.suffix} accessibilityLabel={action().label}
+          disabled={action().disabled} class={style + " disabled:opacity-50"}
+          onPress={() => {
+            const selected = action()
+            close()
+            selected.run()
+          }}>
+          <Image src={icon(action().icon)} class="size-[17px] tint-primary-foreground" />
+          <Text class="text-sm text-primary-foreground">{action().label}</Text>
+        </Button>
+      )}
+    </Each>
+  )
   return (
     <Popover open={visible()} placement="left" align="start" offset={13} margin={10}
       onOpenChange={({open, reason}) => {
@@ -89,7 +106,7 @@ export function CommandMenu(p: Row & {
         </Button>
       }>
       <View class={p.actions ? "min-w-[150px]" : "w-[150px]"} onMouseEnter={clear} onMouseLeave={leave}>
-        <If when={!!p.actions && !!p.open}>
+        <If when={!p.commandsFirst && !!p.actions && !!p.open}>
           <Button testID={"command-open-" + p.suffix} accessibilityLabel={t("serviceTable.menuOpen")}
             ref={view => { first = view }}
             onPress={() => { close(); p.open?.() }} class={style}>
@@ -97,24 +114,12 @@ export function CommandMenu(p: Row & {
             <Text class="text-sm text-primary-foreground">{t("serviceTable.menuOpen")}</Text>
           </Button>
         </If>
-        <Each of={p.actions ?? []} key={action => action.id}>
-          {action => (
-            <Button testID={action().id + "-" + p.suffix} accessibilityLabel={action().label}
-              disabled={action().disabled} class={style + " disabled:opacity-50"}
-              onPress={() => {
-                const selected = action()
-                close()
-                selected.run()
-              }}>
-              <Image src={icon(action().icon)} class="size-[17px] tint-primary-foreground" />
-              <Text class="text-sm text-primary-foreground">{action().label}</Text>
-            </Button>
-          )}
-        </Each>
+        {!p.commandsFirst && actions()}
         <Button testID={"command-path-" + p.suffix} accessibilityLabel={t("commands.add")}
+          ref={view => { if (p.commandsFirst) first = view }}
           onPress={() => void togglePath(p.module, bin)} disabled={busy() || !commands.state() || commands.unavailable()} class={style}>
           <Image src={icon(busy() ? "icon_refresh" : "select")}
-            class={"size-[17px] " + (busy() ? "animate-spin tint-white" : managed(bin) ? "tint-primary" : "tint-white/60")} />
+            class={"size-[17px] " + (busy() ? "animate-spin tint-white" : managed(bin) ? "tint-primary" : p.commandsFirst && p.item.inEnvironment ? "tint-success" : "tint-white/60")} />
           <Text class="text-sm text-white">{t("commands.add")}</Text>
         </Button>
         <Button testID={"command-alias-" + p.suffix} accessibilityLabel={t("commands.alias")}
@@ -122,6 +127,7 @@ export function CommandMenu(p: Row & {
           <Image src={icon("aliase")} class="size-[17px] tint-white" />
           <Text class="text-sm text-white">{t("commands.alias")}</Text>
         </Button>
+        {p.commandsFirst && actions()}
       </View>
     </Popover>
   )
