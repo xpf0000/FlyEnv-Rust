@@ -45,5 +45,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mongo-ui-") as tmp:
     with live_window("App.tsx",home,env=env) as steps:
         steps(enter + f'expect(app.accessibility("id:select-{first}")?.selected).toBe(true)\n'
               + 'await app.waitFor("text:test server")\n' + f'await app.press("id:details-{second}")\n'
-              + f'await app.waitUntil(()=>app.texts().includes({json.dumps(str(bins[1]))}))')
+              + f'await app.waitFor("id:command-path-{second}")\nawait app.waitFor("id:command-alias-{second}")\n'
+              + f'expect(app.count("id:service-close-detail")).toBe(0)\n'
+              + f'expect(app.accessibility("id:open-installation-{second}").label.includes({json.dumps(str(bins[1].parent.parent))})).toBe(true)')
     print("Verified two installed MongoDB servers, independent selection and note across reopen:", versions)

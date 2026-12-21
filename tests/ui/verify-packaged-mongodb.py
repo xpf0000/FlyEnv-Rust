@@ -133,7 +133,7 @@ def verify(app, binaries, mongosh, node, base):
             for index, port in enumerate(ports):
                 select(pid, index)
                 drive(pid, 'press', 'tab-config')
-                drive(pid, 'enabled', 'config-check')
+                drive(pid, 'enabled', 'config-import')
                 original = config[index].read_bytes()
                 network = b'\nnet:\n  bindIp: 127.0.0.1, ::1\n  ipv6: true\n'
                 assert original.endswith(network)
@@ -152,7 +152,7 @@ def verify(app, binaries, mongosh, node, base):
                       f'on port {port} in PID {owner}.', flush=True)
                 if index == 0:
                     drive(pid, 'press', 'tab-config')
-                    drive(pid, 'enabled', 'config-check')
+                    drive(pid, 'enabled', 'config-import')
                     assigned = json.dumps(str(profiles[index])).encode()
                     outside = json.dumps(str(base / 'different-data-root')).encode()
                     assert contents.count(assigned) == 1
@@ -165,7 +165,7 @@ def verify(app, binaries, mongosh, node, base):
                     drive(pid, 'press', 'notice-close')
                     drive(pid, 'press', 'config-reload')
                     drive(pid, 'press-title', 'Confirm')
-                    drive(pid, 'enabled', 'config-check')
+                    drive(pid, 'enabled', 'config-import')
                     print(f'Rejected a different MongoDB data directory and retained PID {owner}.', flush=True)
                     revised = contents.replace(f'  port: {port}\n'.encode(), f'  port: {restart_port}\n'.encode(), 1)
                     assert revised != contents
@@ -195,10 +195,10 @@ def verify(app, binaries, mongosh, node, base):
             drive(reopened.pid, 'selected', 'select-' + rows[1])
             control(reopened.pid, 1, True)
             owner = query(1, ports[1], insert=False)
-            drive(reopened.pid, 'disabled', 'service-start-' + rows[0])
-            control(reopened.pid, 1, False)
-            stopped(owner, ports[1])
+            drive(reopened.pid, 'enabled', 'service-start-' + rows[0])
             control(reopened.pid, 0, True)
+            assert exited(owner) and closed(ports[1])
+            drive(reopened.pid, 'selected', 'select-' + rows[0])
             owner = query(0, ports[0], insert=False)
             quit_app(reopened.pid)
             assert reopened.wait(25) == 0

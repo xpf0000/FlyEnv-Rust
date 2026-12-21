@@ -33,6 +33,7 @@ export class VersionDocuments {
   constructor(private owner: FileOwner, readonly display: {
     drawer?: boolean
     configId: string
+    fileCard?: boolean
     monacoLogLayout?: boolean
     logId: string
     logLabel(): string
@@ -137,7 +138,8 @@ function BoundFile(p: PageProps & {target: Target}) {
   const document = p.files.document(target)
   if (p.owner.refreshOnOpen && document.file() && !document.dirty()) void document.load()
   const common = p.files.display.common
-  return <Configuration drawer={p.files.display.drawer} tools={p.owner.tools(target.kind)} editorId={p.files.display.configId}
+  return <Configuration drawer={p.files.display.drawer} fileCard={p.files.display.fileCard}
+    reloadNeeded={p.files.display.fileCard ? document.dirty : undefined} tools={p.owner.tools(target.kind)} editorId={p.files.display.configId}
     document={document} check={p.owner.check} language={p.files.display.language} documentation={p.files.display.documentation}
     common={common ? setValid => common(document, setValid) : undefined} />
 }

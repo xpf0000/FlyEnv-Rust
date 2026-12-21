@@ -16,8 +16,23 @@ use std::{
 
 pub(super) struct Runtime {
     private: tempfile::TempDir,
-    endpoint: SocketAddr,
+    listeners: Vec<SocketAddr>,
+    data: PathBuf,
     pidfile: PathBuf,
+}
+
+fn listeners(addresses: &str, port: u16) -> Vec<SocketAddr> {
+    // The document validator only admits these two literal addresses.
+    let mut result = addresses
+        .split(',')
+        .map(|address| match address.trim() {
+            "::1" => SocketAddr::from((Ipv6Addr::LOCALHOST, port)),
+            _ => SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
+        })
+        .collect::<Vec<_>>();
+    result.sort_unstable();
+    result.dedup();
+    result
 }
 
 fn pid(path: &Path) -> Option<u32> {
@@ -62,13 +77,45 @@ impl MongoModule {
         self.stop_bound(action, None)
     }
 
-    fn stop_bound(&self, action: ServiceAction, expected: Option<&str>) -> Result<ServiceStatus> {
+    fn stop_bound(
+        &self,
+        action: ServiceAction,
+        expected: Option<(&Path, &str)>,
+    ) -> Result<ServiceStatus> {
         {
             let _files = lock(&self.files)?;
-            if let Some(target) = expected {
-                let doc = self.documents(Some(target))?;
-                // Validate the new configuration before interrupting a healthy database.
-                doc.options(&files::read_config(&doc.config, &self.owner.path)?.text)?;
+            if let Some((bin, target)) = expected {
+                let doc = if action == ServiceAction::StartVersion {
+                    self.documents_for(bin.to_owned(), Some(target))?
+                } else {
+                    self.documents(Some(target))?
+                };
+                if matches!(action, ServiceAction::Start | ServiceAction::StartVersion) {
+                    self.prepare(&doc)?;
+                }
+                let options =
+                    doc.options(&files::read_config(&doc.config, &self.owner.path)?.text)?;
+                let runtime = lock(&self.runtime)?;
+                if let Some(old) = runtime.as_ref() {
+                    files::checked_private_file(&old.pidfile, &self.owner.path)?;
+                    let actual = pid(&old.pidfile);
+                    if actual.is_none() || actual != pid(&old.private.path().join("child.pid")) {
+                        return Err(Error::new("ownership", "MongoDB PID record changed"));
+                    }
+                    if doc.data != old.data && (doc.data.try_exists()? || doc.data.is_symlink()) {
+                        prepare_data(&self.owner.path, &doc.data)?;
+                    }
+                    if doc.log.try_exists()? || doc.log.is_symlink() {
+                        files::checked_private_file(&doc.log, &self.owner.path)?;
+                    }
+                    let addresses = options.net.bind_ip.as_deref().unwrap_or("127.0.0.1");
+                    for listener in listeners(addresses, options.net.port.unwrap_or(27017)) {
+                        if !old.listeners.contains(&listener) {
+                            drop(TcpListener::bind(listener)?);
+                        }
+                    }
+                }
+                flyenv_platform::command::check_active()?;
             }
             lock(&self.service)?.check_before_stop(action)?;
             self.dbgate.stop()?;
@@ -108,13 +155,9 @@ impl MongoModule {
         let options = doc.options(&files::read_config(&doc.config, &self.owner.path)?.text)?;
         let port = options.net.port.unwrap_or(27017);
         let configured = options.net.bind_ip.as_deref().unwrap_or("127.0.0.1");
-        let addresses = configured.split(',').map(str::trim).collect::<Vec<_>>();
-        for addr in &addresses {
-            if *addr == "::1" {
-                drop(TcpListener::bind((Ipv6Addr::LOCALHOST, port))?);
-            } else {
-                drop(TcpListener::bind((Ipv4Addr::LOCALHOST, port))?);
-            }
+        let listeners = listeners(configured, port);
+        for listener in &listeners {
+            drop(TcpListener::bind(listener)?);
         }
         let pidfile = self.owner.path.join("mongodb.pid");
         if pidfile.try_exists()? || pidfile.is_symlink() {
@@ -131,12 +174,11 @@ impl MongoModule {
         let receipt = private.path().join("child.pid");
         let socket = private.path().join(format!("mongodb-{port}.sock"));
         let effective = private.path().join("runtime.conf");
-        let endpoint = if addresses.contains(&"127.0.0.1") {
-            SocketAddr::from((Ipv4Addr::LOCALHOST, port))
-        } else {
-            SocketAddr::from((Ipv6Addr::LOCALHOST, port))
-        };
-        let bind_ip = addresses.join(",");
+        let bind_ip = listeners
+            .iter()
+            .map(|addr| addr.ip().to_string())
+            .collect::<Vec<_>>()
+            .join(",");
         let yaml = options.runtime(bind_ip, port)?;
         fs::write(&effective, yaml)?;
         let args = vec![
@@ -168,7 +210,8 @@ impl MongoModule {
             service.attach(child);
             *lock(&self.runtime)? = Some(Runtime {
                 private,
-                endpoint,
+                listeners,
+                data: doc.data,
                 pidfile: pidfile.clone(),
             });
         }
@@ -223,7 +266,7 @@ impl ServiceProvider for MongoModule {
         let active = runtime
             .as_ref()
             .ok_or_else(|| Error::new("service", "MongoDB endpoint unavailable"))?;
-        Ok(Some(active.endpoint))
+        Ok(active.listeners.first().copied())
     }
 
     fn status(&self) -> Result<ServiceStatus> {
@@ -249,12 +292,18 @@ impl ServiceProvider for MongoModule {
         } else {
             self.document_target(Some(bin))?
         };
-        self.status()?;
-        if matches!(
+        let state = self.status()?;
+        if matches!(action, ServiceAction::Start | ServiceAction::StartVersion)
+            && state.state == Phase::Running
+        {
+            if state.bin.as_deref() == Some(bin) {
+                return Ok(state);
+            }
+            self.stop_bound(action, Some((bin, &target.kind)))?;
+        } else if matches!(
             action,
             ServiceAction::Restart | ServiceAction::RestartSaved { .. }
         ) {
-            let state = self.status()?;
             if matches!(
                 state.state,
                 Phase::Running | Phase::Starting | Phase::Stopping
@@ -265,7 +314,7 @@ impl ServiceProvider for MongoModule {
                     "Stop the running MongoDB installation before switching",
                 ));
             }
-            self.stop_bound(action, Some(&target.kind))?;
+            self.stop_bound(action, Some((bin, &target.kind)))?;
         }
         if lock(&self.service)?.has_child() {
             return Err(Error::new("running", "MongoDB is already running"));
@@ -329,7 +378,8 @@ mod tests {
         *lock(&mongo.runtime).unwrap() = Some(Runtime {
             private,
             pidfile: marker.clone(),
-            endpoint: SocketAddr::from((Ipv4Addr::LOCALHOST, 27017)),
+            listeners: listeners("127.0.0.1", 27017),
+            data: path.join("data"),
         });
         assert_ne!(mongo.clean_observed_stop(prior).unwrap().generation, prior);
         assert!(path.is_dir() && marker.exists());

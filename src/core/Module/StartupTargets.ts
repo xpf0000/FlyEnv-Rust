@@ -20,6 +20,7 @@ export interface StartupTarget {
 export function serviceTargets<Item extends Installation>(
   controller: InstalledController<Item>,
   load: () => Promise<boolean>,
+  options?: {switchVersion: boolean},
 ): () => Promise<StartupTarget[]> {
   return async () => {
     if (!(await load()))
@@ -46,7 +47,7 @@ export function serviceTargets<Item extends Installation>(
         state,
         async run(action) {
           const previous = controller.service()
-          if (action === "start" && previous?.pid && previous.bin !== row.bin) {
+          if (!options?.switchVersion && action === "start" && previous?.pid && previous.bin !== row.bin) {
             throw new Error("Another version is already running")
           }
           if (!(await controller.serviceAction(action, row.bin, true))) {

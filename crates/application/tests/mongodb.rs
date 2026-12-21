@@ -395,3 +395,56 @@ fn managed_yaml_is_validated_and_effective_in_mongod() {
     }
     app.shutdown().unwrap();
 }
+
+#[test]
+#[ignore = "requires real mongod 7 and 8"]
+fn switching_preflights_the_new_owner_and_reuses_only_the_old_listener() {
+    use std::{fs, net::TcpListener};
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("data");
+    let app = AppContext::open(root.clone()).unwrap();
+    let bins = bins();
+    let dirs = bins.iter().map(|b| b.parent().unwrap()).collect::<Vec<_>>();
+    call(&app, "mongodb.scan", json!({"dirs":dirs}));
+    let blocked = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let reserved = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = reserved.local_addr().unwrap().port();
+    select(&app, &bins, 1);
+    let second = call(&app, "mongodb.configRead", json!({}));
+    let path = PathBuf::from(second["path"].as_str().unwrap());
+    let template = second["text"].as_str().unwrap();
+    select(&app, &bins, 0);
+    let first = call(&app, "mongodb.configRead", json!({}));
+    call(
+        &app,
+        "mongodb.configSave",
+        json!({"text":format!("{}  port: {port}\n",first["text"].as_str().unwrap()),"revision":first["revision"]}),
+    );
+    drop(reserved);
+    let old = call(&app, "mongodb.start", json!({"bin":bins[0]}));
+    let args = json!({"bin":bins[1]});
+    for bad in [
+        "processManagement: {fork: true}".into(),
+        format!("  port: {}", blocked.local_addr().unwrap().port()),
+    ] {
+        fs::write(&path, format!("{template}{bad}\n")).unwrap();
+        assert!(
+            app.request("mongodb.startVersion", &args.to_string())
+                .is_err()
+        );
+        assert_eq!(call(&app, "mongodb.status", json!({}))["pid"], old["pid"]);
+    }
+    fs::write(&path, format!("{template}  port: {port}\n")).unwrap();
+    let next = call(&app, "mongodb.startVersion", args);
+    assert_eq!(next["state"], "running");
+    assert_eq!(next["bin"], json!(bins[1]));
+    assert_ne!(next["pid"], old["pid"]);
+    assert!(
+        app.request("mongodb.stopVersion", &json!({"bin":bins[0]}).to_string())
+            .is_err()
+    );
+    assert_eq!(call(&app, "mongodb.status", json!({}))["pid"], next["pid"]);
+    call(&app, "mongodb.stop", json!({}));
+    assert!(!root.join("mongodb/mongodb.pid").exists());
+    app.shutdown().unwrap();
+}

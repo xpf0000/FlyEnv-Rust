@@ -1,16 +1,21 @@
-import { cleanup, Image, signal } from "nsh"
+import { cleanup, Image, openUrl, signal } from "nsh"
 import { Button } from "nsh/base"
 import { request } from "../../bridge"
 import { icon } from "../../components/UI/icons"
-import { button, Tip } from "../../components/UI/index"
-import type { WebPanel } from "../../core/WebPanel"
+import { Glyph, Tip } from "../../components/UI/index"
+import { WebPanel } from "../../core/WebPanel"
 import { registerMessages, t } from "../../lang/index"
+
+import { messageError, messagePending } from "../../core/Notification"
+import type { ModuleClient } from "../../bridge/ModuleClient"
+import type { Installation } from "../../bridge"
+import type { Operations } from "./Wire"
 
 registerMessages("dbgate", {
   ownerChanged: ["The running MongoDB installation changed.", "正在运行的 MongoDB 已变化。"],
   open: ["Open DbGate", "打开 DbGate"],
   opening: ["Opening DbGate…", "正在打开 DbGate…"],
-  installingPanel: ["Installing DbGate in the private data directory…", "正在私有数据目录安装 DbGate…"],
+  installingPanel: ["DbGate needs to be installed the first time it runs. The management panel will open automatically when installation is complete.", "首次运行需要安装 DbGate，安装过程可能耗时较久，请耐心等待。安装完成后将自动打开管理面板。"],
   selectNode: ["Select an installed version in NodeJS before opening DbGate.", "请先在 NodeJS 中选择已安装的版本，再打开 DbGate。"],
   invalidPanel: ["DbGate returned an invalid local address.", "DbGate 返回了无效的本机地址。"],
   browserError: ["Could not open DbGate in the browser. Open it again to retry.", "浏览器未能打开 DbGate，请点击重试。"],
@@ -21,6 +26,21 @@ export function dbGateAddress(url: string) {
   return !!match && Number(match[1]) >= 3000 && Number(match[1]) < 3020
 }
 
+export function createDbGate(client: ModuleClient<Installation, Operations>, current: () => boolean,
+  pid: () => number | null | undefined, browse = openUrl) {
+  return new WebPanel({
+    open: async () => {
+      const previous = pid()
+      const result = await client.specific("dbGateOpen", {})
+      const status = await client.status()
+      if (!previous || status.state !== "running" || status.pid !== previous)
+        throw new Error(t("dbgate.ownerChanged"))
+      return result
+    },
+    status: () => client.specific("dbGateStatus", {}),
+  }, current, "dbgate", dbGateAddress, browse, {pending: messagePending, error: messageError})
+}
+
 export function DbGateButton(p: { panel: WebPanel }) {
   const chosen = signal(false), error = signal("")
   let alive = true
@@ -29,11 +49,13 @@ export function DbGateButton(p: { panel: WebPanel }) {
   }).catch(cause => { if (alive) error.set(cause instanceof Error ? cause.message : String(cause)) })
   }
   void load()
-  cleanup(() => { alive = false; p.panel.dispose() })
+  cleanup(() => { alive = false })
   const label = () => error() || (!chosen() ? t("dbgate.selectNode") : t(p.panel.opening() ? "dbgate.opening" : "dbgate.open"))
-  return <Button testID="mongodb-dbgate-open" class={button + " size-8"}
+  return <Button testID="mongodb-dbgate-open" class="group ml-[10px] size-8 items-center justify-center"
     tooltip={<Tip text={label()} />} accessibilityLabel={label()} disabled={(!chosen() && !error()) || p.panel.opening()}
     onPress={() => { if (error()) void load(); else void p.panel.open() }}>
-    <Image src={icon(p.panel.opening() ? "icon_refresh" : "http")} class="tint-success" style={{ width: 20, height: 20 }} />
+    <If when={p.panel.opening()} else={<Glyph name="http" success size={20} />}>
+      <Image src={icon("icon_refresh")} class="size-5 animate-spin tint-success" />
+    </If>
   </Button>
 }

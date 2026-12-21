@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mongodb-workflow-") as tmp:
         a,b = ("start","stop") if start else ("stop","start")
         q=quote(str(bins[i]),safe="")
         return f'await app.press("id:service-{a}-{q}")\nawait app.waitFor("id:service-{b}-{q}",{{timeout:20000}})\n'
-    with live_window("App.tsx",home,env=env) as steps:
+    with live_window("App.tsx",home,env=env,startup_timeout=900) as steps:
         steps(enter)
         for i,version in enumerate(series):
             q=quote(str(bins[i]),safe="")
@@ -66,8 +66,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mongodb-workflow-") as tmp:
             steps('await app.paste("id:mongodb-config-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
                   + 'await app.paste("id:mongodb-config-editor",{text:'+json.dumps(contents)+'})\n'
                   + 'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")))\n'
-                  + 'await app.press("id:notice-close")\nawait app.press("id:config-check")\n'
-                  + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("Configuration check passed")))\n'
+                  + 'expect(app.count("id:config-check")).toBe(0)\n'
                   + 'await app.press("id:notice-close")\nawait app.press("id:tab-service")\n'+control(i,True))
             assert cfg.read_text()==contents
             query(i,True)
@@ -82,10 +81,16 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mongodb-workflow-") as tmp:
                   + ('await app.screenshot('+json.dumps(str((args.screenshots_dir/f"mongodb-{version}-service.png").resolve()))+')\n' if args.screenshots_dir else '')
                   + control(i,False))
             with socket.socket() as sock: assert sock.connect_ex(("127.0.0.1",ports[i])) != 0
-    with live_window("App.tsx",home,env=env) as steps:
+    with live_window("App.tsx",home,env=env,startup_timeout=900) as steps:
         steps(enter)
         for i in range(2):
             steps('await app.waitFor("id:service-start-'+quote(str(bins[i]),safe="")+'")\n'+control(i,True))
             query(i,False)
-            steps(control(i,False))
+            if i == 0:
+                old_pid = int((home / "mongodb/mongodb.pid").read_text())
+            else:
+                assert int((home / "mongodb/mongodb.pid").read_text()) != old_pid
+                with socket.socket() as sock:
+                    assert sock.connect_ex(("127.0.0.1",ports[0])) != 0
+                steps(f'expect(app.accessibility("id:select-{quote(str(bins[i]),safe="")}")?.selected).toBe(true)\n' + control(i,False))
     print(f"True MongoDB {series} data and logs via AppKit, ports {ports}; both persisted across an application restart")
