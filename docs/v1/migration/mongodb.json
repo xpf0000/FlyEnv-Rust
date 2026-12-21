@@ -86,7 +86,7 @@
       },
       {
         "id": "S4",
-        "check": "AppKit 选择和备注重开",
+        "check": "AppKit 首次自动选择、按钮与配置日志、手选和备注重开",
         "result": "PASSED",
         "level": "AppKit + OS",
         "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"

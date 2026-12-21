@@ -66,3 +66,13 @@ D4 复测真实私有 npm 安装与[提示](dbgate-installing.png)，手动关�
 - 运行归属变动后 cargo test --locked -p flyenv-mongodb --lib 3/3。最终 ../FlyEnv/node_modules/.bin/tsc -p tsconfig.json --noEmit、nsh check App.tsx、python3 scripts/check-architecture.py 通过。python3 scripts/check-architecture.py --self-test 和 python3 scripts/check-wire.py --self-test 通过，82 个类型、600 个方法。无注册变化。公共 VersionDocuments 的 fileCard 可选，未传的页面不启用脏稿提示。启动组默认拒绝和 MCP 默认端点回归见上。
 - cargo clippy --locked -p flyenv-mongodb -p flyenv-application -p flyenv-module-api --no-deps --lib --test mongodb --test installed --test mongodb_packages -- -D warnings 通过。含依赖检查退出 101，已有 Tools 的 json_converter.rs 第 105、680、1114、1362 行四项阻断，不修改该工作。
 - ohmyrust doctor --json、ohmyrust deps --json 退出 0，32 组重复依赖。ohmyrust audit --json 退出 2，全仓 388 项。MongoDB 的 dbgate/mod.rs、dbgate/runtime.rs 和 document.rs 四处 unwrap，module-api/module.rs 和 MCP context/database.rs 两处布尔参数均可追溯至起点，未新增对应告警。未作全仓绿灯或发行验收声明。
+
+## 首次进入与未信任来源复验
+
+用户反馈的三张图暴露 572a2148 验收缺口。原 S4 主动点版本后才测配置，P3 只要求诊断可见。两项不能证明首次可用。以下记录替代上述首屏结论，旧版手动选择、备注和真实服务证据仍适用。生产修复 a105e4d9e163a909178d271c06e9a7d03851b037，macOS arm64 App.tsx 开发宿主 SHA256 f6f4a56e817f002ecc337739dd1fb82ec6b7405ec558f628d74fb400d060c96a，保留工作区升级显示改动。
+
+- 独立增量前审 /root/pre 对照 c39c72d 的 Module.ts resetCurrentVersion、ServiceManager 和 Config.vue。空或失效选择回退首个可用版本，有效偏好继续使用。原版 util/Version.ts 批量失败后逐项读取，添加 tap 不代表授信。复用现有 selectFirst 和条件保存，跟随已验证的安装顺序。无可用版本仍保留来源入口。
+- S4 按上文 verify-mongodb-installed.py 命令，修复前 20 秒未显示首行，修复后两次真实窗口通过。未点版本前验证[默认启动按钮及侧栏](first-open/zh-service.png)、[另一行悬停](first-open/second-hover.png)、[配置](first-open/zh-config.png)、[空日志](first-open/first-log.png)及磁盘偏好。再选 7.0.34 并写另一行备注，重开保留。调整旧探针，改为主动打开版本管理。
+- P1–P3 按上文 mongodb_packages 与 verify-mongodb-sources.py 两种模式重测。系统返回 8 个[受限配方](first-open/zh-brew.png)，只显示可验证的名称。保留原始诊断悬停，提供单条 brew trust --formula 命令复制，未执行授信。隔离[混合状态](first-open/mixed-trust.png)验证已授权行可用、受限行无安装入口、刷新解除限制后恢复。PTY 测试额外验证伪造空版本请求安装和卸载均拒绝。未改系统包，未在真实系统执行授信后的安装。
+- 独立后审 /root/post 指出截断使配方难以区分。通过 MongoDB 的 showFormulaNames 调整列宽，去掉重复前缀，完整来源保留在命令中。重新检查 1200 与 [800 窗口](first-open/brew-narrow.png)及中文调试窗口，增量终审 APPROVED。
+- cargo test --locked -p flyenv-core --lib package_manager::catalog 首次两项失败，恢复其他来源原有的缺失行诊断后 42/42。cargo test --locked -p flyenv-application --test mongodb_packages 1/1。cargo clippy --locked -p flyenv-core --no-deps --lib -- -D warnings、tsc、nsh check App.tsx、架构和迁移检查通过。没有新桥接字段。
