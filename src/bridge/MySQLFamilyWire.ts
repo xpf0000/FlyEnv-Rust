@@ -9,6 +9,84 @@ export interface DocumentTarget {
   errorKind: string
   slowKind: string
 }
+export type Empty = Record<string, never>
+export interface Instance {
+  bin: string
+  generation: number
+}
+export interface Account {
+  bin: string
+  generation: number
+  user: string
+}
+export interface Password {
+  bin: string
+  generation: number
+  user: string
+  password: string
+}
+export interface Database {
+  database: string
+  user: string
+  users: string[]
+  mark: string
+  hasPassword: boolean
+}
+export interface Databases {
+  rows: Database[]
+  backupDir: string
+}
+export interface Remark {
+  bin: string
+  generation: number
+  database: string
+  user: string
+  mark: string
+}
+export interface BackupDir {
+  bin: string
+  generation: number
+  backupDir: string
+}
+export interface Create {
+  bin: string
+  generation: number
+  database: string
+  user: string
+  password: string
+  charset: string
+  collation: string
+}
+export interface Backup {
+  bin: string
+  generation: number
+  databases: string[]
+  backupDir: string
+}
+export interface BackupResult {
+  files: string[]
+  errors: string[]
+}
+export interface SiteStatus {
+  root: string | null
+  state: string
+  percent: number | null
+  error: string | null
+}
 export interface Operations {
   documentTarget: { args: Selected; result: DocumentTarget }
+  bindAdminSite: { args: Instance; result: string }
+  adminSiteStatus: { args: Empty; result: SiteStatus }
+  adminSiteCancel: { args: Empty; result: SiteStatus }
+  adminSiteInstall: { args: Empty; result: SiteStatus }
+  openBackupDir: { args: BackupDir; result: boolean }
+  generatePassword: { args: Empty; result: string }
+  listDatabases: { args: Instance; result: Databases }
+  savedPassword: { args: Account; result: string }
+  savePassword: { args: Password; result: boolean }
+  resetPassword: { args: Password; result: boolean }
+  saveMark: { args: Remark; result: boolean }
+  saveBackupDir: { args: BackupDir; result: boolean }
+  addDatabase: { args: Create; result: boolean }
+  backupDatabases: { args: Backup; result: BackupResult }
 }

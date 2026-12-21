@@ -47,10 +47,7 @@ impl Documents {
             if self.family == Family::Mysql {
                 String::new()
             } else {
-                format!(
-                    "port = 3306\nsocket={}\n",
-                    option_path(&self.target.socket)?
-                )
+                String::from("port = 3306\nsocket=\"/tmp/mysql.sock\"\n")
             },
             option_path(&self.data)?
         ))
@@ -92,7 +89,7 @@ impl Documents {
                 "port" => port = v.parse::<u16>().ok().filter(|n| *n != 0).ok_or_else(bad)?,
                 "bind-address" if v == "127.0.0.1" => (),
                 "datadir" if v == option_path(&self.data)? || Some(v) == self.data.to_str() => (),
-                "socket" if self.family == Family::Mysql => {
+                "socket" => {
                     let path = v
                         .strip_prefix('"')
                         .and_then(|s| s.strip_suffix('"'))
@@ -107,15 +104,16 @@ impl Documents {
                     if address.is_some() || !socket::valid_path(path) {
                         return Err(Error::new(
                             "config",
-                            "Expected one absolute MySQL socket path (maximum 103 bytes)",
+                            "Expected one absolute SQL socket path (maximum 103 bytes)",
                         ));
                     }
                     address = Some(PathBuf::from(path));
                 }
-                "socket"
-                    if v == option_path(&self.target.socket)?
-                        || Some(v) == self.target.socket.to_str() => {}
-                "query-cache-size" if !self.version.starts_with("5.") => return Err(bad()),
+                "query-cache-size"
+                    if self.family == Family::Mysql && !self.version.starts_with("5.") =>
+                {
+                    return Err(bad());
+                }
                 "sql-mode"
                     if !v.is_empty()
                         && v.bytes()
@@ -150,13 +148,7 @@ impl Documents {
         }
         Ok((
             port,
-            address.unwrap_or_else(|| {
-                if self.family == Family::Mysql {
-                    PathBuf::from("/tmp/mysql.sock")
-                } else {
-                    self.target.socket.clone()
-                }
-            }),
+            address.unwrap_or_else(|| PathBuf::from("/tmp/mysql.sock")),
         ))
     }
 }

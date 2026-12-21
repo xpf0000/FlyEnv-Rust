@@ -30,13 +30,13 @@ function socketPath(value: string) {
     !/[\\'"#;\x00-\x1f\x7f]/.test(value) && !value.split("/").some(part => part === ".." || part === ".")
 }
 
-export function inspectMysql(text: string) {
+export function inspectMysql(text: string, maria = false) {
   const entries = new Map<Key, { value: string; complex: boolean; index: number }>()
   let section = false, insertion = -1
   const lines = text.split(/\r?\n/)
   lines.forEach((line, index) => {
     if (line.trim().startsWith("[")) {
-      section = line.trim() === "[mysqld]"
+      section = line.trim() === "[mysqld]" || maria && line.trim() === "[mariadbd]"
       if (section) insertion = index + 1
       return
     }
@@ -52,8 +52,8 @@ export function inspectMysql(text: string) {
   return { entries, insertion }
 }
 
-export function editMysql(text: string, name: Key, value: string | null) {
-  const { entries, insertion } = inspectMysql(text)
+export function editMysql(text: string, name: Key, value: string | null, maria = false) {
+  const { entries, insertion } = inspectMysql(text, maria)
   const row = entries.get(name)
   if (insertion < 0 || row?.complex) return text
   if (value !== null && name === "socket") {
@@ -71,8 +71,9 @@ export function editMysql(text: string, name: Key, value: string | null) {
   return lines.join("\n")
 }
 
-export function MysqlCommon(p: {document: DocumentController; setValid(value: boolean): void; version: string}) {
-  const names = (Object.keys(defaults) as Key[]).filter(key => key !== "query_cache_size" || p.version.startsWith("5."))
+export function MysqlCommon(p: {family?: "mysql" | "mariadb"; document: DocumentController; setValid(value: boolean): void; version: string}) {
+  const maria = p.family === "mariadb"
+  const names = (Object.keys(defaults) as Key[]).filter(key => maria || key !== "query_cache_size" || p.version.startsWith("5."))
   return <CommonFields userFile document={p.document} setValid={p.setValid} names={names} defaults={defaults}
-    inspect={inspectMysql} edit={editMysql} hint={key => t("mysqlConfig." + key)} />
+    inspect={text => inspectMysql(text, maria)} edit={(text, key, value) => editMysql(text, key, value, maria)} hint={key => t("mysqlConfig." + key)} />
 }

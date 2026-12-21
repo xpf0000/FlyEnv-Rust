@@ -9,6 +9,7 @@ import { tr } from "./lang"
 export function ManageEditor(p: {
   client: Client
   editor: Editor
+  family?: "mysql" | "mariadb"
   version: string
   directory: string
   busy: boolean
@@ -72,7 +73,7 @@ export function ManageEditor(p: {
         onChange={value => { charset.set(value); collation.set("default") }} />
       <Text class={label}>{tr("collation")}</Text>
       <ChoiceField id="mysql-collation" fill dropdown disabled={p.busy} value={collation()} label={tr("collation")}
-        items={[{ value: "default", title: tr("default") }, ...collations(p.version, charset()).map(value => ({ value, title: value }))]}
+        items={[{ value: "default", title: tr("default") }, ...collations(p.version, charset(), p.family).map(value => ({ value, title: value }))]}
         onChange={collation.set} />
       <Text class={label}>{tr("user")}</Text>
       <View class="flex-row"><Field id="mysql-user" disabled={p.busy} placeholder={tr("userPlaceholder")}

@@ -48,12 +48,12 @@ pub(super) fn samples(app: &AppContext, root: &Path, family: &str) -> Value {
         .is_err()
     );
     let mut data = json!({"documentTarget":{"args":args,"result":target}});
-    if family == "mysql" {
+    {
         data.as_object_mut()
             .unwrap()
             .extend(management(&bin).as_object().unwrap().clone());
         for op in ["generatePassword", "adminSiteStatus", "adminSiteCancel"] {
-            data[op]["result"] = put(&format!("mysql.ext.{op}"), &json!({}));
+            data[op]["result"] = put(&format!("{family}.ext.{op}"), &json!({}));
         }
         assert_eq!(
             data["generatePassword"]["result"].as_str().unwrap().len(),
@@ -63,12 +63,10 @@ pub(super) fn samples(app: &AppContext, root: &Path, family: &str) -> Value {
             let mut bad = sample["args"].clone();
             bad["unexpected"] = json!(true);
             assert!(
-                app.request(&format!("mysql.ext.{op}"), &bad.to_string())
+                app.request(&format!("{family}.ext.{op}"), &bad.to_string())
                     .is_err()
             );
         }
-    } else {
-        assert!(app.request("mariadb.ext.generatePassword", "{}").is_err());
     }
     data
 }
@@ -79,7 +77,7 @@ pub(super) fn samples(_: &AppContext, _: &Path, family: &str) -> Value {
         "series":"9.6","kind":format!("{family}:fixture"),"socket":"/fixture/owned.sock",
         "errorKind":format!("{family}:fixture:error"),"slowKind":format!("{family}:fixture:slow")
     }}});
-    if family == "mysql" {
+    {
         data.as_object_mut().unwrap().extend(
             management(Path::new("/fixture/mysqld"))
                 .as_object()

@@ -32,6 +32,7 @@ pub struct PortQuery {
     pub exact: bool,
     /// Some modules use a CLI presence check instead of port's active version.
     pub installed: Option<fn(&str) -> bool>,
+    pub supports_version: Option<fn(&str) -> bool>,
     pub install_option: Option<fn(&str) -> Option<&'static str>>,
 }
 
@@ -43,6 +44,7 @@ impl From<&'static str> for PortQuery {
             dotted_version: false,
             exact: false,
             installed: None,
+            supports_version: None,
             install_option: None,
         }
     }

@@ -1,7 +1,33 @@
 {
-  "Selected": {"bin?":"string"},
-  "DocumentTarget": {"series":"string","kind":"string","socket":"string","errorKind":"string","slowKind":"string"},
-  "operations": {
-    "documentTarget": {"args":"Selected","result":"DocumentTarget"}
+  "Selected":{"bin?":"string"},
+  "DocumentTarget":{"series":"string","kind":"string","socket":"string","errorKind":"string","slowKind":"string"},
+  "Empty":{},
+  "Instance":{"bin":"string","generation":"uint53"},
+  "Account":{"bin":"string","generation":"uint53","user":"string"},
+  "Password":{"bin":"string","generation":"uint53","user":"string","password":"string"},
+  "Database":{"database":"string","user":"string","users":"string[]","mark":"string","hasPassword":"boolean"},
+  "Databases":{"rows":"Database[]","backupDir":"string"},
+  "Remark":{"bin":"string","generation":"uint53","database":"string","user":"string","mark":"string"},
+  "BackupDir":{"bin":"string","generation":"uint53","backupDir":"string"},
+  "Create":{"bin":"string","generation":"uint53","database":"string","user":"string","password":"string","charset":"string","collation":"string"},
+  "Backup":{"bin":"string","generation":"uint53","databases":"string[]","backupDir":"string"},
+  "BackupResult":{"files":"string[]","errors":"string[]"},
+  "SiteStatus":{"root":"string?","state":"string","percent":"number?","error":"string?"},
+  "operations":{
+    "documentTarget":{"args":"Selected","result":"DocumentTarget"},
+    "bindAdminSite":{"args":"Instance","result":"string"},
+    "adminSiteStatus":{"args":"Empty","result":"SiteStatus"},
+    "adminSiteCancel":{"args":"Empty","result":"SiteStatus"},
+    "adminSiteInstall":{"args":"Empty","result":"SiteStatus"},
+    "openBackupDir":{"args":"BackupDir","result":"boolean"},
+    "generatePassword":{"args":"Empty","result":"string"},
+    "listDatabases":{"args":"Instance","result":"Databases"},
+    "savedPassword":{"args":"Account","result":"string"},
+    "savePassword":{"args":"Password","result":"boolean"},
+    "resetPassword":{"args":"Password","result":"boolean"},
+    "saveMark":{"args":"Remark","result":"boolean"},
+    "saveBackupDir":{"args":"BackupDir","result":"boolean"},
+    "addDatabase":{"args":"Create","result":"boolean"},
+    "backupDatabases":{"args":"Backup","result":"BackupResult"}
   }
 }

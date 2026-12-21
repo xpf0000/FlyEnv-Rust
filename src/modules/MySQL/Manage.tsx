@@ -33,6 +33,7 @@ function serviceControls(list: ServiceList) {
 }
 
 export default function Manage(p: {
+  family?: "mysql" | "mariadb"
   item: Installation
   list: ServiceList
   close(): void
@@ -40,7 +41,7 @@ export default function Manage(p: {
   onBusy(value: boolean): void
   client?: Client
 }) {
-  const client = p.client ?? new ModuleClient<Installation, Operations>("mysql")
+  const client = p.client ?? new ModuleClient<Installation, Operations>(p.family ?? "mysql")
   const { bin, version, installDir } = p.item
   const settings = signal(false)
   const rows = signal<Row[]>([]), selected = signal<string[]>([]), directory = signal("")
@@ -190,7 +191,7 @@ export default function Manage(p: {
       </View>
     </View>
     <Each of={editor()} key={item => item.mode}>
-      {item => <ManageEditor client={client} version={version} editor={item()} directory={directory()}
+      {item => <ManageEditor family={p.family} client={client} version={version} editor={item()} directory={directory()}
         busy={busy()} setBusy={setBusy} start={start} checkOwner={() => check(item().owner)}
         close={() => editor.set([])} saved={async path => {
           editor.set([]); notify("mysqlManage.success")

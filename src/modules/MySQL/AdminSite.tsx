@@ -11,7 +11,7 @@ registerMessages("mysqlSite", {
   install: ["Download verified phpMyAdmin 5.2.3 and create phpmyadmin.test with PHP {version} on port 8080? System hosts will stay unchanged.",
     "下载并校验 phpMyAdmin 5.2.3，使用 PHP {version} 在 8080 端口创建 phpmyadmin.test？系统 hosts 将保持不变。"],
   php: ["Install PHP before creating the phpMyAdmin site.", "请先安装 PHP 再创建 phpMyAdmin 站点。"],
-  running: ["Start this MySQL instance to open phpMyAdmin.", "请先启动该 MySQL 实例再打开 phpMyAdmin。"],
+  running: ["Start this database instance to open phpMyAdmin.", "请先启动该数据库实例再打开 phpMyAdmin。"],
   external: ["This site has its own database settings. Verify its connection before signing in. Open it?", "现有站点使用自己的数据库设置，登录前请核实连接。是否打开？"],
   pending: ["Start the site server and check local resolution for phpmyadmin.test.", "请启动站点服务并检查 phpmyadmin.test 的本地解析。"],
   cancel: ["Cancel phpMyAdmin download", "取消 phpMyAdmin 下载"],
@@ -23,8 +23,8 @@ export interface SiteOwner {
   create(root: string, revision: string, phpBin: string): Promise<void>
 }
 
-export function adminSite(sites: SiteOwner, current: () => boolean) {
-  const client = new ModuleClient<Installation, Operations>("mysql")
+export function adminSite(sites: SiteOwner, current: () => boolean, family: "mysql" | "mariadb" = "mysql") {
+  const client = new ModuleClient<Installation, Operations>(family)
   const busy = signal(false), percent = signal<number | undefined>(undefined)
   const message = signal(""), done = signal(false), committing = signal(false)
   let answer: ((accept: boolean) => void) | undefined

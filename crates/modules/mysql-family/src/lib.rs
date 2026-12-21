@@ -46,7 +46,14 @@ pub mod mariadb {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
         type_flag: "mariadb",
-        capabilities: &["installations", "service", "check", "config", "logs"],
+        capabilities: &[
+            "installations",
+            "packageCatalog",
+            "service",
+            "check",
+            "config",
+            "logs",
+        ],
     };
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -199,14 +206,25 @@ impl SoftwareModule for SqlModule {
     }
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         use flyenv_module_api::package_catalog::{BrewLookup, CatalogSpec, PortQuery};
-        (self.family == Family::Mysql).then_some(CatalogSpec {
-            package: "mysql",
-            brew_lookup: BrewLookup::IndependentVersions,
-            official_brew: None,
-            row_actions: true,
-            port_description: "Multithreaded SQL database server",
-            port_version: None,
-            port_package: Some(PortQuery {
+        let port = match self.family {
+            Family::Mariadb => PortQuery {
+                dotted_version: true,
+                supports_version: Some(|version| {
+                    let mut parts = version.split('.');
+                    let mut component = || parts.next()?.parse::<u32>().ok();
+                    component()
+                        .zip(component())
+                        .is_some_and(|pair| pair >= (10, 5))
+                }),
+                installed: Some(|name| {
+                    Path::new("/opt/local/lib")
+                        .join(name)
+                        .join("bin/mariadbd-safe")
+                        .is_file()
+                }),
+                ..PortQuery::from("mariadb-")
+            },
+            Family::Mysql => PortQuery {
                 installed: Some(|name| {
                     Path::new("/opt/local/lib")
                         .join(name)
@@ -214,7 +232,16 @@ impl SoftwareModule for SqlModule {
                         .is_file()
                 }),
                 ..PortQuery::from("mysql")
-            }),
+            },
+        };
+        Some(CatalogSpec {
+            package: self.family.name(),
+            brew_lookup: BrewLookup::IndependentVersions,
+            official_brew: None,
+            row_actions: true,
+            port_description: "Multithreaded SQL database server",
+            port_version: None,
+            port_package: Some(port),
             port_companions: Some(|name| vec![format!("{name}-server")]),
         })
     }
@@ -230,7 +257,7 @@ impl SoftwareModule for SqlModule {
                 Some(bin) => self.documents(&bin)?,
                 None => self.selected(None)?,
             };
-            if self.family == Family::Mysql {
+            {
                 let text = if doc.config.try_exists()? {
                     self.config_file(&doc)?.text
                 } else {
@@ -241,10 +268,8 @@ impl SoftwareModule for SqlModule {
             }
             Ok(doc.target)
         })];
-        if self.family == Family::Mysql {
-            operations.extend(self.management_operations());
-            operations.extend(self.site_operations());
-        }
+        operations.extend(self.management_operations());
+        operations.extend(self.site_operations());
         operations
     }
     fn shutdown(&self) -> Result<()> {

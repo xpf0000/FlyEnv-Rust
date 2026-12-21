@@ -71,14 +71,14 @@ impl Session<'_> {
             loop {
                 check_active()?;
                 if child.try_wait()?.is_some() {
-                    return Err(Error::new("reset", "MySQL maintenance exited"));
+                    return Err(Error::new("reset", "SQL maintenance exited"));
                 }
                 if module.probe(&doc, &doc.data, &receipt, &pid, 0)?.is_some() {
                     self.query(user, password, "SELECT 1;")?;
                     return Ok(());
                 }
                 if Instant::now() > until {
-                    return Err(Error::new("timeout", "MySQL maintenance timeout"));
+                    return Err(Error::new("timeout", "SQL maintenance timeout"));
                 }
                 thread::sleep(Duration::from_millis(70));
             }

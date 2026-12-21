@@ -74,7 +74,7 @@ impl Session<'_> {
                 let bin = lock(&self.module.verified)?
                     .get(&self.doc.bin)
                     .ok_or_else(|| Error::new("selection", "SQL installation changed"))?
-                    .dump(&self.doc.bin)?;
+                    .dump()?;
                 let tmp = NamedTempFile::new_in(stage.path())?;
                 let mut command = runtime::command(&bin);
                 command
@@ -88,7 +88,10 @@ impl Session<'_> {
                     .arg(format!("--socket={}", self.doc.target.socket.display()))
                     .env("HOME", self.module.sockets.path())
                     .env("LC_ALL", "C");
-                if !self.doc.version.starts_with("5.") {
+                if self.module.family == Family::Mariadb {
+                    command.arg("--skip-add-locks");
+                }
+                if self.module.family == Family::Mysql && !self.doc.version.starts_with("5.") {
                     command.arg("--column-statistics=0");
                 }
                 command
@@ -100,7 +103,7 @@ impl Session<'_> {
                     return Err(Error::new(
                         "backup",
                         format!(
-                            "mysqldump failed ({}): {}",
+                            "Database dump failed ({}): {}",
                             output.status,
                             diagnostic(&output.stderr)
                         ),

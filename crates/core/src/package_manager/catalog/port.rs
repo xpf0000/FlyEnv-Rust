@@ -51,7 +51,12 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
             partial(malformed("Unexpected MacPorts package name"), &mut result)?;
             continue;
         }
-        if !matches_category(&category, fields[2]) || !fields[3].contains(spec.port_description) {
+        if query
+            .supports_version
+            .is_some_and(|accept| !accept(fields[1]))
+            || !matches_category(&category, fields[2])
+            || !fields[3].contains(spec.port_description)
+        {
             continue;
         }
         let companions = spec

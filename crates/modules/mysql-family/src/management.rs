@@ -336,7 +336,7 @@ impl Session<'_> {
                     "authentication",
                     "SQL authentication failed. Check the saved password.",
                 ),
-                Some(n) => Error::new("sql", format!("MySQL error {n}")),
+                Some(n) => Error::new("sql", format!("SQL error {n}")),
                 None => Error::new("sql", "SQL client failed"),
             });
         }
