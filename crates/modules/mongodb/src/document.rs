@@ -213,16 +213,11 @@ impl MongoModule {
     }
 }
 
-pub(super) fn prepare_data(root: &Path, data: &Path) -> Result<()> {
+pub(super) fn check_data_owner(root: &Path, data: &Path) -> Result<()> {
     if data.is_symlink() {
         return Err(Error::new("ownership", "MongoDB data directory is a link"));
     }
     let marker = data.join(".flyenv-owned");
-    if !data.try_exists()? {
-        let stage = tempfile::tempdir_in(root)?;
-        fs::write(stage.path().join(".flyenv-owned"), b"mongodb\n")?;
-        fs::rename(stage.path(), data)?;
-    }
     files::checked_private_file(&marker, root)?;
     if fs::read(&marker)? != b"mongodb\n" {
         return Err(Error::new(
@@ -230,6 +225,19 @@ pub(super) fn prepare_data(root: &Path, data: &Path) -> Result<()> {
             "Unrecognized MongoDB data directory",
         ));
     }
+    Ok(())
+}
+
+pub(super) fn prepare_data(root: &Path, data: &Path) -> Result<()> {
+    if data.is_symlink() {
+        return Err(Error::new("ownership", "MongoDB data directory is a link"));
+    }
+    if !data.try_exists()? {
+        let stage = tempfile::tempdir_in(root)?;
+        fs::write(stage.path().join(".flyenv-owned"), b"mongodb\n")?;
+        fs::rename(stage.path(), data)?;
+    }
+    check_data_owner(root, data)?;
     let mut dirs = vec![data.to_owned()];
     while let Some(dir) = dirs.pop() {
         for child in fs::read_dir(dir)? {

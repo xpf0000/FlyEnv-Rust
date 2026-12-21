@@ -102,6 +102,7 @@ impl MongoModule {
                     if actual.is_none() || actual != pid(&old.private.path().join("child.pid")) {
                         return Err(Error::new("ownership", "MongoDB PID record changed"));
                     }
+                    super::document::check_data_owner(&self.owner.path, &old.data)?;
                     if doc.data != old.data && (doc.data.try_exists()? || doc.data.is_symlink()) {
                         prepare_data(&self.owner.path, &doc.data)?;
                     }

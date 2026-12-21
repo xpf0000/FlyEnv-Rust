@@ -47,10 +47,13 @@ export function serviceTargets<Item extends Installation>(
         state,
         async run(action) {
           const previous = controller.service()
-          if (!options?.switchVersion && action === "start" && previous?.pid && previous.bin !== row.bin) {
+          // A cold group start preserves the preferred version. An explicit replacement
+          // must follow the service table's successful switch before changing selection.
+          const switching = action === "start" && !!previous?.pid && previous.bin !== row.bin
+          if (switching && !options?.switchVersion) {
             throw new Error("Another version is already running")
           }
-          if (!(await controller.serviceAction(action, row.bin, true))) {
+          if (!(await controller.serviceAction(action, row.bin, !switching))) {
             throw new Error(controller.service()?.error || "Service operation failed")
           }
           if (state() !== (action === "start" ? "running" : "stopped")) {

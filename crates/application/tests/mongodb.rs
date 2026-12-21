@@ -282,6 +282,17 @@ fn invalid_restart_preserves_running_owner_and_a_changed_selection_cancels_relau
     );
     assert_eq!(call(&app, "mongodb.status", json!({}))["pid"], start["pid"]);
     fs::write(&file, &valid).unwrap();
+    let marker = file.parent().unwrap().join("data-7.0/.flyenv-owned");
+    let original = fs::read(&marker).unwrap();
+    fs::write(&marker, "foreign").unwrap();
+    assert_eq!(
+        app.request("mongodb.restart", &json!({"bin":bins[0]}).to_string())
+            .unwrap_err()
+            .code,
+        "ownership"
+    );
+    assert_eq!(call(&app, "mongodb.status", json!({}))["pid"], start["pid"]);
+    fs::write(&marker, original).unwrap();
     let pid = start["pid"].as_u64().unwrap().to_string();
     let signal = |sig: &str| {
         assert!(
