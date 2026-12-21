@@ -27,7 +27,7 @@ export function createMongoModule(sessions: TerminalSessions): ModuleDefinition 
     capabilities: ["installations", "packageCatalog", "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("mongodb")
-    const { list, provider } = serviceInstallationTable("mongodb", "MongoDB", client, current, {switchVersion: client.startVersion, onError: messageError})
+    const { list, provider } = serviceInstallationTable("mongodb", "MongoDB", client, current, {switchVersion: client.startVersion, bindRowStop: true, onError: messageError})
     provider.keepColumns = true
     provider.commandsFirst = true
     provider.rowActions = () => []
