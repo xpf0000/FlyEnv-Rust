@@ -1,8 +1,7 @@
 [
   {
     "id": "mysql-family.database-accounts",
-    "owner": "MySQL and MariaDB management providers",
-    "remainingScope": "MariaDB only. MySQL evidence moved to mysql.json.",
+    "owner": "MariaDB portion of MySQL and MariaDB management providers",
     "source": [
       "src/fork/module/Mysql/index.ts",
       "src/fork/module/Mariadb/index.ts",
@@ -10,7 +9,15 @@
       "src/render/components/Mysql/Manage/addDatabase.vue",
       "src/render/components/Mysql/Manage/manage.ts"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/modules/MySQL/Manage.tsx",
+      "src/modules/MySQL/ManageEditor.tsx",
+      "src/modules/MySQL/ManageTable.tsx",
+      "src/modules/MySQL/Management.ts",
+      "crates/modules/mysql-family/src/management.rs",
+      "crates/modules/mysql-family/src/management/accounts.rs",
+      "src/bridge/MySQLFamilyWire.ts"
+    ],
     "acceptance": "docs/v1/modules/mysql-family-management.md",
     "depends": [
       "mysql-family.service-profiles",
@@ -18,22 +25,52 @@
       "account and collation support"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/mysql-family-management-pre.md"
+      "pre": "docs/v1/reviews/mariadb-pre.md",
+      "post": "docs/v1/reviews/mariadb-post.md"
     },
-    "evidence": [],
-    "platformRuns": {}
+    "evidence": [
+      "docs/v1/evidence/macos/mariadb.md",
+      "docs/v1/evidence/macos/mariadb-management.md",
+      "docs/v1/evidence/macos/mariadb-ui/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_TEST_MYSQL_BIN=/opt/homebrew/opt/mariadb/bin/mariadbd cargo test -p flyenv-application --locked --test mysql_management -- --ignored",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mariadb-management.md"
+      }
+    },
+    "mappedTo": [
+      "mysql.accounts",
+      "mariadb.accounts"
+    ],
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "行管理、校对版本门槛、建库、备注和重开"
+      }
+    ]
   },
   {
     "id": "mysql-family.logical-backup",
-    "owner": "MySQL and MariaDB management providers",
-    "remainingScope": "MariaDB only. MySQL evidence moved to mysql.json.",
+    "owner": "MariaDB portion of MySQL and MariaDB management providers",
     "source": [
       "src/fork/module/Mysql/index.ts",
       "src/fork/module/Mariadb/index.ts",
@@ -42,7 +79,11 @@
       "src/render/components/Mysql/Manage/manage.ts",
       "src/render/components/Mysql/Manage/setBackupDir.vue"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/modules/MySQL/Manage.tsx",
+      "crates/modules/mysql-family/src/discovery.rs",
+      "crates/modules/mysql-family/src/management/backup.rs"
+    ],
     "acceptance": "docs/v1/modules/mysql-family-management.md",
     "depends": [
       "mysql-family.service-profiles",
@@ -50,16 +91,47 @@
       "per-installation backup folder and task state"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/mysql-family-management-pre.md"
+      "pre": "docs/v1/reviews/mariadb-pre.md",
+      "post": "docs/v1/reviews/mariadb-post.md"
     },
-    "evidence": [],
-    "platformRuns": {}
+    "evidence": [
+      "docs/v1/evidence/macos/mariadb.md",
+      "docs/v1/evidence/macos/mariadb-management.md",
+      "docs/v1/evidence/macos/mariadb-ui/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_TEST_MYSQL_BIN=/opt/homebrew/opt/mariadb/bin/mariadbd cargo test -p flyenv-application --locked --test mysql_management -- --ignored",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mariadb-management.md"
+      }
+    },
+    "mappedTo": [
+      "mysql.backup",
+      "mariadb.backup"
+    ],
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "选择与目录保存、生成实际 SQL 文件"
+      }
+    ]
   }
 ]

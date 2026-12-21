@@ -1,0 +1,598 @@
+[
+  {
+    "id": "mariadb.entry",
+    "owner": "MariaDB service controller",
+    "source": [
+      "src/render/components/MariaDB/Index.vue",
+      "src/render/components/MariaDB/Module.ts",
+      "src/render/components/MariaDB/aside.vue",
+      "src/render/components/MariaDB/Logs.vue",
+      "src/fork/module/Mariadb/index.ts",
+      "src/main/core/MCPContextResolver.ts",
+      "src/render/components/AI/Fn/Mariadb.ts"
+    ],
+    "implementation": [
+      "src/modules/MySQLFamily/Module.tsx",
+      "src/app/Composition.ts",
+      "src/app/Tray.ts",
+      "crates/modules/mysql-family/src/service.rs",
+      "crates/modules/mysql-family/src/discovery.rs",
+      "crates/application/src/composition/mcp/context/database.rs"
+    ],
+    "acceptance": "docs/v1/modules/mariadb.md",
+    "depends": [
+      "mysql-family.service-profiles",
+      "mysql-family wire"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mariadb-pre.md",
+      "post": "docs/v1/reviews/mariadb-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "正式侧栏、五页、安装行、两版本切换与冲突保护"
+      }
+    ],
+    "assertions": [
+      {
+        "id": "E1",
+        "scope": "正式侧栏、五页、安装行、两版本切换与冲突保护",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      },
+      {
+        "id": "E2",
+        "scope": "双日志按系列查找，重开持久化和停止回收",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      },
+      {
+        "id": "E3",
+        "scope": "服务页与抽屉启动失败消息、恢复按钮",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      },
+      {
+        "id": "E4",
+        "scope": "MCP HTTP 连接事实、脱敏、批准停启与 SQL 读回",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb.md"
+      },
+      {
+        "id": "E5",
+        "scope": "注册、显隐、托盘和启动组入口、旧 safe 偏好映射",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mariadb.md",
+      "docs/v1/evidence/macos/mariadb-management.md",
+      "docs/v1/evidence/macos/mariadb-ui/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/maria-ui-proof/management --mariadb /opt/homebrew/opt/mariadb/bin/mariadbd --scenario management --php \"$HOME/Library/PhpWebStudy/app/static-php-8.4.23/sbin/php-fpm\"",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      }
+    }
+  },
+  {
+    "id": "mariadb.common",
+    "owner": "VersionDocuments",
+    "source": [
+      "src/render/components/MariaDB/Config.vue",
+      "src/fork/module/Mariadb/index.ts"
+    ],
+    "implementation": [
+      "src/modules/MySQL/Common.tsx",
+      "crates/modules/mysql-family/src/document.rs",
+      "crates/modules/mysql-family/src/lib.rs",
+      "src/modules/MySQLFamily/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mariadb.md",
+    "depends": [
+      "mysql-family.service-profiles",
+      "mysql-family wire"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mariadb-pre.md",
+      "post": "docs/v1/reviews/mariadb-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "13 项双向编辑、端口、带空格 socket 和两种配置节"
+      }
+    ],
+    "assertions": [
+      {
+        "id": "C1",
+        "scope": "13 项双向编辑、端口、带空格 socket 和两种配置节",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      },
+      {
+        "id": "C2",
+        "scope": "运行修改和真实生效值、冲突修订、拒绝危险配置与占用路径",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-management.md"
+      },
+      {
+        "id": "C3",
+        "scope": "显示运行实例 socket，外部改文件不重定向管理操作",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mariadb.md",
+      "docs/v1/evidence/macos/mariadb-management.md",
+      "docs/v1/evidence/macos/mariadb-ui/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/maria-ui-proof/management --mariadb /opt/homebrew/opt/mariadb/bin/mariadbd --scenario management --php \"$HOME/Library/PhpWebStudy/app/static-php-8.4.23/sbin/php-fpm\"",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      }
+    }
+  },
+  {
+    "id": "mariadb.packages",
+    "owner": "CatalogOperations and package providers",
+    "source": [
+      "src/fork/module/Mariadb/index.ts",
+      "src/render/components/MariaDB/Index.vue",
+      "src/fork/module/Mysql/MacPortsResources.ts"
+    ],
+    "implementation": [
+      "src/modules/MySQLFamily/Module.tsx",
+      "crates/modules/mysql-family/src/lib.rs",
+      "crates/modules/mysql-family/src/initialize.rs",
+      "crates/core/src/package_manager/catalog/port.rs",
+      "crates/module-api/src/package_catalog.rs"
+    ],
+    "acceptance": "docs/v1/modules/mariadb.md",
+    "depends": [
+      "mysql-family.service-profiles",
+      "mysql-family wire"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mariadb-pre.md",
+      "post": "docs/v1/reviews/mariadb-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "真实双源、10.5 过滤与装机状态"
+      }
+    ],
+    "assertions": [
+      {
+        "id": "P1",
+        "scope": "真实双源、10.5 过滤与装机状态",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb.md"
+      },
+      {
+        "id": "P2",
+        "scope": "MacPorts 配套包、确认、失败退出码",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb.md"
+      },
+      {
+        "id": "P3",
+        "scope": "真实目录切换、排序和操作入口",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      },
+      {
+        "id": "P4",
+        "scope": "模拟 Brew、真实终端、重挂、取消、装卸与兄弟服务并行",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      },
+      {
+        "id": "P5",
+        "scope": "缺 share 的临时目录夹具及失败回收",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mariadb.md",
+      "docs/v1/evidence/macos/mariadb-management.md",
+      "docs/v1/evidence/macos/mariadb-ui/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-application --test mysql_sources live_mariadb_catalogs -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mariadb.md"
+      }
+    }
+  },
+  {
+    "id": "mariadb.accounts",
+    "owner": "MariaDB management session",
+    "source": [
+      "src/fork/module/Mariadb/index.ts",
+      "src/render/components/Mysql/Manage/index.vue",
+      "src/render/components/Mysql/Manage/addDatabase.vue",
+      "src/render/components/Mysql/Manage/manage.ts"
+    ],
+    "implementation": [
+      "src/modules/MySQL/Manage.tsx",
+      "src/modules/MySQL/ManageEditor.tsx",
+      "src/modules/MySQL/ManageTable.tsx",
+      "src/modules/MySQL/Management.ts",
+      "crates/modules/mysql-family/src/management.rs",
+      "crates/modules/mysql-family/src/management/accounts.rs",
+      "src/bridge/MySQLFamilyWire.ts"
+    ],
+    "acceptance": "docs/v1/modules/mariadb.md",
+    "depends": [
+      "mysql-family.service-profiles",
+      "mysql-family wire"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mariadb-pre.md",
+      "post": "docs/v1/reviews/mariadb-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "行管理、校对版本门槛、建库、备注和重开"
+      }
+    ],
+    "assertions": [
+      {
+        "id": "A1",
+        "scope": "行管理、校对版本门槛、建库、备注和重开",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      },
+      {
+        "id": "DB-ACCOUNT.1",
+        "scope": "两版建库和反斜杠口令",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-management.md"
+      },
+      {
+        "id": "DB-ACCOUNT.2",
+        "scope": "受限授权及同名更新",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-management.md"
+      },
+      {
+        "id": "DB-ACCOUNT.3",
+        "scope": "撤权与陈旧记录清理",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-management.md"
+      },
+      {
+        "id": "DB-ACCOUNT.4",
+        "scope": "跨代、重开和链接防写",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-management.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mariadb.md",
+      "docs/v1/evidence/macos/mariadb-management.md",
+      "docs/v1/evidence/macos/mariadb-ui/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_TEST_MYSQL_BIN=/opt/homebrew/opt/mariadb/bin/mariadbd cargo test -p flyenv-application --locked --test mysql_management -- --ignored",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mariadb-management.md"
+      }
+    }
+  },
+  {
+    "id": "mariadb.reset",
+    "owner": "MariaDB maintenance process",
+    "source": [
+      "src/fork/module/Mariadb/index.ts",
+      "src/render/components/Mysql/Manage/setPassword.vue"
+    ],
+    "implementation": [
+      "src/modules/MySQL/ManageEditor.tsx",
+      "src/modules/MySQL/lang.ts",
+      "crates/modules/mysql-family/src/management/reset.rs"
+    ],
+    "acceptance": "docs/v1/modules/mariadb.md",
+    "depends": [
+      "mysql-family.service-profiles",
+      "mysql-family wire"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mariadb-pre.md",
+      "post": "docs/v1/reviews/mariadb-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "中文 MariaDB 确认、取消、仅保存与恢复"
+      }
+    ],
+    "assertions": [
+      {
+        "id": "R1",
+        "scope": "中文 MariaDB 确认、取消、仅保存与恢复",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      },
+      {
+        "id": "DB-RESET.1",
+        "scope": "错密不改变运行账户、普通用户与 root 重置后真实登录",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-management.md"
+      },
+      {
+        "id": "DB-RESET.2",
+        "scope": "拒绝旧代和探活用户",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-management.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mariadb.md",
+      "docs/v1/evidence/macos/mariadb-management.md",
+      "docs/v1/evidence/macos/mariadb-ui/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_TEST_MYSQL_BIN=/opt/homebrew/opt/mariadb/bin/mariadbd cargo test -p flyenv-application --locked --test mysql_management -- --ignored",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mariadb-management.md"
+      }
+    }
+  },
+  {
+    "id": "mariadb.backup",
+    "owner": "MariaDB dump subprocess",
+    "source": [
+      "src/fork/module/Mariadb/index.ts",
+      "src/fork/module/Mysql/DatabaseDump.ts",
+      "src/render/components/Mysql/Manage/setBackupDir.vue"
+    ],
+    "implementation": [
+      "src/modules/MySQL/Manage.tsx",
+      "crates/modules/mysql-family/src/discovery.rs",
+      "crates/modules/mysql-family/src/management/backup.rs"
+    ],
+    "acceptance": "docs/v1/modules/mariadb.md",
+    "depends": [
+      "mysql-family.service-profiles",
+      "mysql-family wire"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mariadb-pre.md",
+      "post": "docs/v1/reviews/mariadb-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "选择与目录保存、生成实际 SQL 文件"
+      }
+    ],
+    "assertions": [
+      {
+        "id": "B1",
+        "scope": "选择与目录保存、生成实际 SQL 文件",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      },
+      {
+        "id": "DB-BACKUP.1",
+        "scope": "部分失败、错密与脱敏",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-management.md"
+      },
+      {
+        "id": "DB-BACKUP.2",
+        "scope": "权限、路径和发布不覆盖",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-management.md"
+      },
+      {
+        "id": "DB-BACKUP.3",
+        "scope": "独立新实例导入 Unicode 行",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-management.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mariadb.md",
+      "docs/v1/evidence/macos/mariadb-management.md",
+      "docs/v1/evidence/macos/mariadb-ui/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_TEST_MYSQL_BIN=/opt/homebrew/opt/mariadb/bin/mariadbd cargo test -p flyenv-application --locked --test mysql_management -- --ignored",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mariadb-management.md"
+      }
+    }
+  },
+  {
+    "id": "mariadb.phpmyadmin",
+    "owner": "MariaDB transfer and Host site registry",
+    "source": [
+      "src/render/components/MariaDB/Index.vue",
+      "src/render/components/Mysql/Manage/index.vue",
+      "src/render/components/ServiceManager/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/MySQL/AdminSite.tsx",
+      "src/modules/Hosts/MySQLSite.ts",
+      "crates/modules/mysql-family/src/admin_site.rs",
+      "src/modules/MySQLFamily/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mariadb.md",
+    "depends": [
+      "mysql-family.service-profiles",
+      "mysql-family wire"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mariadb-pre.md",
+      "post": "docs/v1/reviews/mariadb-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "入口、取消、建站、PHP 连接、手改保护及停服"
+      }
+    ],
+    "assertions": [
+      {
+        "id": "H1",
+        "scope": "入口、取消、建站、PHP 连接、手改保护及停服",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      },
+      {
+        "id": "DB-SITE",
+        "scope": "真实下载取消、校验、重试和端点绑定",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mariadb-management.md"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mariadb.md",
+      "docs/v1/evidence/macos/mariadb-management.md",
+      "docs/v1/evidence/macos/mariadb-ui/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mysql.py /tmp/maria-ui-proof/site --mariadb /opt/homebrew/opt/mariadb/bin/mariadbd --scenario site --php \"$HOME/Library/PhpWebStudy/app/static-php-8.4.23/sbin/php-fpm\"",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      }
+    }
+  }
+]

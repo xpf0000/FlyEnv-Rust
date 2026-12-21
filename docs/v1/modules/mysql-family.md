@@ -1,5 +1,7 @@
 # MySQL 与 MariaDB 普通服务
 
+以下为普通服务初验时的记录。当前 MariaDB 服务入口、默认 socket、配置和管理以 [MariaDB macOS V1](mariadb.md) 为准。
+
 [固定版原始流程、历史修复和四版实跑](../reviews/mysql-family-pre.md) · [macOS 后端验收](../evidence/macos/mysql-family.md) · [原生窗口](../evidence/macos/mysql-family-window.md)
 
 | 行为 | 用户入口与受管边界 | 可复验结果 |

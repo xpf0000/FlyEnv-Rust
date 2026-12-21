@@ -1,6 +1,6 @@
 # MySQL 与 MariaDB 管理验收
 
-原版源代码与实机对照包含 MySQL 5.7.44、9.6.0 和 MariaDB 11.8.8、12.3.2。[MySQL 单模块](mysql.md)已独立接入并验收，原合并清单剩余范围仅指 MariaDB。普通服务另有生产实机覆盖。[原版准备记录](../reviews/mysql-family-management-pre.md) · [普通服务](mysql-family.md)
+原版源代码与实机对照包含 MySQL 5.7.44、9.6.0 和 MariaDB 11.8.8、12.3.2。[MySQL 单模块](mysql.md)已独立接入并验收，[MariaDB 单模块](mariadb.md) 已完成原清单的另一部分，账号与逻辑备份沿用原 ID 映射。普通服务另有生产实机覆盖。[原版准备记录](../reviews/mysql-family-management-pre.md) · [普通服务](mysql-family.md)
 
 | 范围 | 验收 |
 | --- | --- |
