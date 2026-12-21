@@ -53,14 +53,17 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
         steps(f'await app.press("id:service-start-{row}")\nawait app.waitFor("id:postgresql-pgadmin-open",{{timeout:30000}})\n'
               f'await app.screenshot({shot})\nawait app.press("id:postgresql-pgadmin-open")\n'
               'await app.waitUntil(()=>app.texts().some(s=>s.includes("Legacy pgAdmin deployment preserved")), {timeout:45000})\n'
-              'expect(app.enabled("id:postgresql-pgadmin-open")).toBe(true)')
+              'expect(app.count("id:message-error")).toBe(1)\n'
+              'expect(app.count("id:message-info")).toBe(0)\n'
+              'expect(app.enabled("id:postgresql-pgadmin-open")).toBe(true)\n'
+              'await app.press("id:message-close")')
         assert (panel / "desktop-mode").read_text() == "1" and not (panel / "deployment").exists()
         receipt = (conf.parent / "postmaster.pid").read_text().splitlines()
         assert int(receipt[3]) == port
         result = subprocess.check_output([binary.with_name("psql"), "-XAtw", "-h", receipt[4], "-p", str(port),
                                           "-U", "root", "-d", "postgres", "-c", "SELECT 42"], text=True)
         assert result.strip() == "42"
-        steps(f'await app.press("id:notice-close")\nawait app.press("id:service-stop-{row}")\n'
+        steps(f'await app.press("id:service-stop-{row}")\n'
               f'await app.waitUntil(()=>app.count("id:service-start-{row}")>0 && app.enabled("id:service-start-{row}"))\n'
               'expect(app.count("id:postgresql-pgadmin-open")).toBe(0)')
         with socket.socket() as sock:

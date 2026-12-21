@@ -36,26 +36,34 @@ export function fail(error: unknown, key = "operationFailed") {
 }
 
 // Window-level messages are independent of the current page and of pendingNotice.
-export const errorMessages = signal<ReturnType<typeof createErrorMessage>[]>([])
-function createErrorMessage(event: Notice) {
+export const windowMessages = signal<ReturnType<typeof createMessage>[]>([])
+function createMessage(event: Notice) {
   let timer: ReturnType<typeof setTimeout> | undefined
   const pause = () => clearTimeout(timer)
   const dismiss = () => {
     pause()
-    errorMessages.update(items => items.filter(item => item.event !== event))
+    windowMessages.update(items => items.filter(item => item.event !== event))
   }
   const resume = () => {
     pause()
-    timer = setTimeout(dismiss, 3000)
+    if (event.bad) timer = setTimeout(dismiss, 3000)
   }
   return { event, pause, resume, dismiss }
 }
 
-export function messageError(error: unknown, key = "operationFailed") {
-  const event = { key, detail: error instanceof Error ? error.message : String(error),
-    bad: true, time: new Date().toLocaleTimeString() }
+function showMessage(event: Notice) {
   notices.update(items => [event, ...items].slice(0, 60))
-  const item = createErrorMessage(event)
-  errorMessages.update(items => [...items, item])
+  const item = createMessage(event)
+  windowMessages.update(items => [...items, item])
   item.resume()
+  return item.dismiss
+}
+
+export function messagePending(key: string) {
+  return showMessage({ key, bad: false, time: new Date().toLocaleTimeString() })
+}
+
+export function messageError(error: unknown, key = "operationFailed") {
+  showMessage({ key, detail: error instanceof Error ? error.message : String(error),
+    bad: true, time: new Date().toLocaleTimeString() })
 }

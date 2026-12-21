@@ -21,3 +21,7 @@ e97a192c 按用户截图回对 c39c72df。服务栏跟随选中安装，点击�
 ## 版本管理与服务报错
 
 dbe74d35 接入全局错误 Toast、Homebrew 可用版本降序与页内终端、MacPorts 安装勾选。普通行按用户参考图为 55.2 pt。系统源仅查阅和取消预览，安装卸载使用隔离管理器。见[双源和冲突实测](../evidence/macos/postgresql-goal/README.md#版本表与启动错误)。
+
+## pgAdmin 首次安装
+
+首次安装的[窗口信息 Toast](../evidence/macos/postgresql-goal/README.md#安装提示复验)可关闭，关闭后继续安装，轮询不重复弹出。完成、失败或销毁只撤下当前任务的提示。pgAdmin 打开失败使用统一错误 Toast。WebPanel 以参数接入消息渠道，其他模块沿用原行为。

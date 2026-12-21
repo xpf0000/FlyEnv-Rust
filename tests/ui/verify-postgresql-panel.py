@@ -55,8 +55,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
         steps(f'await app.press("id:service-start-{row}")\n'
               'await app.waitFor("id:postgresql-pgadmin-open",{timeout:30000})\n'
               'await app.press("id:postgresql-pgadmin-open")\n'
-              'await app.waitUntil(()=>app.texts().some(t=>t.includes("Installing pgAdmin")) || '
+              'await app.waitUntil(()=>app.count("id:message-info")===1 || '
               'app.enabled("id:postgresql-pgadmin-open"), {timeout:60000})\n' +
+              'expect(app.count("id:notice-close")).toBe(0)\n'
+              'expect(Math.abs(app.layout("id:message-info").y-16)<1).toBe(true)\n' +
               shot("installing") +
               'expect(app.enabled("id:postgresql-pgadmin-open")).toBe(false)')
         deadline = time.monotonic() + 780
@@ -70,7 +72,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-pgadmin-window-") as temp:
             steps('if(app.enabled("id:postgresql-pgadmin-open")){\n' +
                   shot("failure") + 'throw Error(JSON.stringify(app.texts().slice(-12)))\n}')
         steps('await app.waitUntil(()=>app.enabled("id:postgresql-pgadmin-open"), {timeout:60000})\n' +
-              shot("running"))
+              'expect(app.count("id:message-info")).toBe(0)\n' + shot("running"))
         pid = int(next(panel.glob("run-*/pid")).read_text())
         os.kill(pid, 0)
         with sqlite3.connect((panel / "data/pgadmin4.db").as_uri() + "?mode=ro", uri=True) as db:

@@ -105,3 +105,7 @@ macOS arm64 隔离目录运行 `python3 -B tests/ui/verify-postgresql-goal.py <p
 ## 移除额外操作
 
 按用户要求撤销上轮另设的入口，早期诊断与复位截图仅作历史记录。[18.4 服务页](ui/service-18.png) 的目录标签为文字，地球仅打开 pgAdmin。legacy 验证停服无详情按钮、运行时右键无诊断，picker 验证选择路径和打开目录。verify-postgresql-pgadmin.py 验证已有目录保护、SQL 与停机。verify-postgresql.py 首次预置过早触发非空根保护，改为完成扫描后再准备隔离测试库，复跑 17.10 和 18.4 通过，覆盖配置、日志、端口冲突、切换和重开后 SQL 数据。上述测试为 macOS arm64 开发窗口，未重跑联网安装与发行包。
+
+## 安装提示复验
+
+macOS arm64，独立数据根。运行 `nsh test tests/ui/PgAdminToast.test.tsx --target macos`，中文常驻、主动关闭不重弹、完成和销毁清理、其他错误保留通过。verify-postgresql-pgadmin.py 用 17.10 触发旧目录保护，确认仅有统一错误提示。verify-postgresql-panel.py 用 18.4 实际联网首装，[信息 Toast](ui/pgadmin-toast.png) 顶部居中且无右下角重复通知。首次浏览器标题为 pgAdmin 4，但热更新导致脚本拒绝。独立编译因磁盘不足退出，清理临时构建后复用工作区重跑原脚本，无热更新且退出码为 0。验证提示收起、面板登记、SQL 返回 42、双进程联停与端口释放。nsh check、架构与迁移检查通过。本轮未重打发行包。

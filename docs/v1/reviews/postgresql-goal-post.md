@@ -52,3 +52,7 @@ pgrows 复核 diff、四张窗口截图与五组探针，确认顺序与三项�
 ### 移除额外操作
 
 pgrows 后审通过，复核服务窗口、legacy 和 picker。原有标签恢复纯文本，右键诊断和两个额外界面已删除。测试使用预建的隔离集群，默认端口已有实例，本轮未复测空目录首次启动。
+
+### pgAdmin 首装 Toast
+
+pgrows 复核公共层与 PostgreSQL 接线、真实安装截图、中文生命周期测试和旧目录保护失败测试，确认顶部常驻、关闭不重弹、完成与销毁清理。见[安装提示复验](../evidence/macos/postgresql-goal/README.md#安装提示复验)。

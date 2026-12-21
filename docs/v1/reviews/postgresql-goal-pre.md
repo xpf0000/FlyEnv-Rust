@@ -39,3 +39,7 @@
 ### 移除额外操作
 
 pgrows 复核 c39c72df PostgreSql/Index.vue 第 10–48、110–146 行。保留 0ca725e7 和 559fdd56 的打开中状态、目录选择与路径点击。标签没有点击事件，地球没有右键诊断。
+
+### pgAdmin 首装 Toast
+
+pgrows 独立核对 c39c72df 的 PgAdminPanel.ts 68–100 行、ceba59a8 与 559fdd56。正式的首次安装提示使用 info、duration 0、showClose，结束时关闭。打开任务由 WebPanel 持有，手动关闭只移除本条消息。保留其他模块默认通知策略。

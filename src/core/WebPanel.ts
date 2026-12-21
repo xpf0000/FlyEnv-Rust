@@ -15,7 +15,8 @@ export class WebPanel {
   private dismiss?: () => void
 
   constructor(private panel: Panel, private current: () => boolean,
-    private messages: string, private accepts: (url: string) => boolean, private browse = openUrl) {}
+    private messages: string, private accepts: (url: string) => boolean, private browse = openUrl,
+    private feedback = { pending: pendingNotice, error: fail }) {}
 
   open = async () => {
     if (this.opening() || !this.current()) return
@@ -32,8 +33,8 @@ export class WebPanel {
       }
     } catch (cause) {
       if (this.current() && generation === this.generation) {
-        if (cause instanceof BackendError && cause.code === "nodeSelection") fail(t(this.messages + ".selectNode"))
-        else fail(cause)
+        if (cause instanceof BackendError && cause.code === "nodeSelection") this.feedback.error(t(this.messages + ".selectNode"))
+        else this.feedback.error(cause)
       }
     } finally {
       if (generation === this.generation) {
@@ -51,7 +52,7 @@ export class WebPanel {
     try {
       const state = await this.panel.status()
       if (state.phase === "installing" && this.current() && generation === this.generation && this.opening())
-        this.dismiss = pendingNotice(this.messages + ".installingPanel")
+        this.dismiss = this.feedback.pending(this.messages + ".installingPanel")
     } catch {
       // The open request owns the terminal error. A failed progress read is retried next tick.
     } finally {
