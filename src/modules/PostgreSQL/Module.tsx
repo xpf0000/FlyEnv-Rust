@@ -17,7 +17,7 @@ import { serviceTargets } from "../../core/Module/StartupTargets"
 import { t } from "../../lang"
 import type { Operations } from "./Wire"
 import { LogView } from "../../components/Log"
-import { fail } from "../../core/Notification"
+import { fail, messageError } from "../../core/Notification"
 import { createPgAdmin, PgAdminButton } from "./PgAdmin"
 import { createExtension } from "./Extension"
 import { Profiles } from "./Profiles"
@@ -29,7 +29,9 @@ export function createPostgresModule(sessions: TerminalSessions) {
     capabilities: ["installations", "packageCatalog", "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("postgresql")
-    const { list, provider } = serviceInstallationTable("postgresql", "PostgreSQL", client, current, {switchVersion: client.startVersion})
+    const { list, provider } = serviceInstallationTable("postgresql", "PostgreSQL", client, current, {
+      switchVersion: client.startVersion, onError: messageError,
+    })
     provider.keepColumns = true
     const extension = createExtension(client, current)
     const dataBin = signal("")
@@ -43,12 +45,13 @@ export function createPostgresModule(sessions: TerminalSessions) {
     ]
     const pgadmin = createPgAdmin(client, current)
     const logKind = signal("pgadmin-main")
-    const catalogs = new PackageSources(platform.os, false, client)
+    const catalogs = new PackageSources(platform.os, false, client, undefined, "availableVersion")
     const navigation = versionTabs(catalogs.options.length > 0)
     const packages = new CatalogOperations(sessions, catalogs, {
       module: "postgresql", label: "PostgreSQL", installed: list.refreshAfterChange,
+      inlineBrew: true, portPresenceOnly: true,
     })
-    const versions = {catalogs, operations: packages, homepage: {
+    const versions = {spacious: true, catalogs, operations: packages, homepage: {
       label: "PostgreSQL", url: "https://www.enterprisedb.com/downloads/postgres-postgresql-downloads",
     }}
     const profileRevision = signal(0)

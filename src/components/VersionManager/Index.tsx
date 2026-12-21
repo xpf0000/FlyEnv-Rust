@@ -110,7 +110,7 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
       </If>
       <If when={extra()}>{p.provider.extra?.page()}</If>
       <If when={!!catalog()}>
-        <ManagerContent manager={source() as Manager} catalog={catalog()!} operations={p.provider.operations} />
+        <ManagerContent spacious={p.provider.spacious} manager={source() as Manager} catalog={catalog()!} operations={p.provider.operations} />
       </If>
       <If when={!source() && !extra()}>
         <Empty label={t(options().length ? "loading" : "unavailable")} />

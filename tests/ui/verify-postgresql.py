@@ -228,15 +228,28 @@ with tempfile.TemporaryDirectory(prefix="flyenv-postgresql-workflow-") as tmp:
             changed = text.replace(active_port, f"\nport = {target_port}\n")
             steps(select(0) + 'await app.press("id:tab-config")\n'
                   'await app.waitFor("id:postgresql-config-editor")\n' + save(changed)
-                  + 'await app.press("id:tab-service")\n' + control(1, True))
+                  + 'await app.press("id:tab-service")\n'
+                  + f'await app.press("id:service-start-{first_key}")\n'
+                  + 'await app.waitFor("id:message-error")\nawait app.wait(500)\n'
+                  'expect(app.count("id:message-error")).toBe(1)\n'
+                  'expect(app.count("id:notice-close")).toBe(0)\n'
+                  + screenshot("postgresql-start-error") +
+                  '\nawait app.press("id:message-close")\n'
+                  'await app.waitUntil(()=>!app.count("id:message-error"))\n'
+                  'expect(app.texts().some(t=>t.includes("FATAL") || t.includes("Cannot bind"))).toBe(false)\n'
+                  + control(1, True))
             assert cfg.read_text() == changed
             ports[0] = target_port
             previous = int(pidfile(1)[0])
             steps(f'await app.waitUntil(()=>app.accessibility("id:select-{last_key}")?.selected===true)')
             steps(f'await app.waitUntil(()=>app.enabled("id:service-start-{first_key}"))\n'
                   f'await app.press("id:service-start-{first_key}")\n'
-                  'await app.waitUntil(()=>app.texts().some(line=>line.includes("Cannot bind")))\n'
-                  'await app.press("id:notice-close")\n'
+                  'await app.waitFor("id:message-error")\n'
+                  'expect(app.count("id:notice-close")).toBe(0)\n'
+                  'expect(app.texts().filter(line=>line.includes("Cannot bind")).length).toBe(1)\n'
+                  'expect(Math.abs(app.layout("id:message-error").y-16)<1).toBe(true)\n'
+                  + screenshot("postgresql-bind-error") +
+                  '\nawait app.press("id:message-close")\n'
                   f'expect(app.accessibility("id:select-{last_key}")?.selected).toBe(true)')
             assert json.loads(preferences.read_text())["selected"] == str(bins[1])
             assert int(pidfile(1)[0]) == previous and sql(1, "SELECT series FROM proof") == majors[1]

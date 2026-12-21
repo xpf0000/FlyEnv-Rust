@@ -35,6 +35,7 @@ export interface ExtraSource {
   dispose(): void
 }
 export interface VersionManagerProvider {
+  spacious?: boolean
   extra?: ExtraSource & { id: string; title: string; selected(): boolean; select(value: boolean): void }
   title?: string
   catalogs?: PackageSources

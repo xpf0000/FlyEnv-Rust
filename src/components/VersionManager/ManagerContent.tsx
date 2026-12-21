@@ -18,7 +18,7 @@ export function ManagerContent(p: Parameters<typeof ManagerTable>[0]) {
       <PackageTerminal task={task()!} />
     </If>
     <If when={!task()?.visible()}>
-      <ManagerTable manager={p.manager} catalog={p.catalog} operations={p.operations} />
+      <ManagerTable spacious={p.spacious} manager={p.manager} catalog={p.catalog} operations={p.operations} />
     </If>
   </View>
 }

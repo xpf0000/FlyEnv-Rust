@@ -57,6 +57,9 @@ def run(mode):
         settings["showItem"].update({module: module in opts.modules for module in ("nginx", "redis", "postgresql", "etcd")})
         settings["showItem"]["node"] = False
         visible.write_text(json.dumps(settings))
+        zh = mode == "system" and opts.modules == ["postgresql"]
+        if zh:
+            (home / "settings.json").write_text(json.dumps(dict(locale="zh-CN", theme="light", accent="#409eff")))
         env = application_environment(base, base/"fnm", base/"nvm")
         (base/"user").mkdir()
         env.update(HOME=str(base/"user"), HOMEBREW_CACHE=str(base/"cache"),
@@ -83,6 +86,9 @@ def run(mode):
         documents = {}
         with live_window("App.tsx", home, env=env, startup_timeout=600) as steps:
             for module in opts.modules:
+                if module == "postgresql":
+                    steps('await app.setViewport(1448,949)\nawait app.waitFor("id:sidebar")\n'
+                          'if(!app.count("id:nav-postgresql")) await app.scroll("id:sidebar",650)')
                 steps(wait("nav-" + module) + press("nav-" + module) + wait(module + "-tabs"))
                 if mode == "controlled":
                     tools = {"nginx": "nginx", "redis": "redis-server", "postgresql": "pg_ctl", "etcd": "etcd"}
@@ -142,8 +148,23 @@ def run(mode):
                     def inspect(command):
                         return ('expect(app.dialogs().some(d=>Object.values(d).some(value=>'
                                 'typeof value==="string" && value.includes('+json.dumps(command)+')))).toBe(true)\n')
-                    steps(press("tab-" + source) + wait(identity) + wait("copy-catalog-" + source + "-" + quote(name, safe="") + "-" + version)
-                          + 'app.onDialog(()=>"Cancel")\n' + press(identity) + inspect(command(installed)))
+                    inline = module == "postgresql" and source == "brew"
+                    # Inline Homebrew installs start immediately. Never press Install on a system manager.
+                    steps(press("tab-" + source) + wait(identity) + wait("copy-catalog-" + source + "-" + quote(name, safe="") + "-" + version))
+                    if module == "postgresql":
+                        label = ("卸载" if installed else "安装") if zh else ("Uninstall" if installed else "Install")
+                        steps('await app.wait(400)\n'
+                              + f'expect(app.accessibility("id:{identity}")?.label).toBe("{label}")\n'
+                              + 'const names=app.texts().filter(t=>/^postgresql@?[0-9]+$/.test(t))\n'
+                              + f'const rows=names.map(t=>app.layout("id:change-{source}-"+encodeURIComponent(t)))\n'
+                              + 'expect(rows.length>0).toBe(true)\n'
+                              'for(let i=1;i<rows.length;i++){\n'
+                              '  if(names[i].includes("@")) expect(Number(names[i-1].split("@")[1])>Number(names[i].split("@")[1])).toBe(true)\n'
+                              '  expect(Math.abs(rows[i].y-rows[0].y-i*55.2)<1).toBe(true)\n'
+                              '}')
+                    if not inline or installed:
+                        cancel = "取消" if zh else "Cancel"
+                        steps(f'app.onDialog(()=>"{cancel}")\n' + press(identity) + inspect(command(installed)))
                     if module == "etcd":
                         steps('expect(app.count("id:tab-port")).toBe(0)\n'
                               + press("copy-catalog-brew-etcd-" + version))
@@ -156,15 +177,26 @@ def run(mode):
                         steps(wait("brew-shell") + wait("brew-install") + wait("tab-static"))
                     if mode == "system":
                         steps('await app.screenshot(' + json.dumps(str(images/f"{module}-{source}-row.png")) + ')')
+                        if inline and installed:
+                            update = "upgrade-brew-" + quote(name, safe="")
+                            steps(f'if(app.count("id:{update}") && app.enabled("id:{update}")){{\n'
+                                  + press(update) + wait("brew-upgrade-dialog")
+                                  + 'await app.screenshot(' + json.dumps(str(images/"postgresql-update.png")) + ')\n'
+                                  + press("brew-upgrade-cancel") + 'expect(app.count("id:brew-task-terminal")).toBe(0)\n}')
                         print("Read-only", module, source, name, version, "installed", installed, flush=True)
                     else:
                         marker = managers/(source+"-"+name.split("/")[-1])
                         assert not marker.exists()
                         for remove in [False, True]:
                             next_action = "Install" if remove else "Uninstall"
-                            steps('app.onDialog(()=>"Confirm")\n' + press(identity) +
-                                  wait("terminal-hide") + inspect(command(remove)) + press("terminal-hide") +
-                                  'await app.waitUntil(()=>app.accessibility("id:'+identity+'")?.label==="' + next_action + '",{timeout:40000})\n')
+                            if inline:
+                                steps('app.onDialog(()=>"Confirm")\n' + press(identity) + wait("brew-task-terminal") +
+                                      'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:45000})\n'
+                                      + press("brew-task-end") + wait(identity))
+                            else:
+                                steps('app.onDialog(()=>"Confirm")\n' + press(identity) +
+                                      wait("terminal-hide") + inspect(command(remove)) + press("terminal-hide"))
+                            steps('await app.waitUntil(()=>app.accessibility("id:'+identity+'")?.label==="' + next_action + '",{timeout:40000})\n')
                             assert marker.exists() != remove
                         print("Private PTY", module, source, name, "installed and removed", flush=True)
         if mode == "controlled":

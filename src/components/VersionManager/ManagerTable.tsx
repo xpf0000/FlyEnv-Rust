@@ -68,6 +68,7 @@ async function copy(command: string) {
 }
 
 export function ManagerTable(p: {
+  spacious?: boolean
   manager: Manager
   catalog: ManagerCatalog
   operations?: VersionManagerProvider["operations"]
@@ -87,7 +88,10 @@ export function ManagerTable(p: {
   // The original Homebrew table gives its flexible columns minimum widths of 80 and 210.
   const actionWidth = () => port() ? Math.min(120, width() * 0.23)
     : Math.min(width() * (inline() ? 0.52 : 0.46), (width() - versionWidth() - installedWidth()) * 210 / 290)
-  const heading = () => width() < 650 ? faint : "text-sm font-semibold text-muted-foreground"
+  const heading = () => width() < 650 ? faint : p.spacious
+    ? "text-[13px] font-medium text-muted-foreground" : "text-sm font-semibold text-muted-foreground"
+  const actionText = p.spacious ? "text-[13px] text-primary" : "text-sm text-primary"
+  const rowHeight = () => p.spacious ? "min-h-[55.2px]" : inline() ? "min-h-[55px]" : "min-h-[49.2px]"
   const library = () => "min-w-0 flex-1 pr-2 " + (width() < 650 ? "pl-3" : "pl-9")
   const name = () => (p.manager === "brew" ? "Homebrew" : "MacPorts")
   const busy = () => !port() && !!p.operations?.brewBusy?.()
@@ -160,10 +164,10 @@ export function ManagerTable(p: {
           <Text class="select-text px-3 py-1 text-sm text-muted-foreground">{warning()}</Text>
         )}
       </Each>
-      <Scroll class={p.catalog.data()?.rows.length ? "flex-1 min-h-0" : "h-[53px] shrink-0"}>
+      <Scroll class={p.catalog.data()?.rows.length ? "flex-1 min-h-0" : p.spacious ? "h-[59px] shrink-0" : "h-[53px] shrink-0"}>
         <Table accessibilityLabel={name()}>
           <TableHeader>
-            <TableRow class={(inline() ? "h-[59px]" : "h-[53px]") + " items-center border-b border-border"}>
+            <TableRow class={(p.spacious || inline() ? "h-[59px]" : "h-[53px]") + " items-center border-b border-border"}>
               <TableHead class={library()}>
                 <Text class={heading()}>{t("managerCatalog.library")}</Text>
               </TableHead>
@@ -209,7 +213,7 @@ export function ManagerTable(p: {
                 }
                 return (
                   <TableRow class={"items-center border-b border-border hover:bg-accent " +
-                    (reason() ? "min-h-[75px]" : inline() ? "min-h-[55px]" : "min-h-[49.2px]")}>
+                    (reason() ? "min-h-[75px]" : rowHeight())}>
                     <TableCell class={library()}>
                       <Button
                         testID={
@@ -287,7 +291,7 @@ export function ManagerTable(p: {
                           <Button testID={"upgrade-brew-" + encodeURIComponent(row().name)}
                             accessibilityLabel={t("managerCatalog.update")} class={brewLink}
                             disabled={blocked() || !snapshot()?.eligible} onPress={upgrade}>
-                            <Text class="text-sm text-primary">{t("managerCatalog.update")}</Text>
+                            <Text class={actionText}>{t("managerCatalog.update")}</Text>
                           </Button>
                         </If>
                         <If when={!!p.operations?.cleanup && (versions()?.length ?? 0) > 1 && reason() !== "identity"}>
@@ -304,7 +308,7 @@ export function ManagerTable(p: {
                           disabled={blocked()}
                           onPress={() => p.operations?.run?.(p.manager, row())}
                         >
-                          <Text class="text-sm text-primary">{t(row().installed.length ? "uninstall" : "install")}</Text>
+                          <Text class={actionText}>{t(row().installed.length ? "uninstall" : "install")}</Text>
                         </Button>
                       </TableCell>
                     </If>
