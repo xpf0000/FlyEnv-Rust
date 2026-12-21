@@ -9,7 +9,7 @@ import { registerMessages, t } from "../../lang"
 import type { Operations } from "./Wire"
 
 registerMessages("pgvector", {
-  extension: ["Extensions", "扩展"],
+  extension: ["Extension", "扩展"],
   confirm: [
     "Build pgvector from github.com/pgvector/pgvector and install it for {bin}?",
     "从 github.com/pgvector/pgvector 构建 pgvector 并为 {bin} 安装？",
@@ -74,24 +74,24 @@ export function createExtension(client: ModuleClient<Installation, Operations>, 
               <Glyph name="delete" size={16} /><Text class="text-base text-foreground">{title()}</Text>
             </Button>
           </View>
-          <View class="flex-1 min-h-0 m-5 border border-border rounded bg-card">
-            <View class="flex-row justify-end items-center h-[56px] border-b border-border px-5">
+          <View class="flex-1 min-h-0 border-t border-border bg-card">
+            <View class="flex-row justify-end items-center h-[56px] border-b border-border px-3">
               <IconButton id="pgvector-refresh" name="icon_refresh" label={t("refresh")}
                 disabled={checking() || task.active()} onPress={() => void refresh()} />
             </View>
             <If when={!task.active()}>
-              <View class="flex-row items-center h-10 border-b border-border px-3">
+              <View class="flex-row items-center h-[53px] border-b border-border px-3">
                 <Text class="flex-1 pl-3 text-sm text-muted-foreground">{t("name")}</Text>
                 <Text class="flex-1 text-center text-sm text-muted-foreground">{t("status")}</Text>
-                <Text class="w-[150px] text-sm text-muted-foreground">{t("action")}</Text>
+                <Text class="w-[126px] text-sm text-muted-foreground">{t("action")}</Text>
               </View>
-              <View class="flex-row items-center h-12 border-b border-border px-3">
+              <View class="flex-row items-center h-[53px] border-b border-border px-3">
                 <Text class="flex-1 pl-6 text-sm text-foreground">pgvector</Text>
                 <View class="flex-1 items-center">
                   <If when={checking()}><Text class="text-sm text-muted-foreground">{t("loading")}</Text></If>
                   <If when={installed() === true}><Glyph name="Check" success /></If>
                 </View>
-                <View class="w-[150px] items-start">
+                <View class="w-[126px] items-start">
                   <If when={installed() === false}>
                     <Button testID="pgvector-install" accessibilityLabel={t("install")}
                       tooltip={<Tip fileTool text={t("install")} />} class="size-8 items-center justify-center focus-visible:outline"

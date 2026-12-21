@@ -15,7 +15,7 @@ registerMessages("postgresqlData", {
   initialize: ["Initialize", "初始化"],
   create: ["Initialize the selected PostgreSQL data directory?", "初始化已选择的 PostgreSQL 数据目录？"],
   initialized: ["Data directory is ready", "数据目录已就绪"],
-  customRoot: ["Choose an empty folder or a trusted private PostgreSQL cluster of the same major version. Starting it can modify its data.", "请选择空目录或可信的同主版本 PostgreSQL 私有数据目录。启动会修改其中的数据。"],
+  customRoot: ["Choose an empty folder or a trusted private PostgreSQL cluster of the same major version with the root database role. Starting it can modify its data.", "请选择空目录或可信的同主版本 PostgreSQL 私有数据目录（须有 root 数据库角色）。启动会修改其中的数据。"],
   socket: ["Unix socket directory", "Unix 套接字目录"],
 })
 
@@ -94,7 +94,7 @@ export function Profiles(p: {
         <Button class="group min-w-0" testID="postgresql-open-directory" accessibilityLabel={profile()?.data.directory ?? ""}
           onPress={() => void open()}>
           <Text testID="postgresql-data-directory" class="text-xs text-muted-foreground group-hover:text-warning" style={{numberOfLines: 1, textOverflow: "ellipsis-middle"}}>
-          {(p.running ? text("activeData", {major: profile()!.target.major}) : text("data")) + " · " + profile()?.data.directory}
+            {(p.running ? text("activeData", {major: profile()!.target.major}) : text("data")) + " · " + profile()?.data.directory}
           </Text>
         </Button>
         <If when={p.running}>

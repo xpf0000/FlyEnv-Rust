@@ -154,19 +154,29 @@ impl PostgresModule {
         self.terminals = Some(manager);
         self
     }
+    // Extension files belong to the installation. The selected PGDATA
+    // volume can be offline without invalidating the installed toolchain.
+    fn vector_version(&self, bin: &Path) -> Result<String> {
+        let installs = lock(&self.verified)?;
+        let install = installs
+            .get(bin)
+            .ok_or_else(|| Error::new("selection", "Select a scanned PostgreSQL installation"))?;
+        install.verify()?;
+        Ok(install.version.clone())
+    }
     pub(super) fn vector_installed(&self, bin: &Path) -> Result<bool> {
-        let doc = self.documents(bin)?;
+        let version = self.vector_version(bin)?;
         let prefix = bin
             .parent()
             .and_then(Path::parent)
             .ok_or_else(|| Error::new("selection", "Invalid PostgreSQL path"))?;
-        if detected(prefix, &doc.target.major) {
+        if detected(prefix, version.split('.').next().unwrap_or_default()) {
             return Ok(true);
         }
         if !bin.with_file_name("pg_config").try_exists()? {
             return Ok(false);
         }
-        Ok(config_path(bin, &doc.version)?
+        Ok(config_path(bin, &version)?
             .join("extension/vector.control")
             .is_file())
     }
@@ -200,12 +210,12 @@ impl PostgresModule {
         if r.resume_only || !r.confirmed {
             return Err(Error::new("confirmation", "Confirm pgvector installation"));
         }
-        let doc = self.documents(&r.bin)?;
+        let version = self.vector_version(&r.bin)?;
         let (tag, sha) = release(&self.owner.path);
         if self.vector_installed(&r.bin)? {
             return Err(Error::new("installed", "pgvector is already installed"));
         }
-        config_path(&r.bin, &doc.version)?;
+        config_path(&r.bin, &version)?;
         let work = tempfile::Builder::new()
             .prefix("flyenv-pgvector-")
             .tempdir_in("/tmp")?;
@@ -216,7 +226,10 @@ impl PostgresModule {
                     "-c".into(),
                     BUILD.into(),
                     "pgvector".into(),
-                    doc.tool("pg_config").to_string_lossy().into_owned(),
+                    r.bin
+                        .with_file_name("pg_config")
+                        .to_string_lossy()
+                        .into_owned(),
                     tag,
                     sha,
                     work.path().to_string_lossy().into_owned(),

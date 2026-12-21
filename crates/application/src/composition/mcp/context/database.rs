@@ -222,12 +222,18 @@ impl Settings {
             hints["user"] = json!("default")
         }
         if self.runtime_user.is_some() {
-            for key in ["user", "port", "socket"] {
+            for key in ["host", "user", "port", "socket"] {
                 hints[key] = json!("runtime");
             }
         }
         out["user"] = json!(self.runtime_user.or(user));
-        out["host"] = json!("127.0.0.1");
+        // libpq accepts a socket directory as host. A matching TCP port
+        // might belong to another server when only the Unix socket is active.
+        out["host"] = if self.runtime_user.is_some() {
+            json!(self.socket)
+        } else {
+            json!("127.0.0.1")
+        };
         out["password"] = password(flag, supplied, mask);
         out["port"] = json!(port);
         if let Some(socket) = self.socket(flag) {
