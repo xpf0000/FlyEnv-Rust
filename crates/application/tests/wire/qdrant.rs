@@ -63,8 +63,19 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     assert!(revision.is_string());
     let request = json!({"bin":bin,"revision":revision});
     let reject = || assert!(app.request(register, &request.to_string()).is_err());
-    fs::write(&config, "cluster: {enabled: true}").unwrap();
-    reject();
+    for unsafe_config in [
+        "cluster: {enabled: true}",
+        "storage.storage_path: ./other",
+        "Storage: {storage_path: ./other}",
+        "storage: {STORAGE_PATH: ./other}",
+        "storage: {snapshots_config.snapshots_storage: s3}",
+        "cluster.enabled: true",
+        "service.http_port: 9999",
+    ] {
+        fs::write(&config, unsafe_config).unwrap();
+        assert!(app.request(preview, &args.to_string()).is_err());
+        reject();
+    }
     fs::write(&config, "service: {http_port: 7333}").unwrap();
     reject();
     fs::write(&config, "{}").unwrap();

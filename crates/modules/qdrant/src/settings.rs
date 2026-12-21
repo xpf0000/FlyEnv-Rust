@@ -17,6 +17,25 @@ fn port(value: Option<&Value>, fallback: u16) -> Result<u16> {
         .filter(|p| *p > 0)
         .ok_or_else(|| Error::new("config", "Invalid Qdrant port"))
 }
+// Qdrant expands dotted keys. Require canonical lower-case names on the
+// sections we inspect to avoid ambiguous overrides across versions.
+fn require_plain_keys(section: &Value) -> Result<()> {
+    if let Some(map) = section.as_mapping()
+        && map.keys().any(|key| {
+            !key.as_str().is_some_and(|s| {
+                !s.is_empty()
+                    && s.bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+            })
+        })
+    {
+        return Err(Error::new(
+            "config",
+            "Use lowercase nested Qdrant settings instead of compound keys",
+        ));
+    }
+    Ok(())
+}
 fn layout(root: &Path, value: &Value) -> Result<()> {
     let storage = &value["storage"];
     for (field, name) in [("storage_path", "storage"), ("snapshots_path", "snapshots")] {
@@ -69,6 +88,15 @@ pub(super) fn read(bin: &Path) -> Result<Settings> {
     })?;
     if !yaml.is_mapping() {
         return Err(Error::new("config", "Expected Qdrant YAML settings"));
+    }
+    for section in [
+        &yaml,
+        &yaml["storage"],
+        &yaml["storage"]["snapshots_config"],
+        &yaml["service"],
+        &yaml["cluster"],
+    ] {
+        require_plain_keys(section)?;
     }
     layout(root, &yaml)?;
     let service = &yaml["service"];

@@ -222,6 +222,13 @@ fn refuse_unidentified_storage_and_external_configuration() {
         fs::read_to_string(external.join("config.yaml")).unwrap(),
         "# user"
     );
+    fs::write(
+        dir.join("config/config.yaml"),
+        "storage.storage_path: ./other",
+    )
+    .unwrap();
+    assert_eq!(m.control(Start, Some(&a)).unwrap_err().code, "config");
+    assert!(!dir.join("other").exists());
     fs::write(dir.join("config/config.yaml"), "log_level: INFO\n").unwrap();
     for name in ["Local.yaml", "DEVELOPMENT.YAML", "Production.yml"] {
         let path = dir.join("config").join(name);
