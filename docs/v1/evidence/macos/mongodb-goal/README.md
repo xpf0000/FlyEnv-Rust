@@ -86,3 +86,11 @@ P1–P3 在 macOS arm64 的 App.tsx 复验。[修复](repair/zh-repair.png)显�
 - cargo test --locked -p flyenv-application --test mongodb_packages 通过。私有管理器与真实 PTY 验证拒绝未确认、整 tap、其他来源及过期目标，退出 19 后重试成功。原安装卸载及旧客户端仍通过。
 - python3 tests/ui/verify-mongodb-sources.py --mode controlled --screenshots-dir "$OUT" 通过。取消无执行，确认只执行一次，带单引号的管理器路径与预览一致。[内置终端退出 0](repair/repair-terminal.png)，[列表自动恢复安装按钮](repair/repair-refreshed.png)。真实中文窗口仅只读展示。
 - python3 scripts/check-wire.py --write --self-test 通过，82 个类型和 600 个方法。架构及负例自检、迁移检查、目标 Clippy --no-deps、tsc 和 nsh check App.tsx 均通过。
+
+## Homebrew 版本页内置终端
+
+8861ecd2 按用户要求替代 ed04a9f1 的全局终端显示。原版 c39c72d 的 brew/setup.ts 调用 UpgradeController.package。独立前审 /root/pre 对照 MySQL 与 PostgreSQL 的 inlineBrew 路径。MongoDB 的[安装](inline/install.png)、[卸载](inline/uninstall.png)与[修复](inline/repair-terminal.png)共用 ManagerTable 行按钮、CatalogOperations.run、BrewUpdates.change 和 PackageTerminal。安装直接执行，卸载及单配方信任先确认。MacPorts 与添加 tap 保持已有路径。无新桥接或 Rust 业务变更。
+
+P2 在 macOS arm64 App.tsx 运行 python3 tests/ui/verify-mongodb-sources.py --mode controlled --screenshots-dir "$OUT"。私有管理器、真实 PTY。安装分支首次误计之前的 tap 对话框，改成比较增量。补齐夹具的 v2 信息、过期列表和安装收据后，安装和卸载均显示成功。取消修复没有执行，[失败 19](inline/repair-failed.png)保留日志，再试时离页并返回同一终端，命令没有重复。[完成](inline/repair-finished.png)后点确定[回表](inline/repair-refreshed.png)，对应行恢复安装。失败不再误判刷新失败，重试仅清除上一次任务自己的结果通知。未改系统信任或软件包。
+
+修复通知后，Node 测试替身首次缺少 notice，补齐后 node --experimental-transform-types tests/architecture/homebrew-updates.mjs 在工作区和独立暂存版本均通过。cargo test --locked -p flyenv-application --test mongodb_packages 1/1、tsc、nsh check App.tsx、架构与自检、迁移检查通过。独立后审 /root/post 复核终端、失败恢复及通知归属，APPROVED。

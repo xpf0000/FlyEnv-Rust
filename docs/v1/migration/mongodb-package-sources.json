@@ -70,7 +70,7 @@
       },
       {
         "id": "P2",
-        "check": "两来源窗口安装卸载、tap 取消和确认、混合信任、单配方修复确认与终端退出刷新",
+        "check": "两来源窗口安装卸载、tap 取消和确认、混合信任、单配方修复确认、版本页共享终端复入与退出刷新",
         "result": "PASSED",
         "level": "AppKit + fixture",
         "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
