@@ -80,3 +80,20 @@ python3 -B tests/ui/verify-postgresql-pgadmin.py --pg-ctl /opt/homebrew/opt/post
 python3 -Bu tests/ui/verify-postgresql-panel.py --pg-ctl "$pg" --screenshots-dir "$out/panel"
 FLYENV_POC_HOME="$(mktemp -d)" nsh test tests/ui/LogReader.test.tsx --target macos
 ```
+
+## 版本表与启动错误
+
+2026-12-21，macOS arm64，17cea8dc → dbe74d35，原版 c39c72df。S02、S03 的界面以此处为准。
+
+- [启动失败](ui/postgresql-start-error.png)复现 FATAL could not create any TCP/IP sockets。全局 MessageLayer 顶部单条，关闭后无表底副本。[切换失败](ui/postgresql-bind-error.png)保留运行实例 PID 55951 和 SQL，释放占用后切换到 56045。只去重已上报的同一错误。
+- 1448×949 中文浅色，[Homebrew](ui/postgresql-brew-row.png)和[MacPorts](ui/postgresql-port-row.png)表头 59 pt，普通行 55.2 pt，逐行检查按钮纵坐标累计误差低于 1 pt。带升级限制原因的行允许增高。Homebrew 从 19 到 13，18.4、17.10 可更新和卸载。[17.10 → 17.12 预览](ui/postgresql-update.png)取消后无安装任务。MacPorts 本机索引有过期警告，未更新系统软件源。
+- 隔离管理器在真实 PTY 各执行一次安装与卸载，保留选择、配置和数据库标记。Homebrew 使用版本页内终端，安装直接执行，卸载仍确认。系统源只查询和取消。初次测试因虚拟侧栏不可见超时，调整视口和滚动后通过。首次 MacPorts 复拍发现布局参数未透传，修正后双源复验通过。随后将空表容器同步为 59 pt，未单独复拍空表。
+- 工作区已有 Homebrew 修订版本显示和升级冲突相关改动，测试在该工作区运行，提交仅含本次修改。公共升级用例 11/11、nsh check、架构与迁移检查通过。未重打包，未验 Windows、Linux。
+
+```sh
+out="$(mktemp -d)"
+python3 -B tests/ui/verify-postgresql.py --pg-ctl /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl --screenshots-dir "$out/service"
+python3 -Bu tests/ui/verify-server-package-rows.py --modules postgresql --mode system --screenshots-dir "$out/catalog"
+python3 -Bu tests/ui/verify-server-package-rows.py --modules postgresql --mode controlled --screenshots-dir "$out/private"
+FLYENV_POC_HOME="$(mktemp -d)" nsh test tests/ui/PackageCatalogUpgrade.test.tsx --target macos
+```

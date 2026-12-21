@@ -40,3 +40,7 @@
 ## 服务栏与日志复审
 
 /root/pgui 核对实际 diff、原版回放与中英文窗口，复审 800 宽横滚、120pt 概览、安装等待、诊断抽屉及单停。公共 5 项日志测试通过。主执行者补核最终 17/18 复跑、目录复位、日志清空、SQL 保留和原版哈希。详见[证据](../evidence/macos/postgresql-goal/README.md#服务栏与日志复验)。无阻断，保留 NSH 字形与缩略图差异。
+
+## 版本行与错误
+
+/root/pgrows 核对 diff、顶部错误、升级预览与双源截图，确认 MacPorts 参数透传后行距一致。按复核意见同步空表滚动区高度。见[验收](../evidence/macos/postgresql-goal/README.md#版本表与启动错误)。

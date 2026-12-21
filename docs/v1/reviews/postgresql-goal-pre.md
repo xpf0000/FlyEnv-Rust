@@ -27,3 +27,7 @@
 ## 用户截图复查
 
 /root/pgui 在 c39c72df 独立提取 PostgreSql/Index.vue、Logs.vue、ServiceManager/index.vue、Log/tool.vue。0ca725e7 的跨页 opening 锁与 548e4c52、96a8f0bf 的清空失败反馈继续保留。按 DATA_DIR getter 跟随选择，运行身份只负责管理、锁定和连接。移除多行工具栏、正常状态页脚和第二层日志页签，保留独立诊断及受信目录确认。
+
+## 版本行与错误
+
+/root/pgrows 从 c39c72df 的 ServiceManager/setup.ts、VersionManager/brew 与 port 的 setup.ts 和 index.vue 独立抽取。MessageError、分段版本降序、过期更新、多副本清理、安装卸载和 MacPorts 安装勾选复用已有策略。参考 a9c8714d、cbdebb26 和 c9388cd5。按用户同尺寸图核准表头与行距。
