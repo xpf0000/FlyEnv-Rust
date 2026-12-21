@@ -20,6 +20,10 @@
       "crates/modules/postgresql/src/document.rs",
       "src/modules/PostgreSQL/Module.tsx",
       "src/modules/PostgreSQL/Profiles.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ModulePage/VersionDocuments.tsx",
+      "src/components/Log/index.tsx",
+      "src/components/Log/Overview.tsx",
       "crates/application/src/composition/mcp/context.rs",
       "crates/application/src/composition/mcp/context/database.rs"
     ],

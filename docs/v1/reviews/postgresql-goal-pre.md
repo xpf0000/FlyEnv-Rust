@@ -23,3 +23,7 @@
 - pgvector 用私有构建目录、无 sudo、目标 pg_config 和退出码复核，避免共享 /tmp 清理和错装。主计划提到固定 v0.7.4，已反馈仅作回退，正常获取与缓存需另验。固定版本不能计完整等价。系统目标不可写须显式失败，保留已完成的独立结果。
 
 主清单对照索引。PG-ENTRY、PG-DISCOVERY、PG-DIR、PG-HISTORY 及服务归 postgresql.service-profiles，面板归 postgresql.pgadmin-companion，扩展归 postgresql.pgvector。
+
+## 用户截图复查
+
+/root/pgui 在 c39c72df 独立提取 PostgreSql/Index.vue、Logs.vue、ServiceManager/index.vue、Log/tool.vue。0ca725e7 的跨页 opening 锁与 548e4c52、96a8f0bf 的清空失败反馈继续保留。按 DATA_DIR getter 跟随选择，运行身份只负责管理、锁定和连接。移除多行工具栏、正常状态页脚和第二层日志页签，保留独立诊断及受信目录确认。

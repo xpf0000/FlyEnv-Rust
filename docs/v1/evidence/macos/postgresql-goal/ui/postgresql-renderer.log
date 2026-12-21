@@ -1,0 +1,5 @@
+PostgreSQL 17 config 30932 342d512c575e4e6713dafc37334310fa604a139fa236e3518ca5b0706339a21d
+PostgreSQL 17 log 1901 256e58488af3d3a46ec94312f2226af303fe18b7dc2b5fa56ee834975cb43dfe
+PostgreSQL 18 config 32633 129ae1ed987ac23eaa0ddb3659e4d464daaa113fd9cab62b3a73ead4bfc64a5c
+PostgreSQL 18 log 561 404e39f9b6e75cd73025736690c51a477511ee4cac838159ea7c2f1cf273fc2d
+PostgreSQL original selected and running rows, directory selection/lock, two config files and two log files matched

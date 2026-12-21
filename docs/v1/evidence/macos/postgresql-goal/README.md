@@ -53,3 +53,30 @@ done
 ```
 
 L2 公共变化仅 ServiceProvider 可选运行端点，默认 None。MCP context 7/7 覆盖未提供端点的其他数据库、文件读取和掩码。模块单测中两项需指定离线包及解释器，沿用上述既有证据。架构普通、--runtime 和 --self-test、check-wire.py --write --self-test（82 类型和 600 方法）、nsh check、cargo fmt -p flyenv-postgresql --check、模块 Clippy、ohmyrust doctor 与 deps 通过。全仓 cargo fmt --all --check 退出 1，有既有未格式化代码。ohmyrust audit --cwd "$PWD" --json 退出 2，初次 389 个错误，修复缓存写诊断后 388 个，PostgreSQL 余项为未变的 pgadmin/mod.rs 和 package.rs。无全仓绿色声明，不运行 L3。
+
+## 服务栏与日志复验
+
+2026-12-21，macOS arm64，原版 c39c72df，f3f63f7f → e97a192c。S01、S03、S05–06 和 P05–06 的入口以本节为准。测试均在临时数据根运行。
+
+| 状态 | 结果 |
+| --- | --- |
+| 1448×949 中文浅色 | [停机](ui/stopped.png)与[运行](ui/legacy-running.png)共用一行工具栏。仅在运行时出现绿色 pgAdmin，路径可打开，编辑锁定。[系统选择器](ui/picked.png)绑定外部目录，恢复默认后原配置仍在。 |
+| 日志 | [缺文件](ui/missing.png)禁用操作。[运行](ui/log.png)直接显示当前版本的 pg.log。刷新、取消清空、停机后确认清空均通过，取消后文件非空，确认后为零字节。 |
+| 800×640 | [服务](ui/compact.png)保留所有列，右侧操作固定。[日志](ui/compact-log.png)保留行号、换行、概览和页脚。 |
+| 1200×800 英文浅色 | 同一 17.10 数据的[原服务](ui/original-postgresql-17-service.png)、[新服务](ui/postgresql-17-service.png)、[原日志](ui/original-postgresql-17-log.png)、[新日志](ui/postgresql-17-log.png)。原版回放只挂右侧组件。原生长路径省略保留编辑和刷新。PATH 继承状态来自隔离进程。NSH 字体、折行、当前行描边和缩略图着色与 Monaco 有细微差别。 |
+| 双版本 | 17.10 / 18.4 分别使用 63706 / 63707，停机释放 PID 44253 / 44387。18 运行时选择 17，路径、配置和日志切至 17，保留 18 的 SQL、PID 和配置。重开后两库各自数据可查。端口被占时保留 PID 45111，冲突释放后切换至 45190。[原版读取两份配置与日志的哈希](ui/postgresql-renderer.log)。 |
+| pgAdmin | [安装等待](ui/installing.png)禁用重复打开，[诊断](ui/diagnostics.png)单停 PID 42964 后数据库仍返回 42，随后释放 63316。另测旧部署拒绝并恢复入口。联网探针在最终启用窄表横向滚动前执行，未改变面板控制逻辑。 |
+
+首次移动初始化入口后测试未关闭弹窗，已补关闭操作。800 宽初测表格路径被裁切，启用公共横向表格后复验。扩大概览后就绪文本和端口号可能折行，测试拼接可见文本再匹配完整内容。公共 LogReader 5/5，nsh check、架构和迁移检查通过。未重打发行包，Windows、Linux 未验。
+
+```sh
+out="$(mktemp -d)"
+pg=/opt/homebrew/opt/postgresql@17/bin/pg_ctl
+python3 -B tests/ui/verify-postgresql-goal.py legacy "$out/zh"
+python3 -B tests/ui/verify-postgresql-goal.py picker "$out/pick"
+python3 -B tests/ui/verify-postgresql.py --pg-ctl "$pg" /opt/homebrew/opt/postgresql@18/bin/pg_ctl --screenshots-dir "$out/native" --original-fixtures "$out/files"
+python3 -B tests/parity/verify-original-renderer.py --original-checkout ../FlyEnv --views postgresql --postgresql-fixtures "$out/files" --screenshots-dir "$out/original"
+python3 -B tests/ui/verify-postgresql-pgadmin.py --pg-ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl --screenshots-dir "$out/rejected"
+python3 -Bu tests/ui/verify-postgresql-panel.py --pg-ctl "$pg" --screenshots-dir "$out/panel"
+FLYENV_POC_HOME="$(mktemp -d)" nsh test tests/ui/LogReader.test.tsx --target macos
+```

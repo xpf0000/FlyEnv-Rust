@@ -36,3 +36,7 @@
 ## 结论
 
 本轮 macOS 高风险增量后审通过。`postgresql.service-profiles`、`postgresql.pgadmin-companion`、`postgresql.pgvector` 三项在上述范围内无待关闭的阻塞或高优先级发现。MCP 误指风险、扩展对离线数据盘的错误依赖、布局偏差、运行中取消与 Python 选择均已处置。证据等级和适用条件按上文保留，未覆盖跨平台、系统包提权或发行验收。
+
+## 服务栏与日志复审
+
+/root/pgui 核对实际 diff、原版回放与中英文窗口，复审 800 宽横滚、120pt 概览、安装等待、诊断抽屉及单停。公共 5 项日志测试通过。主执行者补核最终 17/18 复跑、目录复位、日志清空、SQL 保留和原版哈希。详见[证据](../evidence/macos/postgresql-goal/README.md#服务栏与日志复验)。无阻断，保留 NSH 字形与缩略图差异。
