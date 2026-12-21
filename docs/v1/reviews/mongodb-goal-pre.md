@@ -26,3 +26,5 @@
 - `mongodb.package-sources`。发现、Homebrew、MacPorts、官网及任务按上文版本管理范围，换版不能改写安装目录。
 - `mongodb.managed-yaml`。预检受管边界和实际生效值，目标配置无效应保持旧实例；已成功停旧后新进程失败如实反映实际状态。
 - `mongodb.consumers`。原版 StartupGroupRuntime.ts 调用目标 start(interactive)，Runner 跳过已运行的目标并按 continueOnFailure 处理失败。Rust StartupTargets.ts 初始对不同活跃版本直接报错，bound 控制不更新选择；已反馈需显式处理该差异，按真实 bin 验证目标终态、错误和选择。MCP services/lifecycle.rs 切换前已有独立 stop，不能将桌面预检证据用于该路径。连接端点按上一节。
+
+已核实启动组差异处置。StartupTargets.ts 仅在模块启用 switchVersion 且运行 bin 与目标不同的启动请求中走服务行切换，成功后更新选择，冷启动保持原组绑定及持久偏好。其他模块维持既有冲突处理。增量实机验收使用 verify-mongodb-consumers.py --switch 区分已运行的 8.2 与组目标 7.0，单独复核旧进程、监听、选择和文件归属。

@@ -5,7 +5,8 @@
     "source": [
       "src/render/components/MongoDB/Index.vue",
       "src/fork/module/Mongodb/index.ts",
-      "src/render/components/VersionManager/port/setup.ts"
+      "src/render/components/VersionManager/port/setup.ts",
+      "src/render/components/VersionManager/brew/setup.ts"
     ],
     "implementation": [
       "src/modules/MongoDB/Module.tsx",
@@ -17,25 +18,77 @@
       "shared terminal ownership"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/mongodb-sources-pre.md",
-      "post": "docs/v1/reviews/mongodb-sources-post.md"
+      "pre": "docs/v1/reviews/mongodb-goal-pre.md",
+      "post": "docs/v1/reviews/mongodb-goal-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/mongodb-sources.md"
+      "docs/v1/evidence/macos/mongodb-sources.md",
+      "docs/v1/evidence/macos/mongodb-goal/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-mongodb-sources.py --mode both --screenshots-dir OUTPUT",
+        "command": "python3 tests/ui/verify-mongodb-sources.py --mode system --screenshots-dir \"$OUT\"",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/mongodb-sources.md"
+        "artifact": "docs/v1/evidence/macos/mongodb-goal/README.md"
       }
-    }
+    },
+    "queue": "DELTA",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "Homebrew community/enterprise、MacPorts 和下载官网。保留 tap 确认与 PTY，按退出码回读来源及安装。"
+      },
+      {
+        "stage": "post",
+        "resolution": "登录环境隔离，受控安装与实机只读查询分开验收。"
+      }
+    ],
+    "assertions": [
+      {
+        "id": "P1",
+        "check": "受控 PTY 拒绝、失败、复查",
+        "result": "PASSED",
+        "level": "fixture + PTY",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "P2",
+        "check": "两来源窗口安装卸载、tap 取消和确认",
+        "result": "PASSED",
+        "level": "AppKit + fixture",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "P3",
+        "check": "系统目录只读查询、真实权限预览",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "P4",
+        "check": "双尺寸 MacPorts 表格和默认页签",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      }
+    ]
   }
 ]

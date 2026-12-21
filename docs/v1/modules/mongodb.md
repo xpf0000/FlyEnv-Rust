@@ -1,10 +1,15 @@
-# MongoDB 首段
+# MongoDB · macOS arm64
 
-基于 `c39c72d` 的 MongoDB/Module.ts、MongoDB/{Index,Config,Logs}.vue、fork/module/Mongodb/index.ts、三平台 mongodb.conf 模板以及历史修复 defd79ab、ba4cb5c2、f6314ba2。独立依赖调查见 [DbGate 前审](../reviews/dbgate-pre.md)。
+原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，起点 aefb61857a9d3585b1e3ee5c9240bbe50134bebc。main 有用户 WIP（包括 ManagerTable、升级、主题、STATUS），无 MongoDB 私有改动。原版 master 干净。
 
-| 初次可运行的用户流程 | 验收证据 |
-| --- | --- |
-| 刷新真实 mongod、明确选择版本 | 自定义目录、既有 FlyEnv 安装、macOS Homebrew cellar 与 MacPorts bin/sbin 通过公共扫描及 `mongod --version`，以实际可执行路径去重。mongosh 工具不能列成服务器。失败、过期路径与未选择时禁止启动，保存于本模块。 |
-| 配置、日志与数据 | 原版维度为 major.minor。mongodb-X.Y.conf、mongodb-X.Y.log、data-X.Y 和共享 mongodb.pid 均限制在本模块根。选择不等于启动；切换和旧 revision 不得修改新的目标。任一未知共享目录、链接或冒名 PID 应在启动前拒绝。 |
-| 正常生命周期 | 在自有目录与未占用的非特权回环端口前台启动实际 mongod，监督实际子进程、真实协议握手、stop、restart 和应用退出。用 mongosh 分别对真实 7.0/8.2 写入同名集合并读回重开后的不同文档；碰撞端口不能影响原监听者。 |
-| 后续 | MongoDB 的 Brew community/enterprise 与版本化变体、tap 特例，MacPorts mongodbN、Windows 静态包与专有 mongosh 安装，完整 YAML 配置、DbGate 和 cluster 插件分别需要实际验收。首段不推断这些入口全部完成。 |
+## COMPLETE — MongoDB macOS V1
+
+生产代码冻结 20cd66c84c102476bffddf0083b91694bab6be6a，正式 App.tsx 开发宿主 SHA256 93755d446c922c083a9ec43cced4ffbc57e0c35eaf5c0463d25034406226ee29。行为 VERIFIED 5/5，断言 PASSED 20/20，未通过与阻塞均为 0。整项 CLOSED 0、DELTA 4、NEW 1。
+
+[前审](../reviews/mongodb-goal-pre.md)已核实。子项沿用 [受管身份与数据](../evidence/macos/mongodb-owner.md) 的文件归属、[安装](../evidence/macos/mongodb-installed.md) 的持久化格式、[面板](../evidence/macos/mongodb-dbgate.md) 的认证与停止、[软件来源](../evidence/macos/mongodb-sources.md) 的受控命令校验。DELTA 覆盖服务行、版本表、DbGate 跨页、日志和直接消费者。NEW 受管 YAML 安全选项。Windows ZIP 与 mongosh.exe 不适用。
+
+MongoModule 以 bin、major.minor 文件和 PID 收据监管单实例。启动完成须协议可用，失败终止自有进程，停止先回收面板。配置按 kind 与 revision 隔离，清空按日志身份。CatalogOperations 持有来源和 PTY，会话退出后分别刷新。WebPanel 按模块代次与启动 PID 去重，离页保留，终态关闭提示，过期结果不打开浏览器。
+
+[主清单](../migration/mongodb.json)含 installed-and-service S1–S6、managed-yaml Y1–Y2、dbgate D1–D4、consumers C1–C4。[来源](../migration/mongodb-package-sources.json)含 package-sources P1–P4。各项 owner 见清单。[命令、实机结果、旧证据有效性及截图](../evidence/macos/mongodb-goal/README.md)和[独立后审](../reviews/mongodb-goal-post.md)覆盖当前范围。
+
+YAML 仅接受受管选项，未建用户或初始化集群。系统来源只读和取消预览，安装卸载用隔离夹具。真实浏览器交接与匿名拒绝已测，工作台未手工操作。未验 Windows、Linux 或发行包。依赖 Clippy 与全仓 audit 仍有既有失败，详见证据。无活动工作包，唯一下一动作是停止本目标。

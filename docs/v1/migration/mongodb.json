@@ -4,7 +4,10 @@
     "owner": "MongoModule / VersionDocuments",
     "source": [
       "src/fork/module/Mongodb/index.ts",
-      "src/render/components/MongoDB/Index.vue"
+      "src/render/components/MongoDB/Index.vue",
+      "src/render/components/MongoDB/Config.vue",
+      "src/render/components/MongoDB/Logs.vue",
+      "src/render/core/Module/Module.ts"
     ],
     "implementation": [
       "crates/modules/mongodb/src/service.rs",
@@ -23,43 +26,95 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/mongodb-pre.md",
-      "post": "docs/v1/reviews/mongodb-post.md"
+      "pre": "docs/v1/reviews/mongodb-goal-pre.md",
+      "post": "docs/v1/reviews/mongodb-goal-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/mongodb-owner.md",
-      "docs/v1/evidence/macos/release-preflight-eae1a62.md"
+      "docs/v1/evidence/macos/release-preflight-eae1a62.md",
+      "docs/v1/evidence/macos/mongodb-goal/README.md"
     ],
     "platformRuns": {
       "macos": {
         "command": "python3 tests/ui/verify-mongodb-service.py --mongod /opt/homebrew/opt/mongodb-community@7.0/bin/mongod --mongod /opt/homebrew/opt/mongodb-community@8.2/bin/mongod --node /opt/local/bin/node --mongosh /opt/homebrew/bin/mongosh",
-        "artifact": "docs/v1/evidence/macos/mongodb-owner.md",
-        "exitCode": 0
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mongodb-goal/README.md"
       }
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "visual",
+        "reviewer": "/root/pre",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "ui_pre",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
     "findings": [
       {
+        "stage": "pre",
+        "resolution": "扫描、排序、选择、备注、受管数据与服务。显式换版先验目标，检查旧 PID、数据标记，旧行停止不能影响新实例。"
+      },
+      {
         "stage": "post",
-        "resolution": "两套真实服务器独立查询、正式窗口改配置、服务启停、已保存重启与数据重开均复验。其他来源及完整 YAML 专属选项分开跟踪。"
+        "resolution": "补运行标记校验、旧行 stop 拒绝及日志组件挂载，实机换版和清空通过。"
+      }
+    ],
+    "queue": "DELTA",
+    "assertions": [
+      {
+        "id": "S1",
+        "check": "同版不同 bin、错误 banner、日志轮转与旧确认",
+        "result": "PASSED",
+        "level": "fixture",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "S2",
+        "check": "真实双版扫描、写读、停止、重启、旧 revision 和选择变化",
+        "result": "PASSED",
+        "level": "OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "S3",
+        "check": "同端口换版、冲突、标记篡改及迟到停止",
+        "result": "PASSED",
+        "level": "OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "S4",
+        "check": "AppKit 选择和备注重开",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "S5",
+        "check": "AppKit 真实编辑、启停、数据重开及直接换版",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "S6",
+        "check": "双尺寸双语服务、配置、单日志与取消/确认清空",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
       }
     ]
   },
   {
     "id": "mongodb.dbgate",
-    "owner": "MongoModule / DbGate",
+    "owner": "MongoModule / WebPanel",
     "source": [
       "src/render/components/MongoDB/Index.vue",
-      "src/fork/module/Mongodb/index.ts"
+      "src/fork/module/Mongodb/index.ts",
+      "src/render/components/MongoDB/DbGatePanel.ts",
+      "src/fork/module/DbGate/index.ts"
     ],
     "implementation": [
       "crates/modules/mongodb/src/dbgate/mod.rs",
@@ -72,24 +127,244 @@
       "private loopback credentials"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/dbgate-pre.md",
-      "post": "docs/v1/reviews/dbgate-post.md"
+      "pre": "docs/v1/reviews/mongodb-goal-pre.md",
+      "post": "docs/v1/reviews/mongodb-goal-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/mongodb-dbgate.md"
+      "docs/v1/evidence/macos/mongodb-dbgate.md",
+      "docs/v1/evidence/macos/mongodb-goal/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked -p flyenv-application --test mongodb_dbgate -- --ignored --nocapture",
+        "command": "python3 tests/ui/verify-mongodb-dbgate.py --mongod /opt/homebrew/opt/mongodb-community@8.2/bin/mongod --node /opt/local/bin/node --online",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/mongodb-dbgate.md"
+        "artifact": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      }
+    },
+    "queue": "DELTA",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "运行库、Node、PID 和模块代次共同约束面板。离页不释放任务，终态清理提示，独停不动数据库。"
+      },
+      {
+        "stage": "post",
+        "resolution": "通知关闭、跨页、回环认证与联停已核对。"
+      }
+    ],
+    "assertions": [
+      {
+        "id": "D1",
+        "check": "私有安装、认证、查库、端口与停止",
+        "result": "PASSED",
+        "level": "OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-dbgate.md"
+      },
+      {
+        "id": "D2",
+        "check": "正常入口无 Node、外部 PID 拒绝与重试",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "D3",
+        "check": "跨页去重、关闭通知、旧 PID、销毁后迟到结果",
+        "result": "PASSED",
+        "level": "NSH + fixture",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "D4",
+        "check": "实际窗口安装、回环浏览器交接及联停",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      }
+    ]
+  },
+  {
+    "id": "mongodb.managed-yaml",
+    "implementation": [
+      "crates/modules/mongodb/src/document/options.rs",
+      "crates/modules/mongodb/src/service.rs"
+    ],
+    "source": [
+      "src/render/components/MongoDB/Index.vue",
+      "src/fork/module/Mongodb/index.ts",
+      "static/tmpl/macOS/mongodb.conf"
+    ],
+    "depends": [
+      "verified installation",
+      "owned runtime"
+    ],
+    "strategy": "ADAPT",
+    "acceptance": "docs/v1/modules/mongodb.md",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/mongodb-goal/README.md"
+    ],
+    "owner": "MongoModule / Options",
+    "queue": "NEW",
+    "status": "VERIFIED",
+    "reviews": {
+      "pre": "docs/v1/reviews/mongodb-goal-pre.md",
+      "post": "docs/v1/reviews/mongodb-goal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "用户原文与私有运行快照分离，允许受管授权、复制集、WiredTiger、日志、连接和慢查询选项。"
+      },
+      {
+        "stage": "post",
+        "resolution": "两版本实测生效，保留受管字段限制。"
+      }
+    ],
+    "assertions": [
+      {
+        "id": "Y1",
+        "check": "两版本查询实际配置，启用授权后未认证拒绝",
+        "result": "PASSED",
+        "level": "OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "Y2",
+        "check": "越界文件、fork、非法采样及冲突组合拒绝且原文不变",
+        "result": "PASSED",
+        "level": "OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      }
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-application --test mongodb -- --ignored --skip installed_query --test-threads=1",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      }
+    }
+  },
+  {
+    "id": "mongodb.consumers",
+    "implementation": [
+      "src/core/Module/StartupTargets.ts",
+      "crates/application/src/composition/mcp/context.rs",
+      "crates/modules/mongodb/src/service.rs"
+    ],
+    "source": [
+      "src/render/components/MongoDB/Index.vue",
+      "src/fork/module/Mongodb/index.ts",
+      "src/main/core/MCPContextResolver.ts",
+      "src/render/components/MongoDB/aside.vue"
+    ],
+    "depends": [
+      "verified installation",
+      "owned runtime"
+    ],
+    "strategy": "ADAPT",
+    "acceptance": "docs/v1/modules/mongodb.md",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/mongodb-goal/README.md"
+    ],
+    "owner": "StartupTargets / ServiceProvider",
+    "queue": "DELTA",
+    "status": "VERIFIED",
+    "reviews": {
+      "pre": "docs/v1/reviews/mongodb-goal-pre.md",
+      "post": "docs/v1/reviews/mongodb-goal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "系统命令限隔离目录。组冷启动保留偏好，热切换成功跟随目标。MCP 按 PID 和代次报告活跃地址。"
+      },
+      {
+        "stage": "post",
+        "resolution": "组热切换成功同步选择，MCP、命令和托盘验证通过。"
+      }
+    ],
+    "assertions": [
+      {
+        "id": "C1",
+        "check": "PATH 和别名执行",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "C2",
+        "check": "启动组、实际端口、文件映射、未应用的端口和停止默认",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "C3",
+        "check": "启动组跨版及共享默认拒绝",
+        "result": "PASSED",
+        "level": "AppKit + OS + Node fixture",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      },
+      {
+        "id": "C4",
+        "check": "侧栏可见性、托盘与组开关",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
+      }
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-mongodb-consumers.py \"$OUT\" --node /opt/local/bin/node --switch",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mongodb-goal/README.md"
       }
     }
   }

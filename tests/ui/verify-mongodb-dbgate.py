@@ -61,15 +61,19 @@ with tempfile.TemporaryDirectory(prefix="flyenv-dbgate-ui-") as tmp:
         # refuse to adopt it or navigate a system browser.
         panel=home/"dbgate"
         if not args.online:
+            # The single server log must not initialize a companion workspace.
+            assert not panel.exists()
+            panel.mkdir(mode=0o700)
+            (panel/"initialized").touch()
             (panel/"dbgate.pid").write_text(str(os.getpid()))
         steps('expect(app.count("id:mongodb-log-files")).toBe(0)\n'+
               'expect(app.count("id:tab-dbgate")).toBe(0)\n'+press("tab-service")+wait("mongodb-dbgate-open")+
               'await app.waitUntil(()=>app.enabled("id:mongodb-dbgate-open"))\n'+press("mongodb-dbgate-open"))
         if args.online:
-            steps(wait("message-info")+shot("dbgate-installing.png")+press("tab-config")+wait("mongodb-config-editor")+
+            steps(wait("message-info")+shot("dbgate-installing.png")+press("message-close")+press("tab-config")+wait("mongodb-config-editor")+
                   press("tab-service")+wait("mongodb-dbgate-open")+
                   'expect(app.enabled("id:mongodb-dbgate-open")).toBe(false)\n'+
-                  'expect(app.count("id:message-info")).toBe(1)')
+                  'expect(app.count("id:message-info")).toBe(0)')
             deadline=time.monotonic()+600
             while not (panel/"dbgate.pid").exists() and time.monotonic()<deadline:
                 time.sleep(3)
