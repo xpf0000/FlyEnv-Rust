@@ -80,13 +80,24 @@ def controlled(steps, private):
     steps(click("tab-brew") + wait("catalog-add-tap") + 'app.onDialog(()=>"Cancel")\n' + click("catalog-add-tap"))
     assert not (private / "tapped").exists()
 
+    terminal = wait("brew-task-terminal") + 'expect(app.count("id:terminal-hide")).toBe(0)\n'
+    done = 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:45000})\n'
+    end = click("brew-task-end") + 'await app.waitUntil(()=>!app.count("id:brew-task-terminal"))\n'
+
     def change(identity, completed, command=None):
         inspected = ''
         if command:
             inspected = ('expect(app.dialogs().some(dialog=>Object.values(dialog).some(value=>'
                          'typeof value==="string" && value.includes('+json.dumps(command)+')))).toBe(true)\n')
-        steps('app.onDialog(()=>"Confirm")\n' + click(identity) + wait("terminal-hide") + inspected +
-              click("terminal-hide") + completed)
+        if identity == brew:
+            installing = " install --formula " in command
+            steps('const before=app.dialogs().length\napp.onDialog(()=>"Confirm")\n' + click(identity) + terminal
+                  + ('expect(app.dialogs().length).toBe(before)\n' if installing else inspected)
+                  + done + 'await app.waitFor("text:Homebrew operation succeeded.")\n'
+                  + shot("install.png" if installing else "uninstall.png") + end + completed)
+        else:
+            steps('app.onDialog(()=>"Confirm")\n' + click(identity) + wait("terminal-hide") + inspected +
+                  click("terminal-hide") + completed)
 
     change("catalog-add-tap", wait(brew))
     for identity, state in [(brew, private / "mongodb-community@7.0"), ("change-port-mongodb", private / "port-installed")]:
@@ -112,11 +123,24 @@ def controlled(steps, private):
     assert "brew trust" not in (private / "calls").read_text()
     assert (private / "restricted").exists()
     command = shlex.quote(str(private / "brew")).replace("'\"'\"'", "'\\''") + " trust --formula " + name
-    steps('app.onDialog(()=>"Confirm")\n' + click(repair) + wait("terminal-hide")
-          + 'expect(app.dialogs().some(dialog=>Object.values(dialog).some(value=>'
-          + 'typeof value==="string" && value.includes('+json.dumps(command)+')))).toBe(true)\n'
-          + 'await app.wait(500)\n' + shot("repair-terminal.png")
-          + click("terminal-hide") + wait(brew) + f'expect(app.count("id:{repair}")).toBe(0)\n'
+    start = ('app.onDialog(()=>"Confirm")\n' + click(repair) + terminal
+             + 'expect(app.dialogs().some(dialog=>Object.values(dialog).some(value=>'
+             + 'typeof value==="string" && value.includes('+json.dumps(command)+')))).toBe(true)\n')
+    (private / "deny").touch()
+    steps(start + done + 'expect(app.texts().some(t=>t.includes("19"))).toBe(true)\n'
+          + 'expect(app.texts().some(t=>t.includes("Could not refresh Homebrew"))).toBe(false)\n'
+          + shot("repair-failed.png") + end + wait(repair))
+    assert (private / "restricted").exists()
+    (private / "deny").unlink()
+    (private / "wait-for-repair").touch()
+    steps(start + click("tab-service") + wait("service-alias-heading")
+          + click("tab-versions") + click("tab-brew") + terminal
+          + 'expect(app.accessibility("id:brew-task-end")?.label).toBe("Cancel")\n'
+          + 'expect(app.texts().some(t=>t.includes("Exited (19)"))).toBe(false)\n'
+          + shot("repair-terminal.png"))
+    (private / "wait-for-repair").unlink()
+    steps(done + 'await app.waitFor("text:Homebrew operation succeeded.")\n'
+          + shot("repair-finished.png") + end + wait(brew) + f'expect(app.count("id:{repair}")).toBe(0)\n'
           + shot("repair-refreshed.png"))
     assert not (private / "restricted").exists()
     calls = (private / "calls").read_text().splitlines()
@@ -124,7 +148,7 @@ def controlled(steps, private):
     assert calls.count("brew install --formula --verbose " + name) == calls.count("brew uninstall --formula --verbose " + name) == 1
     assert calls.count("port clean -v mongodb") == 2
     assert "port uninstall --follow-dependents -v mongodb" in calls
-    assert [line for line in calls if line.startswith("brew trust")] == ["brew trust --formula " + name]
+    assert [line for line in calls if line.startswith("brew trust")] == ["brew trust --formula " + name] * 2
 
 
 for mode in (["system", "controlled"] if args.mode == "both" else [args.mode]):

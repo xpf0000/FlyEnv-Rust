@@ -15,7 +15,9 @@ case "$1" in
             [ "$2" = mongodb/brew ] && touch "$state/tapped"
         fi ;;
     search) [ -f "$state/tapped" ] && printf '%s\n' "$formula" mongodb/brew/mongodb-enterprise other/tap/mongodb-community ;;
+    outdated) printf '{"formulae":[]}\n' ;;
     info)
+        format=$2
         if [ -f "$state/restricted" ] && [ "$4" = "$formula" ]; then
             echo 'untrusted tap mongodb/brew' >&2
             exit 1
@@ -30,19 +32,38 @@ case "$1" in
             esac
             installed='[]'
             if [ -f "$state/${name##*/}" ]; then installed='[{"version":"'$version'"}]'; fi
-            rows="$rows${rows:+,}{\"full_name\":\"$name\",\"versions\":{\"stable\":\"$version\"},\"installed\":$installed}"
+            rows="$rows${rows:+,}{\"name\":\"${name##*/}\",\"tap\":\"mongodb/brew\",\"full_name\":\"$name\",\"versions\":{\"stable\":\"$version\"},\"installed\":$installed}"
         done
-        printf '[%s]\n' "$rows" ;;
+        if [ "$format" = "--json=v2" ]; then
+            printf '{"formulae":[%s]}\n' "$rows"
+        else
+            printf '[%s]\n' "$rows"
+        fi ;;
     trust)
         [ "$#" -eq 3 ] && [ "$2" = --formula ] && [ "$3" = "$formula" ] || exit 89
         [ -f "$state/restricted" ] || exit 90
         echo "Trusting $3"
+        attempts=0
+        while [ -f "$state/wait-for-repair" ]; do
+            attempts=$((attempts + 1))
+            [ "$attempts" -lt 300 ] || exit 91
+            sleep 0.1
+        done
         [ ! -f "$state/deny" ] || exit 19
         rm "$state/restricted" ;;
     install|uninstall)
         [ "$#" -eq 4 ] && [ "$2" = --formula ] && [ "$3" = --verbose ] && [ "$4" = "$formula" ] || exit 89
         set -- "$1" "$4"
         [ ! -f "$state/deny" ] || exit 19
-        if [ "$1" = install ]; then touch "$state/${2##*/}"; else rm "$state/${2##*/}"; fi ;;
+        keg="$state/Cellar/${2##*/}/7.0.34"
+        echo "$1 $2"
+        if [ "$1" = install ]; then
+            mkdir -p "$keg"
+            printf '{"source":{"tap":"mongodb/brew"}}\n' > "$keg/INSTALL_RECEIPT.json"
+            touch "$state/${2##*/}"
+        else
+            rm "$state/${2##*/}" "$keg/INSTALL_RECEIPT.json"
+            rmdir "$keg"
+        fi ;;
     *) exit 90 ;;
 esac

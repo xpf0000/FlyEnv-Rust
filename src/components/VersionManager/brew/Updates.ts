@@ -3,7 +3,7 @@ import {
   BackendError, request, type CatalogOpen, type BrewCancel, type BrewSetupRequest, type BrewCleanupRequest, type BrewFormulaSnapshot,
   type BrewSelection, type BrewUpgradePreview, type BrewUpgradeRequest, type PackageRow, type RelatedInstall,
 } from "../../../bridge"
-import { fail, notify } from "../../../core/Notification"
+import { fail, notice, notify, type Notice } from "../../../core/Notification"
 import { registerMessages, t } from "../../../lang"
 import { nativeTerminalChannel, type TerminalOpened, type TerminalRequest } from "../../Terminal/Provider"
 import { TerminalSession } from "../../Terminal/Session"
@@ -41,7 +41,7 @@ interface Owner {
   related?(): Promise<boolean>
   warnSeries?: boolean
   installed(): Promise<boolean>
-  catalog(): Promise<boolean>
+  catalog(succeeded: boolean): Promise<boolean>
 }
 
 interface Display {
@@ -186,6 +186,7 @@ export class BrewUpdates {
   installRelated(owner: Owner, managerPath: string, name: string) {
     if (!this.busy() && owner.relatedBin) this.launch(owner, { managerPath, name, bin: owner.relatedBin })
   }
+  private lastResult?: Notice | null
   private catalogChange = false
   change(owner: Owner, target: CatalogOpen["target"]) {
     if (!this.busy()) this.launch(owner, { target })
@@ -197,6 +198,9 @@ export class BrewUpdates {
     this.relatedBin.set(owner.relatedBin ?? "")
     const token = ++this.sequence
     const key = this.key = "brew:update:" + Date.now() + ":" + token
+    // Retrying must not leave the last task's error over the new terminal.
+    if (this.lastResult && notice() === this.lastResult) notice.set(null)
+    this.lastResult = undefined
     this.catalogChange = "target" in action
     this.upgrade = "previewId" in action
     this.installingBrew.set("chinese" in action)
@@ -267,7 +271,7 @@ export class BrewUpdates {
     }
     this.phase.set("refreshing")
     const [catalog, installed, related, closed] = await Promise.allSettled([
-      Promise.resolve().then(owner.catalog),
+      Promise.resolve().then(() => owner.catalog(code === 0 && !canceled)),
       Promise.resolve().then(owner.installed),
       Promise.resolve().then(owner.related ?? (() => true)),
       nativeTerminalChannel.close(id),
@@ -286,7 +290,10 @@ export class BrewUpdates {
     this.error.set(messages.join("\n"))
     this.phase.set(code !== 0 || canceled ? "failed" : postprocess ? "postprocessFailed" : failed.length ? "refreshFailed" : this.upgrade ? "succeeded" : "cleaned")
     if (canceled && !failed.length && closed.status === "fulfilled") this.dismiss()
-    else notify(this.status(), this.error(), messages.length > 0)
+    else {
+      notify(this.status(), this.error(), messages.length > 0)
+      this.lastResult = notice()
+    }
   }
   private async closeSetup(dismiss: boolean) {
     const token = this.sequence

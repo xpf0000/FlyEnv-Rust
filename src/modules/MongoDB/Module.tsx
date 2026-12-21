@@ -40,7 +40,7 @@ export function createMongoModule(sessions: TerminalSessions): ModuleDefinition 
     }, {fileCard: true, configId: "mongodb-config-editor", logId: "mongodb-log", monacoLogLayout: true, language: "yaml", logLabel: () => t("accessLog")})
     const catalogs = new PackageSources(platform.os, false, client, undefined, "availableVersion")
     const navigation = versionTabs(catalogs.options.length > 0)
-    const packages = new CatalogOperations(sessions, catalogs, {module: "mongodb", label: "MongoDB", tap: "mongodb/brew", showFormulaNames: true, portPresenceOnly: true, installed: list.refreshAfterChange})
+    const packages = new CatalogOperations(sessions, catalogs, {module: "mongodb", label: "MongoDB", tap: "mongodb/brew", inlineBrew: true, showFormulaNames: true, portPresenceOnly: true, installed: list.refreshAfterChange})
     const versions = {catalogs, operations: packages, homepage: platform.os === "macos" ? {
       label: "Mongodb", url: "https://www.mongodb.com/try/download/community",
     } : undefined}

@@ -83,7 +83,7 @@ export function ManagerTable(p: {
   const port = () => p.manager === "port"
   const formulaNames = () => !port() && !!p.operations?.showFormulaNames
   const restricted = (row: Parameters<typeof trustCommand>[0]) =>
-    !port() && !!p.operations?.repair && !!trustCommand(row, p.operations.tap, p.catalog.data()?.program)
+    !port() && !!p.operations?.inlineBrew && !!trustCommand(row, p.operations.tap, p.catalog.data()?.program)
   const presence = () => port() && !!p.operations?.portPresenceOnly
   effect(() => {
     if (port() || !p.catalog.data() || p.catalog.error() || p.catalog.loading()) return
@@ -207,7 +207,8 @@ export function ManagerTable(p: {
                 // the pinned manager path and exact arguments used by the PTY.
                 const displayName = () => formulaNames() && row().name.startsWith(p.operations?.tap + "/")
                   ? row().name.split("/").pop()! : row().name
-                const trust = () => port() || !p.operations?.repair ? "" : trustCommand(row(), p.operations.tap, p.catalog.data()?.program)
+                const trust = () => inline() ? trustCommand(row(), p.operations?.tap, p.catalog.data()?.program) : ""
+                const actionLabel = () => t(trust() ? "managerCatalog.repair" : row().installed.length ? "uninstall" : "install")
                 const command = () => {
                   const program = p.catalog.data()?.program
                   return packageCommand(p.manager, row(), port() && !presence() && !program?.elevated ? program : undefined)
@@ -317,25 +318,16 @@ export function ManagerTable(p: {
                               if (!blocked() && value === snapshot()) p.operations?.cleanup?.(row(), value)
                             }} />
                         </If>
-                        <If when={!!trust()} else={
-                          <Button
-                            testID={"change-" + p.manager + "-" + encodeURIComponent(row().name)}
-                            accessibilityLabel={t(row().installed.length ? "uninstall" : "install")}
-                            class={port() && !presence() ? button + " h-8 px-2" : brewLink}
-                            disabled={blocked()}
-                            onPress={() => p.operations?.run?.(p.manager, row())}
-                          >
-                            <Text class={actionText}>{t(row().installed.length ? "uninstall" : "install")}</Text>
-                          </Button>
-                        }>
-                          <Button testID={"repair-trust-" + encodeURIComponent(row().name)}
-                            accessibilityLabel={t("managerCatalog.repair") + " · " + row().name}
-                            tooltip={<PackageTip text={trust()} />} class="min-h-5 max-w-full justify-center focus-visible:outline disabled:opacity-50"
-                            disabled={!!p.catalog.error() || p.catalog.loading() || busy()}
-                            onPress={() => p.operations?.repair?.(row())}>
-                            <Text class={actionText}>{t("managerCatalog.repair")}</Text>
-                          </Button>
-                        </If>
+                        <Button
+                          testID={(trust() ? "repair-trust-" : "change-" + p.manager + "-") + encodeURIComponent(row().name)}
+                          accessibilityLabel={actionLabel() + (trust() ? " · " + row().name : "")}
+                          tooltip={trust() ? <PackageTip text={trust()} /> : undefined}
+                          class={port() && !presence() ? button + " h-8 px-2" : brewLink}
+                          disabled={trust() ? !!p.catalog.error() || p.catalog.loading() || busy() : blocked()}
+                          onPress={() => p.operations?.run?.(p.manager, row())}
+                        >
+                          <Text class={actionText}>{actionLabel()}</Text>
+                        </Button>
                       </TableCell>
                     </If>
                   </TableRow>

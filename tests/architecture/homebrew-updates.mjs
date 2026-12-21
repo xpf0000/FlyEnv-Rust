@@ -6,7 +6,12 @@ import {registerHooks} from "node:module"
 const imports = {
   nsh: "export function signal(value) { const read = () => value; read.set = next => { value = next }; return read }",
   "flyenv-native": "export const FlyEnv = { request: (...args) => globalThis.native(...args) }",
-  "../../../core/Notification": "export function notify() {} export function fail(error) { globalThis.errors.push(error) }",
+  "../../../core/Notification": `
+    export const notice = () => globalThis.currentNotice
+    notice.set = value => { globalThis.currentNotice = value }
+    export function notify(key) { notice.set({key}) }
+    export function fail(error) { globalThis.errors.push(error) }
+  `,
 }
 registerHooks({resolve(name, context, next) {
   if (Object.hasOwn(imports, name)) return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(imports[name]) }
@@ -88,7 +93,9 @@ console.log("Passed one preview, cancellation before receipt, single Ctrl+C, exi
 
 reset()
 owner.catalog = () => { updates++; return true }
+assert.ok(globalThis.currentNotice)
 controller.cleanup(owner, selection)
+assert.equal(globalThis.currentNotice, null)
 open.resolve({id:2})
 await settle()
 const first = read
@@ -115,7 +122,9 @@ controller.dismiss()
 console.log("Passed 65536 tail, reattachment, resize and ordered input, independent refresh without replay")
 
 reset()
+const unrelated = globalThis.currentNotice = {key:"another operation"}
 controller.cleanup(owner, selection)
+assert.equal(globalThis.currentNotice, unrelated)
 open.reject(new Error(JSON.stringify({code:"catalogChanged",message:"changed"})))
 await settle()
 assert.equal(controller.phase(),"failed")
