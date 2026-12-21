@@ -62,7 +62,17 @@ pub trait InstallationProvider: Send + Sync {
     }
 }
 
+/// Runtime connection details verified by the owner, independent of unsaved or pending configuration.
+pub struct LocalDatabaseEndpoint {
+    pub port: u16,
+    pub socket_directory: PathBuf,
+    pub user: &'static str,
+}
+
 pub trait ServiceProvider: Send + Sync {
+    fn database_endpoint(&self, _status: &ServiceStatus) -> Result<Option<LocalDatabaseEndpoint>> {
+        Ok(None)
+    }
     fn status(&self) -> Result<ServiceStatus>;
     /// Include all owned instances, even when a different version is selected.
     fn owned_statuses(&self) -> Result<Vec<ServiceStatus>> {

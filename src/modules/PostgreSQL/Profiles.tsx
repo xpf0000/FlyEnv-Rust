@@ -1,4 +1,5 @@
 import { cleanup, effect, signal, Text, View } from "nsh"
+import { Button } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
@@ -14,7 +15,7 @@ registerMessages("postgresqlData", {
   initialize: ["Initialize", "初始化"],
   create: ["Initialize the selected PostgreSQL data directory?", "初始化已选择的 PostgreSQL 数据目录？"],
   initialized: ["Data directory is ready", "数据目录已就绪"],
-  customRoot: ["Choose a directory inside {path}.", "请选择 {path} 下的目录。"],
+  customRoot: ["Choose an empty folder or a trusted private PostgreSQL cluster of the same major version. Starting it can modify its data.", "请选择空目录或可信的同主版本 PostgreSQL 私有数据目录。启动会修改其中的数据。"],
   socket: ["Unix socket directory", "Unix 套接字目录"],
 })
 
@@ -51,23 +52,33 @@ export function Profiles(p: {
     }
   }
   effect(() => { void reload(p.bin) })
-  const locked = () => p.busy || p.running || p.disabled || !profile()
+  const blocked = () => p.busy || p.running || p.disabled
+  const locked = () => blocked() || !profile()
+  const open = async () => {
+    const bin = p.bin
+    error.set("")
+    try {
+      await FlyEnv.openServiceDataDirectory("postgresql", bin)
+    } catch (cause) {
+      if (mounted && bin === p.bin) error.set(String(cause))
+    }
+  }
   const submit = async (action: "choose" | "reset" | "initialize") => {
     const bin = p.bin, source = profile()
-    if (!bin || !source || locked()) return
+    if (!bin || blocked() || (!source && action !== "reset")) return
     p.setBusy(true)
     error.set("")
     initialized.set("")
     try {
       if (action === "initialize") {
-        if (!await confirm(text("initialize"), text("create"))) return
+        if (!source || !await confirm(text("initialize"), text("create"))) return
         await p.client.specific("initialize", {bin, target: source.target.kind})
         if (mounted) initialized.set(bin)
+      } else if (action === "choose") {
+        if (!await confirm(text("choose"), text("customRoot"))) return
+        if (!await FlyEnv.chooseServiceDataDirectory("postgresql", bin)) return
       } else {
-        if (action === "choose" && !await confirm(text("choose"), text("customRoot", {path: source.data.customRoot}))) return
-        const directory = action === "choose" ? await FlyEnv.chooseProjectDirectory() : undefined
-        if (directory === null) return
-        await p.client.specific("setDataProfile", {bin, directory, target: source.target.kind})
+        await p.client.specific("setDataProfile", {bin, target: source?.target.kind})
       }
       p.afterChange()
       if (mounted) await reload(p.bin)
@@ -80,9 +91,12 @@ export function Profiles(p: {
   return <If when={!!p.bin}>
     <View class="flex-1 min-w-[190px] gap-2 px-2">
       <If when={!!profile()}>
-        <Text testID="postgresql-data-directory" class="select-text text-xs text-muted-foreground" style={{numberOfLines: 1, textOverflow: "ellipsis-middle"}}>
+        <Button class="group min-w-0" testID="postgresql-open-directory" accessibilityLabel={profile()?.data.directory ?? ""}
+          onPress={() => void open()}>
+          <Text testID="postgresql-data-directory" class="text-xs text-muted-foreground group-hover:text-warning" style={{numberOfLines: 1, textOverflow: "ellipsis-middle"}}>
           {(p.running ? text("activeData", {major: profile()!.target.major}) : text("data")) + " · " + profile()?.data.directory}
-        </Text>
+          </Text>
+        </Button>
         <If when={p.running}>
           <Text testID="postgresql-socket-directory" class="select-text text-xs text-muted-foreground" style={{numberOfLines: 1}}>
             {text("socket") + " · " + profile()?.target.socketDirectory}
@@ -92,8 +106,8 @@ export function Profiles(p: {
       <View class="flex-row flex-wrap items-center gap-2">
         <Action id="postgresql-initialize" label={text("initialize")} disabled={locked()} onPress={() => void submit("initialize")} />
         <Action id="postgresql-change-dir" label={text("choose")} disabled={locked()} onPress={() => void submit("choose")} />
-        <If when={!!profile() && profile()?.data.directory !== profile()?.data.defaultDirectory}>
-          <Action id="postgresql-default-dir" label={text("reset")} disabled={locked()} onPress={() => void submit("reset")} />
+        <If when={(!profile() && !!error()) || profile()?.data.directory !== profile()?.data.defaultDirectory}>
+          <Action id="postgresql-default-dir" label={text("reset")} disabled={blocked()} onPress={() => void submit("reset")} />
         </If>
       </View>
       <If when={initialized() === p.bin}><Text class="text-xs text-success">{text("initialized")}</Text></If>

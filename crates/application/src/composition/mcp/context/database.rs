@@ -14,6 +14,7 @@ pub(super) const FLAGS: &[&str] = &[
 
 #[derive(Default)]
 pub(super) struct Settings {
+    runtime_user: Option<&'static str>,
     port: String,
     socket: String,
     pub data: String,
@@ -135,6 +136,15 @@ pub(super) fn password(flag: &str, supplied: Option<&str>, mask: bool) -> Value 
 }
 
 impl Settings {
+    pub(super) fn apply_runtime(
+        &mut self,
+        endpoint: flyenv_module_api::module::LocalDatabaseEndpoint,
+    ) {
+        self.runtime_user = Some(endpoint.user);
+        self.port = endpoint.port.to_string();
+        self.socket = endpoint.socket_directory.to_string_lossy().into_owned();
+    }
+
     fn port(&self, flag: &str) -> u64 {
         let default = match flag {
             "mysql" | "mariadb" => 3306,
@@ -211,7 +221,12 @@ impl Settings {
         if user.is_some() {
             hints["user"] = json!("default")
         }
-        out["user"] = json!(user);
+        if self.runtime_user.is_some() {
+            for key in ["user", "port", "socket"] {
+                hints[key] = json!("runtime");
+            }
+        }
+        out["user"] = json!(self.runtime_user.or(user));
         out["host"] = json!("127.0.0.1");
         out["password"] = password(flag, supplied, mask);
         out["port"] = json!(port);

@@ -427,3 +427,104 @@ fn private_postgres_profiles_switch_and_reopen_without_data_conversion() {
     reopened.shutdown().unwrap();
     assert!(!clusters.iter().any(|p| p.join("postmaster.pid").exists()));
 }
+
+#[test]
+#[ignore = "requires two FLYENV_TEST_PG_CTLS"]
+fn external_profile_binds_directory_identity_and_preserves_legacy_data() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let tmp = tempfile::tempdir().unwrap();
+    let base = tmp.path().canonicalize().unwrap();
+    let root = base.join("app");
+    let bins = env::split_paths(&env::var_os("FLYENV_TEST_PG_CTLS").unwrap())
+        .map(|p| p.canonicalize().unwrap())
+        .collect::<Vec<_>>();
+    let dirs = bins
+        .iter()
+        .map(|b| b.parent().unwrap().parent().unwrap().to_owned())
+        .collect::<Vec<_>>();
+    let bin = &bins[0];
+    let path = base.join("外部 pg data");
+    fs::create_dir(&path).unwrap();
+    let change = "postgresql.ext.setDataProfile";
+    let choose = json!({"bin":bin,"directory":path});
+    let app = AppContext::open(root.clone()).unwrap();
+    scan(&app, &dirs);
+    select(&app, bin, &dirs);
+    let link = base.join("redirect");
+    symlink(&path, &link).unwrap();
+    assert!(
+        app.request(change, &json!({"bin":bin,"directory":link}).to_string())
+            .is_err()
+    );
+    assert!(app.request(change, &choose.to_string()).is_err());
+    assert!(
+        app.picked_service_data_directory("postgresql", bin, &link)
+            .is_err()
+    );
+    assert_eq!(
+        app.picked_service_data_directory("postgresql", bin, &path)
+            .unwrap(),
+        path
+    );
+    assert_eq!(app.service_data_directory("postgresql", bin).unwrap(), path);
+    let target = api(&app, "postgresql.ext.initialize", json!({"bin":bin}));
+    assert_eq!(path.metadata().unwrap().permissions().mode() & 0o777, 0o700);
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let cfg = api(&app, "postgresql.configRead", json!({}));
+    api(
+        &app,
+        "postgresql.configSave",
+        json!({"text":format!("port = {port}\nmax_connections = 47\n"),"revision":cfg["revision"]}),
+    );
+    drop(app);
+    fs::remove_file(path.join(".flyenv-owned")).unwrap();
+    let app = AppContext::open(root).unwrap();
+    scan(&app, &dirs);
+    assert_eq!(
+        api(&app, "postgresql.ext.dataProfile", json!({"bin":bin}))["directory"],
+        json!(path)
+    );
+    let socket = api(&app, "postgresql.ext.documentTarget", json!({"bin":bin}));
+    api(&app, "postgresql.startVersion", json!({"bin":bin}));
+    assert_eq!(
+        sql(
+            bin,
+            &socket["socketDirectory"],
+            port,
+            "SHOW max_connections"
+        ),
+        "47"
+    );
+    assert_eq!(
+        sql(bin, &socket["socketDirectory"], port, "SHOW data_directory"),
+        path.to_str().unwrap()
+    );
+    api(&app, "postgresql.stopVersion", json!({"bin":bin}));
+    assert!(path.join("pg.log").metadata().unwrap().len() > 0);
+    select(&app, &bins[1], &dirs);
+    assert!(
+        app.picked_service_data_directory("postgresql", &bins[1], &path)
+            .is_err()
+    );
+    assert!(
+        app.request(change, &json!({"bin":bins[1],"directory":path}).to_string())
+            .is_err()
+    );
+    select(&app, bin, &dirs);
+    fs::rename(&path, base.join("kept")).unwrap();
+    fs::create_dir(&path).unwrap();
+    assert!(
+        app.request(
+            "postgresql.ext.initialize",
+            &json!({"bin":bin,"target":target["kind"]}).to_string()
+        )
+        .is_err()
+    );
+    assert!(fs::read_dir(&path).unwrap().next().is_none());
+    api(&app, change, json!({"bin":bin}));
+    assert!(base.join("kept/global/pg_control").is_file());
+}

@@ -191,7 +191,17 @@ fn service(
         } else {
             String::new()
         };
-        let settings = database::parse(flag, &text);
+        let mut settings = database::parse(flag, &text);
+        if database::FLAGS.contains(&flag)
+            && let Some(status) = rows[flag]
+                .running
+                .iter()
+                .find(|s| s.bin.as_ref() == Some(&selected.bin))
+            && let Some(service) = registry.get(flag)?.service()
+            && let Some(endpoint) = service.database_endpoint(status)?
+        {
+            settings.apply_runtime(endpoint);
+        }
         if name == "get_managed_file_map" {
             groups.runtime(root, flag, selected, &settings);
             return Ok(

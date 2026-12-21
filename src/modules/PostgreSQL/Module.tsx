@@ -18,6 +18,7 @@ import type { Operations } from "./Wire"
 import { LogView } from "../../components/Log"
 import { fail } from "../../core/Notification"
 import { createPgAdmin, PgAdminButton } from "./PgAdmin"
+import { createExtension } from "./Extension"
 import { Profiles } from "./Profiles"
 
 export function createPostgresModule(sessions: TerminalSessions) {
@@ -28,6 +29,8 @@ export function createPostgresModule(sessions: TerminalSessions) {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("postgresql")
     const { list, provider } = serviceInstallationTable("postgresql", "PostgreSQL", client, current, {switchVersion: client.startVersion})
+    const extension = createExtension(client, current)
+    if (platform.os === "macos") provider.rowActions = item => [extension.action(item.bin)]
     const pgadmin = createPgAdmin(client, current)
     const logKind = signal("postgresql")
     const catalogs = new PackageSources(platform.os, false, client)
@@ -90,7 +93,10 @@ export function createPostgresModule(sessions: TerminalSessions) {
       return ok
     }
     return {
-      page: () => <ModulePage id="postgresql-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
+      page: () => <>
+        <ModulePage id="postgresql-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />
+        {extension.page()}
+      </>,
       service: {
         running: list.running,
         disabled: () => profileBusy() || list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
@@ -102,10 +108,10 @@ export function createPostgresModule(sessions: TerminalSessions) {
       initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
       monitor: () => list.serviceInUse() || pgadmin.opening() || pgadmin.running() || pgadmin.stopping(),
       tick: () => { void list.refreshStatus(); void pgadmin.tick() },
-      inUse: () => pgadmin.opening() || pgadmin.stopping() || list.serviceInUse() || profileBusy() || document.busy() || packages.pending() || sessions.owns("postgresql"),
+      inUse: () => extension.active() || pgadmin.opening() || pgadmin.stopping() || list.serviceInUse() || profileBusy() || document.busy() || packages.pending() || sessions.owns("postgresql"),
       dirty: document.dirty,
       refreshInstalled: () => { void list.refreshAfterChange() },
-      dispose: () => { pgadmin.dispose(); packages.dispose(); catalogs.dispose(); list.invalidate() },
+      dispose: () => { extension.dispose(); pgadmin.dispose(); packages.dispose(); catalogs.dispose(); list.invalidate() },
     }
   })
 }

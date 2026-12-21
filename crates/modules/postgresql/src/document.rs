@@ -7,6 +7,21 @@ use flyenv_module_api::{
 use flyenv_platform::command::{check_active, command_output};
 use flyenv_shared::{Error, preferences};
 use serde::Serialize;
+use std::os::unix::fs::MetadataExt;
+
+// Existing private selections remain plain path strings. A user-selected
+// external directory must never silently follow a replacement at the same path.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Selection {
+    Private(PathBuf),
+    External {
+        path: PathBuf,
+        device: u64,
+        inode: u64,
+    },
+}
+
 use sha2::{Digest, Sha256};
 use std::{fs, os::unix::fs::PermissionsExt, process::Command, time::Duration};
 
@@ -46,7 +61,7 @@ impl Documents {
     }
 }
 impl PostgresModule {
-    fn profile_map(&self) -> Result<BTreeMap<PathBuf, PathBuf>> {
+    fn profile_map(&self) -> Result<BTreeMap<PathBuf, Selection>> {
         let root = &self.owner.path;
         if root.canonicalize()? != *root {
             return Err(Error::new("ownership", "PostgreSQL root changed"));
@@ -89,7 +104,21 @@ impl PostgresModule {
         let default_directory = root.join(format!("postgresql{major}"));
         let custom_root = root.join("profiles");
         let directory = match map.get(bin) {
-            Some(p) => {
+            Some(Selection::External {
+                path,
+                device,
+                inode,
+            }) => {
+                let meta = self.external_directory(path)?;
+                if (meta.dev(), meta.ino()) != (*device, *inode) {
+                    return Err(Error::new(
+                        "ownership",
+                        "PostgreSQL directory was replaced. Reset the selection.",
+                    ));
+                }
+                path.clone()
+            }
+            Some(Selection::Private(p)) => {
                 self.custom_path(p)?;
                 p.clone()
             }
@@ -104,6 +133,10 @@ impl PostgresModule {
             ));
         }
         let mut hash = Sha256::new();
+        if let Some(Selection::External { device, inode, .. }) = map.get(bin) {
+            hash.update(device.to_le_bytes());
+            hash.update(inode.to_le_bytes());
+        }
         for bytes in [
             bin.as_os_str().as_encoded_bytes(),
             install.version.as_bytes(),
@@ -126,6 +159,23 @@ impl PostgresModule {
                 socket_directory: self.sockets.path().into(),
             },
         })
+    }
+    fn external_directory(&self, path: &Path) -> Result<fs::Metadata> {
+        let meta = path.symlink_metadata()?;
+        if !meta.is_dir()
+            || path.canonicalize()? != path
+            || path.starts_with(self.owner.path.parent().unwrap_or(&self.owner.path))
+            || self.owner.path.starts_with(path)
+            || meta.uid() != self.owner.path.metadata()?.uid()
+            || meta.mode() & 0o022 != 0
+            || path.to_string_lossy().contains(['\n', '\r'])
+        {
+            return Err(Error::new(
+                "ownership",
+                "Choose your own directory outside application data without links or shared write access",
+            ));
+        }
+        Ok(meta)
     }
     fn custom_path(&self, path: &Path) -> Result<()> {
         let root = self.owner.path.join("profiles");
@@ -152,11 +202,25 @@ impl PostgresModule {
         bin: &Path,
         directory: Option<&Path>,
         expected: Option<&str>,
+        picked: bool,
     ) -> Result<Profile> {
         let _op = lock(&self.operation)?;
         let _guard = lock(&self.files)?;
-        let doc = self.selected(Some(bin))?;
-        doc.ensure_target(expected)?;
+        // Permit explicit reset even when an external volume has disappeared.
+        let reset = directory.is_none() && expected.is_none();
+        if reset
+            && (Path::new(&self.get_preferences()?.selected) != bin
+                || !lock(&self.verified)?.contains_key(bin))
+        {
+            return Err(Error::new("superseded", "PostgreSQL selection changed"));
+        }
+        let doc = if reset {
+            None
+        } else {
+            let doc = self.selected(Some(bin))?;
+            doc.ensure_target(expected)?;
+            Some(doc)
+        };
         let state = lock(&self.service)?.observe("PostgreSQL")?;
         if matches!(
             state.state,
@@ -168,12 +232,25 @@ impl PostgresModule {
             ));
         }
         let mut map = self.profile_map()?;
-        if let Some(dir) = directory.filter(|p| *p != doc.profile.default_directory) {
-            self.custom_path(dir)?;
+        if let Some((dir, doc)) = directory
+            .zip(doc)
+            .filter(|(p, d)| *p != d.profile.default_directory)
+        {
+            let selection = if !picked || dir.starts_with(&self.owner.path) {
+                self.custom_path(dir)?;
+                Selection::Private(dir.into())
+            } else {
+                let meta = self.external_directory(dir)?;
+                Selection::External {
+                    path: dir.into(),
+                    device: meta.dev(),
+                    inode: meta.ino(),
+                }
+            };
             if dir.try_exists()? && fs::read_dir(dir)?.next().is_some() {
                 self.validate_marker(dir, &doc.target.major)?;
             }
-            map.insert(bin.into(), dir.into());
+            map.insert(bin.into(), selection);
         } else {
             map.remove(bin);
         }
@@ -181,18 +258,41 @@ impl PostgresModule {
         Ok(self.documents(bin)?.profile)
     }
     fn validate_marker(&self, dir: &Path, major: &str) -> Result<()> {
+        if !dir.starts_with(&self.owner.path) {
+            let meta = self.external_directory(dir)?;
+            if meta.mode() & 0o077 != 0 {
+                return Err(Error::new(
+                    "ownership",
+                    "Existing PostgreSQL directory must be private (0700)",
+                ));
+            }
+            for name in [
+                "global/pg_control",
+                "postgresql.conf",
+                "postgresql.auto.conf",
+            ] {
+                files::checked_private_file(&dir.join(name), dir)?;
+            }
+        }
         for (name, expected) in [
             (".flyenv-owned", format!("postgresql {major}\n")),
             ("PG_VERSION", format!("{major}\n")),
         ] {
             let file = dir.join(name);
+            if name == ".flyenv-owned"
+                && !dir.starts_with(&self.owner.path)
+                && !file.try_exists()?
+                && !file.is_symlink()
+            {
+                continue;
+            }
             if !file.try_exists()? {
                 return Err(Error::new(
                     "ownership",
                     "Unrecognized PostgreSQL cluster; its data was preserved",
                 ));
             }
-            files::checked_private_file(&file, &self.owner.path)?;
+            files::checked_private_file(&file, dir)?;
             if fs::read(&file)? != expected.as_bytes() {
                 return Err(Error::new(
                     "incompatible",
@@ -210,18 +310,26 @@ impl PostgresModule {
         let parent = dir
             .parent()
             .ok_or_else(|| Error::new("ownership", dir.display()))?;
-        let temp = tempfile::Builder::new()
-            .prefix(".pg-init-")
-            .permissions(fs::Permissions::from_mode(0o700))
-            .tempdir_in(parent)?;
+        // Preserve the identity of a directory chosen in Finder. initdb
+        // rechecks emptiness and must not clean up a user's directory on failure.
+        let external = !dir.starts_with(&self.owner.path);
+        let temp = (!external)
+            .then(|| {
+                tempfile::Builder::new()
+                    .prefix(".pg-init-")
+                    .permissions(fs::Permissions::from_mode(0o700))
+                    .tempdir_in(parent)
+            })
+            .transpose()?;
+        let staging = temp.as_ref().map_or(dir.as_path(), |t| t.path());
         let mut command = Command::new(doc.tool("initdb"));
         command
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
-            .env("HOME", temp.path())
+            .env("HOME", staging)
             .env("LC_ALL", "C")
             .arg("-D")
-            .arg(temp.path())
+            .arg(staging)
             .args([
                 "-U",
                 "root",
@@ -230,6 +338,9 @@ impl PostgresModule {
                 "--auth-local=trust",
                 "--auth-host=scram-sha-256",
             ]);
+        if external {
+            command.arg("--no-clean");
+        }
         let out = command_output(&mut command, Duration::from_secs(90))?;
         if !out.status.success() {
             return Err(Error::new(
@@ -238,15 +349,17 @@ impl PostgresModule {
             ));
         }
         fs::copy(
-            temp.path().join("postgresql.conf"),
-            temp.path().join("postgresql.conf.default"),
+            staging.join("postgresql.conf"),
+            staging.join("postgresql.conf.default"),
         )?;
         fs::write(
-            temp.path().join(".flyenv-owned"),
+            staging.join(".flyenv-owned"),
             format!("postgresql {}\n", doc.target.major),
         )?;
-        self.validate_marker(temp.path(), &doc.target.major)?;
-        fs::rename(temp.path(), dir)?;
+        self.validate_marker(staging, &doc.target.major)?;
+        if !external {
+            fs::rename(staging, dir)?;
+        }
         Ok(())
     }
     pub(super) fn validate_tree(&self, doc: &Documents) -> Result<()> {
@@ -259,7 +372,7 @@ impl PostgresModule {
                 if entry.file_type()?.is_dir() {
                     dirs.push(entry.path());
                 } else {
-                    files::checked_private_file(&entry.path(), &self.owner.path)?;
+                    files::checked_private_file(&entry.path(), &doc.profile.directory)?;
                 }
             }
         }
@@ -279,8 +392,8 @@ impl PostgresModule {
         }
         self.validate_marker(&doc.profile.directory, &doc.target.major)?;
         let file = doc.path(name);
-        files::checked_private_file(&file, &self.owner.path)?;
-        files::read_config(&file, &self.owner.path)
+        files::checked_private_file(&file, &doc.profile.directory)?;
+        files::read_config(&file, &doc.profile.directory)
     }
     fn read_bound(&self, target: Option<&str>) -> Result<ConfigFile> {
         let _guard = lock(&self.files)?;
@@ -291,9 +404,12 @@ impl PostgresModule {
     }
     fn default_bound(&self, target: Option<&str>) -> Result<Option<String>> {
         let _guard = lock(&self.files)?;
+        let doc = self.bound(target)?;
+        if !doc.path("postgresql.conf.default").try_exists()? {
+            return Ok(None);
+        }
         Ok(Some(
-            self.config_file(&self.bound(target)?, "postgresql.conf.default")?
-                .text,
+            self.config_file(&doc, "postgresql.conf.default")?.text,
         ))
     }
 }
@@ -324,11 +440,15 @@ impl ConfigProvider for PostgresModule {
             ));
         }
         let port = super::service::settings(text)?.port;
-        let mut draft = tempfile::NamedTempFile::new_in(&self.owner.path)?;
+        let mut draft = tempfile::NamedTempFile::new_in(&doc.profile.directory)?;
         std::io::Write::write_all(&mut draft, text.as_bytes())?;
         self.validate_native(&doc, draft.path(), port)?;
-        let mut file =
-            files::save_config(&doc.path("postgresql.conf"), &self.owner.path, text, digest)?;
+        let mut file = files::save_private_config(
+            &doc.path("postgresql.conf"),
+            &doc.profile.directory,
+            text,
+            digest,
+        )?;
         file.revision = format!("{}:{}", doc.target.kind, file.revision);
         Ok(file)
     }
@@ -340,7 +460,7 @@ impl LogProvider for PostgresModule {
             return files::read_log(&path, &root, kind, cursor);
         }
         let doc = self.bound(Some(kind))?;
-        files::read_log(&doc.path("pg.log"), &self.owner.path, kind, cursor)
+        files::read_log(&doc.path("pg.log"), &doc.profile.directory, kind, cursor)
     }
     fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
@@ -348,7 +468,7 @@ impl LogProvider for PostgresModule {
             return files::clear_module_log(&path, &root, kind, Some(id));
         }
         let doc = self.bound(Some(kind))?;
-        files::clear_module_log(&doc.path("pg.log"), &self.owner.path, kind, Some(id))
+        files::clear_module_log(&doc.path("pg.log"), &doc.profile.directory, kind, Some(id))
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
@@ -356,6 +476,6 @@ impl LogProvider for PostgresModule {
             return files::clear_module_log(&path, &root, kind, None);
         }
         let doc = self.bound(Some(kind))?;
-        files::clear_log(&doc.path("pg.log"), &self.owner.path, kind)
+        files::clear_log(&doc.path("pg.log"), &doc.profile.directory, kind)
     }
 }

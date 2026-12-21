@@ -40,6 +40,15 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
             .is_err()
     );
     let args = json!({"bin":bin});
+    assert_eq!(put("postgresql.ext.pgVectorStatus", &args), false);
+    assert!(
+        app.request(
+            "postgresql.ext.pgVectorInstall",
+            &json!({"bin":bin,"confirmed":false,"resumeOnly":false,"cols":80,"rows":24})
+                .to_string()
+        )
+        .is_err()
+    );
     let profile = put("postgresql.ext.dataProfile", &args);
     let target = put("postgresql.ext.documentTarget", &args);
     let directory = Path::new(profile["customRoot"].as_str().unwrap()).join("custom");
@@ -72,6 +81,8 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         "18\n"
     );
     json!({
+        "pgVectorStatus":{"args":{"bin":"/fixture/pg_ctl"},"result":false},
+        "pgVectorInstall":{"args":{"bin":"/fixture/pg_ctl","confirmed":true,"resumeOnly":false,"cols":80,"rows":24},"result":{"id":1,"pid":42,"resumed":false}},
         "pgAdminOpen":{"args":{},"result":{"url":"http://127.0.0.1:5050"}},
         "pgAdminStatus":{"args":{},"result":status},
         "pgAdminStop":{"args":{},"result":stopped},
@@ -90,6 +101,8 @@ pub(super) fn samples(_: &AppContext, _: &Path) -> Value {
     let target =
         json!({"major":"18","kind":"postgresql:fixture","socketDirectory":"/fixture/socket"});
     json!({
+        "pgVectorStatus":{"args":{"bin":"/fixture/pg_ctl"},"result":false},
+        "pgVectorInstall":{"args":{"bin":"/fixture/pg_ctl","confirmed":true,"resumeOnly":false,"cols":80,"rows":24},"result":{"id":1,"pid":42,"resumed":false}},
         "pgAdminOpen":{"args":{},"result":{"url":"http://127.0.0.1:5050"}},
         "pgAdminStatus":{"args":{},"result":status},
         "pgAdminStop":{"args":{},"result":stopped},

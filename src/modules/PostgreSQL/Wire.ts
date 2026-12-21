@@ -32,7 +32,24 @@ export interface PanelStatus {
 export interface PanelOpened {
   url: string
 }
+export interface VectorRow {
+  bin: string
+}
+export interface VectorInstall {
+  bin: string
+  confirmed: boolean
+  resumeOnly: boolean
+  cols: number
+  rows: number
+}
+export interface VectorOpened {
+  id: number
+  pid: number | null
+  resumed: boolean
+}
 export interface Operations {
+  pgVectorStatus: { args: VectorRow; result: boolean }
+  pgVectorInstall: { args: VectorInstall; result: VectorOpened }
   pgAdminOpen: { args: PanelArgs; result: PanelOpened }
   pgAdminStatus: { args: PanelArgs; result: PanelStatus }
   pgAdminStop: { args: PanelArgs; result: PanelStatus }

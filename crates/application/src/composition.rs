@@ -535,10 +535,12 @@ pub(crate) fn register(
         let pg_root = root.to_owned();
         let pg_cache = cache.clone();
         let pg_env = environment.clone();
+        let pg_terminals = terminal.terminals.clone();
         registry.register(flyenv_postgresql::MANIFEST, move || {
             let registry = pg_registry.clone();
             Ok(Arc::new(
                 flyenv_postgresql::PostgresModule::new(&pg_root, pg_cache.clone(), pg_env.clone())?
+                    .with_terminals(pg_terminals.clone())
                     .with_pgadmin_python(Arc::new(move || {
                         let registry = registry
                             .get()

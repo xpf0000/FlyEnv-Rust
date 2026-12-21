@@ -2,6 +2,7 @@
 #![cfg(unix)]
 mod discovery;
 mod document;
+mod extension;
 mod pgadmin;
 pub use pgadmin::{PythonBinding, compatible as pgadmin_python_version};
 
@@ -40,6 +41,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 
 pub struct PostgresModule {
     owner: ManagedDirectory,
+    terminals: Option<Arc<flyenv_terminal::TerminalManager>>,
     panel: pgadmin::Panel,
     environment: Arc<DiscoveryEnvironment>,
     cache: Arc<VersionCache>,
@@ -74,6 +76,7 @@ impl PostgresModule {
             .permissions(std::fs::Permissions::from_mode(0o700))
             .tempdir_in("/tmp")?;
         Ok(Self {
+            terminals: None,
             panel: pgadmin::Panel::new(owner.path.clone()),
             owner,
             cache,
@@ -126,6 +129,20 @@ impl SoftwareModule for PostgresModule {
     }
     fn check_provider(&self) -> Option<&dyn CheckProvider> {
         Some(self)
+    }
+    fn service_data_directory(&self, bin: &Path) -> Result<PathBuf> {
+        let _guard = lock(&self.files)?;
+        let path = self.documents(bin)?.profile.directory;
+        if !path.is_dir() {
+            return Err(flyenv_shared::Error::new(
+                "uninitialized",
+                "Initialize the PostgreSQL directory first",
+            ));
+        }
+        Ok(path)
+    }
+    fn picked_service_data_directory(&self, bin: &Path, path: &Path) -> Result<PathBuf> {
+        Ok(self.set_directory(bin, Some(path), None, true)?.directory)
     }
     fn managed_files(
         &self,
@@ -199,6 +216,12 @@ impl SoftwareModule for PostgresModule {
             target: Option<String>,
         }
         vec![
+            ModuleOperation::new("pgVectorStatus", |r: extension::Row| {
+                self.vector_installed(&r.bin)
+            }),
+            ModuleOperation::new("pgVectorInstall", |r: extension::Install| {
+                self.vector_install(r)
+            }),
             ModuleOperation::new("pgAdminOpen", |_: pgadmin::Empty| {
                 self.panel.open(&|| self.panel_target())
             }),
@@ -213,7 +236,7 @@ impl SoftwareModule for PostgresModule {
                 Ok(self.document_for_read(r.bin.as_deref())?.profile)
             }),
             ModuleOperation::new("setDataProfile", |r: Choose| {
-                self.set_directory(&r.bin, r.directory.as_deref(), r.target.as_deref())
+                self.set_directory(&r.bin, r.directory.as_deref(), r.target.as_deref(), false)
             }),
             ModuleOperation::new("initialize", |r: Initialize| {
                 let _guard = lock(&self.files)?;

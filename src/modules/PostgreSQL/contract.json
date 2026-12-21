@@ -9,7 +9,12 @@
   "PanelPhase": ["stopped","resolving","installing","starting","running","stopping","failed"],
   "PanelStatus": {"phase":"PanelPhase","pid":"u32?","port":"u32?","error":"string?"},
   "PanelOpened": {"url":"string"},
+  "VectorRow": {"bin":"string"},
+  "VectorInstall": {"bin":"string","confirmed":"boolean","resumeOnly":"boolean","cols":"u32","rows":"u32"},
+  "VectorOpened": {"id":"uint53","pid":"u32?","resumed":"boolean"},
   "operations": {
+    "pgVectorStatus": {"args":"VectorRow","result":"boolean"},
+    "pgVectorInstall": {"args":"VectorInstall","result":"VectorOpened"},
     "pgAdminOpen": {"args":"PanelArgs","result":"PanelOpened"},
     "pgAdminStatus": {"args":"PanelArgs","result":"PanelStatus"},
     "pgAdminStop": {"args":"PanelArgs","result":"PanelStatus"},

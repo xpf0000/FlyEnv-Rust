@@ -283,7 +283,7 @@ impl PostgresModule {
         if !path.try_exists()? && !path.is_symlink() {
             return Ok(());
         }
-        files::checked_private_file(&path, &self.owner.path)?;
+        files::checked_private_file(&path, &doc.profile.directory)?;
         let record = fs::read_to_string(&path)?;
         let mut lines = record.lines();
         if !lines
@@ -357,10 +357,11 @@ impl PostgresModule {
             "logging_collector=off".into(),
         ];
         let log = doc.path("pg.log");
-        if log.try_exists()? || log.is_symlink() {
-            files::checked_private_file(&log, &self.owner.path)?;
-        }
-        let out = File::options().create(true).append(true).open(&log)?;
+        let out = if log.try_exists()? || log.is_symlink() {
+            files::append_log_handle(&log, &doc.profile.directory)?
+        } else {
+            File::options().create_new(true).append(true).open(&log)?
+        };
         let offset = out.metadata()?.len();
         {
             let mut service = lock(&self.service)?;
@@ -444,6 +445,31 @@ impl PostgresModule {
     }
 }
 impl ServiceProvider for PostgresModule {
+    fn database_endpoint(
+        &self,
+        expected: &ServiceStatus,
+    ) -> Result<Option<flyenv_module_api::module::LocalDatabaseEndpoint>> {
+        let mut owner = lock(&self.service)?;
+        let state = owner.observe("PostgreSQL")?;
+        if state.state != Phase::Running
+            || state.generation != expected.generation
+            || state.bin != expected.bin
+            || state.pid != expected.pid
+            || !owner.has_child()
+        {
+            return Err(Error::new("superseded", "PostgreSQL instance changed"));
+        }
+        let profile = lock(&self.active_profile)?;
+        let active = profile
+            .as_ref()
+            .ok_or_else(|| Error::new("service", "PostgreSQL profile unavailable"))?;
+        Ok(Some(flyenv_module_api::module::LocalDatabaseEndpoint {
+            port: active.network.port,
+            socket_directory: self.sockets.path().into(),
+            user: "root",
+        }))
+    }
+
     fn status(&self) -> Result<ServiceStatus> {
         let (state, needs_retirement) = self.observe_runtime()?;
         if !needs_retirement {
