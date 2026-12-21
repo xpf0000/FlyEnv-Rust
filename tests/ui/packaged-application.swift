@@ -48,6 +48,23 @@ if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--launch" {
 
 guard CommandLine.arguments.count == 5,
       let pid = Int32(CommandLine.arguments[1]) else { exit(2) }
+let qdrantFixture: URL? = {
+    guard CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host" else { return nil }
+    let file = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+    let base = file.deletingLastPathComponent()
+    switch CommandLine.arguments[3] {
+    case "import-private-config" where file.lastPathComponent == "Input.yaml",
+         "export-private-config" where file.lastPathComponent == "Qdrant-Export":
+        return isPrivateFixture(base, prefix: "qd-delta-") ? base : nil
+    case "verify-finder-selection":
+        let root = base.deletingLastPathComponent().deletingLastPathComponent()
+        guard isPrivateFixture(root, prefix: "qd-delta-"),
+              ["old copy/config/config.yaml", "app/qdrant/qdrant-1.18.3-start-out.log"]
+                .contains(where: { root.appendingPathComponent($0).path == file.path }) else { return nil }
+        return root
+    default: return nil
+    }
+}()
 let postgresPicker = CommandLine.arguments[3] == "choose-private-folder"
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
@@ -180,7 +197,7 @@ let imagePicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
         }
     }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (postgresPicker || flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
+      (qdrantFixture != nil || postgresPicker || flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -538,11 +555,11 @@ func confirmConfigExport(in folder: URL) -> Int32 {
 
 func exportPrivateConfig() -> Int32 {
     let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
-    guard (isPrivateFixture(folder.deletingLastPathComponent())
+    guard qdrantFixture != nil || (isPrivateFixture(folder.deletingLastPathComponent())
            && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || base64Picker || jsonConverterPicker || imagePicker || qrPicker,
           (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    if base64Picker || jsonConverterPicker || imagePicker || qrPicker {
+    if qdrantFixture != nil || base64Picker || jsonConverterPicker || imagePicker || qrPicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }
@@ -646,13 +663,13 @@ func openPrivateConfig() -> Int32 {
     let folder = file.deletingLastPathComponent()
     let fixture = folder.deletingLastPathComponent()
     let packagedFixture = isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-mongodb-")
-    guard (packagedFixture && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-")
+    guard qdrantFixture != nil || (packagedFixture && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-")
             && file.lastPathComponent == "FlyEnv-Input.conf")
             || (llamaPicker && file.lastPathComponent == "FlyEnv-Llama-Backup.json")
             || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || sslPicker || imagePicker,
           (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     else { return 6 }
-    if llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || sslPicker || imagePicker {
+    if qdrantFixture != nil || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || sslPicker || imagePicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else {
             let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
@@ -680,14 +697,14 @@ func verifyFinderReveal() -> Int32 {
     let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let folder = file.deletingLastPathComponent()
     let isJournal = file.lastPathComponent == "app.log" && folder.lastPathComponent == "app"
-    let fixture = isJournal ? folder.deletingLastPathComponent()
+    let fixture = qdrantFixture ?? (isJournal ? folder.deletingLastPathComponent()
         : folder.deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-    let configuration = fixture.appendingPathComponent("app/nginx/common/conf/nginx.conf").path
+            .deletingLastPathComponent().deletingLastPathComponent())
+    let configuration = fixture.appendingPathComponent(qdrantFixture == nil ? "app/nginx/common/conf/nginx.conf" : "old copy/config/config.yaml").path
     let logs = ["access.log", "error.log"].map {
         fixture.appendingPathComponent("app/nginx/common/logs/" + $0).path
     }
-    guard isPrivateFixture(fixture), isJournal || file.path == configuration || logs.contains(file.path),
+    guard qdrantFixture != nil || (isPrivateFixture(fixture) && (isJournal || file.path == configuration || logs.contains(file.path))),
           let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
     else { return 6 }
     let revealLabel = file.path == configuration ? "Show configuration in folder" : "Show log file in folder"

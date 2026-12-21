@@ -73,6 +73,7 @@ export function createQdrantModule() {
       switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
     })
     const { list, provider } = table
+    provider.keepColumns = true
     provider.versionLabelOnly = true
     const navigation = versionTabs(true)
     const { source, removal } = managedArchiveSource("qdrant", "Qdrant", client, table)
@@ -116,8 +117,8 @@ export function createQdrantModule() {
               {bin => <ExistingStorage client={client} bin={bin()} />}
             </Each>
             <If when={!!member()}>
-            <IconButton id="qdrant-web" name="http" success size={20} label={t("qdrant.dashboard")}
-              onPress={() => void dashboard().catch(fail)} />
+              <IconButton id="qdrant-web" name="http" success size={20} label={t("qdrant.dashboard")}
+                onPress={() => void dashboard().catch(fail)} />
           </If></>} />},
       {id: "versions", title: () => t("versions"), page: () =>
         <><VersionManager provider={versions} /><RemovalPrompt /></>},

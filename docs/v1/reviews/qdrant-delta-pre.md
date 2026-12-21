@@ -2,6 +2,8 @@
 
 APPROVED · /root/review · macOS arm64 · FlyEnv c39c72dfa6bbfcd61c65fae29231b99460e8bc7c · Rust a95ca47a7f3d5bf465010d134373cee2cc6ee91d
 
+审查范围为 `qdrant.server-lifecycle` 与 `qdrant.sources`。
+
 先独立查原版 src/render/components/Qdrant、fork/module/Qdrant、Version、BaseManager、util/ServiceStart、main/core/mcpToolMetadata 和 3c11196e，再核对[旧前审](qdrant-pre.md)、[后审边界](qdrant-post.md)与主线处置。Q1–Q8 范围吻合。沿用已有证据的具体通过项。补验正式侧栏组控、托盘、客户端完整下载、运行中窗口保存后实际监听变化、Web 打开、MCP 服务与指定安装及配置和双日志存在标志。仅有目录声明、URL 返回或已缓存的安装不证明对应动作。
 
 ## 旧库接管 ADAPT
@@ -13,3 +15,5 @@ APPROVED · /root/review · macOS arm64 · FlyEnv c39c72dfa6bbfcd61c65fae29231b9
 - 用隔离副本验证确认前后字节、取消、重复操作、替换或链接失败后原状恢复、单独启动读回向量及停止重开。凭据登记不是数据库内容校验。自定义布局、集群等须明确报告适用边界。
 
 本结论限前审，运行结果与实际实现留待独立后审。
+
+Q1/Q2 窄窗补审。/root/review 复核原版 ServiceManager/index.vue 29–249，版本 140，路径自适应，备注 140，环境 100，别名 120，右固定服务 110 和操作 100。800 pt 时仍应保留各列，使用现有 keepColumns 和横向滚动。要求检查路径提示、滚动后固定位置及行目标。
