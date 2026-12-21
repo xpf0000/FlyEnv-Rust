@@ -1,3 +1,4 @@
+import { signal } from "nsh"
 import { request, type Installation, type Service, type VersionPreferenceChange } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { InstalledController, InstallationsController } from "../../core/Module/ModuleInstalledItem"
@@ -97,12 +98,19 @@ export function installationTable(module: string, name: string, client: TableCli
 
 type ServiceClient = TableClient & Pick<ModuleClient, "control" | "status" | "startVersion" | "stopVersion" | "restartSaved" | "check">
 export function serviceInstallationTable(module: string, name: string, client: ServiceClient, current: () => boolean,
-  options?: { switchVersion?: (bin: string) => Promise<Service>; bindRowStop?: boolean; selectFirst?: boolean }) {
+  options?: { switchVersion?: (bin: string) => Promise<Service>; bindRowStop?: boolean; selectFirst?: boolean; onError?: (error: unknown) => void }) {
   const source = discovery(module, client, current, options?.selectFirst)
+  const reported = signal("")
+  const onError = options?.onError
   const list = new InstalledController<Installation>({
     ...source,
+    fail: onError ? (error: unknown) => {
+      reported.set(error instanceof Error ? error.message : String(error))
+      onError(error)
+    } : source.fail,
     status: client.status,
     control: async (action, bin) => {
+      reported.set("")
       const previous = source.confirmedSelection()
       if (action === "start" && bin !== previous) {
         if (options?.switchVersion && list.running()) {
@@ -129,6 +137,8 @@ export function serviceInstallationTable(module: string, name: string, client: S
   provider.service = {
     status: () => {
       const owner = list.service()
+      // Keep unreported failures (e.g. a later unexpected process exit) visible.
+      if (owner?.error && owner.error === reported()) return { ...owner, error: null }
       // A replaced program no longer owns the running PID. Only the footer can stop it.
       return options?.bindRowStop && owner?.state === "running" && owner.error ? { ...owner, bin: null } : owner
     },

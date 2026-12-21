@@ -5,6 +5,7 @@ import { IconButton } from "../../components/UI/index"
 import { SessionView } from "../../components/Terminal/Presentation"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import Router from "../Router"
+import { MessageLayer } from "../../components/UI/MessageLayer"
 import { Notification } from "./Notifications"
 
 export default function Main(p: {
@@ -31,6 +32,7 @@ export default function Main(p: {
         </View>
       </If>
       <Notification folded={p.folded} />
+      <MessageLayer />
     </View>
   )
 }

@@ -5,6 +5,7 @@ import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import arrow from "../../../assets/icons/element-plus/ArrowDown.svg"
 import { Action, button, Glyph, IconButton } from "../../components/UI"
+import { MessageLayer } from "../../components/UI/MessageLayer"
 import { RowButton } from "../../components/ServiceManager/RowButton"
 import emptyLight from "../../../assets/icons/mkcert-empty-light.svg"
 import emptyDark from "../../../assets/icons/mkcert-empty-dark.svg"
@@ -198,5 +199,6 @@ export default function Manage(p: {
           if (mounted) last = ""
         }} />}
     </Each>
+    <MessageLayer modal />
   </Sheet>
 }

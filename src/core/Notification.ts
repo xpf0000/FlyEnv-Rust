@@ -34,3 +34,28 @@ export function message(e: Notice): string {
 export function fail(error: unknown, key = "operationFailed") {
   notify(key, error instanceof Error ? error.message : String(error), true)
 }
+
+// Window-level messages are independent of the current page and of pendingNotice.
+export const errorMessages = signal<ReturnType<typeof createErrorMessage>[]>([])
+function createErrorMessage(event: Notice) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const pause = () => clearTimeout(timer)
+  const dismiss = () => {
+    pause()
+    errorMessages.update(items => items.filter(item => item.event !== event))
+  }
+  const resume = () => {
+    pause()
+    timer = setTimeout(dismiss, 3000)
+  }
+  return { event, pause, resume, dismiss }
+}
+
+export function messageError(error: unknown, key = "operationFailed") {
+  const event = { key, detail: error instanceof Error ? error.message : String(error),
+    bad: true, time: new Date().toLocaleTimeString() }
+  notices.update(items => [event, ...items].slice(0, 60))
+  const item = createErrorMessage(event)
+  errorMessages.update(items => [...items, item])
+  item.resume()
+}

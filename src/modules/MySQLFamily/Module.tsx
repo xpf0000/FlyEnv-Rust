@@ -16,7 +16,7 @@ import { serviceInstallationTable } from "../../components/ServiceManager/Instal
 import { Button } from "nsh/base"
 import phpMyAdmin from "../../../assets/icons/PhpMyAdmin.svg"
 import { button, Tip, confirm } from "../../components/UI"
-import { notify } from "../../core/Notification"
+import { messageError, notify } from "../../core/Notification"
 import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
 import { registerMessages, t } from "../../lang"
@@ -54,8 +54,10 @@ function createSqlModule(server: (typeof servers)[number], sessions: TerminalSes
     ...server, moduleType: "dataBaseServer", isService: true, isTray: true, platforms: ["macOS", "Linux"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>(id)
-    const { list, provider } = serviceInstallationTable(id, label, client, current, {switchVersion: client.startVersion})
     const mysql = id === "mysql"
+    const { list, provider } = serviceInstallationTable(id, label, client, current, {
+      switchVersion: client.startVersion, onError: mysql ? messageError : undefined,
+    })
     const catalogs = mysql ? new PackageSources(platform.os, false, client, undefined, "availableVersion") : undefined
     const packages = catalogs && new CatalogOperations(sessions, catalogs, {
       module: id, label, installed: list.refreshAfterChange, portPresenceOnly: true, inlineBrew: true,

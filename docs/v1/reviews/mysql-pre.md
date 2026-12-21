@@ -62,3 +62,12 @@ Reviewer /root/review。固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，
 - 本实例 item.running 时，单个无文字 loading link 按钮原位取代整组服务控件，启动、停止、重启均在添加数据库左侧。结束后按 item.run 恢复启动或停止与重启。内容区仍按 item.run 显示停服提示或数据库表，整区遮罩只跟随 backuping。
 - versionRunning（模块启动中或任一版本忙）只控制服务、建库、root 密码禁用，别的版本忙不应触发本行转圈。Manage/index.vue:124–135,174–190 在运行稳定后重新查询。core/Module/ModuleInstalledItem.ts 的 serviceDo 分派操作，异常提示并按终态恢复，旧操作收尾不能清掉新操作状态。
 - ADAPT 原生进度控件。实窗核对当前安装启停与重启时只在工具栏首位转圈，成功或失败后消失，其他管理操作不误触发。本次为源码前审，动态位置待实窗验证。
+
+### mysql.entry / mysql.accounts 启动失败提示独立前审
+
+Reviewer /root/review，固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。仅 MySQL，排除群组。
+
+- 管理抽屉 src/render/components/Mysql/Manage/index.vue:53 调用 item.serviceDo('start')。core/Module/ModuleInstalledItem.ts:125–156,241–266 将启动错误、缺失有效 PID 或异常转为失败文案，结束忙状态后经 MessageError 提示。服务页 ServiceManager/setup.ts:97 直接调 item.start()，字符串结果同样走 MessageError。缺少安装信息或已有任务时的前置返回不属于已执行启动的失败。
+- 公共 util/Element.ts:16 使用 ElMessage 的 error 类型、showClose、app-el-message 和 zIndex:99999。6fe1e4df 引入 Helper 连接失败的显示替换，普通 MySQL 错误保留原文。ADAPT 以原生文本显示，保留换行，避免解释进程输出中的 HTML。
+- yarn.lock 固定 Element Plus 2.14.4。Main.vue 只提供语言。es/components/message/src 的 method、message、instance 和 theme-chalk/src/message.scss 表明挂在 body，顶部距窗顶 16px，全窗水平居中，显示在当前抽屉和遮罩之上。实际组件挂载时 nextZIndex，行内样式取 currentZIndex，不能只凭传入的 99999 判断可见性。连续消息按高度加 16px 往下排列。style/index.scss:367 限宽 70vw、限高 70vh，内容 14px 字号、18px 行高，可选中、换行、滚动，错误图标和右侧关闭叉垂直居中。
+- 默认 3000ms 自动关闭，移入停表，移出重新计时，右侧叉或文档 Escape 可关闭。建议真实端口冲突复核服务页及打开抽屉时均可见、错误只出现一次、手动关闭后仍可操作、自动消失且启动进度已恢复。以上为固定源码前审，实际层级和交互待实窗核验。
