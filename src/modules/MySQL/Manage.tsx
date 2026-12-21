@@ -1,10 +1,13 @@
-import { cleanup, effect, Image, Scroll, signal, Text, untracked, View, windowSize } from "nsh"
+import { cleanup, colorScheme, effect, Image, Scroll, signal, Text, untracked, View, windowSize } from "nsh"
 import { Button, Popover, Sheet } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import arrow from "../../../assets/icons/element-plus/ArrowDown.svg"
 import { Action, button, Glyph, IconButton } from "../../components/UI"
+import { RowButton } from "../../components/ServiceManager/RowButton"
+import emptyLight from "../../../assets/icons/mkcert-empty-light.svg"
+import emptyDark from "../../../assets/icons/mkcert-empty-dark.svg"
 import { notify } from "../../core/Notification"
 import { t } from "../../lang"
 import { ManageEditor } from "./ManageEditor"
@@ -12,6 +15,21 @@ import { ManageTable } from "./ManageTable"
 import type { Client, Editor, Owner, Row, ServiceList } from "./Management"
 import type { Operations } from "./Wire"
 import { tr } from "./lang"
+
+// The controller outlives the sheet. Reopening it must show the same in-flight control.
+const serviceTargets = new WeakMap<ServiceList, ReturnType<typeof serviceControls>>()
+function serviceControls(list: ServiceList) {
+  const target = signal("")
+  return {
+    target,
+    async run(action: "start" | "stop" | "restart", bin: string) {
+      if (list.serviceBusy() || target()) return
+      target.set(bin)
+      try { await list.serviceAction(action, bin, action === "stop") }
+      finally { target.set("") }
+    },
+  }
+}
 
 export default function Manage(p: {
   item: Installation
@@ -30,7 +48,11 @@ export default function Manage(p: {
   const service = p.list.service
   const running = () => service()?.bin === bin && service()?.state === "running"
   const owner = (): Owner => ({ bin, generation: service()?.generation ?? -1 })
-  const locked = () => busy() || p.list.serviceBusy() || loading() || !service()
+  const controls = serviceTargets.get(p.list) ?? serviceControls(p.list)
+  serviceTargets.set(p.list, controls)
+  const transitioning = () => controls.target() === bin || (service()?.bin === bin &&
+    (service()?.state === "starting" || service()?.state === "stopping"))
+  const locked = () => transitioning() || busy() || p.list.serviceBusy() || loading() || !service()
   const setBusy = (value: boolean) => { busy.set(value); p.onBusy(value) }
   const close = () => { if (!busy() && !editor().length) p.close() }
   const check = (before: Owner) => {
@@ -109,16 +131,20 @@ export default function Manage(p: {
         </Button>
       </View>
       <View class="flex-1 min-h-0 m-3 rounded border border-border bg-card">
-        <View class="flex-row items-center gap-2 flex-wrap border-b border-border p-3">
-          <IconButton id="mysql-toggle" size={22} success={running() && !locked()} name={running() ? "stop2" : "play"} label={t(running() ? "stop" : "start")} disabled={locked()}
-            onPress={() => void run(async () => { await p.list.serviceAction(running() ? "stop" : "start", bin, running()) })} />
-          <If when={running()}>
-            <IconButton id="mysql-restart" size={22} name="icon_refresh" label={t("restart")} disabled={locked()}
-              onPress={() => void run(async () => { await p.list.serviceAction("restart", bin) })} />
+        <View class="flex-row items-center gap-3 flex-wrap border-b border-border px-3 py-[18px]">
+          <If when={transitioning()} else={<>
+            <RowButton id="mysql-toggle" name={running() ? "stop2" : "play"} label={t(running() ? "stop" : "start")} disabled={locked()}
+              onPress={() => void controls.run(running() ? "stop" : "start", bin)} />
+            <If when={running()}>
+              <RowButton id="mysql-restart" name="icon_refresh" label={t("restart")} disabled={locked()}
+                onPress={() => void controls.run("restart", bin)} />
+            </If>
+          </>}>
+            <RowButton id="mysql-transition" name="Loading" size={14} label={t("loading")} spinning disabled />
           </If>
           <Action id="mysql-add" label={tr("add")} disabled={locked()} onPress={() => edit("add")} />
           <Action id="mysql-root" label={tr("root")} disabled={locked()} onPress={() => edit("root")} />
-          <Action id="mysql-admin" label="phpMyAdmin" disabled={locked()} onPress={p.phpMyAdmin} />
+          <Action id="mysql-admin" label="phpMyAdmin" disabled={busy()} onPress={p.phpMyAdmin} />
           <View class="flex-row ml-1">
             <Action id="mysql-backup" label={tr("backup")} disabled={locked() || !selected().length} onPress={backup} />
             <Popover placement="bottom" open={settings()} onOpenChange={({ open }) => settings.set(open)}
@@ -142,8 +168,13 @@ export default function Manage(p: {
             <IconButton id="mysql-retry" name="icon_refresh" label={t("reload")} disabled={locked()} onPress={() => void reload()} />
           </View>
         </If>
-        <If when={busy() || loading()}><Text class="text-center text-muted-foreground">{t("loading")}</Text></If>
-        <If when={running()} else={<Text class="mt-12 text-center text-muted-foreground">{tr("stopped")}</Text>}>
+        <If when={busy()}><Text class="text-center text-muted-foreground">{t("loading")}</Text></If>
+        <If when={running()} else={
+          <View class="items-center pt-10 gap-5">
+            <Image src={colorScheme() === "dark" ? emptyDark : emptyLight} class="w-40 h-[174px]" />
+            <Text class="text-sm text-muted-foreground">{tr("stopped")}</Text>
+          </View>
+        }>
           <ManageTable rows={rows()} version={revision()} selected={selected()} select={selected.set} locked={locked()} edit={edit}
             saveMark={(row, mark) => void run(async before => {
               await client.specific("saveMark", { ...before, database: row.database, user: row.user, mark })

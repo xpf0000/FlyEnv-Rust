@@ -55,3 +55,10 @@ Reviewer /root/review 依据 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c 独立提�
 - **mysql.common / mysql.entry**。src/render/components/Mysql/Config.vue 与 src/fork/module/Mysql/index.ts 的默认模板都给出 [mysqld] 下端口 3306 和 socket = /tmp/mysql.sock，文件按 X.Y。macOS 常用项为可开关字符串，读取去引号，启用后写双引号，关闭移除，500ms 同步。getMysqlSocket 去首尾空白、引号再去空白，缺失或空回退默认。普通启动在 defaults-file 外显式传 --socket，实际服务、配置、外部客户端需要一致。检查真实 SQL 的 @@socket、普通客户端默认登录、自定义绝对路径、重开、端点被占用和切换版本；已有配置不得被静默覆盖，异常时不接管或删除其他实例资源。
 - **mysql.accounts / mysql.reset / mysql.backup / mysql.phpmyadmin**。8b24415a 明确覆盖默认及配置端点。Unix mysqladmin 初设使用普通 socket；维护单独将结尾 .sock 换成 .完整版本.sock，无后缀则追加，维护客户端跟随。原版查询和建库使用 127.0.0.1 与配置端口，再尝试 localhost；694e7ef8 备份首参为该实例 defaults-file，指定回环与端口。适配时可用私有隔离初始化、维护与认证探测，管理、备份及站点应绑定实际运行代次，不能因磁盘配置改动或错误密码向无关实例发送凭据。043533fa 的 scripts/mysql-init-password-port-test.ts（885e2c2b 删除）记录 #773：曾因访问默认端口导致新实例保留空管理员口令。
 - **mysql.entry 管理抽屉**。Manage/index.vue 与 src/render/style/index.scss 的 .el-button.status 使用 22px 图标，运行态停止为 #01cc74，禁用 #7c7c7c，普通悬停 #fdab1f，启动与重启默认继承。添加库、root、phpMyAdmin 与拆分备份按钮为默认样式。Manage/setPassword.vue 重置 warning、保存 primary，Manage/addDatabase.vue 确认 primary、取消默认。应核实启动/运行/过渡禁用以及真实点击，不复用仅服务表格的截图代替抽屉。
+### mysql.accounts / mysql.entry 管理页启停进度独立前审
+
+Reviewer /root/review。固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，仅 MySQL。由 src/render/components/Mysql/Index.vue:47,99 的版本行管理入口进入 85% 宽抽屉。Manage/index.vue:16–65 与 src/render/style/index.scss:2656 起显示，卡片头部左侧横排垂直居中，首项是服务控件，紧接添加数据库、root 密码、phpMyAdmin、备份。
+
+- 本实例 item.running 时，单个无文字 loading link 按钮原位取代整组服务控件，启动、停止、重启均在添加数据库左侧。结束后按 item.run 恢复启动或停止与重启。内容区仍按 item.run 显示停服提示或数据库表，整区遮罩只跟随 backuping。
+- versionRunning（模块启动中或任一版本忙）只控制服务、建库、root 密码禁用，别的版本忙不应触发本行转圈。Manage/index.vue:124–135,174–190 在运行稳定后重新查询。core/Module/ModuleInstalledItem.ts 的 serviceDo 分派操作，异常提示并按终态恢复，旧操作收尾不能清掉新操作状态。
+- ADAPT 原生进度控件。实窗核对当前安装启停与重启时只在工具栏首位转圈，成功或失败后消失，其他管理操作不误触发。本次为源码前审，动态位置待实窗验证。

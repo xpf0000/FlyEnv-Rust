@@ -30,3 +30,7 @@
 按 mysql-pre 增量核对原版 Config.vue、Manage/index.vue 和启动参数。常规 MySQL 恢复 /tmp/mysql.sock 和可编辑的端口、socket，抽屉运行中使用成功色。服务操作锁持有启动、重启和维护，运行快照绑定端口与 socket，子进程退出后清空。拒绝覆盖占用路径，初始化及重置继续隔离，配置保存仅影响下次启动。MariaDB 不变。
 
 当前生产冻结 7936bb75。C2 和 C3 通过，详见[实窗和命令](../evidence/macos/mysql/README.md)。按用户截图新建配置时端口和 socket 均不显式写入，分别回退 3306 和 /tmp/mysql.sock。旧文件仅在匹配完整旧模板时按新默认读取，手工改动保留。运行端点改变后从 FlyEnv 重开 phpMyAdmin。未触碰现有数据库。
+
+### 管理抽屉的服务进度
+
+按 Manage/index.vue 和增量前审，服务请求仍由 InstalledController 持有，抽屉按安装路径显示单个进度图标，成功失败均清除。关闭抽屉不取消服务。数据库操作继续使用自己的忙状态，列表查询不在正文插入加载行。

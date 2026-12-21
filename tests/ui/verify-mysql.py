@@ -19,7 +19,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("output", type=Path)
 parser.add_argument("--mysql", type=Path, default=Path("/opt/homebrew/opt/mysql/bin/mysqld"))
 parser.add_argument("--php", type=Path)
-parser.add_argument("--scenario", choices=["management", "site", "packages", "install", "versions", "switch", "reset"], default="management")
+parser.add_argument("--scenario", choices=["transition", "management", "site", "packages", "install", "versions", "switch", "reset"], default="management")
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 server = args.mysql.resolve(strict=True)
@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
     alternate = Path("/opt/local/lib/mysql57/bin/mysqld").resolve()
     alt_key = quote(str(alternate), safe="")
     alt_pid = home / "mysql/data-5.7/.flyenv-server.pid"
-    if args.scenario in ("packages", "versions", "switch", "management"):
+    if args.scenario in ("packages", "versions", "switch", "management", "transition"):
         (home / "settings.json").write_text('{"locale":"zh-CN","theme":"light","accent":"#409eff"}')
     if args.scenario == "install":
         assert server.is_relative_to("/opt/homebrew/Cellar/mysql")
@@ -116,7 +116,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
         brew.write_bytes((Path(__file__).resolve().parents[1] / "fixtures/mysql-catalog/brew").read_bytes())
         brew.chmod(0o700)
         env["PATH"] = str(root) + os.pathsep + env["PATH"]
-    custom = args.scenario in ("management", "site", "reset")
+    custom = args.scenario in ("transition", "management", "site", "reset")
     address = Path(f"/tmp/flyenv app-{port}.sock" if custom else "/tmp/mysql.sock")
     edit_socket = ""
     if custom:
@@ -126,7 +126,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
                        paste("common-socket", str(address)))
     with session() as steps:
         steps(start)
-        if args.scenario == "management":
+        if args.scenario in ("management", "transition"):
             steps('await app.setViewport(1451,1055)\nawait app.wait(300)\n')
         if args.scenario == "versions":
             expected = ["9.6.0", "8.4.13", "5.7.44"]
@@ -149,7 +149,49 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
                   'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
                   paste("common-port", str(port)) + press("config-save") + wait("notice-close") +
                   press("notice-close") + press("tab-service") + press("select-" + key))
-        if args.scenario == "install":
+        if args.scenario == "transition":
+            steps(press("tab-config") + wait("mysql-config-editor") + press("tab-common") + wait("common-port") +
+                  edit_socket + 'await app.press("role:checkbox[port]")\nawait app.paste("id:common-port",{text:"0"})\n'
+                  'await app.keyboard.press("mod+a")\n' + paste("common-port", str(port)) +
+                  press("config-save") + wait("notice-close") + press("notice-close") + press("tab-service") + manage + ready)
+            for action in ("start", "restart", "stop"):
+                during = (press("mysql-restart" if action == "restart" else "mysql-toggle") +
+                      wait("mysql-transition") +
+                      'expect(app.count("id:mysql-toggle")).toBe(0)\n'
+                      'expect(app.count("id:mysql-restart")).toBe(0)\n'
+                      'expect(app.enabled("id:mysql-add")).toBe(false)\n'
+                      'expect(app.enabled("id:mysql-close")).toBe(true)\n'
+                      'expect(app.enabled("id:mysql-admin")).toBe(true)\n'
+                      'expect(app.layout("id:mysql-transition").x < app.layout("id:mysql-add").x).toBe(true)\n'
+                      'expect(app.texts().some(t=>t.startsWith("加载中") || t.startsWith("Loading"))).toBe(false)\n' +
+                      shot(action))
+                if action == "stop" and series != "5.7":
+                    # 8.0 can exit before AppKit returns from press(). Hold only this
+                    # temporary server to observe the pending request, never the UI.
+                    process = int(pid.read_text().strip())
+                    command = subprocess.check_output(["ps", "-p", str(process), "-o", "command="], text=True)
+                    if not (command.startswith(str(server) + " ") and f"--datadir={pid.parent} " in command
+                            and f"--socket={address} " in command):
+                        raise AssertionError("Unexpected test server")
+                    os.kill(process, signal.SIGSTOP)
+                    try:
+                        steps(during)
+                    finally:
+                        os.kill(process, signal.SIGCONT)
+                else:
+                    steps(during)
+                steps(ready + wait("mysql-toggle") +
+                      'expect(app.count("id:mysql-transition")).toBe(0)\n' +
+                      f'expect(app.count("id:mysql-restart")).toBe({int(action != "stop")})\n')
+                assert pid.exists() == (action != "stop")
+            with socket.socket() as occupied:
+                occupied.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                occupied.bind(("127.0.0.1", port))
+                occupied.listen()
+                steps(press("mysql-toggle") + ready + wait("mysql-toggle") +
+                      'expect(app.count("id:mysql-transition")).toBe(0)\n' + shot("failed-start"))
+                assert not pid.exists()
+        elif args.scenario == "install":
             # Only this private test manager advertises this synthetic release.
             change = "change-brew-mysql%408.91"
             terminal = "brew-task-terminal"
