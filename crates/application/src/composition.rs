@@ -1261,6 +1261,47 @@ pub fn legacy_transfer_route() -> String {
 }
 
 #[cfg(unix)]
+fn select_pgadmin_python<'a>(
+    rows: impl Iterator<Item = (&'a Path, &'a str, bool)>,
+) -> Option<&'a Path> {
+    // Apple's developer-tools shim refuses venv --copies. Keep it only as
+    // a last resort for reopening a deployment that is already on disk.
+    rows.enumerate()
+        .filter_map(|(index, (bin, version, preferred))| {
+            let version = flyenv_postgresql::pgadmin_python_version(version)?;
+            let shim = cfg!(target_os = "macos") && bin == Path::new("/usr/bin/python3");
+            // Preserve the first preferred match, then highest unpreferred version.
+            let fallback = (!preferred).then_some(version);
+            Some(((!shim, preferred, fallback, std::cmp::Reverse(index)), bin))
+        })
+        .max_by_key(|(priority, _)| *priority)
+        .map(|(_, bin)| bin)
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn pgadmin_prefers_copy_capable_python_over_system_shim() {
+    let system = Path::new("/usr/bin/python3");
+    let preferred = Path::new("/fixture/3.12/python3");
+    let newer = Path::new("/fixture/3.13/python3");
+    let rows = [
+        (system, "3.9.6", true),
+        (newer, "3.13.3", false),
+        (preferred, "3.12.12", true),
+        (Path::new("/fixture/3.14/python3"), "3.14", true),
+    ];
+    assert_eq!(select_pgadmin_python(rows.into_iter()), Some(preferred));
+    assert_eq!(
+        select_pgadmin_python(rows[..2].iter().copied()),
+        Some(newer)
+    );
+    assert_eq!(
+        select_pgadmin_python(rows[..1].iter().copied()),
+        Some(system)
+    );
+}
+
+#[cfg(unix)]
 fn resolve_pgadmin_python(registry: &ModuleRegistry) -> Result<flyenv_postgresql::PythonBinding> {
     use crate::installed::{InstalledQuery, ListStatus, ListTarget, QueryMode};
     let module = registry.get("python")?;
@@ -1287,22 +1328,18 @@ fn resolve_pgadmin_python(registry: &ModuleRegistry) -> Result<flyenv_postgresql
     if prefs.get_preferences()?.dirs != before.dirs {
         return Err(Error::new("superseded", "Python scan directories changed"));
     }
-    let compatible: Vec<_> = list
-        .items
-        .iter()
-        .filter_map(|r| flyenv_postgresql::pgadmin_python_version(&r.version).map(|v| (r, v)))
-        .collect();
-    let bin = compatible
-        .iter()
-        .find(|(r, _)| r.in_environment)
-        .or_else(|| compatible.iter().max_by_key(|(_, v)| *v))
-        .map(|(r, _)| r.bin.clone())
-        .ok_or_else(|| {
-            Error::new(
-                "python",
-                "Install a verified Python 3.9–3.13 to open pgAdmin",
-            )
-        })?;
+    let bin = select_pgadmin_python(
+        list.items
+            .iter()
+            .map(|row| (row.bin.as_path(), row.version.as_str(), row.in_environment)),
+    )
+    .map(Path::to_path_buf)
+    .ok_or_else(|| {
+        Error::new(
+            "python",
+            "Install a verified Python 3.9–3.13 to open pgAdmin",
+        )
+    })?;
     let current = bin.clone();
     let identity = flyenv_platform::version_cache::Fingerprint::read(&bin)?;
     Ok(flyenv_postgresql::PythonBinding {
