@@ -17,6 +17,9 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
     if env::var_os(CHILD).is_none() {
         let tmp = tempfile::tempdir().unwrap();
         fs::write(tmp.path().join("isolated-test"), "").unwrap();
+        // macOS resolves brew through a login shell, which may reorder inherited PATH.
+        fs::create_dir(tmp.path().join("Cellar")).unwrap();
+        fs::write(tmp.path().join(".zshrc"), "export PATH=\"$HOME:$PATH\"\n").unwrap();
         for name in ["brew", "port"] {
             let source = Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../tests/fixtures/mongodb-catalog")
@@ -28,6 +31,9 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
         assert!(
             Command::new(env::current_exe().unwrap())
                 .env(CHILD, tmp.path())
+                .env("HOME", tmp.path())
+                .env("ZDOTDIR", tmp.path())
+                .env("FLYENV_DATA_ROOT", tmp.path().join("legacy"))
                 .env("PATH", format!("{}:/usr/bin:/bin", tmp.path().display()))
                 .args([
                     "--exact",
@@ -93,7 +99,8 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
             0
         );
     }
-    assert_eq!(catalog("brew").unwrap_err().code, "tapMissing");
+    let missing = catalog("brew").unwrap_err();
+    assert_eq!(missing.code, "tapMissing", "{}", missing.message);
     assert_eq!(
         open("node", "brew", "tap", "mongodb/brew", "", true, false)
             .unwrap_err()

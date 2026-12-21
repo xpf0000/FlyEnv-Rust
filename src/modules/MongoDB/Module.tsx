@@ -49,6 +49,7 @@ export function createMongoModule(sessions: TerminalSessions): ModuleDefinition 
       if (ok && current()) navigation.scanned(list.selected())
       return ok
     }
+    const ServerLog = files.log
     const noSelection = async () => { throw new Error(t("notSelected")) }
     const tabs = [
       {id: "service", title: () => t("service"), page: () => <ServiceManager showServiceStatus={false} provider={provider} onNavigate={catalogs.options.length ? navigation.choose : undefined}
@@ -58,7 +59,9 @@ export function createMongoModule(sessions: TerminalSessions): ModuleDefinition 
       {id: "logs", title: () => t("accessLog"), page: () => <If when={!!list.current()} else={
         <LogView monacoLayout editorId="mongodb-log" label={t("accessLog")} missingFile
           read={noSelection} reveal={noSelection} clear={noSelection} fail={fail} />
-      }>{files.log()}</If>},
+      }>
+        <ServerLog />
+      </If>},
     ]
     return {
       page: () => <ModulePage id="mongodb-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,

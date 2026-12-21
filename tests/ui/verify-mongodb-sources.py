@@ -122,6 +122,8 @@ for mode in (["system", "controlled"] if args.mode == "both" else [args.mode]):
         env.update(HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1", HOMEBREW_NO_ENV_HINTS="1", LC_ALL="C")
         if mode == "controlled":
             private.mkdir()
+            env.update(ZDOTDIR=str(private_home), FLYENV_TEST_MANAGERS=str(private))
+            (private_home / ".zshrc").write_text('export PATH="$FLYENV_TEST_MANAGERS:$PATH"\n')
             (private / "Cellar").mkdir()
             (private / "isolated-test").touch()
             for name in ["brew", "port"]:
