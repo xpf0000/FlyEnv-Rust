@@ -93,7 +93,7 @@ export function combinedVersions(def: Definition, sessions: TerminalSessions, cu
           </View>
         </View>
         <View class="ml-3 shrink">
-          <Segments id={key + "-source"} joined="small" onCard value={active()} onChange={active.set}
+          <Segments id={key + "-source"} joined="small" itemHeight={22} onCard value={active()} onChange={active.set}
             items={[
               { value: "local", title: t("local") },
               ...catalogs.options.map(value => ({ value, title: titles[value] })),

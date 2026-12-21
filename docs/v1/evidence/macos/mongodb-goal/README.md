@@ -94,3 +94,9 @@ P1–P3 在 macOS arm64 的 App.tsx 复验。[修复](repair/zh-repair.png)显�
 P2 在 macOS arm64 App.tsx 运行 python3 tests/ui/verify-mongodb-sources.py --mode controlled --screenshots-dir "$OUT"。私有管理器、真实 PTY。安装分支首次误计之前的 tap 对话框，改成比较增量。补齐夹具的 v2 信息、过期列表和安装收据后，安装和卸载均显示成功。取消修复没有执行，[失败 19](inline/repair-failed.png)保留日志，再试时离页并返回同一终端，命令没有重复。[完成](inline/repair-finished.png)后点确定[回表](inline/repair-refreshed.png)，对应行恢复安装。失败不再误判刷新失败，重试仅清除上一次任务自己的结果通知。未改系统信任或软件包。
 
 修复通知后，Node 测试替身首次缺少 notice，补齐后 node --experimental-transform-types tests/architecture/homebrew-updates.mjs 在工作区和独立暂存版本均通过。cargo test --locked -p flyenv-application --test mongodb_packages 1/1、tsc、nsh check App.tsx、架构与自检、迁移检查通过。独立后审 /root/post 复核终端、失败恢复及通知归属，APPROVED。
+
+## 来源按钮高度
+
+P4 增量。原版 c39c72d 的 VersionManager/index.vue 使用 small 单选组。用户两张 2× 截图和原版 1200-port 取样一致，目标是内部 22 pt 加上下各 1 pt 边框。原生原先含边框 22 pt。仅 VersionManager 的独立及组合来源栏指定内高，其他 Segments 维持默认值。表格及按钮事件不变。
+
+macOS arm64 执行 python3 tests/ui/verify-mongodb-goal.py "$OUT" 1200 --only port 和 800 --only port，均退出 0。两个 Tab 各 22 pt，组高 24 pt。[英文浅色](source-height/mongodb-1200-port.png)选中底色 44 物理像素，边框合计 4 像素，与原版等高。标题栏中心纵坐标相差 0.5 pt，保留原有居中布局。[中文深色](source-height/mongodb-800-port.png)及在用调试窗口也通过高度断言。tsc、nsh check App.tsx、架构和迁移检查通过。

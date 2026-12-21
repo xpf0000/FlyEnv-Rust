@@ -81,7 +81,7 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
           <View class="justify-center">
             <Segments
               id="version-source"
-              joined="small" onCard
+              joined="small" itemHeight={22} onCard
               value={(extra() ? p.provider.extra?.id : source()) ?? ""}
               onChange={choose}
               items={[

@@ -80,6 +80,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mongo-", dir="/tmp") as tmp:
                 assert log.read_bytes() == b""
             print("log PASS", flush=True)
         if args.only in (None, "port"):
-            step(press("tab-versions") + press("tab-port") + wait("change-port-mongodb")
+            step(press("tab-versions") + wait("tab-brew") + wait("tab-port")
+                 + 'expect(app.layout("id:version-source").height).toBe(24)\n'
+                 + 'expect(app.layout("id:tab-brew").height).toBe(22)\n'
+                 + 'expect(app.layout("id:tab-port").height).toBe(22)\n'
+                 + press("tab-port") + wait("change-port-mongodb")
                  + 'await app.waitFor("text:6.0.7")\n' + shot("port"))
             print("port PASS", flush=True)

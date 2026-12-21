@@ -57,6 +57,7 @@ export interface Choice {
 export function Segments(p: {
   items: Choice[]
   joined?: boolean | "small"
+  itemHeight?: number
   onCard?: boolean
   value: string
   onChange: (v: string) => void
@@ -79,6 +80,7 @@ export function Segments(p: {
             disabled={item().disabled}
             selected={p.value === item().value}
             onPress={() => p.onChange(item().value)}
+            style={p.itemHeight ? { height: p.itemHeight } : undefined}
             class={
               (item().disabled ? "opacity-40 " : "") +
               (small() ? (p.onCard ? "h-5 px-[11px] border-r border-input " : "h-5 px-[11px] ") : p.joined ? "h-[30px] border-r border-input px-[15px] " : "h-7 rounded-lg px-3 ") +

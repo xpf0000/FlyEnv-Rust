@@ -84,7 +84,7 @@
       },
       {
         "id": "P4",
-        "check": "双尺寸 MacPorts 表格和默认页签",
+        "check": "双尺寸 MacPorts 表格、默认页签和来源按钮含边框高度 24 pt",
         "result": "PASSED",
         "level": "AppKit + OS",
         "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
