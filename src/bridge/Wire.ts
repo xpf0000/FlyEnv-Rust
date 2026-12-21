@@ -238,7 +238,7 @@ export interface PackageManagers {
   port: boolean
 }
 export type PackageSource = "brew" | "port"
-export type CatalogChange = "tap" | "install" | "uninstall"
+export type CatalogChange = "tap" | "install" | "uninstall" | "trust"
 export interface CatalogProgram {
   path: string
   elevated: boolean

@@ -24,6 +24,13 @@ function shellArgument(value: string) {
   return /^[a-zA-Z0-9_@%+=:,./-]+$/.test(value) ? value : "'" + value.replaceAll("'", "'\\''") + "'"
 }
 
+export function trustCommand(row: PackageRow, tap?: string, program?: CatalogProgram) {
+  if (!tap || !program?.path || program.elevated || row.installationKnown || row.version ||
+      !row.name.startsWith(tap + "/") || !/^[a-z0-9_.+-]+\/[a-z0-9_.+-]+\/[a-z0-9][a-z0-9_.+@-]*$/i.test(row.name))
+    return ""
+  return shellArgument(program.path) + " trust --formula " + row.name
+}
+
 export function packageCommand(source: Manager, row: PackageRow, program?: CatalogProgram) {
   const name = row.name
   if (

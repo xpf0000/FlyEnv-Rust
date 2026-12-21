@@ -389,7 +389,8 @@ fn serialize_bridge_contracts() {
         json!([
             CatalogChange::Tap,
             CatalogChange::Install,
-            CatalogChange::Uninstall
+            CatalogChange::Uninstall,
+            CatalogChange::Trust
         ]),
     );
     let program = || CatalogProgram {

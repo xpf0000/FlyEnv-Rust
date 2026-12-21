@@ -33,6 +33,12 @@ case "$1" in
             rows="$rows${rows:+,}{\"full_name\":\"$name\",\"versions\":{\"stable\":\"$version\"},\"installed\":$installed}"
         done
         printf '[%s]\n' "$rows" ;;
+    trust)
+        [ "$#" -eq 3 ] && [ "$2" = --formula ] && [ "$3" = "$formula" ] || exit 89
+        [ -f "$state/restricted" ] || exit 90
+        echo "Trusting $3"
+        [ ! -f "$state/deny" ] || exit 19
+        rm "$state/restricted" ;;
     install|uninstall)
         [ "$#" -eq 4 ] && [ "$2" = --formula ] && [ "$3" = --verbose ] && [ "$4" = "$formula" ] || exit 89
         set -- "$1" "$4"

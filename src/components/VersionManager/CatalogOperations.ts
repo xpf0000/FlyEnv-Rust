@@ -5,7 +5,7 @@ import type { TerminalSessions } from "../Terminal/Sessions"
 import { confirm } from "../UI"
 import { brewUpdates, selection, type BrewUpdates } from "./brew/Updates"
 import { PackageTaskController } from "./brew/Controller"
-import { packageCommand, type Manager, type PackageSources } from "./PackageSources"
+import { packageCommand, trustCommand, type Manager, type PackageSources } from "./PackageSources"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
 
@@ -130,6 +130,18 @@ export class CatalogOperations extends PackageTaskController {
     if (this.catalogs.brew.error()?.code === "tapMissing" || data?.missingTap === this.tap)
       return this.change("brew", "tap", this.tap, "", "brew tap " + this.tap, data?.program?.path)
   }
+  repair(row: PackageRow) {
+    const brew = this.catalogs.brew
+    const data = brew.data()
+    if (!this.active || this.brewBusy() || brew.loading() || brew.error() || !data?.rows.includes(row)) return
+    const command = trustCommand(row, this.tap, data.program)
+    if (!command || !data.program) return
+    return this.change("brew", "trust", row.name, "", command, data.program.path, async () => {
+      const loaded = await this.catalogs.load("brew", true)
+      return loaded && !!brew.data()?.rows.some(item =>
+        item.name === row.name && item.installationKnown && !!item.version)
+    })
+  }
   async run(source: Manager, row: PackageRow) {
     const program = this.catalogs[source].data()?.program
     const command = packageCommand(source, row, program)
@@ -157,7 +169,7 @@ export class CatalogOperations extends PackageTaskController {
   }
   private change(
     source: Manager,
-    action: "tap" | "install" | "uninstall",
+    action: CatalogOpen["target"]["action"],
     name: string,
     version: string,
     command: string,
@@ -166,7 +178,7 @@ export class CatalogOperations extends PackageTaskController {
   ) {
     const key = [source, action, name, version].join(":")
     return this.runTask(
-      action === "tap" ? "install" : action,
+      action === "tap" || action === "trust" ? "install" : action,
       {
         namespace: this.owner.module,
         key,
@@ -186,7 +198,7 @@ export class CatalogOperations extends PackageTaskController {
           name: source === "brew" ? "Homebrew" : "MacPorts",
           run: refresh ?? (() => this.catalogs.load(source, true)),
         },
-        ...(action === "tap" ? [] : [{ name: t("installed"), run: this.owner.installed }]),
+        ...(action === "tap" || action === "trust" ? [] : [{ name: t("installed"), run: this.owner.installed }]),
       ],
     )
   }

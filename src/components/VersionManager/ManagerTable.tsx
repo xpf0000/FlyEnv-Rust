@@ -6,7 +6,7 @@ import { locale, registerMessages, t } from "../../lang/index"
 import { fail, notify } from "../../core/Notification"
 import type { VersionManagerProvider } from "./Provider"
 import { Action, button, Empty, faint, font, Tip } from "../UI/index"
-import { packageCommand, type Manager, type ManagerCatalog } from "./PackageSources"
+import { packageCommand, trustCommand, type Manager, type ManagerCatalog } from "./PackageSources"
 import { CleanupOldVersions } from "./brew/CleanupOldVersions"
 
 registerMessages("managerCatalog", {
@@ -31,10 +31,10 @@ registerMessages("managerCatalog", {
   partialEmpty: ["No packages could be confirmed.", "未能确认软件包信息。"],
   tap: ["Add official tap {tap}", "添加官方 tap {tap}"],
   trustHelp: [
-    "Homebrew only returned names for some formulas from {tap}. Review the source before running a copied trust command in Terminal, then refresh.",
-    "Homebrew 尚未信任 {tap} 中的部分配方，只能显示名称。请先核实来源，再在终端执行对应的信任命令并刷新。"
+    "Homebrew does not trust some formulas from {tap}. Repair runs a command in the built-in terminal to trust only the selected formula.",
+    "Homebrew 尚未信任 {tap} 中的部分配方。点击“修复”并确认后，内置终端将只为当前配方添加信任。"
   ],
-  trustCopy: ["Copy trust command", "复制信任命令"],
+  repair: ["Repair", "修复"],
   trustRequired: ["Trust required", "待信任"],
   tapMissing: ["The official Homebrew tap is missing.", "尚未添加官方 Homebrew tap。"],
   confirm: ["Run this package operation?\n{command}", "执行以下软件包操作？\n{command}"],
@@ -82,9 +82,8 @@ export function ManagerTable(p: {
   const width = signal(640)
   const port = () => p.manager === "port"
   const formulaNames = () => !port() && !!p.operations?.showFormulaNames
-  const restricted = (row: {name: string; version: string; installationKnown: boolean}) =>
-    !port() && !!p.operations?.tap && !row.installationKnown && !row.version &&
-    row.name.startsWith(p.operations.tap + "/") && /^[a-z0-9_.+-]+\/[a-z0-9_.+-]+\/[a-z0-9][a-z0-9_.+@-]*$/i.test(row.name)
+  const restricted = (row: Parameters<typeof trustCommand>[0]) =>
+    !port() && !!p.operations?.repair && !!trustCommand(row, p.operations.tap, p.catalog.data()?.program)
   const presence = () => port() && !!p.operations?.portPresenceOnly
   effect(() => {
     if (port() || !p.catalog.data() || p.catalog.error() || p.catalog.loading()) return
@@ -208,7 +207,7 @@ export function ManagerTable(p: {
                 // the pinned manager path and exact arguments used by the PTY.
                 const displayName = () => formulaNames() && row().name.startsWith(p.operations?.tap + "/")
                   ? row().name.split("/").pop()! : row().name
-                const trust = () => restricted(row()) ? "brew trust --formula " + row().name : ""
+                const trust = () => port() || !p.operations?.repair ? "" : trustCommand(row(), p.operations.tap, p.catalog.data()?.program)
                 const command = () => {
                   const program = p.catalog.data()?.program
                   return packageCommand(p.manager, row(), port() && !presence() && !program?.elevated ? program : undefined)
@@ -329,12 +328,12 @@ export function ManagerTable(p: {
                             <Text class={actionText}>{t(row().installed.length ? "uninstall" : "install")}</Text>
                           </Button>
                         }>
-                          <Button testID={"copy-trust-" + encodeURIComponent(row().name)}
-                            accessibilityLabel={t("managerCatalog.trustCopy") + " · " + row().name}
+                          <Button testID={"repair-trust-" + encodeURIComponent(row().name)}
+                            accessibilityLabel={t("managerCatalog.repair") + " · " + row().name}
                             tooltip={<PackageTip text={trust()} />} class="min-h-5 max-w-full justify-center focus-visible:outline disabled:opacity-50"
                             disabled={!!p.catalog.error() || p.catalog.loading() || busy()}
-                            onPress={() => void copy(trust())}>
-                            <Text class={actionText}>{t("managerCatalog.trustCopy")}</Text>
+                            onPress={() => p.operations?.repair?.(row())}>
+                            <Text class={actionText}>{t("managerCatalog.repair")}</Text>
                           </Button>
                         </If>
                       </TableCell>

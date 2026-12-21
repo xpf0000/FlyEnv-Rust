@@ -121,6 +121,7 @@ pub enum CatalogChange {
     Tap,
     Install,
     Uninstall,
+    Trust,
 }
 
 #[derive(Deserialize, Serialize)]

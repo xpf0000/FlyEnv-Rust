@@ -142,7 +142,41 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
             "catalogChanged"
         );
     }
-    fs::remove_file(state.join("restricted")).unwrap();
+    let trust = |name: &str| open("mongodb", "brew", "trust", name, "", true, false);
+    assert_eq!(
+        open("mongodb", "brew", "trust", restricted, "", false, false)
+            .unwrap_err()
+            .message,
+        "terminal.confirmation_required"
+    );
+    for name in [
+        "mongodb/brew",
+        "other/tap/mongodb-community",
+        "mongodb/brew/mongosh",
+    ] {
+        assert_eq!(trust(name).unwrap_err().code, "argument");
+    }
+    assert_eq!(
+        open("mongodb", "port", "trust", restricted, "", true, false)
+            .unwrap_err()
+            .code,
+        "argument"
+    );
+    assert_eq!(
+        trust("mongodb/brew/mongodb-enterprise").unwrap_err().code,
+        "catalogChanged"
+    );
+    assert!(
+        !fs::read_to_string(state.join("calls"))
+            .unwrap()
+            .contains("brew trust")
+    );
+    fs::write(state.join("deny"), "").unwrap();
+    assert_eq!(finish(&trust(restricted).unwrap()), 19);
+    assert!(state.join("restricted").exists());
+    fs::remove_file(state.join("deny")).unwrap();
+    assert_eq!(finish(&trust(restricted).unwrap()), 0);
+    assert_eq!(trust(restricted).unwrap_err().code, "catalogChanged");
     for (source, name, version) in [
         ("brew", "mongodb/brew/mongodb-community@7.0", "7.0.34"),
         ("port", "mongodb", "6.0.7"),
@@ -204,6 +238,11 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
     }
     let log = fs::read_to_string(state.join("calls")).unwrap();
     assert!(log.contains("port clean -v mongodb\nport uninstall --follow-dependents -v mongodb"));
-    assert!(!log.contains("brew trust"));
+    assert_eq!(
+        log.lines()
+            .filter(|call| call.starts_with("brew trust"))
+            .collect::<Vec<_>>(),
+        vec!["brew trust --formula mongodb/brew/mongodb-community@7.0"; 2]
+    );
     app.shutdown().unwrap();
 }

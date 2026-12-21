@@ -48,7 +48,7 @@ def system(steps, env):
     if metadata.returncode:
         assert "untrusted tap" in metadata.stderr, metadata.stderr
         steps(wait("brew-trust-help") + "".join(
-            f'expect(app.count("id:copy-trust-{key}") + app.count("id:change-brew-{key}")).toBe(1)\n'
+            f'expect(app.count("id:repair-trust-{key}") + app.count("id:change-brew-{key}")).toBe(1)\n'
             for key in (quote(name, safe="") for name in names))
             + "".join(f'await app.waitFor("text:{name.split("/")[-1]}")\n' for name in names)
             + shot("mongodb-brew-diagnostic.png")
@@ -103,19 +103,28 @@ def controlled(steps, private):
         assert not state.exists()
     # One rejected formula must not hide the independently readable sibling.
     (private / "restricted").touch()
-    copy = "copy-trust-" + quote(name, safe="")
+    repair = "repair-trust-" + quote(name, safe="")
     other = "change-brew-" + quote("mongodb/brew/mongodb-enterprise", safe="")
-    steps(click("tab-brew") + click("catalog-refresh") + wait(copy) + wait(other)
+    steps(click("tab-brew") + click("catalog-refresh") + wait(repair) + wait(other)
           + f'expect(app.count("id:{brew}")).toBe(0)\n'
           + f'await app.waitUntil(()=>app.enabled("id:{other}"))\n' + shot("mixed-trust.png"))
-    (private / "restricted").unlink()
-    steps(click("catalog-refresh") + wait(brew) + f'expect(app.count("id:{copy}")).toBe(0)\n')
+    steps('app.onDialog(()=>"Cancel")\n' + click(repair))
+    assert "brew trust" not in (private / "calls").read_text()
+    assert (private / "restricted").exists()
+    command = shlex.quote(str(private / "brew")).replace("'\"'\"'", "'\\''") + " trust --formula " + name
+    steps('app.onDialog(()=>"Confirm")\n' + click(repair) + wait("terminal-hide")
+          + 'expect(app.dialogs().some(dialog=>Object.values(dialog).some(value=>'
+          + 'typeof value==="string" && value.includes('+json.dumps(command)+')))).toBe(true)\n'
+          + 'await app.wait(500)\n' + shot("repair-terminal.png")
+          + click("terminal-hide") + wait(brew) + f'expect(app.count("id:{repair}")).toBe(0)\n'
+          + shot("repair-refreshed.png"))
+    assert not (private / "restricted").exists()
     calls = (private / "calls").read_text().splitlines()
     assert calls.count("brew tap mongodb/brew") == 1
     assert calls.count("brew install --formula --verbose " + name) == calls.count("brew uninstall --formula --verbose " + name) == 1
     assert calls.count("port clean -v mongodb") == 2
     assert "port uninstall --follow-dependents -v mongodb" in calls
-    assert not any("trust" in line for line in calls)
+    assert [line for line in calls if line.startswith("brew trust")] == ["brew trust --formula " + name]
 
 
 for mode in (["system", "controlled"] if args.mode == "both" else [args.mode]):

@@ -53,7 +53,27 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Prepare
         notices: Default::default(),
     };
     let path = bin.to_owned();
-    let args = if target.action == Change::Tap {
+    let args = if target.action == Change::Trust {
+        if target.source != PackageSource::Brew
+            || target.manager_path.is_none()
+            || !target.version.is_empty()
+            || spec.official_brew.is_none()
+            || spec.brew_lookup != flyenv_module_api::package_catalog::BrewLookup::Versioned
+            || !brew::allowed(&target.name, spec)
+        {
+            return Err(Error::new("argument", "Invalid formula trust request"));
+        }
+        // Only a freshly discovered restricted row is eligible. Never trust a whole tap.
+        let catalog = brew::catalog(spec, &reader)?;
+        let row = catalog
+            .rows
+            .into_iter()
+            .find(|row| {
+                row.name == target.name && !row.installation_known && row.version.is_empty()
+            })
+            .ok_or_else(|| Error::new("catalogChanged", "Formula no longer requires trust"))?;
+        vec!["trust".into(), "--formula".into(), row.name]
+    } else if target.action == Change::Tap {
         let official = spec
             .official_brew
             .ok_or_else(|| Error::new("argument", "No official tap declared"))?;

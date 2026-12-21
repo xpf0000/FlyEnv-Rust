@@ -49,6 +49,7 @@ export interface VersionManagerProvider {
     loadBrew?(): void
     setupBrew?(chinese: boolean): void
     prepare?(): void
+    repair?(row: PackageRow): void
     run?(source: Manager, row: PackageRow): void
     updates?: BrewUpdates
     ownBrewTerminal?(): boolean
