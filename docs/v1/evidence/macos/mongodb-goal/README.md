@@ -76,3 +76,13 @@ D4 复测真实私有 npm 安装与[提示](dbgate-installing.png)，手动关�
 - P1–P3 按上文 mongodb_packages 与 verify-mongodb-sources.py 两种模式重测。系统返回 8 个[受限配方](first-open/zh-brew.png)，只显示可验证的名称。保留原始诊断悬停，提供单条 brew trust --formula 命令复制，未执行授信。隔离[混合状态](first-open/mixed-trust.png)验证已授权行可用、受限行无安装入口、刷新解除限制后恢复。PTY 测试额外验证伪造空版本请求安装和卸载均拒绝。未改系统包，未在真实系统执行授信后的安装。
 - 独立后审 /root/post 指出截断使配方难以区分。通过 MongoDB 的 showFormulaNames 调整列宽，去掉重复前缀，完整来源保留在命令中。重新检查 1200 与 [800 窗口](first-open/brew-narrow.png)及中文调试窗口，增量终审 APPROVED。
 - cargo test --locked -p flyenv-core --lib package_manager::catalog 首次两项失败，恢复其他来源原有的缺失行诊断后 42/42。cargo test --locked -p flyenv-application --test mongodb_packages 1/1。cargo clippy --locked -p flyenv-core --no-deps --lib -- -D warnings、tsc、nsh check App.tsx、架构和迁移检查通过。没有新桥接字段。
+
+## 单配方信任修复
+
+ed04a9f1 按用户要求替代上节复制命令的交互。原版 c39c72d 仅有添加 tap。独立前审 /root/pre 核对原版内置终端路径和现有任务边界，后审 /root/post 已批准实际改动与截图。
+
+P1–P3 在 macOS arm64 的 App.tsx 复验。[修复](repair/zh-repair.png)显示精确命令，确认后由 CatalogOperations 和 TerminalSessions 管理互斥、隐藏和退出回收。terminal.catalogOpen 新增 CatalogChange.trust，Rust 校验管理器路径、官方配方族及当前受限行，固定参数 trust --formula 和完整名称。命令结束后重新读取目录和该行版本。未修改本机信任设置。
+
+- cargo test --locked -p flyenv-application --test mongodb_packages 通过。私有管理器与真实 PTY 验证拒绝未确认、整 tap、其他来源及过期目标，退出 19 后重试成功。原安装卸载及旧客户端仍通过。
+- python3 tests/ui/verify-mongodb-sources.py --mode controlled --screenshots-dir "$OUT" 通过。取消无执行，确认只执行一次，带单引号的管理器路径与预览一致。[内置终端退出 0](repair/repair-terminal.png)，[列表自动恢复安装按钮](repair/repair-refreshed.png)。真实中文窗口仅只读展示。
+- python3 scripts/check-wire.py --write --self-test 通过，82 个类型和 600 个方法。架构及负例自检、迁移检查、目标 Clippy --no-deps、tsc 和 nsh check App.tsx 均通过。

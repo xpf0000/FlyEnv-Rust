@@ -70,14 +70,14 @@
       },
       {
         "id": "P2",
-        "check": "两来源窗口安装卸载、tap 取消和确认、混合信任状态与刷新",
+        "check": "两来源窗口安装卸载、tap 取消和确认、混合信任、单配方修复确认与终端退出刷新",
         "result": "PASSED",
         "level": "AppKit + fixture",
         "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
       },
       {
         "id": "P3",
-        "check": "系统目录只读查询、未信任配方名称与逐项恢复提示、真实权限预览",
+        "check": "系统目录只读查询、未信任配方名称与逐项修复入口、真实权限预览",
         "result": "PASSED",
         "level": "AppKit + OS",
         "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"

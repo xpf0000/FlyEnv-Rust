@@ -4,7 +4,7 @@
 
 ## COMPLETE — MongoDB macOS V1
 
-当前修复 a105e4d9，见[首次进入与未信任来源复验](../evidence/macos/mongodb-goal/README.md#首次进入与未信任来源复验)。原验收生产代码冻结 20cd66c84c102476bffddf0083b91694bab6be6a，正式 App.tsx 开发宿主 SHA256 93755d446c922c083a9ec43cced4ffbc57e0c35eaf5c0463d25034406226ee29。行为 VERIFIED 5/5，断言 PASSED 20/20，未通过与阻塞均为 0。整项 CLOSED 0、DELTA 4、NEW 1。
+当前修复 [ed04a9f1 单配方信任修复](../evidence/macos/mongodb-goal/README.md#单配方信任修复)，首次选版修复 a105e4d9，见[首次进入与未信任来源复验](../evidence/macos/mongodb-goal/README.md#首次进入与未信任来源复验)。原验收生产代码冻结 20cd66c84c102476bffddf0083b91694bab6be6a，正式 App.tsx 开发宿主 SHA256 93755d446c922c083a9ec43cced4ffbc57e0c35eaf5c0463d25034406226ee29。行为 VERIFIED 5/5，断言 PASSED 20/20，未通过与阻塞均为 0。整项 CLOSED 0、DELTA 4、NEW 1。
 
 [前审](../reviews/mongodb-goal-pre.md)已核实。子项沿用 [受管身份与数据](../evidence/macos/mongodb-owner.md) 的文件归属、[安装](../evidence/macos/mongodb-installed.md) 的持久化格式、[面板](../evidence/macos/mongodb-dbgate.md) 的认证与停止、[软件来源](../evidence/macos/mongodb-sources.md) 的受控命令校验。DELTA 覆盖服务行、版本表、DbGate 跨页、日志和直接消费者。NEW 受管 YAML 安全选项。Windows ZIP 与 mongosh.exe 不适用。
 
