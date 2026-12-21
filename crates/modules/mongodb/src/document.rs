@@ -8,7 +8,7 @@ use flyenv_module_api::{
 };
 use flyenv_platform::{discovery::version_components, process::version_output};
 use flyenv_shared::{Error, Result, lock};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::{
     fs,
     io::Write,
@@ -28,33 +28,9 @@ pub(super) struct Documents {
     pub log: PathBuf,
     pub data: PathBuf,
 }
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct Options {
-    pub storage: Storage,
-    #[serde(default)]
-    pub net: Network,
-    #[serde(default)]
-    pub system_log: Logging,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct Storage {
-    pub db_path: PathBuf,
-}
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct Network {
-    pub port: Option<u16>,
-    pub bind_ip: Option<String>,
-    pub ipv6: Option<bool>,
-}
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct Logging {
-    pub destination: Option<String>,
-    pub log_append: Option<bool>,
-}
+mod options;
+use options::Options;
+
 impl Documents {
     pub fn template(&self) -> Result<String> {
         let path = self.data.to_str().ok_or_else(|| {
@@ -67,7 +43,7 @@ impl Documents {
     pub fn options(&self, text: &str) -> Result<Options> {
         let cfg:Options=serde_yaml_ng::from_str(text).map_err(|e|{
             let line=e.location().map_or(0,|l|l.line());
-            Error::new("config",format!("Invalid or unsupported MongoDB configuration at line {line}. Supported sections: storage.dbPath, net.port/bindIp/ipv6, systemLog.destination/logAppend"))
+            Error::new("config",format!("Invalid or unsupported MongoDB configuration at line {line}. Supported sections: storage, net, systemLog, security, replication, operationProfiling"))
         })?;
         if cfg.storage.db_path != self.data
             || cfg
@@ -96,6 +72,7 @@ impl Documents {
                 ));
             }
         }
+        cfg.validate()?;
         Ok(cfg)
     }
 }
@@ -217,13 +194,22 @@ impl LogProvider for MongoModule {
         files::read_log(&doc.log, &self.owner.path, kind, cursor)
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
+        self.clear_bound(kind, None)
+    }
+    fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
+        self.clear_bound(kind, Some(id))
+    }
+}
+
+impl MongoModule {
+    fn clear_bound(&self, kind: &str, id: Option<&str>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
         if kind.starts_with("dbgate") {
             let path = self.dbgate.log(kind)?;
-            return files::clear_log(&path, path.parent().unwrap(), kind);
+            return files::clear_module_log(&path, path.parent().unwrap(), kind, id);
         }
         let doc = self.documents(Some(kind))?;
-        files::clear_log(&doc.log, &self.owner.path, kind)
+        files::clear_module_log(&doc.log, &self.owner.path, kind, id)
     }
 }
 

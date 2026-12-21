@@ -69,7 +69,7 @@ fn select(app: &AppContext, bins: &[PathBuf; 2], idx: usize) {
         json!({"dirs":dirs,"notes":{},"selected":bins[idx]}),
     );
 }
-fn query(shell: &PathBuf, home: &std::path::Path, port: u16, value: &str, insert: bool) {
+fn evaluate(shell: &PathBuf, home: &std::path::Path, port: u16, js: &str) -> Value {
     let mut command = if let Some(node) = env::var_os("FLYENV_TEST_MONGOSH_NODE") {
         let mut c = std::process::Command::new(node);
         c.arg(shell);
@@ -77,14 +77,6 @@ fn query(shell: &PathBuf, home: &std::path::Path, port: u16, value: &str, insert
     } else {
         std::process::Command::new(shell)
     };
-    let init = if insert {
-        format!("db.records.insertOne({{_id:'owner',value:'{value}'}});")
-    } else {
-        String::new()
-    };
-    let js = format!(
-        "{init}print(JSON.stringify([db.adminCommand({{ping:1}}).ok,db.records.findOne({{_id:'owner'}}).value]))"
-    );
     let out = command
         .env("HOME", home)
         .env("XDG_CONFIG_HOME", home)
@@ -92,9 +84,9 @@ fn query(shell: &PathBuf, home: &std::path::Path, port: u16, value: &str, insert
         .args([
             "--quiet",
             "--norc",
-            &format!("mongodb://127.0.0.1:{port}/fixture?serverSelectionTimeoutMS=3000"),
+            &format!("mongodb://127.0.0.1:{port}/fixture?directConnection=true&serverSelectionTimeoutMS=3000"),
             "--eval",
-            &js,
+            js,
         ])
         .output()
         .unwrap();
@@ -103,10 +95,19 @@ fn query(shell: &PathBuf, home: &std::path::Path, port: u16, value: &str, insert
         "mongosh failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
-    assert_eq!(
-        String::from_utf8_lossy(&out.stdout).trim(),
-        format!("[1,\"{value}\"]")
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+fn query(shell: &PathBuf, home: &std::path::Path, port: u16, value: &str, insert: bool) {
+    let init = if insert {
+        format!("db.records.insertOne({{_id:'owner',value:'{value}'}});")
+    } else {
+        String::new()
+    };
+    let js = format!(
+        "{init}print(JSON.stringify([db.adminCommand({{ping:1}}).ok,db.records.findOne({{_id:'owner'}}).value]))"
     );
+    assert_eq!(evaluate(shell, home, port, &js), json!([1, value]));
 }
 
 #[test]
@@ -312,5 +313,85 @@ fn invalid_restart_preserves_running_owner_and_a_changed_selection_cancels_relau
         assert_eq!(handle.join().unwrap().unwrap_err().code, "superseded");
     });
     assert!(call(&app, "mongodb.status", json!({}))["pid"].is_null());
+    app.shutdown().unwrap();
+}
+
+#[test]
+#[ignore = "requires real mongod 7 and 8 plus mongosh"]
+fn managed_yaml_is_validated_and_effective_in_mongod() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app = AppContext::open(tmp.path().join("app data")).unwrap();
+    let bins = bins();
+    let dirs = bins.iter().map(|b| b.parent().unwrap()).collect::<Vec<_>>();
+    call(&app, "mongodb.scan", json!({"dirs":dirs}));
+    let shell = PathBuf::from(env::var_os("FLYENV_TEST_MONGOSH").unwrap());
+    for (idx, bin) in bins.iter().enumerate() {
+        select(&app, &bins, idx);
+        let doc = call(&app, "mongodb.configRead", json!({}));
+        let template = doc["text"].as_str().unwrap();
+        let port = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        for invalid in [
+            "security: {keyFile: /outside}",
+            "security: {authorization: enabled}\nreplication: {replSetName: local}",
+            "processManagement: {fork: true}",
+            "operationProfiling: {slowOpSampleRate: 1.1}",
+            "  unixDomainSocket: {pathPrefix: /outside}",
+        ] {
+            let args = json!({"text":format!("{template}{invalid}\n"),"revision":doc["revision"]});
+            assert_eq!(
+                app.request("mongodb.configSave", &args.to_string())
+                    .unwrap_err()
+                    .code,
+                "config"
+            );
+        }
+        assert_eq!(call(&app, "mongodb.configRead", json!({})), doc);
+        let base = template
+            .replace(
+                "logAppend: true",
+                "logAppend: true\n  logRotate: reopen\n  verbosity: 1",
+            )
+            .replace(
+                "storage:",
+                "storage:\n  wiredTiger:\n    engineConfig: {cacheSizeGB: 0.5}",
+            );
+        let text = format!(
+            "{base}  port: {port}\n  maxIncomingConnections: 512\noperationProfiling: {{mode: slowOp, slowOpThresholdMs: 173, slowOpSampleRate: 0.5}}\n"
+        );
+        let mut revision = doc["revision"].clone();
+        for (extra, js, expected) in [
+            (
+                "",
+                "const p=db.adminCommand({getCmdLineOpts:1}).parsed; print(JSON.stringify([p.storage.wiredTiger.engineConfig.cacheSizeGB,p.systemLog.logRotate,p.systemLog.verbosity,p.net.maxIncomingConnections,p.operationProfiling.slowOpThresholdMs,p.operationProfiling.slowOpSampleRate,p.operationProfiling.mode]))",
+                json!([0.5, "reopen", 1, 512, 173, 0.5, "slowOp"]),
+            ),
+            (
+                "security: {authorization: enabled}\n",
+                "try {db.runCommand({find:'records'}); print(0)} catch(e) {print(e.code)}",
+                json!(13),
+            ),
+            (
+                "replication: {replSetName: local}\n",
+                "print(JSON.stringify(db.adminCommand({getCmdLineOpts:1}).parsed.replication.replSetName))",
+                json!("local"),
+            ),
+        ] {
+            let saved = call(
+                &app,
+                "mongodb.configSave",
+                json!({"text":format!("{text}{extra}"),"revision":revision}),
+            );
+            revision = saved["revision"].clone();
+            let running = call(&app, "mongodb.start", json!({"bin":bin}));
+            assert_eq!(running["state"], "running");
+            let observed = evaluate(&shell, tmp.path(), port, js);
+            call(&app, "mongodb.stop", json!({}));
+            assert_eq!(observed, expected);
+        }
+    }
     app.shutdown().unwrap();
 }

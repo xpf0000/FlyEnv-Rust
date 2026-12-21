@@ -8,7 +8,7 @@ use flyenv_platform::process::OwnedProcess;
 use flyenv_shared::{Error, Result, lock};
 use std::{
     fs::{self, File},
-    net::{Ipv4Addr, Ipv6Addr, TcpListener},
+    net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener},
     path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},
@@ -16,6 +16,7 @@ use std::{
 
 pub(super) struct Runtime {
     private: tempfile::TempDir,
+    endpoint: SocketAddr,
     pidfile: PathBuf,
 }
 
@@ -130,11 +131,13 @@ impl MongoModule {
         let receipt = private.path().join("child.pid");
         let socket = private.path().join(format!("mongodb-{port}.sock"));
         let effective = private.path().join("runtime.conf");
-        let yaml=serde_yaml_ng::to_string(&serde_json::json!({
-            "storage":{"dbPath":doc.data},
-            "net":{"bindIp":addresses.join(","),"ipv6":options.net.ipv6.unwrap_or(false),"port":port},
-            "systemLog":{"destination":"file","logAppend":options.system_log.log_append.unwrap_or(false)}
-        })).map_err(|_| Error::new("config","Could not render the private MongoDB configuration"))?;
+        let endpoint = if addresses.contains(&"127.0.0.1") {
+            SocketAddr::from((Ipv4Addr::LOCALHOST, port))
+        } else {
+            SocketAddr::from((Ipv6Addr::LOCALHOST, port))
+        };
+        let bind_ip = addresses.join(",");
+        let yaml = options.runtime(bind_ip, port)?;
         fs::write(&effective, yaml)?;
         let args = vec![
             "--config".into(),
@@ -165,6 +168,7 @@ impl MongoModule {
             service.attach(child);
             *lock(&self.runtime)? = Some(Runtime {
                 private,
+                endpoint,
                 pidfile: pidfile.clone(),
             });
         }
@@ -204,6 +208,24 @@ impl MongoModule {
 }
 
 impl ServiceProvider for MongoModule {
+    fn database_tcp_endpoint(&self, expected: &ServiceStatus) -> Result<Option<SocketAddr>> {
+        let mut owner = lock(&self.service)?;
+        let state = owner.observe("MongoDB")?;
+        if state.state != Phase::Running
+            || state.generation != expected.generation
+            || state.bin != expected.bin
+            || state.pid != expected.pid
+            || !owner.has_child()
+        {
+            return Err(Error::new("superseded", "MongoDB instance changed"));
+        }
+        let runtime = lock(&self.runtime)?;
+        let active = runtime
+            .as_ref()
+            .ok_or_else(|| Error::new("service", "MongoDB endpoint unavailable"))?;
+        Ok(Some(active.endpoint))
+    }
+
     fn status(&self) -> Result<ServiceStatus> {
         let (state, stopped) = {
             let mut service = lock(&self.service)?;
@@ -307,6 +329,7 @@ mod tests {
         *lock(&mongo.runtime).unwrap() = Some(Runtime {
             private,
             pidfile: marker.clone(),
+            endpoint: SocketAddr::from((Ipv4Addr::LOCALHOST, 27017)),
         });
         assert_ne!(mongo.clean_observed_stop(prior).unwrap().generation, prior);
         assert!(path.is_dir() && marker.exists());

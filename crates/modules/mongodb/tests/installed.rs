@@ -1,6 +1,6 @@
 #![cfg(unix)]
 use flyenv_module_api::{
-    module::InstallationProvider,
+    module::{InstallationProvider, LogProvider},
     preferences::{VersionPreferences, VersionPreferencesProvider},
 };
 use flyenv_mongodb::MongoModule;
@@ -57,5 +57,24 @@ fn scan_selects_mongod_and_keeps_distinct_binary_paths() {
             })
             .unwrap();
         assert_eq!(Path::new(&pref.selected), bin);
+    }
+    let kind = mongo.document_target(None).unwrap().kind;
+    let log = root.join("mongodb/mongodb-7.0.log");
+    fs::write(&log, "old").unwrap();
+    let before = mongo.read_log(&kind, None).unwrap().cursor.unwrap();
+    fs::rename(&log, log.with_extension("old")).unwrap();
+    fs::write(&log, "replacement").unwrap();
+    assert_eq!(
+        mongo.clear_confirmed(&kind, &before.id).unwrap_err().code,
+        "conflict"
+    );
+    assert_eq!(fs::read_to_string(&log).unwrap(), "replacement");
+    let current = mongo.read_log(&kind, None).unwrap().cursor.unwrap();
+    mongo.clear_confirmed(&kind, &current.id).unwrap();
+    assert_eq!(fs::metadata(log).unwrap().len(), 0);
+    for name in ["dbgate-start-out", "dbgate-start-error", "dbgate"] {
+        let path = mongo.read_log(name, None).unwrap().path;
+        fs::write(&path, name).unwrap();
+        assert_eq!(mongo.read_log(name, None).unwrap().text, name);
     }
 }

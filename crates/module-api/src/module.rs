@@ -70,6 +70,13 @@ pub struct LocalDatabaseEndpoint {
 }
 
 pub trait ServiceProvider: Send + Sync {
+    /// A TCP-only database can report its live listener without inventing a user or socket.
+    fn database_tcp_endpoint(
+        &self,
+        _status: &ServiceStatus,
+    ) -> Result<Option<std::net::SocketAddr>> {
+        Ok(None)
+    }
     fn database_endpoint(&self, _status: &ServiceStatus) -> Result<Option<LocalDatabaseEndpoint>> {
         Ok(None)
     }

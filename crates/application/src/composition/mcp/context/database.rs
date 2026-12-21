@@ -14,6 +14,7 @@ pub(super) const FLAGS: &[&str] = &[
 
 #[derive(Default)]
 pub(super) struct Settings {
+    pub(super) tcp: Option<std::net::SocketAddr>,
     runtime_user: Option<&'static str>,
     port: String,
     socket: String,
@@ -146,6 +147,9 @@ impl Settings {
     }
 
     fn port(&self, flag: &str) -> u64 {
+        if let Some(endpoint) = self.tcp {
+            return u64::from(endpoint.port());
+        }
         let default = match flag {
             "mysql" | "mariadb" => 3306,
             "postgresql" => 5432,
@@ -229,7 +233,11 @@ impl Settings {
         out["user"] = json!(self.runtime_user.or(user));
         // libpq accepts a socket directory as host. A matching TCP port
         // might belong to another server when only the Unix socket is active.
-        out["host"] = if self.runtime_user.is_some() {
+        out["host"] = if let Some(endpoint) = self.tcp {
+            hints["host"] = json!("runtime");
+            hints["port"] = json!("runtime");
+            json!(endpoint.ip())
+        } else if self.runtime_user.is_some() {
             json!(self.socket)
         } else {
             json!("127.0.0.1")
