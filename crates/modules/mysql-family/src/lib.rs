@@ -254,18 +254,28 @@ impl SoftwareModule for SqlModule {
         let mut operations = vec![ModuleOperation::new("documentTarget", |r: Selected| {
             let _guard = lock(&self.files)?;
             let mut doc = match r.bin {
-                Some(bin) => self.documents(&bin)?,
+                Some(ref bin) => self.documents(bin)?,
                 None => self.selected(None)?,
             };
-            {
-                let text = if doc.config.try_exists()? {
-                    self.config_file(&doc)?.text
-                } else {
-                    String::new()
-                };
-                // An invalid document must still open in the source editor.
-                doc.target.socket = doc.endpoint(&text).map(|e| e.1).unwrap_or_default();
+            // The running MariaDB toolbar reports the endpoint in use even if
+            // an external edit has already changed the next start's address.
+            if self.family == Family::Mariadb && r.bin.is_some() {
+                let state = lock(&self.service)?.observe(self.family.name())?;
+                if state.bin.as_ref() == Some(&doc.bin)
+                    && state.state == flyenv_module_api::service::Phase::Running
+                    && let Some((_, socket)) = lock(&self.active_endpoint)?.as_ref()
+                {
+                    doc.target.socket.clone_from(socket);
+                    return Ok(doc.target);
+                }
             }
+            let text = if doc.config.try_exists()? {
+                self.config_file(&doc)?.text
+            } else {
+                String::new()
+            };
+            // An invalid document must still open in the source editor.
+            doc.target.socket = doc.endpoint(&text).map(|e| e.1).unwrap_or_default();
             Ok(doc.target)
         })];
         operations.extend(self.management_operations());

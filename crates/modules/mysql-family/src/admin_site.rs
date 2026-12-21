@@ -101,7 +101,7 @@ fn install(ctx: &InstallContext) -> Result<()> {
 }
 
 // Never let PHP silently use a different installation's default socket.
-const DISABLED: &str = "<?php\nhttp_response_code(503); exit('Open phpMyAdmin from the running MySQL instance in FlyEnv.');\n";
+const DISABLED: &str = "<?php\nhttp_response_code(503); exit('Open phpMyAdmin from the running database instance in FlyEnv.');\n";
 
 impl SqlModule {
     pub(super) fn bind_admin_site(&self, socket: &Path) -> Result<PathBuf> {
@@ -141,7 +141,7 @@ fn configuration(path: &str) -> String {
 // FlyEnv private MySQL socket
 if (@filetype('{path}') !== 'socket') {{
     http_response_code(503);
-    exit('The FlyEnv MySQL instance is stopped.');
+    exit('The FlyEnv database instance is stopped.');
 }}
 $cfg['AllowArbitraryServer'] = false;
 $cfg['Servers'][1]['auth_type'] = 'cookie';
@@ -156,12 +156,19 @@ $cfg['VersionCheck'] = false;
 // A shared socket can later be occupied by an unrelated server.
 fn bound_configuration(path: &str, inode: u64) -> String {
     configuration(path).replacen("// FlyEnv private MySQL socket", &format!(
-        "// FlyEnv MySQL socket\nif (@fileinode('{path}') !== {inode}) {{ http_response_code(503); exit('The FlyEnv MySQL instance is stopped.'); }}"
+        "// FlyEnv MySQL socket\nif (@fileinode('{path}') !== {inode}) {{ http_response_code(503); exit('The FlyEnv database instance is stopped.'); }}"
     ), 1)
 }
 
+fn legacy_message(text: &str) -> String {
+    text.replace(
+        "exit('The FlyEnv database instance is stopped.');",
+        "exit('The FlyEnv MySQL instance is stopped.');",
+    )
+}
+
 fn managed_configuration(text: &str, directory: &Path) -> bool {
-    if text == DISABLED {
+    if text == DISABLED || text == DISABLED.replace("database instance", "MySQL instance") {
         return true;
     }
     let Some(path) = text.lines().find_map(|line| {
@@ -180,7 +187,8 @@ fn managed_configuration(text: &str, directory: &Path) -> bool {
         .and_then(|(_, rest)| rest.split_once(')'))
         .and_then(|(value, _)| value.parse::<u64>().ok())
     {
-        return text == bound_configuration(path, inode);
+        let expected = bound_configuration(path, inode);
+        return text == expected || text == legacy_message(&expected);
     }
     // Previous releases only generated private, series-specific bindings.
     let socket = Path::new(path);
@@ -192,7 +200,7 @@ fn managed_configuration(text: &str, directory: &Path) -> bool {
             .and_then(|name| name.strip_suffix(".sock"))
             .and_then(|series| series.split_once('.'))
             .is_some_and(|(major, minor)| numeric(major) && numeric(minor))
-        && text == configuration(path)
+        && (text == configuration(path) || text == legacy_message(&configuration(path)))
 }
 
 #[cfg(test)]
@@ -204,6 +212,8 @@ mod tests {
         let old = configuration("/private/tmp/flyenv-db-test/5.7.sock");
         let bound = bound_configuration("/tmp/custom !== db.sock", 123);
         assert!(managed_configuration(&bound, directory));
+        assert!(managed_configuration(&legacy_message(&bound), directory));
+        assert!(managed_configuration(&legacy_message(&old), directory));
         assert!(!managed_configuration(&(bound + "// edited"), directory));
         assert!(managed_configuration(DISABLED, directory));
         assert!(managed_configuration(&old, directory));

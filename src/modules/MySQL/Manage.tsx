@@ -41,6 +41,7 @@ export default function Manage(p: {
   onBusy(value: boolean): void
   client?: Client
 }) {
+  const engine = p.family === "mariadb" ? "MariaDB" : "MySQL"
   const client = p.client ?? new ModuleClient<Installation, Operations>(p.family ?? "mysql")
   const { bin, version, installDir } = p.item
   const settings = signal(false)
@@ -92,7 +93,7 @@ export default function Manage(p: {
     finally { setBusy(false) }
   }
   const start = async () => {
-    if (!running() && !await p.list.serviceAction("start", bin)) throw new Error(tr("stopped"))
+    if (!running() && !await p.list.serviceAction("start", bin)) throw new Error(tr("stopped", { engine }))
     if (!running()) throw new Error(tr("changed"))
     const current = owner()
     // Bind retries to the generation we just started, never an unrelated restart.
@@ -174,7 +175,7 @@ export default function Manage(p: {
         <If when={running()} else={
           <View class="items-center pt-10 gap-5">
             <Image src={colorScheme() === "dark" ? emptyDark : emptyLight} class="w-40 h-[174px]" />
-            <Text class="text-sm text-muted-foreground">{tr("stopped")}</Text>
+            <Text class="text-sm text-muted-foreground">{tr("stopped", { engine })}</Text>
           </View>
         }>
           <ManageTable rows={rows()} version={revision()} selected={selected()} select={selected.set} locked={locked()} edit={edit}

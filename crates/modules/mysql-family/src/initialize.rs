@@ -208,9 +208,24 @@ impl SqlModule {
         // MariaDB's normal install creates passwordless root aliases for the machine and IPs.
         // Seed a single socket-only account, then change it to password authentication below.
         let mut init = if let Some(script) = &doc.initializer {
+            let base = if doc.prefix.parent() == Some(Path::new("/opt/local/lib"))
+                && !doc.prefix.join("share").try_exists()?
+            {
+                let name = doc
+                    .prefix
+                    .file_name()
+                    .ok_or_else(|| Error::new("path", "Missing MacPorts package name"))?;
+                install_base(
+                    &doc.prefix,
+                    &Path::new("/opt/local/share").join(name),
+                    stage.path(),
+                )?
+            } else {
+                doc.prefix.clone()
+            };
             let mut cmd = Command::new(script);
             cmd.arg("--no-defaults")
-                .arg(format!("--basedir={}", doc.prefix.display()))
+                .arg(format!("--basedir={}", base.display()))
                 .arg(format!("--datadir={}", data.display()))
                 .args([
                     "--auth-root-authentication-method=socket",
@@ -318,4 +333,50 @@ impl SqlModule {
         fs::rename(&data, &doc.data)?;
         Ok(())
     }
+}
+
+// Legacy MacPorts scripts resolve resources relative to --basedir. Keep the
+// view inside the private bootstrap stage and never modify the installed tree.
+fn install_base(prefix: &Path, share: &Path, stage: &Path) -> Result<PathBuf> {
+    use std::os::unix::fs::symlink;
+    if !share.is_dir() {
+        return Err(Error::new(
+            "installation",
+            format!("Missing MacPorts database resources: {}", share.display()),
+        ));
+    }
+    let base = stage.join("basedir");
+    fs::create_dir(&base)?;
+    symlink(prefix.join("bin"), base.join("bin"))?;
+    symlink(share, base.join("share"))?;
+    if prefix.join("lib").is_dir() {
+        symlink(prefix.join("lib"), base.join("lib"))?;
+    }
+    Ok(base)
+}
+
+#[test]
+fn macports_bootstrap_view_is_temporary() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let prefix = root.path().join("lib/mariadb-11.4");
+    let share = root.path().join("share/mariadb-11.4");
+    let stage = tempfile::tempdir_in(root.path())?;
+    fs::create_dir_all(prefix.join("bin"))?;
+    assert!(install_base(&prefix, &share, stage.path()).is_err());
+    fs::create_dir_all(&share)?;
+    fs::write(share.join("tables.sql"), "fixture")?;
+    let view = install_base(&prefix, &share, stage.path())?;
+    assert_eq!(
+        view.join("bin").canonicalize()?,
+        prefix.join("bin").canonicalize()?
+    );
+    assert_eq!(
+        fs::read_to_string(view.join("share/tables.sql"))?,
+        "fixture"
+    );
+    stage.close()?;
+    assert!(!view.exists());
+    assert!(!prefix.join("share").exists());
+    assert!(share.join("tables.sql").is_file());
+    Ok(())
 }

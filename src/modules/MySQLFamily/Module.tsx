@@ -6,7 +6,7 @@ import VersionManager from "../../components/VersionManager/Index"
 import type { JSX } from "nsh"
 import type { InstalledController } from "../../core/Module/ModuleInstalledItem"
 import type { DocumentController } from "../../core/Module/DocumentController"
-import { Image, platform, signal } from "nsh"
+import { Image, cleanup, platform, signal, Text } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
@@ -20,9 +20,10 @@ import { messageError, notify } from "../../core/Notification"
 import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
 import { registerMessages, t } from "../../lang"
-import type { Operations } from "../../bridge/MySQLFamilyWire"
+import type { DocumentTarget, Operations } from "../../bridge/MySQLFamilyWire"
 
 registerMessages("mysqlFamily", {
+  socket: ["Unix socket ({series}) · {path}", "Unix 套接字（{series}） · {path}"],
   manage: ["Manage", "管理"],
   log: ["Log", "日志"],
   slow: ["Slow Log", "慢日志"],
@@ -102,12 +103,19 @@ function createSqlModule(server: (typeof servers)[number], sessions: TerminalSes
       site.open(service?.state === "running" && service.bin
         ? {bin: service.bin, generation: service.generation} : undefined)
     }
+    const socketOwner = () => {
+      const service = list.service()
+      return !mysql && service?.state === "running" && service.bin ? [{bin: service.bin, generation: service.generation}] : []
+    }
     const tools = () => <>
       <Button testID="mysql-phpmyadmin" accessibilityLabel="phpMyAdmin"
         class={button + " size-8 ml-2"} tooltip={<Tip text="phpMyAdmin" fileTool />}
         disabled={site.busy()} onPress={() => openSite()}>
         <Image src={phpMyAdmin} class="size-[29px]" />
       </Button>
+      <Each of={socketOwner()} key={owner => owner.generation}>
+        {owner => <SocketDetails id={id} bin={owner().bin} read={target} />}
+      </Each>
     </>
     const tabs = [
       { id: "service", title: () => t("service"), page: () => <ServiceManager spacious showServiceStatus={false} provider={provider} tools={tools} onNavigate={navigation.choose} /> },
@@ -151,4 +159,23 @@ function createSqlModule(server: (typeof servers)[number], sessions: TerminalSes
       dispose: () => { packages?.dispose(); catalogs.dispose(); list.invalidate() },
     }
   })
+}
+
+function SocketDetails(p: { id: string; bin: string; read(bin: string): Promise<DocumentTarget> }) {
+  const label = signal("")
+  const failed = signal(false)
+  let mounted = true
+  cleanup(() => { mounted = false })
+  void p.read(p.bin).then(result => {
+    if (mounted) label.set(t("mysqlFamily.socket", { series: result.series, path: result.socket }))
+  }).catch(cause => {
+    if (mounted) {
+      label.set(String(cause))
+      failed.set(true)
+    }
+  })
+  return <If when={!!label()}>
+    <Text testID={p.id + "-socket"} class={"select-text flex-1 min-w-0 text-xs " + (failed() ? "text-destructive" : "text-muted-foreground")}
+      style={{ numberOfLines: 1, textOverflow: "ellipsis-middle" }}>{label()}</Text>
+  </If>
 }

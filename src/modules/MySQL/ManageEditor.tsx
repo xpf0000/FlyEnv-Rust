@@ -23,6 +23,7 @@ export function ManageEditor(p: {
   const database = signal(""), account = signal(mode === "add" ? "" : user), password = signal(p.editor.password)
   const charset = signal("utf8mb4"), collation = signal("default"), directory = signal(p.directory)
   const error = signal("")
+  const engine = p.family === "mariadb" ? "MariaDB" : "MySQL"
   const title = () => mode === "add" || mode === "dir" ? tr(mode) : tr("change", { user })
   const cancel = () => { if (!p.busy) p.close() }
   const run = async (task: () => Promise<void>) => {
@@ -47,7 +48,7 @@ export function ManageEditor(p: {
       await client.specific("saveBackupDir", { ...p.editor.owner, backupDir: directory() })
     } else {
       if (!password()) throw new Error(tr("password"))
-      if (reset && !await confirm(tr("reset"), tr("resetConfirm", { user }))) return
+      if (reset && !await confirm(tr("reset"), tr("resetConfirm", { user, engine }))) return
       p.checkOwner()
       const target = reset ? await p.start() : p.editor.owner
       await client.specific(reset ? "resetPassword" : "savePassword", { ...target, user, password: password() })
@@ -92,7 +93,7 @@ export function ManageEditor(p: {
       </If>
     </View>
     <If when={mode === "root" || mode === "save" || mode === "reset"}>
-      <Text class="text-xs text-muted-foreground">{tr("hint")}</Text>
+      <Text class="text-xs text-muted-foreground">{tr("hint", { engine })}</Text>
     </If>
     <If when={!!error()}><Text testID="mysql-form-error" class="text-sm text-destructive">{error()}</Text></If>
     <View class="mt-3 flex-row gap-3 justify-end">
