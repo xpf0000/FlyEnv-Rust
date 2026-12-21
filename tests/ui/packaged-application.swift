@@ -48,6 +48,10 @@ if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--launch" {
 
 guard CommandLine.arguments.count == 5,
       let pid = Int32(CommandLine.arguments[1]) else { exit(2) }
+let postgresPicker = CommandLine.arguments[3] == "choose-private-folder"
+    && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        .deletingLastPathComponent(), prefix: "flyenv-postgresql-goal-")
 let flutterPicker = CommandLine.arguments[3] == "choose-private-folder"
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
@@ -176,7 +180,7 @@ let imagePicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
         }
     }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
+      (postgresPicker || flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -445,15 +449,15 @@ func confirmPanel(accepting titles: [String], matching destination: (AXUIElement
 func choosePrivateFolder() -> Int32 {
     let requested = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let fixture = requested.deletingLastPathComponent()
-    guard flutterPicker || llamaPicker || sslPicker || imagePicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
+    guard postgresPicker || flutterPicker || llamaPicker || sslPicker || imagePicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
           requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
           (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    if flutterPicker || llamaPicker || sslPicker || imagePicker {
+    if postgresPicker || flutterPicker || llamaPicker || sslPicker || imagePicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }
-    let titles = ["Open", "Choose", "Select"] + (flutterPicker ? ["打开", "选取", "选择"] : [])
+    let titles = ["Open", "Choose", "Select"] + (postgresPicker || flutterPicker ? ["打开", "选取", "选择"] : [])
     let navigation = navigatePanel(to: requested, accepting: titles)
     guard navigation == 0 else { return navigation }
     guard confirmPanel(accepting: titles, matching: { panel in

@@ -17,6 +17,7 @@ parser.add_argument("--redis-fixtures", type=Path, help="Fixture output of verif
 parser.add_argument("--startup-fixture", type=Path, help="Saved native group snapshot to open in the original editor")
 parser.add_argument("--node-fixtures", type=Path, help="Directory with wide.json and narrow.json project rows")
 parser.add_argument("--mysql-family-fixtures", type=Path, help="Actual MySQL/MariaDB selected rows and config/error/slow snapshots")
+parser.add_argument("--postgresql-extension", action="store_true", help="Capture only the stopped 17 pgvector drawer with local Homebrew 17/18 rows")
 parser.add_argument("--postgresql-fixtures", type=Path, help="profiles.json and private config/default/log files for 17 and 18")
 parser.add_argument("--elasticsearch-fixtures", type=Path, help="Rows and exact private config/log snapshots from verify-elasticsearch.py")
 parser.add_argument("--mailpit-fixture", type=Path, help="Two verified installation rows, first currently selected and running")
@@ -62,7 +63,7 @@ def install_rows(tmp):
 
 
 def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=None,
-        app_log_fixtures=None, postgresql_fixtures=None, memcached_fixture=None, mysql_family_fixtures=None, apache_fixtures=None, apache_host_fixture=None, frankenphp_fixtures=None, mailpit_fixture=None, elasticsearch_fixtures=None, minio_binaries=None, etcd_fixtures=None, consul_fixtures=None, rnacos_fixtures=None, qdrant_fixtures=None, bun_deno_fixtures=None):
+        app_log_fixtures=None, postgresql_fixtures=None, memcached_fixture=None, mysql_family_fixtures=None, apache_fixtures=None, apache_host_fixture=None, frankenphp_fixtures=None, mailpit_fixture=None, elasticsearch_fixtures=None, minio_binaries=None, etcd_fixtures=None, consul_fixtures=None, rnacos_fixtures=None, qdrant_fixtures=None, bun_deno_fixtures=None, postgresql_extension=False):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-original-renderer-") as workspace:
         tmp = Path(workspace)
@@ -259,6 +260,25 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
                 shutil.copyfile(apache_fixtures / name, tmp / name)
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", "/service-renderer.mjs"))
+        elif views == "postgresql" and postgresql_extension:
+            base = "/visual-fixture/postgresql"
+            rows = []
+            for major in (18, 17):
+                binary = Path(f"/opt/homebrew/opt/postgresql@{major}/bin/pg_ctl").resolve(strict=True)
+                version = subprocess.check_output([binary, "--version"], text=True).split()[2]
+                assert version.startswith(f"{major}.")
+                rows.append(dict(version=version, bin=str(binary), path=str(binary.parent.parent) + "/",
+                                 directory=f"{base}/postgresql{major}"))
+            (tmp / "postgresql-profiles.json").write_text(json.dumps(dict(base=base, rows=rows, extension=True)))
+            # Keep the original extension menu and drawer. Replace only app creation and terminal access.
+            vite = tmp / "vite.proof.mjs"
+            vite.write_text(vite.read_text().replace(
+                'find: "@/components/ServiceManager/Pgsql/extension.vue",',
+                r'find: /^@\/(?:core\/VueExtend|util\/XTerm)$/,'
+            ).replace('replacement: resolve("fixture-adapters.mjs"),',
+                      'replacement: resolve("postgresql-files.mjs"),'))
+            index = tmp / "index.html"
+            index.write_text(index.read_text().replace("/renderer.mjs", "/postgresql-renderer.mjs"))
         elif views == "postgresql":
             if postgresql_fixtures is None:
                 parser.error("--views postgresql requires --postgresql-fixtures")
@@ -315,4 +335,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     run(args.original_checkout.resolve(), args.screenshots_dir.resolve(), args.views,
         args.redis_fixtures, args.node_fixtures, args.startup_fixture, args.app_log_fixtures,
-        args.postgresql_fixtures, args.memcached_fixture, args.mysql_family_fixtures, args.apache_fixtures, args.apache_host_fixture, args.frankenphp_fixtures, args.mailpit_fixture, args.elasticsearch_fixtures, args.minio_binaries, args.etcd_fixtures, args.consul_fixtures, args.rnacos_fixtures, args.qdrant_fixtures, args.bun_deno_fixtures)
+        args.postgresql_fixtures, args.memcached_fixture, args.mysql_family_fixtures, args.apache_fixtures, args.apache_host_fixture, args.frankenphp_fixtures, args.mailpit_fixture, args.elasticsearch_fixtures, args.minio_binaries, args.etcd_fixtures, args.consul_fixtures, args.rnacos_fixtures, args.qdrant_fixtures, args.bun_deno_fixtures, args.postgresql_extension)

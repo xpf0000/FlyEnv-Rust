@@ -1,0 +1,2 @@
+en-light 1200 800 960 /opt/homebrew/Cellar/postgresql@17/17.10/bin/pg_ctl pgvector absent
+zh-dark 800 640 640 /opt/homebrew/Cellar/postgresql@17/17.10/bin/pg_ctl pgvector absent

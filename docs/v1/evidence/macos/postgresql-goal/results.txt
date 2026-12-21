@@ -1,0 +1,36 @@
+AppKit · macOS arm64 · 6aefda20 · final attempts
+en PASS   2 attached steps
+zh PASS   2 attached steps
+commands PASS   3 attached steps
+group PASS   6 attached steps
+picker PASS   11 attached steps
+mcp PASS   7 attached steps
+vector PASS   4 attached steps
+
+test private_postgres_profiles_switch_and_reopen_without_data_conversion ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 5.19s
+
+test external_profile_binds_directory_identity_and_preserves_legacy_data ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 2.80s
+
+test service::tests::private_tuning_allows_loopback_and_rejects_unowned_configuration ... ok
+test pgadmin::tests::pinned_python_range_and_unclaimed_old_data ... ok
+test service::tests::status_leaves_retirement_to_the_in_flight_service_operation ... ok
+test discovery::managed_files_follow_verified_profile_without_initdb_or_pgadmin ... ok
+test result: ok. 4 passed; 0 failed; 2 ignored; 0 measured; 2 filtered out; finished in 0.01s
+
+test composition::mcp::context::tests::running_then_selected_then_first_and_explicit_version ... ok
+test composition::mcp::context::database::tests::mysql_maria_precedence_defaults_and_masking ... ok
+test composition::mcp::context::database::tests::sockets_and_configured_port_sources ... ok
+test composition::mcp::context::files::tests::first_existing_and_unique_managed_paths ... ok
+test composition::mcp::context::site::tests::direct_projects_tomcat_and_tls_fallback ... ok
+test composition::mcp::context::tests::service_database_and_maps_use_the_selected_installation ... ok
+test composition::mcp::context::tests::site_context_selects_runtime_and_never_discloses_key_in_urls ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 126 filtered out; finished in 0.01s
+
+test composition::pgadmin_prefers_copy_capable_python_over_system_shim ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 133 filtered out; finished in 0.00s
+
+test extension::tests::extension_tags_and_install_locations ... ok
+test extension::extension_build_in_private_prefix ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 9.34s

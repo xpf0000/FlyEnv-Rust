@@ -8,13 +8,20 @@
       "src/render/components/PostgreSql/Index.vue",
       "src/render/components/PostgreSql/Config.vue",
       "src/render/components/PostgreSql/Logs.vue",
-      "src/render/core/Module/Module.ts"
+      "src/render/core/Module/Module.ts",
+      "src/render/components/PostgreSql/setup.ts",
+      "src/render/components/PostgreSql/Module.ts",
+      "src/render/components/PostgreSql/aside.vue",
+      "src/main/core/MCPContextResolver.ts"
     ],
     "implementation": [
       "crates/modules/postgresql/src/lib.rs",
       "crates/modules/postgresql/src/service.rs",
       "crates/modules/postgresql/src/document.rs",
-      "src/modules/PostgreSQL/Module.tsx"
+      "src/modules/PostgreSQL/Module.tsx",
+      "src/modules/PostgreSQL/Profiles.tsx",
+      "crates/application/src/composition/mcp/context.rs",
+      "crates/application/src/composition/mcp/context/database.rs"
     ],
     "acceptance": "docs/v1/modules/postgresql.md",
     "depends": [
@@ -23,29 +30,99 @@
       "private Unix socket and profile identity"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/postgresql-pre.md",
-      "post": "docs/v1/reviews/postgresql-post.md"
+      "pre": "docs/v1/reviews/postgresql-goal-pre.md",
+      "post": "docs/v1/reviews/postgresql-goal-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/postgresql-service.md",
       "docs/v1/evidence/macos/postgresql-window.md",
       "docs/v1/evidence/macos/postgresql-package-sources.md",
       "docs/v1/evidence/macos/postgresql-status-retirement.md",
-      "docs/v1/evidence/macos/release-preflight-1044e6e.md"
+      "docs/v1/evidence/macos/release-preflight-1044e6e.md",
+      "docs/v1/evidence/macos/postgresql-goal/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-postgresql.py --pg-ctl /opt/homebrew/opt/postgresql@17/bin/pg_ctl /opt/homebrew/opt/postgresql@18/bin/pg_ctl",
+        "command": "python3 -B tests/ui/verify-postgresql-goal.py picker OUTPUT",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/postgresql-status-retirement.md"
+        "artifact": "docs/v1/evidence/macos/postgresql-goal/README.md"
       }
-    }
+    },
+    "assertions": [
+      {
+        "id": "S01",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "S02",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "S03",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "S04",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "S05",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "S06",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "S07",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "S08",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "S09",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      }
+    ],
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "通过系统选择器绑定外部目录，保留旧私有路径。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "Socket-only 加同号外部 TCP 实机，MCP 返回运行中私有 socket 目录并连回 SQL。",
+        "status": "RESOLVED"
+      }
+    ]
   }
 ]

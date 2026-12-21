@@ -93,9 +93,8 @@
 | 系统 hosts | 正常 Site 页可只读打开固定系统文件，预览完整站点登记将产生的 FlyEnv 条目与合并结果。真实窗口已验证历史站点、别名、损坏登记重试，系统文件身份及内容一致。类型化写入的一次性确认、取消、冲突与退出清理已在独立 Unix 进程和临时文件验收。未注册的正常窗口仍可预览。签名 Helper 部署、真实系统写入和 DNS 刷新继续验收。[预览实测](evidence/macos/system-hosts-preview.md) · [写入夹具](evidence/macos/unix-hosts-writer.md) · [独立后审](reviews/unix-helper-hosts-writer-post.md) |
 | 站点自动证书 | Nginx 1.27.5 和 Apache 2.4.66 已用普通窗口签发，真实 HTTPS 验证两个引擎、别名换代、删除和端口回收。签名包另用 Nginx 和 Caddy 验证同一私有 CA 下的签发、原生添加别名、握手证书一致和 macOS 只读查询。两个 Nginx 版本的后端另外验证同名复用和私钥错误保留既有 HTTPS。受信状态、旧 CA 显式导入与独立视觉后审继续。[窗口和实测](evidence/macos/site-auto-ssl.md) |
 | 应用日志 | 标准服务动作已写入私有应用日志。真实 Redis 的 PID、停止回执和正常窗口重开通过；独立验证滚动跟随、外部轮换、并发记录及跨进程清空。包内 Finder 已核对选中私有 app.log。非标准事件继续验收。[实测](evidence/macos/app-log.md) · [独立后审](reviews/app-log-post.md) |
-| PostgreSQL | 正常窗口运行 17.10 和 18.4，真实 SQL 写入和重开后读取同名表，保存配置后按版本重启。运行目录对应实际 postmaster，选择其他行时 PID 不变。自定义目录后端、快停回滚与拒绝跨 major 已验证。Homebrew、MacPorts 实际只读版本表及受控安装和卸载通过，数据文件保留。pgAdmin 和扩展继续迁移。[窗口](evidence/macos/postgresql-window.md) · [服务与数据](evidence/macos/postgresql-service.md) · [软件源](evidence/macos/postgresql-package-sources.md) |
+| PostgreSQL | [macOS arm64 已完成](modules/postgresql.md)，3 项行为、19 条断言。双版本、外部目录、MCP、pgAdmin 和 pgvector 见[实测](evidence/macos/postgresql-goal/README.md)。 |
 | MySQL 和 MariaDB | [MySQL macOS V1](modules/mysql.md) 已完成，用户排除具名群组。7 项行为、32 条断言通过，含 9.6 / 8.4 / 8.0 / 5.7 实机启动、可编辑 socket 与管理抽屉运行色、顶层错误提示、Homebrew 排序、内嵌终端和独立目录并发，另沿用普通服务。[MariaDB macOS V1](modules/mariadb.md) 已完成，11.8.8 与 12.3.2 实机验证，7 项行为、27 条断言通过。 |
-| pgAdmin | 真实 9.17 私有部署带 PostgreSQL 17.10 和 18.4，验证安装、运行登记、页面响应、并发、级联回收和仅 IPv6 的误绑定保护。正常窗口验证按钮、旧部署保留、可重试状态及 SQL，数据库退出回收 PID 和端口。系统浏览器和线上安装源待验。[运行证据](evidence/macos/postgresql-pgadmin.md) |
 | Apache | Homebrew 2.4.66 与系统 2.4.59 均由正常窗口切换、配置、启动，并实际返回 200 和 404、记录请求和关闭回收。候选端口争用保留前一服务。Host 已可同时登记 Apache 与 Nginx，实测同根站点分别校验证书和连接各自的 PHP-FPM，独立后审已通过双真实 TLS/FPM 和同状态截图，发现删除站点后的日志回收差异，已按稳定 ID 修复。两套真实引擎验证保留兄弟日志，失败后可安全重试。实机 Helper 待验。[前台服务实测](evidence/macos/apache-service.md) · [站点实测](evidence/macos/apache-host-sites.md) · [独立后审](reviews/apache-host-sites-post.md) |
 | Caddy | 正常窗口使用真实 2.8.4 和 2.11.2 完成配置检查、真实 HTTP、访问日志、保存后换代、重开和另行启动。启动候选在预检后失败会恢复旧服务，两套真实引擎已验证，较新的停止操作可阻止回滚。两套实际引擎验证了日志滚动、gzip 归档和原 PID 下清空并继续记录。独立复跑还验证了显式 writer 省略参数时采用真实引擎默认值，拒绝的选项有具体提示，原 PID 持续响应。站点、TLS 和静态包待验。[运行证据](evidence/macos/caddy-service.md) · [迟发失败恢复](evidence/macos/caddy-recovery.md) · [滚动实测](evidence/macos/caddy-journal.md) · [独立后审](reviews/caddy-journal-post.md) |
 | Caddy 与 FrankenPHP Site | 正常窗口已登记独立 HTTP 端口并实际运行两种服务。两套组合验证 FPM、嵌入 SAPI、同端口不同域名、代理查询串、失败保留原 PID 和指定 ID 日志的重试清理。运行态逐站链接已通过两个普通窗口的冲突和重开验证。旧数值 PHP 版本按可信列表恢复唯一匹配，歧义保留原进程与旧记录，旧 FrankenPHP 端口表单继承通过实拍。两组真实引擎与两个普通窗口已验证 HTTPS、私有 CA、用户证书、别名、端口冲突和安全回滚。系统信任、低端口和自定义旧模板待验。[HTTP](evidence/macos/caddy-sites-http.md) · [HTTPS](evidence/macos/caddy-sites-tls.md) · [TLS 独立后审](reviews/caddy-sites-tls-post.md) |
@@ -154,7 +153,6 @@ macOS 与 Linux arm64 都已从正式后端验证 Nginx、Redis 和两个 PTY �
 
 Windows x64 与 arm64 的 GNU LLVM 目标通过锁定 Rust 工作区全目标交叉检查，并链接为各自架构的 PE 工作流测试程序。MSVC 交叉试验缺少 Windows SDK 的 C 头文件。Windows 实机执行、NSH 打包及平台工作流仍为 NOT_RUN。临时标准库、编译器和目标目录已清理。[Windows 交叉预检](evidence/windows/cross-check-5ebbbed.md)
 
-PostgreSQL 修复了旧状态查询在新实例启动后错误清掉当前目录和监听归属的问题。macOS 17.10 与 18.4 已实测修复前后的真实并发重启。正常 AppKit 窗口 24 段操作通过，含两库数据、端口冲突保留当前实例和释放后直接切换。锁定 Rust 工作区 229 项通过。本轮独立复核待进行。[并发重启与正常窗口证据](evidence/macos/postgresql-status-retirement.md)
 
 [集成预检 6319a55](evidence/macos/release-preflight-6319a55.md) 已从干净源码重建，解包签名、架构、关于页、设置拒写恢复、etcd 双版独立 KV、监听回收及重开通过。此包尚不含设置 UI。
 

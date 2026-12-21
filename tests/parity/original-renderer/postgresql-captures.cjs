@@ -4,7 +4,7 @@ const path = require("node:path")
 const { createHash } = require("node:crypto")
 
 module.exports = async ({ root, w, js, until, wait }) => {
-  const { rows } = JSON.parse(fs.readFileSync(path.join(root, "postgresql-profiles.json"), "utf8"))
+  const { rows, extension } = JSON.parse(fs.readFileSync(path.join(root, "postgresql-profiles.json"), "utf8"))
   assert.deepEqual(rows.map((row) => row.version.split(".")[0]).sort(), ["17", "18"])
   async function open(selected, running, width, height, compact = false) {
     w.setContentSize(width, height)
@@ -21,6 +21,30 @@ module.exports = async ({ root, w, js, until, wait }) => {
   const header = "document.querySelector('.card-header')"
   const edit = header + ".querySelector('span.cursor-pointer + button')"
   const row = (major) => rows.find((record) => record.version.split(".")[0] === major)
+  if (extension) {
+    for (const [width, height, state] of [[1200, 800, "en-light"], [800, 640, "zh-dark"]]) {
+      await open("17", "", width, height)
+      assert.equal(await js(edit + ".disabled"), false)
+      assert.equal(await js(header + ".querySelector('span.cursor-pointer').innerText.trim()"), row("17").directory)
+      const index = rows.indexOf(row("17"))
+      await wait(400)
+      const more = "document.querySelectorAll('.el-table__row')[" + index + "].querySelector('td:last-child button.status')"
+      await js(more + ".dispatchEvent(new MouseEvent('mouseenter'))")
+      const menu = "Array.from(document.querySelectorAll('.host-list-menu')).find(el => el.offsetWidth)"
+      await until("!!" + menu)
+      await js(menu + ".lastElementChild.click()")
+      await js(more + ".dispatchEvent(new MouseEvent('mouseleave'))")
+      await until("document.querySelector('.php-extensions .el-table__row')?.innerText.includes('pgvector')")
+      assert.equal(await js("window.extensionBin"), row("17").bin)
+      assert.equal(await js("document.querySelector('.php-extensions .operation button').disabled"), false)
+      await wait(500)
+      const drawerWidth = await js("document.querySelector('.el-drawer').getBoundingClientRect().width")
+      assert.equal(drawerWidth, width * 0.8)
+      await capture("pgvector-" + width + "-" + state)
+      console.log(state, width, height, drawerWidth, row("17").bin, "pgvector absent")
+    }
+    return
+  }
   await open("17", "", 1200, 800)
   assert.equal(
     await js(header + ".querySelector('span.cursor-pointer').innerText.trim()"),

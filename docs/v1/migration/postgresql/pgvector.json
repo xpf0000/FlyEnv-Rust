@@ -1,0 +1,91 @@
+[
+  {
+    "id": "postgresql.pgvector",
+    "owner": "PostgresModule / managed pgvector PTY",
+    "source": [
+      "src/render/components/ServiceManager/EXT/index.vue",
+      "src/render/components/ServiceManager/Pgsql/extension.vue",
+      "src/render/components/PostgreSql/Extension/index.vue",
+      "src/render/components/PostgreSql/Extension/setup.ts",
+      "src/fork/module/Postgresql/index.ts"
+    ],
+    "implementation": [
+      "src/modules/PostgreSQL/Module.tsx",
+      "src/modules/PostgreSQL/Extension.tsx",
+      "crates/modules/postgresql/src/extension.rs",
+      "src/modules/PostgreSQL/contract.json"
+    ],
+    "acceptance": "docs/v1/modules/postgresql.md",
+    "depends": [
+      "verified PostgreSQL tools and pg_config",
+      "managed terminal and private build directory",
+      "GitHub version and commit"
+    ],
+    "strategy": "ADAPT",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-postgresql-goal.py vector OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/postgresql-vector.md",
+      "docs/v1/evidence/macos/postgresql-goal/README.md"
+    ],
+    "status": "VERIFIED",
+    "assertions": [
+      {
+        "id": "V01",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "V02",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "V03",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "V04",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      }
+    ],
+    "reviews": {
+      "pre": "docs/v1/reviews/postgresql-goal-pre.md",
+      "post": "docs/v1/reviews/postgresql-goal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "恢复最新标签、24 小时缓存及回退，私有构建目录取代共用路径与 sudo。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "检查工具不依赖外置卷，修正抽屉间距，重开、取消及构建失败实测。",
+        "status": "RESOLVED"
+      }
+    ]
+  }
+]

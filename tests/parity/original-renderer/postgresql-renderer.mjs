@@ -12,8 +12,12 @@ import Icon from "./src/render/components/VueSvgIcon/use.vue"
 import Symbols from "./src/render/components/VueSvgIcon/svg.vue"
 import profiles from "./postgresql-profiles.json"
 
-document.documentElement.className = "light"
-document.documentElement.lang = "en"
+const narrowExtension = profiles.extension && innerWidth === 800
+document.documentElement.className = narrowExtension ? "dark" : "light"
+document.documentElement.lang = narrowExtension ? "zh" : "en"
+if (profiles.extension) {
+  localStorage.setItem("pgvector-lasted-tag", JSON.stringify({ data: "v0.7.4", expire: Date.now() / 1000 + 60 }))
+}
 window.Server = { isWindows: false, isMacOS: true, PostgreSqlDir: profiles.base }
 window.profileSaves = 0
 window.readModel = () => editor.getModels().map((model) => model.getValue())

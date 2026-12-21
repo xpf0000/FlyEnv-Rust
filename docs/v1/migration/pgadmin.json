@@ -11,7 +11,8 @@
     "implementation": [
       "crates/modules/postgresql/src/pgadmin/mod.rs",
       "crates/modules/postgresql/src/pgadmin/registration.rs",
-      "src/modules/PostgreSQL/PgAdmin.tsx"
+      "src/modules/PostgreSQL/PgAdmin.tsx",
+      "crates/application/src/composition.rs"
     ],
     "acceptance": "docs/v1/modules/pgadmin.md",
     "depends": [
@@ -21,24 +22,81 @@
       "confirmed listener"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/pgadmin-companion-pre.md"
+      "pre": "docs/v1/reviews/postgresql-goal-pre.md",
+      "post": "docs/v1/reviews/postgresql-goal-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/postgresql-pgadmin.md"
+      "docs/v1/evidence/macos/postgresql-pgadmin.md",
+      "docs/v1/evidence/macos/postgresql-goal/README.md",
+      "docs/v1/evidence/macos/postgresql-panel/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-postgresql-pgadmin.py --pg-ctl PG17_PG_CTL --screenshots-dir OUTPUT",
+        "command": "python3 -Bu tests/ui/verify-postgresql-panel.py --pg-ctl /opt/homebrew/opt/postgresql@17/bin/pg_ctl --screenshots-dir OUTPUT",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/postgresql-pgadmin.md"
+        "artifact": "docs/v1/evidence/macos/postgresql-panel/README.md"
       }
-    }
+    },
+    "assertions": [
+      {
+        "id": "P01",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "P02",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "P03",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "P04",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "P05",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      },
+      {
+        "id": "P06",
+        "status": "PASSED",
+        "evidence": "docs/v1/evidence/macos/postgresql-goal/README.md"
+      }
+    ],
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "保留原版兼容版本、应用环境优先和运行实例登记。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "降级不能复制 venv 的系统解释器，原 PATH 冻结复测。",
+        "status": "RESOLVED"
+      }
+    ]
   }
 ]

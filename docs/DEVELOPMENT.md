@@ -80,6 +80,10 @@ Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json
 | 第三方插件 | [签名实验及宿主缺口](PLUGIN-FEASIBILITY.md) | 已有签名包正反验签；接续验证受限能力调用、装卸、撤销和后台任务回收。现有 flyenv-native 桥仅供受信任的内置页面调用。 |
 | 桌面交互和系统安装 | [终端实机范围](TERMINAL-FEASIBILITY.md)、[配置与日志](GATE-4.md) | 已有中文输入与拖选记录。系统剪贴板往返、候选窗位置、带密码交互各自需要独立证据。实际 Homebrew 安装与卸载应在允许变更的账户中验收。 |
 
+### 验证 PostgreSQL 单模块
+
+使用已有 Homebrew 17、18 和临时数据根。外部目录由原生面板直接授权，普通请求只可设置私有 profiles 子目录或复位。运行中的 MCP host 为私有 socket 目录。按[断言及命令](v1/evidence/macos/postgresql-goal/README.md)选择探针。picker 需要辅助功能及前台窗口，vector 使用隔离前缀，pgAdmin 联网探针会打开默认浏览器。冻结验收期间将截图输出到仓库外的临时目录。
+
 ### 验证 MariaDB 单模块
 
 从 [MariaDB](v1/modules/mariadb.md) 定位 [SQL](v1/evidence/macos/mariadb-management.md) 与 [实窗](v1/evidence/macos/mariadb-ui/README.md)。使用同一安装的 mariadbd、mariadb 和 mariadb-dump。设 FLYENV_TEST_MYSQL_BIN 指向 mariadbd，实窗用 --mariadb 指定服务器，verify-mysql-family.py 省略 --mysql 即只跑 MariaDB。隔离端口、配置与数据目录，共用 target 的编译和实窗串行。普通 socket 默认 /tmp/mysql.sock，测试前检查占用，跨服务并行使用独立路径。维护及初始化继续使用私有地址。
