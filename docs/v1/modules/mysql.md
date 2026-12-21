@@ -7,13 +7,13 @@
 | 队列 | 行为与责任 | 通过断言 |
 | --- | --- | --- |
 | CLOSED | mysql-family.service-profiles 的 MySQL 部分，沿用 [普通服务](mysql-family.md) 的扫描、私有目录、服务、原文和日志 | S1 |
-| DELTA | mysql.entry 正式侧栏、五个标签和管理抽屉。mysql.common 由 VersionDocuments 按系列持有草稿，保存时校验引擎并按运行实例重启 | E1–7、C1–3 |
+| DELTA | mysql.entry 正式侧栏、五个标签和管理抽屉。mysql.common 由 VersionDocuments 按系列持有草稿，保存时校验引擎并按运行实例重启 | E1–8、C1–3 |
 | NEW | mysql.packages 复用 CatalogOperations 和 BrewUpdates，Homebrew 安装直接进入内嵌终端，卸载保留确认，退出码和刷新分别处理，取消结束 PTY，系统卸载不删除受管数据 | P1–5 |
 | NEW | mysql.accounts、mysql.reset 以 bin、generation、探活身份和独占操作锁校验。凭据和备注按实际数据系列保存，更新本地记录与维护重置分开，维护退出后恢复服务 | A1、DB-ACCOUNT.1–4、R1、DB-RESET.1–2 |
 | NEW | mysql.backup 由 Rust 监管同安装 dump，按库发布不覆盖已有文件，保留成功项与脱敏错误。原版仅有导出，导回用于检验备份 | B1、DB-BACKUP.1–3 |
 | NEW | mysql.phpmyadmin 下载由 Transfer 负责，取消后清理 staging，完成后站点保存失败可复用软件重试。已有站点与受管站点分开，后者只绑定已认证的运行端点 | H1–4 |
 
-本轮 7 项 VERIFIED，31 条 PASSED，另沿用 1 项已关闭公共行为的 S1。无开放项。提交依次为 65e59826、11b26e8d、b7338706、c6f1f2ca、7135723f。用户反馈后依次补交 f1c00bf8、03f8036e、6330d175、499ae4eb。首次窗口备份前断线原因未确定，按所属 PID 清理后分步冻结验证通过。
+本轮 7 项 VERIFIED，32 条 PASSED，另沿用 1 项已关闭公共行为的 S1。无开放项。提交依次为 65e59826、11b26e8d、b7338706、c6f1f2ca、7135723f。用户反馈后依次补交 f1c00bf8、03f8036e、6330d175、499ae4eb。首次窗口备份前断线原因未确定，按所属 PID 清理后分步冻结验证通过。
 
 初始化和密码维护保留私有 socket，普通服务采用可配置 socket、回环 TCP、受限配置与单一前台进程。phpMyAdmin 新站采用非特权端口，系统 hosts 和证书沿用站点模块的显式操作。未实改系统包、系统 hosts、证书或已有站点，未验外部浏览器登录、强杀导出中宿主、其他平台与发行包。无下一模块或自动续跑任务。
 
@@ -35,8 +35,10 @@
 
 按 Manage/index.vue 和增量前审，服务请求仍由 InstalledController 持有，抽屉按安装路径显示单个进度图标，成功失败均清除。关闭抽屉不取消服务。数据库操作继续使用自己的忙状态，列表查询不在正文插入加载行。
 
-当前生产冻结 c2baa290。E7 在 5.7.44 和 8.0.46 的启动、停止、重启和失败恢复中通过。
+启停进度冻结 c2baa290。E7 在 5.7.44 和 8.0.46 的启动、停止、重启和失败恢复中通过。
 
 ### MySQL 启动失败消息
 
 按原版 MessageError 与增量前审，管理和服务共用窗口级错误提示。MySQL 安装控制器选择公共提示策略，其他模块保留现有策略。每条提示管理独立超时，关闭或到时只移除自身，历史仍可查看。保留具体错误详情，不渲染进程输出中的 HTML。
+
+当前生产冻结 e293abf9。E8 验证服务页与管理抽屉的顶层提示、去重、手动关闭与自动消失。

@@ -102,3 +102,15 @@ Reviewer /root/review。对照原版 c39c72df 的 Manage/index.vue、独立前�
 - **8.0.46 复测通过**。此前系统 socket 占用改用独立路径，55314 会话在停止瞬态捕获超时（30.3s），不计通过。复核更新后脚本，仅在非 5.7 停止截图前读取隔离 PID 并匹配二进制、临时 datadir、独立 socket，SIGSTOP 暂停该测试服务，finally 中 SIGCONT 恢复，生产请求和 UI 时序未加延迟。/tmp/mspinfinal 的 55349 会话通过，/tmp/mysql-spin-final 四图与 5.7 同位置、同恢复结果。8.0 停止图验证等待期间的显示，不能据此推断自然停服耗时。
 
 本次进度位置与成功失败恢复通过，无阻断项。以上实窗为 macOS，原版动态状态以固定源码为准，未做原版逐帧比对。
+
+### mysql.entry / mysql.accounts 启动失败提示独立后审
+
+Reviewer /root/review。对照固定原版 c39c72df、前审、5259fc88 后工作树（含新建的 src/components/UI/MessageLayer.tsx）。仅核 MySQL 及其公共提示接入。
+
+- **两处启动失败提示通过**。管理抽屉与服务页由同一 InstalledController 的失败回调进入公共 messageError。Main 与 Sheet 各提供宿主，当前最内层负责渲染，保留独立通知历史和具体错误详情。NSH 以可选中文本显示，不解释进程输出中的 HTML。原版错误文案前增加了本地化的操作失败前缀。其他模块和 MariaDB 未选择此新策略。
+- **实窗层级和关闭通过**。macOS 中文浅色、1451 × 1055，8.0.46 使用独立 socket 并用测试监听器占用本次端口。复核 /tmp/mtoastlog2 的 55737 会话与 /tmp/mysql-toast2 中 failed-start.png、service-error.png。两图均为窗口顶中红色消息，覆盖管理抽屉或服务页，正文仍显示具体端口错误。/tmp/mtoastlog3 的 55775 会话新增两处坐标断言通过，顶部 16、中心 x 725.5（容差分别小于 1、1.5）。仅一条错误，旧通知未同时出现。管理页进度已清除，叉关闭后抽屉保留。服务页提示 5 秒内自动消失。两次失败均无 PID 文件。
+- **时序按源码核对**。每条消息使用独立 3000ms 计时器，移入暂停、移出重计。Overlay 取消时关闭最新一条。长文、悬停、键盘取消、多条堆叠未独立实窗验证。上述时间上限断言不能替代精确测时。
+- **首轮回归**。首版 showServiceError={!mysql} 隐藏所有状态错误。crates/core/src/service.rs 的 OwnedService.observe 在非预期退出后返回带错误的成功结果，经 mysql-family/src/service.rs 的 status 到达 refreshStatus 成功分支，不触发操作失败回调。此路径需保留提示能力，同时避免启动失败重复显示。
+- **复审通过**。已撤销整个状态错误栏的隐藏逻辑。Installations.ts 仅在状态错误与最近已报告文案相同时抑制页脚重复展示。不同文案的后续异常退出仍可显示，控制器原状态保留。复核 /tmp/mtoastlog4 的 55853 会话与 /tmp/mysql-toast4 两图，8.0.46 两处失败路径和坐标断言再次通过。此前 55810 的 5.7.44 transition 回归通过，管理页启动失败图可见相同位置的消息。后续进程异步退出路径按源码复核，未在此轮主动终止进程。最后复核 control 开始时已清空 reported，避免后续经此入口启动时沿用上一轮的文案去重记录。此项为 55853 之后的源码核对。
+
+本次 MySQL 启动失败提示位置、层级、手动关闭及自动消失均通过，未发现本次目标范围内的阻断项。

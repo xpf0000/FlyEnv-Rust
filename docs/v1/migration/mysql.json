@@ -15,7 +15,11 @@
       "crates/modules/mysql-family/src/discovery.rs",
       "crates/modules/mysql-family/src/initialize.rs",
       "crates/modules/mysql-family/src/service.rs",
-      "src/components/ServiceManager/Index.tsx"
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/UI/MessageLayer.tsx",
+      "src/core/Notification.ts",
+      "src/app/layout/Main.tsx",
+      "src/components/ServiceManager/Installations.ts"
     ],
     "acceptance": "docs/v1/modules/mysql.md",
     "depends": [
@@ -86,6 +90,11 @@
       },
       {
         "id": "E7",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/mysql/README.md"
+      },
+      {
+        "id": "E8",
         "result": "PASSED",
         "evidence": "docs/v1/evidence/macos/mysql/README.md"
       }

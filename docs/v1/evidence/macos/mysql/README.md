@@ -73,3 +73,9 @@ P3 旧截图与只检查行存在的断言失效，以下证据替换该结论�
 既有服务占用默认 socket，首轮改用独立路径。8.0 的停止快于两次窗口采样，未将超时当作通过。python3 -B tests/ui/verify-mysql.py /tmp/mysql-spin-final --scenario transition --mysql /opt/homebrew/opt/mysql@8.0/bin/mysqld 在 55349 通过。为观察[停止中](transition-stop80.png)，测试核验独立进程命令、数据目录和 socket 后短暂暂停该子进程，finally 恢复。生产时序未变。
 
 nsh test tests/ui/MySQLManage.test.tsx --target macos 在 800 和 1200 宽度通过。nsh check、Composition.ts 类型检查、架构和迁移检查通过。沿用 Rust、安装和数据库证据，桥接和后端没有变化。
+
+### E8 启动失败消息
+
+macOS arm64，中文浅色 1451 × 1055。运行 `python3 -B tests/ui/verify-mysql.py /tmp/mysql-toast5 --scenario toast --mysql /opt/homebrew/opt/mysql@8.0/bin/mysqld`，55885 会话通过。使用隔离 socket 和临时监听器制造端口冲突。首版窗口 Overlay 被原生 Sheet 遮挡，改为最内层宿主渲染。[抽屉](toast-drawer.png)与[服务页](toast-service.png)都只显示一条错误，顶距 16，中心 x 725.5。手动关闭保留抽屉，服务页自动消失，两次均无 PID。保留实际端口错误。未修改用户的默认 socket 或服务。
+
+去重调整前另跑 `python3 -B tests/ui/verify-mysql.py /tmp/mysql-toast57 --scenario transition --mysql /opt/local/lib/mysql57/bin/mysqld`，55810 会话启停、重启及失败恢复通过。最终版通过 nsh check、../FlyEnv/node_modules/.bin/tsc -p /tmp/mysql-integration.json、python3 scripts/check-architecture.py 和 python3 scripts/check-migration.py。仅测 macOS，未实测长文、悬停、Esc 和连续堆叠。
