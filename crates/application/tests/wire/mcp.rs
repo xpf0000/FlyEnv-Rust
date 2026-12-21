@@ -232,3 +232,87 @@ fn isolated() {
     }
     fs::write(root.join("wire.json"), serde_json::to_vec(&data).unwrap()).unwrap();
 }
+
+#[path = "../sql_server/management.rs"]
+mod management;
+#[path = "../sql_server/mod.rs"]
+mod sql_server;
+
+#[test]
+#[ignore = "Requires FLYENV_TEST_MYSQL_BIN pointing to mariadbd"]
+fn mariadb_context_and_approved_stop() {
+    use sql_server::api;
+    let bin = PathBuf::from(std::env::var_os("FLYENV_TEST_MYSQL_BIN").unwrap())
+        .canonicalize()
+        .unwrap();
+    assert_eq!(management::family_of(&bin), "mariadb");
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let addr = listener.local_addr().unwrap();
+    fs::write(
+        root.join("mcp.json"),
+        json!({"port":addr.port(),"maskSecrets":true}).to_string(),
+    )
+    .unwrap();
+    let app = AppContext::open(root).unwrap();
+    let (port, _) = management::start(&app, &bin);
+    let config = api(&app, "mcp.ext.getConfig", json!({}));
+    let token = config["token"].as_str().unwrap();
+    drop(listener);
+    assert_eq!(api(&app, "mcp.ext.start", json!({}))["running"], true);
+    let release = sql_server::success(&bin, "mariadb", port, "SELECT VERSION()", "root");
+    let version = release.split('-').next().unwrap();
+    let tool = |name: &str| {
+        send(
+            addr,
+            token,
+            "tools/call",
+            json!({"name":name,"arguments":{"flag":"mariadb","version":version}}),
+        )
+    };
+    let reply = event(tool("get_database_connection_info"));
+    assert_eq!(reply["isError"], false);
+    let info: Value = serde_json::from_str(reply["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(info["flag"], "mariadb");
+    assert_eq!(info["bin"], json!(bin));
+    assert_eq!(info["running"], true);
+    assert_eq!(info["port"], port);
+    assert_eq!(info["socket"], format!("/tmp/flyenv test-{port}.sock"));
+    assert!(info["password"] == "******");
+    for (command, state) in [("stop_service", "stopped"), ("start_service", "running")] {
+        let stream = tool(command);
+        stream
+            .set_read_timeout(Some(Duration::from_secs(40)))
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let pending = api(&app, "mcp.ext.pendingApproval", json!({}));
+            if let Some(prompt) = pending.as_array().unwrap().first() {
+                assert_eq!(prompt["name"], command);
+                assert_eq!(
+                    prompt["detail"],
+                    format!("flag: mariadb\nversion: {version}")
+                );
+                assert_eq!(
+                    api(
+                        &app,
+                        "mcp.ext.answerApproval",
+                        json!({"id":prompt["id"],"answer":"once"})
+                    ),
+                    true
+                );
+                break;
+            }
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        assert_eq!(event(stream)["isError"], false);
+        assert_eq!(api(&app, "mariadb.status", json!({}))["state"], state);
+    }
+    assert_eq!(
+        sql_server::success(&bin, "mariadb", port, "SELECT 42", "root"),
+        "42"
+    );
+    app.shutdown().unwrap();
+}

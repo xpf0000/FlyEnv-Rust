@@ -2,69 +2,11 @@
 #![cfg(unix)]
 use flyenv_application::AppContext;
 use serde_json::{Value, json};
-use std::{
-    env, fs,
-    io::Write,
-    net::TcpListener,
-    path::{Path, PathBuf},
-    process::{Command, Output, Stdio},
-};
+use std::{env, fs, net::TcpListener, path::Path, process::Command};
 
-fn api(app: &AppContext, route: &str, arg: Value) -> Value {
-    serde_json::from_str(
-        &app.request(route, &arg.to_string())
-            .unwrap_or_else(|e| panic!("{route}: {e}")),
-    )
-    .unwrap()
-}
-fn sql(bin: &Path, family: &str, port: u16, query: &str, password: &str) -> Output {
-    let mut auth = tempfile::NamedTempFile::new().unwrap();
-    writeln!(auth, "[client]\nuser=root\npassword={password}").unwrap();
-    let mut child = Command::new(bin.with_file_name(family))
-        .env_clear()
-        .env("HOME", auth.path().parent().unwrap())
-        .arg(format!("--defaults-file={}", auth.path().display()))
-        .args([
-            "--protocol=TCP",
-            "-h",
-            "127.0.0.1",
-            "-P",
-            &port.to_string(),
-            "--connect-timeout=2",
-            "-BN",
-        ])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(query.as_bytes())
-        .unwrap();
-    child.wait_with_output().unwrap()
-}
-fn success(bin: &Path, family: &str, port: u16, query: &str, password: &str) -> String {
-    let out = sql(bin, family, port, query, password);
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8(out.stdout).unwrap().trim().into()
-}
-fn scan(app: &AppContext, family: &str, dirs: &[PathBuf]) -> Vec<Value> {
-    api(
-        app,
-        "application.installed",
-        json!({"mode":"refresh","targets":[{"module":family,"dirs":dirs}]}),
-    )[0]["items"]
-        .as_array()
-        .unwrap()
-        .clone()
-}
+mod sql_server;
+use sql_server::{api, scan, sql, success};
+
 #[test]
 #[ignore = "FLYENV_TEST_SQL_BINS names two installed servers from different series of the same family"]
 fn two_series_preserve_authenticated_data_and_reject_foreign_targets() {
@@ -173,27 +115,28 @@ fn two_series_preserve_authenticated_data_and_reject_foreign_targets() {
         assert_eq!(fs::read(data.join("keep")).unwrap(), b"customer");
         fs::remove_file(data.join("keep")).unwrap();
         fs::remove_dir(&data).unwrap();
-        if family == "mysql" {
-            assert_eq!(target["socket"], "/tmp/mysql.sock");
-            for bad in [
-                "relative",
-                "/tmp/../x",
-                "/tmp/a'bad",
-                "/tmp/a\nsocket=/tmp/b",
-            ] {
-                assert!(failed(
-                    "configSave",
-                    json!({"revision":cfg["revision"],"text":format!("{text}\nsocket={bad}")})
-                ));
-            }
+        assert_eq!(target["socket"], "/tmp/mysql.sock");
+        let without_socket = text
+            .lines()
+            .filter(|line| !line.starts_with("socket"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        for bad in [
+            "relative",
+            "/tmp/../x",
+            "/tmp/a'bad",
+            "/tmp/a\nsocket=/tmp/b",
+        ] {
+            assert!(failed(
+                "configSave",
+                json!({"revision":cfg["revision"],"text":format!("{without_socket}\nsocket={bad}")})
+            ));
         }
         let status = call(&app, "start", json!({"bin":bin}));
-        if family == "mysql" {
-            assert_eq!(
-                success(bin, family, port, "SELECT @@socket", "root"),
-                "/tmp/mysql.sock"
-            );
-        }
+        assert_eq!(
+            success(bin, family, port, "SELECT @@socket", "root"),
+            "/tmp/mysql.sock"
+        );
         let other = call(&app, "ext.documentTarget", json!({"bin":bins[1-i]}));
         assert_ne!(other["kind"], target["kind"]);
         assert!(failed("logs", json!({"kind":other["errorKind"]})));
@@ -345,30 +288,35 @@ fn both_module_owners_run_and_shutdown_independently() {
             .unwrap()
             .port();
         ports.push(free);
-        let set_port = |cfg: Value, port: u16| {
+        let settings = cfg["text"]
+            .as_str()
+            .unwrap()
+            .lines()
+            .filter(|line| !line.starts_with("port") && !line.starts_with("socket"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let configure = |revision: &Value, port: u16, socket_port: u16| {
             api(
                 &app,
                 &format!("{family}.configSave"),
-                json!({"text":format!("{}\nport = {port}",cfg["text"].as_str().unwrap().replace("port = 3306","")),"revision":cfg["revision"]}),
+                json!({"text":format!("{settings}\nport = {port}\nsocket=/tmp/flyenv-pair-{socket_port}.sock"),"revision":revision}),
             )
         };
+        let mut revision = cfg["revision"].clone();
         if family == "mariadb" {
-            let occupied = set_port(cfg.clone(), ports[0]);
-            assert!(
-                app.request("mariadb.start", &json!({"bin":bin}).to_string())
-                    .is_err()
-            );
-            assert_eq!(
-                success(&bins[0], "mysql", ports[0], "SELECT 7", "root"),
-                "7"
-            );
-            api(
-                &app,
-                "mariadb.configSave",
-                json!({"text":cfg["text"],"revision":occupied["revision"]}),
-            );
+            for (port, socket_port) in [(ports[0], free), (free, ports[0])] {
+                revision = configure(&revision, port, socket_port)["revision"].clone();
+                assert!(
+                    app.request("mariadb.start", &json!({"bin":bin}).to_string())
+                        .is_err()
+                );
+                assert_eq!(
+                    success(&bins[0], "mysql", ports[0], "SELECT 7", "root"),
+                    "7"
+                );
+            }
         }
-        set_port(cfg, free);
+        configure(&revision, free, free);
         api(&app, &format!("{family}.start"), json!({"bin":bin}));
     }
     let mysql = api(&app, "mysql.status", json!({}));

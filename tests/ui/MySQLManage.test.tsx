@@ -34,3 +34,24 @@ for (const width of [800, 1200]) {
     await app.waitUntil(() => app.count("id:mysql-save") === 0)
   })
 }
+
+import { collations } from "../../src/modules/MySQL/Management"
+import { editMysql, inspectMysql } from "../../src/modules/MySQL/Common"
+
+test("MariaDB uses its own version boundary and keeps legacy INI files editable", () => {
+  const choices = (v: string) => collations(v, "utf8mb4", "mariadb")
+  expect(choices("10.10.0")[0]).toBe("utf8mb4_unicode_ci")
+  expect(choices("10.10.1")[0]).toBe("utf8mb4_uca1400_ai_ci")
+  expect(choices("11.8.8").includes("utf8mb4_0900_ai_ci")).toBe(false)
+  expect(choices("bad")[0]).toBe("utf8mb4_unicode_ci")
+  expect(collations("8.4.0", "utf8mb4")[0]).toBe("utf8mb4_0900_ai_ci")
+  for (const section of ["mariadbd", "mysqld"]) {
+    const file = "# original\n[" + section + "]\nport = 3306\n"
+    const tuned = editMysql(file, "query_cache_size", "32M", true)
+    const changed = editMysql(tuned, "socket", "/tmp/local db.sock", true)
+    expect(inspectMysql(changed, true).entries.get("socket")?.value).toBe("/tmp/local db.sock")
+    expect(editMysql(changed, "socket", null, true)).toBe(tuned)
+    expect(editMysql(tuned, "query_cache_size", null, true)).toBe(file)
+    expect(editMysql(tuned, "socket", "../foreign", true)).toBe(tuned)
+  }
+})

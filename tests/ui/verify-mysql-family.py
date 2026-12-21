@@ -16,7 +16,7 @@ from node_window import application_environment, show_node_navigation
 
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--mysql", type=Path, nargs=2, required=True)
+parser.add_argument("--mysql", type=Path, nargs=2, help="Omit to test MariaDB alone")
 parser.add_argument("--mariadb", type=Path, nargs=2, required=True)
 parser.add_argument("--screenshots-dir", type=Path)
 parser.add_argument("--original-fixtures", type=Path, help="Export matching snapshots for the original SQL family renderer")
@@ -24,7 +24,7 @@ args = parser.parse_args()
 if args.screenshots_dir:
     args.screenshots_dir.mkdir(parents=True, exist_ok=True)
 
-families = [(name, [path.resolve(strict=True) for path in getattr(args, name)]) for name in ("mysql", "mariadb")]
+families = [(name, [path.resolve(strict=True) for path in getattr(args, name)]) for name in ("mysql", "mariadb") if getattr(args, name)]
 versions = {name: [expected_release(binary) for binary in bins] for name, bins in families}
 series = {name: [".".join(version.split(".")[:2]) for version in releases] for name, releases in versions.items()}
 assert all(len(set(releases)) == 2 for releases in series.values())
@@ -66,11 +66,11 @@ def edit(family, text):
 
 def find_log(query):
     needle = json.dumps("".join(query.lower().split()))
-    return ('await app.waitUntil(()=>app.accessibility("id:log-tools")?.disabled===false)\n'
-            'await app.press("id:log-tools")\nawait app.waitFor("id:log-search")\n'
+    return ('await app.waitUntil(()=>app.enabled("id:log-refresh"))\n'
+            'await app.keyboard.press("mod+f")\nawait app.waitFor("id:log-search")\n'
             f'await app.paste("id:log-search",{{text:{json.dumps(query)}}})\n'
             'await app.press("text:Next match")\n'
-            'await app.press("id:log-tools")\n'
+            'await app.press("id:log-tools-close")\n'
             f'await app.waitUntil(()=>app.texts().join("").toLowerCase().replace(/\\s+/g, "").includes({needle}),{{timeout:15000}})')
 
 
@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
     show_node_navigation(home)
     visibility = home / "module-visibility.json"
     saved = json.loads(visibility.read_text())
-    saved["showItem"].update({"mysql": True, "mariadb": True, "node": False, "mongodb": False})
+    saved["showItem"].update({"mysql": bool(args.mysql), "mariadb": True, "node": False, "mongodb": False})
     visibility.write_text(json.dumps(saved))
     env = application_environment(root, root / "fnm", root / "nvm")
     env["PATH"] = os.pathsep.join([*(str(bin.parent) for _, bins in families for bin in bins), env["PATH"]])
@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
     mirror = args.original_fixtures
     if mirror:
         mirror.mkdir(parents=True, exist_ok=True)
-        profiles = {}
+        profiles = {"mysql": {"base": "", "rows": []}}
         for name, bins in families:
             rows = [{"bin": str(bin), "path": str(bin.parent.parent) + "/",
                      "version": versions[name][i], "series": series[name][i]} for i, bin in enumerate(bins)]
@@ -127,7 +127,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
             input=command, capture_output=True, text=True, timeout=15, check=credentials,
         )
 
-    with live_window("App.tsx", home, env=env) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=420, reject_log=("rebuilt App.tsx",)) as steps:
         for i in range(2):
             processes = {}
             for name, bins in families:
@@ -141,15 +141,23 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                 contents = config.read_text().replace("port = 3306", f"port = {ports[name, i]}")
                 if name == "mysql":
                     contents += f"\nport = {ports[name, i]}\n"
+                address = Path(f"/tmp/flyenv-{name}-{ports[name, i]}.sock")
+                assert "/tmp/mysql.sock" in contents or name == "mysql"
+                contents = contents.replace("/tmp/mysql.sock", str(address))
+                if name == "mysql" and str(address) not in contents:
+                    contents += f"socket = {address}\n"
                 assert contents.startswith("[mariadbd]" if name == "mariadb" else "[mysqld]")
                 if name == "mariadb" and i == 1:
                     contents = contents.replace("[mariadbd]", "[mysqld]", 1)
                 contents += "\nslow-query-log = 1\nlong-query-time = 0\n"
+                socket_label = (f'await app.waitFor("id:mariadb-socket")\n'
+                                f'await app.waitUntil(()=>app.texts().includes("Unix socket ({release}) · {address}"))\n'
+                                if name == "mariadb" else "")
                 steps(edit(name, contents) + 'await app.press("id:config-check")\n'
                       'await app.waitUntil(()=>app.texts().some(s=>s.includes("Configuration check passed")), {timeout:15000})\n'
                       'await app.press("id:notice-close")' + shot(f"{name}-{release}-config") + '\n'
                       'await app.press("id:tab-service")\n' + power(current, True) +
-                      (f'await app.waitFor("id:{name}-socket")' if name != "mysql" else "") + shot(f"{name}-{release}-service"))
+                      socket_label + shot(f"{name}-{release}-service"))
                 assert config.read_text() == contents
                 if mirror:
                     (mirror / f"{name}-{release}-config.txt").write_bytes(config.read_bytes())
@@ -159,7 +167,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                 assert connected[1] == str(ports[name, i]), connected
                 assert Path(connected[2]).resolve() == receipt(name, i).parent
                 sock = Path(connected[3])
-                assert sock.is_socket() and (sock == Path("/tmp/mysql.sock") if name == "mysql" else sock.parent.stat().st_mode & 0o777 == 0o700)
+                assert sock.is_socket() and sock == address
                 assert sql(name, current, i, "SELECT VERSION();", credentials=False).returncode != 0
                 created = sql(name, current, i,
                               "CREATE DATABASE proof; CREATE TABLE proof.data(value VARCHAR(32)); "
@@ -168,9 +176,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                 assert created == marker
                 processes[name] = int(receipt(name, i).read_text().strip())
                 if i == 1:
-                    indicator = (f'await app.waitFor("id:service-stop-{quote(str(current), safe="")}")' if name == "mysql" else
-                                 f'await app.waitUntil(()=>app.texts().some(s=>s.includes("Unix socket ({release})")))')
-                    steps(select(bins[0]) + indicator +
+                    indicator = f'await app.waitFor("id:service-stop-{quote(str(current), safe="")}")'
+                    steps(select(bins[0]) + indicator + "\n" + socket_label +
                           shot(f"{name}-{release}-other-selection") + '\n' + select(current))
                     assert running(processes[name])
                 else:
@@ -217,7 +224,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                     assert probe.connect_ex(("127.0.0.1", ports[name, i])) != 0
                 print(f"{name} {versions[name][i]} SQL and both native logs, port {ports[name, i]}, stopped PID {processes[name]}", flush=True)
 
-    with live_window("App.tsx", home, env=env) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=420, reject_log=("rebuilt App.tsx",)) as steps:
         for name, bins in families:
             key = quote(str(bins[-1]), safe="")
             steps(enter(name) + f'await app.waitUntil(()=>app.accessibility("id:select-{key}")?.selected===true)')
@@ -247,7 +254,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
                       f'await app.waitUntil(()=>app.enabled("id:service-start-{next_key}"))\n'
                       f'await app.press("id:service-start-{next_key}")\n'
                       f'await app.waitUntil(()=>app.texts().some(s=>s.includes("Cannot bind loopback port {ports[name, 1]}")),{{timeout:20000}})\n'
-                      'await app.press("id:notice-close")\n'
+                      'await app.press("id:message-close")\n'
                       f'await app.waitUntil(()=>app.accessibility("id:select-{old_key}")?.selected===true)')
                 assert json.loads(preferences.read_text())["selected"] == str(old)
                 assert int(receipt(name, 0).read_text().strip()) == old_pid
@@ -266,4 +273,4 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-family-appkit-") as tmp:
             steps(power(new, False))
             assert not receipt(name, 1).exists() and not running(new_pid)
             print(f"{name} occupied port preserved {old_pid}, direct switch acquired {new_pid}", flush=True)
-    print("All four authenticated SQL profiles retained independent data after reopening", flush=True)
+    print("All tested authenticated SQL profiles retained independent data after reopening", flush=True)

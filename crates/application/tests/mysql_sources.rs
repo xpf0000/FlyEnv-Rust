@@ -1,4 +1,4 @@
-//! MySQL-only macOS integration. Real managers are queried read-only.
+//! MySQL family macOS integration. Real managers are queried read-only.
 #![cfg(target_os = "macos")]
 use flyenv_application::AppContext;
 use serde_json::{Value, json};
@@ -21,16 +21,39 @@ fn call(app: &AppContext, route: &str, args: Value) -> Value {
 #[test]
 #[ignore = "Requires installed Homebrew and MacPorts"]
 fn live_catalogs() {
+    catalogs("mysql");
+}
+
+#[test]
+#[ignore = "Requires installed Homebrew and MacPorts"]
+fn live_mariadb_catalogs() {
+    catalogs("mariadb");
+}
+
+fn catalogs(family: &str) {
     let tmp = tempfile::tempdir().unwrap();
     let app = AppContext::open(tmp.path().into()).unwrap();
     for source in ["port", "brew"] {
-        let response = call(&app, "mysql.packageCatalog", json!({"source":source}));
+        let response = call(
+            &app,
+            &format!("{family}.packageCatalog"),
+            json!({"source":source}),
+        );
         let rows = response["rows"].as_array().unwrap();
         println!("{source} {response}");
         assert!(!rows.is_empty());
         for row in rows {
             let name = row["name"].as_str().unwrap();
-            assert!(name.starts_with("mysql"));
+            assert!(name.starts_with(family));
+            if family == "mariadb" && source == "port" {
+                let mut parts = row["version"]
+                    .as_str()
+                    .unwrap()
+                    .split('.')
+                    .map(|s| s.parse::<u32>().unwrap());
+                assert!((parts.next().unwrap(), parts.next().unwrap()) >= (10, 5));
+                assert!(name.starts_with("mariadb-"));
+            }
             if source == "port" {
                 assert_eq!(row["companions"], json!([format!("{name}-server")]));
             }
@@ -82,9 +105,12 @@ fn private_port_pair() {
 set -eu
 echo "$*" >> "${0%/*}/calls"
 case "$1" in
-search) printf 'mysql987\t9.8.7\tdatabases\tMultithreaded SQL database server\nmysql986\t9.8.6\tdatabases\tclient only\n' ;;
-clean) test "$*" = "clean -v mysql987 mysql987-server" ;;
-install) test "$*" = "install -v mysql987 mysql987-server" || exit 11; exit 17 ;;
+search) case "$*" in
+  *mariadb*) printf 'mariadb-10.4\t10.4.34\tdatabases\tMultithreaded SQL database server\nmariadb-10.5\t10.5.28\tdatabases\tMultithreaded SQL database server\n' ;;
+  *) printf 'mysql987\t9.8.7\tdatabases\tMultithreaded SQL database server\nmysql986\t9.8.6\tdatabases\tclient only\n' ;;
+  esac ;;
+clean) test "$*" = "clean -v mysql987 mysql987-server" || test "$*" = "clean -v mariadb-10.5 mariadb-10.5-server" ;;
+install) test "$*" = "install -v mysql987 mysql987-server" || test "$*" = "install -v mariadb-10.5 mariadb-10.5-server" || exit 11; exit 17 ;;
 *) exit 99 ;;
 esac
 "#).unwrap();
@@ -102,30 +128,41 @@ esac
     };
     let root = Path::new(&path);
     let app = AppContext::open(root.join("data")).unwrap();
-    let catalog = call(&app, "mysql.packageCatalog", json!({"source":"port"}));
-    assert_eq!(catalog["program"]["path"], json!(root.join("port")));
-    assert_eq!(catalog["rows"].as_array().unwrap().len(), 1);
-    let mut args = json!({"module":"mysql","key":"mysql987-install","target":{"source":"port","action":"install","name":"mysql987","version":"9.8.7","managerPath":root.join("port")},"confirmed":false,"resumeOnly":false,"cols":80,"rows":24});
-    assert!(
-        app.request("terminal.catalogOpen", &args.to_string())
-            .is_err()
-    );
-    args["confirmed"] = json!(true);
-    let opened = call(&app, "terminal.catalogOpen", args);
-    let until = Instant::now() + Duration::from_secs(10);
-    loop {
-        let state = call(&app, "terminal.read", json!({"id":opened["id"]}));
-        if let Some(code) = state["code"].as_i64() {
-            call(&app, "terminal.close", json!({"id":opened["id"]}));
-            assert_eq!(code, 17, "{state}");
-            break;
+    for (family, name, version) in [
+        ("mysql", "mysql987", "9.8.7"),
+        ("mariadb", "mariadb-10.5", "10.5.28"),
+    ] {
+        let catalog = call(
+            &app,
+            &format!("{family}.packageCatalog"),
+            json!({"source":"port"}),
+        );
+        assert_eq!(catalog["program"]["path"], json!(root.join("port")));
+        assert_eq!(catalog["rows"].as_array().unwrap().len(), 1);
+        let mut args = json!({"module":family,"key":format!("{name}-install"),"target":{"source":"port","action":"install","name":name,"version":version,"managerPath":root.join("port")},"confirmed":false,"resumeOnly":false,"cols":80,"rows":24});
+        assert!(
+            app.request("terminal.catalogOpen", &args.to_string())
+                .is_err()
+        );
+        args["confirmed"] = json!(true);
+        let opened = call(&app, "terminal.catalogOpen", args);
+        let until = Instant::now() + Duration::from_secs(10);
+        loop {
+            let state = call(&app, "terminal.read", json!({"id":opened["id"]}));
+            if let Some(code) = state["code"].as_i64() {
+                call(&app, "terminal.close", json!({"id":opened["id"]}));
+                assert_eq!(code, 17, "{state}");
+                break;
+            }
+            assert!(Instant::now() < until);
+            thread::sleep(Duration::from_millis(40));
         }
-        assert!(Instant::now() < until);
-        thread::sleep(Duration::from_millis(40));
+        let calls = fs::read_to_string(root.join("calls")).unwrap();
+        assert!(
+            calls.ends_with(&format!(
+                "clean -v {name} {name}-server\ninstall -v {name} {name}-server\n"
+            )),
+            "{calls}"
+        );
     }
-    let calls = fs::read_to_string(root.join("calls")).unwrap();
-    assert!(
-        calls.ends_with("clean -v mysql987 mysql987-server\ninstall -v mysql987 mysql987-server\n"),
-        "{calls}"
-    );
 }

@@ -4,134 +4,52 @@ use flyenv_application::AppContext;
 use serde_json::{Value, json};
 use std::{
     env, fs,
-    io::Write,
-    net::TcpListener,
     path::{Path, PathBuf},
-    process::{Command, Output, Stdio},
+    process::Command,
 };
 
-fn api(app: &AppContext, route: &str, arg: Value) -> Value {
-    serde_json::from_str(
-        &app.request(route, &arg.to_string())
-            .unwrap_or_else(|e| panic!("{route}: {e}")),
-    )
-    .unwrap()
-}
-fn sql(bin: &Path, family: &str, port: u16, query: &str, password: &str) -> Output {
-    let mut auth = tempfile::NamedTempFile::new().unwrap();
-    writeln!(auth, "[client]\nuser=root\npassword={password}").unwrap();
-    let mut child = Command::new(bin.with_file_name(family))
-        .env_clear()
-        .env("HOME", auth.path().parent().unwrap())
-        .arg(format!("--defaults-file={}", auth.path().display()))
-        .args([
-            "--default-character-set=utf8mb4",
-            "--protocol=TCP",
-            "-h",
-            "127.0.0.1",
-            "-P",
-            &port.to_string(),
-            "--connect-timeout=2",
-            "-BN",
-        ])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(query.as_bytes())
-        .unwrap();
-    child.wait_with_output().unwrap()
-}
-fn success(bin: &Path, family: &str, port: u16, query: &str, password: &str) -> String {
-    let out = sql(bin, family, port, query, password);
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8(out.stdout).unwrap().trim().into()
-}
-fn scan(app: &AppContext, family: &str, dirs: &[PathBuf]) -> Vec<Value> {
-    api(
-        app,
-        "application.installed",
-        json!({"mode":"refresh","targets":[{"module":family,"dirs":dirs}]}),
-    )[0]["items"]
-        .as_array()
-        .unwrap()
-        .clone()
-}
-fn start(app: &AppContext, bin: &Path) -> (u16, Value) {
-    let dirs = [bin.parent().unwrap().to_owned()];
-    assert!(
-        scan(app, "mysql", &dirs)
-            .iter()
-            .any(|v| v["bin"] == json!(bin))
-    );
-    api(
-        app,
-        "mysqlPreferences.save",
-        json!({"selected":bin,"dirs":dirs,"notes":{}}),
-    );
-    let doc = api(app, "mysql.ext.documentTarget", json!({"bin":bin}));
-    let config = api(app, "mysql.configRead", json!({"target":doc["kind"]}));
-    let socket = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = socket.local_addr().unwrap().port();
-    let text = config["text"]
-        .as_str()
-        .unwrap()
-        .replace(
-            "[mysqld]",
-            &format!("[mysqld]\nport={port}\nsocket=\"/tmp/flyenv test-{port}.sock\""),
-        )
-        .replace(
-            "NO_ENGINE_SUBSTITUTION",
-            "NO_ENGINE_SUBSTITUTION,NO_BACKSLASH_ESCAPES",
-        );
-    api(
-        app,
-        "mysql.configSave",
-        json!({"revision":config["revision"],"text":text}),
-    );
-    drop(socket);
-    let state = api(app, "mysql.start", json!({"bin":bin}));
-    assert_eq!(
-        success(bin, "mysql", port, "SELECT @@socket", "root"),
-        format!("/tmp/flyenv test-{port}.sock")
-    );
-    (port, state)
-}
-
+#[path = "sql_server/management.rs"]
+mod management;
+mod sql_server;
+use management::{family_of, start};
+use sql_server::{api, scan, success};
 #[test]
-#[ignore = "Set FLYENV_TEST_MYSQL_BIN to an installed mysqld"]
+#[ignore = "Set FLYENV_TEST_MYSQL_BIN to an installed mysqld or mariadbd"]
 fn manage_owned_server() {
     let bin = PathBuf::from(env::var_os("FLYENV_TEST_MYSQL_BIN").unwrap())
         .canonicalize()
         .unwrap();
+    let family = family_of(&bin);
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().canonicalize().unwrap();
     let app = AppContext::open(root.join("source")).unwrap();
     let (port, state) = start(&app, &bin);
     // A changed file must not redirect account operations before restart.
-    let config = api(&app, "mysql.configRead", json!({}));
+    let config = api(&app, &format!("{family}.configRead"), json!({}));
     let save_socket = |file: &Value, value: &str| {
         api(
             &app,
-            "mysql.configSave",
+            &format!("{family}.configSave"),
             json!({"text": value, "revision":file["revision"]}),
         )
     };
     let original = config["text"].as_str().unwrap();
     let changed = save_socket(&config, &original.replace("flyenv test-", "flyenv next-"));
+    if family == "mariadb" {
+        assert_eq!(
+            api(&app, "mariadb.ext.documentTarget", json!({"bin":bin}))["socket"],
+            format!("/tmp/flyenv test-{port}.sock")
+        );
+        assert_eq!(
+            api(&app, "mariadb.ext.documentTarget", json!({}))["socket"],
+            format!("/tmp/flyenv next-{port}.sock")
+        );
+    }
     let request = |op: &str, mut data: Value| {
         data["bin"] = json!(bin);
-        data["generation"] = api(&app, "mysql.status", json!({}))["generation"].clone();
-        app.request(&format!("mysql.ext.{op}"), &data.to_string())
+        data["generation"] =
+            api(&app, &format!("{family}.status"), json!({}))["generation"].clone();
+        app.request(&format!("{family}.ext.{op}"), &data.to_string())
             .map(|s| serde_json::from_str::<Value>(&s).unwrap())
     };
     let call = |op: &str, data: Value| request(op, data).unwrap_or_else(|e| panic!("{op}: {e}"));
@@ -144,7 +62,7 @@ fn manage_owned_server() {
     call("addDatabase", create("demo_two", r"c\d#2"));
     assert_eq!(call("savedPassword", json!({"user":"test_user"})), r"c\d#2");
     let user = |pwd: &str, query: &str| {
-        Command::new(bin.with_file_name("mysql"))
+        Command::new(bin.with_file_name(family))
             .env_clear()
             .env("MYSQL_PWD", pwd)
             .args([
@@ -166,7 +84,7 @@ fn manage_owned_server() {
     };
     assert!(!user(r"a\b#1", "SELECT 1"));
     assert!(user(r"c\d#2", "USE demo_one"));
-    let query = |sql: &str| success(&bin, "mysql", port, sql, "root");
+    let query = |sql: &str| success(&bin, family, port, sql, "root");
     query(
         "CREATE DATABASE demoxone; CREATE TABLE demo_one.items (txt varchar(128)); INSERT INTO demo_one.items VALUES ('中文🐬');",
     );
@@ -221,7 +139,7 @@ fn manage_owned_server() {
     );
     assert!(
         app.request(
-            "mysql.ext.listDatabases",
+            &format!("{family}.ext.listDatabases"),
             &json!({"bin":bin,"generation":state["generation"]}).to_string()
         )
         .is_err()
@@ -237,11 +155,11 @@ fn manage_owned_server() {
         data["bin"] = json!(bin);
         data["generation"] = state["generation"].clone();
         assert!(
-            app.request(&format!("mysql.ext.{op}"), &data.to_string())
+            app.request(&format!("{family}.ext.{op}"), &data.to_string())
                 .is_err()
         );
     }
-    assert_eq!(success(&bin, "mysql", port, "SELECT 1", "new_admin"), "1");
+    assert_eq!(success(&bin, family, port, "SELECT 1", "new_admin"), "1");
     call(
         "resetPassword",
         json!({"user":"test_user","password":r"rotate\1"}),
@@ -252,27 +170,22 @@ fn manage_owned_server() {
     let dest = AppContext::open(root.join("dest")).unwrap();
     let (target, _) = start(&dest, &bin);
     let import = format!("CREATE DATABASE landed; USE landed;\n{dump}");
-    success(&bin, "mysql", target, &import, "root");
+    success(&bin, family, target, &import, "root");
     assert_eq!(
-        success(
-            &bin,
-            "mysql",
-            target,
-            "SELECT txt FROM landed.items",
-            "root"
-        ),
+        success(&bin, family, target, "SELECT txt FROM landed.items", "root"),
         "中文🐬"
     );
     dest.shutdown().unwrap();
 }
 
 #[test]
-#[ignore = "Set FLYENV_TEST_MYSQL_BIN to an installed mysqld"]
+#[ignore = "Set FLYENV_TEST_MYSQL_BIN to an installed mysqld or mariadbd"]
 fn protected_records_and_no_clobber() {
     use std::os::unix::fs::{PermissionsExt, symlink};
     let bin = PathBuf::from(env::var_os("FLYENV_TEST_MYSQL_BIN").unwrap())
         .canonicalize()
         .unwrap();
+    let family = family_of(&bin);
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().canonicalize().unwrap();
     let home = root.join("home");
@@ -282,11 +195,15 @@ fn protected_records_and_no_clobber() {
     let call = |op: &str, mut data: Value| {
         data["bin"] = json!(bin);
         data["generation"] = generation.clone();
-        app.request(&format!("mysql.ext.{op}"), &data.to_string())
+        app.request(&format!("{family}.ext.{op}"), &data.to_string())
             .map(|s| serde_json::from_str::<Value>(&s).unwrap())
     };
-    let doc = api(&app, "mysql.ext.documentTarget", json!({"bin":bin}));
-    let file = home.join("mysql").join(format!(
+    let doc = api(
+        &app,
+        &format!("{family}.ext.documentTarget"),
+        json!({"bin":bin}),
+    );
+    let file = home.join(family).join(format!(
         "management-{}.json",
         doc["series"].as_str().unwrap()
     ));
@@ -298,7 +215,7 @@ fn protected_records_and_no_clobber() {
     fs::remove_file(&file).unwrap();
     call("savePassword", json!({"user":"root","password":"root"})).unwrap();
     assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o600);
-    assert!(call("saveBackupDir", json!({"backupDir":home.join("mysql")})).is_err());
+    assert!(call("saveBackupDir", json!({"backupDir":home.join(family)})).is_err());
     assert!(call("backupDatabases", json!({"databases":[],"backupDir":root})).is_err());
     assert!(
         call(
@@ -307,14 +224,11 @@ fn protected_records_and_no_clobber() {
         )
         .is_err()
     );
-    assert_eq!(api(&app, "mysql.status", json!({}))["pid"], state["pid"]);
-    success(
-        &bin,
-        "mysql",
-        port,
-        "CREATE DATABASE retain_payload",
-        "root",
+    assert_eq!(
+        api(&app, &format!("{family}.status"), json!({}))["pid"],
+        state["pid"]
     );
+    success(&bin, family, port, "CREATE DATABASE retain_payload", "root");
     let report = call(
         "backupDatabases",
         json!({"databases":["retain_payload","retain_payload"],"backupDir":root}),
@@ -338,12 +252,12 @@ fn protected_records_and_no_clobber() {
     app.shutdown().unwrap();
     drop(app);
     let reopened = AppContext::open(home).unwrap();
-    scan(&reopened, "mysql", &[bin.parent().unwrap().to_owned()]);
-    let stopped = api(&reopened, "mysql.status", json!({}));
+    scan(&reopened, family, &[bin.parent().unwrap().to_owned()]);
+    let stopped = api(&reopened, &format!("{family}.status"), json!({}));
     assert_eq!(
         api(
             &reopened,
-            "mysql.ext.savedPassword",
+            &format!("{family}.ext.savedPassword"),
             json!({"bin":bin,"generation":stopped["generation"],"user":"root"})
         ),
         "saved-only"
@@ -352,11 +266,12 @@ fn protected_records_and_no_clobber() {
 }
 
 #[test]
-#[ignore = "Set FLYENV_TEST_MYSQL_BIN to an installed mysqld"]
+#[ignore = "Set FLYENV_TEST_MYSQL_BIN to an installed mysqld or mariadbd"]
 fn account_reconciliation() {
     let bin = PathBuf::from(env::var_os("FLYENV_TEST_MYSQL_BIN").unwrap())
         .canonicalize()
         .unwrap();
+    let family = family_of(&bin);
     let tmp = tempfile::tempdir().unwrap();
     let home = tmp.path().canonicalize().unwrap();
     let app = AppContext::open(home.clone()).unwrap();
@@ -364,7 +279,7 @@ fn account_reconciliation() {
     let call = |op: &str, mut data: Value| {
         data["bin"] = json!(bin);
         data["generation"] = state["generation"].clone();
-        api(&app, &format!("mysql.ext.{op}"), data)
+        api(&app, &format!("{family}.ext.{op}"), data)
     };
     let create = |user: &str| {
         call(
@@ -384,7 +299,7 @@ fn account_reconciliation() {
     let current = row();
     assert_eq!(current["mark"], "保留");
     assert_eq!(current["user"], "zzz");
-    let query = |sql: &str| success(&bin, "mysql", port, sql, "root");
+    let query = |sql: &str| success(&bin, family, port, sql, "root");
     query("REVOKE SELECT ON `retain\\_demo`.* FROM 'zzz'@'localhost'");
     assert_eq!(row()["user"], "aaa");
     assert_eq!(call("savedPassword", json!({"user":"zzz"})), "test-secret");

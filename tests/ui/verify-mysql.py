@@ -1,4 +1,4 @@
-"""MySQL-only AppKit product route. Run against a new profile, never existing databases."""
+"""MySQL and MariaDB AppKit product route. Run against a new profile, never existing databases."""
 import argparse
 import json
 import os
@@ -18,11 +18,15 @@ from node_window import application_environment, show_node_navigation
 parser = argparse.ArgumentParser()
 parser.add_argument("output", type=Path)
 parser.add_argument("--mysql", type=Path, default=Path("/opt/homebrew/opt/mysql/bin/mysqld"))
+parser.add_argument("--mariadb", type=Path)
 parser.add_argument("--php", type=Path)
 parser.add_argument("--scenario", choices=["toast", "transition", "management", "site", "packages", "install", "versions", "switch", "reset"], default="management")
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
-server = args.mysql.resolve(strict=True)
+family = "mariadb" if args.mariadb else "mysql"
+if args.mariadb and args.scenario not in ("management", "site", "reset", "packages", "toast", "install"):
+    parser.error("Unsupported MariaDB scenario")
+server = (args.mariadb or args.mysql).resolve(strict=True)
 key = quote(str(server), safe="")
 version = expected_release(server)
 series = ".".join(version.split(".")[:2])
@@ -87,7 +91,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
     show_node_navigation(home)
     visibility = home / "module-visibility.json"
     saved = json.loads(visibility.read_text())
-    saved["showItem"].update({"mysql": True, "node": False, "mongodb": False})
+    saved["showItem"].update({family: True, "node": False, "mongodb": False})
     visibility.write_text(json.dumps(saved))
     env = application_environment(root, root / "fnm", root / "nvm")
     env.update(HOME=str(root), HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1")
@@ -98,35 +102,50 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
-    start = press("nav-mysql") + wait("mysql-tabs") + press("tab-service") + press("select-" + key)
+    start = press("nav-" + family) + wait(family + "-tabs") + press("tab-service") + press("select-" + key)
     manage = press("details-" + key) + press("mysql-manage-" + key) + wait("mysql-add")
     ready = 'await app.waitUntil(()=>app.enabled("id:mysql-add"),{timeout:30000})\n'
-    config = home / "mysql" / f"my-{series}.cnf"
-    record = home / "mysql" / f"management-{series}.json"
-    pid = home / "mysql" / f"data-{series}" / ".flyenv-server.pid"
+    config = home / family / f"my-{series}.cnf"
+    record = home / family / f"management-{series}.json"
+    pid = home / family / f"data-{series}" / ".flyenv-server.pid"
     alternate = Path("/opt/local/lib/mysql57/bin/mysqld").resolve()
     alt_key = quote(str(alternate), safe="")
     alt_pid = home / "mysql/data-5.7/.flyenv-server.pid"
-    if args.scenario in ("packages", "versions", "switch", "management", "transition", "toast"):
+    if args.mariadb and args.scenario == "reset":
+        (home / "settings.json").write_text('{"locale":"zh-CN","theme":"dark","accent":"#409eff"}')
+    elif args.mariadb and args.scenario == "management":
+        (home / "settings.json").write_text('{"locale":"en","theme":"light","accent":"#409eff"}')
+    elif args.scenario in ("packages", "versions", "switch", "management", "transition", "toast"):
         (home / "settings.json").write_text('{"locale":"zh-CN","theme":"light","accent":"#409eff"}')
     if args.scenario == "install":
-        assert server.is_relative_to("/opt/homebrew/Cellar/mysql")
+        assert server.is_relative_to("/opt/homebrew/Cellar/" + family)
         (root / "fixture").touch()
         brew = root / "brew"
-        brew.write_bytes((Path(__file__).resolve().parents[1] / "fixtures/mysql-catalog/brew").read_bytes())
+        fixture = (Path(__file__).resolve().parents[1] / "fixtures/mysql-catalog/brew").read_text()
+        brew.write_text(fixture.replace("mysql", family).replace("9.6.0", version) if args.mariadb else fixture)
         brew.chmod(0o700)
         env["PATH"] = str(root) + os.pathsep + env["PATH"]
-    custom = args.scenario in ("toast", "transition", "management", "site", "reset")
+    custom = (args.mariadb and args.scenario == "install") or args.scenario in ("toast", "transition", "management", "site", "reset")
     address = Path(f"/tmp/flyenv app-{port}.sock" if custom else "/tmp/mysql.sock")
     edit_socket = ""
-    if custom:
+    if custom and not args.mariadb:
         edit_socket = ('await app.press("role:checkbox[socket]")\nawait app.press("role:checkbox[socket]")\n'
                        'await app.press("role:checkbox[socket]")\n'
                        'await app.paste("id:common-socket",{text:"x"})\nawait app.keyboard.press("mod+a")\n' +
                        paste("common-socket", str(address)))
+    edit_port = 'await app.press("role:checkbox[port]")\n'
+    if args.mariadb:
+        edit_port = ""
+        edit_socket = ('await app.paste("id:common-socket",{text:"x"})\nawait app.keyboard.press("mod+a")\n' +
+                       paste("common-socket", str(address)))
     with session() as steps:
         steps(start)
-        if args.scenario in ("management", "transition", "toast"):
+        if args.mariadb and args.scenario == "management":
+            steps('expect(app.texts().filter(t=>/^\\d+[.]\\d+[.]\\d+$/.test(t)).join(",")).toBe("12.3.2,11.8.8")\n' +
+                  shot("stopped") + press("service-refresh") + wait("select-" + key))
+        if args.mariadb and args.scenario == "reset":
+            steps('await app.setViewport(800,700)\nawait app.wait(300)\n' + shot("narrow"))
+        if args.scenario in ("management", "transition", "toast") and not (args.mariadb and args.scenario == "management"):
             steps('await app.setViewport(1451,1055)\nawait app.wait(300)\n')
         if args.scenario == "versions":
             expected = ["9.6.0", "8.4.13", "5.7.44"]
@@ -143,15 +162,15 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
         if args.scenario == "switch":
             assert alternate.is_file() and series != "5.7"
             steps('await app.setViewport(1448,1055)\nawait app.wait(300)\n' + shot("three-stopped"))
-            steps(press("select-" + alt_key) + press("tab-config") + wait("mysql-config-editor") +
+            steps(press("select-" + alt_key) + press("tab-config") + wait(family + "-config-editor") +
                   press("tab-common") + wait("common-port") +
                   'await app.press("role:checkbox[port]")\n' +
                   'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
                   paste("common-port", str(port)) + press("config-save") + wait("notice-close") +
                   press("notice-close") + press("tab-service") + press("select-" + key))
         if args.scenario in ("toast", "transition"):
-            steps(press("tab-config") + wait("mysql-config-editor") + press("tab-common") + wait("common-port") +
-                  edit_socket + 'await app.press("role:checkbox[port]")\nawait app.paste("id:common-port",{text:"0"})\n'
+            steps(press("tab-config") + wait(family + "-config-editor") + press("tab-common") + wait("common-port") +
+                  edit_socket + edit_port + 'await app.paste("id:common-port",{text:"0"})\n'
                   'await app.keyboard.press("mod+a")\n' + paste("common-port", str(port)) +
                   press("config-save") + wait("notice-close") + press("notice-close") + press("tab-service") + manage + ready)
             for action in (() if args.scenario == "toast" else ("start", "restart", "stop")):
@@ -205,18 +224,18 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
                     assert not pid.exists()
         elif args.scenario == "install":
             # Only this private test manager advertises this synthetic release.
-            change = "change-brew-mysql%408.91"
+            change = "change-brew-" + family + "%408.91"
             terminal = "brew-task-terminal"
             end = "brew-task-end"
             versions = press("tab-versions") + press("tab-brew")
             done = 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:45000})\n'
-            steps(press("tab-config") + wait("mysql-config-editor") + press("tab-common") + wait("common-port") +
-                  'await app.press("role:checkbox[port]")\n' +
+            steps(press("tab-config") + wait(family + "-config-editor") + press("tab-common") + wait("common-port") +
+                  edit_port + (edit_socket if args.mariadb else "") +
                   'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
                   paste("common-port", str(port)) + press("config-save") + wait("notice-close") + press("notice-close"))
             steps(versions + wait(change) +
-                  'expect(app.texts().filter(s=>/^mysql(@[0-9.]+)?$/.test(s)).join(",")).toBe("mysql,mysql@9.7,mysql@8.4,mysql@8.91,mysql@8.0")\n' +
-                  press(change) + wait(terminal) + 'expect(app.count("id:change-brew-mysql")).toBe(0)\n')
+                  ('expect(app.texts().filter(s=>/^mysql(@[0-9.]+)?$/.test(s)).join(",")).toBe("mysql,mysql@9.7,mysql@8.4,mysql@8.91,mysql@8.0")\n').replace("mysql", family) +
+                  press(change) + wait(terminal) + f'expect(app.count("id:change-brew-{family}")).toBe(0)\n')
             eventually(lambda: (root / "started").exists())
             steps(shot("install") + press("tab-service") + press("service-start-" + key) + wait("service-stop-" + key) + shot("parallel"))
             before = pid.read_text()
@@ -236,7 +255,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
             assert pid.read_text() == before
             steps(press("service-stop-" + key))
             eventually(lambda: not pid.exists())
-            assert (root / "calls").read_text().splitlines().count("install --formula --verbose homebrew/core/mysql@8.91") == 3
+            assert (root / "calls").read_text().splitlines().count(f"install --formula --verbose homebrew/core/{family}@8.91") == 3
+        elif args.mariadb and args.scenario == "packages":
+            steps(press("tab-versions") + wait("catalog-homepage") + press("tab-brew") +
+                  'await app.waitUntil(()=>app.texts().includes("mariadb@11.8"),{timeout:50000})\n' +
+                  'expect(app.texts().includes("可用版本")).toBe(true)\n' + shot("brew") +
+                  press("tab-port") +
+                  'await app.waitUntil(()=>app.texts().some(t=>t.startsWith("mariadb-")),{timeout:50000})\n' + shot("port"))
         elif args.scenario == "packages":
             steps(press("tab-versions") + wait("catalog-homepage") + press("tab-brew") +
                   'await app.waitUntil(()=>app.count("id:upgrade-brew-mysql") > 0 && app.texts().includes("mysql@8.4"),{timeout:50000})\n' +
@@ -247,26 +272,25 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
                   'await app.waitUntil(()=>app.texts().some(t=>t.includes("mysql57")),{timeout:50000})\n' + shot("port"))
         else:
             # The common tab remains selected after changing versions.
-            open_common = "" if args.scenario == "switch" else wait("mysql-config-editor") + press("tab-common")
+            open_common = "" if args.scenario == "switch" else wait(family + "-config-editor") + press("tab-common")
             steps(press("tab-config") + open_common + wait("common-port") +
                   'await app.waitUntil(()=>app.value("id:common-port")==="3306")\n'
                   'expect(app.value("id:common-socket")).toBe("/tmp/mysql.sock")\n'
-                  'expect(app.accessibility("role:checkbox[socket]")?.checked).toBe("false")\n' +
-                  shot("defaults") + edit_socket +
-                  'await app.press("role:checkbox[port]")\n' +
+                  f'expect(app.accessibility("role:checkbox[socket]")?.checked).toBe("{str(bool(args.mariadb)).lower()}")\n' +
+                  shot("defaults") + edit_socket + edit_port +
                   'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
                   paste("common-port", str(port)) + shot("common") + press("config-save") +
                   'await app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved") || s.includes("保存") || s.includes("已存")), {timeout:20000})\n' +
                   press("notice-close") + press("tab-service") + press("service-start-" + key) + wait("service-stop-" + key) + (shot("service") if args.scenario == "management" else ""))
             assert f"port = {port}" in config.read_text()
             assert address.is_socket()
-            reported = subprocess.check_output([server.with_name("mysql"), "--no-defaults", "--protocol=SOCKET",
+            reported = subprocess.check_output([server.with_name(family), "--no-defaults", "--protocol=SOCKET",
                                                "--socket=" + str(address), "-uroot", "-BN", "-e", "SELECT @@socket"],
                                               env=dict(env, MYSQL_PWD="root"), text=True)
             assert reported.strip() == str(address)
         if args.scenario == "versions":
             steps(rows + shot("running-" + series))
-            sql = subprocess.check_output([server.with_name("mysql"), "--no-defaults", "-h127.0.0.1", "-P", str(port),
+            sql = subprocess.check_output([server.with_name(family), "--no-defaults", "-h127.0.0.1", "-P", str(port),
                                            "-uroot", "-BN", "-e", "SELECT VERSION(),@@datadir"],
                                           env=dict(env, MYSQL_PWD="root"), text=True)
             release, data = sql.strip().split("\t")
@@ -286,10 +310,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
         if args.scenario == "site":
             steps(press("mysql-phpmyadmin") + wait("mysql-admin-dialog") + shot("site-confirm") +
                   press("mysql-admin-cancel") + press("mysql-phpmyadmin") + press("mysql-admin-confirm") + shot("download"))
-            eventually(lambda: any((home/"mysql").glob("phpMyAdmin-*/index.php")), 95)
+            eventually(lambda: any((home/family).glob("phpMyAdmin-*/index.php")), 95)
             eventually(lambda: any("phpmyadmin.test" in p.read_text() for p in home.rglob("host.json")), 30)
             steps(press("mysql-admin-confirm"))
-            cfg = next((home/"mysql").glob("phpMyAdmin-*/config.inc.php"))
+            cfg = next((home/family).glob("phpMyAdmin-*/config.inc.php"))
             eventually(lambda: "FlyEnv MySQL socket" in cfg.read_text())
             php = args.php.parent.parent / "bin/php"
             probe = """require $argv[1]; $s=$cfg['Servers'][1];
@@ -311,22 +335,37 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
             assert "stopped" in login()
         elif args.scenario == "reset":
             before = pid.read_text()
+            cancel_reset = ('expect(app.texts().some(t=>t.includes("MariaDB")&&t.includes("重置"))).toBe(true)\n'
+                            'let question=""\napp.onDialog(d=>{question=d.message;return "取消"})\n'
+                            + press("mysql-reset") + 'await app.waitUntil(()=>question.includes("MariaDB")&&question.includes("root"))\n'
+                            if args.mariadb else 'app.onDialog(()=>"Cancel")\n' + press("mysql-reset"))
             steps(manage + ready + press("mysql-root") + wait("mysql-reset") +
-                  'app.onDialog(()=>"Cancel")\n' + press("mysql-reset") + wait("mysql-password"))
+                  cancel_reset + wait("mysql-password"))
             assert before == pid.read_text() and not record.exists()
             steps(press("mysql-generate") + press("mysql-save") + wait("mysql-retry"))
             assert before == pid.read_text()
             steps(press("mysql-root") + wait("mysql-reset") +
-                  'app.onDialog(()=>"Confirm")\n' + press("mysql-reset") +
+                  ('app.onDialog(()=>"确定")\n' if args.mariadb else 'app.onDialog(()=>"Confirm")\n') + press("mysql-reset") +
                   'await app.waitUntil(()=>!app.count("id:mysql-editor") && app.enabled("id:mysql-add"),{timeout:25000})\n' +
                   'expect(app.count("id:mysql-retry")).toBe(0)\n' + shot("recovery"))
             assert before != pid.read_text()
             steps(press("mysql-toggle") + ready + press("mysql-close"))
             eventually(lambda: not pid.exists())
         elif args.scenario == "management":
+            if args.mariadb and args.php:
+                steps(press("mysql-phpmyadmin") + wait("mysql-admin-dialog") + shot("site-confirm") +
+                      press("mysql-admin-cancel") + wait("service-stop-" + key))
+                assert not list((home / family).glob("phpMyAdmin-*"))
             steps(manage + ready + shot("manage") + press("mysql-add") + wait("mysql-database") + 'expect(app.value("id:mysql-user")).toBe("")\n' + shot("add") +
-                  paste("mysql-database", "sampledb") + press("mysql-collation") +
-                  'await app.press("role:option[utf8mb4_bin]")\n' + press("mysql-submit") + wait("mysql-select-sampledb"))
+                  (press("mysql-generate") if args.mariadb else "") + paste("mysql-database", "sampledb") + press("mysql-collation") +
+                  ('await app.press("role:option[utf8mb4_uca1400_ai_ci]")\n' if args.mariadb else
+                   'await app.press("role:option[utf8mb4_bin]")\n') + press("mysql-submit") + wait("mysql-select-sampledb"))
+            if args.mariadb:
+                collation = subprocess.check_output([server.with_name(family), "--no-defaults", "--protocol=SOCKET",
+                    "--socket=" + str(address), "-uroot", "-BN", "-e",
+                    "SELECT DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='sampledb'"],
+                    env=dict(env, MYSQL_PWD="root"), text=True)
+                assert collation.strip() == "utf8mb4_uca1400_ai_ci", collation
             assert record.stat().st_mode & 0o077 == 0
             steps(ready + paste("mysql-mark-sampledb", "本地验收") + 'await app.keyboard.press("Enter")\n')
             eventually(lambda: "本地验收" in record.read_text())
@@ -339,7 +378,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
             eventually(lambda: not pid.exists())
     if args.scenario == "management":
         with session() as steps:
-            steps(start + manage + press("mysql-toggle") + wait("mysql-select-sampledb") +
+            stopped = ('expect(app.texts().some(t=>t.includes("MariaDB")&&t.includes("run"))).toBe(true)\n'
+                       + shot("stopped-drawer") if args.mariadb else "")
+            steps(start + manage + stopped + press("mysql-toggle") + wait("mysql-select-sampledb") +
                   'expect(app.value("id:mysql-mark-sampledb")).toBe("本地验收")\n' +
                   press("mysql-toggle") + ready + press("mysql-close"))
             eventually(lambda: not pid.exists())

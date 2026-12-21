@@ -16,3 +16,5 @@ Reviewer /root/pre 先在相邻 FlyEnv c39c72dfa6bbfcd61c65fae29231b99460e8bc7c�
 ## 保留边界
 
 普通服务 DB-INIT-AUTH、PROFILE、STOP 和日志文件沿用未失效证据。0c5d79cb 的端口和版本维护 socket 经 8b24415a 合并后原版默认 3306 和 /tmp/mysql.sock。空目录 mariadb-install-db 回退 mysql_install_db，前台 mariadbd、MacPorts 消息目录、首启设密。保留新版单服务、自有进程、私有目录和失败保全，禁止因初始化失败删除旧配置或数据。7c23438a 相关停止路径复用初始快照，精确 defaults-file 树、TERM、终态复查、按当前值清双 PID。scripts/mariadb-stop-test.ts 明确只跑 Windows。若新配置、重置、发现影响这些依赖，针对受影响行为复验。后审需要真实 diff、同状态窗口和系统结果，旧证据不能替代新增路径。
+
+对照索引。原 [管理准备清单](mysql-family-management-pre.md) 的 mysql-family.database-accounts 和 mysql-family.logical-backup 分别由上述 mariadb.accounts、mariadb.reset 和 mariadb.backup 覆盖。
