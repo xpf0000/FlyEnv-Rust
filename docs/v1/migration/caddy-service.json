@@ -10,7 +10,10 @@
     "implementation": [
       "crates/modules/caddy/src/service.rs",
       "crates/modules/caddy/src/runtime.rs",
-      "src/modules/Caddy/Module.tsx"
+      "src/modules/Caddy/Module.tsx",
+      "crates/modules/caddy/src/document.rs",
+      "crates/modules/caddy/src/journal.rs",
+      "src/modules/Caddy/contract.json"
     ],
     "acceptance": "docs/v1/modules/caddy-service.md",
     "depends": [
@@ -19,20 +22,22 @@
       "owned HTTP readiness"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "IMPLEMENTED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/caddy-service-pre.md",
-      "post": "docs/v1/reviews/caddy-service-post.md"
+      "pre": "docs/v1/reviews/caddy-pre.md",
+      "post": "docs/v1/reviews/caddy-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/caddy-service.md",
       "docs/v1/evidence/macos/caddy-recovery.md",
-      "docs/v1/evidence/macos/caddy-journal.md"
+      "docs/v1/evidence/macos/caddy-journal.md",
+      "docs/v1/evidence/macos/caddy-delta.md",
+      "docs/v1/evidence/macos/module.caddy-probes.json"
     ],
     "platformRuns": {
       "macos": {
@@ -40,6 +45,194 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/caddy-service.md"
       }
+    },
+    "acceptanceTarget": "module.caddy",
+    "reviewDecisions": {
+      "pre": {
+        "result": "APPROVED",
+        "reviewer": "/root/review"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "保留回环、私有配置与进程代次，补首选、外改检测和日志身份校验。"
+      },
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "移除运行页额外底栏并补原版与原生编辑器同状态对照。"
+      },
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "resolution": "锁屏时不能确认原生文件选择、覆盖和取消。"
+      }
+    ],
+    "assertions": {
+      "CAD.core.entry": "PASSED",
+      "CAD.core.failure": "PASSED",
+      "CAD.ui.frame": "PASSED",
+      "CAD.ui.controls": "PASSED",
+      "CAD.ui.extras": "PASSED",
+      "CAD.files.write": "PASSED",
+      "CAD.files.collision": "BLOCKED",
+      "CAD.panels.native": "BLOCKED",
+      "CAD.service.direct": "PASSED",
+      "CAD.service.transition": "PASSED",
+      "CAD.messages.error": "PASSED",
+      "CAD.messages.lifetime": "PASSED",
+      "CAD.installations.first": "PASSED",
+      "CAD.installations.coexist": "PASSED",
+      "CAD.installations.path": "PASSED",
+      "CAD.installations.rows": "PASSED",
+      "CAD.config.persist": "PASSED",
+      "CAD.config.effective": "PASSED",
+      "CAD.logs.rotate": "PASSED",
+      "CAD.tasks.partial": "PASSED",
+      "CAD.cache.restart": "PASSED",
+      "CAD.wire.contract": "PASSED"
+    }
+  },
+  {
+    "id": "caddy.static",
+    "owner": "Caddy Packages / macOS release and source catalog",
+    "source": [
+      "src/render/components/Caddy/Module.ts",
+      "src/render/components/Caddy/Index.vue",
+      "src/fork/module/Caddy/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Caddy/Module.tsx",
+      "crates/modules/caddy/src/releases.rs",
+      "crates/modules/caddy/src/packages.rs",
+      "crates/modules/caddy/src/discovery.rs",
+      "crates/core/src/download/github_release.rs"
+    ],
+    "acceptance": "docs/v1/modules/caddy-service.md",
+    "depends": [
+      "GitHub release checksums",
+      "managed archive and receipt",
+      "package manager capabilities"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/caddy-pre.md",
+      "post": "docs/v1/reviews/caddy-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/caddy-delta.md",
+      "docs/v1/evidence/macos/module.caddy-probes.json"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-caddy-static.py --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/caddy-delta.md"
+      }
+    },
+    "acceptanceTarget": "module.caddy",
+    "reviewDecisions": {
+      "pre": {
+        "result": "APPROVED",
+        "reviewer": "/root/review"
+      },
+      "post": {
+        "result": "APPROVED",
+        "reviewer": "/root/post"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "补 tar.gz 发布、实际版本探测及 www 分类限制，隔离系统包操作。"
+      }
+    ],
+    "assertions": {
+      "CAD.versions.catalog": "PASSED",
+      "CAD.versions.change": "PASSED",
+      "CAD.static.initial": "PASSED",
+      "CAD.static.partial": "PASSED",
+      "CAD.static.cancel": "PASSED",
+      "CAD.packages.partial": "PASSED",
+      "CAD.packages.trust": "PASSED",
+      "CAD.upgrade.preview": "PASSED",
+      "CAD.tasks.owner": "PASSED",
+      "CAD.terminal.session": "PASSED"
+    }
+  },
+  {
+    "id": "caddy.consumers",
+    "owner": "Caddy Site and service consumers",
+    "source": [
+      "src/render/components/Caddy/Module.ts",
+      "src/render/components/Caddy/Index.vue",
+      "src/fork/module/Caddy/Host.ts"
+    ],
+    "implementation": [
+      "src/modules/Caddy/Module.tsx",
+      "src/modules/Hosts/Module.tsx",
+      "src/app/Composition.ts",
+      "crates/application/src/composition.rs",
+      "crates/modules/hosts/src/store.rs",
+      "crates/modules/hosts/src/caddy.rs"
+    ],
+    "acceptance": "docs/v1/modules/caddy-service.md",
+    "depends": [
+      "Site revision",
+      "loaded service owners",
+      "verified binary"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/caddy-pre.md",
+      "post": "docs/v1/reviews/caddy-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/caddy-sites-http.md",
+      "docs/v1/evidence/macos/caddy-sites-tls.md",
+      "docs/v1/evidence/macos/caddy-delta.md",
+      "docs/v1/evidence/macos/module.caddy-probes.json"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-caddy-first-site.py --caddy CADDY_2112",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/caddy-delta.md"
+      }
+    },
+    "acceptanceTarget": "module.caddy",
+    "reviewDecisions": {
+      "pre": {
+        "result": "APPROVED",
+        "reviewer": "/root/review"
+      },
+      "post": {
+        "result": "APPROVED",
+        "reviewer": "/root/post"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "新增首站按完整列表和修订检查，删除按站点 ID 隔离。"
+      }
+    ],
+    "assertions": {
+      "CAD.core.scope": "PASSED",
+      "CAD.service.consumers": "PASSED"
     }
   }
 ]

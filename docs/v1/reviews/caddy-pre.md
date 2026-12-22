@@ -19,3 +19,13 @@ git log 路径、-S caddy、-G caddy 与 git show 核对 885e2c2b 删除前最�
 与主清单 caddy.foreground-service、journal、sites 和新增静态源对照，主 Agent 已纳入 #700 删除断言、首站策略、保存重试、.conf 和 MacPorts 反例。复核 src/modules/Caddy/Module.tsx 原有 PackageSources 静态开关关闭，需从正式版本页证明 managedArchiveSource、managed_zip 的 tar.gz 适配和 GitHub 资产摘要、安装收据闭环。保留私有目录、回环高端口、应用 CA、日志轮转与候选回滚，禁止按无主旧名删文件或按进程名停机。外部编辑安全重载与原 watch 对照。真实系统包不变更，隔离替身不能证明真实包变更。
 
 范围前审通过，可进入实现。仅核源码、历史和清单，无实窗、系统或测试通过声明。共享证据按有效范围复用，新增及失效部分由后审核对冻结产物、同状态截图、实际交互与副作用。
+
+## 前审行为 ID 对照
+
+| 行为 ID | 原始独立清单 | 前审结论 |
+| --- | --- | --- |
+| `caddy.foreground-service` | C1、C2、C4、C5、C6 | 正式窗口、发现与选择、进程监管、配置和日志的范围前审通过。 |
+| `caddy.static` | C3 | 静态安装、缓存、取消与卸载，以及区分 Homebrew 和 MacPorts 来源的范围前审通过。 |
+| `caddy.consumers` | C7 | 站点 ID 修复、首站启动、运行中重启和打开站点选端口的范围前审通过。 |
+
+以上对照仅覆盖原始 C1–C7 前审，未复核后续实现或运行结果。

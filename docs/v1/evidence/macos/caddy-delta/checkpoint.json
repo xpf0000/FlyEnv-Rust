@@ -1,0 +1,341 @@
+{
+  "target": "module.caddy",
+  "excluded": {
+    "tool": "正式入口是 Web Server 下的独立模块",
+    "interaction": "没有独立结果编辑器或拖动参数面板，菜单和确认由行操作覆盖",
+    "dynamic": "无随输入尺寸切换的预览区，窗口断点由 ui.frame 覆盖",
+    "batch": "每次确认对应单个包或单个配置文件",
+    "database": "HTTP 服务没有数据库接管流程",
+    "sql": "无 SQL 连接或备份入口",
+    "project": "Site 是直接消费者，Caddy 不提供项目运行时选择器",
+    "dependency": "无独立依赖配置页，首站冷启动另验",
+    "drawer": "原版四个页签没有服务详情抽屉"
+  },
+  "checks": {
+    "core.entry": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.core.entry",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "正式 nav-caddy 打开 caddy-tabs，英文服务表、配置及日志可往返，中文深色窄窗可读。"
+    },
+    "core.failure": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.core.failure",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "7c7c98dd",
+      "quote": "迟发绑定失败恢复旧快照，更新的停止意图阻止回滚，坏配置不接替原监听。"
+    },
+    "core.scope": {
+      "result": "PASSED",
+      "behavior": "caddy.consumers",
+      "assertion": "CAD.core.scope",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "e857368d",
+      "quote": "#700 改名保持 ID 日志路径，复用域名使用新 ID，重复清理只移除退休 ID，保留同名旧文件及邻站。"
+    },
+    "ui.frame": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.ui.frame",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "原版 Vue 与 App.tsx 的 800 折叠、1200 和 1440 展开整窗服务表对照，配置和短日志同内容、vs-dark，路径按真实安装显示。",
+      "observed": {
+        "widths": [
+          800,
+          1200,
+          1440
+        ],
+        "fullWindow": true,
+        "sameState": true
+      }
+    },
+    "ui.controls": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.ui.controls",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "已核行悬停、备注输入、操作菜单、静态下载中取消及日志清空禁用，公共探针覆盖空行、目录错误、交互焦点。"
+    },
+    "ui.extras": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.ui.extras",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "原版与新版均依次为 Service、Version、Configuration、Log。运行行停止按钮可用，额外状态底栏已移除，缺失运行行仍有停机兜底。",
+      "observed": {
+        "expected": [
+          "Service",
+          "Version",
+          "Configuration",
+          "Log"
+        ],
+        "actual": [
+          "Service",
+          "Version",
+          "Configuration",
+          "Log"
+        ],
+        "extraEntrances": []
+      }
+    },
+    "files.write": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.files.write",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "9f22e93a",
+      "quote": "Rust 快照在同目录和其他目录实写与读回含中文的 Caddyfile-custom.conf，超过 5 MiB 拒绝，禁止导出覆盖受管 Caddyfile，原配置逐字相等。另存后源字节未变，仅文件边界。",
+      "observed": {
+        "outputReadable": true,
+        "protectedUnchanged": true
+      }
+    },
+    "files.collision": {
+      "result": "BLOCKED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.files.collision",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "e857368d",
+      "quote": "待在解锁桌面确认另存同名时 Cancel 保留原字节、Replace 写草稿，未确认前不改受管配置。"
+    },
+    "panels.native": {
+      "result": "BLOCKED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.panels.native",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "e857368d",
+      "quote": "Finder 已分别选中配置和日志。AppKit 打开取消被锁屏阻塞，连续取消、原生导入、导出及重开目录未获有效结果。"
+    },
+    "service.direct": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.service.direct",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "首次进入不点选版本，从行内启动 2.11.2，lsof 和 ps 核 PID 46504 及可执行路径，真实回环 HTTP 正文匹配。"
+    },
+    "service.transition": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.service.transition",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "端口 52577 被测试进程占用时不抢占，释放后重试成功。InstalledRows 另验证只有目标行显示进度。"
+    },
+    "service.consumers": {
+      "result": "PASSED",
+      "behavior": "caddy.consumers",
+      "assertion": "CAD.service.consumers",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "adb6b1d7",
+      "quote": "新增首站直达 HTTP 200，冲突保留记录。启动组使用另一版本，侧栏及系统托盘可停机，MCP 经批准换代。"
+    },
+    "messages.error": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.messages.error",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "占端口只出现一个英文 message-error，距顶部 16，旧 notice-close 为零，截图核对位置和端口。",
+      "observed": {
+        "visible": 1,
+        "duplicates": 0,
+        "localized": true,
+        "positionChecked": true
+      }
+    },
+    "messages.lifetime": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.messages.lifetime",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "首次失败 6200 ms 后自动消失，核收据后终止 PID 46532，意外退出通知手动关闭后不重弹，重试 PID 46602。"
+    },
+    "installations.first": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.installations.first",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "未预选且未点击时首个可用 2.11.2 已选中，失效路径也回退，另验有效选择重开。",
+      "observed": {
+        "preselected": false,
+        "clickedBeforeCheck": false
+      }
+    },
+    "installations.coexist": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.installations.coexist",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "7c7c98dd",
+      "quote": "两个实际版本 2.8.4 与 2.11.2 分别在 52453、52454 返回预期 HTTP 和访问日志，切换保留配置。"
+    },
+    "installations.path": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.installations.path",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "b1fc0488",
+      "quote": "defaults 使用未追加 Caddy 目录的宿主 PATH，命中 PhpWebStudy/env/caddy/caddy。commands 另在私有 zsh 登录环境核对软链、别名和版本。"
+    },
+    "installations.rows": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.installations.rows",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "Local 备注落盘，更多菜单中 PATH 位于别名前，caddylocal 实际返回 v2.11.2，公共表格探针补同版本行独立编辑。"
+    },
+    "versions.catalog": {
+      "result": "PASSED",
+      "behavior": "caddy.static",
+      "assertion": "CAD.versions.catalog",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "e857368d",
+      "quote": "实际 Static 列出五版。隔离 brew 走直接配方，port 正则仅显示 www 且描述匹配的 2.991.27，拒绝另两行。"
+    },
+    "versions.change": {
+      "result": "PASSED",
+      "behavior": "caddy.static",
+      "assertion": "CAD.versions.change",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "7c7c98dd",
+      "quote": "真实安装 2.11.9 后缓存摘要等于收据，删除返回再取消保留包，输入 Force Delete 后仅移除目标包，配置不变。"
+    },
+    "static.initial": {
+      "result": "PASSED",
+      "behavior": "caddy.static",
+      "assertion": "CAD.static.initial",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "7c7c98dd",
+      "quote": "真实下载显示 Downloading 0 B，starting.png 的 y=470 轨道 412 像素、蓝色填充 0。",
+      "observed": {
+        "received": 0,
+        "fill": 0
+      }
+    },
+    "static.partial": {
+      "result": "PASSED",
+      "behavior": "caddy.static",
+      "assertion": "CAD.static.partial",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "7c7c98dd",
+      "quote": "真实传输 receiving.png 为 3%，y=470 蓝色段含抗锯齿 11 像素，轨道 412 像素，后续终态已安装。",
+      "observed": {
+        "percent": 3,
+        "fill": 11,
+        "width": 412
+      }
+    },
+    "static.cancel": {
+      "result": "PASSED",
+      "behavior": "caddy.static",
+      "assertion": "CAD.static.cancel",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "e857368d",
+      "quote": "跨页取消未发布，重试成功。独立临时根中截断 tar.gz 被修复，过期身份保留 PID 52397，确认后释放端口 53290。"
+    },
+    "packages.partial": {
+      "result": "PASSED",
+      "behavior": "caddy.static",
+      "assertion": "CAD.packages.partial",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "e857368d",
+      "quote": "部分元数据失败保留 sample 和 sample@2，独立失败另报，PackageCatalogProbe 对 installationKnown=false 不生成安装命令。",
+      "observed": {
+        "usableRetained": true,
+        "unknownInstallEnabled": false,
+        "failedSeparated": true
+      }
+    },
+    "packages.trust": {
+      "result": "PASSED",
+      "behavior": "caddy.static",
+      "assertion": "CAD.packages.trust",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "e857368d",
+      "quote": "Caddy 只取直接 core 配方。隔离 brew 安装后刷新，取消卸载零变更，确认命令仅命中 homebrew/core/caddy，隔离 port 取消无安装。"
+    },
+    "upgrade.preview": {
+      "result": "PASSED",
+      "behavior": "caddy.static",
+      "assertion": "CAD.upgrade.preview",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "e857368d",
+      "quote": "升级和清理预览均取消，无 mutations。公共升级探针 11 项通过，另核同版 keg 优先与仅 revision 可更新。"
+    },
+    "config.persist": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.config.persist",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "b1fc0488",
+      "quote": "自定义文件首次打开保留，未改保存 mtime_ns 不变，恢复默认只改草稿，点击保存后逐字等于 Caddyfile.default；已有窗口验证重开。"
+    },
+    "config.effective": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.config.effective",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "两版本 Cmd+S 后实际 PID 与 HTTP 内容变化；外部稳定修改在同端口换为 PID 46532，临时或无效改动保留原服务。"
+    },
+    "logs.rotate": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.logs.rotate",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "404 可搜索，替换 inode 后旧确认拒绝，重读中文后取消保留，确认清空而旧文件不变，真实 writer 清空后继续写入。"
+    },
+    "tasks.owner": {
+      "result": "PASSED",
+      "behavior": "caddy.static",
+      "assertion": "CAD.tasks.owner",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "e857368d",
+      "quote": "Static 任务跨页继续，取消无残包。运行中的受管版本拒绝旧删除身份，不停止无关实例，当前收据删除时回收目标监听。"
+    },
+    "tasks.partial": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.tasks.partial",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "adb6b1d7",
+      "quote": "预占 53186 导致首站启动失败，host.json 保存成功，错误可见，释放后编辑未重新触发首站启动。"
+    },
+    "terminal.session": {
+      "result": "PASSED",
+      "behavior": "caddy.static",
+      "assertion": "CAD.terminal.session",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "18338d5f",
+      "quote": "brew 安装时切页再回到原 PTY，继续完成且可刷新。复用 8467e2d6 的同 key 不同 provider 真 shell 退出隔离。"
+    },
+    "cache.restart": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.cache.restart",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "7c7c98dd",
+      "quote": "同一临时根独立进程冷、暖、单文件替换后两行累计执行次数依次为 [1,1]、[1,1]、[2,1]。"
+    },
+    "wire.contract": {
+      "result": "PASSED",
+      "behavior": "caddy.foreground-service",
+      "assertion": "CAD.wire.contract",
+      "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+      "revision": "adb6b1d7",
+      "quote": "82 个类型与 605 个模块方法匹配，拒绝 reloadChanged 多余 bin，firstSiteReady 过期 revision 返回 false，漂移负例被拒绝。"
+    }
+  },
+  "probes": "docs/v1/evidence/macos/module.caddy-probes.json"
+}
