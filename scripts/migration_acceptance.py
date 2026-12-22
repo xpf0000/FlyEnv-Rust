@@ -372,6 +372,11 @@ PROBES = {
 # Fixed shared controls, independent of the target's own business assertions.
 # Pin the visual driver, fixture and the code responsible for the geometry.
 VISUAL_PROBES = {
+    "RustFSControls": ("tests/ui/verify-rustfs-delta.py", "tests/ui/RustFSControlsProbe.tsx",
+                       "tests/ui/verify-rustfs.py", "tests/ui/mailpit_window.py", "tests/ui/node_window.py",
+                       "src/modules/RustFS/Module.tsx", "src/components/VersionManager/Index.tsx",
+                       "src/components/ServiceManager/Index.tsx", "src/components/UI/Buttons.tsx",
+                       "src/components/UI/styles.ts", "assets/icons/http.svg"),
     "MinioWordmark": ("tests/ui/verify-minio-wordmark.py", "tests/ui/mailpit_window.py",
                       "tests/ui/node_window.py", "src/modules/Minio/Module.tsx",
                       "src/app/layout/Aside.tsx", "assets/icons/minio.svg"),
@@ -388,13 +393,15 @@ VISUAL_PROBES = {
 
 def probe_command(test):
     if test in VISUAL_PROBES:
-        args = ["frames"] if test == "Neo4jControls" else []
+        args = {"Neo4jControls": ["frames"], "RustFSControls": ["controls"]}.get(test, [])
         return ["python3", "-E", "-B", VISUAL_PROBES[test][0], *args]
     return ["nsh", "test", f"tests/ui/{test}.test.tsx", "--target", "macos"]
 
 
 def probe_names(groups, target=None):
     names = {test for group in groups for test in PROBES.get(group, [])}
+    if target == "module.rustfs":
+        names.add("RustFSControls")
     if target == "module.neo4j":
         names.add("Neo4jControls")
     if target == "module.minio":

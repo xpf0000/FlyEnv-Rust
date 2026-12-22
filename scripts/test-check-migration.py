@@ -419,6 +419,11 @@ class AcceptanceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "unsuccessful"):
                     verify()
 
+    def test_rustfs_controls_are_required_only_for_rustfs(self):
+        self.check_visual_probe("module.rustfs", "RustFSControls")
+        self.assertEqual(gate.acceptance.probe_command("RustFSControls"),
+                         ["python3", "-E", "-B", "tests/ui/verify-rustfs-delta.py", "controls"])
+
     def test_neo4j_controls_are_required_only_for_neo4j(self):
         self.check_visual_probe("module.neo4j", "Neo4jControls")
 

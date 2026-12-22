@@ -87,6 +87,17 @@
       ],
       "sha256": "73aa1a8e76c56504ea84c93dd78667f9d59b3d923371041534c1e06b882da557",
       "exitCode": 0
+    },
+    "RustFSControls": {
+      "command": [
+        "python3",
+        "-E",
+        "-B",
+        "tests/ui/verify-rustfs-delta.py",
+        "controls"
+      ],
+      "sha256": "42d9b185d0a838d7d5e7c5349e7f47d26cc8d8cb9f15f977c6afbc3da70c3391",
+      "exitCode": 0
     }
   }
 }

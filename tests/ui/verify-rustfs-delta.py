@@ -42,12 +42,15 @@ def check_globe(path, width):
     ])
     pixels = {(i % 450, i // 450): color for i, color in enumerate(zip(rgb[::3], rgb[1::3], rgb[2::3]))}
     fill = [point for point, color in pixels.items() if color == (234, 243, 255)]
+    assert fill, (path, "missing hover background")
     xs, ys = zip(*fill)
     x, y = min(xs), min(ys)
     assert (max(xs) - x, max(ys) - y) == (63, 63), path
     ink = [(i, j) for i in range(64) for j in range(64) if pixels[x + i, y + j][0] < 100]
     assert ink, path
     for axis in zip(*ink, strict=True):
+        # The 20 pt SVG paints a 30 px diameter at 2x, including its internal padding.
+        assert 29 <= max(axis) - min(axis) + 1 <= 31, (path, "globe span", min(axis), max(axis))
         assert abs(min(axis) + max(axis) - 63) <= 2, (path, min(axis), max(axis))
 
 
@@ -597,17 +600,21 @@ parser.add_argument(
         "invalid",
         "web",
         "icons",
+        "controls",
         "live",
     ],
 )
-parser.add_argument("assets", type=Path)
-parser.add_argument("shots", type=Path)
+parser.add_argument("assets", type=Path, nargs="?")
+parser.add_argument("shots", type=Path, nargs="?")
 args = parser.parse_args()
 args.version = "1.0.7"
-shots = args.shots.resolve()
-shots.mkdir(parents=True, exist_ok=True)
+fixture = args.mode == "controls"
+if not fixture and not args.shots:
+    parser.error("assets and shots are required for this mode")
 with tempfile.TemporaryDirectory(prefix="rustfs-ui-", dir="/tmp") as tmp, socket.socket() as web:
     base = Path(tmp).resolve()
+    shots = base if fixture else args.shots.resolve()
+    shots.mkdir(parents=True, exist_ok=True)
     home = base / "app"
     owner = home / "rustfs"
     rfs["prepare"](home)
@@ -623,12 +630,14 @@ with tempfile.TemporaryDirectory(prefix="rustfs-ui-", dir="/tmp") as tmp, socket
     dark = args.mode in ("install", "frames", "zhcommon", "widecommon")
     (home / "settings.json").write_text(
         json.dumps(
-            {"locale": "zh-CN" if dark or args.mode == "icons" else "en", "theme": "dark" if dark else "light", "accent": "#409eff"}
+            {"locale": "zh-CN" if dark or fixture or args.mode == "icons" else "en", "theme": "dark" if dark else "light", "accent": "#409eff"}
         )
     )
     env = application_environment(base, base / "fnm", base / "nvm")
     env.update(HOME=str(base), ZDOTDIR=str(base))
-    if args.mode != "install":
+    if fixture:
+        (owner / "preferences.json").write_text(json.dumps({"selected": "/fixture/rustfs", "notes": {}, "dirs": []}))
+    elif args.mode != "install":
         binary = (args.assets / args.version / "rustfs").resolve(strict=True)
         other = (args.assets / "1.1.0-preview.1" / "rustfs").resolve(strict=args.mode != "icons")
         dirs = [str(binary.parent)]
@@ -670,7 +679,7 @@ with tempfile.TemporaryDirectory(prefix="rustfs-ui-", dir="/tmp") as tmp, socket
             )["CONFIG"]
         )
     with live_window(
-        "App.tsx",
+        "tests/ui/RustFSControlsProbe.tsx" if fixture else "App.tsx",
         home,
         env=env,
         startup_timeout=900,
@@ -690,9 +699,12 @@ with tempfile.TemporaryDirectory(prefix="rustfs-ui-", dir="/tmp") as tmp, socket
                     {"common": "common-1200", "zhcommon": "common-800", "widecommon": "widecommon"}[args.mode]
                 )
             )
-        elif args.mode == "icons":
-            key = quote(str(binary), safe="")
-            step(enter + press("service-start-" + key) + wait("rustfs-web"))
+        elif fixture or args.mode == "icons":
+            if fixture:
+                step(enter + wait("rustfs-web"))
+            else:
+                key = quote(str(binary), safe="")
+                step(enter + press("service-start-" + key) + wait("rustfs-web"))
             for width in (1451, 800):
                 for tab, target in (("service", "rustfs-web"), ("versions", "catalog-homepage")):
                     step(
@@ -703,7 +715,9 @@ with tempfile.TemporaryDirectory(prefix="rustfs-ui-", dir="/tmp") as tmp, socket
                         + 'expect([rect.width, rect.height]).toEqual([32, 32])\n'
                     )
                     check_globe(shots / f"{target}-{width}.png", width)
-            step(press("tab-service") + press("service-stop-" + key) + wait("service-start-" + key))
+                    print(target, width, "32×32, centered globe", flush=True)
+            if not fixture:
+                step(press("tab-service") + press("service-stop-" + key) + wait("service-start-" + key))
         elif args.mode == "web":
             key = quote(str(binary), safe="")
             step(enter + press("service-start-" + key) + wait("rustfs-web"))
