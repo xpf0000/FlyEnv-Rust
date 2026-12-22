@@ -165,9 +165,20 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const gridWidth = () => Math.max(width() - 2, versionStyle().width + 80 + (rowColumn?.width ?? 0) + optionalWidth() +
     (p.provider.service ? serviceWidth() : 0) + actionsWidth())
   const fixedOffset = () => Math.min(0, width() - 2 + scrollX() - gridWidth())
-  // Native select triggers can draw above the translated control cells.
-  const visibleColumn = (length: number) =>
-    Math.max(0, Math.min(length, length + optionalWidth() - noteWidth() + fixedOffset()))
+  // Select triggers and hover buttons can draw above translated control cells.
+  function triggerCell(length: number, trailing: () => number, content: JSX.Element) {
+    if (!rowColumn?.clipTrigger) {
+      return <TableCell style={{ width: length }} class="items-center">{content}</TableCell>
+    }
+    const visible = () => Math.max(0, Math.min(length, length + trailing() + fixedOffset()))
+    return (
+      <TableCell style={{ width: length }} class="px-0 items-start">
+        <View class="overflow-hidden" style={{ width: visible() }}>
+          <View class="items-center" style={{ width: length }}>{content}</View>
+        </View>
+      </TableCell>
+    )
+  }
   const fixed = (length: number): ViewStyle => fixedColumns ? {
     width: length,
     zIndex: 1,
@@ -399,19 +410,8 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         <Note bin={item().bin} notes={p.provider.notes!} />
                       </TableCell>
                     </If>
-                    {rowColumn && (rowColumn.clipTrigger ? (
-                      <TableCell style={{ width: rowColumn.width }} class="px-0 items-start">
-                        <View class="overflow-hidden" style={{ width: visibleColumn(rowColumn.width) }}>
-                          <View class="items-center" style={{ width: rowColumn.width }}>
-                            {rowColumn.content(item())}
-                          </View>
-                        </View>
-                      </TableCell>
-                    ) : (
-                      <TableCell style={{ width: rowColumn.width }} class="items-center">
-                        {rowColumn.content(item())}
-                      </TableCell>
-                    ))}
+                    {rowColumn && triggerCell(rowColumn.width, () => optionalWidth() - noteWidth(),
+                      rowColumn.content(item()))}
                     <If when={showComponents()}>
                       <Each of={p.provider.componentColumns ?? []}>
                         {(column) => (
@@ -423,9 +423,8 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                     </If>
                     <If when={wide()}>
                       <If when={!!p.provider.environment}>
-                        <TableCell class="w-[100px] items-center">
-                          <PathButton module={moduleId} item={item()} suffix={testSuffix()} summary={pathSummary(item())} />
-                        </TableCell>
+                        {triggerCell(100, () => p.provider.aliases ? 120 : 0,
+                          <PathButton module={moduleId} item={item()} suffix={testSuffix()} summary={pathSummary(item())} />)}
                       </If>
                       <If when={!!p.provider.aliases}>
                         <TableCell class="w-[120px] px-3">
