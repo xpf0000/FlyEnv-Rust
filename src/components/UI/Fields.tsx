@@ -64,6 +64,7 @@ export function Segments(p: {
   id?: string
 }) {
   const small = () => p.joined === "small"
+  const single = () => small() && p.onCard && p.items.length === 1
   return (
     <Tabs
       testID={p.id}
@@ -83,7 +84,8 @@ export function Segments(p: {
             style={p.itemHeight ? { height: p.itemHeight } : undefined}
             class={
               (item().disabled ? "opacity-40 " : "") +
-              (small() ? (p.onCard ? "h-5 px-[11px] border-r border-input " : "h-5 px-[11px] ") : p.joined ? "h-[30px] border-r border-input px-[15px] " : "h-7 rounded-lg px-3 ") +
+              (small() ? "h-5 px-[11px] " : p.joined ? "h-[30px] border-r border-input px-[15px] " : "h-7 rounded-lg px-3 ") +
+              (single() ? "rounded-[4px] " : small() && p.onCard ? "border-r border-input " : "") +
               "justify-center active:opacity-75 focus-visible:ring-2 focus-visible:ring-ring " +
               (p.value === item().value ? "bg-primary hover:bg-primary" : "hover:bg-accent")
             }

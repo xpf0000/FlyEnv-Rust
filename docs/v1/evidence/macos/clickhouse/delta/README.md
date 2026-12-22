@@ -86,3 +86,7 @@ python3 -B tests/ui/verify-clickhouse-delta.py "$LTS" "$STABLE" "$OUT" "$MODE"
 用户截图暴露了 CH3 的布局漏项。独立前审 `/root/pre` 核对 c39c72df 的 ClickHouse/Config.vue、Conf/conf.vue 与 util/Editor.ts。配置主体应占满可用高度，保留底部工具区且不折行。NSH 外框已满高，短 XML 的横条仍紧跟第 18 行。共享 Configuration 依据容器高度、实际行高和折叠后行数补足内容底部空白，不改文件或允许越过末行滚动。
 
 macOS arm64 2×，`python3 -B tests/ui/verify-clickhouse-scrollbar.py` 用 ImageMagick 验证[修正后实窗](config-scrollbar.png)。1200×950 短文件、900×560 滚至末尾、还原并切换 XML 返回，横条底边均距窗口底部 100 pt，距编辑区底部 2 pt。独立后审 `/root/post` 对照修正前后实窗通过。另通过 nsh check、ConfigurationOverview 与 ConfigActionsReview 两套 macOS 测试和架构检查。折叠由缩略图组件测试覆盖，未实点 XML 折叠箭头。
+
+## 追加复验 · Static 单项圆角
+
+独立前审 `/root/pre` 对照 c39c72df 的 VersionManager/index.vue 和 Element Plus radio-button 单项规则。小号卡片分段控件仅有一项时去除右分隔线，选中背景四角 4 pt。多项保留原样。独立后审 `/root/post` 核对[实窗](static-corners.png)与用户原版图，字重沿用 NSH。macOS arm64 2× 下，取蓝色背景 R<100、B>175 的外沿，修复前首行左右分别内收 4、2 px，修复后四角从边缘向内七行均为 6、4、3、2、1、1、0 px，与原版一致。nsh check、StaticVersions 2/2、PackageCatalog 5/5、架构及 ClickHouse 目标门禁通过。
