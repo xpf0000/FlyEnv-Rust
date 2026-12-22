@@ -1,5 +1,7 @@
 # macOS ClickHouse 服务、版本、配置与 CH-UI
 
+以下为首轮记录。未验项后续处置、固定版本目录与实际下载的区别见[增量验收](clickhouse/delta/README.md)。
+
 固定原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`，macOS arm64。对照 [原版 Vue 实拍](original/clickhouse/README.md)、[迁移条目](../../modules/clickhouse.md)及[独立后审](../../reviews/clickhouse-post.md)。
 
 ```sh

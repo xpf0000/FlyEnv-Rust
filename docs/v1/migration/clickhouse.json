@@ -14,7 +14,7 @@
     "acceptance": "docs/v1/modules/clickhouse.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -26,12 +26,12 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
+        "reviewer": "/root/pre",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "/root/post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -41,19 +41,30 @@
       },
       {
         "stage": "post",
-        "resolution": "普通窗口四页、两语、七列及原版空表通过。托盘与旧数据待验。"
+        "resolution": "侧栏、组和托盘、三种宽度、首启与失效选择、意外退出提示通过。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/clickhouse/README.md",
-      "docs/v1/evidence/macos/clickhouse.md"
+      "docs/v1/evidence/macos/clickhouse.md",
+      "docs/v1/evidence/macos/clickhouse/delta/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-clickhouse.py --clickhouse LTS STABLE --release-archive ARCHIVE --panel-archive PANEL --screenshots-dir OUTPUT",
+        "command": "python3 -B tests/ui/verify-clickhouse-delta.py \"$LTS\" \"$STABLE\" \"$OUT\" group",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/clickhouse.md"
+        "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md"
       }
+    },
+    "assertions": {
+      "CH1.core.entry": "PASSED",
+      "CH1.core.scope": "PASSED",
+      "CH1.ui.frame": "PASSED",
+      "CH1.ui.controls": "PASSED",
+      "CH1.ui.extras": "PASSED",
+      "CH1.messages.error": "PASSED",
+      "CH1.installations.first": "PASSED",
+      "CH1.installations.rows": "PASSED"
     }
   },
   {
@@ -72,7 +83,7 @@
       "CH1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -84,12 +95,12 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
+        "reviewer": "/root/pre",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "/root/post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -99,19 +110,31 @@
       },
       {
         "stage": "post",
-        "resolution": "官方真包在线/缓存、运行中受管卸载、发现通过。系统已装来源联验待补。"
+        "resolution": "缓存、取消、受管卸载回刷、横幅、双版本和私有登录环境通过。原版无系统包安装页，未改动系统包。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/clickhouse/README.md",
-      "docs/v1/evidence/macos/clickhouse.md"
+      "docs/v1/evidence/macos/clickhouse.md",
+      "docs/v1/evidence/macos/clickhouse/delta/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked -p flyenv-clickhouse --test live -- --ignored --nocapture --test-threads=1",
+        "command": "python3 -B tests/ui/verify-clickhouse-delta.py \"$LTS\" \"$STABLE\" \"$OUT\" remove",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/clickhouse.md"
+        "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md"
       }
+    },
+    "assertions": {
+      "CH2.installations.coexist": "PASSED",
+      "CH2.installations.path": "PASSED",
+      "CH2.versions.catalog": "PASSED",
+      "CH2.versions.change": "PASSED",
+      "CH2.static.initial": "PASSED",
+      "CH2.static.partial": "PASSED",
+      "CH2.static.cancel": "PASSED",
+      "CH2.tasks.partial": "PASSED",
+      "CH2.cache.restart": "PASSED"
     }
   },
   {
@@ -130,7 +153,7 @@
       "CH1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -142,12 +165,12 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
+        "reviewer": "/root/pre",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "/root/post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -157,19 +180,28 @@
       },
       {
         "stage": "post",
-        "resolution": "双 XML、六个日志、编辑与空态通过，旧用户数据与系统 Finder 待验。"
+        "resolution": "Finder 精确选中、打开另存重开、取消、轮转与清空、配置生效通过。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/clickhouse/README.md",
-      "docs/v1/evidence/macos/clickhouse.md"
+      "docs/v1/evidence/macos/clickhouse.md",
+      "docs/v1/evidence/macos/clickhouse/delta/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-clickhouse.py --clickhouse LTS STABLE --release-archive ARCHIVE --panel-archive PANEL --screenshots-dir OUTPUT",
+        "command": "python3 -B tests/ui/verify-clickhouse-delta.py \"$LTS\" \"$STABLE\" \"$OUT\" reopen",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/clickhouse.md"
+        "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md"
       }
+    },
+    "assertions": {
+      "CH3.files.write": "PASSED",
+      "CH3.files.collision": "PASSED",
+      "CH3.panels.native": "PASSED",
+      "CH3.config.persist": "PASSED",
+      "CH3.config.effective": "PASSED",
+      "CH3.logs.rotate": "PASSED"
     }
   },
   {
@@ -189,7 +221,7 @@
       "CH3"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -201,12 +233,12 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
+        "reviewer": "/root/pre",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "/root/post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -216,19 +248,28 @@
       },
       {
         "stage": "post",
-        "resolution": "两代实际 SQL 与预检失败保留原 PID 已验，晚期失败和旧数据恢复待验。"
+        "resolution": "预检拒绝保留旧 PID，候选退出后修正重试读回旧值。独立副本移走或替换时拒绝启动。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/clickhouse/README.md",
-      "docs/v1/evidence/macos/clickhouse.md"
+      "docs/v1/evidence/macos/clickhouse.md",
+      "docs/v1/evidence/macos/clickhouse/delta/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked -p flyenv-clickhouse --test live -- --ignored --nocapture --test-threads=1",
+        "command": "python3 -B tests/ui/verify-clickhouse-delta.py \"$LTS\" \"$STABLE\" \"$OUT\" existing",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/clickhouse.md"
+        "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md"
       }
+    },
+    "assertions": {
+      "CH4.core.failure": "PASSED",
+      "CH4.service.direct": "PASSED",
+      "CH4.service.transition": "PASSED",
+      "CH4.database.empty": "PASSED",
+      "CH4.database.existing": "PASSED",
+      "CH4.database.guard": "PASSED"
     }
   },
   {
@@ -247,7 +288,7 @@
       "CH4"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -259,12 +300,12 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
+        "reviewer": "/root/pre",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "/root/post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -274,19 +315,24 @@
       },
       {
         "stage": "post",
-        "resolution": "CH-UI 正常动作、实际回环浏览器、鉴权、端口失败及重试、关闭释放通过。"
+        "resolution": "沿用 2.35.0 鉴权证据。本轮面板端口占用、重试 HTTP 200、跨标签及清退通过。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/clickhouse/README.md",
-      "docs/v1/evidence/macos/clickhouse.md"
+      "docs/v1/evidence/macos/clickhouse.md",
+      "docs/v1/evidence/macos/clickhouse/delta/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-clickhouse.py --clickhouse LTS STABLE --release-archive ARCHIVE --panel-archive PANEL --screenshots-dir OUTPUT",
+        "command": "python3 -B tests/ui/verify-clickhouse-delta.py \"$LTS\" \"$STABLE\" \"$OUT\" panel",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/clickhouse.md"
+        "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md"
       }
+    },
+    "assertions": {
+      "CH5.messages.lifetime": "PASSED",
+      "CH5.tasks.owner": "PASSED"
     }
   },
   {
@@ -295,15 +341,19 @@
     "source": [
       "src/fork/module/ClickHouse/index.ts"
     ],
-    "implementation": [],
+    "implementation": [
+      "crates/application/src/composition/mcp/context.rs",
+      "crates/application/src/composition/mcp/context/database.rs",
+      "crates/application/tests/clickhouse_mcp.rs"
+    ],
     "acceptance": "docs/v1/modules/clickhouse.md",
     "depends": [
       "CH4"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
@@ -313,23 +363,39 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
+        "reviewer": "/root/pre",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "/root/post",
+        "result": "APPROVED"
       }
     },
     "findings": [
       {
         "stage": "pre",
         "resolution": "见 clickhouse.md 的 CH6 与 ClickHouse 原版前审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "回环授权、占用失败、启停、重启、配置与日志清单、空凭据和桥接拒绝原因通过。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/clickhouse/README.md",
-      "docs/v1/evidence/macos/clickhouse.md"
-    ]
+      "docs/v1/evidence/macos/clickhouse.md",
+      "docs/v1/evidence/macos/clickhouse/delta/README.md"
+    ],
+    "assertions": {
+      "CH6.service.consumers": "PASSED",
+      "CH6.wire.contract": "PASSED"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_CLICKHOUSE_FIXTURES=\"$(dirname \"$LTS\")\" cargo test --locked -p flyenv-application --test clickhouse_mcp -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md"
+      }
+    }
   }
 ]

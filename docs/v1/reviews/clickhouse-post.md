@@ -24,3 +24,99 @@
 
 
 复核收录由 `dotnet_review` 完成，产品正常页快照、运行命令与散列见 [macOS 证据](../evidence/macos/clickhouse.md)。60 点空表内容区已复拍。后续用原版主窗口同一语言加载器和 ElConfigProvider 复验英文 `No Data`、中文 `暂无数据`，并从普通 AppKit 窗口复跑确认。
+
+## 单目标增量后审
+
+独立 reviewer `/root/post` 根据生产变更至 873289da、专项验证至 65ba3fa6、原版与实窗对照及[实测](../evidence/macos/clickhouse/delta/README.md)批准 CH1 8/8、CH2 9/9、CH3 6/6、CH4 6/6、CH5 2/2、CH6 2/2 和 11 组排除。首次核对保留 CH2 卸载实窗缺口。GitHub 配额恢复后补审发布、二级返回取消、确认和列表回刷，同时核实登录环境、面板重开目录和桥接错误码，33/33 通过。
+
+首轮 CH4 的晚期失败已实际触发，修正后可手动重启并读回数据。原版没有自动降级，目录身份保护限模块生命周期。CH2 无系统包管理页，验证发现和受管来源，未实装系统包。CH3 仅操作隔离配置和日志。CH5 认证沿用 2.35.0，未强制制造面板停止失败。批准限 macOS arm64 开发宿主。Intel、发行包和跨机目录替换识别未验。
+
+### 逐项结论
+
+core.entry CH1.core.entry direct 首次点开服务，未点选行，26.11.19.9 排首，未预建数据目录。
+
+core.failure CH4.core.failure 历史未覆盖的晚期失败实测退出 232，释放端口后修正并读回 26。
+
+core.scope CH1.core.scope App.tsx 独立根禁止重建，沿用 Qdrant 的公共七列表、Static 和顶部消息，未增加登记入口。
+
+ui.frame CH1.ui.frame Vue 与 AppKit 同两条真实路径，800 折叠、1200 和 1440 展开，滚动后固定两列，详情可返回。
+
+ui.controls CH1.ui.controls 空服务显示 No Data 或暂无数据，实窗两行停止时无面板，运行时出现绿色图标，备注键盘提交 analytics。
+
+ui.extras CH1.ui.extras 服务、版本、配置、日志同序，版本仅 Static 和官网，运行行停止及重启，无额外常驻状态底栏。
+
+files.write CH3.files.write files 在另一目录读回 config-custom.xml，字节等于 Input.xml，点击保存前 config.xml 不变。
+
+files.collision CH3.files.collision config_exchange 对普通同名目标写入两次读回 second，拒绝受管路径、文件链接和父目录别名，源仍为 preserve。
+
+panels.native CH3.panels.native 打开和保存面板各取消两次，原件不变。Finder 选中 config.xml 与 server.log，原生打开和另存成功，重开各自停在输入目录与 ClickHouse-Export。
+
+service.direct CH4.service.direct existing 正式行启动独立副本，正常 sidebar-exit 退出后 8123 与 9000 均关闭。
+
+service.transition CH4.service.transition 延迟三秒时两行都禁用，切日志返回只启动一次，实际引擎 26.11.19.9。InstalledRows 仅活动行显示忙态，Installed 拒绝重复指令及旧状态，实窗失败后同页重试成功。
+
+service.consumers CH6.service.consumers 侧栏读回 419，启动组选 LTS 不改变 stable 偏好，托盘停服，MCP 失败无 PID、重启换 PID。
+
+messages.error CH1.messages.error error 用真实监听占住 8123，英文提示单条居中 y16，旧 notice-close 为零，无弹层副本。
+
+messages.lifetime CH5.messages.lifetime 操作错误手动关闭和再次自动消失，面板占用 3488 重试成功，意外退出独立提示 4 秒后不重弹。
+
+database.empty CH4.database.empty 空根首次行启动生成双 XML 和可写库，客户端成功建立 MergeTree 并写入 419。
+
+database.existing CH4.database.existing clickhouse local 在应用以外写入 714，复制后启动与行内重启均读回 714，无原版登记弹窗。
+
+database.guard CH4.database.guard 改名后开配置未重建 data，替换真目录只保留 precious，软链目标未写，恢复后读回 714。
+
+installations.first CH1.installations.first 空偏好自动选首版，失效路径被校正，直接访问配置和日志，既有指定版本与无安装走各自首屏。
+
+installations.coexist CH2.installations.coexist 两个真实程序 26.11.19.9 与 26.3.77.6 共存，非零退出即使有匹配横幅也不能成为可用项。
+
+installations.path CH2.installations.path commands 实写私有 PATH 标记指向 stable 目录，chlocal --version 报 26.11.19.9，全新 zsh 登录实际解析 stable 与 chlocal，宿主未预注入路径。
+
+installations.rows CH1.installations.rows 800 宽横滚 Alias 移动超过 20 点，Service 和 Action 偏差小于 2 点，警告行无可用启动操作。
+
+versions.catalog CH2.versions.catalog 实时目录 6 行从 26.12.3.7-stable 到 26.3.82.2-lts，逐条校验架构 URL 和数值顺序，缓存读回一致。另用 120 行夹具滚到底。
+
+versions.change CH2.versions.change 坏缓存被丢弃，下载 170941781 字节，运行中拒绝伪收据，正确卸载保留配置、缓存及数据。实窗返回取消后程序仍在，Force Delete 后回到 Install，程序移除，缓存仍在。
+
+static.initial CH2.static.initial 实窗首帧下载中 0 B，轨道无蓝色填充，StaticVersions 另验未知总长收到 1.0 KiB。
+
+static.partial CH2.static.partial GitHub 真传输 2% 对应轨道 412 px 的蓝色 7 px，完成态另由真实发布和 StaticVersions 覆盖。
+
+static.cancel CH2.static.cancel 下载中切服务返回再取消，未发布程序；真实损坏缓存恢复与公共取消重试分开验证。
+
+config.persist CH3.config.persist 旧 users 及默认副本精确升级，定制注释保留，旧修订拒写，原生导入、保存、恢复默认逐次读盘。
+
+config.effective CH3.config.effective 自定义 HTTP 54120、TCP 54121 生效，停启间更改任一 XML 返回 conflict，替代用户源被拒。
+
+logs.rotate CH3.logs.rotate 轮转后刷新显示 rotated-日志，取消保留，确认只清空新文件，旧游标拒清，旧日志字节未变。
+
+tasks.owner CH5.tasks.owner CH-UI 跨标签返回收到端口错误，释放重试 HTTP 200，停止数据库后面板端口关闭。
+
+tasks.partial CH2.tasks.partial StaticController 发布后刷新失败仍保留 installed，重入不重放成功副作用，迟到取消不覆盖失败。
+
+cache.restart CH2.cache.restart 三次独立进程重复枚举，软链去重，探测计数 [1,1,1]、[1,1,2]、[2,1,3]，仅替换项和失败项重试。
+
+wire.contract CH6.wire.contract 旧 status 与标准结果一致，额外 port 返回 argument，停止态 openPanel 返回 service，拒绝越界配置，shutdown 后拒绝新请求。
+
+tool N/A 数据库组直接导航，没有工具箱入口。
+
+interaction N/A 没有取色或嵌套工具面板，删除二级确认计入版本变更。
+
+dynamic N/A 固定表格和原生编辑器，无内容尺寸驱动的工具结果占位。
+
+batch N/A 配置一次只处理一个 XML，不做批量文件转换。
+
+packages N/A 原版显式关闭 Brew 和 Port 安装页，发现已有项计入 installations。
+
+upgrade N/A 只有 Static 和官网，不管理配方升级。
+
+sql N/A 无 MySQL 类配置节、维护账号或备份恢复页面，真实 SQL 计入数据库工作流。
+
+project N/A 没有项目列表或脚本执行入口。
+
+dependency N/A 单一裸程序，CH-UI 按需安装，不由另一模块选择解释器。
+
+drawer N/A 原版从工具栏外开 CH-UI，无嵌入式管理抽屉。
+
+terminal N/A 无内嵌 PTY 会话，版本探测与服务由 Rust 进程执行。
