@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import signal
 import socket
 import subprocess
 import tempfile
@@ -80,6 +81,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-delta-") as tmp, socket.so
     visibility = home / "module-visibility.json"
     flags = json.loads(visibility.read_text())
     flags["showItem"].update({"caddy": True, "node": False, "startup-group": True})
+    if args.mode == "tray":
+        inventory = Path(__file__).resolve().parents[2] / "docs/v1/INVENTORY.json"
+        for item in json.loads(inventory.read_text())["entries"]:
+            if item["id"].startswith("module.") and item["id"] != "module.caddy":
+                flags["showItem"][item["id"].split(".",1)[1]] = False
     visibility.write_text(json.dumps(flags))
     env = application_environment(base, base / "fnm", base / "nvm")
     env["PATH"] = os.pathsep.join([str(first.parent), str(second.parent), env["PATH"]])
@@ -96,7 +102,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-delta-") as tmp, socket.so
         config.write_text(contents)
         if args.mode == "service":
             step("".join(f'await app.setViewport({width},800)\n' + shot(str(width) + "-service")
-                         for width in (800, 1440, 1200)) + press("service-start-" + key) +
+                         for width in (1200, 1440, 800)) + 'await app.setViewport(1200,800)\n' + press("service-start-" + key) +
                  top_error(str(port), window_width=1200) + shot("conflict") +
                  'await app.wait(6200)\nexpect(app.count("id:message-error")).toBe(0)\n')
             assert listener() == str(os.getpid())
@@ -128,6 +134,16 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-delta-") as tmp, socket.so
             config.write_text(contents.replace("file_server", "respond external"))
             expect_body("external")
             assert listener() != pid
-            print("external edit applied", listener(), flush=True)
+            current = listener()
+            print("external edit applied", current, flush=True)
+            receipt = next((home / "caddy/runtime").glob("run-*/launched.pid"))
+            assert current.isdecimal() and receipt.read_text().strip() == current
+            os.kill(int(current), signal.SIGTERM)
+            step(top_error("Caddy", window_width=1200) + shot("exit") + press("message-close") +
+                 'await app.wait(3200)\nexpect(app.count("id:message-error")).toBe(0)\n' +
+                 press("service-start-" + key) + wait("service-stop-" + key))
+            expect_body("external")
+            assert listener() != current
+            print("exit notification dismissed, retry", listener(), flush=True)
     assert not listener()
     print("owner released", flush=True)

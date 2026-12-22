@@ -258,7 +258,7 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
                           key=lambda p: tuple(map(int, subprocess.check_output([p, "version"], text=True).split()[0][1:].split("."))), reverse=True)
             rows = [dict(bin=str(p), path=str(p.parent), enable=True,
                          version=subprocess.check_output([p, "version"], text=True).split()[0][1:]) for p in bins]
-            (tmp / "caddy-profiles.json").write_text(json.dumps(dict(module="caddy", rows=rows, path=[])))
+            (tmp / "caddy-profiles.json").write_text(json.dumps(dict(module="caddy", rows=rows, path=[str(p.parent) for p in bins])))
             (tmp / "Caddyfile").write_text("http://127.0.0.1:18180 {\n    respond Caddy\n}\n")
             (tmp / "caddy.log").write_text("Caddy access log\n")
             index = tmp / "index.html"

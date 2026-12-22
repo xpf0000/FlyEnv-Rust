@@ -83,7 +83,7 @@ export function createCaddyModule(sessions: TerminalSessions) {
     const log = "error"
     const tabs = [
       { id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} onNavigate={navigation.choose} /> },
+        <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose} /> },
       { id: "versions", title: () => t("versions"), page: () => <><VersionManager provider={versions} /><Removal /></> },
       { id: "config", title: () => t("config"), page: () =>
         <Configuration editorId="caddy-config-editor" language="conf" document={document} tools={client.configTools}

@@ -1,0 +1,273 @@
+"""Isolated Caddy file dialogs, command environment and package manager fixtures."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from urllib.parse import quote
+
+from native_window import live_window
+from node_window import application_environment, show_node_navigation
+
+enter = 'await app.waitFor("id:nav-caddy")\nawait app.press("id:nav-caddy")\nawait app.waitFor("id:caddy-tabs")\n'
+frozen = ("rebuilt App.tsx", "connected, build 2", "hot reload", "Rust code changed")
+
+
+def wait(id):
+    return f'await app.waitFor("id:{id}",{{timeout:20000}})\n'
+
+
+def press(id):
+    return wait(id) + f'await app.press("id:{id}")\n'
+
+
+def shot(name):
+    return f'await app.wait(350)\nawait app.screenshot({json.dumps(str(shots/(name+".png")))})\n'
+
+
+def host_pid():
+    processes = subprocess.check_output(["ps", "-axo", "pid=,ppid=,command="], text=True)
+    rows = [line.split(None, 2) for line in processes.splitlines() if len(line.split(None, 2)) == 3]
+    [runner] = [p for p, parent, cmd in rows if parent == str(os.getpid()) and "nsh run App.tsx" in cmd]
+    [host] = [p for p, parent, cmd in rows if parent == runner and "/nsh-app-flyenv-native-macos-host --dev-server " in cmd]
+    return host
+
+
+def commands(step):
+    key=quote(str(binary),safe="")
+    step(enter+wait("select-"+key))
+    step(f'await app.hover("id:note-cell-{key}")\n' + press("note-" + key) + wait("edit-note-" + key)
+         + f'await app.type("id:edit-note-{key}","Local")\nawait app.keyboard.press("enter")\nawait app.wait(700)')
+    assert "Local" in (home / "caddy/preferences.json").read_text()
+    step('app.onDialog(()=>"Confirm")\n' + press("environment-" + key) + 'await app.wait(1500)')
+    managed = home / "command-env"
+    assert (managed / "env/caddy").resolve(strict=True) == binary.parent
+    step(f'await app.hover("id:details-{key}")\n' + wait("command-alias-" + key)
+         + f'expect(app.layout("id:command-path-{key}").y < app.layout("id:command-alias-{key}").y).toBe(true)\n'
+         + shot("menu") + press("command-alias-" + key) + press("alias-add")
+         + 'await app.type("id:alias-name","caddylocal")\n' + press("alias-save")
+         + 'await app.waitUntil(()=>!app.count("id:alias-editor"))\n' + shot("alias"))
+    profiles = managed / "profiles"
+    assert "FlyEnv managed commands" in (profiles / ".zshrc").read_text()
+    result = subprocess.check_output(
+        ["/bin/zsh", "-lic", "whence -p caddy; whence -p caddylocal; caddylocal version"],
+        cwd=home, env={"HOME": str(home), "ZDOTDIR": str(profiles),
+                       "PATH": "/usr/bin:/bin"}, text=True, timeout=25)
+    selected, alias, *banner = result.strip().splitlines()
+    assert Path(selected).resolve(strict=True) == binary
+    assert Path(alias) == managed / "alias/caddylocal"
+    assert "v2.11.2" in " ".join(banner)
+    print("private login and alias returned", banner)
+
+
+def enabled(key):
+    return wait(key) + f'await app.waitUntil(()=>app.enabled("id:{key}"))\n'
+
+
+def files(step, base, instance, shot, mode):
+    step(enter + press("tab-config") + wait("caddy-config-editor"))
+    config = instance / "Caddyfile"
+    log = instance / "caddy.log"
+    if mode == "logs":
+        log.write_text("old file\n")
+        step(press("tab-logs") + wait("caddy-log") + 'await app.wait(500)')
+        old = log.with_suffix(".old")
+        log.rename(old)
+        log.write_text("rotated-日志\n")
+        step(press("log-refresh") + 'await app.wait(750)\n' + shot("rotated")
+             + 'app.onDialog(()=>"Cancel")\n' + press("log-clear") + 'await app.wait(500)')
+        assert log.read_text() == "rotated-日志\n"
+        step('app.onDialog(()=>"Confirm")\n' + press("log-clear") + 'await app.wait(600)')
+        assert log.read_bytes() == b"" and old.read_text() == "old file\n"
+        print("rotation, cancel and clear passed", flush=True)
+    driver = base / "driver"
+    swift = base / "panels.swift"
+    source = Path(__file__).with_name("packaged-application.swift").read_text()
+    source = (source.replace('case "import-private-config" where',
+                             'case "cancel-open-panel" where file.lastPathComponent == "Input.conf", '
+                             '"cancel-save-panel" where file.lastPathComponent == "Input.conf", "import-private-config" where')
+              .replace("qd-delta-", "caddy-ui-").replace("Input.yaml", "Input.conf")
+              .replace("Qdrant-Export", "Caddy-Export")
+              .replace("old copy/config/config.yaml", str(config.relative_to(base)))
+              .replace("app/qdrant/qdrant-1.18.3-start-out.log", str(log.relative_to(base))))
+    # Keep the verifier restricted to this process, directory and expected filenames.
+    anchor = 'guard AXUIElementPerformAction(cancel, "AXPress" as CFString)'
+    assert source.count(anchor) == 1
+    source = (source.replace('case "cancel-open-panel" where file.lastPathComponent == "Input.conf",',
+                             'case "cancel-open-panel" where file.lastPathComponent == "Input.conf", '
+                             '"export-caddy-Cancel" where file.lastPathComponent == "Caddy-Export", '
+                             '"export-caddy-Replace" where file.lastPathComponent == "Caddy-Export",')
+              .replace(anchor, """
+        if ProcessInfo.processInfo.environment["CADDY_CHECK_FOLDER"] == "1" {
+            let root = URL(fileURLWithPath: identifier).deletingLastPathComponent()
+            let folder = action == "cancel-save-panel" ? root.appendingPathComponent("Caddy-Export") : root
+            guard waitFor({ panelShowsFolder(panel, folder) }) else { exit(42) }
+            print("Reopened in", folder.lastPathComponent)
+        }
+        """ + anchor)
+              .replace('let identifier = base64Picker ?', 'let identifier = action.hasPrefix("export-caddy-") ? String(action.dropFirst("export-caddy-".count)) : base64Picker ?')
+              .replace('"nginx-custom.conf"', '"Caddyfile-custom.conf"')
+              .replace('if action == "decide-config-overwrite"', """
+if action.hasPrefix("export-caddy-") && qdrantFixture != nil {
+    let result = exportPrivateConfig()
+    if result == 0 { exit(decideConfigOverwrite()) }
+    exit(result)
+}
+if action == "decide-config-overwrite" """))
+    source = source.replace('let end = Date().addingTimeInterval(12)', 'let end = Date().addingTimeInterval(32)')
+    source = source.replace('input = findElement(in: windows, matching: isFocusedInput)', """
+        if let focused = attribute(app, "AXFocusedUIElement"), CFGetTypeID(focused) == AXUIElementGetTypeID() {
+            let direct = unsafeBitCast(focused, to: AXUIElement.self)
+            if isFocusedInput(direct) { input = direct; return true }
+        }
+        input = findElement(in: windows, matching: isFocusedInput)""")
+    # A single AX traversal of a Finder panel can take longer than the default six seconds.
+    source = source.replace("let deadline = Date().addingTimeInterval(6)", "let deadline = Date().addingTimeInterval(40)")
+    source = source.replace("let navigation = navigatePanel(to: file, accepting: titles)",
+                            "let navigation = navigatePanel(to: file, accepting: titles)\n    Thread.sleep(forTimeInterval: 1.2)")
+    swift.write_text(source)
+    subprocess.run(["swiftc", swift, "-o", driver], check=True)
+    drive = [driver, host_pid(), "nsh-app-flyenv-native-macos-host"]
+    if mode in ("logs", "reveal"):
+        path, tab = (log, "logs") if mode == "logs" else (config, "config")
+        (path.parent / ("FlyEnv-Finder-Witness-" + base.name)).touch()
+        step(press("tab-" + tab) + enabled("log-reveal" if tab == "logs" else "config-reveal"))
+        subprocess.run(drive + ["verify-finder-selection", path], check=True, timeout=75)
+        return
+    original = config.read_bytes()
+    incoming = base / "Input.conf"
+    incoming.write_bytes(b"# imported\n" + original)
+    dest = base / "Caddy-Export"
+    dest.mkdir()
+    for action, panel, path in [("import", "open", incoming), ("export", "save", dest)]:
+        for _ in range(2):
+            step(press("config-" + action))
+            subprocess.run(drive + ["cancel-" + panel + "-panel", incoming], check=True, timeout=55)
+            step('await app.wait(500)')
+            assert config.read_bytes() == original and not list(dest.iterdir())
+        step(press("config-" + action))
+        subprocess.run(drive + [action + "-private-config", path], check=True, timeout=150)
+        step(enabled("config-save"))
+        step(press("config-" + action))
+        subprocess.run(drive + ["cancel-" + panel + "-panel", incoming], check=True, timeout=90,
+                       env=dict(os.environ, CADDY_CHECK_FOLDER="1"))
+        step('await app.wait(500)')
+    [exported] = dest.iterdir()
+    assert exported.read_bytes() == incoming.read_bytes() == b"# imported\n" + original
+    assert config.read_bytes() == original
+    assert exported.name == "Caddyfile-custom.conf"
+    exported.write_bytes(b"protected")
+    for decision in ("Cancel", "Replace"):
+        step(press("config-export"))
+        subprocess.run(drive + ["export-caddy-" + decision, dest], check=True, timeout=90)
+        if decision == "Cancel":
+            subprocess.run(drive + ["cancel-save-panel", incoming], check=True, timeout=55)
+        step('await app.wait(500)')
+        assert exported.read_bytes() == (b"protected" if decision == "Cancel" else incoming.read_bytes())
+        assert config.read_bytes() == original
+    step(press("config-save") + 'await app.wait(750)')
+    assert config.read_bytes() == incoming.read_bytes()
+
+
+def brew(step):
+    target = "change-brew-caddy"
+    marker = manager / "brew-caddy"
+    calls = manager / "calls"
+    step(enter + press("tab-versions") + press("tab-brew") + wait(target)
+         + 'expect(app.count("id:tab-port")).toBe(1)\n' + shot("brew"))
+    if args.mode == "upgrade":
+        assert "info --json --formula caddy" in calls.read_text()
+        step(press("upgrade-brew-caddy") + wait("brew-upgrade-confirm") + shot("preview")
+             + press("brew-upgrade-cancel") + wait("cleanup-brew-caddy")
+             + press("cleanup-brew-caddy") + wait("brew-cleanup-confirm") + press("brew-cleanup-cancel"))
+        assert not (manager/"mutations").exists()
+        print("upgrade and cleanup cancelled, zero mutations",flush=True)
+        return
+    assert "brew info --json --formula caddy" in calls.read_text()
+    # The inline install does not ask again. Require the isolated provider's
+    # synthetic release on this row before touching any install control.
+    done = 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:18000})\n'
+    step('expect(app.texts().includes("1.991.27")).toBe(true)\n' + press(target) + wait("brew-task-terminal")
+         + press("tab-service") + press("tab-versions") + wait("brew-task-terminal") + shot("brew-reattached"))
+    (manager/"pause").unlink()
+    step(done + press("brew-task-end") + wait(target))
+    assert marker.exists()
+    assert "brew install --formula --verbose homebrew/core/caddy" in calls.read_text()
+    step('app.onDialog(()=>"Cancel")\n' + press(target) + 'await app.wait(500)\n')
+    assert marker.exists() and "brew uninstall" not in calls.read_text()
+    expected = str(manager / "brew") + " uninstall --formula --verbose homebrew/core/caddy"
+    step('app.onDialog(d=>JSON.stringify(d).includes('+json.dumps(expected)+')?"Confirm":"Cancel")\n'
+         + press(target) + done + press("brew-task-end") + wait(target))
+    assert not marker.exists()
+    assert "brew uninstall --formula --verbose homebrew/core/caddy" in calls.read_text()
+    print("fixture brew install, reattach, cancel removal, uninstall, refresh",flush=True)
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("mode", choices=["pair","commands","logs","reveal","files","brew","upgrade","dark"])
+parser.add_argument("shots",type=Path)
+args = parser.parse_args()
+shots = args.shots.resolve()
+shots.mkdir(parents=True,exist_ok=True)
+with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
+    base = Path(tmp).resolve()
+    home = base/"app"
+    owner = home/"caddy"
+    home.mkdir()
+    show_node_navigation(home)
+    visibility = home/"module-visibility.json"
+    flags = json.loads(visibility.read_text())
+    flags["showItem"].update(caddy=True,node=False)
+    visibility.write_text(json.dumps(flags))
+    dark = args.mode == "dark"
+    (home/"settings.json").write_text(json.dumps(dict(locale="zh-CN" if dark else "en",
+        theme="dark" if dark else "light",accent="#409eff")))
+    env = application_environment(base,base/"fnm",base/"nvm")
+    env.update(HOME=str(base),ZDOTDIR=str(base))
+    if args.mode in ("brew","upgrade"):
+        manager = base/"managers"
+        manager.mkdir()
+        (manager/"isolated-test").touch()
+        (manager/"Cellar").mkdir()
+        program = manager / "brew"
+        fixture = Path(__file__).resolve().parents[1]/"fixtures/server-catalog/manager.py"
+        if args.mode == "brew":
+            (manager/"pause").touch()
+            program.write_text(fixture.read_text().replace('formulae = {', 'formulae = {"caddy":"1.991.27", '))
+        else:
+            (manager/"upgrade-test").write_text("fail")
+            for version in ["2.8.4","2.11.2"]:
+                keg=manager/"Cellar/caddy"/version
+                keg.mkdir(parents=True)
+                (keg/"INSTALL_RECEIPT.json").write_text(json.dumps(dict(source=dict(tap="homebrew/core"))))
+            program.write_text(fixture.with_name("upgrade.py").read_text().replace("composer","caddy").replace("2.8.7","1.991.27"))
+        program.chmod(0o700)
+        env["PATH"] = str(manager) + os.pathsep + env["PATH"]
+        assert shutil.which("brew",path=env["PATH"])==str(program)
+    else:
+        binary = (Path.home() / "Library/PhpWebStudy/env/caddy/caddy").resolve(strict=True)
+        owner.mkdir()
+        (owner/"initialized").touch()
+        (owner/"preferences.json").write_text(json.dumps(dict(selected=str(base/"gone"),notes={},dirs=[str(binary.parent)])))
+    with live_window("App.tsx", home, env=env, startup_timeout=300, reject_log=frozen,
+                     background=args.mode not in ("logs","files","reveal")) as step:
+        if args.mode in ("logs","files","reveal"):
+            files(step,base,owner,shot,args.mode)
+        elif args.mode in ("brew","upgrade"):
+            brew(step)
+        elif args.mode == "pair":
+            (owner/"Caddyfile").write_text("http://127.0.0.1:18180 {\n    respond Caddy\n}\n")
+            (owner/"caddy.log").write_text("Caddy access log\n")
+            step(enter + press("tab-config") + wait("caddy-config-editor") + enabled("config-default") +
+                 shot("Caddyfile") + press("tab-logs") + enabled("log-clear") +
+                 'await app.waitUntil(()=>app.texts().join("").includes("Caddy access log"))\n' + shot("caddy.log"))
+        elif args.mode == "commands":
+            commands(step)
+        else:
+            key = quote(str(binary),safe="")
+            step(enter + wait("select-"+key) + 'await app.setViewport(800,600)\n' +
+                 f'await app.waitUntil(()=>app.accessibility("id:select-{key}")?.selected===true)\n' +
+                 shot("dark-service") + press("tab-config") + wait("caddy-config-editor") +
+                 shot("dark-config") + press("tab-logs") + shot("dark-log"))
