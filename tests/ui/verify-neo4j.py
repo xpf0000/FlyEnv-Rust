@@ -397,7 +397,7 @@ def verify_property_regression(steps, base, install, instance, body, client_env,
     assert config.read_text() == foreign
     steps(press("tab-service") + press("service-start-" + ROW)
           + contains("Configure Neo4j PID storage under", 12000)
-          + capture(shots, "en-neo4j-foreign-pid-rejected") + press("notice-close"))
+          + capture(shots, "en-neo4j-foreign-pid-rejected") + press("message-close"))
     assert not outside_pid.exists() and listener(http) is None and listener(bolt) is None
 
     bolt_only, http_count = re.subn(r"(?m)^server\.http\.enabled=true[ \t]*$", "server.http.enabled : false", body)
@@ -478,7 +478,7 @@ def verify_product(base, env, shots, archive, jdks, options):
                     occupant.bind(("127.0.0.1", bolt))
                     occupant.listen()
                     steps(press("tab-service") + press("service-start-" + ROW)
-                          + contains(f"Neo4j port {bolt}", 16000) + press("notice-close"))
+                          + contains(f"Neo4j cannot use port {bolt}", 16000) + press("message-close"))
             else:
                 assert (instance / "conf/neo4j.conf").read_text() == body
                 steps(press("tab-config") + wait("neo4j-config-editor") + enabled("config-default", False)

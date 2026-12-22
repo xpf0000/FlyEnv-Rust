@@ -1,6 +1,6 @@
 import { effect, Image, openUrl, reduceMotion, signal, Text, View } from "nsh"
 import { Button } from "nsh/base"
-import type { Installation, InstallationIssue } from "../../bridge"
+import { BackendError, type Installation, type InstallationIssue } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
@@ -11,19 +11,29 @@ import { managedArchiveSource } from "../../components/VersionManager/ManagedArc
 import { versionTabs } from "../../components/VersionManager/Navigation"
 import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
-import { fail } from "../../core/Notification"
+import { messageError } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import { createDocuments } from "./Documents"
 import { createJavaColumn, UnsupportedVersion } from "./JavaColumn"
 import type { Operations } from "./Wire"
 
 registerMessages("neo4j", {
+  portUnavailable: ["Neo4j cannot use port {port}", "Neo4j 无法使用端口 {port}"],
+  exited: ["Neo4j stopped unexpectedly", "Neo4j 意外退出"],
   browserUnavailable: ["Neo4j Browser is unavailable", "Neo4j 浏览器不可用"],
   configNotFound: ["No config file found, please reselect the version", "未找到配置文件, 请重新选择版本"],
   empty: ["No Data", "暂无数据"],
   log: ["Log", "日志"],
   openWeb: ["Open Neo4j Browser", "打开 Neo4j 浏览器"],
 })
+
+function report(error: unknown) {
+  if (error instanceof BackendError && error.code === "port") {
+    const match = /^Neo4j port (\d+):/.exec(error.message)
+    if (match) return messageError(t("neo4j.portUnavailable", { port: match[1] }))
+  }
+  messageError(error)
+}
 
 function unsupportedVersion(issue: InstallationIssue) {
   if (issue.error.code !== "version") return undefined
@@ -39,9 +49,33 @@ export function createNeo4jModule(openJava: () => void) {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("neo4j")
     const table = serviceInstallationTable("neo4j", "Neo4j", client, current, {
+      onError: report,
       switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
     })
     const { list, provider } = table
+    // Polling, Browser and startup groups can share a pending status request.
+    // A failed command already reports through onError. Only report a lost running JVM here.
+    const exited = signal<number | null>(null)
+    const refresh = list.refreshStatus
+    list.refreshStatus = async () => {
+      const before = list.service()
+      if (!await refresh() || !current()) return false
+      const after = list.service()
+      if (before?.state === "running" && after?.state === "error" && after.error &&
+          before.generation === after.generation && exited() !== after.generation && !list.serviceBusy()) {
+        exited.set(after.generation)
+        messageError(after.error, "neo4j.exited")
+      }
+      return true
+    }
+    const service = provider.service
+    if (service) {
+      const status = service.status
+      service.status = () => {
+        const row = status()
+        return row?.state === "error" && row.generation === exited() ? { ...row, error: null } : row
+      }
+    }
     const java = createJavaColumn(client, current, bin => {
       const service = list.service()
       return list.serviceBusy() || (service?.bin === bin &&
@@ -83,12 +117,12 @@ export function createNeo4jModule(openJava: () => void) {
         if (!current() || after?.state !== "running" || after.pid !== before.pid ||
           after.generation !== before.generation) return
         if (!url) {
-          fail(new Error(t("neo4j.browserUnavailable")))
+          messageError(t("neo4j.browserUnavailable"))
           return
         }
         await openUrl(url)
       } catch (error) {
-        if (current()) fail(error)
+        if (current()) report(error)
       } finally {
         if (current()) opening.set(false)
       }
