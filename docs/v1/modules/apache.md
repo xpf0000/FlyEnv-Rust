@@ -4,7 +4,9 @@ PARTIAL，module.apache，macOS arm64。原版 c39c72dfa6bbfcd61c65fae29231b9946
 
 Web Server → Apache 使用每个真实二进制的 SHA-256 私有配置、回环高端口 127.0.0.1:18089 和共用访问、错误日志。保存前检查修订与语法。服务监管按代次确认 PID 和 HTTP，切换失败保留或恢复原服务，退出回收。包任务由公共终端管理，离页保留会话，结束刷新。Host 按站点 ID 生成虚拟主机与反代。旧配置须明确选择并确认，仅合并根级五项，保留当前 Listen 和 LogLevel。
 
-[行为记录](../migration/apache.json)共 7 项，CLOSED 整项沿用 0，DELTA 4，NEW 3。沿用[原服务](../evidence/macos/apache-service.md)和[站点](../evidence/macos/apache-host-sites.md)中未变的局部证据。apache.foreground-service 和 apache.logs 已 VERIFIED，其余 5 项 IN_PROGRESS。41 条断言中 PASSED 28、FAILED 1、NOT_RUN 12。[前审](../reviews/apache-delta-pre.md) · [后审](../reviews/apache-delta-post.md) · [公共探针](../evidence/macos/module.apache-probes.json)
+[行为记录](../migration/apache.json)共 7 项，CLOSED 整项沿用 0，DELTA 4，NEW 3。沿用[原服务](../evidence/macos/apache-service.md)和[站点](../evidence/macos/apache-host-sites.md)中未变的局部证据。apache.foreground-service 和 apache.logs 已 VERIFIED，其余 5 项 IN_PROGRESS。42 条断言中 PASSED 29、FAILED 1、NOT_RUN 12。[前审](../reviews/apache-delta-pre.md) · [后审](../reviews/apache-delta-post.md) · [公共探针](../evidence/macos/module.apache-probes.json)
+
+2026-12-23 从 fecb9e1f 纠正默认文件。按 bin 从 httpd -V 指向的安装配置提取简单全局值，生成私有主配置和独立 .default.conf。已有用户稿不覆盖，恢复仅更新草稿，显式保存才生效。详见[纠偏实测](../evidence/macos/apache-delta/README.md)。
 
 ## 未闭合工作
 

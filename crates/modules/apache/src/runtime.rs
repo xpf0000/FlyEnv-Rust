@@ -141,6 +141,39 @@ fn modules(bin: &Path, tls: bool, fastcgi: bool, proxy_http: bool) -> Result<Str
 }
 
 impl ApacheModule {
+    pub(super) fn managed_template(&self, bin: &Path) -> Result<String> {
+        let loads = modules(bin, false, false, false)?;
+        let body = self.server_body(&self.owner.path.join("www"))?;
+        Ok(format!(
+            "{}# ServerRoot is supplied by httpd -d for each run.\n{loads}{body}",
+            super::document::MANAGED
+        ))
+    }
+
+    fn server_body(&self, web: &Path) -> Result<String> {
+        let document_root = quoted(web)?;
+        let errors = quoted(&self.log_path("error")?)?;
+        let access = quoted(&self.log_path("access")?)?;
+        Ok(format!(
+            r#"ServerName 127.0.0.1
+PidFile "httpd.pid"
+ErrorLog {errors}
+CustomLog {access} "%h %l %u %t \"%r\" %>s %b"
+
+DocumentRoot {document_root}
+DirectoryIndex index.html
+<Directory />
+    Require all denied
+</Directory>
+<Directory {document_root}>
+    AllowOverride None
+    Options None
+    Require all granted
+</Directory>
+"#
+        ))
+    }
+
     pub(super) fn prepare(&self, bin: &Path, settings: &Settings<'_>) -> Result<Runtime> {
         self.verified_bin(bin)?;
         let base = self.owner.create_subdirectory(Path::new("runtime"))?;
@@ -174,11 +207,8 @@ impl ApacheModule {
             sites.proxy_http,
         )?;
         let run_path = quoted(run)?;
-        let document_root = quoted(&web)?;
-        let pid = quoted(&run.join("httpd.pid"))?;
-        let errors = quoted(&self.log_path("error")?)?;
-        let access = quoted(&self.log_path("access")?)?;
-        text.push_str(&format!("ServerRoot {run_path}\nDefaultRuntimeDir {run_path}\nServerName 127.0.0.1\nListen 127.0.0.1:{}\nPidFile {pid}\nLogLevel {}\nErrorLog {errors}\nCustomLog {access} \"%h %l %u %t \\\"%r\\\" %>s %b\"\nDocumentRoot {document_root}\nDirectoryIndex index.html\n<Directory />\n Require all denied\n</Directory>\n<Directory {document_root}>\n AllowOverride None\n Options None\n Require all granted\n</Directory>\n",settings.port,settings.level));
+        text.push_str(&format!("ServerRoot {run_path}\nDefaultRuntimeDir {run_path}\nListen 127.0.0.1:{}\nLogLevel {}\n",settings.port,settings.level));
+        text.push_str(&self.server_body(&web)?);
         text.push_str(&settings.common);
         for (port, tls) in &sites.listeners {
             text.push_str(&format!(

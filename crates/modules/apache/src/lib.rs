@@ -6,6 +6,7 @@ mod document;
 mod runtime;
 mod service;
 mod sites;
+mod template;
 use flyenv_core::version_preferences;
 use flyenv_module_api::{
     module::{

@@ -201,6 +201,8 @@ def config(step, index):
 def common(step):
     path = config(step, 0)
     before = path.read_text()
+    default = path.with_suffix(".default.conf")
+    assert default.read_text() == before and "DocumentRoot" in before
     if args.mirror:
         # Only first-use and Common are byte-paired. The other file and logs exercise
         # the renderer's path mapping with explicitly synthetic, distinct contents.
@@ -227,7 +229,12 @@ def common(step):
     stamp = path.stat().st_mtime_ns
     step(press("config-save") + 'await app.wait(500)\n')
     assert path.stat().st_mtime_ns == stamp
-    print("Timeout immediate save 120 -> 137, unchanged mtime on repeat", flush=True)
+    assert default.read_text() == before
+    step(press("config-default") + 'await app.waitUntil(()=>app.texts().includes("Timeout 120"))\n' + shot("restored"))
+    assert path.read_text() == before.replace("Timeout 120", "Timeout 137")
+    step(press("config-save") + press("notice-close"))
+    assert path.read_text() == default.read_text() == before
+    print("Timeout 120 -> 137, repeat unchanged, default draft restored before explicit save", flush=True)
 
 
 def stopped(pid):

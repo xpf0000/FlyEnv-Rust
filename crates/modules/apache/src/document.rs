@@ -5,8 +5,7 @@ use flyenv_shared::Error;
 use sha2::{Digest, Sha256};
 use std::io::Write;
 
-pub(super) const DEFAULT: &str =
-    "# FlyEnv private Apache configuration\nListen 127.0.0.1:18089\nLogLevel warn\nTimeout 120\n";
+pub(super) const MANAGED: &str = "\n# FlyEnv managed server settings (read-only)\n";
 
 pub(super) fn initialize(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path
@@ -126,8 +125,29 @@ impl ApacheModule {
     pub(super) fn config_path(&self, bin: &Path) -> Result<PathBuf> {
         let path = self.config_location(bin)?;
         self.owner.create_subdirectory(Path::new("common/conf"))?;
-        initialize(&path, DEFAULT.as_bytes())?;
+        if !path.try_exists()? && !path.is_symlink() {
+            let text = self.read_default(bin, &path.with_extension("default.conf"))?;
+            initialize(&path, text.as_bytes())?;
+        }
         files::checked_private_file(&path, &self.owner.path)
+    }
+    fn read_default(&self, bin: &Path, path: &Path) -> Result<String> {
+        if !path.try_exists()? && !path.is_symlink() {
+            initialize(path, self.seed_template(bin)?.as_bytes())?;
+        }
+        let private = files::checked_private_file(path, &self.owner.path)?;
+        let text = files::read_config(&private, &self.owner.path)?.text;
+        self.settings(bin, &text)?;
+        Ok(text)
+    }
+    pub(super) fn settings<'a>(&self, bin: &Path, text: &'a str) -> Result<Settings<'a>> {
+        if text.contains(MANAGED) {
+            let managed = self.managed_template(bin)?;
+            return parse(text.strip_suffix(&managed).ok_or_else(|| {
+                Error::new("config", "FlyEnv managed Apache settings cannot be changed")
+            })?);
+        }
+        parse(text)
     }
     fn bound(&self, expected: Option<&str>) -> Result<(String, PathBuf)> {
         let bin = self.selected()?;
@@ -160,8 +180,9 @@ impl ConfigProvider for ApacheModule {
     }
     fn default_for_target(&self, target: &str) -> Result<Option<String>> {
         let _guard = lock(&self.files)?;
-        self.bound((!target.is_empty()).then_some(target))?;
-        Ok(Some(DEFAULT.into()))
+        let (_, path) = self.bound((!target.is_empty()).then_some(target))?;
+        self.read_default(&self.selected()?, &path.with_extension("default.conf"))
+            .map(Some)
     }
     fn read(&self) -> Result<ConfigFile> {
         self.read_target("")
@@ -179,8 +200,9 @@ impl ConfigProvider for ApacheModule {
         let revision = revision
             .strip_prefix(&format!("{key}:"))
             .ok_or_else(|| Error::new("conflict", "Apache configuration selection changed"))?;
-        let settings = parse(text)?;
-        let runtime = self.prepare(&self.selected()?, &settings)?;
+        let bin = self.selected()?;
+        let settings = self.settings(&bin, text)?;
+        let runtime = self.prepare(&bin, &settings)?;
         runtime.validate()?;
         let mut doc = files::save_private_config(&path, &self.owner.path, text, revision)?;
         doc.revision = format!("{key}:{}", doc.revision);
@@ -205,7 +227,7 @@ mod tests {
 
     #[test]
     fn private_settings_accept_only_one_high_loopback_listener_and_an_apache_log_level() {
-        assert_eq!(parse(DEFAULT).unwrap().port, 18089);
+        assert_eq!(parse("Listen 127.0.0.1:18089").unwrap().port, 18089);
         let edited = parse("# author\r\nlisten 127.0.0.1:49152\r\nLogLevel info\n").unwrap();
         assert_eq!((edited.port, edited.level), (49152, "info"));
         for input in [

@@ -64,6 +64,26 @@ fn two_servers_have_private_configs_real_http_logs_and_owned_shutdown() {
         let cfg = call(&app, "apache.configRead", json!({}));
         assert!(cfg["text"].as_str().unwrap().contains("18089"));
         assert!(cfg["text"].as_str().unwrap().contains("Timeout 120"));
+        let main = PathBuf::from(cfg["path"].as_str().unwrap());
+        let backup = main.with_extension("default.conf");
+        let original = fs::read_to_string(&backup).unwrap();
+        assert_eq!(cfg["text"], original);
+        assert!(original.contains("DocumentRoot") && original.contains("ErrorLog"));
+        assert_eq!(call(&app, "apache.configDefault", json!({})), original);
+        call(&app, "apache.check", json!({"bin":bin}));
+        let check = std::process::Command::new(bin)
+            .arg("-d")
+            .arg(&home)
+            .arg("-f")
+            .arg(&backup)
+            .arg("-t")
+            .output()
+            .unwrap();
+        assert!(
+            check.status.success(),
+            "{}",
+            String::from_utf8_lossy(&check.stderr)
+        );
         if let Some((target, revision)) = last.take() {
             assert!(
                 app.request("apache.configRead", &json!({"target":target}).to_string())
@@ -91,6 +111,31 @@ fn two_servers_have_private_configs_real_http_logs_and_owned_shutdown() {
             )
             .unwrap_err();
         assert_eq!(bad.code, "config");
+        assert_eq!(fs::read_to_string(&backup).unwrap(), original);
+        let saved = fs::read(&main).unwrap();
+        fs::write(&backup, original.replace("Timeout 120", "Timeout 123")).unwrap();
+        assert_eq!(
+            call(&app, "apache.configDefault", json!({})),
+            original.replace("Timeout 120", "Timeout 123")
+        );
+        assert_eq!(fs::read(&main).unwrap(), saved);
+        fs::remove_file(&backup).unwrap();
+        std::os::unix::fs::symlink(&main, &backup).unwrap();
+        assert!(app.request("apache.configDefault", "{}").is_err());
+        fs::remove_file(&backup).unwrap();
+        fs::write(
+            &backup,
+            original.replace("Require all denied", "Require all granted"),
+        )
+        .unwrap();
+        assert!(app.request("apache.configDefault", "{}").is_err());
+        assert_eq!(
+            call(&app, "apache.configRead", json!({}))["text"],
+            updated["text"]
+        );
+        fs::remove_file(&backup).unwrap();
+        assert_eq!(call(&app, "apache.configDefault", json!({})), original);
+        assert_eq!(fs::read(&main).unwrap(), saved);
         assert!(
             call(&app, "apache.check", json!({"bin":bin}))["output"]
                 .as_str()

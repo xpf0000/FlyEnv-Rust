@@ -1,4 +1,4 @@
-use super::{document::parse, runtime::Runtime, *};
+use super::{runtime::Runtime, *};
 use flyenv_core::{files, service::OwnedService};
 use flyenv_module_api::service::{Phase, ServiceAction, ServiceStatus};
 use flyenv_platform::{command::check_active, process::OwnedProcess};
@@ -16,7 +16,7 @@ impl ApacheModule {
     fn runtime_for(&self, bin: &Path) -> Result<Runtime> {
         let path = self.config_path(bin)?;
         let config = files::read_config(&path, &self.owner.path)?;
-        self.prepare(bin, &parse(&config.text)?)
+        self.prepare(bin, &self.settings(bin, &config.text)?)
     }
     pub(super) fn stop(&self, action: ServiceAction) -> Result<ServiceStatus> {
         {

@@ -35,9 +35,15 @@ export function edit(text: string, name: Name, value: string | null) {
   return name + " " + value + (text.includes("\r\n") ? "\r\n" : "\n") + text
 }
 
+const managed = "\n# FlyEnv managed server settings (read-only)\n"
+
 // A legacy main/default file may point to arbitrary modules, logs and vhosts.
 // Merge only root-level Common values. A normal private file is imported verbatim.
 export function legacySettings(source: string, draft: string) {
+  const parts = source.split(managed)
+  const current = draft.split(managed)
+  if (parts.length > 2 || current.length > 2) return false
+  if (parts.length === 2 && parts[1] === current[1]) return null
   if (!/^[ \t]*(?:ServerRoot|LoadModule|PidFile|IncludeOptional|Define[ \t]+SRVROOT)\s/im.test(source)) return null
   const blocks: string[] = []
   const fields = new Map<Name, string>()
@@ -60,7 +66,7 @@ export function legacySettings(source: string, draft: string) {
     if (fields.has(name) || extra !== undefined || !value || !valid(name, value)) return false
     fields.set(name, value)
   }
-  if (blocks.length || !fields.size || /^[ \t]*</m.test(draft)) return false
+  if (blocks.length || !fields.size || /^[ \t]*</m.test(current[0])) return false
   const { entries } = inspect(draft)
   let text = draft
   for (const [key, value] of fields) {

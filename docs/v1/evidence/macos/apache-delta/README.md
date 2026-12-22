@@ -66,3 +66,11 @@ B3 同脚本 packages，1bdcc116，隔离 manager.py + AppKit 真实 PTY。仅�
 6dbbdd86 cancel 通过。初次临时目录不在 Swift 允许的 /tmp 下，修正后真实打开、保存面板各连续取消两次。导入遇到前台为 Chrome、目录视图和 AX 递归耗时问题。按开发宿主子 PID 和私有临时根激活并定位精确文件。1bdcc116 的 panels 捕获到 Merge Apache settings? 对话框，摘要仅 Timeout 139，草稿仍为 127.0.0.1:18089 和 LogLevel warn，Timeout 变为 139。但附加测试没有接管取消，发生了默认确认。使用独立文件夹时也出现无法定位输入，未取得稳定的取消/确认与源字节证据。旧配置原文不自动加载。用 Homebrew .bottle/etc/httpd/httpd.conf 的副本加原版 Timeout 120、PidFile、IncludeOptional 行，Node 执行 legacySettings 得到的合并摘要仅 Timeout 120。
 
 C4 独立 export 模式首次误用系统默认临时目录，被 Swift 私有路径保护拒绝。指定 /tmp 后 python3 tests/ui/verify-apache-delta.py export docs/v1/evidence/macos/apache-delta 退出 0。AppKit 从 Common 修改 Timeout 139，切原文，经系统保存面板另存到 Apache-Export，确认导出内容只有该项变化、原配置与旧样本未写、恢复默认回到 120。未声称同目录覆盖、重名冲突、Finder 选中通过。
+
+## 2026-12-23 默认文件纠偏 · default.pair
+
+起点 fecb9e1f，原版 c39c72df。原先双版本测试新增读取同名 .default.conf 后报 NotFound。现在配置首次创建读取已核验 httpd -V 的 SERVER_CONFIG_FILE，提取简单全局设置，保留 Timeout 120 和回环高端口，私有目录、日志和模块由运行配置同一渲染器生成。主文件与默认均以 no-clobber 发布，已有主文件在请求默认时补副本。运行时以 -d 指定独立目录，站点动态附加。直接复用任意第三方模块、Include 和旧 MD5 模板仍未覆盖。
+
+- Rust 1.100.1，cargo test --locked -p flyenv-apache 4 通过。FLYENV_TEST_APACHE_BINS=/opt/homebrew/bin/httpd:/usr/sbin/httpd cargo test --locked -p flyenv-application --test apache_service -- --ignored --nocapture --test-threads=1 3 通过。因 PID 改相对运行目录及共用主配置渲染，覆盖切换回退、站点代理和双版本服务。2.4.72 端口 59511、2.4.59 端口 59523。单独 -t 读取两份真实默认，改默认到 123 后 API 读到 123，拒绝链接和篡改受管段，缺失重建不改主配置。
+- python3 tests/ui/verify-apache-delta.py common /tmp/apache-default-final 首次并行编辑测试触发热重建，废弃首次结果。停止编辑后重测退出 0。[恢复草稿](default-restored.png) 120 → 保存 137 → 重复保存 mtime 不变 → 恢复 120 时磁盘仍 137 → 保存后两文件相同。另在已有四行配置的调试根补 1324 字节默认文件，主文件仍 87 字节。预览最初以整行等于 DocumentRoot 误判，改查行前缀后通过。
+- Clippy 初次命中 1.86，局部优先 stable 1.100.1 后 cargo clippy --locked -p flyenv-apache --all-targets -- -D warnings 通过。后审增量针对续行与重复标识执行 cargo test --locked -p flyenv-apache installed_values、node --experimental-strip-types tests/architecture/apache-common.mjs 及同一 Clippy 均通过。未更改桥接协议。

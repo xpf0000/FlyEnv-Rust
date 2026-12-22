@@ -15,3 +15,7 @@
 旧主配置与默认副本通过选择器显式导入，拒绝块错配、续行、重复根设置。确认显示实际合并值，只取五项，保留当前 Listen 和 LogLevel，不载入 Include、模块或旧路径。异步回调核对版本、文档会话和输入变化。旧 API 不带 expectedId 仍兼容，正常日志页传物理身份，改名轮转拒绝错误对象。同 inode 续写不换代。
 
 #959 追加前审由 /root/review 确认。scripts/service-start-diagnostics-test.ts 要求静默失败仍有退出状态、本次多字节错误恰一次、无历史内容。复用文件身份验证，在 start_group 前取偏移，同一描述符取尾，读取失败不覆盖原错误。共享输出日志不声称仅含 stderr。
+
+## 2026-12-23 默认文件纠偏
+
+独立 /root/review 从 c39c72df 的 Apache/Config.vue、Conf/setup.ts、Apache/index.ts #resetConf 查明 Unix 按 bin 生成主文件与 .default.conf，来源为 -V 指向的安装配置，恢复只改编辑器。fecb9e1f 仅返回常量，实窗数据根只有一份 .conf。ADAPT 由 Apache provider 在 files 锁内核实选中版本并补齐缺失文件，不拿用户稿生成默认。以私有路径、按需模块、受管站点和高端口替代外部指令。默认读取失败不能覆盖主文件，显式保存仍须校验修订和 -t。

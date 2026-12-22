@@ -21,3 +21,7 @@ assert.equal(legacySettings("ServerRoot /old", draft), false)
 for (const suffix of ["\nTimeout 10", "\n<Directory />", "\n</Directory>", "\nFoo \\", "\nLimitRequestBody bad", "\n<Files a>\n</If>"])
   assert.equal(legacySettings(original + suffix, draft), false)
 console.log("Apache Common, CRLF, duplicate, legacy scope and rejection checks passed")
+const managed = "\n# FlyEnv managed server settings (read-only)\nPidFile \"httpd.pid\"\n<Directory />\n Require all denied\n</Directory>\n"
+assert.equal(legacySettings(original, draft + managed).text, result.text + managed)
+assert.equal(legacySettings(draft + managed, draft + managed), null)
+assert.equal(legacySettings(draft + managed + managed, draft + managed), false)

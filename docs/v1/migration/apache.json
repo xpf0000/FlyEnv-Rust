@@ -176,6 +176,7 @@
       "src/modules/Apache/Common.tsx",
       "src/modules/Apache/Directives.ts",
       "crates/modules/apache/src/document.rs",
+      "crates/modules/apache/src/template.rs",
       "src/modules/Apache/Module.tsx"
     ],
     "acceptance": "docs/v1/modules/apache.md",
@@ -213,6 +214,7 @@
       "cancel": "PASSED",
       "files.collision": "NOT_RUN",
       "finder": "NOT_RUN",
+      "default.pair": "PASSED",
       "full.template": "NOT_RUN",
       "panels.import": "FAILED"
     }
