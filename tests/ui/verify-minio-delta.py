@@ -101,7 +101,8 @@ def consumer(step, ports):
              + press("group-candidate-minio-" + key) + press("group-next") + press("group-save") + 'await app.wait(600)')
         [group] = json.loads((home / "startup-group/flyenv-startup-groups.json").read_text())["groups"]
         step(press("group-run-" + group["id"]) + 'await app.waitFor("text:Started",{timeout:20000})\n' + shot("group"))
-        step(enter + wait("minio-console"))
+        step(enter + shot("group-back"))
+        step(wait("minio-console"))
     else:
         step(press("switch-minio") + wait("minio-console"))
     pid = listener(ports[0])

@@ -271,25 +271,6 @@ export function createMinioModule(sessions: TerminalSessions) {
       }
       const web = signal<string | null>(null),
         copying = signal(false)
-      let observed = ""
-      let generation = 0
-      effect(() => {
-        const s = list.service()
-        const identity = s?.state === "running" ? s.bin + "@" + s.generation : ""
-        if (identity === observed) return
-        observed = identity
-        const token = ++generation
-        web.set(null)
-        if (identity)
-          void client
-            .specific("consoleUrl", {})
-            .then((url) => {
-              if (current() && token === generation) web.set(url)
-            })
-            .catch((e) => {
-              if (current() && token === generation) fail(e)
-            })
-      })
       const document = new DocumentController({
         read: client.readConfig,
         save: list.saveWithRestart(client.saveConfig),
@@ -341,6 +322,58 @@ export function createMinioModule(sessions: TerminalSessions) {
           </Each>
         </If>
       )
+      // A startup group can start MinIO while this tab is unmounted.
+      // Resolve the active generation afresh when the toolbar returns.
+      function ServiceTools() {
+        web.set(null)
+        cleanup(() => { generation++ })
+        let observed = ""
+        let generation = 0
+        effect(() => {
+          const s = list.service()
+          const identity = s?.state === "running" ? s.bin + "@" + s.generation : ""
+          if (identity === observed) return
+          observed = identity
+          const token = ++generation
+          web.set(null)
+          if (identity)
+            void client
+              .specific("consoleUrl", {})
+              .then((url) => {
+                if (current() && token === generation) web.set(url)
+              })
+              .catch((e) => {
+                if (current() && token === generation) fail(e)
+              })
+        })
+        return (
+          <View class="flex-1 min-w-0 flex-row items-center">
+            <If when={!!web()}>
+              <IconButton
+                success size={20} id="minio-console"
+                name="http"
+                label={t("minio.web")}
+                onPress={() => void openConsole()}
+              />
+            </If>
+            {selected()}
+            <If when={!!web()}>
+              <IconButton
+                name="Document" id="minio-copy-username"
+                label={t("minio.copyUsername")}
+                disabled={copying() || list.serviceBusy()}
+                onPress={() => void copyConsoleCredential(false)}
+              />
+              <IconButton
+                name="lock" id="minio-copy-password"
+                label={t("minio.copyPassword")}
+                disabled={copying() || list.serviceBusy()}
+                onPress={() => void copyConsoleCredential(true)}
+              />
+            </If>
+          </View>
+        )
+      }
       const tabs = [
         {
           id: "service",
@@ -349,33 +382,7 @@ export function createMinioModule(sessions: TerminalSessions) {
             <View class="flex-1">
               <ServiceManager
                 provider={provider} onNavigate={navigation.choose} showServiceStatus={false}
-                tools={() => (
-                  <View class="flex-1 min-w-0 flex-row items-center">
-                    <If when={!!web()}>
-                      <IconButton
-                        success size={20} id="minio-console"
-                        name="http"
-                        label={t("minio.web")}
-                        onPress={() => void openConsole()}
-                      />
-                    </If>
-                    {selected()}
-                    <If when={!!web()}>
-                      <IconButton
-                        name="Document" id="minio-copy-username"
-                        label={t("minio.copyUsername")}
-                        disabled={copying() || list.serviceBusy()}
-                        onPress={() => void copyConsoleCredential(false)}
-                      />
-                      <IconButton
-                        name="lock" id="minio-copy-password"
-                        label={t("minio.copyPassword")}
-                        disabled={copying() || list.serviceBusy()}
-                        onPress={() => void copyConsoleCredential(true)}
-                      />
-                    </If>
-                  </View>
-                )}
+                tools={() => <ServiceTools />}
               />
             </View>
           ),
@@ -433,7 +440,6 @@ export function createMinioModule(sessions: TerminalSessions) {
           void list.refreshAfterChange()
         },
         dispose: () => {
-          generation++
           operations.dispose()
           catalogs.dispose()
           removal.close()

@@ -10,6 +10,7 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
+from mailpit_window import enter, frozen
 from node_window import application_environment, show_node_navigation
 
 parity = runpy.run_path(str(Path(__file__).resolve().parents[1]/'parity/verify-original-minio.py'))
@@ -43,7 +44,10 @@ def main():
         flags['showItem'].update({'minio':True, 'node':False})
         visibility.write_text(json.dumps(flags))
         env = application_environment(base, base/'fnm', base/'nvm')
-        env['PATH'] = os.pathsep.join([*(str(p.parent) for p in bins),env['PATH']])
+        env.update(HOME=str(base),ZDOTDIR=str(base))
+        (home/'minio').mkdir()
+        (home/'minio/initialized').touch()
+        (home/'minio/preferences.json').write_text(json.dumps(dict(selected="",notes={},dirs=[str(p.parent) for p in bins])))
         with socket.socket() as a, socket.socket() as b:
             a.bind(('127.0.0.1',0))
             b.bind(('127.0.0.1',0))
@@ -56,8 +60,8 @@ def main():
                         f'await app.press("id:service-{action}-{row}")\n'
                         f'await app.waitFor("id:service-{result}-{row}",{{timeout:30000}})\n'
                         f'await app.waitUntil(()=>app.enabled("id:service-{result}-{row}"),{{timeout:30000}})\n')
-            with live_window('App.tsx',home,env=env,startup_timeout=900) as steps:
-                steps('await app.waitFor("id:nav-minio")\nawait app.press("id:nav-minio")\nawait app.waitFor("id:minio-tabs")\n'
+            with live_window('App.tsx',home,env=env,startup_timeout=900,reject_log=frozen) as steps:
+                steps(enter.replace("mailpit","minio") +
                       f'await app.waitFor("id:select-{row}",{{timeout:45000}})\nawait app.press("id:select-{row}")\n'
                       f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n'
                       'await app.waitFor("id:minio-change-directory")\nawait app.press("id:minio-change-directory")\n'
