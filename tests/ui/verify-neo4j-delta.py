@@ -239,6 +239,11 @@ def check(args, base):
     else:
         neo["set_preferences"](home)
         neo["appearance"](home, "zh-CN", "dark")
+    if args.mode == "recovery":
+        [catalog] = (owner / "cache").glob("versions-mac-*.json")
+        catalog.write_text("[]")
+        cached = owner / "cache" / f"neo4j-{version}.tar.gz"
+        cached.write_bytes(b"bad digest")
     env["ZDOTDIR"] = env["HOME"]
     with live_window("App.tsx", home, env=env, startup_timeout=900, background=args.mode not in official_modes,
                      reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload", "Rust code changed")) as step:
@@ -251,8 +256,22 @@ def check(args, base):
         if args.mode not in official_modes:
             button = "package-" + version
             package = owner / "packages" / ("neo4j-" + version)
-            step(enter + wait("tab-static") + neo["selected"]("versions") + neo["no_sources"]()
-                 + shot("cold") + press(button) + download_frames(shots))
+            step(enter + wait("tab-static") + neo["selected"]("versions") + neo["no_sources"]())
+            if args.mode == "recovery":
+                def live_releases():
+                    rows = json.loads(catalog.read_text())
+                    if not rows:
+                        raise ValueError("empty catalog")
+                    return rows
+
+                releases = neo["wait_local"]("catalog refresh", live_releases, timeout=45)
+                assert releases == sorted(set(releases), key=lambda v: tuple(map(int, v.split("."))), reverse=True)
+                print("live catalog", len(releases), releases[0], releases[-1], releases.index(version), flush=True)
+                step(shot("live") + f'for(let i=0;i<20 && !app.count("id:{button}");i++){{'
+                     + 'await app.scroll("id:static-catalog",360);await app.wait(350)}\n'
+                     + wait(button) + shot("target") + press(button))
+            else:
+                step(shot("cold") + press(button) + download_frames(shots))
             if args.mode == "cancel":
                 step(press("tab-service") + press("tab-versions") + press(button)
                      + neo["contains"]("已取消", 15000) + shot("cancelled"))
@@ -262,6 +281,10 @@ def check(args, base):
             neo["wait_local"]("official archive", lambda: json.loads(receipt.read_text()), timeout=180)
             assert json.loads(receipt.read_text())["sha256"] == neo["DIGEST"]
             assert (package / "bin/neo4j").is_file()
+            if args.mode == "recovery":
+                with cached.open("rb") as stream:
+                    assert hashlib.file_digest(stream, "sha256").hexdigest() == neo["DIGEST"]
+                return
             step(shot("published") + press(button) + press("version-delete-force")
                  + press("version-delete-back") + press("version-delete-cancel"))
             assert receipt.exists()
@@ -292,6 +315,7 @@ def check(args, base):
                 occupant.bind(("127.0.0.1", bolt))
                 occupant.listen()
                 step('await app.setViewport(960,800)\nawait app.wait(450)\n'
+                     + 'if(app.layout("id:sidebar").width===45){await app.press("id:sidebar-fold");await app.wait(450)}\n'
                      + 'expect(app.layout("id:sidebar").width).toBe(280)\n'
                      + press("tab-service") + wait(start) + shot("before-click")
                      + press(start) + top_error(f"Neo4j cannot use port {bolt}", window_width=960)
@@ -326,7 +350,7 @@ def check(args, base):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["cancel", "download", *official_modes, "frames", "missing"])
+    parser.add_argument("mode", choices=["cancel", "download", "recovery", *official_modes, "frames", "missing"])
     parser.add_argument("shots", type=Path)
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--jdk", type=Path)
