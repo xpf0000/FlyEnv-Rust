@@ -1,4 +1,4 @@
-//! Mailpit captures messages in an application-owned, loopback-only inbox.
+//! FlyEnv manages Mailpit installations, configuration and the supervised child.
 #![cfg(unix)]
 mod discovery;
 mod document;

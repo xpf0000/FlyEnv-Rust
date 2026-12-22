@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mailpit-window-") as temp:
               f'await app.waitUntil(()=>app.accessibility("id:select-{rows[0]}")?.selected===true)\n'
               'await app.press("id:tab-config")\nawait app.waitFor("id:mailpit-config-editor")')
         config = home/"mailpit/mailpit.conf"
-        text = config.read_text().replace(":8025", f":{ui}").replace(":1025", f":{smtp}").replace("MP_WEBROOT=/","MP_WEBROOT=/capture/")
+        text = config.read_text().replace("0.0.0.0:", "127.0.0.1:").replace(":8025", f":{ui}").replace(":1025", f":{smtp}").replace("MP_WEBROOT=/","MP_WEBROOT=/capture/")
         steps(save(text) + 'await app.press("id:config-check")\n'
               'await app.waitUntil(()=>app.texts().some(v=>v.includes("Configuration check passed")))\n'
               'await app.press("id:notice-close")\nawait app.press("id:tab-service")\n' + act(0, True)

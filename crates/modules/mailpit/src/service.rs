@@ -1,11 +1,11 @@
 use super::*;
-use flyenv_core::web_panel::owned_connection;
+use flyenv_core::web_panel::owned_connection_at;
 use flyenv_module_api::service::{Phase, ServiceAction, ServiceStatus};
 use flyenv_platform::{command::check_active, process::OwnedProcess};
 use std::{
     fs::File,
     io::{BufRead, BufReader, Read, Write},
-    net::{Ipv4Addr, TcpListener},
+    net::{SocketAddr, TcpListener},
     process::Command,
     thread,
     time::{Duration, Instant},
@@ -19,9 +19,40 @@ pub(super) struct Plan {
 trait Probe: Read + Write {}
 impl<T: Read + Write> Probe for T {}
 
+// A running child owns wildcard and specific addresses that overlap. A
+// preflight bind there would fail against ourselves before a saved restart.
+fn overlaps(a: SocketAddr, b: SocketAddr) -> bool {
+    a.port() == b.port()
+        && a.is_ipv4() == b.is_ipv4()
+        && (a.ip() == b.ip() || a.ip().is_unspecified() || b.ip().is_unspecified())
+}
+
+fn launch_command(
+    bin: &Path,
+    root: &Path,
+    home: &Path,
+    work: &Path,
+    checked: &settings::Settings,
+) -> Command {
+    let mut cmd = Command::new(bin);
+    cmd.env_clear()
+        .current_dir(root)
+        .env("HOME", home)
+        .env("TMPDIR", work)
+        .env("PATH", "/usr/bin:/bin")
+        .envs(&checked.env)
+        .env("MP_LOG_FILE", &checked.log);
+    if let Some(path) = &checked.db {
+        cmd.env("MP_DATABASE", path);
+    } else if checked.env.get("MP_DATABASE").is_none_or(String::is_empty) {
+        cmd.env("MP_DATABASE", work.join("inbox.sqlite"));
+    }
+    cmd
+}
+
 impl Plan {
-    fn connection(pid: u32, port: u16, tls: bool) -> Result<Box<dyn Probe>> {
-        let socket = owned_connection(pid, port)?;
+    fn connection(pid: u32, port: SocketAddr, tls: bool) -> Result<Box<dyn Probe>> {
+        let socket = owned_connection_at(pid, settings::probe_address(port))?;
         if !tls {
             return Ok(Box::new(socket));
         }
@@ -128,18 +159,7 @@ impl MailpitModule {
         if receipt.try_exists()? {
             fs::remove_file(&receipt)?;
         }
-        let mut cmd = Command::new(&plan.bin);
-        cmd.env_clear()
-            .current_dir(&self.owner.path)
-            .env("HOME", home)
-            .env("TMPDIR", work)
-            .env("PATH", "/usr/bin:/bin")
-            .envs(&checked.env)
-            .env("MP_LOG_FILE", &checked.log)
-            .env(
-                "MP_DATABASE",
-                checked.db.as_deref().unwrap_or(&work.join("inbox.sqlite")),
-            );
+        let cmd = launch_command(&plan.bin, &self.owner.path, &home, work, checked);
         let diag = File::options()
             .create(true)
             .append(true)
@@ -196,11 +216,7 @@ impl CheckProvider for MailpitModule {
         let _file = lock(&self.files)?;
         let version = self.verified_version(bin)?;
         let s = self.settings()?;
-        Ok(format!(
-            "Mailpit {version} · {} · SMTP 127.0.0.1:{}",
-            s.url(),
-            s.smtp
-        ))
+        Ok(format!("Mailpit {version} · {} · SMTP {}", s.url(), s.smtp))
     }
 }
 impl ServiceProvider for MailpitModule {
@@ -244,13 +260,17 @@ impl ServiceProvider for MailpitModule {
         let settings = self.settings()?;
         let current = lock(&self.runtime)?
             .as_ref()
-            .map(|p| p.settings.ports().collect::<Vec<_>>());
+            .map(|p| p.settings.endpoints().collect::<Vec<_>>());
         let reservations = settings
-            .ports()
-            .filter(|port| current.as_ref().is_none_or(|ports| !ports.contains(port)))
+            .endpoints()
+            .filter(|port| {
+                current
+                    .as_ref()
+                    .is_none_or(|ports| !ports.iter().any(|old| overlaps(*old, *port)))
+            })
             .map(|port| {
-                TcpListener::bind((Ipv4Addr::LOCALHOST, port))
-                    .map_err(|e| Error::new("listen", format!("Cannot bind 127.0.0.1:{port}: {e}")))
+                TcpListener::bind(port)
+                    .map_err(|e| Error::new("listen", format!("Cannot bind {port}: {e}")))
             })
             .collect::<Result<Vec<_>>>()?;
         let plan = Arc::new(Plan {
@@ -309,5 +329,50 @@ impl ServiceProvider for MailpitModule {
         }
         lock(&self.service)?.failed(failure.message.clone());
         Err(failure)
+    }
+}
+
+#[test]
+fn forwards_mailpit_environment_without_interpreting_engine_options() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path().canonicalize()?;
+    let raw = "PATH=ignore
+    # MP_LABEL=comment
+    MP_LABEL=old
+    MP_LABEL=a=b # literal
+    MP_WEBROOT=preview
+    MP_DATABASE=https://db.invalid:4001/
+    MP_SMTP_RELAY_CONFIG=/external/relay settings.yml
+    MP_SMTP_RELAY_ALL=true
+    MP_WEBHOOK_URL=http://fixture.invalid/hook?a=b
+    MP_ALLOW_UNTRUSTED_TLS=true
+    MP_FUTURE_FLAG
+    MP_SMTP_DISABLE_RDNS=false";
+    let config = settings::Settings::parse(&root, raw)?;
+    assert_eq!(config.url(), "http://127.0.0.1:8025/preview/");
+    assert_eq!(config.ui.to_string(), "0.0.0.0:8025");
+    let cmd = launch_command(Path::new("mailpit"), &root, &root, &root, &config);
+    let env: std::collections::HashMap<_, _> = cmd
+        .get_envs()
+        .map(|(k, v)| (k.to_str().unwrap(), v.unwrap().to_str().unwrap()))
+        .collect();
+    assert_eq!(env["PATH"], "/usr/bin:/bin");
+    assert_eq!(env["MP_LABEL"], "a=b # literal");
+    assert_eq!(env["MP_FUTURE_FLAG"], "");
+    for line in raw.lines().map(str::trim).skip(5) {
+        if let Some((k, v)) = line.split_once('=') {
+            assert_eq!(env[k], v);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn preflight_only_skips_the_current_listener_range() {
+    let any = "0.0.0.0:8025".parse().unwrap();
+    let local = "127.0.0.1:8025".parse().unwrap();
+    assert!(overlaps(any, local) && overlaps(local, any) && overlaps(local, local));
+    for other in ["127.0.0.2:8025", "[::]:8025", "0.0.0.0:1025"] {
+        assert!(!overlaps(local, other.parse().unwrap()));
     }
 }

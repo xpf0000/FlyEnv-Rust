@@ -374,6 +374,31 @@ def frames(step):
     print("800 scroll, details and back, 1440 fold", flush=True)
 
 
+def handoff(step):
+    key = quote(str(binary),safe="")
+    config = owner/"mailpit.conf"
+    step(enter + wait("select-"+key) + selected("service")
+         + ''.join(wait("tab-"+name) for name in ["service","versions","config","logs"])
+         + 'expect(app.count("id:mailpit-open-inbox")).toBe(0)\n'
+         + press("tab-config") + wait("mailpit-config-editor"))
+    defaults = config.read_text()
+    assert defaults == (owner/"mailpit.conf.default").read_text()
+    assert "MP_UI_BIND_ADDR=0.0.0.0:8025" in defaults
+    value = defaults.replace("0.0.0.0:", "127.0.0.1:").replace(":8025",f":{ports[0]}").replace(":1025",f":{ports[1]}")
+    value += "MP_WEBROOT=preview\nMP_LABEL=check=1\nMP_FLYENV_FUTURE_OPTION=a=b\n"
+    step('await app.paste("id:mailpit-config-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
+         + 'await app.paste("id:mailpit-config-editor",{text:'+json.dumps(value)+'})\n'
+         + press("tab-common") + wait("common-MP_MAX_MESSAGES") + shot("original-defaults")
+         + press("tab-code") + press("config-save") + press("notice-close"))
+    assert value == config.read_text()
+    step(press("tab-service")+press("service-start-"+key)+wait("mailpit-open-inbox")+shot("handoff"))
+    pid = listener(ports[0])
+    assert pid.isdecimal() and pid==listener(ports[1])
+    print("original defaults -> custom settings -> actual PID",pid,ports,flush=True)
+    step(press("service-stop-"+key)+wait("service-start-"+key))
+    assert not any(map(listener,ports))
+
+
 def common(step):
     step(enter + press("tab-config") + wait("mailpit-config-editor") + press("tab-common")
          + wait("common-MP_MAX_MESSAGES") + shot("common"))
@@ -389,7 +414,7 @@ def common(step):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("mode", choices=["recovery","upgrade","exit","brew","logs","files","reveal","commands","group","tray","install", "frames", "common", "direct"])
+parser.add_argument("mode", choices=["handoff","recovery","upgrade","exit","brew","logs","files","reveal","commands","group","tray","install", "frames", "common", "direct"])
 parser.add_argument("shots",type=Path)
 parser.add_argument("--bin",type=Path)
 parser.add_argument("--version",default="1.35.1")
@@ -461,6 +486,12 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket
             ports = (web.getsockname()[1],smtp.getsockname()[1])
             (owner/"mailpit.conf").write_text(f"MP_UI_BIND_ADDR=127.0.0.1:{web.getsockname()[1]}\n"
                                               f"MP_SMTP_BIND_ADDR=127.0.0.1:{smtp.getsockname()[1]}\n")
+    if args.mode=="handoff":
+        with socket.socket() as smtp:
+            web.bind(("127.0.0.1",0))
+            smtp.bind(("127.0.0.1",0))
+            ports = (web.getsockname()[1],smtp.getsockname()[1])
+        web.close()
     if args.mode=="recovery":
         web.close()
         with (owner/"mailpit.conf").open("a") as conf:
@@ -481,4 +512,4 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket
         elif args.mode == "direct":
             direct(step,web)
         else:
-            {"recovery":recovery,"install":install,"common":common,"frames":frames}[args.mode](step)
+            {"handoff":handoff,"recovery":recovery,"install":install,"common":common,"frames":frames}[args.mode](step)

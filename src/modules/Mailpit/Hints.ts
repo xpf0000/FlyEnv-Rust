@@ -2,8 +2,8 @@ import { registerMessages } from "../../lang"
 
 registerMessages("mailpitFields", {
   "MP_DATABASE": [
-    "Private SQLite path such as data/inbox.sqlite. Leave disabled for a temporary inbox.",
-    "使用私有 SQLite 路径，例如 data/inbox.sqlite。停用后使用临时邮箱。"
+    "Specify the local database filename to store persistent data. The default is a local temporary file which is auto-deleted when Mailpit exits. You can optionally use a remote rqlite database by specifying a “http address” (see docs).",
+    "指定存储持久数据的本地数据库文件名。默认是本地临时文件，当 Mailpit 退出时会自动删除。您可以选择通过指定“http 地址”来使用远程 rqlite 数据库（请参阅文档）。"
   ],
   "MP_LABEL": [
     "Set an optional label to identify this Mailpit instance. This adds the label to the web UI, SMTP and POP3 servers.",
@@ -30,8 +30,8 @@ registerMessages("mailpitFields", {
     "根据消息 ID 忽略重复消息。"
   ],
   "MP_LOG_FILE": [
-    "Use a private log such as logs/mailpit.log.",
-    "使用私有日志路径，例如 logs/mailpit.log。"
+    "Log Mailpit output to file instead of stdout. Example: --log-file /path/to/logfile.log",
+    "将 Mailpit 输出记录到文件而不是标准输出。例如： --log-file /path/to/logfile.log"
   ],
   "MP_QUIET": [
     "Quiet logging (errors only)",
@@ -42,60 +42,60 @@ registerMessages("mailpitFields", {
     "详细日志记录（调试）"
   ],
   "MP_UI_BIND_ADDR": [
-    "Use 127.0.0.1 and a separate port from 1024 to 65535.",
-    "使用 127.0.0.1 和独立的 1024 至 65535 端口。"
+    "HTTP bind interface and port for UI.",
+    "UI 的 HTTP 绑定接口和端口。"
   ],
   "MP_WEBROOT": [
     "Set the webroot for web UI & API, for example mail would result in http://0.0.0.0:8025/mail/.",
     "设置 Web UI 和 API 的 Webroot，例如邮件将生成 http://0.0.0.0:8025/mail/。"
   ],
   "MP_UI_AUTH_FILE": [
-    "Specify a password file for web UI & API basic authentication (see docs). Choose a private file in mailpit/inputs.",
-    "指定 Web UI 和 API 基本身份验证的密码文件（请参阅文档）。请选择 mailpit/inputs 内的私有文件。"
+    "Specify a password file for web UI & API basic authentication (see docs).",
+    "指定 Web UI 和 API 基本身份验证的密码文件（请参阅文档）。"
   ],
   "MP_UI_TLS_CERT": [
-    "TLS certificate for web UI & API (ie: HTTPS). This option requires the --ui-tls-key argument or MP_UI_TLS_KEY environment variable to be set. Choose a private file in mailpit/inputs.",
-    "Web UI 和 API 的 TLS 证书（即：HTTPS）。此选项需要设置 --ui-tls-key 参数或 MP_UI_TLS_KEY 环境变量。请选择 mailpit/inputs 内的私有文件。"
+    "TLS certificate for web UI & API (ie: HTTPS). This option requires the --ui-tls-key argument or MP_UI_TLS_KEY environment variable to be set.",
+    "Web UI 和 API 的 TLS 证书（即：HTTPS）。此选项需要设置 --ui-tls-key 参数或 MP_UI_TLS_KEY 环境变量。"
   ],
   "MP_UI_TLS_KEY": [
-    "TLS key for web UI & API (ie: HTTPS). This option requires the --ui-tls-cert argument or MP_UI_TLS_CERT environment variable to be set. Choose a private file in mailpit/inputs.",
-    "Web UI 和 API 的 TLS 密钥（即：HTTPS）。此选项需要设置 --ui-tls-cert 参数或 MP_UI_TLS_CERT 环境变量。请选择 mailpit/inputs 内的私有文件。"
+    "TLS key for web UI & API (ie: HTTPS). This option requires the --ui-tls-cert argument or MP_UI_TLS_CERT environment variable to be set.",
+    "Web UI 和 API 的 TLS 密钥（即：HTTPS）。此选项需要设置 --ui-tls-cert 参数或 MP_UI_TLS_CERT 环境变量。"
   ],
   "MP_API_CORS": [
     "Set API CORS Access-Control-Allow-Origin header if you require cross-domain browser requests.",
     "如果需要跨域浏览器请求，请设置 API CORS Access-Control-Allow-Origin 标头。"
   ],
   "MP_BLOCK_REMOTE_CSS_AND_FONTS": [
-    "Local capture always enables this option. Block all browser access to remote CSS and fonts imported via message stylesheets. Mailpit uses the HTTP Content Security Policy (CSP) method to block these. This does not block remote images or clicking on external link.",
-    "本地收件模式始终启用此选项。阻止所有浏览器访问通过消息样式表导入的远程 CSS 和字体。 Mailpit 使用 HTTP 内容安全策略 (CSP) 方法来阻止这些内容。这不会阻止远程图像或单击外部链接。"
+    "Block all browser access to remote CSS and fonts imported via message stylesheets. Mailpit uses the HTTP Content Security Policy (CSP) method to block these. This does not block remote images or clicking on external link.",
+    "阻止所有浏览器访问通过消息样式表导入的远程 CSS 和字体。 Mailpit 使用 HTTP 内容安全策略 (CSP) 方法来阻止这些内容。这不会阻止远程图像或单击外部链接。"
   ],
   "MP_ENABLE_SPAMASSASSIN": [
-    "Unavailable in local capture mode. Leave disabled.",
-    "本地收件模式不支持此选项，请保持停用。"
+    "Enable SpamAssassin integration for message spamminess score (see docs).",
+    "启用 SpamAssassin 集成以获取垃圾邮件评分（请参阅文档）。"
   ],
   "MP_ALLOW_UNTRUSTED_TLS": [
-    "Unavailable in local capture mode. Leave disabled.",
-    "本地收件模式不支持此选项，请保持停用。"
+    "Do not verify HTTPS certificates for either link checker & screenshot generation.",
+    "不验证链接检查器和屏幕截图生成的 HTTPS 证书。"
   ],
   "MP_SMTP_BIND_ADDR": [
-    "Use 127.0.0.1 and a separate port from 1024 to 65535.",
-    "使用 127.0.0.1 和独立的 1024 至 65535 端口。"
+    "SMTP bind interface and port.",
+    "SMTP 绑定接口和端口。"
   ],
   "MP_SMTP_AUTH_FILE": [
-    "Specify a password file for SMTP authentication (see docs). Choose a private file in mailpit/inputs.",
-    "指定 SMTP 身份验证的密码文件（请参阅文档）。请选择 mailpit/inputs 内的私有文件。"
+    "Specify a password file for SMTP authentication (see docs).",
+    "指定 SMTP 身份验证的密码文件（请参阅文档）。"
   ],
   "MP_SMTP_AUTH_ACCEPT_ANY": [
     "Accept any SMTP username and password, including none. Use this to basically allow anything.",
     "接受任何 SMTP 用户名和密码，包括无。使用它基本上可以允许任何事情。"
   ],
   "MP_SMTP_TLS_CERT": [
-    "TLS certificate for SMTP STARTTLS. This option requires the --smtp-tls-key argument or MP_SMTP_TLS_KEY environment variable to be set. Choose a private file in mailpit/inputs.",
-    "SMTP STARTTLS 的 TLS 证书。此选项需要设置 --smtp-tls-key 参数或 MP_SMTP_TLS_KEY 环境变量。请选择 mailpit/inputs 内的私有文件。"
+    "TLS certificate for SMTP STARTTLS. This option requires the --smtp-tls-key argument or MP_SMTP_TLS_KEY environment variable to be set.",
+    "SMTP STARTTLS 的 TLS 证书。此选项需要设置 --smtp-tls-key 参数或 MP_SMTP_TLS_KEY 环境变量。"
   ],
   "MP_SMTP_TLS_KEY": [
-    "TLS key for SMTP STARTTLS. This option requires the --smtp-tls-cert argument or MP_SMTP_TLS_CERT environment variable to be set. Choose a private file in mailpit/inputs.",
-    "SMTP STARTTLS 的 TLS 密钥。此选项需要设置 --smtp-tls-cert 参数或 MP_SMTP_TLS_CERT 环境变量。请选择 mailpit/inputs 内的私有文件。"
+    "TLS key for SMTP STARTTLS. This option requires the --smtp-tls-cert argument or MP_SMTP_TLS_CERT environment variable to be set.",
+    "SMTP STARTTLS 的 TLS 密钥。此选项需要设置 --smtp-tls-cert 参数或 MP_SMTP_TLS_CERT 环境变量。"
   ],
   "MP_SMTP_REQUIRE_STARTTLS": [
     "Require all SMTP clients to use STARTTLS encryption. If set to true, the only allowed commands are NOOP, EHLO, STARTTLS and QUIT (as specified in RFC 4954) until the connection is upgraded to STARTTLS.",
@@ -122,44 +122,44 @@ registerMessages("mailpitFields", {
     "仅允许与正则表达式匹配的 SMTP 收件人。使用此选项可将传入邮件限制为仅发送到预定义列表的邮件。例如 --smtp-allowed-recipients '{'@'}example.com$' 仅允许将电子邮件发送给以 {'@'}example.com 结尾的收件人。"
   ],
   "MP_SMTP_DISABLE_RDNS": [
-    "Local capture always enables this option. Disable SMTP reverse DNS lookups. SMTP will by default try resolve the hostname of the IP address of the connecting client, however in test networks this can sometimes be problematic causing delays for every message delivered.",
-    "本地收件模式始终启用此选项。禁用 SMTP 反向 DNS 查找。默认情况下，SMTP 将尝试解析连接客户端的 IP 地址的主机名，但在测试网络中，这有时可能会出现问题，导致每条消息传送延迟。"
+    "Disable SMTP reverse DNS lookups. SMTP will by default try resolve the hostname of the IP address of the connecting client, however in test networks this can sometimes be problematic causing delays for every message delivered.",
+    "禁用 SMTP 反向 DNS 查找。默认情况下，SMTP 将尝试解析连接客户端的 IP 地址的主机名，但在测试网络中，这有时可能会出现问题，导致每条消息传送延迟。"
   ],
   "MP_SMTP_RELAY_CONFIG": [
-    "Unavailable in local capture mode. Leave disabled.",
-    "本地收件模式不支持此选项，请保持停用。"
+    "SMTP configuration file to enable message relay/release (see docs). Alternatively the entire configuration can be passed via environment variables.",
+    "用于启用消息中继/发布的 SMTP 配置文件（请参阅文档）。或者，整个配置可以通过环境变量传递。"
   ],
   "MP_SMTP_RELAY_ALL": [
-    "Unavailable in local capture mode. Leave disabled.",
-    "本地收件模式不支持此选项，请保持停用。"
+    "Automatically relay all incoming messages via external SMTP server (see docs). Use with extreme caution!",
+    "通过外部 SMTP 服务器自动中继所有传入消息（请参阅文档）。使用时要格外小心！"
   ],
   "MP_SMTP_RELAY_MATCHING": [
-    "Unavailable in local capture mode. Leave disabled.",
-    "本地收件模式不支持此选项，请保持停用。"
+    "Automatically relay some incoming messages to matching recipients via external SMTP server (see docs).",
+    "通过外部 SMTP 服务器自动将一些传入消息转发给匹配的收件人（请参阅文档）。"
   ],
   "MP_POP3_BIND_ADDR": [
-    "Use 127.0.0.1 and a separate port from 1024 to 65535.",
-    "使用 127.0.0.1 和独立的 1024 至 65535 端口。"
+    "POP3 server bind interface and port.",
+    "POP3服务器绑定接口和端口。"
   ],
   "MP_POP3_AUTH_FILE": [
-    "Specify a password file for POP3 authentication (see docs). Choose a private file in mailpit/inputs.",
-    "指定 POP3 身份验证的密码文件（请参阅文档）。请选择 mailpit/inputs 内的私有文件。"
+    "Specify a password file for POP3 authentication (see docs).",
+    "指定 POP3 身份验证的密码文件（请参阅文档）。"
   ],
   "MP_POP3_TLS_CERT": [
-    "TLS certificate for POP3 SSL/TLS. This option requires the --pop3-tls-key argument or MP_POP3_TLS_KEY environment variable to be set. Choose a private file in mailpit/inputs.",
-    "POP3 SSL/TLS 的 TLS 证书。此选项需要设置 --pop3-tls-key 参数或 MP_POP3_TLS_KEY 环境变量。请选择 mailpit/inputs 内的私有文件。"
+    "TLS certificate for POP3 SSL/TLS. This option requires the --pop3-tls-key argument or MP_POP3_TLS_KEY environment variable to be set.",
+    "POP3 SSL/TLS 的 TLS 证书。此选项需要设置 --pop3-tls-key 参数或 MP_POP3_TLS_KEY 环境变量。"
   ],
   "MP_POP3_TLS_KEY": [
-    "TLS key for POP3 SSL/TLS. This option requires the --pop3-tls-cert argument or MP_POP3_TLS_CERT environment variable to be set. Choose a private file in mailpit/inputs.",
-    "POP3 SSL/TLS 的 TLS 密钥。此选项需要设置 --pop3-tls-cert 参数或 MP_POP3_TLS_CERT 环境变量。请选择 mailpit/inputs 内的私有文件。"
+    "TLS key for POP3 SSL/TLS. This option requires the --pop3-tls-cert argument or MP_POP3_TLS_CERT environment variable to be set.",
+    "POP3 SSL/TLS 的 TLS 密钥。此选项需要设置 --pop3-tls-cert 参数或 MP_POP3_TLS_CERT 环境变量。"
   ],
   "MP_TAG": [
-    "Auto-tag matching messages, e.g. fixture=subject:fixture.",
-    "为匹配的邮件添加标签，例如 fixture=subject:fixture。"
+    "Auto-tag new messages matching filters (see docs).",
+    "自动标记与过滤器匹配的新消息（请参阅文档）。"
   ],
   "MP_TAGS_CONFIG": [
-    "Load tags filters from yaml configuration file (see docs). Choose a private file in mailpit/inputs.",
-    "从 yaml 配置文件加载标签过滤器（请参阅文档）。请选择 mailpit/inputs 内的私有文件。"
+    "Load tags filters from yaml configuration file (see docs).",
+    "从 yaml 配置文件加载标签过滤器（请参阅文档）。"
   ],
   "MP_TAGS_TITLE_CASE": [
     "Enforces TitleCasing for all newly-created tags (see docs).",
@@ -170,8 +170,8 @@ registerMessages("mailpitFields", {
     "禁用特定的自动标记。此选项采用逗号分隔的选项列表（请参阅文档）。"
   ],
   "MP_WEBHOOK_URL": [
-    "Unavailable in local capture mode. Leave disabled.",
-    "本地收件模式不支持此选项，请保持停用。"
+    "Call a webhook when new messages are received (see docs). Example: --webhook-url https://example.com/webhook.php",
+    "收到新消息时调用 webhook（请参阅文档），例如：--webhook-url https://example.com/webhook.php。"
   ],
   "MP_WEBHOOK_LIMIT": [
     "Rate limited webhook requests per second. To prevent potentially overloading the webhook server, this is rate limited by default to a maximum of 1 request per second (see docs).",

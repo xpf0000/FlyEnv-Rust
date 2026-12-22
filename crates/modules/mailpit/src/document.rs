@@ -41,8 +41,21 @@ impl MailpitModule {
         } else {
             self.settings()?.log
         };
+        // A configured engine destination does not grant arbitrary file
+        // access through the log reader or its destructive clear operation.
+        if !path.starts_with(self.owner.path.join("logs"))
+            && !matches!(
+                path.extension().and_then(|v| v.to_str()),
+                Some("log" | "out")
+            )
+        {
+            return Err(Error::new(
+                "path",
+                "Use a .log or .out file or the Mailpit logs directory for the log viewer",
+            ));
+        }
         if path.try_exists()? || path.is_symlink() {
-            files::checked_private_file(&path, &self.owner.path)?;
+            files::checked_private_file(&path, path.parent().unwrap_or(&self.owner.path))?;
         }
         Ok(path)
     }
@@ -76,11 +89,23 @@ impl ConfigProvider for MailpitModule {
 impl LogProvider for MailpitModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::read_log(&self.log(kind)?, &self.owner.path, kind, cursor)
+        let path = self.log(kind)?;
+        files::read_log(
+            &path,
+            path.parent().unwrap_or(&self.owner.path),
+            kind,
+            cursor,
+        )
     }
     fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::clear_module_log(&self.log(kind)?, &self.owner.path, kind, Some(id))
+        let path = self.log(kind)?;
+        files::clear_module_log(
+            &path,
+            path.parent().unwrap_or(&self.owner.path),
+            kind,
+            Some(id),
+        )
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;

@@ -137,6 +137,7 @@ fn private_inboxes_bind_both_endpoints_and_preserve_ownership_and_storage() {
     let text = original["text"]
         .as_str()
         .unwrap()
+        .replace("0.0.0.0:", "127.0.0.1:")
         .replace(":8025", &format!(":{port}"))
         .replace(":1025", &format!(":{smtp}"))
         .replace("MP_WEBROOT=/", "MP_WEBROOT=/capture/");
@@ -243,7 +244,7 @@ fn private_inboxes_bind_both_endpoints_and_preserve_ownership_and_storage() {
 }
 
 #[test]
-fn config_keeps_mail_and_logs_in_the_managed_capture_directory() {
+fn config_retains_path_and_revision_guards_with_external_options() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap().join("owned");
     let app = AppContext::open(root.clone()).unwrap();
@@ -256,8 +257,8 @@ fn config_keeps_mail_and_logs_in_the_managed_capture_directory() {
     fs::hard_link(&outsider, data.join("alias.sqlite")).unwrap();
     std::os::unix::fs::symlink(&outsider, data.join("later.sqlite-wal")).unwrap();
     for option in [
-        "MP_UI_BIND_ADDR=0.0.0.0:8025",
-        "MP_SMTP_BIND_ADDR=127.0.0.1:25",
+        "MP_UI_BIND_ADDR=bad:8025",
+        "MP_SMTP_BIND_ADDR=127.0.0.1:0",
         "MP_SMTP_BIND_ADDR=127.0.0.1:8025",
         "MP_WEBROOT=//outside",
         "MP_DATABASE=../other.sqlite",
@@ -265,9 +266,8 @@ fn config_keeps_mail_and_logs_in_the_managed_capture_directory() {
         "MP_DATABASE=data/alias.sqlite",
         "MP_DATABASE=data/later.sqlite",
         "MP_LOG_FILE=../other.log",
-        "MP_SMTP_RELAY_ALL=true",
-        "MP_WEBHOOK_URL=http://fixture.invalid/",
-        "MP_POP3_AUTH_FILE=fixture",
+        "MP_LOG_FILE=mailpit.conf",
+        "MP_DATABASE=mailpit.log",
     ] {
         let candidate = format!("{base}\n{option}\n");
         assert!(
@@ -282,7 +282,7 @@ fn config_keeps_mail_and_logs_in_the_managed_capture_directory() {
     assert_eq!(call(&app, "mailpit.configRead", json!({})), conf);
     assert_eq!(fs::read(&outsider).unwrap(), b"unrelated bytes");
     let accepted = format!(
-        "{base}\n# MP_LABEL=inactive\nMP_LABEL=first\nMP_LABEL=local=fixture\nMP_WEBROOT=/archive/\nMP_LOG_FILE=logs/fixture.log\n"
+        "{base}\nMP_DATABASE=https://example.invalid:4001/\nMP_WEBHOOK_URL=http://example.invalid/hook?a=b\nMP_ENABLE_SPAMASSASSIN=127.0.0.1:783\nMP_SMTP_RELAY_ALL=true\nMP_ALLOW_UNTRUSTED_TLS=true\nMP_EXTRA=value=2\n# MP_LABEL=inactive\nMP_LABEL=first\nMP_LABEL=local=fixture\nMP_WEBROOT=/archive/\nMP_LOG_FILE=logs/fixture.log\n"
     );
     let saved = call(
         &app,
@@ -363,6 +363,7 @@ fn unexpected_exit_recovers_ephemeral_and_persistent_inboxes() {
     let base = call(&app, "mailpit.configRead", json!({}))["text"]
         .as_str()
         .unwrap()
+        .replace("0.0.0.0:", "127.0.0.1:")
         .replace(":8025", &format!(":{web}"))
         .replace(":1025", &format!(":{smtp}"));
     let save = |text: &str| {
@@ -454,13 +455,19 @@ fn log_confirmation_survives_config_changes_and_file_rotation() {
         );
     };
     let log_a = root.join("mailpit/a.log");
-    let log_b = root.join("mailpit/b.log");
+    let external = root.join("external path");
+    fs::create_dir_all(&external).unwrap();
+    let log_b = external.join("capture.out");
     fs::write(&log_a, "first log").unwrap();
     fs::write(&log_b, "second log").unwrap();
     save(&format!("{base}\nMP_LOG_FILE={}\n", log_a.display()));
     let shown = call(&app, "mailpit.logs", json!({"kind":"server"}));
     assert_eq!(shown["text"], "first log");
-    save(&format!("{base}\nMP_LOG_FILE={}\n", log_b.display()));
+    save(&format!(
+        "{base}\nMP_DATABASE={}\nMP_LOG_FILE={}\n",
+        external.join("inbox").display(),
+        log_b.display()
+    ));
     let clear = |id: &Value| {
         app.request(
             "mailpit.logClear",
@@ -536,20 +543,6 @@ fn private_tls_pop3_and_named_start() {
         "MP_UI_BIND_ADDR=127.0.0.1:{ui}\nMP_SMTP_BIND_ADDR=127.0.0.1:{smtp}\nMP_POP3_BIND_ADDR=127.0.0.1:{port}\nMP_POP3_AUTH_FILE=inputs/auth\nMP_UI_TLS_CERT=inputs/cert.pem\nMP_UI_TLS_KEY=inputs/key.pem\nMP_SMTP_TLS_CERT=inputs/cert.pem\nMP_SMTP_TLS_KEY=inputs/key.pem\nMP_SMTP_REQUIRE_TLS=true\nMP_TAG=fixture=subject:fixture\nMP_MAX_AGE=2d\n"
     );
     let revision = call(&app, "mailpit.configRead", json!({}))["revision"].clone();
-    for bad in [
-        "MP_TAG=fixture",
-        "MP_POP3_AUTH_FILE=../auth",
-        "MP_SMTP_REQUIRE_STARTTLS=true",
-        "MP_POP3_TLS_KEY=inputs/key.pem",
-    ] {
-        assert!(
-            app.request(
-                "mailpit.configSave",
-                &json!({"revision":revision,"text":format!("{text}{bad}\n")}).to_string()
-            )
-            .is_err()
-        );
-    }
     call(
         &app,
         "mailpit.configSave",
