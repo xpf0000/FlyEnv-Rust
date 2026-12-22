@@ -29,3 +29,7 @@ cargo test --locked -p flyenv-application --test neo4j_consumers -- --ignored --
 preparedByApp=false first=true http=58690 bolt=58691 pid=45267 marker=offline-52635 readBack="offline-52635"
 preparedByApp=false first=false http=58690 bolt=58691 pid=45548 marker=offline-52635 readBack="offline-52635"
 ```
+
+### NEO5.database.guard 增量
+
+原实测只验证静态副本。追加改名与替换后，f663bd2e 先失败于 `reading documents recreated the graph directory`。a22d786d 使用相同 neo4j_existing 命令，退出 0，71.69 秒。首次停止后移走 data，再调用 configRead 和 logs，未创建空目录。缺失、同名目录放置 precious、符号链接三种状态都返回 ownership，测试比较替代目录全树摘要和 Bolt 无监听。恢复原目录并重开后再次读回 offline-52635。两轮 JVM 47433、47943，HTTP 58931、Bolt 58932。识别范围是模块存活期已纳入启动计划的默认受管 data，不对自定义存储路径改写或对跨进程离线恢复永久锁定 inode。

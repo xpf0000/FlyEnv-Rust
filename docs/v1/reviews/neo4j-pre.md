@@ -36,3 +36,13 @@
 - 最小原版实拍复用 `tests/parity/original-renderer/clickhouse-probe.py` 隔离宿主。真实 Neo4j Vue/共享控件/CSS、实际 `store.ts` / `controller.ts`，只 mock 系统/IPC/用户数据。英文 1200×800 浅色，中文 900×800 深色，沿用原版侧栏 280/45 点占位。每语言至少：空安装默认 Static 与空 Service、三类 Java 行（两个可用/无兼容/不支持）、实际下拉排序和变更、行启动锁、运行与浏览器开中/恢复、单配置（有选中及无选中）、四路日志（包含空与缺文件）及 Static。另记录绑定持久化、启动参数、切换标签期间的外开状态、实际成功后的四路顺序和回落选择、标准文档链接。若一个简单定宽窗口中有表列布置或横滚，不能用较宽画面假定窄窗，也不测试小于原版最小尺寸。
 
 盲审交付后才交换主清单。独立 reviewer `rust_projects` 核对 NEO1、NEO2、NEO3、NEO4、NEO5 和 NEO6 后批准进入实现，补充候选已选绑定、不依赖 JDK 停止、日志按路径保留选中、真实旧进程迟退和受管卸载身份复查。[模块清单](../modules/neo4j.md) · [原版实跑 32 图](../evidence/macos/original/neo4j/README.md) · [官方程序复跑](../evidence/macos/neo4j-upstream.md)
+
+## 单目标增量前审
+
+原版仍固定为 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。独立 reviewer `/root/review` 在未看主清单时沿原版 Version/index、Neo4j/index、store、ASide 和 Aside/Index 提出 D1 外部探测、D2 旧实例键与手选 Java、D3 组与托盘、D4 冷安装及 D5 四页。核对 NEO1–6 后同意进入增量实现。154c7d1e、f84aed13 涉及退出，885e2c2b 删除前在 043533fa 保留 neo4j-policy、module-contract、renderer、service-lifecycle、startup 等断言。旧测试只读核对，未作为新版通过证据。
+
+- D1、D4 通过受管包、双外部路径与独立进程补测。发现阶段只读 JAR，启动时才执行并缓存 launcher。官方摘要仍由发布方提供。
+- D2 确认旧绑定由 localForage 独立解包，常规偏好没有该键。保留手选和启动复验，不隐式读用户存储。旧库只在离线副本内改路径。追加前审指出阅读文档会重建 data，采用模块生命周期内默认目录身份检查。外部自定义目录的解释留给发行件。
+- D3 启动组指定 bin 和页面偏好分开验证。Java 选择不作为停止条件，保留已有有主进程控制。
+- D5 原版 ServiceManager/setup.ts、ModuleInstalledItem.ts、core/ASide.ts 经 MessageError 在窗口显示。新仓旧通知与底栏可能重复。追加审查同意沿用 ClickHouse 的 onError 通路，意外退出属于增强。应覆盖同代去重、启动组先刷新、正常停止和真实端口占用。140 点是原 Vue 类，实际 wrapper 134 点。
+- D5 增量复核。原版 Conf/setup 传当前文件，新版 read() 接受默认文件，但 reveal 调 read_target("") 被拒。仅为该配置传 config。原版 ServiceManager/index.vue 固定右列。960 展开时两行 Java 触发器各侵入约 75 点。独立前审建议只裁剪触发区，保留列宽、横滚及弹出层。另有 Kafka 同类列，保持其原渲染分支。

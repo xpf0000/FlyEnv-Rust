@@ -14,7 +14,7 @@
     "acceptance": "docs/v1/modules/neo4j.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -26,11 +26,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -41,13 +41,18 @@
       },
       {
         "stage": "post",
-        "resolution": "原版和 34 张 AppKit 图核对，八列、原生行选择与系统 Browser 均已实测，横滚和缺 Java 原生图待验。"
+        "resolution": "初验时记录，后续见本轮后审。原版和 34 张 AppKit 图核对，八列、原生行选择与系统 Browser 均已实测，横滚和缺 Java 原生图待验。"
+      },
+      {
+        "stage": "post",
+        "resolution": "配置定位和 960 触发器裁剪已修，缺 Java 和横滚补验。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/neo4j/README.md",
       "docs/v1/evidence/macos/neo4j-upstream.md",
-      "docs/v1/evidence/macos/neo4j.md"
+      "docs/v1/evidence/macos/neo4j.md",
+      "docs/v1/evidence/macos/neo4j/delta/README.md"
     ],
     "platformRuns": {
       "macos": {
@@ -55,6 +60,15 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/neo4j.md"
       }
+    },
+    "assertions": {
+      "NEO1.core.entry": "PASSED",
+      "NEO1.core.scope": "PASSED",
+      "NEO1.ui.frame": "PASSED",
+      "NEO1.ui.controls": "PASSED",
+      "NEO1.ui.extras": "PASSED",
+      "NEO1.messages.error": "PASSED",
+      "NEO1.messages.lifetime": "PASSED"
     }
   },
   {
@@ -74,7 +88,7 @@
       "官方 Community SHA-256"
     ],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -86,11 +100,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -102,12 +116,18 @@
       {
         "stage": "post",
         "resolution": "真包缓存验证 5.26.35 和 2026.11.0，官方冷归档传输和外部已装发现需另跑。"
+      },
+      {
+        "stage": "post",
+        "resolution": "真实目录、冷归档、双外部安装及三次进程探测补验。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/neo4j/README.md",
       "docs/v1/evidence/macos/neo4j-upstream.md",
-      "docs/v1/evidence/macos/neo4j.md"
+      "docs/v1/evidence/macos/neo4j.md",
+      "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "docs/v1/evidence/macos/neo4j-consumers.md"
     ],
     "platformRuns": {
       "macos": {
@@ -115,6 +135,18 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/neo4j.md"
       }
+    },
+    "assertions": {
+      "NEO2.installations.first": "PASSED",
+      "NEO2.installations.coexist": "PASSED",
+      "NEO2.installations.path": "PASSED",
+      "NEO2.installations.rows": "PASSED",
+      "NEO2.versions.catalog": "PASSED",
+      "NEO2.static.initial": "PASSED",
+      "NEO2.static.partial": "PASSED",
+      "NEO2.static.cancel": "PASSED",
+      "NEO2.tasks.partial": "PASSED",
+      "NEO2.cache.restart": "PASSED"
     }
   },
   {
@@ -135,7 +167,7 @@
       "已发现 Java 安装"
     ],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -147,11 +179,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -162,13 +194,20 @@
       },
       {
         "stage": "post",
-        "resolution": "AppKit 实选和真实启停锁定，Java 21/25 分别验证两代，候选缺失的原生跳转待验。"
+        "resolution": "初验时记录，后续见本轮后审。AppKit 实选和真实启停锁定，Java 21/25 分别验证两代，候选缺失的原生跳转待验。"
+      },
+      {
+        "stage": "post",
+        "resolution": "增加缺失恢复、同路径主版本变化与真实入口跳转。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/neo4j/README.md",
       "docs/v1/evidence/macos/neo4j-upstream.md",
-      "docs/v1/evidence/macos/neo4j.md"
+      "docs/v1/evidence/macos/neo4j.md",
+      "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "docs/v1/evidence/macos/neo4j-consumers.md",
+      "docs/v1/evidence/macos/neo4j-bindings.md"
     ],
     "platformRuns": {
       "macos": {
@@ -176,6 +215,10 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/neo4j.md"
       }
+    },
+    "assertions": {
+      "NEO3.dependency.cold": "PASSED",
+      "NEO3.wire.contract": "PASSED"
     }
   },
   {
@@ -196,7 +239,7 @@
       "NEO1"
     ],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -208,11 +251,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -224,12 +267,18 @@
       {
         "stage": "post",
         "resolution": "正式配置保存、默认值、四路日志和冒号回归均通过，私有 PID override 被拒。"
+      },
+      {
+        "stage": "post",
+        "resolution": "原生面板、冲突、轮转和 Finder 定位分开复核。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/neo4j/README.md",
       "docs/v1/evidence/macos/neo4j-upstream.md",
-      "docs/v1/evidence/macos/neo4j.md"
+      "docs/v1/evidence/macos/neo4j.md",
+      "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "docs/v1/evidence/macos/neo4j-consumers.md"
     ],
     "platformRuns": {
       "macos": {
@@ -237,6 +286,14 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/neo4j.md"
       }
+    },
+    "assertions": {
+      "NEO4.files.write": "PASSED",
+      "NEO4.files.collision": "PASSED",
+      "NEO4.panels.native": "PASSED",
+      "NEO4.config.persist": "PASSED",
+      "NEO4.config.effective": "PASSED",
+      "NEO4.logs.rotate": "PASSED"
     }
   },
   {
@@ -259,7 +316,7 @@
       "NEO4"
     ],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -271,11 +328,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -287,12 +344,18 @@
       {
         "stage": "post",
         "resolution": "IPv4 通配和仅 IPv6 Bolt 已通过两代真实后端验证，分别约 11 秒正常 TERM，竞态见独立后审。"
+      },
+      {
+        "stage": "post",
+        "resolution": "受管 data 身份检查有失败对照、恢复和独立旧库读回。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/neo4j/README.md",
       "docs/v1/evidence/macos/neo4j-upstream.md",
-      "docs/v1/evidence/macos/neo4j.md"
+      "docs/v1/evidence/macos/neo4j.md",
+      "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "docs/v1/evidence/macos/neo4j-consumers.md"
     ],
     "platformRuns": {
       "macos": {
@@ -300,6 +363,15 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/neo4j.md"
       }
+    },
+    "assertions": {
+      "NEO5.core.failure": "PASSED",
+      "NEO5.service.direct": "PASSED",
+      "NEO5.service.transition": "PASSED",
+      "NEO5.database.empty": "PASSED",
+      "NEO5.database.existing": "PASSED",
+      "NEO5.database.guard": "PASSED",
+      "NEO5.tasks.owner": "PASSED"
     }
   },
   {
@@ -319,7 +391,7 @@
       "NEO5"
     ],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -331,11 +403,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rust_projects",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -346,13 +418,19 @@
       },
       {
         "stage": "post",
-        "resolution": "CUA 观测两个 Browser 标签，真活卸载保留配置、索引及日志，托盘与旧数据仍待联验。"
+        "resolution": "初验时记录，后续见本轮后审。CUA 观测两个 Browser 标签，真活卸载保留配置、索引及日志，托盘与旧数据仍待联验。"
+      },
+      {
+        "stage": "post",
+        "resolution": "启动组和托盘已实测，卸载删除范围不变。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/neo4j/README.md",
       "docs/v1/evidence/macos/neo4j-upstream.md",
-      "docs/v1/evidence/macos/neo4j.md"
+      "docs/v1/evidence/macos/neo4j.md",
+      "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "docs/v1/evidence/macos/neo4j-consumers.md"
     ],
     "platformRuns": {
       "macos": {
@@ -360,6 +438,10 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/neo4j.md"
       }
+    },
+    "assertions": {
+      "NEO6.service.consumers": "PASSED",
+      "NEO6.versions.change": "PASSED"
     }
   }
 ]

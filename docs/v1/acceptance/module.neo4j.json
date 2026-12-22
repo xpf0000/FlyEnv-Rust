@@ -1,0 +1,350 @@
+{
+  "target": "module.neo4j",
+  "excluded": {
+    "tool": "数据库服务由侧栏进入，不在工具箱注册。",
+    "interaction": "没有工具结果二级编辑，配置、日志和版本交互分别验收。",
+    "dynamic": "固定服务表和虚拟版本列表，不生成按内容高度展开的结果表单。",
+    "batch": "仅单文件配置和单版本操作，不接收多输入转换。",
+    "packages": "原版只有 Static，外部安装只发现，不提供包管理器安装。",
+    "upgrade": "没有 Homebrew 升级预览或 revision 操作。",
+    "sql": "原版连接图数据库通过 Browser 与 Bolt，不管理 SQL 连接或还原向导。",
+    "project": "没有项目目录或项目运行时选择入口。",
+    "drawer": "原版无独立连接抽屉，详情与菜单纳入服务表验收。",
+    "terminal": "无 Neo4j 专属交互式终端会话，PATH 与别名另验。"
+  },
+  "checks": {
+    "core.entry": {
+      "result": "PASSED",
+      "behavior": "NEO1",
+      "assertion": "NEO1.core.entry",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "首开仅提供官方外部目录，Service 自动选中实际 bin，未点行，随后凭该选择写配置并连通数据库。"
+    },
+    "core.failure": {
+      "result": "PASSED",
+      "behavior": "NEO5",
+      "assertion": "NEO5.core.failure",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "占住 59113 后两次启动均失败，释放后同一行启动成功，PID 48621 持有两端口。"
+    },
+    "core.scope": {
+      "result": "PASSED",
+      "behavior": "NEO1",
+      "assertion": "NEO1.core.scope",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "2111be14",
+      "quote": "固定原版、独立数据根和宿主，复用服务表、错误消息、配置、日志和 Static，只有 Neo4j 启用触发器裁剪。"
+    },
+    "ui.frame": {
+      "result": "PASSED",
+      "behavior": "NEO1",
+      "assertion": "NEO1.ui.frame",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "2111be14",
+      "quote": "英文浅色三行 2026.11.0、5.26.35、5.22.0 全窗比较 800、959、960、1440。侧栏 45 与 280，960 允许手动展开，另验 1200 和实际详情返回。",
+      "observed": {
+        "widths": [
+          800,
+          959,
+          960,
+          1440
+        ],
+        "fullWindow": true,
+        "sameState": true
+      }
+    },
+    "ui.controls": {
+      "result": "PASSED",
+      "behavior": "NEO1",
+      "assertion": "NEO1.ui.controls",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "2111be14",
+      "quote": "960 展开原位按启动显示端口错误，横滚后可展开 Java 并按 Esc。无兼容 JDK 时点安装按钮进入 java-tabs。"
+    },
+    "ui.extras": {
+      "result": "PASSED",
+      "behavior": "NEO1",
+      "assertion": "NEO1.ui.extras",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "2111be14",
+      "quote": "正常行菜单 PATH 在别名上方，主标签 Service、Version、Configuration、Log，版本仅 Static。停止与运行无重复服务页脚。",
+      "observed": {
+        "expected": [
+          "Service",
+          "Version",
+          "Configuration",
+          "Log",
+          "Static"
+        ],
+        "actual": [
+          "Service",
+          "Version",
+          "Configuration",
+          "Log",
+          "Static"
+        ],
+        "extraEntrances": []
+      }
+    },
+    "files.write": {
+      "result": "PASSED",
+      "behavior": "NEO4",
+      "assertion": "NEO4.files.write",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "87253859",
+      "quote": "导入 Input.conf 后导出至 Neo4j-Export，逐字节等于导入草稿。点击保存前实例文件始终保留原文。",
+      "observed": {
+        "outputReadable": true,
+        "protectedUnchanged": true
+      }
+    },
+    "files.collision": {
+      "result": "PASSED",
+      "behavior": "NEO4",
+      "assertion": "NEO4.files.collision",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "87253859",
+      "quote": "同名 neo4j-custom.conf 预写 protected，取消保留，Replace 后与输入一致，配置源未变。"
+    },
+    "panels.native": {
+      "result": "PASSED",
+      "behavior": "NEO4",
+      "assertion": "NEO4.panels.native",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "87253859",
+      "quote": "Open 与 Save 分别连取消两次，真实选择后分别重开到输入目录和 Neo4j-Export。Finder 以私有标记确认选中 neo4j.conf 和 neo4j.log。"
+    },
+    "service.direct": {
+      "result": "PASSED",
+      "behavior": "NEO5",
+      "assertion": "NEO5.service.direct",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "Service 行启动真 JVM 48621，私有 HTTP 59112、Bolt 59113 均读到 52635，未认证 HTTP 返回 401。组重开 JVM 49394 读回同值。"
+    },
+    "service.transition": {
+      "result": "PASSED",
+      "behavior": "NEO5",
+      "assertion": "NEO5.service.transition",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "启动时切日志返回，同代无重复底栏。精确核对两监听与命令后 TERM，退出回收后允许启动组重开。"
+    },
+    "service.consumers": {
+      "result": "PASSED",
+      "behavior": "NEO6",
+      "assertion": "NEO6.service.consumers",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "创建 Graph 组并按所选 bin 启动，隐藏主窗后点 tray-service-neo4j，10.744 秒后 JVM 49394 和两端口均回收。"
+    },
+    "messages.error": {
+      "result": "PASSED",
+      "behavior": "NEO1",
+      "assertion": "NEO1.messages.error",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "真实 Bolt 冲突时窗口顶部 y=16 仅一条英文 Neo4j 端口消息，旧 notice-close 为零，水平居中。",
+      "observed": {
+        "visible": 1,
+        "duplicates": 0,
+        "localized": true,
+        "positionChecked": true
+      }
+    },
+    "messages.lifetime": {
+      "result": "PASSED",
+      "behavior": "NEO1",
+      "assertion": "NEO1.messages.lifetime",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "先手动关闭再触发，7 秒后提示为零。JVM 意外退出出现独立消息，4.2 秒后不重弹。"
+    },
+    "database.empty": {
+      "result": "PASSED",
+      "behavior": "NEO5",
+      "assertion": "NEO5.database.empty",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "新根首次仅配置初始口令，无预建图，第一次启动后才经客户端写入并读回 52635。"
+    },
+    "database.existing": {
+      "result": "PASSED",
+      "behavior": "NEO5",
+      "assertion": "NEO5.database.existing",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "独立 neo4j-admin 在应用根出现前导入 offline-52635，离线副本两次只查询均读回 offline-52635，备份树摘要不变。",
+      "observed": {
+        "preparedByApp": false,
+        "marker": "offline-52635",
+        "readBack": "offline-52635"
+      }
+    },
+    "database.guard": {
+      "result": "PASSED",
+      "behavior": "NEO5",
+      "assertion": "NEO5.database.guard",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "移走默认 data 后读配置和日志不再重建。缺失、替换目录和符号链接均拒绝，precious 摘要未变，恢复后读回成功。"
+    },
+    "installations.first": {
+      "result": "PASSED",
+      "behavior": "NEO2",
+      "assertion": "NEO2.installations.first",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "2111be14",
+      "quote": "失效偏好自动回落 2026.11.0，空偏好单行直接选中，已有偏好 community two 保持，无安装进入 Static。",
+      "observed": {
+        "preselected": false,
+        "clickedBeforeCheck": false
+      }
+    },
+    "installations.coexist": {
+      "result": "PASSED",
+      "behavior": "NEO2",
+      "assertion": "NEO2.installations.coexist",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "f7c5a3a6",
+      "quote": "两套带空格路径的同版 5.26.35 均识别，指定 community one 启动而偏好仍为 community two，停错返回 superseded。"
+    },
+    "installations.path": {
+      "result": "PASSED",
+      "behavior": "NEO2",
+      "assertion": "NEO2.installations.path",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "2111be14",
+      "quote": "私有 zsh 登录首命中解析回实际 bin，graphlocal version 返回 neo4j 5.26.35，应用 env 链接指向安装根。"
+    },
+    "installations.rows": {
+      "result": "PASSED",
+      "behavior": "NEO2",
+      "assertion": "NEO2.installations.rows",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "2111be14",
+      "quote": "800 点横滚 300 后 Alias 左移超过 20，Service 和 Action 位移均小于 2 点。备注 Enter 保存 Local，详情可关闭，别名落入私有目录。"
+    },
+    "versions.catalog": {
+      "result": "PASSED",
+      "behavior": "NEO2",
+      "assertion": "NEO2.versions.catalog",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "72a217ea",
+      "quote": "空缓存触发在线目录刷新，74 条三段版本经数值降序去重核对，2026.11.0 至 5.23.0，索引 33 为 5.26.35，实际滚动点击该行。"
+    },
+    "versions.change": {
+      "result": "CLOSED",
+      "behavior": "NEO6",
+      "assertion": "NEO6.versions.change",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "2914ef44",
+      "quote": "中文 Static 二次确认卸载运行中的 5.26.35，安装消失，配置、非空图文件和日志保留，两端口释放。",
+      "impact": "删除范围与进程回收路径未改，新版另验安装和撤销删除。"
+    },
+    "static.initial": {
+      "result": "PASSED",
+      "behavior": "NEO2",
+      "assertion": "NEO2.static.initial",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "f663bd2e",
+      "quote": "真实传输 starting.png 首帧下载中 0 B，无填充。未知长度计数另由下载任务测试验证。",
+      "observed": {
+        "received": 0,
+        "fill": 0
+      }
+    },
+    "static.partial": {
+      "result": "PASSED",
+      "behavior": "NEO2",
+      "assertion": "NEO2.static.partial",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "f663bd2e",
+      "quote": "receiving.png 显示 2%，2× 图轨道 412 像素已填 7 像素，即 206 点中 3.5 点。发布后 receipt 摘要匹配。",
+      "observed": {
+        "percent": 2,
+        "fill": 3.5,
+        "width": 206
+      }
+    },
+    "static.cancel": {
+      "result": "PASSED",
+      "behavior": "NEO2",
+      "assertion": "NEO2.static.cancel",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "72a217ea",
+      "quote": "下载离页再返回后取消，包目录不存在，重试发布且撤销删除后回执仍在。另将缓存写成 bad digest，重取归档与发布回执均匹配官方 SHA-256。"
+    },
+    "dependency.cold": {
+      "result": "PASSED",
+      "behavior": "NEO3",
+      "assertion": "NEO3.dependency.cold",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "2111be14",
+      "quote": "首次未访问 Java 页，自动选 21 并连通 Bolt。缺兼容候选时跳转 Java，旧手选在缺失及重挂复验后保留。",
+      "observed": {
+        "visitedFirst": false,
+        "connected": true
+      }
+    },
+    "config.persist": {
+      "result": "PASSED",
+      "behavior": "NEO4",
+      "assertion": "NEO4.config.persist",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "87253859",
+      "quote": "原配置保留 import，默认副本不存在时禁用。草稿恢复后保存精确比对，双安装重开仅追加一次 run，旧 revision 冲突由文件测试覆盖。"
+    },
+    "config.effective": {
+      "result": "PASSED",
+      "behavior": "NEO4",
+      "assertion": "NEO4.config.effective",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "磁盘 HTTP 与 Bolt 对应真实监听 59112 与 59113，重开后两端口及认证查询仍有效。"
+    },
+    "logs.rotate": {
+      "result": "PASSED",
+      "behavior": "NEO4",
+      "assertion": "NEO4.logs.rotate",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "neo4j.log 改名再写 rotated-日志，刷新后取消清空保留，确认后仅新文件为零，旧文件仍为 old file。"
+    },
+    "tasks.owner": {
+      "result": "PASSED",
+      "behavior": "NEO5",
+      "assertion": "NEO5.tasks.owner",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "服务切页保留任务，组启动与托盘停止同一实例。Static 取消后不发布，核心验证取消释放 staging 和迟到提交互斥。"
+    },
+    "tasks.partial": {
+      "result": "PASSED",
+      "behavior": "NEO2",
+      "assertion": "NEO2.tasks.partial",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "72a217ea",
+      "quote": "StaticController 在卸载视图后保留任务，发布成功后刷新失败单独报告，重试刷新不重复发布。"
+    },
+    "cache.restart": {
+      "result": "PASSED",
+      "behavior": "NEO2",
+      "assertion": "NEO2.cache.restart",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "同根三次独立进程探针累计 [1,1,1]、[1,1,2]、[2,1,3]，只替换首个成功程序，失败项每次重试。"
+    },
+    "wire.contract": {
+      "result": "PASSED",
+      "behavior": "NEO3",
+      "assertion": "NEO3.wire.contract",
+      "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+      "revision": "a22d786d",
+      "quote": "真实序列化 javaBindings、setJavaBinding、webUrl 参数和结果通过，未知 bin 与额外 port 拒绝，重渲染 Wire.ts 无差异。"
+    }
+  },
+  "probes": "docs/v1/evidence/macos/module.neo4j-probes.json"
+}
