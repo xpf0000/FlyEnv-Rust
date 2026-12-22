@@ -1,44 +1,347 @@
 [
   {
     "id": "mailpit.dual-listener-inbox",
-    "owner": "Mailpit owner / selected engine, Web and SMTP endpoints",
+    "owner": "Mailpit / dual-listener-inbox",
     "source": [
-      "src/fork/module/MailPit/index.ts",
       "src/render/components/MailPit/Index.vue",
-      "src/render/components/MailPit/Config.vue"
+      "src/fork/module/MailPit/index.ts"
     ],
     "implementation": [
       "crates/modules/mailpit/src/service.rs",
-      "crates/modules/mailpit/src/settings.rs",
-      "src/modules/Mailpit/Module.tsx"
+      "crates/modules/mailpit/src/settings.rs"
     ],
     "acceptance": "docs/v1/modules/mailpit-service.md",
+    "acceptanceTarget": "module.mailpit",
     "depends": [
-      "private SMTP and Web endpoints",
-      "exact PID and capabilities",
-      "temporary or explicit SQLite"
+      "App.tsx",
+      "Mailpit provider",
+      "external"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
+      "linux": "NOT_RUN",
+      "windows": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/mailpit-service-pre.md",
-      "post": "docs/v1/reviews/mailpit-service-post.md"
+      "pre": "docs/v1/reviews/mailpit-pre.md",
+      "post": "docs/v1/reviews/mailpit-post.md"
     },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "旧进程与候选地址重叠已单测，同端口其他地址仍预占。"
+      }
+    ],
     "evidence": [
-      "docs/v1/evidence/macos/mailpit-service.md",
-      "docs/v1/evidence/macos/mailpit-review/mailpit-renderer.log"
+      "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "docs/v1/evidence/macos/mailpit-delta/probes.json",
+      "docs/v1/evidence/macos/mailpit-service.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-mailpit.py --mailpit MAILPIT_1301 MAILPIT_1312 --screenshots-dir OUTPUT",
+        "command": "python3 -B tests/ui/verify-mailpit-delta.py external \"$OUT\" --bin \"$BIN2\"",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/mailpit-service.md"
+        "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md"
       }
+    },
+    "assertions": {
+      "MP.core.failure": "PASSED",
+      "MP.service.direct": "PASSED",
+      "MP.service.transition": "PASSED",
+      "MP.service.consumers": "PASSED",
+      "MP.messages.error": "PASSED",
+      "MP.messages.lifetime": "PASSED",
+      "MP.wire.contract": "PASSED"
+    }
+  },
+  {
+    "id": "mailpit.entry-rows",
+    "owner": "Mailpit / entry-rows",
+    "source": [
+      "src/render/components/MailPit/Index.vue",
+      "src/fork/module/MailPit/index.ts",
+      "src/render/components/MailPit/Module.ts"
+    ],
+    "implementation": [
+      "crates/modules/mailpit/src/discovery.rs",
+      "src/modules/Mailpit/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mailpit-service.md",
+    "acceptanceTarget": "module.mailpit",
+    "depends": [
+      "App.tsx",
+      "Mailpit provider",
+      "commands"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "NOT_RUN",
+      "windows": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mailpit-pre.md",
+      "post": "docs/v1/reviews/mailpit-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "版本探测共用离线回退，意外退出按运行代次提示。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "docs/v1/evidence/macos/mailpit-delta/probes.json"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mailpit-delta.py commands \"$OUT\" --bin \"$BIN2\"",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md"
+      }
+    },
+    "assertions": {
+      "MP.core.entry": "PASSED",
+      "MP.core.scope": "PASSED",
+      "MP.ui.frame": "PASSED",
+      "MP.ui.controls": "PASSED",
+      "MP.ui.extras": "PASSED",
+      "MP.installations.first": "PASSED",
+      "MP.installations.coexist": "PASSED",
+      "MP.installations.path": "PASSED",
+      "MP.installations.rows": "PASSED",
+      "MP.cache.restart": "PASSED"
+    }
+  },
+  {
+    "id": "mailpit.config-log",
+    "owner": "Mailpit / config-log",
+    "source": [
+      "src/render/components/MailPit/Index.vue",
+      "src/fork/module/MailPit/index.ts",
+      "src/render/components/MailPit/Config.vue",
+      "src/render/components/MailPit/Logs.vue",
+      "static/tmpl/macOS/mailpit.conf"
+    ],
+    "implementation": [
+      "crates/modules/mailpit/src/document.rs",
+      "crates/modules/mailpit/src/settings.rs",
+      "src/modules/Mailpit/Common.tsx",
+      "src/modules/Mailpit/Fields.ts",
+      "src/modules/Mailpit/Directives.ts",
+      "src/modules/Mailpit/Hints.ts"
+    ],
+    "acceptance": "docs/v1/modules/mailpit-service.md",
+    "acceptanceTarget": "module.mailpit",
+    "depends": [
+      "App.tsx",
+      "Mailpit provider",
+      "files"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "NOT_RUN",
+      "windows": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mailpit-pre.md",
+      "post": "docs/v1/reviews/mailpit-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "按用户要求传递手工项和原版默认值，外部路径与日志换档身份已补测。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "docs/v1/evidence/macos/mailpit-delta/probes.json"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mailpit-delta.py files \"$OUT\" --bin \"$BIN2\"",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md"
+      }
+    },
+    "assertions": {
+      "MP.interaction.nested": "PASSED",
+      "MP.files.write": "PASSED",
+      "MP.files.collision": "PASSED",
+      "MP.panels.native": "PASSED",
+      "MP.config.persist": "PASSED",
+      "MP.config.effective": "PASSED",
+      "MP.logs.rotate": "PASSED"
+    }
+  },
+  {
+    "id": "mailpit.releases",
+    "owner": "Mailpit / releases",
+    "source": [
+      "src/render/components/MailPit/Index.vue",
+      "src/fork/module/MailPit/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/mailpit/src/lib.rs",
+      "crates/modules/mailpit/src/releases.rs",
+      "src/modules/Mailpit/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mailpit-service.md",
+    "acceptanceTarget": "module.mailpit",
+    "depends": [
+      "App.tsx",
+      "Mailpit provider",
+      "recovery"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "NOT_RUN",
+      "windows": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mailpit-pre.md",
+      "post": "docs/v1/reviews/mailpit-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "损坏缓存重取，运行中删除按收据身份核验，取消保留 PID。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "docs/v1/evidence/macos/mailpit-delta/probes.json"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mailpit-delta.py recovery \"$OUT\" --bin \"$BIN2\"",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md"
+      }
+    },
+    "assertions": {
+      "MP.versions.catalog": "PASSED",
+      "MP.versions.change": "PASSED",
+      "MP.static.initial": "PASSED",
+      "MP.static.partial": "PASSED",
+      "MP.static.cancel": "PASSED",
+      "MP.tasks.owner": "PASSED",
+      "MP.tasks.partial": "PASSED"
+    }
+  },
+  {
+    "id": "mailpit.brew",
+    "owner": "Mailpit / brew",
+    "source": [
+      "src/render/components/MailPit/Index.vue",
+      "src/fork/module/MailPit/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/mailpit/src/lib.rs",
+      "src/modules/Mailpit/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/mailpit-service.md",
+    "acceptanceTarget": "module.mailpit",
+    "depends": [
+      "App.tsx",
+      "Mailpit provider",
+      "brew"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "NOT_RUN",
+      "windows": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/mailpit-pre.md",
+      "post": "docs/v1/reviews/mailpit-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "改为内联 PTY，私有管理器验证菜单、预览和变更边界。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "docs/v1/evidence/macos/mailpit-delta/probes.json"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-mailpit-delta.py brew \"$OUT\" --bin \"$BIN2\"",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md"
+      }
+    },
+    "assertions": {
+      "MP.packages.partial": "PASSED",
+      "MP.packages.trust": "PASSED",
+      "MP.upgrade.preview": "PASSED",
+      "MP.terminal.session": "PASSED"
     }
   }
 ]

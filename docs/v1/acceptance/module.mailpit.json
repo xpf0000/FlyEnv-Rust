@@ -1,0 +1,356 @@
+{
+  "target": "module.mailpit",
+  "excluded": {
+    "tool": "侧栏邮件服务，没有工具箱卡片。",
+    "dynamic": "无按结果内容动态展开的工具表单。",
+    "batch": "配置和版本逐项操作，无批转换。",
+    "database": "邮件存储由 Mailpit 使用，不提供数据库服务入口。",
+    "sql": "没有 SQL 连接、备份或还原向导。",
+    "project": "没有项目管理页。",
+    "dependency": "无依赖服务选择页。",
+    "drawer": "无连接抽屉，服务详情另验。"
+  },
+  "checks": {
+    "core.entry": {
+      "result": "PASSED",
+      "behavior": "mailpit.entry-rows",
+      "assertion": "MP.core.entry",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "14c2b8fb",
+      "quote": "首次进入 Email Server 下的 Mailpit，未选行即看到 Service，磁盘与界面同选 1.31.2。"
+    },
+    "core.failure": {
+      "result": "PASSED",
+      "behavior": "mailpit.dual-listener-inbox",
+      "assertion": "MP.core.failure",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "14c2b8fb",
+      "quote": "direct 占用 Web 端口连续两次拒启，释放后原行可启动并停止。"
+    },
+    "core.scope": {
+      "result": "PASSED",
+      "behavior": "mailpit.entry-rows",
+      "assertion": "MP.core.scope",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "49cc012d",
+      "quote": "固定原版 Index.vue 对照正式 Module.tsx，复用 ServiceManager、VersionManager 和配置日志组件，Composition 只注入共享 sessions。"
+    },
+    "ui.frame": {
+      "result": "PASSED",
+      "behavior": "mailpit.entry-rows",
+      "assertion": "MP.ui.frame",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "8d4b8d9a",
+      "quote": "原版与原生全窗对照 800、1440 中文深色单行停止，1200 英文浅色双行次行运行，详情返回与侧栏收展见 frames。",
+      "observed": {
+        "widths": [
+          800,
+          1200,
+          1440
+        ],
+        "fullWindow": true,
+        "sameState": true
+      }
+    },
+    "ui.controls": {
+      "result": "PASSED",
+      "behavior": "mailpit.entry-rows",
+      "assertion": "MP.ui.controls",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "09f6c9e7",
+      "quote": "空安装跳版本，安装后服务行出现，启动中按钮禁用，运行才显示收件箱，异常退出恢复启动。"
+    },
+    "ui.extras": {
+      "result": "PASSED",
+      "behavior": "mailpit.entry-rows",
+      "assertion": "MP.ui.extras",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "49cc012d",
+      "quote": "Index.vue 四页顺序一致，行菜单 PATH、Alias，版本 Static、Homebrew，无 Port、独立右键入口或状态底栏。",
+      "observed": {
+        "expected": [
+          "Service",
+          "Version",
+          "Configuration",
+          "Log",
+          "PATH",
+          "Alias",
+          "Static",
+          "Homebrew"
+        ],
+        "actual": [
+          "Service",
+          "Version",
+          "Configuration",
+          "Log",
+          "PATH",
+          "Alias",
+          "Static",
+          "Homebrew"
+        ],
+        "extraEntrances": []
+      }
+    },
+    "interaction.nested": {
+      "result": "PASSED",
+      "behavior": "mailpit.config-log",
+      "assertion": "MP.interaction.nested",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "09f6c9e7",
+      "quote": "从常用配置改值立即保存，切原文读回 217，重存跳写，另验别名弹窗与覆盖取消。"
+    },
+    "files.write": {
+      "result": "PASSED",
+      "behavior": "mailpit.config-log",
+      "assertion": "MP.files.write",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "09f6c9e7",
+      "quote": "导入只改草稿，另选目录导出后逐字节等于输入，原配置未动。",
+      "observed": {
+        "outputReadable": true,
+        "protectedUnchanged": true
+      }
+    },
+    "files.collision": {
+      "result": "PASSED",
+      "behavior": "mailpit.config-log",
+      "assertion": "MP.files.collision",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "09f6c9e7",
+      "quote": "已有 mailpit-custom.conf 首次冲突取消保留 protected，再确认替换为完整导入内容。"
+    },
+    "panels.native": {
+      "result": "PASSED",
+      "behavior": "mailpit.config-log",
+      "assertion": "MP.panels.native",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "09f6c9e7",
+      "quote": "files 两类面板连续取消和重开定位，reveal、logs 在 Finder 核实配置与日志选中。"
+    },
+    "service.direct": {
+      "result": "PASSED",
+      "behavior": "mailpit.dual-listener-inbox",
+      "assertion": "MP.service.direct",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "b0c80232",
+      "quote": "external 从正式行按钮启动 PID 19643，回环 63942、63943 同属目标，停止后两者释放。"
+    },
+    "service.transition": {
+      "result": "PASSED",
+      "behavior": "mailpit.dual-listener-inbox",
+      "assertion": "MP.service.transition",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "09f6c9e7",
+      "quote": "延迟两秒观察禁用，启动收据匹配 PID 9957，异常退出后新 PID 10042 可正常停止。"
+    },
+    "service.consumers": {
+      "result": "PASSED",
+      "behavior": "mailpit.dual-listener-inbox",
+      "assertion": "MP.service.consumers",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "09f6c9e7",
+      "quote": "组 PID 6524、侧栏启停、Tray 关闭主窗后停止 9754、MCP 重启 3900 到 3913，浏览器接入 63506。"
+    },
+    "messages.error": {
+      "result": "PASSED",
+      "behavior": "mailpit.dual-listener-inbox",
+      "assertion": "MP.messages.error",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "14c2b8fb",
+      "quote": "占用端口错误顶部 y=16 水平居中，仅一条，旧 notice-close 数量为零。",
+      "observed": {
+        "visible": 1,
+        "duplicates": 0,
+        "localized": true,
+        "positionChecked": true
+      }
+    },
+    "messages.lifetime": {
+      "result": "PASSED",
+      "behavior": "mailpit.dual-listener-inbox",
+      "assertion": "MP.messages.lifetime",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "09f6c9e7",
+      "quote": "第一次手关，第二次等待 6.5 秒自动消失，异常退出手关后再等三秒不重放。"
+    },
+    "installations.first": {
+      "result": "PASSED",
+      "behavior": "mailpit.entry-rows",
+      "assertion": "MP.installations.first",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "8d4b8d9a",
+      "quote": "空偏好首扫先检查 1.31.2 选中，再手选 1.30.1；另验失效偏好、空安装与重开。",
+      "observed": {
+        "preselected": false,
+        "clickedBeforeCheck": false
+      }
+    },
+    "installations.coexist": {
+      "result": "PASSED",
+      "behavior": "mailpit.entry-rows",
+      "assertion": "MP.installations.coexist",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "8d4b8d9a",
+      "quote": "两套外部版本同屏按版本降序，实测换版 PID 5850；解析不到版本才离线回退，取消不重试。"
+    },
+    "installations.path": {
+      "result": "PASSED",
+      "behavior": "mailpit.entry-rows",
+      "assertion": "MP.installations.path",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "09f6c9e7",
+      "quote": "私有登录 zsh 解析 mailpit 与 maillocal，前者命中目标 bin，别名执行返回 1.31.2。"
+    },
+    "installations.rows": {
+      "result": "PASSED",
+      "behavior": "mailpit.entry-rows",
+      "assertion": "MP.installations.rows",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "8d4b8d9a",
+      "quote": "横滚时 Alias 位移大于 20 pt，操作和服务列漂移小于 2 pt，另核对备注与命令菜单顺序。"
+    },
+    "versions.catalog": {
+      "result": "PASSED",
+      "behavior": "mailpit.releases",
+      "assertion": "MP.versions.catalog",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "20242305",
+      "quote": "实际发行目录 22 项首项 1.35.1，StaticVersions 区分读取失败与重试空结果，Brew 只查询 mailpit。"
+    },
+    "versions.change": {
+      "result": "PASSED",
+      "behavior": "mailpit.releases",
+      "assertion": "MP.versions.change",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "1f02814b",
+      "quote": "新装目标经 PoC 行运行，卸载取消保留 13439，确认后删除包并释放监听，数据库保留。"
+    },
+    "static.initial": {
+      "result": "PASSED",
+      "behavior": "mailpit.releases",
+      "assertion": "MP.static.initial",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "8d4b8d9a",
+      "quote": "真实 0 B 首帧的 2 倍截图中横向填充 0 像素，另有仅收到 1 KiB 的组件反例。",
+      "observed": {
+        "received": 0,
+        "fill": 0
+      }
+    },
+    "static.partial": {
+      "result": "PASSED",
+      "behavior": "mailpit.releases",
+      "assertion": "MP.static.partial",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "8d4b8d9a",
+      "quote": "真实下载 1% 时填充 3/412 像素，完成后核收据摘要，未用完成态替代中间态。",
+      "observed": {
+        "percent": 1,
+        "fill": 1.5,
+        "width": 206
+      }
+    },
+    "static.cancel": {
+      "result": "PASSED",
+      "behavior": "mailpit.releases",
+      "assertion": "MP.static.cancel",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "1f02814b",
+      "quote": "离页返回取消未发布，重试成功，另置 broken 缓存后重新获取 10549683 字节并核对摘要。"
+    },
+    "packages.partial": {
+      "result": "PASSED",
+      "behavior": "mailpit.brew",
+      "assertion": "MP.packages.partial",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "1f02814b",
+      "quote": "独立 core 元数据保留，缺失项及未信任 tap 分开处理，ManagerTable.blocked 在 installationKnown 为假时禁用安装。",
+      "observed": {
+        "usableRetained": true,
+        "unknownInstallEnabled": false,
+        "failedSeparated": true
+      }
+    },
+    "packages.trust": {
+      "result": "PASSED",
+      "behavior": "mailpit.brew",
+      "assertion": "MP.packages.trust",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "1f02814b",
+      "quote": "单一官方配方无第三方 tap，私有管理器内联安装退出后重读，首次取消未卸载，确认命令限 homebrew/core/mailpit。"
+    },
+    "upgrade.preview": {
+      "result": "PASSED",
+      "behavior": "mailpit.brew",
+      "assertion": "MP.upgrade.preview",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "1f02814b",
+      "quote": "两个 keg 的升级与清理预览取消均无写入，公共用例覆盖 revision、同版、链接冲突和失效快照。"
+    },
+    "config.persist": {
+      "result": "PASSED",
+      "behavior": "mailpit.config-log",
+      "assertion": "MP.config.persist",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "b0c80232",
+      "quote": "旧配置读取后恢复默认仅替换草稿，保存才与默认文件一致，外部修订冲突拒绝旧写入。"
+    },
+    "config.effective": {
+      "result": "PASSED",
+      "behavior": "mailpit.config-log",
+      "assertion": "MP.config.effective",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "b0c80232",
+      "quote": "原文经常用页往返保留额外字段与等号，启动 Command 保留远程地址，PID 18022 实际监听修改后的双端口。"
+    },
+    "logs.rotate": {
+      "result": "PASSED",
+      "behavior": "mailpit.config-log",
+      "assertion": "MP.logs.rotate",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "b0c80232",
+      "quote": "轮转追加多字节新行，取消保留字节，确认只清新文件，路径切换和 .out 轮转拒绝旧身份。"
+    },
+    "tasks.owner": {
+      "result": "PASSED",
+      "behavior": "mailpit.releases",
+      "assertion": "MP.tasks.owner",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "1f02814b",
+      "quote": "Static 在离页时仍可取消，Brew 私有 PTY 离页再连，公共 Homebrew 探针合并同目标请求。"
+    },
+    "tasks.partial": {
+      "result": "PASSED",
+      "behavior": "mailpit.releases",
+      "assertion": "MP.tasks.partial",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "49cc012d",
+      "quote": "StaticController 与 Homebrew 探针验证成功副作用保留，刷新失败单列且隐藏完成仅通知一次。"
+    },
+    "terminal.session": {
+      "result": "PASSED",
+      "behavior": "mailpit.brew",
+      "assertion": "MP.terminal.session",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "49cc012d",
+      "quote": "不同 namespace 的真实 console 不能互相恢复，模拟同句柄 alpha 退出时 beta 仍可用，Mailpit 内联会话可重连。"
+    },
+    "cache.restart": {
+      "result": "PASSED",
+      "behavior": "mailpit.entry-rows",
+      "assertion": "MP.cache.restart",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "09f6c9e7",
+      "quote": "同根三次独立进程枚举两项，探测累计从 1/1 到 1/1 再到 2/1，未改项未重探。"
+    },
+    "wire.contract": {
+      "result": "PASSED",
+      "behavior": "mailpit.dual-listener-inbox",
+      "assertion": "MP.wire.contract",
+      "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+      "revision": "8d4b8d9a",
+      "quote": "静态注册走标准服务路由和专属 webUrl，停止时 null、运行时 URL，真实序列化与漂移负例通过，未引入动态注册代次。"
+    }
+  },
+  "probes": "docs/v1/evidence/macos/mailpit-delta/probes.json"
+}

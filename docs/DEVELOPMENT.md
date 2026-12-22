@@ -177,7 +177,7 @@ python3 scripts/measure-architecture.py \
 
 ### 验证 Mailpit 本地收件
 
-将两套已有 Mailpit 的绝对二进制路径用冒号分隔写入 FLYENV_TEST_MAILPIT_BINS，运行 `cargo test --locked -p flyenv-application --test mailpit_service -- --include-ignored --nocapture --test-threads=1`。原生窗口使用 `python3 tests/ui/verify-mailpit.py --mailpit /path/to/first/mailpit /path/to/second/mailpit`，可附加 `--screenshots-dir`。测试通过临时回环端口只向夹具的 Mailpit 发送 .invalid 地址的样本邮件。[实测与适配范围](v1/evidence/macos/mailpit-service.md)
+Mailpit 集成验收从仓库根运行 `python3 scripts/check-migration.py --target module.mailpit --self-test`。实窗用 `python3 -B tests/ui/verify-mailpit-delta.py handoff "$OUT" --bin "$BIN2"`，BIN2 为 1.31.2 的可执行文件，OUT 使用仓库外临时目录。新模板默认监听全部接口，驱动在启动前改用回环高端口。相对路径基于模块数据目录，外部文件不随版本卸载。FlyEnv 负责选项交接，第三方软件的业务逻辑及模板本身不属于验收范围。参见[证据与分项命令](v1/evidence/macos/mailpit-delta/README.md)及[旧版双引擎测试](v1/evidence/macos/mailpit-service.md)。
 
 ### macOS 项目目录验证
 
