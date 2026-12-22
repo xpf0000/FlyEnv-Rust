@@ -27,6 +27,7 @@ export function Configuration(p: {
     importFile(): Promise<string | null>
     exportFile(name: string, text: string): Promise<boolean>
     defaults(): Promise<string | null>
+    reloadDefault?(): Promise<string | null>
     readMode(): Promise<boolean>
     setMode(common: boolean): Promise<boolean>
   }
@@ -114,13 +115,13 @@ export function Configuration(p: {
     if (p.common) void p.tools.setMode(value === "common").catch(fail)
   }
   const unavailable = () => !config() || loading() || saving() || pending() || !!p.commonPending?.()
-  const importFile = async () => {
+  const loadDraft = async (read: () => Promise<string | null>) => {
     if (unavailable()) return
     const session = p.document.editSession()
     const epoch = inputEpoch
     pending.set(true)
     try {
-      const text = await p.tools.importFile()
+      const text = await read()
       if (alive && text !== null && p.document.editSession() === session && inputEpoch === epoch) {
         p.document.replaceDraft(text)
       }
@@ -306,6 +307,7 @@ export function Configuration(p: {
               label={t("configDefault")}
               disabled={unavailable() || defaultText() === null}
               onPress={() => {
+                if (p.tools.reloadDefault) return void loadDraft(() => p.tools.reloadDefault!())
                 const text = defaultText()
                 if (text !== null) p.document.replaceDraft(text)
               }}
@@ -321,7 +323,7 @@ export function Configuration(p: {
             name="custom"
             label={t("configImport")}
             disabled={unavailable()}
-            onPress={() => void importFile()}
+            onPress={() => void loadDraft(() => p.tools.importFile())}
           />
           <IconButton
             fileTool

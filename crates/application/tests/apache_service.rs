@@ -61,8 +61,28 @@ fn two_servers_have_private_configs_real_http_logs_and_owned_shutdown() {
             "apachePreferences.save",
             json!({"selected":bin,"dirs":dirs,"notes":{}}),
         );
+        assert_eq!(
+            app.request("apache.configRead", "{}").unwrap_err().code,
+            "missing"
+        );
+        assert!(call(&app, "apache.configDefault", json!({})).is_null());
+        {
+            // The original writes both files before attempting to bind.
+            let _occupied = TcpListener::bind(("127.0.0.1", 18089)).unwrap();
+            assert_eq!(
+                app.request("apache.start", &json!({"bin":bin}).to_string())
+                    .unwrap_err()
+                    .code,
+                "listen"
+            );
+        }
         let cfg = call(&app, "apache.configRead", json!({}));
-        assert!(cfg["text"].as_str().unwrap().contains("18089"));
+        assert!(
+            !cfg["text"]
+                .as_str()
+                .unwrap()
+                .contains("FlyEnv managed server settings")
+        );
         assert!(cfg["text"].as_str().unwrap().contains("Timeout 120"));
         let main = PathBuf::from(cfg["path"].as_str().unwrap());
         let backup = main.with_extension("default.conf");
@@ -71,18 +91,10 @@ fn two_servers_have_private_configs_real_http_logs_and_owned_shutdown() {
         assert!(original.contains("DocumentRoot") && original.contains("ErrorLog"));
         assert_eq!(call(&app, "apache.configDefault", json!({})), original);
         call(&app, "apache.check", json!({"bin":bin}));
-        let check = std::process::Command::new(bin)
-            .arg("-d")
-            .arg(&home)
-            .arg("-f")
-            .arg(&backup)
-            .arg("-t")
-            .output()
-            .unwrap();
+        assert!(original.contains("IncludeOptional") && original.contains("LoadModule"));
         assert!(
-            check.status.success(),
-            "{}",
-            String::from_utf8_lossy(&check.stderr)
+            original.starts_with("Mutex posixsem default\nTimeout 120")
+                || original.starts_with("Timeout 120")
         );
         if let Some((target, revision)) = last.take() {
             assert!(
@@ -123,18 +135,12 @@ fn two_servers_have_private_configs_real_http_logs_and_owned_shutdown() {
         std::os::unix::fs::symlink(&main, &backup).unwrap();
         assert!(app.request("apache.configDefault", "{}").is_err());
         fs::remove_file(&backup).unwrap();
-        fs::write(
-            &backup,
-            original.replace("Require all denied", "Require all granted"),
-        )
-        .unwrap();
-        assert!(app.request("apache.configDefault", "{}").is_err());
+        assert!(call(&app, "apache.configDefault", json!({})).is_null());
+        assert!(!backup.exists());
         assert_eq!(
             call(&app, "apache.configRead", json!({}))["text"],
             updated["text"]
         );
-        fs::remove_file(&backup).unwrap();
-        assert_eq!(call(&app, "apache.configDefault", json!({})), original);
         assert_eq!(fs::read(&main).unwrap(), saved);
         assert!(
             call(&app, "apache.check", json!({"bin":bin}))["output"]
@@ -149,6 +155,7 @@ fn two_servers_have_private_configs_real_http_logs_and_owned_shutdown() {
         assert!(call(&app, "apache.status", json!({}))["pid"].is_null());
         drop(reserved);
         let running = call(&app, "apache.start", json!({"bin":bin}));
+        assert!(!backup.exists());
         assert_eq!(running["bin"], json!(bin));
         assert_eq!(running["state"], "running");
         assert!(get(port, "").contains("<h1>FlyEnv Apache</h1>"));
@@ -384,6 +391,21 @@ exec "${0%/bin/httpd}/real-apache" "$@"
             "apachePreferences.save",
             json!({"selected":bin,"dirs":dirs,"notes":{}}),
         );
+        assert_eq!(
+            app.request("apache.configRead", "{}").unwrap_err().code,
+            "missing"
+        );
+        assert!(call(&app, "apache.configDefault", json!({})).is_null());
+        {
+            // The original writes both files before attempting to bind.
+            let _occupied = TcpListener::bind(("127.0.0.1", 18089)).unwrap();
+            assert_eq!(
+                app.request("apache.start", &json!({"bin":bin}).to_string())
+                    .unwrap_err()
+                    .code,
+                "listen"
+            );
+        }
         let cfg = call(&app, "apache.configRead", json!({}));
         call(
             &app,
@@ -503,6 +525,21 @@ fn apache_site_proxy_forwards_subpaths_and_rewrites_redirects() {
             "apachePreferences.save",
             json!({"selected":bin,"dirs":[],"notes":{}}),
         );
+        assert_eq!(
+            app.request("apache.configRead", "{}").unwrap_err().code,
+            "missing"
+        );
+        assert!(call(&app, "apache.configDefault", json!({})).is_null());
+        {
+            // The original writes both files before attempting to bind.
+            let _occupied = TcpListener::bind(("127.0.0.1", 18089)).unwrap();
+            assert_eq!(
+                app.request("apache.start", &json!({"bin":bin}).to_string())
+                    .unwrap_err()
+                    .code,
+                "listen"
+            );
+        }
         let cfg = call(&app, "apache.configRead", json!({}));
         let bind = || TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let [home, front, upstream, nginx] = [bind(), bind(), bind(), bind()];

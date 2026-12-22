@@ -81,6 +81,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-native-") as temporary:
             cell = "id:environment-" + quote(str(binary), safe="")
             label = "Directory in PATH · First match" if i == 0 else "Directory in PATH"
             steps(f'await app.waitUntil(() => app.accessibility({json.dumps(cell)})?.label === {json.dumps(label)})\n')
+        for binary in bins:
+            key = quote(str(binary), safe="")
+            steps(button("select-" + key) + selected(key) + button("service-start-" + key)
+                  + enabled("service-stop-" + key) + button("service-stop-" + key) + enabled("service-start-" + key))
         for index, binary in enumerate(bins):
             key = quote(str(binary), safe="")
             number = port()
@@ -100,11 +104,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-native-") as temporary:
                       + f'await app.waitUntil(() => app.accessibility("id:select-{other}")?.selected === true)\n'
                       + wait("service-stop-" + key) + shot("apache-cross-selection.png")
                       + button("tab-config") + wait("apache-config-editor")
-                      + 'await app.waitUntil(() => app.texts().includes("Listen 127.0.0.1:18089"))\n')
+                      + 'await app.waitUntil(() => app.texts().includes("Timeout 120"))\n')
                 config = home / "apache/common/conf"
                 if mirror:
                     for i, executable in enumerate(bins):
-                        digest = hashlib.sha256(os.fsencode(executable)).hexdigest()
+                        digest = hashlib.md5(os.fsencode(executable)).hexdigest()
                         (mirror / f"apache-{i}.conf").write_bytes((config / f"{digest}.conf").read_bytes())
                 assert "FlyEnv Apache" in subprocess.check_output(
                     ["/usr/bin/curl", "--noproxy", "*", "-fsS", "--max-time", "3", f"http://127.0.0.1:{number}/"], text=True)

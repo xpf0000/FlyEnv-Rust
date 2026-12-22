@@ -1,4 +1,5 @@
 import { signal } from "nsh"
+import { BackendError } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
 import { VersionDocuments } from "../../components/ModulePage/VersionDocuments"
@@ -54,9 +55,11 @@ export function createApacheModule(sessions: TerminalSessions) {
       refreshOnOpen: true, current: list.current,
       target: async bin => ({kind: "apache:" + bin, bin, logs: {error: "error", access: "access"}}),
       read: client.readConfig,
+      missingMessage: error => error instanceof BackendError && error.code === "missing" ? t("apache.missing") : undefined,
       save: list.saveWithRestart(client.saveConfig),
       tools: kind => ({
         ...client.configToolsFor(kind),
+        reloadDefault: client.configToolsFor(kind).defaults,
         importFile: async () => {
           const document = docs.document({kind})
           const before = document.draft(), session = document.editSession()

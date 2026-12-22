@@ -1665,6 +1665,8 @@ dependencies = [
  "flyenv-platform",
  "flyenv-shared",
  "libc",
+ "md-5",
+ "regex",
  "serde",
  "sha2 0.10.9",
  "tempfile",

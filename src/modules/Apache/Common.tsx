@@ -4,6 +4,7 @@ import { registerMessages, t } from "../../lang"
 import { defaults, edit, inspect, names } from "./Directives"
 
 registerMessages("apache", {
+  missing: ["No config file found, please reselect the version", "未找到配置文件, 请重新选择版本"],
   importLegacy: ["Merge Apache settings?", "合并 Apache 配置？"],
   merge: ["Only the listed global settings will replace values in this draft. Listen, LogLevel and all other settings stay unchanged. The source file will be left intact.", "仅将下列全局设置合并到当前草稿。保留原有监听、日志级别和其他配置，源文件保持不变。"],
   ambiguous: ["No unambiguous global Apache settings to import. Check the directives and section boundaries.", "无法提取明确的 Apache 全局设置，请检查指令与区块边界。"],

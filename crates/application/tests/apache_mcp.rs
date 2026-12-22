@@ -143,6 +143,8 @@ fn apache_mcp_versions() {
             "apachePreferences.save",
             json!({"selected":bin,"dirs":dirs,"notes":{}}),
         );
+        c.api("apache.start", json!({"bin":bin}));
+        c.api("apache.stop", json!({}));
         let doc = c.api("apache.configRead", json!({}));
         if paths.is_empty() {
             c.api("apache.configSave",json!({"revision":doc["revision"],"text":format!("Listen {addr}\nLogLevel info\n")}));

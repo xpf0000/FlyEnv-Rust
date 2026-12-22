@@ -482,6 +482,8 @@ fn apache_and_nginx_named_sites_share_roots_with_owned_tls_and_fastcgi() {
             .len(),
         6
     );
+    call(&app, "apache.start", json!({"bin":apache}));
+    call(&app, "apache.stop", json!({}));
     let cfg = call(&app, "apache.configRead", json!({}));
     call(
         &app,

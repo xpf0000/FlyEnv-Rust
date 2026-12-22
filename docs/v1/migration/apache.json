@@ -215,7 +215,7 @@
       "files.collision": "NOT_RUN",
       "finder": "NOT_RUN",
       "default.pair": "PASSED",
-      "full.template": "NOT_RUN",
+      "full.template": "PASSED",
       "panels.import": "FAILED"
     }
   },

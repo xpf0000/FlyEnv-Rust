@@ -10,6 +10,7 @@ use flyenv_shared::{Error, directory_batch::DirectoryBatch};
 #[derive(Clone)]
 pub(super) struct Install {
     fingerprint: Fingerprint,
+    pub(super) prefix: PathBuf,
 }
 
 impl Install {
@@ -92,7 +93,13 @@ impl InstallationProvider for ApacheModule {
                             "Apache executable changed during discovery",
                         ));
                     }
-                    verified.insert(c.bin.clone(), Install { fingerprint });
+                    verified.insert(
+                        c.bin.clone(),
+                        Install {
+                            fingerprint,
+                            prefix: c.install_dir.clone(),
+                        },
+                    );
                     Ok(value)
                 });
             report.record(
@@ -139,6 +146,7 @@ mod tests {
         lock(&module.verified)?.insert(
             bin.clone(),
             Install {
+                prefix: bin.parent().unwrap().to_owned(),
                 fingerprint: Fingerprint::read(&bin)?,
             },
         );
@@ -148,6 +156,68 @@ mod tests {
         let logs = module.managed_files(None, None, true)?;
         assert_eq!(logs[0].1, root.join("apache/common/logs/error_log"));
         assert_eq!(logs[1].1, root.join("apache/common/logs/access_log"));
+        Ok(())
+    }
+
+    #[test]
+    fn reset_reads_relative_install_source_only_on_first_launch() -> Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path().canonicalize()?;
+        let module = ApacheModule::new(
+            &root,
+            Arc::new(VersionCache::new(root.clone())),
+            Arc::default(),
+        )?;
+        let prefix = root.join("installed Apache");
+        let bin = prefix.join("bin/httpd");
+        fs::create_dir_all(prefix.join("bin"))?;
+        fs::write(
+            &bin,
+            "#!/bin/sh\n[ \"$1\" = -V ] || exit 3\necho ' -D SERVER_CONFIG_FILE=\"httpd.conf\"'\n",
+        )?;
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o700))?;
+        lock(&module.verified)?.insert(
+            bin.clone(),
+            Install {
+                prefix: prefix.clone(),
+                fingerprint: Fingerprint::read(&bin)?,
+            },
+        );
+        let main = module.config_location(&bin)?;
+        let backup = main.with_extension("default.conf");
+        assert!(module.reset_config(&bin).is_err());
+        assert!(!main.exists() && !backup.exists());
+        let source = prefix.join("httpd.conf");
+        let contents = "# distribution\nListen 8080\nCustomLog \"old\" common\n";
+        fs::write(&source, contents)?;
+        module.reset_config(&bin)?;
+        assert_eq!(fs::read_to_string(&source)?, contents);
+        assert_eq!(fs::read(&main)?, fs::read(&backup)?);
+        let pristine = fs::read(&backup)?;
+        fs::remove_file(&main)?;
+        use sha2::{Digest, Sha256};
+        let key = format!("{:x}", Sha256::digest(bin.as_os_str().as_encoded_bytes()));
+        let previous = main.with_file_name(format!("{key}.conf"));
+        let edited = "Listen 127.0.0.1:51234\nLogLevel info\nTimeout 98\n";
+        fs::write(&previous, edited)?;
+        module.reset_config(&bin)?;
+        assert_eq!(fs::read_to_string(&main)?, edited);
+        assert_eq!(fs::read_to_string(previous)?, edited);
+        assert_eq!(fs::read(&backup)?, pristine);
+        fs::remove_file(source)?;
+        fs::remove_file(&backup)?;
+        fs::write(&main, "# user text\n")?;
+        module.reset_config(&bin)?;
+        assert_eq!(fs::read_to_string(&main)?, "# user text\n");
+        assert!(!backup.exists());
+        fs::write(&main, "Define SRVROOT \"/previous\"\n# user text\n")?;
+        module.reset_config(&bin)?;
+        assert_eq!(
+            fs::read_to_string(&main)?,
+            format!("Define SRVROOT \"{}\"\n# user text\n", prefix.display())
+        );
+        assert_eq!(fs::read(&main)?, fs::read(&backup)?);
         Ok(())
     }
 
@@ -163,6 +233,7 @@ mod tests {
         let bin = tmp.path().canonicalize().unwrap().join("httpd");
         fs::write(&bin, "first").unwrap();
         let first = Install {
+            prefix: bin.parent().unwrap().to_owned(),
             fingerprint: Fingerprint::read(&bin).unwrap(),
         };
         first.verify(&bin).unwrap();

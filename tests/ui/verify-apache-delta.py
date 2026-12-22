@@ -191,10 +191,18 @@ def frames(step):
 
 
 def config(step, index):
+    path = owner / "common/conf" / (hashlib.md5(os.fsencode(bins[index])).hexdigest() + ".conf")
     step(press("tab-config") + wait("apache-config-editor")
-         + 'await app.waitUntil(()=>app.texts().includes("Listen 127.0.0.1:18089"))\n')
-    path = owner / "common/conf" / (hashlib.sha256(os.fsencode(bins[index])).hexdigest() + ".conf")
-    assert path.is_file()
+         + 'await app.waitUntil(()=>app.texts().includes("No config file found, please reselect the version"))\n'
+         + 'expect(app.enabled("id:config-default")).toBe(false)\n'
+         + 'expect(app.enabled("id:config-save")).toBe(false)\n' + shot("before-start"))
+    assert not path.exists() and not path.with_suffix(".default.conf").exists()
+    row = keys[index]
+    step(press("tab-service") + press("service-start-" + row) + wait("service-stop-" + row)
+         + press("service-stop-" + row) + wait("service-start-" + row))
+    subprocess.run(["node", Path(__file__).parents[1] / "parity/apache-default.cjs", home, bins[index]], check=True)
+    step(press("tab-config") + wait("apache-config-editor")
+         + 'await app.waitUntil(()=>app.texts().includes("Timeout 120") && app.enabled("id:config-default"))\n')
     return path
 
 
@@ -230,6 +238,10 @@ def common(step):
     step(press("config-save") + 'await app.wait(500)\n')
     assert path.stat().st_mtime_ns == stamp
     assert default.read_text() == before
+    # Confirm the button reads the current disk copy, not the text cached at mount.
+    default.write_text(before.replace("Timeout 120", "Timeout 123"))
+    step(press("config-default") + 'await app.waitUntil(()=>app.texts().includes("Timeout 123"))\n')
+    default.write_text(before)
     step(press("config-default") + 'await app.waitUntil(()=>app.texts().includes("Timeout 120"))\n' + shot("restored"))
     assert path.read_text() == before.replace("Timeout 120", "Timeout 137")
     step(press("config-save") + press("notice-close"))

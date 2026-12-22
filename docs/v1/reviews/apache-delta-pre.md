@@ -19,3 +19,7 @@
 ## 2026-12-23 默认文件纠偏
 
 独立 /root/review 从 c39c72df 的 Apache/Config.vue、Conf/setup.ts、Apache/index.ts #resetConf 查明 Unix 按 bin 生成主文件与 .default.conf，来源为 -V 指向的安装配置，恢复只改编辑器。fecb9e1f 仅返回常量，实窗数据根只有一份 .conf。ADAPT 由 Apache provider 在 files 锁内核实选中版本并补齐缺失文件，不拿用户稿生成默认。以私有路径、按需模块、受管站点和高端口替代外部指令。默认读取失败不能覆盖主文件，显式保存仍须校验修订和 -t。
+
+## 用户要求按原版完整处理默认文件
+
+起点 acc0ffc4。独立 /root/review 核对 c39c72df 的 main/utils/NginxConf.ts、Conf/setup.ts、Apache/Config.vue、Apache/index.ts。建目录不建档，未启动时显示原版只读缺失文案。首次 _startServer → #resetConf 由 bin -V 取得 SERVER_CONFIG_FILE，相对 version.path，复制全文并定点改写，md5(bin) 双文件写完才处理监听。924d7d10 加 Timeout 120。已有主通常不补副本，Define SRVROOT 分支重写两份。Apache 文件锁负责初始化与修订，原安装文件只读。单独比对原版写出字节，运行仍隔离，外部 Include 不进入受管进程。

@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-consumer-") as temp, sock
     (home / "settings.json").write_text(json.dumps({"locale": "en", "theme": "light", "accent": "#409eff"}))
     web.bind(("127.0.0.1", 0))
     address = web.getsockname()
-    path = configs / (hashlib.sha256(os.fsencode(binary)).hexdigest() + ".conf")
+    path = configs / (hashlib.md5(os.fsencode(binary)).hexdigest() + ".conf")
     path.write_text(f"Listen 127.0.0.1:{address[1]}\nLogLevel info\n")
     env = application_environment(base, base / "fnm", base / "nvm")
     env.update(HOME=str(base), ZDOTDIR=str(base))

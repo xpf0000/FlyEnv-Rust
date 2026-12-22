@@ -16,7 +16,7 @@ impl ApacheModule {
     fn runtime_for(&self, bin: &Path) -> Result<Runtime> {
         let path = self.config_path(bin)?;
         let config = files::read_config(&path, &self.owner.path)?;
-        self.prepare(bin, &self.settings(bin, &config.text)?)
+        self.prepare(bin, &document::runtime_settings(&config.text)?)
     }
     pub(super) fn stop(&self, action: ServiceAction) -> Result<ServiceStatus> {
         {
@@ -208,6 +208,7 @@ impl ApacheModule {
         {
             return Ok(old);
         }
+        self.reset_config(bin)?;
         let runtime = self.runtime_for(bin)?;
         runtime.validate()?;
         // httpd -t checks syntax without binding. Reserve a new port while the old

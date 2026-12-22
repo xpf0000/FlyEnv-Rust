@@ -141,15 +141,6 @@ fn modules(bin: &Path, tls: bool, fastcgi: bool, proxy_http: bool) -> Result<Str
 }
 
 impl ApacheModule {
-    pub(super) fn managed_template(&self, bin: &Path) -> Result<String> {
-        let loads = modules(bin, false, false, false)?;
-        let body = self.server_body(&self.owner.path.join("www"))?;
-        Ok(format!(
-            "{}# ServerRoot is supplied by httpd -d for each run.\n{loads}{body}",
-            super::document::MANAGED
-        ))
-    }
-
     fn server_body(&self, web: &Path) -> Result<String> {
         let document_root = quoted(web)?;
         let errors = quoted(&self.log_path("error")?)?;
@@ -174,7 +165,7 @@ DirectoryIndex index.html
         ))
     }
 
-    pub(super) fn prepare(&self, bin: &Path, settings: &Settings<'_>) -> Result<Runtime> {
+    pub(super) fn prepare(&self, bin: &Path, settings: &Settings) -> Result<Runtime> {
         self.verified_bin(bin)?;
         let base = self.owner.create_subdirectory(Path::new("runtime"))?;
         let directory = tempfile::Builder::new().prefix("run-").tempdir_in(base)?;

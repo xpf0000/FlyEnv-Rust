@@ -116,7 +116,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         return json.loads((state / "hosts/host.json").read_text())
 
     with live_window("App.tsx", state, env=env, startup_timeout=900) as steps:
-        steps(wait("nav-hosts") + click("nav-hosts") + text("No sites"))
+        steps(wait("sidebar") + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n'
+              + wait("nav-hosts") + click("nav-hosts") + text("No sites"))
         new_site(steps, "first.test", first, True)
         saved = records()[0]
         first_id = saved["id"]
@@ -140,6 +141,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
             settings = f"Listen 127.0.0.1:{apache_base}\nLogLevel info\n"
             steps(click("nav-apache") + wait("apache-tabs") + click("tab-service")
                   + wait("select-" + apache_target) + click("select-" + apache_target)
+                  + click("service-start-" + apache_target) + wait("service-stop-" + apache_target)
+                  + click("service-stop-" + apache_target) + wait("service-start-" + apache_target)
                   + click("tab-config") + wait("apache-config-editor")
                   + 'await app.paste("id:apache-config-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
                   + f'await app.paste("id:apache-config-editor",{{text:{json.dumps(settings)}}})\n'
