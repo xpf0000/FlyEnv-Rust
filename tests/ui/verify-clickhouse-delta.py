@@ -96,7 +96,7 @@ def exercise(base):
                        cwd=base, check=True, timeout=40, env={"HOME": str(base), "PATH": "/usr/bin:/bin"})
         subprocess.run(["cp", "-cR", original, owner / "data"], check=True)
     enter = press("nav-clickhouse") + wait("clickhouse-tabs")
-    with live_window("App.tsx", home, env=env, startup_timeout=900, background=mode not in ("group", "files", "cancel"),
+    with live_window("App.tsx", home, env=env, startup_timeout=900, background=mode not in ("group", "files", "cancel", "reopen"),
                      reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload")) as step:
         if mode == "remove":
             button = "package-26.3.77.6-lts"
@@ -282,7 +282,7 @@ def exercise(base):
             assert log.read_text() == "rotated-日志\n"
             step('app.onDialog(()=>"Confirm")\n' + press("log-clear") + 'await app.wait(600)')
             assert log.read_bytes() == b"" and old.read_bytes() == before
-        if mode in ("files", "cancel"):
+        if mode in ("files", "cancel", "reopen"):
 
             driver = base / "driver"
             swift = base / "panels.swift"
@@ -294,6 +294,15 @@ def exercise(base):
                              .replace("app/qdrant/qdrant-1.18.3-start-out.log", "profile/clickhouse/log/server.log")
                              .replace("let root = base.deletingLastPathComponent().deletingLastPathComponent()",
                                       'let root = (file.lastPathComponent == "server.log" ? base.deletingLastPathComponent() : base).deletingLastPathComponent().deletingLastPathComponent()'))
+            if mode == "reopen":
+                anchor = 'guard AXUIElementPerformAction(cancel, "AXPress" as CFString)'
+                assert swift.read_text().count(anchor) == 1
+                swift.write_text(swift.read_text().replace(anchor, """
+        let root = URL(fileURLWithPath: identifier).deletingLastPathComponent()
+        let folder = action == "cancel-save-panel" ? root.appendingPathComponent("ClickHouse-Export") : root
+        guard waitFor({ panelShowsFolder(panel, folder) }) else { exit(42) }
+        print("Reopened in", folder.lastPathComponent)
+        """ + anchor))
             subprocess.run(["swiftc", swift, "-o", driver], check=True)
             drive = [driver, host_pid(), "nsh-app-flyenv-native-macos-host"]
             cfg = owner / "config.xml"
@@ -309,7 +318,7 @@ def exercise(base):
                         assert cfg.read_text() == original
                 print("native open/save cancel twice", flush=True)
                 return
-            for file in (cfg, owner / "log/server.log"):
+            for file in (() if mode == "reopen" else (cfg, owner / "log/server.log")):
                 (file.parent / ("FlyEnv-Finder-Witness-" + base.name)).touch()
                 if file != cfg:
                     file.write_text("ClickHouse output\n")
@@ -324,8 +333,15 @@ def exercise(base):
                 step(press("config-" + action))
                 subprocess.run(drive + [action + "-private-config", path], timeout=150, check=True)
                 step('await app.waitUntil(()=>app.enabled("id:config-save"))')
+                if mode == "reopen":
+                    step(press("config-" + action))
+                    panel = "open" if action == "import" else "save"
+                    subprocess.run(drive + ["cancel-" + panel + "-panel", source], timeout=55, check=True)
+                    step('await app.wait(500)')
             assert (dest / "config-custom.xml").read_bytes() == source.read_bytes()
             assert cfg.read_text() == original
+            if mode == "reopen":
+                return
             step(press("config-save") + 'await app.wait(750)')
             assert cfg.read_bytes() == source.read_bytes()
             step(press("config-default") + 'await app.wait(400)\n' + press("config-save") + 'await app.wait(750)')
@@ -340,7 +356,18 @@ def exercise(base):
                  + press("alias-add") + 'await app.type("id:alias-name","chlocal")\n' + press("alias-save")
                  + 'await app.waitUntil(()=>!app.count("id:alias-editor"))')
             assert "26.11.19.9" in subprocess.check_output([home / "command-env/alias/chlocal", "--version"], cwd=base, text=True)
-            print("remark, PATH and alias", flush=True)
+            # Development roots write an isolated rc file. Use it as ZDOTDIR
+            # in a fresh login with no selected version on its initial PATH.
+            profiles = home / "command-env/profiles"
+            assert "FlyEnv managed commands" in (profiles / ".zshrc").read_text()
+            login = subprocess.check_output(["/bin/zsh", "-lic", "whence -p clickhouse; whence -p chlocal; chlocal --version"],
+                                            cwd=base, env={"HOME": str(base), "ZDOTDIR": str(profiles),
+                                                           "PATH": "/usr/bin:/bin"}, text=True, timeout=10)
+            binary, alias, version = login.strip().splitlines()
+            assert Path(binary).resolve(strict=True) == stable
+            assert Path(alias) == home / "command-env/alias/chlocal"
+            assert "26.11.19.9" in version
+            print("private zsh login resolved stable and chlocal", flush=True)
         if mode == "wide":
             step('await app.setViewport(1440,800)\n' + wait(start) + shot("wide"))
         if mode == "frame":

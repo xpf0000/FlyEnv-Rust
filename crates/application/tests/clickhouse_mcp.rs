@@ -225,10 +225,17 @@ fn clickhouse_bridge_rejects_untrusted_targets_and_drains_on_shutdown() {
         app.request("clickhouse.configRead", r#"{"target":"../users.xml"}"#)
             .is_err()
     );
-    assert!(app.request("clickhouse.ext.openPanel", "{}").is_err());
-    assert!(
+    assert_eq!(
+        app.request("clickhouse.ext.openPanel", "{}")
+            .unwrap_err()
+            .code,
+        "service"
+    );
+    assert_eq!(
         app.request("clickhouse.ext.openPanel", r#"{"port":3488}"#)
-            .is_err()
+            .unwrap_err()
+            .code,
+        "argument"
     );
     let config = app
         .request("clickhouse.configRead", r#"{"target":"config.xml"}"#)
