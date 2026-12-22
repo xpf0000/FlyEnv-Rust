@@ -63,6 +63,7 @@ fn two_servers_have_private_configs_real_http_logs_and_owned_shutdown() {
         );
         let cfg = call(&app, "apache.configRead", json!({}));
         assert!(cfg["text"].as_str().unwrap().contains("18089"));
+        assert!(cfg["text"].as_str().unwrap().contains("Timeout 120"));
         if let Some((target, revision)) = last.take() {
             assert!(
                 app.request("apache.configRead", &json!({"target":target}).to_string())
@@ -81,7 +82,7 @@ fn two_servers_have_private_configs_real_http_logs_and_owned_shutdown() {
         let updated = call(
             &app,
             "apache.configSave",
-            json!({"revision":cfg["revision"],"text":format!("Listen 127.0.0.1:{port}\nLogLevel info\n")}),
+            json!({"revision":cfg["revision"],"text":format!("Listen 127.0.0.1:{port}\nLogLevel info\nTimeout 7\nKeepAlive Off\nKeepAliveTimeout 3\nMaxKeepAliveRequests 22\nLimitRequestBody 9\n")}),
         );
         let bad = app
             .request(
@@ -106,6 +107,26 @@ fn two_servers_have_private_configs_real_http_logs_and_owned_shutdown() {
         assert_eq!(running["bin"], json!(bin));
         assert_eq!(running["state"], "running");
         assert!(get(port, "").contains("<h1>FlyEnv Apache</h1>"));
+        let run = fs::read_dir(home.join("apache/runtime"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let effective = fs::read_to_string(run.join("httpd.conf")).unwrap();
+        for line in updated["text"].as_str().unwrap().lines() {
+            assert!(effective.lines().any(|current| current == line), "{line}");
+        }
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        stream
+            .write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n")
+            .unwrap();
+        let mut response = String::new();
+        stream.read_to_string(&mut response).unwrap();
+        assert!(response.contains("Connection: close"), "{response}");
         assert!(get(port, "missing-apache-proof").contains("404"));
         assert!(
             call(&app, "apache.logs", json!({"kind":"access"}))["text"]
@@ -317,7 +338,7 @@ exec "${0%/bin/httpd}/real-apache" "$@"
         call(
             &app,
             "apache.configSave",
-            json!({"revision":cfg["revision"],"text":format!("Listen 127.0.0.1:{port}\nLogLevel info\n")}),
+            json!({"revision":cfg["revision"],"text":format!("Listen 127.0.0.1:{port}\nLogLevel info\nTimeout 7\nKeepAlive Off\nKeepAliveTimeout 3\nMaxKeepAliveRequests 22\nLimitRequestBody 9\n")}),
         );
     }
     let a = call(&app, "apache.start", json!({"bin":bins[0]}));
@@ -380,4 +401,99 @@ exec "${0%/bin/httpd}/real-apache" "$@"
         a["pid"], b["pid"]
     );
     app.shutdown().unwrap();
+}
+
+#[test]
+#[ignore = "FLYENV_TEST_APACHE_BINS must list installed Apache servers"]
+fn apache_site_proxy_forwards_subpaths_and_rewrites_redirects() {
+    for bin in env::split_paths(&env::var_os("FLYENV_TEST_APACHE_BINS").unwrap()) {
+        let bin = bin.canonicalize().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().canonicalize().unwrap();
+        let root = base.join("web");
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("index.html"), "local-only").unwrap();
+        let app = AppContext::open(base.join("app")).unwrap();
+        call(
+            &app,
+            "application.installed",
+            json!({"mode":"refresh","targets":[{"module":"apache","dirs":[bin.parent()]}]}),
+        );
+        call(
+            &app,
+            "apachePreferences.save",
+            json!({"selected":bin,"dirs":[],"notes":{}}),
+        );
+        let cfg = call(&app, "apache.configRead", json!({}));
+        let bind = || TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let [home, front, upstream, nginx] = [bind(), bind(), bind(), bind()];
+        let port = front.local_addr().unwrap().port();
+        let remote = upstream.local_addr().unwrap();
+        call(
+            &app,
+            "apache.configSave",
+            json!({"revision":cfg["revision"], "text":format!("Listen {}\n",home.local_addr().unwrap())}),
+        );
+        let list = call(&app, "hosts.ext.sites", json!({}));
+        let mut site = json!({"name":"localhost","alias":"","root":root,"httpPort":nginx.local_addr().unwrap().port(),"httpsPort":0,"apachePort":port,"useSsl":false,"cert":"","key":"","reverseProxy":[{"path":"/api/","url":format!("http://{remote}/backend")}]});
+        drop((nginx, home, front));
+        let saved = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":list["revision"],"site":site}),
+        );
+        assert!(saved["applyError"].is_null(), "{saved}");
+        call(&app, "apache.start", json!({"bin":bin}));
+        let worker = std::thread::spawn(move || {
+            upstream.set_nonblocking(true).unwrap();
+            let start = std::time::Instant::now();
+            let mut conn = loop {
+                if let Ok((conn, _)) = upstream.accept() {
+                    break conn;
+                }
+                assert!(start.elapsed() < Duration::from_secs(4));
+                std::thread::sleep(Duration::from_millis(10));
+            };
+            conn.set_nonblocking(false).unwrap();
+            conn.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+            let mut buf = vec![];
+            while !buf.ends_with(b"\r\n\r\n") {
+                let mut byte = [0];
+                conn.read_exact(&mut byte).unwrap();
+                buf.push(byte[0]);
+            }
+            write!(conn,"HTTP/1.1 302 Found\r\nLocation: http://{remote}/backend/next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+            String::from_utf8(buf).unwrap()
+        });
+        let result = get(port, "api/test?q=1");
+        let request = worker.join().unwrap().to_lowercase();
+        assert!(request.starts_with("get /backend/test?q=1 "), "{request}");
+        for header in [
+            "host: localhost",
+            "x-real-ip: 127.0.0.1",
+            "x-forwarded-for: 127.0.0.1",
+        ] {
+            assert!(request.contains(header), "{request}");
+        }
+        assert!(
+            result.contains("302 Found")
+                && result.contains("/api/next")
+                && !result.contains("/backend/"),
+            "{result}"
+        );
+        site["reverseProxy"] = json!([]);
+        let cleared = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"id":saved["items"][0]["id"],"revision":saved["revision"],"site":site}),
+        );
+        assert!(cleared["applyError"].is_null(), "{cleared}");
+        assert!(get(port, "api/test").contains("404"));
+        assert!(get(port, "").contains("local-only"));
+        eprintln!(
+            "{} site port {port}, upstream {remote}, forwarded and removed",
+            bin.display()
+        );
+        app.shutdown().unwrap();
+    }
 }

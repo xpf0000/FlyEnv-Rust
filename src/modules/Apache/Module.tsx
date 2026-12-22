@@ -16,7 +16,7 @@ import { t } from "../../lang"
 export function createApacheModule(sessions: TerminalSessions) {
   return lazyService({
     typeFlag: "apache", moduleType: "webServer", label: {en: "Apache", zh: "Apache"},
-    icon: "apache", asideIcon: { size: 30, contain: true }, asideIndex: 1, isService: true, isTray: true, platforms: ["macOS", "Linux"],
+    icon: "apache", asideIndex: 1, isService: true, isTray: true, platforms: ["macOS", "Linux"],
     capabilities: ["installations", "packageCatalog", "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient("apache")
