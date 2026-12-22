@@ -109,6 +109,16 @@
       ],
       "sha256": "8bea5a531fd4b1bbaa0034a218f3b336acf1e5b93e84b85fbb2704e18190ee25",
       "exitCode": 0
+    },
+    "MinioWordmark": {
+      "command": [
+        "python3",
+        "-E",
+        "-B",
+        "tests/ui/verify-minio-wordmark.py"
+      ],
+      "sha256": "7c453a3c173e6dc1187c1b832a6e11ffa4ae335be15828862bf0e6888cb89ff2",
+      "exitCode": 0
     }
   }
 }

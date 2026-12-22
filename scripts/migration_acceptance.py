@@ -16,7 +16,7 @@ RULES = {
         "scope": "对照同类模块完整复用交互，固定原版历史与消费者，冻结产物、独立数据根、真实与模拟边界、公共影响",
     },
     "ui": {
-        "frame": "同数据语言主题和缩放，从整窗祖先到详情再返回，800/常宽/宽屏与断点、侧栏折叠",
+        "frame": "同数据语言主题和缩放，从整窗祖先到详情再返回，800/常宽/宽屏与断点、侧栏折叠，有独立侧栏入口时核对原版图标实际可见范围与宽高比（空侧栏夹具不算对照）",
         "controls": "空/满行、加载/失败，图形与热区、键鼠焦点、工具栏顺序、显隐和禁用",
         "extras": "正反核对全部菜单、页签、右键、页脚，移除入口不换位置",
     },
@@ -372,6 +372,9 @@ PROBES = {
 # Fixed shared controls, independent of the target's own business assertions.
 # Pin the visual driver, fixture and the code responsible for the geometry.
 VISUAL_PROBES = {
+    "MinioWordmark": ("tests/ui/verify-minio-wordmark.py", "tests/ui/mailpit_window.py",
+                      "tests/ui/node_window.py", "src/modules/Minio/Module.tsx",
+                      "src/app/layout/Aside.tsx", "assets/icons/minio.svg"),
     "Neo4jControls": ("tests/ui/verify-neo4j-delta.py", "tests/ui/Neo4jArrowProbe.tsx",
                       "tests/ui/verify-neo4j.py", "src/modules/Neo4j/JavaColumn.tsx",
                       "src/modules/Neo4j/Module.tsx", "src/components/ServiceManager/Index.tsx",
@@ -394,6 +397,8 @@ def probe_names(groups, target=None):
     names = {test for group in groups for test in PROBES.get(group, [])}
     if target == "module.neo4j":
         names.add("Neo4jControls")
+    if target == "module.minio":
+        names.add("MinioWordmark")
     return sorted(names)
 
 

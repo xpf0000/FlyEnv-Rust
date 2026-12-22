@@ -420,16 +420,21 @@ class AcceptanceTests(unittest.TestCase):
                     verify()
 
     def test_neo4j_controls_are_required_only_for_neo4j(self):
+        self.check_visual_probe("module.neo4j", "Neo4jControls")
+
+    def test_minio_wordmark_is_required_only_for_minio(self):
+        self.check_visual_probe("module.minio", "MinioWordmark")
+
+    def check_visual_probe(self, owner, name):
         from unittest.mock import patch
         engine = gate.acceptance
         catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
-        name = "Neo4jControls"
-        for target in ("module.neo4j", "module.clickhouse", "plugin.kafka", "tool.ImageCompress"):
+        for target in ("module.neo4j", "module.minio", "module.rustfs", "module.clickhouse", "plugin.kafka", "tool.ImageCompress"):
             plan = engine.plan(gate.ROOT, engine.target_entry(catalog, target))
-            self.assertEqual(name in plan["probes"], target == "module.neo4j", target)
+            self.assertEqual(name in plan["probes"], target == owner, target)
 
         path = self.proof.replace(".md", ".json")
-        entry = {"id": "module.neo4j"}
+        entry = {"id": owner}
         run = dict(command=engine.probe_command(name), exitCode=0, sha256=engine.probe_digest(gate.ROOT, name))
 
         def verify(runs, fresh=False):
