@@ -14,3 +14,19 @@ await app.press("id:nav-mailpit")
 await app.waitFor("id:mailpit-tabs")
 """
 frozen = ("rebuilt App.tsx", "connected, build 2", "hot reload", "Rust code changed")
+
+
+def paired_clients(output, pid, port, host, *, before=()):
+    """Match both ends of one lsof connection. Exclude FlyEnv readiness probes."""
+    endpoint = f"127.0.0.1:{port}"
+    peers, clients = set(), set()
+    for line in output.splitlines():
+        row = line.split()
+        if len(row) < 5 or row[-1] != "(ESTABLISHED)" or not row[1].isdecimal():
+            continue
+        local, _, remote = row[-2].partition("->")
+        if row[1] == pid and local == endpoint:
+            peers.add(remote)
+        elif row[1] not in (pid, host) and remote == endpoint:
+            clients.add((row[1], row[0], local))
+    return {client for client in clients if client[2] in peers and client not in before}

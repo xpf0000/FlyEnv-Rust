@@ -205,6 +205,28 @@ def load_behaviors(root):
     return behaviors
 
 
+def check_mailpit_fields(vue, typescript):
+    """Compare the FlyEnv form declaration, without interpreting Mailpit engine options."""
+    rows = re.findall(r"name: '(MP_\w+)',\s+value: '([^']*)',(.*?)\n    }", vue, re.S)
+    require(len(rows) == 44, "cannot identify pinned Mailpit form fields")
+    expected = {
+        "defaults": [(key, value) for key, value, _ in rows],
+        "files": [key for key, _, body in rows if "isFile: true" in body],
+        "booleans": [key for key, _, body in rows if "options:" in body],
+    }
+    for name, pattern in (("defaults", r"(\{.*?\})"),
+                          ("files", r"new Set\((\[.*?\])\)"),
+                          ("booleans", r"(\[.*?\])")):
+        match = re.search(rf"^export const {name}\s*=\s*{pattern}", typescript, re.M | re.S)
+        require(match, f"missing Mailpit {name} declaration")
+        actual = json.loads(match[1], object_pairs_hook=list)
+        if actual != expected[name]:
+            mismatch = next((i for i, pair in enumerate(zip(actual, expected[name]))
+                             if pair[0] != pair[1]), min(len(actual), len(expected[name])))
+            raise ValueError(f"Mailpit {name} differ from pinned Config.vue at item {mismatch + 1}: "
+                             f"expected {expected[name][mismatch:mismatch+1]}, got {actual[mismatch:mismatch+1]}")
+
+
 def check(original, target=None):
     tree = subprocess.check_output(["git", "-C", original, "ls-tree", "-rzl", BASELINE])
     sources = set()
@@ -223,6 +245,10 @@ def check(original, target=None):
     items = load_behaviors(ROOT)
     check_behaviors(items, sources, ROOT)
     acceptance.audit(ROOT, catalog, items, artifact, target)
+    if target and acceptance.target_entry(catalog, target)["id"] == "module.mailpit":
+        vue = subprocess.check_output(["git", "-C", original, "show",
+                                       BASELINE + ":src/render/components/MailPit/Config.vue"])
+        check_mailpit_fields(vue.decode(), (ROOT / "src/modules/Mailpit/Fields.ts").read_text())
 
 
 if __name__ == "__main__":

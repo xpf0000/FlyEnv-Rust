@@ -15,7 +15,7 @@ import tempfile
 import time
 from urllib.parse import quote
 
-from mailpit_window import enter, frozen
+from mailpit_window import enter, frozen, paired_clients
 from migration_probes import download_frames, no_service_footer, top_error
 from native_window import live_window
 from node_window import application_environment, show_node_navigation
@@ -80,14 +80,24 @@ def recovery(step):
     pid = listener(ports[0])
     assert pid.isdecimal() and pid==listener(ports[1])
     print("running",pid,ports,flush=True)
+    host = host_pid()
+
+    def connections(before=()):
+        result = subprocess.run(["/usr/sbin/lsof", "-nP", "-iTCP:"+str(ports[0]), "-sTCP:ESTABLISHED"],
+                                text=True, capture_output=True, timeout=5)
+        if result.returncode != 0 and (result.returncode != 1 or result.stderr):
+            result.check_returncode()
+        return paired_clients(result.stdout, pid, ports[0], host, before=before)
+
+    before = connections()
     step(press("mailpit-open-inbox"))
     for _ in range(30):
-        clients = subprocess.run(["/usr/sbin/lsof","-nP","-iTCP:"+str(ports[0]),"-sTCP:ESTABLISHED"],
-                                 text=True,capture_output=True).stdout
-        if pid in clients and "->127.0.0.1:"+str(ports[0]) in clients:
+        new = connections(before)
+        if new:
             break
         time.sleep(.4)
-    print("browser", clients,flush=True)
+    assert new, "No new external client paired with the running Mailpit Web listener"
+    print("inbox client PID, command and peer", sorted(new), flush=True)
     with smtplib.SMTP("127.0.0.1",ports[1],timeout=6) as smtp:
         smtp.sendmail("a@example.invalid","b@example.invalid","Subject: preserve-on-remove\r\n\r\nhello")
     step(press("tab-versions")+press(button)+press("version-delete-cancel"))
@@ -99,7 +109,6 @@ def recovery(step):
     with sqlite3.connect((owner/"data/inbox.sqlite").as_uri()+"?mode=ro",uri=True) as db:
         assert db.execute("select count(*) from mailbox").fetchone()==(1,)
     print("cancel kept PID, removal retained message",flush=True)
-    assert pid in clients and "->127.0.0.1:"+str(ports[0]) in clients
 
 
 def host_pid():

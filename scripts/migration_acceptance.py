@@ -108,6 +108,10 @@ def required_groups(root, entry):
         }.get(key, set()))
     if kind != "module":
         return groups
+    # Mailpit exposes config import/export and an inline Brew PTY through
+    # shared views, without a standalone terminal capability in the manifest.
+    if key == "mailpit":
+        groups.update({"interaction", "files", "panels", "terminal", "cache", "wire"})
     if key in {"mysql", "mariadb", "mongodb", "postgresql"}:
         groups.add("dependency")
     if key in {"mysql", "mariadb"}:

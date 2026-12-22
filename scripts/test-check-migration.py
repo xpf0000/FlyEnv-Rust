@@ -220,6 +220,7 @@ class AcceptanceTests(unittest.TestCase):
     def test_plan_inherits_earlier_lessons(self):
         catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
         for name, groups in [
+            ("mailpit", {"files", "panels", "terminal", "interaction", "cache", "wire"}),
             ("zig", {"static", "project"}),
             ("golang", {"static", "project"}),
             ("nginx", {"static", "terminal", "packages"}),
@@ -236,6 +237,11 @@ class AcceptanceTests(unittest.TestCase):
             plan = gate.acceptance.plan(gate.ROOT, entry)
             with self.subTest(name=name):
                 self.assertTrue(groups <= set(plan["required"]))
+                if name == "mailpit":
+                    self.assertIn("TerminalProviders", plan["probes"])
+                    self.assertNotIn("database", plan["required"])
+                if name == "Qdrant":
+                    self.assertNotIn("panels", plan["required"])
                 if name.startswith("tool."):
                     self.assertNotIn("service.direct", plan["checks"])
                     self.assertNotIn("ServiceTable", plan["probes"])
@@ -327,6 +333,40 @@ class AcceptanceTests(unittest.TestCase):
         self.write(self.post, "")
         with self.assertRaises(ValueError):
             self.audit(self.report)
+
+    def test_mailpit_form_is_checked_against_original_not_itself(self):
+        # Keep the same counts while changing defaults, order or picker identity.
+        names = [f"MP_KEY_{i}" for i in range(44)]
+        vue = "\n".join(f"name: '{name}',\n      value: 'false',\n      {option}\n    }}"
+                        for name, option in zip(names, ["options: []", "isFile: true"] + [""] * 42))
+
+        def fields(keys=names, value="false", file=1, boolean=0):
+            return (f"export const defaults = {json.dumps(dict.fromkeys(keys, value))}\n"
+                    f"export const files = new Set({json.dumps([names[file]])})\n"
+                    f"export const booleans = {json.dumps([names[boolean]])}\n")
+
+        gate.check_mailpit_fields(vue, fields())
+        for altered in (fields(value="true"), fields(names[::-1]), fields(file=2), fields(boolean=1)):
+            with self.assertRaisesRegex(ValueError, "differ from pinned"):
+                gate.check_mailpit_fields(vue, altered)
+
+    def test_mailpit_handoff_requires_the_child_and_a_new_external_peer(self):
+        spec = importlib.util.spec_from_file_location("mailpit", gate.ROOT / "tests/ui/mailpit_window.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        def clients(output):
+            return module.paired_clients(output, "13439", 63506, "987")
+
+        server = "mailpit 13439 x TCP 127.0.0.1:63506->127.0.0.1:63534 (ESTABLISHED)\n"
+        peer = "Google 83394 x TCP 127.0.0.1:63534->127.0.0.1:63506 (ESTABLISHED)\n"
+        self.assertEqual(clients(peer + server), {("83394", "Google", "127.0.0.1:63534")})
+        self.assertFalse(module.paired_clients(peer + server, "13439", 63506, "987", before=clients(peer + server)))
+        for sample in (server, peer, server.replace("13439", "113439") + peer,
+                       server + peer.replace("83394", "987"), server + peer.replace("63534", "63535"),
+                       (server + peer).replace("63506", "635060")):
+            with self.subTest(sample=sample):
+                self.assertFalse(clients(sample))
 
     def test_actual_file_and_cancellation_checks(self):
         spec = importlib.util.spec_from_file_location("probes", gate.ROOT / "tests/ui/migration_probes.py")
