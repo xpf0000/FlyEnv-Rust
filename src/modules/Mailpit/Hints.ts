@@ -66,8 +66,8 @@ registerMessages("mailpitFields", {
     "如果需要跨域浏览器请求，请设置 API CORS Access-Control-Allow-Origin 标头。"
   ],
   "MP_BLOCK_REMOTE_CSS_AND_FONTS": [
-    "Block all browser access to remote CSS and fonts imported via message stylesheets. Mailpit uses the HTTP Content Security Policy (CSP) method to block these. This does not block remote images or clicking on external link.",
-    "阻止所有浏览器访问通过消息样式表导入的远程 CSS 和字体。 Mailpit 使用 HTTP 内容安全策略 (CSP) 方法来阻止这些内容。这不会阻止远程图像或单击外部链接。"
+    "Local capture always enables this option. Block all browser access to remote CSS and fonts imported via message stylesheets. Mailpit uses the HTTP Content Security Policy (CSP) method to block these. This does not block remote images or clicking on external link.",
+    "本地收件模式始终启用此选项。阻止所有浏览器访问通过消息样式表导入的远程 CSS 和字体。 Mailpit 使用 HTTP 内容安全策略 (CSP) 方法来阻止这些内容。这不会阻止远程图像或单击外部链接。"
   ],
   "MP_ENABLE_SPAMASSASSIN": [
     "Unavailable in local capture mode. Leave disabled.",
@@ -122,8 +122,8 @@ registerMessages("mailpitFields", {
     "仅允许与正则表达式匹配的 SMTP 收件人。使用此选项可将传入邮件限制为仅发送到预定义列表的邮件。例如 --smtp-allowed-recipients '{'@'}example.com$' 仅允许将电子邮件发送给以 {'@'}example.com 结尾的收件人。"
   ],
   "MP_SMTP_DISABLE_RDNS": [
-    "Disable SMTP reverse DNS lookups. SMTP will by default try resolve the hostname of the IP address of the connecting client, however in test networks this can sometimes be problematic causing delays for every message delivered.",
-    "禁用 SMTP 反向 DNS 查找。默认情况下，SMTP 将尝试解析连接客户端的 IP 地址的主机名，但在测试网络中，这有时可能会出现问题，导致每条消息传送延迟。"
+    "Local capture always enables this option. Disable SMTP reverse DNS lookups. SMTP will by default try resolve the hostname of the IP address of the connecting client, however in test networks this can sometimes be problematic causing delays for every message delivered.",
+    "本地收件模式始终启用此选项。禁用 SMTP 反向 DNS 查找。默认情况下，SMTP 将尝试解析连接客户端的 IP 地址的主机名，但在测试网络中，这有时可能会出现问题，导致每条消息传送延迟。"
   ],
   "MP_SMTP_RELAY_CONFIG": [
     "Unavailable in local capture mode. Leave disabled.",

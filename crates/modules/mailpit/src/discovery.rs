@@ -24,7 +24,14 @@ pub(super) fn probe_in(bin: &Path, home: &Path) -> std::process::Command {
     cmd
 }
 
-pub(super) fn parse_version(output: std::process::Output) -> Result<String> {
+pub(super) fn probe_version(
+    mut run: impl FnMut(&[&str]) -> Result<std::process::Output>,
+) -> Result<String> {
+    let first = run(&["version", "--no-release-check"])?;
+    parse_version(first).or_else(|_| parse_version(run(&["version"])?))
+}
+
+fn parse_version(output: std::process::Output) -> Result<String> {
     if !output.status.success() {
         return Err(Error::new(
             "version",
@@ -107,13 +114,12 @@ impl InstallationProvider for MailpitModule {
                     |s: &String| version_components(s).is_some(),
                     |bin| {
                         let home = self.owner.create_subdirectory(Path::new("home"))?;
-                        let probe = |args: &[&str]| {
+                        probe_version(|args| {
                             let mut cmd = probe_in(bin, &home);
                             cmd.args(args);
-                            permit.command_output(&mut cmd, std::time::Duration::from_secs(5))
-                        };
-                        let first = probe(&["version", "--no-release-check"])?;
-                        parse_version(first).or_else(|_| parse_version(probe(&["version"])?))
+                            Ok(permit
+                                .command_output(&mut cmd, std::time::Duration::from_secs(5))?)
+                        })
                     },
                 )
                 .map(|(version, identity)| {
@@ -149,4 +155,32 @@ impl InstallationProvider for MailpitModule {
         *existing = verified;
         Ok(report)
     }
+}
+
+#[test]
+fn missing_banner_retries_but_a_cancelled_probe_does_not() -> Result<()> {
+    use std::os::unix::process::ExitStatusExt;
+    let mut calls = vec![];
+    let version = probe_version(|args| {
+        calls.push(args.join(" "));
+        Ok(std::process::Output {
+            status: std::process::ExitStatus::from_raw(0),
+            stdout: if args.len() == 1 {
+                b"mailpit v1.20.0 compiled with Go".to_vec()
+            } else {
+                b"usage".to_vec()
+            },
+            stderr: vec![],
+        })
+    })?;
+    assert_eq!(version, "1.20.0");
+    assert_eq!(calls, ["version --no-release-check", "version"]);
+    let mut attempts = 0;
+    let result = probe_version(|_| {
+        attempts += 1;
+        Err(Error::new("cancelled", "probe cancelled"))
+    });
+    assert_eq!(result.unwrap_err().code, "cancelled");
+    assert_eq!(attempts, 1);
+    Ok(())
 }

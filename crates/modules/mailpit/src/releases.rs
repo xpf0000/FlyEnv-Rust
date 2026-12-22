@@ -1,5 +1,5 @@
 //! Official Mailpit macOS releases and their exact packaged contents.
-use super::discovery::{parse_version, probe_in};
+use super::discovery::{probe_in, probe_version};
 use flyenv_core::{
     download::{
         InstallContext,
@@ -98,13 +98,17 @@ impl Publisher for MailpitRelease {
         require_macos_executable(&bin)?;
         fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
         let home = tempfile::tempdir_in(root)?;
-        let mut command = probe_in(&bin, home.path());
-        command.args(["version", "--no-release-check"]);
-        let output = isolated_output(&mut command, Duration::from_secs(12), || {
-            ctx.ensure_active().map_err(io::Error::other)
-        });
-        ctx.ensure_active()?;
-        if parse_version(output?)? != version {
+        let reported = probe_version(|args| {
+            ctx.ensure_active()?;
+            let mut command = probe_in(&bin, home.path());
+            command.args(args);
+            let output = isolated_output(&mut command, Duration::from_secs(12), || {
+                ctx.ensure_active().map_err(io::Error::other)
+            });
+            ctx.ensure_active()?;
+            Ok(output?)
+        })?;
+        if reported != version {
             return Err(Error::new(
                 "version",
                 "Executable does not report the selected Mailpit release",

@@ -18,6 +18,7 @@ from node_window import application_environment, show_node_navigation
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--mailpit", nargs=2, type=Path, required=True)
 parser.add_argument("--screenshots-dir", type=Path)
+parser.add_argument("--persistent-only", action="store_true")
 args = parser.parse_args()
 bins = [p.resolve(strict=True) for p in args.mailpit]
 rows = [quote(str(p), safe="") for p in bins]
@@ -107,15 +108,25 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mailpit-window-") as temp:
               + 'await app.waitFor("id:mailpit-open-inbox")\n' + shot("mailpit-service.png"))
         a = pid(ui)
         assert a == pid(smtp) and b"mailpit" in get(ui, "").lower()
-        receive(smtp)
-        assert messages()[0]["Subject"] == "Native local fixture"
-        steps(act(0, False) + act(0, True))
-        assert not messages()
+        if not args.persistent_only:
+            receive(smtp)
+            assert messages()[0]["Subject"] == "Native local fixture"
+            steps(act(0, False) + act(0, True))
+            assert not messages()
         steps('await app.press("id:tab-config")\n' + save(text + '\nMP_DATABASE=data/inbox.sqlite\n') + shot("mailpit-config.png"))
         deadline = time.monotonic()+15
-        while not (home/"mailpit/data/inbox.sqlite").is_file() and time.monotonic()<deadline:
+        while time.monotonic() < deadline:
+            if (owner/"data/inbox.sqlite").is_file():
+                try:
+                    restarted = pid(ui)
+                    if restarted != a and pid(smtp) == restarted and get(ui, "readyz") is not None:
+                        break
+                except (OSError, subprocess.CalledProcessError):
+                    pass
             time.sleep(.1)
-        assert (home/"mailpit/data/inbox.sqlite").is_file()
+        else:
+            raise TimeoutError("Saved SQLite and both listeners did not become ready")
+        print("Saved restart", restarted, flush=True)
         receive(smtp)
         message = messages()[0]["ID"]
         assert "Local Mailpit test message" in json.loads(get(ui, "api/v1/message/" + message))["Text"]
@@ -127,7 +138,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mailpit-window-") as temp:
                 'await app.press("text:Next match")\nawait app.press("id:log-tools")\n'
               + f'await app.waitUntil(()=>app.texts().join("").includes("{ui}"))' + shot("mailpit-log.png"))
         b = pid(ui)
-        assert b != a and b == pid(smtp) and messages()[0]["ID"] == message
+        assert b not in (a, restarted) and b == pid(smtp) and messages()[0]["ID"] == message
         steps('await app.press("id:tab-service")\n' + act(1,False))
     with live_window("App.tsx", home, env=env, startup_timeout=900, reject_log=frozen) as steps:
         steps(enter + f'await app.waitFor("id:select-{rows[1]}")\n'
@@ -138,4 +149,4 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mailpit-window-") as temp:
     for port in (ui, smtp):
         with socket.socket() as check:
             assert check.connect_ex(("127.0.0.1",port)) != 0
-    print(f"Mailpit Web http://127.0.0.1:{ui}/capture/, SMTP {smtp}, exact owners {a}, {b}, {c}; local SMTP body, ephemeral and persistent inbox verified.")
+    print(f"Mailpit Web http://127.0.0.1:{ui}/capture/, SMTP {smtp}, exact owners {a}, {b}, {c}; local SMTP body and persistent inbox verified.")
