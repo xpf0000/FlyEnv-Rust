@@ -1,6 +1,6 @@
 use super::{
     Neo4jModule,
-    documents::InstanceFiles,
+    documents::{DataDirectories, InstanceFiles},
     settings::{Configuration, Ports, validate_launcher_path},
 };
 use flyenv_core::{
@@ -39,6 +39,7 @@ struct Launch {
     revision: String,
     ports: Ports,
     reserved: Vec<TcpListener>,
+    managed_data: Option<PathBuf>,
 }
 
 pub(super) struct Runtime {
@@ -103,7 +104,14 @@ impl Neo4jModule {
                     .map_err(|err| Error::new("port", format!("Neo4j port {port}: {err}")))?,
             );
         }
+        // Preserve an explicit upstream/custom directory. FlyEnv only creates
+        // and pins the default per-installation graph store.
+        let managed_data = config
+            .value("server.directories.data")
+            .map(PathBuf::from)
+            .filter(|path| *path == instance.root.join("data"));
         Ok(Launch {
+            managed_data,
             bin: bin.into(),
             installation: release.root,
             java,
@@ -118,7 +126,7 @@ impl Neo4jModule {
         &self,
         mut launch: Launch,
         mut action: ServiceAction,
-        files_guard: MutexGuard<'_, ()>,
+        mut files_guard: MutexGuard<'_, DataDirectories>,
     ) -> Result<ServiceStatus> {
         files::checked_private_file(&launch.files.config, &self.owner.path)?;
         if files::read_config(&launch.files.config, &self.owner.path)?.revision != launch.revision {
@@ -167,6 +175,9 @@ impl Neo4jModule {
             let mut owner = lock(&self.service)?;
             owner.require_intent(action)?;
             check_active()?;
+            if let Some(data) = &launch.managed_data {
+                files_guard.check(&self.owner, data)?;
+            }
             launch.reserved.clear();
             let child = OwnedProcess::start_group(command, out, err, &receipt)?;
             owner.starting(&launch.bin);
@@ -428,8 +439,11 @@ impl ServiceProvider for Neo4jModule {
         }
         let java = self.java_for_launch(bin, &release.version)?;
         self.verify_launcher(bin, &release, &java)?;
-        let files_guard = lock(&self.files)?;
+        let mut files_guard = lock(&self.files)?;
         let plan = self.plan(bin, java, &before)?;
+        if let Some(data) = &plan.managed_data {
+            files_guard.check(&self.owner, data)?;
+        }
         if lock(&self.service)?.has_child() {
             self.stop_service(action)?;
         }

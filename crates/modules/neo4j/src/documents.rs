@@ -6,14 +6,49 @@ use flyenv_module_api::{
 };
 use flyenv_shared::{Error, Result, lock};
 use std::{
+    collections::BTreeMap,
     fs,
     io::Write,
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
 };
 
+// Kept under the existing file lock for the module lifetime. An offline
+// restore into a new application may legitimately have different inodes.
+#[derive(Default)]
+pub(super) struct DataDirectories(BTreeMap<PathBuf, (u64, u64)>);
+
+impl DataDirectories {
+    pub fn check(
+        &mut self,
+        owner: &flyenv_shared::managed::ManagedDirectory,
+        path: &Path,
+    ) -> Result<()> {
+        let changed = || {
+            Error::new(
+                "ownership",
+                "Restore the original Neo4j data directory before starting",
+            )
+        };
+        if !self.0.contains_key(path) {
+            let relative = path.strip_prefix(&owner.path).map_err(|_| changed())?;
+            owner.create_subdirectory(relative)?;
+        }
+        let metadata = path.symlink_metadata().map_err(|_| changed())?;
+        if !metadata.is_dir() || path.canonicalize()? != path {
+            return Err(changed());
+        }
+        let identity = (metadata.dev(), metadata.ino());
+        if *self.0.entry(path.to_owned()).or_insert(identity) != identity {
+            return Err(changed());
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone)]
 pub(super) struct InstanceFiles {
-    root: PathBuf,
+    pub(super) root: PathBuf,
     pub config: PathBuf,
     pub pid_file: PathBuf,
 }
@@ -63,7 +98,7 @@ impl Neo4jModule {
         let key = settings::instance_key(&release.root)?;
         let relative = Path::new("instances").join(key);
         let root = self.owner.create_subdirectory(&relative)?;
-        for name in ["conf", "data", "logs", "import", "plugins", "run"] {
+        for name in ["conf", "logs", "import", "plugins", "run"] {
             self.owner.create_subdirectory(&relative.join(name))?;
         }
         let paths = InstanceFiles::paths(root);

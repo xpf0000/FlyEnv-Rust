@@ -50,6 +50,14 @@ fn cache_child() {
         rows.iter().map(|r| r.version.as_str()).collect::<Vec<_>>(),
         ["5.26.35", "5.26.10", "5.26.9"]
     );
+    let [_, newer, older] = rows.as_slice() else {
+        unreachable!()
+    };
+    assert_eq!(newer.source, "Homebrew");
+    assert!(newer.in_environment && !newer.in_path);
+    assert_eq!(older.source, "FlyEnv");
+    assert!(older.in_path && !older.in_environment);
+    assert_eq!(older.aliases, ["graph"]);
     for row in rows {
         // Invalid PID storage prevents a service spawn after successful version verification.
         let err = db
@@ -108,12 +116,35 @@ exit {code}"#
     }
     fs::create_dir_all(root.join("link/bin")).unwrap();
     symlink(root.join("one/bin/neo4j"), root.join("link/bin/neo4j")).unwrap();
+    // Discover the same real launchers through multiple independent source layouts.
+    let cellar = root.join("Cellar/neo4j/5.26.10");
+    fs::create_dir_all(&cellar).unwrap();
+    symlink(root.join("two"), cellar.join("libexec")).unwrap();
+    let legacy = root.join("legacy");
+    fs::create_dir_all(legacy.join("app/neo4j")).unwrap();
+    symlink(root.join("one"), legacy.join("app/neo4j/5.26.9")).unwrap();
+    fs::create_dir(legacy.join("alias")).unwrap();
+    script(
+        &legacy.join("alias/graph"),
+        &format!("\"{}\" $@", root.join("one/bin/neo4j").display()),
+    );
     let launch = |expected| {
         let status = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "cache_child", "--nocapture"])
             .env_clear()
             .env("HOME", &root)
-            .env("PATH", "/usr/bin:/bin")
+            .env("FLYENV_DATA_ROOT", &legacy)
+            .env("HOMEBREW_CELLAR", root.join("Cellar"))
+            .env(
+                "PATH",
+                std::env::join_paths([
+                    root.join("link/bin"),
+                    root.join("two/bin"),
+                    PathBuf::from("/usr/bin"),
+                    PathBuf::from("/bin"),
+                ])
+                .unwrap(),
+            )
             .env("FLYENV_NEO4J_CACHE_CHILD", &root)
             .status()
             .unwrap();

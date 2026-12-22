@@ -52,7 +52,7 @@ impl Configuration {
             .filter_map(move |(key, value)| (key == name).then_some(value.as_str()))
     }
 
-    fn value(&self, name: &str) -> Option<&str> {
+    pub(super) fn value(&self, name: &str) -> Option<&str> {
         self.0
             .iter()
             .rev()

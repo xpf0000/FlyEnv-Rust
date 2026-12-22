@@ -18,3 +18,14 @@ cargo test --locked -p flyenv-application --test neo4j_consumers -- --ignored --
 初版将旧布局直接置入未认领的根，`neo4j.scan` 报 `ownership`。按 ManagedDirectory 的边界把这个场景保留为负例，验证配置字节未变且无锁文件。正例先让应用扫描空根，再放入测试数据。没有伪造归属标记。
 
 改夹具后命令退出 0，1 passed，59.74 秒。两轮均发现两套 Custom 5.26.35，均命中 community one，偏好保持 community two，错误目标停止返回 superseded。真实 JVM 40734、41233 先后占有 HTTP 58132、Bolt 58133，Web URL 与回环端口一致。Cypher Shell 在首轮创建并返回 52635，第二轮先因 Bolt 占用收到 port，再从副本读回 52635。两次 stopVersion 均 stopped，关闭后两个端口连接失败，旧配置内容保留且只追加一次 run。
+
+## database.existing 独立建库
+
+[外部建库测试](../../../../crates/application/tests/neo4j_existing.rs) 使用相同归档与上述环境变量。执行 `CARGO_TARGET_DIR="$PWD/target" cargo test --locked -p flyenv-application --test neo4j_existing -- --ignored --nocapture`。首次夹具在可变长的 `--nodes` 后放入库名，被官方工具解析为文件，报 File 'neo4j' doesn't exist。修正为默认库名，独立验证导入 1 节点、1 属性后重测通过，1 passed，55.20 秒。
+
+在应用数据根尚不存在时，官方 neo4j-admin database import full 从 CSV 写入 offline-52635，另设私有初始口令，并核对数据库文件。应用只在扫描空根取得目录后才收到离线副本。测试比较整个副本的递归 SHA-256，随后仅在副本中替换四项绝对路径。通过正式 neo4j.start 和 neo4j.stop 启停，关闭并重开 AppContext，按持久化偏好再次启动。首轮观察到自动选择的服务 JVM 来自本机 OpenJDK 21.0.12.1，独立工具使用 Oracle 21.0.2。两轮认证 Cypher Shell 均只查询。每轮结束核对备份目录、文件名和内容摘要未变，端口已释放，两个 JVM 均已退出。此处不涉及产品自动导入目录或用户数据。
+
+```text
+preparedByApp=false first=true http=58690 bolt=58691 pid=45267 marker=offline-52635 readBack="offline-52635"
+preparedByApp=false first=false http=58690 bolt=58691 pid=45548 marker=offline-52635 readBack="offline-52635"
+```

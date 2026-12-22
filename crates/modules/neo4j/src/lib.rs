@@ -61,7 +61,7 @@ pub struct Neo4jModule {
     scans: ScanControl,
     packages: Packages<releases::Community>,
     verified: Mutex<BTreeMap<PathBuf, discovery::Distribution>>,
-    files: Mutex<()>,
+    files: Mutex<documents::DataDirectories>,
     operation: Mutex<()>,
     service: Mutex<OwnedService>,
     runtime: Mutex<Option<service::Runtime>>,
