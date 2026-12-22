@@ -3,7 +3,6 @@ import argparse
 from email.message import EmailMessage
 from http.client import HTTPConnection
 import json
-import os
 from pathlib import Path
 import smtplib
 import socket
@@ -12,6 +11,7 @@ import tempfile
 import time
 from urllib.parse import quote
 
+from mailpit_window import enter, frozen
 from native_window import live_window
 from node_window import application_environment, show_node_navigation
 
@@ -71,8 +71,6 @@ def act(i, start):
             f'await app.waitUntil(()=>app.enabled("id:service-{terminal}-{rows[i]}"),{{timeout:30000}})\n')
 
 
-enter = ('await app.waitFor("id:nav-mailpit")\nawait app.press("id:nav-mailpit")\n'
-         'await app.waitFor("id:mailpit-tabs")\nawait app.press("id:tab-service")\n')
 with tempfile.TemporaryDirectory(prefix="flyenv-mailpit-window-") as temp:
     base = Path(temp).resolve()
     home = base/"app"
@@ -83,14 +81,22 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mailpit-window-") as temp:
     flags["showItem"].update({"mailpit": True, "node": False})
     visibility.write_text(json.dumps(flags))
     env = application_environment(base, base/"fnm", base/"nvm")
-    env["PATH"] = os.pathsep.join([*(str(p.parent) for p in bins), env["PATH"]])
+    env.update(HOME=str(base), ZDOTDIR=str(base))
+    owner = home / "mailpit"
+    owner.mkdir()
+    (owner / "initialized").touch()
+    (owner / "preferences.json").write_text(json.dumps(dict(selected="", notes={}, dirs=[str(p.parent) for p in bins])))
     with socket.socket() as web, socket.socket() as mail:
         web.bind(("127.0.0.1",0))
         mail.bind(("127.0.0.1",0))
         ui, smtp = web.getsockname()[1], mail.getsockname()[1]
     messages = lambda: json.loads(get(ui, "api/v1/messages"))["messages"]
-    with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
-        steps(enter + f'await app.waitFor("id:select-{rows[0]}")\nawait app.press("id:select-{rows[0]}")\n'
+    with live_window("App.tsx", home, env=env, startup_timeout=900, reject_log=frozen) as steps:
+        steps(enter + f'await app.waitFor("id:select-{rows[1]}",{{timeout:15000}})\n'
+              + shot("first.png"))
+        assert json.loads((owner / "preferences.json").read_text())["selected"] == str(bins[1])
+        steps(f'await app.waitUntil(()=>app.accessibility("id:select-{rows[1]}")?.selected===true,{{timeout:30000}})\n'
+              + f'\nawait app.waitFor("id:select-{rows[0]}")\nawait app.press("id:select-{rows[0]}")\n'
               f'await app.waitUntil(()=>app.accessibility("id:select-{rows[0]}")?.selected===true)\n'
               'await app.press("id:tab-config")\nawait app.waitFor("id:mailpit-config-editor")')
         config = home/"mailpit/mailpit.conf"
@@ -123,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mailpit-window-") as temp:
         b = pid(ui)
         assert b != a and b == pid(smtp) and messages()[0]["ID"] == message
         steps('await app.press("id:tab-service")\n' + act(1,False))
-    with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=900, reject_log=frozen) as steps:
         steps(enter + f'await app.waitFor("id:select-{rows[1]}")\n'
               f'await app.waitUntil(()=>app.accessibility("id:select-{rows[1]}")?.selected===true)\n' + act(1, True))
         c = pid(ui)

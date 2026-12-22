@@ -39,7 +39,6 @@ export function createMailpitModule(sessions: TerminalSessions) {
     })
     const { list, provider } = table
     provider.keepColumns = true
-    provider.versionLabelOnly = true
     const navigation = versionTabs(true)
     const { source, removal } = managedArchiveSource("mailpit", "Mailpit", client, table, { current })
     const Removal = removal.view
