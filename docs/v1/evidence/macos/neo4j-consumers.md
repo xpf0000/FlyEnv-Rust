@@ -1,0 +1,20 @@
+# Neo4j 外部安装与启动组版本路由
+
+macOS 15.0.1 arm64，原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。NEO2、NEO3、NEO4、NEO5、NEO6 的增量检查。测试用官方 Community 5.26.35 归档，SHA-256 见[首次实机](neo4j.md)。本次用 curl 从 dist.neo4j.org 取得 139818853 字节并校验。仅作测试输入，不计为产品冷下载。JDK 为本机 Oracle 21.0.2。
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH"
+export FLYENV_TEST_NEO4J_JDK="$(/usr/libexec/java_home -v 21)"
+export FLYENV_TEST_NEO4J_ARCHIVE=/path/to/neo4j-community-5.26.35-unix.tar.gz
+cargo test --locked -p flyenv-application --test neo4j_consumers -- --ignored --nocapture
+```
+
+[实机测试](../../../../crates/application/tests/neo4j_consumers.rs) 以 AppContext 的正式路由连接实际进程。两个同版本安装使用带空格的不同路径。启动组持久化第一个安装，页面偏好指向第二个。读取组成员后直接请求 `startVersion` 和 `stopVersion`，对应 `src/components/ServiceManager/Installations.ts` 和 `ModuleInstalledItem.ts` 的指定版本分支。这里没有点击启动组或托盘。
+
+按原版 `src/fork/module/Neo4j/{contract,index}.ts` 生成安装路径对应的实例键和四个目录设置。首轮由真实数据库写入标记，离线后恢复四项旧配置，保留备份并复制回原路径。第二轮在新 AppContext 先占用 Bolt 端口，再释放重试，检查既有数据、原配置、单条 run 补项和备份配置。这是同路径旧布局副本，未导入用户目录，也不证明跨目录重写、生效中的旧版安装或包管理器安装。
+
+## 2026-12-22 实测
+
+初版将旧布局直接置入未认领的根，`neo4j.scan` 报 `ownership`。按 ManagedDirectory 的边界把这个场景保留为负例，验证配置字节未变且无锁文件。正例先让应用扫描空根，再放入测试数据。没有伪造归属标记。
+
+改夹具后命令退出 0，1 passed，59.74 秒。两轮均发现两套 Custom 5.26.35，均命中 community one，偏好保持 community two，错误目标停止返回 superseded。真实 JVM 40734、41233 先后占有 HTTP 58132、Bolt 58133，Web URL 与回环端口一致。Cypher Shell 在首轮创建并返回 52635，第二轮先因 Bolt 占用收到 port，再从副本读回 52635。两次 stopVersion 均 stopped，关闭后两个端口连接失败，旧配置内容保留且只追加一次 run。

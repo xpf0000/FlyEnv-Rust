@@ -216,3 +216,58 @@ impl Candidate {
         }
     }
 }
+
+#[test]
+fn saved_java_survives_missing_runtime_and_revalidates_on_remount() -> Result<()> {
+    use flyenv_platform::version_cache::VersionCache;
+    use std::{fs, os::unix::fs::PermissionsExt, sync::Arc};
+
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let db = Neo4jModule::new(
+        &root,
+        Arc::new(VersionCache::new(root.clone())),
+        Default::default(),
+        Arc::new(|_| Ok(Vec::new())),
+    )?;
+    let bin = root.join("distribution/bin/neo4j");
+    let home = root.join("Java 选择");
+    let file = db.owner.path.join(FILE);
+    // The value returned by StorageGetAsync, without localForage's outer envelope.
+    let saved = format!(r#"{{{bin:?}:{{"javaHome":{home:?},"javaMajor":21}}}}"#);
+    fs::write(&file, &saved)?;
+    let catalog = db.java_bindings(JavaQuery::Refresh)?;
+    assert!(catalog.candidates.is_empty());
+    assert_eq!(catalog.bindings[&bin].java_home, home);
+    let launch = || db.java_for_launch(&bin, "5.26.35");
+    assert_eq!(launch().unwrap_err().code, "java");
+
+    // Both 17 and 21 are compatible with this release. A changed selection still
+    // requires explicit confirmation, even if mounted at the same absolute path.
+    fs::create_dir_all(home.join("bin"))?;
+    let java = home.join("bin/java");
+    let probe = |major: u32| -> Result<()> {
+        fs::write(
+            &java,
+            format!("#!/bin/sh\necho 'openjdk version \"{major}.0.1\"' >&2\n"),
+        )?;
+        fs::set_permissions(&java, fs::Permissions::from_mode(0o700))?;
+        Ok(())
+    };
+    probe(17)?;
+    assert!(
+        launch()
+            .unwrap_err()
+            .message
+            .contains("now reports Java 17")
+    );
+    probe(21)?;
+    assert_eq!(launch()?, home);
+    assert_eq!(fs::read_to_string(&file)?, saved);
+
+    let wrapped = format!(r#"{{"data":{saved}}}"#);
+    fs::write(&file, &wrapped)?;
+    assert_eq!(launch().unwrap_err().code, "preferences");
+    assert_eq!(fs::read_to_string(file)?, wrapped);
+    Ok(())
+}
