@@ -12,6 +12,7 @@ use flyenv_module_api::{
         CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
         ServiceProvider, SoftwareModule,
     },
+    package_catalog::{BrewLookup, CatalogSpec, PortQuery},
     preferences::{VersionPreferences, VersionPreferencesProvider},
 };
 use flyenv_platform::{
@@ -28,7 +29,14 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "apache",
-    capabilities: &["installations", "service", "check", "config", "logs"],
+    capabilities: &[
+        "installations",
+        "packageCatalog",
+        "service",
+        "check",
+        "config",
+        "logs",
+    ],
 };
 
 pub struct ApacheModule {
@@ -116,6 +124,21 @@ impl SoftwareModule for ApacheModule {
     }
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)
+    }
+    fn package_catalog(&self) -> Option<CatalogSpec> {
+        Some(CatalogSpec {
+            package: "httpd",
+            brew_lookup: BrewLookup::Direct,
+            official_brew: None,
+            row_actions: true,
+            port_package: Some(PortQuery {
+                installed: Some(|_| Path::new("/opt/local/sbin/apachectl").exists()),
+                .."apache".into()
+            }),
+            port_description: "The extremely popular second version of the Apache http server",
+            port_version: None,
+            port_companions: None,
+        })
     }
     fn service(&self) -> Option<&dyn ServiceProvider> {
         Some(self)

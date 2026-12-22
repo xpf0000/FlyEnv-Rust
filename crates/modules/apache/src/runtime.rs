@@ -59,7 +59,7 @@ fn quoted(path: &Path) -> Result<String> {
     Ok(format!("\"{value}\""))
 }
 
-fn modules(bin: &Path, tls: bool, fastcgi: bool) -> Result<String> {
+fn modules(bin: &Path, tls: bool, fastcgi: bool, proxy_http: bool) -> Result<String> {
     let prefix = bin
         .parent()
         .and_then(Path::parent)
@@ -95,8 +95,14 @@ fn modules(bin: &Path, tls: bool, fastcgi: bool) -> Result<String> {
     if tls {
         needed.push("ssl");
     }
+    if fastcgi || proxy_http {
+        needed.push("proxy");
+    }
+    if proxy_http {
+        needed.extend(["proxy_http", "headers"]);
+    }
     if fastcgi {
-        needed.extend(["proxy", "proxy_fcgi"]);
+        needed.push("proxy_fcgi");
     }
     for name in needed {
         if names.contains(&format!("mod_{name}.c").as_str())
@@ -161,13 +167,19 @@ impl ApacheModule {
                 "An Apache site uses the private service homepage port",
             ));
         }
-        let mut text = modules(bin, !sites.certificates.is_empty(), sites.fastcgi)?;
+        let mut text = modules(
+            bin,
+            !sites.certificates.is_empty() || sites.proxy_tls,
+            sites.fastcgi,
+            sites.proxy_http,
+        )?;
         let run_path = quoted(run)?;
         let document_root = quoted(&web)?;
         let pid = quoted(&run.join("httpd.pid"))?;
         let errors = quoted(&self.log_path("error")?)?;
         let access = quoted(&self.log_path("access")?)?;
         text.push_str(&format!("ServerRoot {run_path}\nDefaultRuntimeDir {run_path}\nServerName 127.0.0.1\nListen 127.0.0.1:{}\nPidFile {pid}\nLogLevel {}\nErrorLog {errors}\nCustomLog {access} \"%h %l %u %t \\\"%r\\\" %>s %b\"\nDocumentRoot {document_root}\nDirectoryIndex index.html\n<Directory />\n Require all denied\n</Directory>\n<Directory {document_root}>\n AllowOverride None\n Options None\n Require all granted\n</Directory>\n",settings.port,settings.level));
+        text.push_str(&settings.common);
         for (port, tls) in &sites.listeners {
             text.push_str(&format!(
                 "Listen 127.0.0.1:{port} {}\n",

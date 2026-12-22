@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use std::io::Write;
 
 pub(super) const DEFAULT: &str =
-    "# FlyEnv private Apache configuration\nListen 127.0.0.1:18089\nLogLevel warn\n";
+    "# FlyEnv private Apache configuration\nListen 127.0.0.1:18089\nLogLevel warn\nTimeout 120\n";
 
 pub(super) fn initialize(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path
@@ -26,8 +26,10 @@ pub(super) fn initialize(path: &Path, bytes: &[u8]) -> Result<()> {
 pub(super) struct Settings<'a> {
     pub port: u16,
     pub level: &'a str,
+    pub common: String,
 }
 pub(super) fn parse(text: &str) -> Result<Settings<'_>> {
+    let mut common = BTreeMap::new();
     let mut port = None;
     let mut level = None;
     if text.len() > 1024 * 1024 {
@@ -42,7 +44,7 @@ pub(super) fn parse(text: &str) -> Result<Settings<'_>> {
             Error::new(
                 "config",
                 format!(
-                    "Expected one private loopback Listen and an optional LogLevel. Check line {}.",
+                    "Invalid or duplicate Apache directive on line {}. Use a private loopback Listen, LogLevel or a Common setting.",
                     index + 1
                 ),
             )
@@ -68,6 +70,24 @@ pub(super) fn parse(text: &str) -> Result<Settings<'_>> {
             )
         {
             level = Some(arg);
+        } else if let Some(name) = [
+            "Timeout",
+            "KeepAlive",
+            "KeepAliveTimeout",
+            "MaxKeepAliveRequests",
+            "LimitRequestBody",
+        ]
+        .into_iter()
+        .find(|name| directive.eq_ignore_ascii_case(name))
+        {
+            let valid = if name == "KeepAlive" {
+                arg.eq_ignore_ascii_case("on") || arg.eq_ignore_ascii_case("off")
+            } else {
+                arg.bytes().all(|c| c.is_ascii_digit()) && arg.parse::<i32>().is_ok()
+            };
+            if !valid || common.insert(name, arg).is_some() {
+                return Err(invalid());
+            }
         } else {
             return Err(invalid());
         }
@@ -75,6 +95,10 @@ pub(super) fn parse(text: &str) -> Result<Settings<'_>> {
     Ok(Settings {
         port: port.ok_or_else(|| Error::new("config", "A private loopback Listen is required"))?,
         level: level.unwrap_or("warn"),
+        common: common
+            .into_iter()
+            .map(|(key, value)| format!("{key} {value}\n"))
+            .collect(),
     })
 }
 
@@ -190,6 +214,11 @@ mod tests {
             "Listen 127.0.0.1:2000\nListen 127.0.0.1:2001",
             "Listen 127.0.0.1:2000\nLogLevel unknown",
             "Include /outside.conf",
+            "Listen 127.0.0.1:2000\nTimeout 1\ntimeout 2",
+            "Listen 127.0.0.1:2000\nKeepAlive true",
+            "Listen 127.0.0.1:2000\nLimitRequestBody -1",
+            "Listen 127.0.0.1:2000\nKeepAliveTimeout 10000000000000",
+            "Listen 127.0.0.1:2000\nTimeout 1\nInclude /outside.conf",
         ] {
             assert!(parse(input).is_err(), "{input}");
         }

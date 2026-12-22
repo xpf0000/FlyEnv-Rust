@@ -482,6 +482,8 @@ pub(crate) fn register(
                         ids: rendered.ids,
                         certificates: rendered.certificates,
                         fastcgi: rendered.fastcgi,
+                        proxy_http: rendered.proxy_http,
+                        proxy_tls: rendered.proxy_tls,
                         warnings: rendered.warnings,
                     })
                 })),

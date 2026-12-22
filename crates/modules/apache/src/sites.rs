@@ -13,6 +13,8 @@ pub struct SiteConfiguration {
     pub ids: Vec<String>,
     pub certificates: Vec<(String, PathBuf, PathBuf)>,
     pub fastcgi: bool,
+    pub proxy_http: bool,
+    pub proxy_tls: bool,
     pub warnings: Vec<String>,
 }
 pub type SiteSource = Arc<dyn Fn(&Path) -> Result<SiteConfiguration> + Send + Sync>;

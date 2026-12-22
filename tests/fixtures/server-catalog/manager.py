@@ -16,9 +16,11 @@ if not args:
 with (root / "calls").open("a") as output:
     print(manager, *args, file=output)
 
-formulae = {"deno": "2.9.9", "r-nacos": "0.8.6", "hashicorp/tap/consul": "2.1.1", "etcd": "3.7.4", "nginx": "1.28.0", "redis": "8.2.2", "fixture/cache/redis@7": "7.4.7",
+formulae = {"httpd": "2.4.65", "deno": "2.9.9", "r-nacos": "0.8.6", "hashicorp/tap/consul": "2.1.1", "etcd": "3.7.4", "nginx": "1.28.0", "redis": "8.2.2", "fixture/cache/redis@7": "7.4.7",
             "postgresql": "18.4", "postgresql@17": "17.10"}
-ports = {"consul": ("1.22.7", "Consul is a distributed service mesh to connect, secure, and configure services across any runtime platform and public or private cloud"),
+ports = {"apache2": ("2.4.64", "The extremely popular second version of the Apache http server"),
+         "apache1": ("1.3.42", "Legacy Apache"),
+         "consul": ("1.22.7", "Consul is a distributed service mesh to connect, secure, and configure services across any runtime platform and public or private cloud"),
          "nginx": ("1.28.0", "High-performance HTTP(S) server"),
          "redis": ("8.2.2", "Redis is an open source, advanced key-value store."),
          "redis7": ("7.4.7", "Redis is an open source, advanced key-value store."),
