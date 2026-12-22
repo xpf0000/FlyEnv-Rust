@@ -34,3 +34,38 @@ export function edit(text: string, name: Name, value: string | null) {
   if (hit) return text.slice(0, hit.offset) + value + text.slice(hit.offset + hit.value.length)
   return name + " " + value + (text.includes("\r\n") ? "\r\n" : "\n") + text
 }
+
+// A legacy main/default file may point to arbitrary modules, logs and vhosts.
+// Merge only root-level Common values. A normal private file is imported verbatim.
+export function legacySettings(source: string, draft: string) {
+  if (!/^[ \t]*(?:ServerRoot|LoadModule|PidFile|IncludeOptional|Define[ \t]+SRVROOT)\s/im.test(source)) return null
+  const blocks: string[] = []
+  const fields = new Map<Name, string>()
+  for (const raw of source.split(/\r\n?|\n/)) {
+    const line = raw.trim()
+    if (!line || line.startsWith("#")) continue
+    if (line.endsWith("\\")) return false
+    if (line.startsWith("<")) {
+      const tag = /^<(\/?)([a-z]+)(?:\s+[^<>]+)?>$/i.exec(line)
+      if (!tag) return false
+      const name = tag[2].toLowerCase()
+      if (!tag[1]) blocks.push(name)
+      else if (blocks.pop() !== name || line.toLowerCase() !== "</" + name + ">") return false
+      continue
+    }
+    if (blocks.length) continue
+    const [key, value, extra] = line.split(/\s+/)
+    const name = names.find(field => field.toLowerCase() === key.toLowerCase())
+    if (!name) continue
+    if (fields.has(name) || extra !== undefined || !value || !valid(name, value)) return false
+    fields.set(name, value)
+  }
+  if (blocks.length || !fields.size || /^[ \t]*</m.test(draft)) return false
+  const { entries } = inspect(draft)
+  let text = draft
+  for (const [key, value] of fields) {
+    if (entries.get(key)?.complex) return false
+    text = edit(text, key, value)
+  }
+  return {text, summary: Array.from(fields, ([name, value]) => name + " " + value).join("\n")}
+}

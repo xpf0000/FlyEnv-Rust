@@ -6,6 +6,7 @@ import { serviceInstallationTable } from "../../components/ServiceManager/Instal
 import ServiceManager from "../../components/ServiceManager/Index"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { apacheVersions } from "./Versions"
+import { legacySettings } from "./Directives"
 import { Common } from "./Common"
 import { confirm } from "../../components/UI"
 import { lazyService } from "../../core/Module/LazyService"
@@ -49,13 +50,28 @@ export function createApacheModule(sessions: TerminalSessions) {
     }
     const versions = apacheVersions(sessions, client, list.refreshAfterChange)
     const { navigation } = versions
-    const docs = new VersionDocuments({
+    const docs: VersionDocuments = new VersionDocuments({
       refreshOnOpen: true, current: list.current,
       target: async bin => ({kind: "apache:" + bin, bin, logs: {error: "error", access: "access"}}),
       read: client.readConfig,
       save: list.saveWithRestart(client.saveConfig),
-      tools: kind => client.configToolsFor(kind),
-      log: client.readLog, clear: client.clearLog, reveal: client.revealLog,
+      tools: kind => ({
+        ...client.configToolsFor(kind),
+        importFile: async () => {
+          const document = docs.document({kind})
+          const before = document.draft(), session = document.editSession()
+          const valid = () => current() && kind === "apache:" + list.selected() &&
+            document.draft() === before && document.editSession() === session
+          const source = await client.configTools.importFile()
+          if (source === null || !valid()) return null
+          const merged = legacySettings(source, before)
+          if (merged === null) return source
+          if (!merged) throw new Error(t("apache.ambiguous"))
+          const accepted = await confirm(t("apache.importLegacy"), t("apache.merge") + "\n\n" + merged.summary)
+          return accepted && valid() ? merged.text : null
+        },
+      }),
+      log: client.readLog, clear: client.clearLog, clearConfirmed: client.clearConfirmedLog, reveal: client.revealLog,
       discard: () => confirm(t("reload"), t("discard")),
       check: {disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check")},
     }, {

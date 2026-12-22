@@ -465,15 +465,26 @@ fn apache_site_proxy_forwards_subpaths_and_rewrites_redirects() {
             write!(conn,"HTTP/1.1 302 Found\r\nLocation: http://{remote}/backend/next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
             String::from_utf8(buf).unwrap()
         });
-        let result = get(port, "api/test?q=1");
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        stream.write_all(b"GET /api/test?q=1 HTTP/1.0\r\nHost: localhost\r\nX-Real-IP: 192.0.2.1\r\nX-Forwarded-For: 192.0.2.2\r\n\r\n").unwrap();
+        let mut result = String::new();
+        stream.read_to_string(&mut result).unwrap();
         let request = worker.join().unwrap().to_lowercase();
+        assert!(!request.contains("192.0.2."), "{request}");
         assert!(request.starts_with("get /backend/test?q=1 "), "{request}");
         for header in [
             "host: localhost",
             "x-real-ip: 127.0.0.1",
             "x-forwarded-for: 127.0.0.1",
         ] {
-            assert!(request.contains(header), "{request}");
+            assert_eq!(
+                request.lines().filter(|line| *line == header).count(),
+                1,
+                "{request}"
+            );
         }
         assert!(
             result.contains("302 Found")
@@ -496,4 +507,57 @@ fn apache_site_proxy_forwards_subpaths_and_rewrites_redirects() {
         );
         app.shutdown().unwrap();
     }
+}
+
+#[test]
+fn apache_log_rotation_rejects_stale_clear_and_preserves_sibling() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().canonicalize().unwrap().join("app");
+    let app = AppContext::open(home.clone()).unwrap();
+    for kind in ["error", "access"] {
+        let read = |cursor: &Value| call(&app, "apache.logs", json!({"kind":kind,"cursor":cursor}));
+        let missing = read(&Value::Null);
+        assert_eq!(missing["exists"], false);
+        let path = home.join("apache/common/logs").join(format!("{kind}_log"));
+        fs::write(&path, "测".repeat(400000)).unwrap();
+        let long = read(&Value::Null);
+        let tail = long["text"].as_str().unwrap();
+        assert!(!tail.is_empty() && tail.len() < 1200000 && tail.chars().all(|c| c == '测'));
+        fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap()
+            .write_all("追加".as_bytes())
+            .unwrap();
+        let append = read(&long["cursor"]);
+        assert_eq!(append["text"], "追加");
+        fs::write(&path, "短").unwrap();
+        let short = read(&append["cursor"]);
+        assert_eq!(short["reset"], true);
+        assert_eq!(short["text"], "短");
+        let archive = path.with_extension("old");
+        fs::rename(&path, &archive).unwrap();
+        fs::write(&path, "新文件").unwrap();
+        let clear = |cursor: &Value| {
+            app.request(
+                "apache.logClear",
+                &json!({"kind":kind,"expectedId":cursor["id"]}).to_string(),
+            )
+        };
+        assert_eq!(clear(&short["cursor"]).unwrap_err().code, "conflict");
+        let current = read(&short["cursor"]);
+        assert_eq!(current["text"], "新文件");
+        assert_eq!(current["reset"], true);
+        clear(&current["cursor"]).unwrap();
+        assert_eq!(fs::metadata(&path).unwrap().len(), 0);
+        assert_eq!(fs::read_to_string(&archive).unwrap(), "短");
+        fs::write(&path, "legacy").unwrap();
+        call(&app, "apache.logClear", json!({"kind":kind}));
+        assert_eq!(fs::metadata(&path).unwrap().len(), 0);
+        fs::write(&path, kind).unwrap();
+    }
+    assert_eq!(
+        fs::read_to_string(home.join("apache/common/logs/error_log")).unwrap(),
+        "error"
+    );
 }
