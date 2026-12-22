@@ -1,4 +1,4 @@
-import { computed, Image, OffscreenCanvas, signal, Text, View } from "nsh"
+import { computed, createAnimatedValue, Image, OffscreenCanvas, reduceMotion, signal, Text, View } from "nsh"
 import { Button, Select } from "nsh/base"
 import arrowDown from "../../../assets/icons/element-plus/ArrowDown.svg"
 import type { Installation } from "../../bridge"
@@ -102,6 +102,7 @@ export function createJavaColumn(client: ModuleClient<Installation, Operations>,
     if (!supported.length) return <UnsupportedVersion />
     const bin = p.installation.bin
     const id = encodeURIComponent(bin)
+    const arrowAngle = createAnimatedValue(0)
     const choices = computed(() => (catalog()?.candidates ?? [])
       .filter(candidate => supported.includes(candidate.major))
       .sort(compareJava)
@@ -122,6 +123,11 @@ export function createJavaColumn(client: ModuleClient<Installation, Operations>,
           <Select testID={"neo4j-java-" + id} accessibilityLabel={placeholder}
             items={choices()} value={value()} placeholder={placeholder}
             disabled={locked(bin) || pending().has(bin)}
+            onOpenChange={({ open }) => {
+              const angle = open ? 180 : 0
+              if (reduceMotion()) arrowAngle.set(angle)
+              else void arrowAngle.timing(angle, { duration: 300, easing: "ease" })
+            }}
             cover={false} offset={12}
             popupClass="rounded border border-border bg-popover py-[6px] shadow-md"
             popupStyle={{ width: popupWidth() }}
@@ -136,7 +142,7 @@ export function createJavaColumn(client: ModuleClient<Installation, Operations>,
                 style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>
                 {choices().find(choice => choice.value === value())?.title ?? placeholder}
               </Text>
-              <Image src={arrowDown} class="size-3 tint-muted-foreground" />
+              <Image src={arrowDown} class="size-3 tint-muted-foreground" style={{ rotate: arrowAngle }} />
             </View>} />
         </If>
       </If>

@@ -95,3 +95,7 @@ python3 scripts/check-architecture.py
 ### NEO1.ui.controls · Java 箭头补验
 
 用户反馈下拉箭头偏低。Neo4j/JavaColumn.tsx 将依赖字体基线的 ⌄ 换成已有 Element Plus ArrowDown.svg，12×12 点图标与文字按行居中。基于 d5f85d23 的 AppKit 隔离副本按 frames 方式设置中文浅色 1451×948，使用三条版本夹具 2026.11.0、2026.07.1 和 2026.06.0。检查[三行实拍](java-arrow-zh.png)，点首行展开并等待 Java 21 候选，按 Esc 关闭，两个步骤通过。仅复验触发器外观和交互。
+
+### NEO1.ui.controls · Java 箭头开合
+
+原版 Element Plus select.scss 的 caret 从 0° 转至 180°，时长取 var.scss 的 0.3s，默认 ease。沿用上面的中文三行夹具，AppKit 实测打开、Esc 关闭、重开并选择候选后关闭。普通截图只捕获终态，另在隔离副本用 AnimatedValue.getValue() 采样，展开后约 50、140、350 ms 分别为 20.27°、119.95°、180°，Esc 收起后为 159.73°、46.59°、0°。采样代码仅用于验证。启用系统减少动态效果时直接设置终值，此分支未切换系统设置实测。
