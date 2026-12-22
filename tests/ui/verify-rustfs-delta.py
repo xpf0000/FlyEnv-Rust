@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
 
-from mailpit_window import enter, frozen
+from mailpit_window import enter, frozen, paired_clients
 from migration_probes import download_frames, no_service_footer, top_error
 from native_window import live_window
 from node_window import application_environment
@@ -578,6 +578,7 @@ parser.add_argument(
         "zhcommon",
         "widecommon",
         "invalid",
+        "web",
         "live",
     ],
 )
@@ -671,6 +672,41 @@ with tempfile.TemporaryDirectory(prefix="rustfs-ui-", dir="/tmp") as tmp, socket
                     {"common": "common-1200", "zhcommon": "common-800", "widecommon": "widecommon"}[args.mode]
                 )
             )
+        elif args.mode == "web":
+            key = quote(str(binary), safe="")
+            step(enter + press("service-start-" + key) + wait("rustfs-web"))
+            pid, host = listener(ports[1]), host_pid()
+            assert pid.isdecimal() and pid == listener(ports[0])
+
+            def peers():
+                output = subprocess.run(
+                    ["lsof", "-nP", "-iTCP:" + str(ports[1])], text=True, capture_output=True, check=True
+                ).stdout
+                return paired_clients(output, pid, ports[1], host)
+
+            before = peers()
+
+            def connected():
+                deadline = time.monotonic() + 15
+                while time.monotonic() < deadline:
+                    fresh = peers() - before
+                    if fresh:
+                        return fresh
+                    time.sleep(0.04)
+                return set()
+
+            with ThreadPoolExecutor(1) as pool:
+                client = pool.submit(connected)
+                step(press("rustfs-web"))
+                opened = client.result()
+            print("Console PID and new clients", pid, opened)
+            subprocess.run(
+                ["node", Path(__file__).with_name("rustfs-console.cjs"), f"http://127.0.0.1:{ports[1]}/"],
+                check=True,
+                timeout=45,
+            )
+            step(press("service-stop-" + key) + wait("service-start-" + key))
+            assert opened and not any(map(listener, ports))
         elif args.mode == "invalid":
             key = quote(str(bad), safe="")
             step(
