@@ -321,6 +321,7 @@ fn reject_unverified_effective_settings() -> Result<()> {
     let config = "<clickhouse><http_port>8123</http_port></clickhouse>";
     for extra in [
         "<http_port>8181</http_port>",
+        "<user_directories><users_xml><path>/external</path></users_xml></user_directories>",
         "<path from_env='HOME'/>",
         "<include from_zk='/extra'/>",
     ] {
@@ -343,6 +344,41 @@ fn reject_unverified_effective_settings() -> Result<()> {
         )?;
         assert!(Ports::from_config(config, root).is_err(), "{name}");
         fs::remove_dir_all(folder)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn changed_xml_after_planning_prevents_spawn() -> Result<()> {
+    use flyenv_module_api::module::ConfigProvider;
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let db = ClickHouseModule::new(
+        &root,
+        std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
+            root.clone(),
+        )),
+        Default::default(),
+    )?;
+    for name in ["users.xml", "config.xml"] {
+        let file = db.read_target(name)?;
+        let config = db.owner.path.join("config.xml");
+        let document = files::read_config(&config, &db.owner.path)?;
+        let plan = Plan {
+            config,
+            bin: root.join("never-spawn"),
+            ports: Ports::from_config(&document.text, &db.owner.path)?,
+            revision: document.revision,
+            users_revision: db.users_revision()?,
+        };
+        fs::write(file.path, format!("{}\n", file.text))?;
+        assert_eq!(
+            db.start_server(plan, ServiceAction::Start)
+                .unwrap_err()
+                .code,
+            "conflict"
+        );
+        assert!(db.status()?.pid.is_none());
     }
     Ok(())
 }

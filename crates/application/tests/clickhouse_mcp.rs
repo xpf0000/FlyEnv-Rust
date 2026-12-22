@@ -170,6 +170,12 @@ fn lifecycle() {
         "clickhouse.configSave",
         json!({"text":config,"revision":defaults["revision"]}),
     );
+    c.call(
+        "start_service",
+        json!({"flag":"clickhouse","version":VERSION}),
+        true,
+    );
+    assert!(c.api("clickhouse.status", json!({}))["pid"].is_null());
     drop((http, tcp));
     let mut last = Value::Null;
     for op in ["start_service", "restart_service"] {

@@ -160,8 +160,9 @@ pub(super) fn validate_locations(document: &roxmltree::Document<'_>, root: &Path
         {
             return Err(Error::new("config", format!("Duplicate ClickHouse {name}")));
         }
-        if name == "users_config"
-            && root.join(node.text().unwrap_or_default().trim()) != root.join(USERS)
+        if name == "user_directories"
+            || name == "users_config"
+                && root.join(node.text().unwrap_or_default().trim()) != root.join(USERS)
         {
             return Err(Error::new("config", "Use the managed ClickHouse users.xml"));
         }

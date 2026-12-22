@@ -275,6 +275,15 @@ fn verified_release_is_published_and_removed_without_data() {
     )
     .unwrap();
     let version = "26.3.77.6-lts";
+    // The rotating upstream feed may no longer list this historical LTS.
+    // Pin the catalog only. Asset metadata and SHA-256 still come from GitHub.
+    let catalog_dir = root.join("clickhouse/cache");
+    fs::create_dir_all(&catalog_dir).unwrap();
+    fs::write(
+        catalog_dir.join("versions-mac-arm64.json"),
+        format!("[\"{version}\"]"),
+    )
+    .unwrap();
     let rows = app.catalog().unwrap();
     let selected = rows.iter().find(|row| row.version == version).unwrap();
     assert!(!selected.installed && !selected.managed);
@@ -282,6 +291,9 @@ fn verified_release_is_published_and_removed_without_data() {
     let cached = env::var_os("FLYENV_TEST_CLICKHOUSE_ARCHIVE");
     if let Some(archive) = &cached {
         fs::copy(archive, &cache).unwrap();
+    } else {
+        // Reject a corrupt cache hit before downloading the real release.
+        fs::write(&cache, b"not a ClickHouse executable").unwrap();
     }
     app.install(version).unwrap();
     let deadline = Instant::now() + Duration::from_secs(900);

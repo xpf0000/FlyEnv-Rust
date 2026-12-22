@@ -1,6 +1,6 @@
 import { Image, openUrl, reduceMotion, signal, Text, View } from "nsh"
 import { Button } from "nsh/base"
-import type { Installation } from "../../bridge"
+import { BackendError, type Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
@@ -12,7 +12,7 @@ import { managedArchiveSource } from "../../components/VersionManager/ManagedArc
 import { versionTabs } from "../../components/VersionManager/Navigation"
 import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
-import { fail } from "../../core/Notification"
+import { messageError } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import { createDocuments } from "./Documents"
 import type { Operations } from "./Wire"
@@ -20,8 +20,17 @@ import type { Operations } from "./Wire"
 registerMessages("clickhouse", {
   openPanel: ["Open CH-UI", "打开 CH-UI"],
   logs: ["Log", "日志"],
+  portUnavailable: ["{name} cannot use port {port}", "{name} 无法使用端口 {port}"],
   empty: ["No Data", "暂无数据"],
 })
+
+function report(error: unknown) {
+  if (error instanceof BackendError && error.code === "port") {
+    const match = /^(ClickHouse|CH-UI) port (\d+):/.exec(error.message)
+    if (match) return messageError(t("clickhouse.portUnavailable", { name: match[1], port: match[2] }))
+  }
+  messageError(error)
+}
 
 export function createClickHouseModule() {
   return lazyService({
@@ -31,6 +40,7 @@ export function createClickHouseModule() {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("clickhouse")
     const table = serviceInstallationTable("clickhouse", "ClickHouse", client, current, {
+      onError: report,
       switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
     })
     const { list, provider } = table
@@ -56,7 +66,7 @@ export function createClickHouseModule() {
         if (current() && after?.state === "running" && after.pid === before.pid &&
           after.generation === before.generation) await openUrl(url)
       } catch (error) {
-        fail(error)
+        if (current()) report(error)
       } finally {
         opening.set(false)
       }

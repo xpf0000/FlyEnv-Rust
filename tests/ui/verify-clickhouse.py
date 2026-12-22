@@ -137,8 +137,8 @@ def verify(base, binaries, output, archive=None, panel=None):
                 occupant.bind(("127.0.0.1", 3488))
                 occupant.listen()
                 step(press("clickhouse-web")
-                     + 'await app.waitUntil(()=>app.texts().some(text=>text.includes("CH-UI port 3488")), {timeout:60000})\n'
-                     + shot("en-clickhouse-panel-retry") + press("notice-close"))
+                     + 'await app.waitUntil(()=>app.texts().some(text=>text.includes("CH-UI cannot use port 3488")), {timeout:60000})\n'
+                     + shot("en-clickhouse-panel-retry") + press("message-close"))
             step(press("clickhouse-web"))
             deadline = time.monotonic() + 90
             while True:
