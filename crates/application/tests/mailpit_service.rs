@@ -487,3 +487,113 @@ fn log_confirmation_survives_config_changes_and_file_rotation() {
         "second log"
     );
 }
+
+#[test]
+#[ignore = "requires real Mailpit and openssl"]
+fn private_tls_pop3_and_named_start() {
+    let bins: Vec<_> =
+        env::split_paths(&env::var_os("FLYENV_TEST_MAILPIT_BINS").unwrap()).collect();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let app = AppContext::open(root.clone()).unwrap();
+    let dirs: Vec<_> = bins.iter().map(|bin| bin.parent().unwrap()).collect();
+    let rows = call(&app, "mailpit.scan", json!({"dirs":dirs}));
+    assert!(rows.as_array().unwrap().len() >= 2);
+    call(
+        &app,
+        "mailpitPreferences.save",
+        json!({"selected":bins[0],"dirs":dirs,"notes":{}}),
+    );
+    let inputs = root.join("mailpit/inputs");
+    assert!(
+        std::process::Command::new("/usr/bin/openssl")
+            .current_dir(&inputs)
+            .args([
+                "req",
+                "-x509",
+                "-newkey",
+                "rsa:2048",
+                "-nodes",
+                "-subj",
+                "/CN=localhost",
+                "-days",
+                "1",
+                "-keyout",
+                "key.pem",
+                "-out",
+                "cert.pem"
+            ])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    fs::write(inputs.join("auth"), "fixture:local-only\n").unwrap();
+    let (ui, smtp) = free_ports();
+    let pop = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = pop.local_addr().unwrap().port();
+    let text = format!(
+        "MP_UI_BIND_ADDR=127.0.0.1:{ui}\nMP_SMTP_BIND_ADDR=127.0.0.1:{smtp}\nMP_POP3_BIND_ADDR=127.0.0.1:{port}\nMP_POP3_AUTH_FILE=inputs/auth\nMP_UI_TLS_CERT=inputs/cert.pem\nMP_UI_TLS_KEY=inputs/key.pem\nMP_SMTP_TLS_CERT=inputs/cert.pem\nMP_SMTP_TLS_KEY=inputs/key.pem\nMP_SMTP_REQUIRE_TLS=true\nMP_TAG=fixture=subject:fixture\nMP_MAX_AGE=2d\n"
+    );
+    let revision = call(&app, "mailpit.configRead", json!({}))["revision"].clone();
+    for bad in [
+        "MP_TAG=fixture",
+        "MP_POP3_AUTH_FILE=../auth",
+        "MP_SMTP_REQUIRE_STARTTLS=true",
+        "MP_POP3_TLS_KEY=inputs/key.pem",
+    ] {
+        assert!(
+            app.request(
+                "mailpit.configSave",
+                &json!({"revision":revision,"text":format!("{text}{bad}\n")}).to_string()
+            )
+            .is_err()
+        );
+    }
+    call(
+        &app,
+        "mailpit.configSave",
+        json!({"revision":revision,"text":text}),
+    );
+    let target = json!({"bin":bins[1]});
+    assert!(
+        app.request("mailpit.startVersion", &target.to_string())
+            .unwrap_err()
+            .to_string()
+            .contains(&port.to_string())
+    );
+    drop(pop);
+    let running = call(&app, "mailpit.startVersion", target);
+    assert_eq!(running["bin"], json!(bins[1]));
+    assert_eq!(
+        call(&app, "mailpit.ext.webUrl", json!({})),
+        format!("https://127.0.0.1:{ui}/")
+    );
+    let mut client = BufReader::new(TcpStream::connect(("127.0.0.1", port)).unwrap());
+    client
+        .get_ref()
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    for command in [
+        "",
+        "USER fixture\r\n",
+        "PASS local-only\r\n",
+        "STAT\r\n",
+        "QUIT\r\n",
+    ] {
+        client.get_mut().write_all(command.as_bytes()).unwrap();
+        let mut answer = String::new();
+        client.read_line(&mut answer).unwrap();
+        assert!(answer.starts_with("+OK"), "{answer}");
+    }
+    println!(
+        "TLS Web {ui}, SMTP TLS {smtp}, POP3 auth + STAT {port}, PID {}",
+        running["pid"]
+    );
+    call(&app, "mailpit.stop", json!({}));
+    assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    assert_eq!(
+        call(&app, "mailpitPreferences.get", json!({}))["selected"],
+        json!(bins[0])
+    );
+}

@@ -4,7 +4,7 @@ use flyenv_module_api::service::{Phase, ServiceAction, ServiceStatus};
 use flyenv_platform::{command::check_active, process::OwnedProcess};
 use std::{
     fs::File,
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Write},
     net::{Ipv4Addr, TcpListener},
     process::Command,
     thread,
@@ -16,9 +16,31 @@ pub(super) struct Plan {
     pub settings: settings::Settings,
     work: tempfile::TempDir,
 }
+trait Probe: Read + Write {}
+impl<T: Read + Write> Probe for T {}
+
 impl Plan {
+    fn connection(pid: u32, port: u16, tls: bool) -> Result<Box<dyn Probe>> {
+        let socket = owned_connection(pid, port)?;
+        if !tls {
+            return Ok(Box::new(socket));
+        }
+        // Readiness only, no credentials or messages. The socket is already
+        // attributed to our child. Local test certificates may be self-signed.
+        let tls = native_tls::TlsConnector::builder()
+            .use_sni(false)
+            .danger_accept_invalid_certs(true)
+            .danger_accept_invalid_hostnames(true)
+            .build()
+            .map_err(|e| Error::new("ready", e))?;
+        Ok(Box::new(
+            tls.connect("localhost", socket)
+                .map_err(|e| Error::new("ready", e))?,
+        ))
+    }
+
     fn ready(&self, pid: u32) -> Result<()> {
-        let mut http = owned_connection(pid, self.settings.ui)?;
+        let mut http = Self::connection(pid, self.settings.ui, self.settings.tls("UI"))?;
         write!(
             http,
             "GET {}readyz HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n",
@@ -29,7 +51,14 @@ impl Plan {
         if response.split_whitespace().nth(1) != Some("200") {
             return Err(Error::new("ready", "Mailpit Web UI has not become ready"));
         }
-        let mut smtp = BufReader::new(owned_connection(pid, self.settings.smtp)?);
+        let mut smtp = BufReader::new(Self::connection(
+            pid,
+            self.settings.smtp,
+            self.settings
+                .env
+                .get("MP_SMTP_REQUIRE_TLS")
+                .is_some_and(|v| v == "true"),
+        )?);
         response.clear();
         smtp.read_line(&mut response)?;
         if !response.starts_with("220 ") {
@@ -40,6 +69,14 @@ impl Plan {
         smtp.read_line(&mut response)?;
         if !response.starts_with("250-") && !response.starts_with("250 ") {
             return Err(Error::new("ready", "Mailpit SMTP EHLO failed"));
+        }
+        if let Some(port) = self.settings.pop3 {
+            let mut pop = BufReader::new(Self::connection(pid, port, self.settings.tls("POP3"))?);
+            response.clear();
+            pop.read_line(&mut response)?;
+            if !response.starts_with("+OK") {
+                return Err(Error::new("ready", "Mailpit POP3 greeting unavailable"));
+            }
         }
         Ok(())
     }
@@ -207,10 +244,10 @@ impl ServiceProvider for MailpitModule {
         let settings = self.settings()?;
         let current = lock(&self.runtime)?
             .as_ref()
-            .map(|p| [p.settings.ui, p.settings.smtp]);
-        let reservations = [settings.ui, settings.smtp]
-            .into_iter()
-            .filter(|port| current.is_none_or(|ports| !ports.contains(port)))
+            .map(|p| p.settings.ports().collect::<Vec<_>>());
+        let reservations = settings
+            .ports()
+            .filter(|port| current.as_ref().is_none_or(|ports| !ports.contains(port)))
             .map(|port| {
                 TcpListener::bind((Ipv4Addr::LOCALHOST, port))
                     .map_err(|e| Error::new("listen", format!("Cannot bind 127.0.0.1:{port}: {e}")))

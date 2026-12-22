@@ -2158,6 +2158,8 @@ dependencies = [
  "flyenv-platform",
  "flyenv-shared",
  "libc",
+ "native-tls",
+ "reqwest",
  "serde",
  "tempfile",
 ]

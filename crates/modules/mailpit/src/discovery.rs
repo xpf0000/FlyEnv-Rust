@@ -11,7 +11,54 @@ pub(super) struct Install {
     pub version: String,
     pub identity: Fingerprint,
 }
+pub(super) fn probe_in(bin: &Path, home: &Path) -> std::process::Command {
+    let mut cmd = std::process::Command::new(bin);
+    cmd.current_dir(home)
+        .env_clear()
+        .env("HOME", home)
+        .env("TMPDIR", home)
+        .env("PATH", "/usr/bin:/bin")
+        .env("MP_DISABLE_VERSION_CHECK", "true")
+        .env("HTTP_PROXY", "http://127.0.0.1:9")
+        .env("HTTPS_PROXY", "http://127.0.0.1:9");
+    cmd
+}
+
+pub(super) fn parse_version(output: std::process::Output) -> Result<String> {
+    if !output.status.success() {
+        return Err(Error::new(
+            "version",
+            "Mailpit offline version probe failed",
+        ));
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let (prefix, _) = text
+        .trim()
+        .split_once(" compiled with ")
+        .ok_or_else(|| Error::new("version", "Expected a Mailpit version banner"))?;
+    let (name, version) = prefix
+        .rsplit_once(" v")
+        .ok_or_else(|| Error::new("version", "Expected mailpit vX.Y.Z"))?;
+    if Path::new(name).file_name() != Some(std::ffi::OsStr::new("mailpit"))
+        || version_components(version).is_none()
+    {
+        return Err(Error::new(
+            "version",
+            "Expected the Mailpit executable version",
+        ));
+    }
+    Ok(version.to_owned())
+}
+
 impl InstallationProvider for MailpitModule {
+    fn installation_revision(&self) -> u64 {
+        self.packages
+            .revision
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+    fn check_command_target(&self, bin: &Path) -> Result<()> {
+        self.verified_version(bin).map(|_| ())
+    }
     fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
         scan::with_deadline(scan::deadline(), || {
             self.environment.generation();
@@ -33,66 +80,43 @@ impl InstallationProvider for MailpitModule {
             alternatives: &[],
             system_roots: &[],
         };
-        let candidates =
-            discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)?;
+        let packages = self.owner.path.join(releases::MailpitRelease::DIRECTORY);
+        let candidates = discover_with_layout(
+            layout,
+            Some(&packages),
+            dirs,
+            &permit,
+            &self.environment,
+            batch,
+        )?;
         let mut report = InstallationScan::default();
         let mut verified = BTreeMap::new();
         for c in candidates {
+            permit.check()?;
+            if (c.source == "PoC" || c.bin.starts_with(&packages))
+                && !Packages::<releases::MailpitRelease>::owned_bin(&packages, &c.bin)
+            {
+                continue;
+            }
             let version = self
                 .cache
-                .version(
+                .probe_with_fingerprint(
                     &c.bin,
-                    "mailpit/version-offline/1",
+                    "mailpit/version-offline/2",
                     || permit.check(),
-                    |s| version_components(s).is_some(),
+                    |s: &String| version_components(s).is_some(),
                     |bin| {
                         let home = self.owner.create_subdirectory(Path::new("home"))?;
                         let probe = |args: &[&str]| {
-                            let mut cmd = std::process::Command::new(bin);
-                            cmd.current_dir(&home)
-                                .env_clear()
-                                .env("HOME", &home)
-                                .env("TMPDIR", &home)
-                                .env("PATH", "/usr/bin:/bin")
-                                .env("MP_DISABLE_VERSION_CHECK", "true")
-                                .env("HTTP_PROXY", "http://127.0.0.1:9")
-                                .env("HTTPS_PROXY", "http://127.0.0.1:9")
-                                .args(args);
+                            let mut cmd = probe_in(bin, &home);
+                            cmd.args(args);
                             permit.command_output(&mut cmd, std::time::Duration::from_secs(5))
                         };
-                        let mut output = probe(&["version", "--no-release-check"])?;
-                        if !output.status.success()
-                            && String::from_utf8_lossy(&output.stderr).contains("unknown flag")
-                        {
-                            output = probe(&["version"])?;
-                        }
-                        if !output.status.success() {
-                            return Err(Error::new(
-                                "version",
-                                "Mailpit offline version probe failed",
-                            ));
-                        }
-                        let text = String::from_utf8_lossy(&output.stdout);
-                        let (prefix, _) =
-                            text.trim().split_once(" compiled with ").ok_or_else(|| {
-                                Error::new("version", "Expected a Mailpit version banner")
-                            })?;
-                        let (name, version) = prefix
-                            .rsplit_once(" v")
-                            .ok_or_else(|| Error::new("version", "Expected mailpit vX.Y.Z"))?;
-                        if Path::new(name).file_name() != Some(std::ffi::OsStr::new("mailpit"))
-                            || version_components(version).is_none()
-                        {
-                            return Err(Error::new(
-                                "version",
-                                "Expected the Mailpit executable version",
-                            ));
-                        }
-                        Ok(version.to_owned())
+                        let first = probe(&["version", "--no-release-check"])?;
+                        parse_version(first).or_else(|_| parse_version(probe(&["version"])?))
                     },
                 )
-                .and_then(|version| {
-                    let identity = Fingerprint::read(&c.bin)?;
+                .map(|(version, identity)| {
                     verified.insert(
                         c.bin.clone(),
                         Install {
@@ -100,7 +124,7 @@ impl InstallationProvider for MailpitModule {
                             identity,
                         },
                     );
-                    Ok(version)
+                    version
                 });
             report.record(
                 Installation {
