@@ -4,17 +4,29 @@ mod discovery;
 mod document;
 use flyenv_core::service_output as output;
 mod readiness;
+mod releases;
 mod service;
 mod settings;
 mod storage;
 
-use flyenv_core::{service::OwnedService, version_preferences};
+use flyenv_core::{
+    download::{
+        Progress,
+        managed_zip::{Packages, Publisher},
+    },
+    service::OwnedService,
+    version_preferences,
+};
+
 use flyenv_module_api::{
+    download::ReleaseInfo,
     module::{
         CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
-        ModuleOperation, ServiceProvider, SoftwareModule,
+        ModuleOperation, ServiceProvider, SoftwareModule, VersionProvider,
     },
+    package_catalog::{BrewLookup, CatalogSpec},
     preferences::{VersionPreferences, VersionPreferencesProvider},
+    service::{Phase, ServiceAction},
 };
 use flyenv_platform::{
     discovery_env::DiscoveryEnvironment,
@@ -28,18 +40,29 @@ use std::{
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "minio",
-    capabilities: &["installations", "service", "check", "config", "logs"],
+    capabilities: &[
+        "installations",
+        "service",
+        "check",
+        "config",
+        "logs",
+        "versions",
+        "packageCatalog",
+    ],
 };
 pub struct MinioModule {
+    packages: Packages<releases::MinioRelease>,
     owner: ManagedDirectory,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
     verified: Mutex<BTreeMap<PathBuf, discovery::Install>>,
+    picked: Mutex<Option<storage::Grant>>,
     files: Mutex<()>,
     operation: Mutex<()>,
     service: Mutex<OwnedService>,
@@ -61,17 +84,42 @@ impl MinioModule {
         document::initialize(&owner.path)?;
         owner.mark_initialized()?;
         Ok(Self {
+            packages: Default::default(),
             owner,
             cache,
             environment,
             scans: Default::default(),
             verified: Default::default(),
+            picked: Default::default(),
             files: Default::default(),
             operation: Default::default(),
             service: Default::default(),
             runtime: Default::default(),
             output: Default::default(),
         })
+    }
+    fn remove_package(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
+        self.packages.remove(
+            &self.owner,
+            &self.operation,
+            version,
+            identity,
+            |dir, verify| {
+                let active = self.status()?;
+                if matches!(
+                    active.state,
+                    Phase::Starting | Phase::Running | Phase::Stopping
+                ) && active.bin.as_ref().is_some_and(|bin| bin.starts_with(dir))
+                {
+                    if active.state != Phase::Running || identity.is_none() {
+                        return Err(Error::new("running", "Stop MinIO before removal"));
+                    }
+                    verify()?;
+                    self.stop(ServiceAction::Stop)?;
+                }
+                Ok(())
+            },
+        )
     }
     fn verified_version(&self, bin: &Path) -> Result<String> {
         let rows = lock(&self.verified)?;
@@ -129,6 +177,21 @@ impl SoftwareModule for MinioModule {
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
     }
+    fn versions(&self) -> Option<&dyn VersionProvider> {
+        Some(self)
+    }
+    fn package_catalog(&self) -> Option<CatalogSpec> {
+        Some(CatalogSpec {
+            package: "minio",
+            port_package: None,
+            brew_lookup: BrewLookup::Direct,
+            row_actions: true,
+            official_brew: None,
+            port_description: "",
+            port_version: None,
+            port_companions: None,
+        })
+    }
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
     }
@@ -146,6 +209,9 @@ impl SoftwareModule for MinioModule {
     }
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
+    }
+    fn picked_service_data_directory(&self, bin: &Path, path: &Path) -> Result<PathBuf> {
+        self.pick_storage(bin, path)
     }
     fn service_data_directory(&self, bin: &Path) -> Result<PathBuf> {
         Ok(self.storage(bin)?.path)
@@ -182,14 +248,47 @@ impl SoftwareModule for MinioModule {
         ]
     }
     fn shutdown(&self) -> Result<()> {
+        let transfer = self.packages.transfer.shutdown(Duration::from_secs(5));
         let _guard = lock(&self.operation)?;
         self.stop(flyenv_module_api::service::ServiceAction::Stop)
-            .map(|_| ())
+            .and(transfer)
     }
 }
 impl Drop for MinioModule {
     fn drop(&mut self) {
         let _ = self.shutdown();
+    }
+}
+
+impl VersionProvider for MinioModule {
+    fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
+        self.packages.catalog(&self.owner)
+    }
+    fn install(&self, version: &str) -> Result<Progress> {
+        self.packages.install(&self.owner, version)
+    }
+    fn progress(&self) -> Result<Progress> {
+        self.packages.transfer.snapshot()
+    }
+    fn cancel(&self) -> Result<Progress> {
+        self.packages.transfer.cancel()
+    }
+    fn requires_delete_phrase(&self) -> bool {
+        true
+    }
+
+    fn uninstall(&self, version: &str) -> Result<()> {
+        if let Some(warning) = self.remove_package(version, None)? {
+            Err(Error::new("cleanup", warning))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn uninstall_confirmed(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
+        let identity = identity
+            .ok_or_else(|| Error::new("ownership", "Refresh the MinIO release before removal"))?;
+        self.remove_package(version, Some(identity))
     }
 }
 

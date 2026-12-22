@@ -1,7 +1,7 @@
-import { cleanup, computed, effect, Scroll, signal, Text, View, windowSize } from "nsh"
-import { Button } from "nsh/base"
+import { cleanup, computed, effect, reduceMotion, Scroll, signal, Text, View, windowSize } from "nsh"
+import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger, Button } from "nsh/base"
 import { fail } from "../../core/Notification"
-import { Check, ChoiceField, Glyph, faint, Field, outline, Tip } from "../UI/index"
+import { Check, ChoiceField, Glyph, faint, font, Field, outline, Tip } from "../UI/index"
 import { t } from "../../lang/index"
 import type { DocumentController } from "../../core/Module/DocumentController"
 interface Entry { value: string; complex: boolean }
@@ -10,6 +10,7 @@ interface FieldsProps<K extends string> {
   document: DocumentController
   setValid(valid: boolean): void
   names: readonly K[]
+  groups?: readonly { title: string; names: readonly K[] }[]
   defaults: Record<K, string>
   inspect(text: string): { entries: ReadonlyMap<K, Entry>; insertion?: number }
   edit(text: string, name: K, value: string | null): string
@@ -84,85 +85,107 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
       if (alive) choosing.set(false)
     }
   }
+  const expanded = signal(p.groups?.map(group => group.title) ?? [])
+  const grid = (names: readonly K[]) => (
+    <View
+      class={"flex-row flex-wrap gap-4" + (p.groups ? " pb-[25px]" : "")}
+      onLayout={({ bounds }) => width.set(bounds.size.width)}
+    >
+      <Each of={names} key={(name) => name}>
+        {(name) => (
+          <View class={outline + (p.drawer || p.userFile ? " min-w-0 shadow-md" : " min-w-0")} style={{ width: Math.max(1, cardWidth()) }}>
+            <View class={"flex-row items-center justify-between gap-1 border-b border-border " +
+              (p.userFile ? "px-3 h-[61px]" : p.drawer ? "px-5 h-[69px]" : "px-3 min-h-[60px]")}>
+              <Check drawer={p.drawer} compact={p.userFile}
+                label={name()}
+                checked={parsed().entries.has(name())}
+                disabled={readOnly(name())}
+                onChange={(on) => toggle(name(), on)}
+              />
+              <View focusable accessibilityLabel={p.hint(name())}
+                tooltip={<Tip fileTool text={p.hint(name())} />} class="opacity-70">
+                <Glyph name="Question" size={15} />
+              </View>
+            </View>
+            <View class="p-5">
+              <If
+                when={!!p.choices?.[name()]}
+                else={
+                  <View class="flex-row h-8">
+                    <Field
+                      id={"common-" + name()}
+                      masked={p.masked === name()}
+                      label={name()}
+                      placeholder={p.blankPlaceholder ? "" : name()}
+                      value={value(name())}
+                      disabled={readOnly(name()) || !parsed().entries.has(name())}
+                      onChange={(v) => change(name(), v)}
+                    />
+                    <If when={!!p.file?.names.has(name())}>
+                      <Button testID={"common-browse-" + name()} accessibilityLabel={t("open") + " " + name()}
+                        disabled={choosing() || readOnly(name()) || !parsed().entries.has(name())}
+                        onPress={() => void browse(name())}
+                        class="h-8 w-[46px] items-center justify-center rounded-r border border-input bg-form-nav disabled:opacity-50">
+                        <Glyph name="folder" size={14} />
+                      </Button>
+                    </If>
+                  </View>
+                }
+              >
+                <ChoiceField drawer={p.drawer} dropdown={p.userFile}
+                  id={"common-" + name()}
+                  label={name()}
+                  fill
+                  items={p.choices?.[name()] ?? []}
+                  disabled={readOnly(name()) || !parsed().entries.has(name())}
+                  value={value(name())}
+                  onChange={(v) => change(name(), v)}
+                />
+              </If>
+              <If
+                when={
+                  !!parsed().entries.get(name())?.complex || incomplete()[name()] !== undefined
+                }
+              >
+                <Text class={faint}>
+                  {t(
+                    incomplete()[name()] === undefined
+                      ? "commonReadOnly"
+                      : "commonInvalid",
+                  )}
+                </Text>
+              </If>
+            </View>
+          </View>
+        )}
+      </Each>
+    </View>
+  )
   return (
     <Scroll class="flex-1">
       <View class={p.drawer ? "p-2" : "p-6 gap-3"}>
         <If when={!editable()}>
           <Text class={faint}>{t("commonReadOnly")}</Text>
         </If>
-        <View
-          class="flex-row flex-wrap gap-4"
-          onLayout={({ bounds }) => width.set(bounds.size.width)}
-        >
-          <Each of={p.names} key={(name) => name}>
-            {(name) => (
-              <View class={outline + (p.drawer || p.userFile ? " min-w-0 shadow-md" : " min-w-0")} style={{ width: Math.max(1, cardWidth()) }}>
-                <View class={"flex-row items-center justify-between gap-1 border-b border-border " +
-                  (p.userFile ? "px-3 h-[61px]" : p.drawer ? "px-5 h-[69px]" : "px-3 min-h-[60px]")}>
-                  <Check drawer={p.drawer} compact={p.userFile}
-                    label={name()}
-                    checked={parsed().entries.has(name())}
-                    disabled={readOnly(name())}
-                    onChange={(on) => toggle(name(), on)}
-                  />
-                  <View focusable accessibilityLabel={p.hint(name())}
-                    tooltip={<Tip fileTool text={p.hint(name())} />} class="opacity-70">
-                    <Glyph name="Question" size={15} />
-                  </View>
-                </View>
-                <View class="p-5">
-                  <If
-                    when={!!p.choices?.[name()]}
-                    else={
-                      <View class="flex-row h-8">
-                        <Field
-                          id={"common-" + name()}
-                          masked={p.masked === name()}
-                          label={name()}
-                          placeholder={p.blankPlaceholder ? "" : name()}
-                          value={value(name())}
-                          disabled={readOnly(name()) || !parsed().entries.has(name())}
-                          onChange={(v) => change(name(), v)}
-                        />
-                        <If when={!!p.file?.names.has(name())}>
-                          <Button testID={"common-browse-" + name()} accessibilityLabel={t("open") + " " + name()}
-                            disabled={choosing() || readOnly(name()) || !parsed().entries.has(name())}
-                            onPress={() => void browse(name())}
-                            class="h-8 w-[46px] items-center justify-center rounded-r border border-input bg-form-nav disabled:opacity-50">
-                            <Glyph name="folder" size={14} />
-                          </Button>
-                        </If>
-                      </View>
-                    }
-                  >
-                    <ChoiceField drawer={p.drawer} dropdown={p.userFile}
-                      id={"common-" + name()}
-                      label={name()}
-                      fill
-                      items={p.choices?.[name()] ?? []}
-                      disabled={readOnly(name()) || !parsed().entries.has(name())}
-                      value={value(name())}
-                      onChange={(v) => change(name(), v)}
-                    />
-                  </If>
-                  <If
-                    when={
-                      !!parsed().entries.get(name())?.complex || incomplete()[name()] !== undefined
-                    }
-                  >
-                    <Text class={faint}>
-                      {t(
-                        incomplete()[name()] === undefined
-                          ? "commonReadOnly"
-                          : "commonInvalid",
-                      )}
-                    </Text>
-                  </If>
-                </View>
-              </View>
-            )}
-          </Each>
-        </View>
+        <If when={!!p.groups} else={grid(p.names)}>
+          <Accordion multiple value={expanded()} onChange={({ value }) => expanded.set(value)}>
+            <Each of={p.groups ?? []} key={group => group.title}>{group =>
+              <AccordionItem value={group().title} class="border-t border-border">
+                <AccordionHeader>
+                  <AccordionTrigger testID={"common-group-" + group().title}
+                    class="h-12 flex-row items-center justify-between focus-visible:ring-2 focus-visible:ring-ring">
+                    <Text class={font}>{group().title}</Text>
+                    <View class={"mr-1.5 size-[7px] rotate-45 border-disabled border-r " +
+                      (expanded().includes(group().title) ? "border-b" : "border-t")} />
+                  </AccordionTrigger>
+                </AccordionHeader>
+                <AccordionPanel reveal={!reduceMotion()} keepMounted accessibilityLabel={group().title}>
+                  {grid(group().names)}
+                </AccordionPanel>
+              </AccordionItem>
+            }</Each>
+          </Accordion>
+        </If>
       </View>
     </Scroll>
   )

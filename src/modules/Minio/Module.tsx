@@ -1,4 +1,11 @@
-import { cleanup, effect, openUrl, signal, Text, View } from "nsh"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
+import VersionManager from "../../components/VersionManager/Index"
+import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
+import { PackageSources } from "../../components/VersionManager/PackageSources"
+import { versionTabs } from "../../components/VersionManager/Navigation"
+import { Common } from "./Common"
+import { cleanup, platform, effect, openUrl, signal, Text, View } from "nsh"
 import { Button } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -11,12 +18,14 @@ import { Action, button, confirm, Empty, Field, IconButton, Segments, Tip } from
 import { lazyService } from "../../core/Module/LazyService"
 import { DocumentController } from "../../core/Module/DocumentController"
 import { serviceTargets } from "../../core/Module/StartupTargets"
-import { fail, notify } from "../../core/Notification"
+import { fail, messageError, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import type { Installation } from "../../bridge"
 import type { Operations, Storage } from "./Wire"
 
 registerMessages("minio", {
+  exited: ["MinIO stopped unexpectedly", "MinIO 意外退出"],
+  cleanup: ["MinIO was removed. Some files remain.", "已移除 MinIO，仍有部分文件需要清理。"],
   web: ["Open MinIO Console", "打开 MinIO 控制台"],
   copyUsername: ["Copy username", "复制用户名"],
   copyPassword: ["Copy password", "复制密码"],
@@ -24,6 +33,7 @@ registerMessages("minio", {
   openFolder: ["Open object data directory", "打开对象存储目录"],
   change: ["Change directory", "更改目录"],
   choose: ["Choose folder", "选择文件夹"],
+  adopt: ["Use this directory with the selected MinIO release? Starting MinIO may update its objects and metadata. Back up existing data first.", "确认将此目录用于所选 MinIO 版本？启动可能更新已有对象和元数据，请先备份。"],
   apply: ["Apply directory", "应用目录"],
   private: ["Private volumes", "私有存储目录"],
   folderName: ["Directory name or private path", "目录名或私有路径"],
@@ -68,6 +78,8 @@ function Selected(p: { client: Client; bin: string; logs?: boolean }) {
     if (pending() || !path.trim()) return
     pending.set(true)
     try {
+      if (path.startsWith("/") && !path.startsWith(target()?.root + "/") &&
+          (!await confirm(t("minio.apply"), path + "\n" + t("minio.adopt")) || !alive)) return
       const item = await p.client.specific("setStorage", { bin: p.bin, path })
       if (alive) {
         target.set(item)
@@ -82,7 +94,7 @@ function Selected(p: { client: Client; bin: string; logs?: boolean }) {
   }
   const pick = async () => {
     try {
-      const dir = await FlyEnv.chooseProjectDirectory()
+      const dir = await FlyEnv.chooseServiceDataDirectory("minio", p.bin)
       if (alive && dir) draft.set(dir)
     } catch (e) {
       if (alive) error.set(String(e))
@@ -94,7 +106,18 @@ function Selected(p: { client: Client; bin: string; logs?: boolean }) {
       else={
         <Empty
           label={error() || t("loading")}
-          action={<Action label={t("retry")} onPress={() => void load()} />}
+          action={
+            <View class="flex-row gap-2">
+              <Action label={t("retry")} onPress={() => void load()} />
+              <If when={!p.logs && !!error()}>
+                <Action label={t("minio.choose")} disabled={pending()} onPress={async () => {
+                  draft.set("")
+                  await pick()
+                  if (alive && draft()) await change(draft())
+                }} />
+              </If>
+            </View>
+          }
         />
       }
     >
@@ -191,7 +214,7 @@ function Selected(p: { client: Client; bin: string; logs?: boolean }) {
   )
 }
 
-export function createMinioModule() {
+export function createMinioModule(sessions: TerminalSessions) {
   return lazyService(
     {
       typeFlag: "minio",
@@ -202,15 +225,50 @@ export function createMinioModule() {
       isService: true,
       isTray: true,
       platforms: ["macOS", "Linux"],
-      capabilities: ["installations", "service", "check", "config", "logs"],
+      capabilities: ["installations", "service", "check", "config", "logs", "versions", "packageCatalog"],
     },
     (current) => {
       const client = new ModuleClient<Installation, Operations>("minio")
-      const { list, provider } = serviceInstallationTable("minio", "MinIO", client, current, {
-        switchVersion: (bin) => client.control("start", bin),
+      const table = serviceInstallationTable("minio", "MinIO", client, current, {
+        selectFirst: true, bindRowStop: true, onError: messageError,
+        switchVersion: bin => client.control("start", bin),
       })
-      const tab = signal("service"),
-        web = signal<string | null>(null),
+      const { list, provider } = table
+      provider.keepColumns = true
+      // A failed command is already reported by the table. Several monitors can
+      // await the same poll, so report an unexpected exit once per running PID.
+      const exited = signal<number | null>(null)
+      const refresh = list.refreshStatus
+      list.refreshStatus = async () => {
+        const before = list.service()
+        if (!await refresh() || !current()) return false
+        const after = list.service()
+        if (before?.state === "running" && after?.state === "error" && after.error &&
+            before.generation === after.generation && exited() !== after.generation && !list.serviceBusy()) {
+          exited.set(after.generation)
+          messageError(after.error, "minio.exited")
+        }
+        return true
+      }
+      if (provider.service) {
+        const status = provider.service.status
+        provider.service.status = () => {
+          const row = status()
+          return row?.state === "error" && list.service()?.generation === exited() ? { ...row, error: null } : row
+        }
+      }
+      const navigation = versionTabs(true)
+      const { source, removal } = managedArchiveSource("minio", "MinIO", client, table, { current })
+      const Removal = removal.view
+      const catalogs = new PackageSources(platform.os, platform.os === "macos", client, ["brew"])
+      const operations = new CatalogOperations(sessions, catalogs, {
+        module: "minio", label: "MinIO", inlineBrew: true, installed: list.refreshAfterChange,
+      })
+      const versions = {
+        catalogs, operations, static: platform.os === "macos" ? source : undefined,
+        homepage: { label: "MinIO", url: "https://github.com/minio/minio" },
+      }
+      const web = signal<string | null>(null),
         copying = signal(false)
       let observed = ""
       let generation = 0
@@ -248,8 +306,13 @@ export function createMinioModule() {
       }
       const openConsole = async () => {
         try {
+          const before = list.service()
+          if (!current() || before?.state !== "running" || list.serviceBusy()) return
           const url = await client.specific("consoleUrl", {})
-          if (current() && url) await openUrl(url)
+          if (!url || !current() || !await list.refreshStatus()) return
+          const after = list.service()
+          if (current() && after?.state === "running" && !list.serviceBusy() &&
+              before.generation === after.generation && before.pid === after.pid) await openUrl(url)
         } catch (e) {
           if (current()) fail(e)
         }
@@ -282,12 +345,12 @@ export function createMinioModule() {
             <View class="flex-1">
               {selected()}
               <ServiceManager
-                provider={provider}
+                provider={provider} onNavigate={navigation.choose} showServiceStatus={false}
                 tools={() => (
                   <If when={!!web()}>
                     <View class="flex-row items-center gap-1">
                       <IconButton
-                        id="minio-console"
+                        success size={20} id="minio-console"
                         name="http"
                         label={t("minio.web")}
                         onPress={() => void openConsole()}
@@ -311,6 +374,8 @@ export function createMinioModule() {
             </View>
           ),
         },
+        { id: "versions", title: () => t("versions"), page: () =>
+          <><VersionManager provider={versions} /><Removal /></> },
         {
           id: "config",
           title: () => t("config"),
@@ -322,6 +387,9 @@ export function createMinioModule() {
                 language="conf"
                 document={document}
                 tools={tools}
+                userFile={{reloadNeeded: () => false}}
+                documentation="https://github.com/minio/minio/blob/master/docs/config/README.md"
+                common={setValid => <Common document={document} setValid={setValid} />}
                 check={{
                   disabled: () => !list.selected() || list.serviceBusy(),
                   run: () => void list.serviceAction("check"),
@@ -332,9 +400,13 @@ export function createMinioModule() {
         },
         { id: "logs", title: () => t("minio.log"), page: () => selected(true) },
       ]
-      const scan = () => list.scan(false)
+      const scan = async () => {
+        const ok = await list.scan(false)
+        if (ok && current()) navigation.scanned(list.selected())
+        return ok
+      }
       return {
-        page: () => <ModulePage id="minio-tabs" tabs={tabs} selected={tab()} onChange={tab.set} />,
+        page: () => <ModulePage id="minio-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
         service: {
           running: list.running,
           disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
@@ -349,13 +421,18 @@ export function createMinioModule() {
         tick: () => {
           void list.refreshStatus()
         },
-        inUse: () => list.serviceInUse() || document.saving(),
+        inUse: () => list.serviceInUse() || document.saving() || operations.pending() ||
+          sessions.owns("minio") || source.busy() || source.active(),
         dirty: document.dirty,
         refreshInstalled: () => {
           void list.refreshAfterChange()
         },
         dispose: () => {
           generation++
+          operations.dispose()
+          catalogs.dispose()
+          removal.close()
+          source.dispose()
           list.invalidate()
         },
       }

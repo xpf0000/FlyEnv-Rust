@@ -52,7 +52,11 @@ app
       sqlProfiles = JSON.parse(fs.readFileSync(path.join(root, "mysql-family-profiles.json"), "utf8"))
     }
     if (process.env.FLYENV_CAPTURE_VIEWS === "app-log") names["/journal-fixture/app.log"] = "app.log"
-    if (process.env.FLYENV_CAPTURE_VIEWS === "minio") names["/visual-fixture/minio/minio.conf"] = "minio.conf"
+    if (process.env.FLYENV_CAPTURE_VIEWS === "minio") {
+      const current = JSON.parse(fs.readFileSync(path.join(root, "minio-rows.json")))[1]
+      names["/visual-fixture/minio/minio.conf"] = "minio.conf"
+      names[`/visual-fixture/minio/minio-${current.version}-start-error.log`] = "minio-error.log"
+    }
     if (process.env.FLYENV_CAPTURE_VIEWS === "postgresql") {
       const { base, rows } = JSON.parse(fs.readFileSync(path.join(root, "postgresql-profiles.json"), "utf8"))
       for (const row of rows) {

@@ -104,9 +104,11 @@ await build({
         return installedAdapters
       if (elasticsearch && from.includes("/Elasticsearch/Index.vue") && id === "../VersionManager/index.vue") return "\0closed-service-tab"
       if (mailpit && from.includes("/MailPit/Index.vue") && ["./Config.vue", "./Logs.vue", "../VersionManager/index.vue"].includes(id)) return "\0closed-service-tab"
-      if (minio && from.includes("/Minio/Index.vue")) {
-        if (id === "./setup") return installedAdapters
-        if (["./Config.vue", "./Logs.vue", "../VersionManager/index.vue"].includes(id)) return "\0closed-service-tab"
+      if (minio) {
+        if (from.includes("/Minio/Index.vue") && id === "./setup") return installedAdapters
+        if (from.includes("/VersionManager/index.vue") && ["./brew/index.vue", "./port/index.vue", "./sdkman/index.vue"].includes(id)) return "\0closed-service-tab"
+        if ((from.includes("/VersionManager/setup.ts") && id === "./brew/Controller")
+            || (from.includes("/ServiceManager/delDialog.vue") && id === "./VersionDeleteController")) return installedAdapters
       }
       if(from.includes("/Memcached/Index.vue") && id==="../VersionManager/index.vue")return "\0closed-service-tab"
     },
@@ -188,7 +190,11 @@ await build({
         find: /^@\/(?:core\/(?:AppTool|Base)|util\/(?:Index|AsyncComponent|Element))$/,
         replacement: resolve("tools-adapters.mjs"),
       }] : []),
-      ...(minio ? [{find: /^(?:@\/util\/(?:File|NodeFn))$/, replacement: installedAdapters}] : []),
+      ...(minio ? [
+        {find: "@proof/service-page", replacement: resolve("src/render/components/Minio/Index.vue")},
+        {find: "@/util/Version", replacement: resolve("src/render/util/Version.ts")},
+        {find: /^@\/(?:util\/(?:File|NodeFn|InstalledVersionNote)|core\/VueExtend|components\/VersionManager\/(?:brew|port|sdkman)\/setup)$/, replacement: installedAdapters},
+      ] : []),
       ...(installedFixture ? [{
         find:/^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/ServiceManager\/(?:EXT\/store|Pgsql\/extension.vue)))$/,
         replacement:installedAdapters,

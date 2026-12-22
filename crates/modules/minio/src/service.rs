@@ -15,6 +15,7 @@ pub(super) struct Plan {
     cwd: PathBuf,
     revision: String,
     work: tempfile::TempDir,
+    volume: Arc<fs::File>,
 }
 impl MinioModule {
     pub(super) fn stop(&self, action: ServiceAction) -> Result<ServiceStatus> {
@@ -43,7 +44,14 @@ impl MinioModule {
         }
     }
     pub(super) fn web_url(&self) -> Result<Option<String>> {
-        self.with_console(None, |port, _| format!("http://127.0.0.1:{port}/"))
+        self.with_console(None, |port, settings| {
+            let scheme = if settings.tls.is_some() {
+                "https"
+            } else {
+                "http"
+            };
+            format!("{scheme}://127.0.0.1:{port}/")
+        })
     }
     pub(super) fn with_console<T>(
         &self,
@@ -67,6 +75,9 @@ impl MinioModule {
         let Some(port) = plan.settings.console else {
             return Ok(None);
         };
+        if expected_generation.is_some() && !plan.settings.root_enabled() {
+            return Err(Error::new("credential", "MinIO root access is disabled"));
+        }
         readiness::ready(pid, &plan.settings)?;
         let current = self.status()?;
         if current.state != Phase::Running || current.generation != state.generation {
@@ -83,8 +94,13 @@ impl MinioModule {
         if receipt.try_exists()? {
             fs::remove_file(&receipt)?;
         }
-        let certs = work.join("certs");
-        fs::create_dir_all(&certs)?;
+        let certs = if let Some(dir) = &plan.settings.certs {
+            dir.clone()
+        } else {
+            let dir = work.join("certs");
+            fs::create_dir_all(&dir)?;
+            dir
+        };
         let mut cmd = Command::new(&plan.bin);
         cmd.env_clear()
             .current_dir(&plan.cwd)
@@ -292,7 +308,16 @@ impl ServiceProvider for MinioModule {
         let work = tempfile::Builder::new()
             .prefix("server-")
             .tempdir_in(self.owner.create_subdirectory(Path::new("runtime"))?)?;
+        let volume = if let Some(prior) = current.as_ref().filter(|p| p.cwd == cwd) {
+            prior.volume.clone()
+        } else {
+            let dir = fs::File::open(&cwd)?;
+            dir.try_lock()
+                .map_err(|_| Error::new("inUse", "MinIO storage is in use"))?;
+            Arc::new(dir)
+        };
         let plan = Arc::new(Plan {
+            volume,
             bin: bin.into(),
             settings,
             cwd,

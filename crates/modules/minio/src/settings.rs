@@ -4,6 +4,8 @@ pub const USER: &str = "MINIO_ROOT_USER";
 pub const PASSWORD: &str = "MINIO_ROOT_PASSWORD";
 
 pub struct Settings {
+    pub certs: Option<PathBuf>,
+    pub tls: Option<Arc<rustls::ClientConfig>>,
     pub api: u16,
     pub console: Option<u16>,
     pub user: String,
@@ -34,8 +36,9 @@ pub fn project(text: &str, mut replace: impl FnMut(bool, &str, &str) -> String) 
         let active = body.trim_start().strip_prefix('#').unwrap_or(body);
         if let Some((name, original)) = assignment(active)
             && matches!(name, USER | PASSWORD)
+            && let Some(equal) = body.find('=')
         {
-            let split = body.find('=').expect("matched assignment") + 1;
+            let split = equal + 1;
             let value = &body[split..];
             let leading = value.len() - value.trim_start().len();
             let suffix = &value[leading..];
@@ -102,7 +105,54 @@ pub fn restored(raw: &str, draft: &str) -> Result<String> {
     }
     Ok(result)
 }
+// Trust only the chosen local certificate chain. rustls also verifies the
+// loopback IP SAN before sending any authenticated S3 request.
+fn tls_config(dir: &Path) -> Result<Option<Arc<rustls::ClientConfig>>> {
+    use rustls::{
+        ClientConfig, RootCertStore,
+        pki_types::{CertificateDer, pem::PemObject},
+    };
+    let invalid = || {
+        Error::new(
+            "config",
+            "Choose a MinIO certificate directory with a valid public.crt and private.key pair",
+        )
+    };
+    if !dir.is_absolute() || !dir.is_dir() || dir.canonicalize()? != dir {
+        return Err(invalid());
+    }
+    let cert = dir.join("public.crt");
+    let key = dir.join("private.key");
+    if cert.is_symlink() || key.is_symlink() {
+        return Err(invalid());
+    }
+    if !cert.try_exists()? && !key.try_exists()? {
+        return Ok(None);
+    }
+    if !cert.is_file() || !key.is_file() || cert.metadata()?.len() > 1048576 {
+        return Err(invalid());
+    }
+    let mut roots = RootCertStore::empty();
+    for item in CertificateDer::pem_file_iter(cert).map_err(|_| invalid())? {
+        roots
+            .add(item.map_err(|_| invalid())?)
+            .map_err(|_| invalid())?;
+    }
+    if roots.is_empty() {
+        return Err(invalid());
+    }
+    let tls = ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    Ok(Some(Arc::new(tls)))
+}
 impl Settings {
+    pub fn root_enabled(&self) -> bool {
+        self.env
+            .get("MINIO_API_ROOT_ACCESS")
+            .is_none_or(|s| s != "off")
+    }
+
     pub fn parse(text: &str) -> Result<Self> {
         let mut env = BTreeMap::new();
         for line in text.lines() {
@@ -120,14 +170,35 @@ impl Settings {
                 ));
             }
             match name {
-                USER
-                | PASSWORD
-                | "MINIO_ADDRESS"
+                "MINIO_ADDRESS"
                 | "MINIO_CONSOLE_ADDRESS"
-                | "MINIO_BROWSER"
+                | "MINIO_CERTS_DIR"
+                | "MINIO_ROOT_USER"
+                | "MINIO_ROOT_PASSWORD"
                 | "MINIO_SITE_NAME"
-                | "MINIO_SITE_COMMENT" => {}
-                "MINIO_SITE_REGION" if value == "us-east-1" => {}
+                | "MINIO_SITE_REGION"
+                | "MINIO_SITE_COMMENT"
+                | "MINIO_STORAGE_CLASS_STANDARD"
+                | "MINIO_STORAGE_CLASS_RRS"
+                | "MINIO_BROWSER"
+                | "MINIO_DOMAIN"
+                | "MINIO_ETCD_ENDPOINTS"
+                | "MINIO_ETCD_PATH_PREFIX"
+                | "MINIO_API_REQUESTS_MAX"
+                | "MINIO_API_CLUSTER_DEADLINE"
+                | "MINIO_API_CORS_ALLOW_ORIGIN"
+                | "MINIO_API_REMOTE_TRANSPORT_DEADLINE"
+                | "MINIO_API_LIST_QUORUM"
+                | "MINIO_API_REPLICATION_PRIORITY"
+                | "MINIO_API_REPLICATION_MAX_WORKERS"
+                | "MINIO_API_TRANSITION_WORKERS"
+                | "MINIO_API_STALE_UPLOADS_EXPIRY"
+                | "MINIO_API_STALE_UPLOADS_CLEANUP_INTERVAL"
+                | "MINIO_API_DELETE_CLEANUP_INTERVAL"
+                | "MINIO_API_ODIRECT"
+                | "MINIO_API_ROOT_ACCESS"
+                | "MINIO_API_SYNC_EVENTS"
+                | "MINIO_API_OBJECT_MAX_VERSIONS" => {}
                 _ => {
                     return Err(Error::new(
                         "config",
@@ -137,6 +208,29 @@ impl Settings {
             }
             env.insert(name.to_owned(), value.to_owned());
         }
+        if let Some(region) = env.get("MINIO_SITE_REGION")
+            && (region.len() > 63
+                || region.is_empty()
+                || !region
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+        {
+            return Err(Error::new("config", "Invalid MinIO region"));
+        }
+        if env
+            .get("MINIO_ETCD_ENDPOINTS")
+            .is_some_and(|v| v.contains('@'))
+        {
+            return Err(Error::new(
+                "config",
+                "Use etcd endpoints without embedded credentials",
+            ));
+        }
+        let certs = env
+            .remove("MINIO_CERTS_DIR")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from);
+        let tls = certs.as_deref().map(tls_config).transpose()?.flatten();
         let user = env.remove(USER).filter(|s| s.len() >= 3).ok_or_else(|| {
             Error::new(
                 "credential",
@@ -165,6 +259,7 @@ impl Settings {
             };
             let number = v
                 .strip_prefix("127.0.0.1:")
+                .or_else(|| v.strip_prefix("localhost:"))
                 .or_else(|| v.strip_prefix(':'))
                 .unwrap_or(&v);
             number
@@ -174,7 +269,11 @@ impl Settings {
                 .ok_or_else(|| Error::new("listen", "Use a nonprivileged loopback port"))
         };
         let api = port(env.remove("MINIO_ADDRESS"), 9000)?;
-        let console = port(env.remove("MINIO_CONSOLE_ADDRESS"), 9001)?;
+        let console = port(
+            env.remove("MINIO_CONSOLE_ADDRESS")
+                .filter(|v| v.contains(':') || v.bytes().all(|c| c.is_ascii_digit())),
+            9001,
+        )?;
         let browser = match env.remove("MINIO_BROWSER").as_deref() {
             None | Some("on") => true,
             Some("off") => false,
@@ -185,6 +284,8 @@ impl Settings {
         }
         Ok(Self {
             api,
+            certs,
+            tls,
             console: browser.then_some(console),
             user,
             password,
@@ -196,6 +297,27 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn form_fields_and_listener_regressions() {
+        let raw = "MINIO_ROOT_USER=account\nMINIO_ROOT_PASSWORD=local=only\nMINIO_ADDRESS=:9900\nMINIO_SITE_REGION=us-west-1\nMINIO_API_REQUESTS_MAX=12\n";
+        for (address, expected) in [("'9015'", 9015), (":9015", 9015), ("bad", 9001), ("", 9001)] {
+            let cfg = Settings::parse(&format!(
+                "{raw}MINIO_CONSOLE_ADDRESS=9012\nMINIO_CONSOLE_ADDRESS={address}"
+            ))
+            .unwrap();
+            assert_eq!((cfg.api, cfg.console), (9900, Some(expected)));
+            assert_eq!(cfg.env["MINIO_API_REQUESTS_MAX"], "12");
+            assert_eq!(cfg.env["MINIO_SITE_REGION"], "us-west-1");
+        }
+        for invalid in [
+            "MINIO_ADDRESS=0.0.0.0:9999",
+            "MINIO_ETCD_ENDPOINTS=http://name:pwd@localhost",
+            "MINIO_CONFIG_ENV_FILE=/tmp/other",
+            "MINIO_SITE_REGION=a/b",
+        ] {
+            assert!(Settings::parse(&format!("{raw}{invalid}")).is_err());
+        }
+    }
     #[test]
     fn mask_roundtrip_preserves_quotes_equals_comments_whitespace_and_crlf() {
         let original = "# MINIO_ROOT_USER = note\r\nMINIO_ROOT_USER = account\r\nMINIO_ROOT_PASSWORD=  \"private=credential \"  \r\n";

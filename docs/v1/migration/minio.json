@@ -7,7 +7,12 @@
       "src/fork/module/Base/index.ts",
       "src/render/components/Minio/Index.vue"
     ],
-    "implementation": [],
+    "implementation": [
+      "crates/modules/minio/src/releases.rs",
+      "crates/modules/minio/src/discovery.rs",
+      "crates/modules/minio/src/lib.rs",
+      "src/modules/Minio/Module.tsx"
+    ],
     "acceptance": "docs/v1/modules/minio.md",
     "depends": [
       "trusted release source",
@@ -15,16 +20,38 @@
       "owned installation and retained object data"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "IMPLEMENTED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/runtime-archives-pre.md"
+      "pre": "docs/v1/reviews/minio-service-pre.md"
     },
-    "evidence": []
+    "evidence": [
+      "docs/v1/evidence/macos/minio-sources.md",
+      "docs/v1/evidence/macos/minio-delta.md"
+    ],
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "Include forced version navigation, save/restart separation and public controls in the acceptance scope."
+      }
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "NO_PROXY=api.one-env.com cargo test --locked --offline -p flyenv-minio --test releases install_scan -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/minio-sources.md"
+      }
+    }
   },
   {
     "id": "minio.installed-object-store",
@@ -47,7 +74,7 @@
       "conditional Console"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "IMPLEMENTED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -57,13 +84,79 @@
       "pre": "docs/v1/reviews/minio-service-pre.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/minio-service.md"
+      "docs/v1/evidence/macos/minio-service.md",
+      "docs/v1/evidence/macos/minio-delta.md"
     ],
     "platformRuns": {
       "macos": {
         "command": "python3 tests/ui/verify-minio.py --server OLD NEW --screenshots-dir OUTPUT",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/minio-service.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "Include forced version navigation, save/restart separation and public controls in the acceptance scope."
+      }
+    ]
+  },
+  {
+    "id": "minio.common",
+    "owner": "MinIO shared document and grouped settings",
+    "source": [
+      "src/render/components/Minio/Config.vue",
+      "src/fork/module/Minio/index.ts"
+    ],
+    "acceptance": "docs/v1/modules/minio.md",
+    "strategy": "ADAPT",
+    "depends": [
+      "revision-aware shared document",
+      "root credential projection"
+    ],
+    "implementation": [
+      "src/modules/Minio/Common.tsx",
+      "src/modules/Minio/Fields.ts",
+      "src/modules/Minio/Directives.ts",
+      "src/components/Conf/CommonFields.tsx",
+      "crates/modules/minio/src/settings.rs"
+    ],
+    "status": "IMPLEMENTED",
+    "reviews": {
+      "pre": "docs/v1/reviews/minio-service-pre.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "Include forced version navigation, save/restart separation and public controls in the acceptance scope."
+      }
+    ],
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/minio-form.md",
+      "docs/v1/evidence/macos/minio-delta.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "node tests/parity/minio-form.mjs",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/minio-form.md"
       }
     }
   }

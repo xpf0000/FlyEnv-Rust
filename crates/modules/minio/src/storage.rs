@@ -23,7 +23,106 @@ pub(super) struct Storage {
     pub stdout_kind: String,
     pub stderr_kind: String,
 }
+pub(super) struct Grant {
+    bin: PathBuf,
+    path: PathBuf,
+    identity: fs::File,
+}
+fn identity(path: &Path) -> Result<(u64, u64)> {
+    let meta = path.symlink_metadata()?;
+    if !meta.is_dir() || path.canonicalize()? != path {
+        return Err(Error::new(
+            "ownership",
+            "Select a real MinIO directory without links",
+        ));
+    }
+    Ok((meta.dev(), meta.ino()))
+}
 impl MinioModule {
+    // Only the native folder picker can issue a grant. Holding the directory
+    // open prevents inode reuse between the panel and the user's confirmation.
+    pub(super) fn pick_storage(&self, bin: &Path, path: &Path) -> Result<PathBuf> {
+        let _files = lock(&self.files)?;
+        self.verified_version(bin)?;
+        let mut grant = lock(&self.picked)?;
+        grant.take();
+        if path.starts_with(&self.owner.path) {
+            return self.private_directory(path);
+        }
+        let app = self.owner.path.parent().unwrap_or(&self.owner.path);
+        if path.starts_with(app)
+            || app.starts_with(path)
+            || bin.starts_with(path)
+            || bin.parent().is_some_and(|d| path.starts_with(d))
+        {
+            return Err(Error::new(
+                "ownership",
+                "Select storage outside the application and installation directories",
+            ));
+        }
+        identity(path)?;
+        *grant = Some(Grant {
+            bin: bin.into(),
+            path: path.into(),
+            identity: fs::File::open(path)?,
+        });
+        Ok(path.into())
+    }
+    fn external(&self, bin: &Path, path: &Path, release: &str, db: &mut Database) -> Result<()> {
+        let grant = lock(&self.picked)?
+            .take()
+            .filter(|g| g.bin == bin && g.path == path)
+            .ok_or_else(|| {
+                Error::new(
+                    "outsideRoot",
+                    "Choose this directory in the system folder picker first",
+                )
+            })?;
+        let meta = grant.identity.metadata()?;
+        let (dev, inode) = identity(path)?;
+        if (dev, inode) != (meta.dev(), meta.ino())
+            || db
+                .receipts
+                .keys()
+                .any(|p| p != path && (p.starts_with(path) || path.starts_with(p)))
+        {
+            return Err(Error::new(
+                "ownership",
+                "Choose a separate, unchanged object store",
+            ));
+        }
+        if db.receipts.contains_key(path) {
+            return self.check_storage(path, release, false);
+        }
+        inspect_tree(path)?;
+        if fs::read_dir(path)?.next().is_some() {
+            let file = path.join(".minio.sys/format.json");
+            if !file.is_file() || file.metadata()?.len() > 1048576 {
+                return Err(Error::new(
+                    "ownership",
+                    "Select an empty directory or a single-drive MinIO store",
+                ));
+            }
+            let format: serde_json::Value = serde_json::from_slice(&fs::read(file)?)
+                .map_err(|_| Error::new("ownership", "Invalid MinIO format"))?;
+            let drive = &format["xl"]["this"];
+            if !matches!(format["format"].as_str(), Some("xl-single" | "xl"))
+                || drive.as_str().is_none_or(str::is_empty)
+                || format["xl"]["sets"] != serde_json::json!([[drive]])
+            {
+                return Err(Error::new("ownership", "Select a single-drive MinIO store"));
+            }
+        }
+        db.receipts.insert(
+            path.into(),
+            Receipt {
+                dev,
+                inode,
+                release: release.into(),
+            },
+        );
+        Ok(())
+    }
     fn database(&self) -> Result<Database> {
         let p = self.owner.path.join("storage.json");
         if !p.try_exists()? && !p.is_symlink() {
@@ -48,6 +147,18 @@ impl MinioModule {
         Ok(())
     }
     fn private_directory(&self, path: &Path) -> Result<PathBuf> {
+        if !path.starts_with(&self.owner.path) {
+            let db = self.database()?;
+            if let Some(r) = db.receipts.get(path)
+                && identity(path)? == (r.dev, r.inode)
+            {
+                return Ok(path.into());
+            }
+            return Err(Error::new(
+                "ownership",
+                "The external MinIO directory is missing or has been replaced",
+            ));
+        }
         let relative = path.strip_prefix(&self.owner.path).map_err(|_| {
             Error::new(
                 "outsideRoot",
@@ -113,9 +224,15 @@ impl MinioModule {
         } else {
             self.owner.path.join("volumes").join(path)
         };
-        let path = self.private_directory(&path)?;
-        self.check_storage(&path, &release, false)?;
         let mut db = self.database()?;
+        let path = if path.starts_with(&self.owner.path) {
+            let private = self.private_directory(&path)?;
+            self.check_storage(&private, &release, false)?;
+            private
+        } else {
+            self.external(bin, &path, &release, &mut db)?;
+            path
+        };
         db.locations.insert(bin.to_owned(), path);
         self.save_database(&db)?;
         self.target(bin)

@@ -351,6 +351,102 @@ fn signed_objects_survive_stops_and_isolated_release_switches() {
         s3(api, "GET", "/private-bucket/object", credentials, &[]).1,
         b"release A"
     );
+    call(&app, "minio.stop", json!({}));
+    // The private fixture is our own synthetic store. Only attach a copy.
+    let external = base.join("external copy");
+    let data = call(&app, "minio.ext.storage", json!({"bin":bins[0]}));
+    assert!(
+        Command::new("/bin/cp")
+            .arg("-R")
+            .arg(data["path"].as_str().unwrap())
+            .arg(&external)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let attach = json!({"bin":bins[0],"path":external});
+    assert!(
+        app.request("minio.ext.setStorage", &attach.to_string())
+            .is_err()
+    );
+    app.picked_service_data_directory("minio", &bins[0], &external)
+        .unwrap();
+    assert!(
+        app.request(
+            "minio.ext.setStorage",
+            &json!({"bin":bins[1],"path":external}).to_string()
+        )
+        .is_err()
+    );
+    app.picked_service_data_directory("minio", &bins[0], &external)
+        .unwrap();
+    call(&app, "minio.ext.setStorage", attach);
+    let busy = fs::File::open(&external).unwrap();
+    busy.try_lock().unwrap();
+    assert!(
+        app.request("minio.start", &json!({"bin":bins[0]}).to_string())
+            .is_err()
+    );
+    drop(busy);
+    call(&app, "minio.start", json!({"bin":bins[0]}));
+    assert_eq!(
+        s3(api, "GET", "/private-bucket/object", credentials, &[]).1,
+        b"release A"
+    );
+    call(&app, "minio.stop", json!({}));
+    fs::rename(&external, base.join("intact")).unwrap();
+    fs::create_dir(&external).unwrap();
+    assert!(
+        app.request("minio.start", &json!({"bin":bins[0]}).to_string())
+            .is_err()
+    );
+    assert_eq!(fs::read_dir(&external).unwrap().count(), 0);
+    call(
+        &app,
+        "minio.ext.setStorage",
+        json!({"bin":bins[0],"path":"tls-test"}),
+    );
+    let certs = base.join("certificates");
+    fs::create_dir(&certs).unwrap();
+    assert!(
+        Command::new("openssl")
+            .current_dir(&certs)
+            .args([
+                "req",
+                "-x509",
+                "-newkey",
+                "rsa:2048",
+                "-nodes",
+                "-days",
+                "1",
+                "-subj",
+                "/CN=localhost",
+                "-addext",
+                "subjectAltName=IP:127.0.0.1",
+                "-addext",
+                "basicConstraints=critical,CA:FALSE",
+                "-keyout",
+                "private.key",
+                "-out",
+                "public.crt"
+            ])
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success()
+    );
+    save(
+        &app,
+        &format!(
+            "{cfg}\nMINIO_CERTS_DIR={}\nMINIO_SITE_REGION=us-west-1\nMINIO_API_REQUESTS_MAX=12\n",
+            certs.display()
+        ),
+    );
+    call(&app, "minio.start", json!({"bin":bins[0]}));
+    assert_eq!(
+        call(&app, "minio.ext.consoleUrl", json!({})),
+        format!("https://127.0.0.1:{console}/")
+    );
     app.shutdown().unwrap();
     closed(api);
     closed(console);

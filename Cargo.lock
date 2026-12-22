@@ -1699,6 +1699,8 @@ dependencies = [
  "flyenv-shared",
  "getrandom 0.4.4",
  "hmac",
+ "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.11.3",
