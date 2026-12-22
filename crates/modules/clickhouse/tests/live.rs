@@ -371,3 +371,53 @@ fn verified_release_is_published_and_removed_without_data() {
     assert!(!executable.exists());
     assert!(cache.is_file() && config.path.is_file() && sentinel.is_file());
 }
+
+#[test]
+#[ignore = "Reads the current macOS catalog and verifies the offline list"]
+fn current_releases_are_sorted_pinned_and_cached() {
+    use flyenv_module_api::module::VersionProvider;
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let app = ClickHouseModule::new(
+        &root,
+        Arc::new(VersionCache::new(root.clone())),
+        Default::default(),
+    )
+    .unwrap();
+    let rows = app.catalog().unwrap();
+    assert!(!rows.is_empty());
+    let mut previous = None;
+    for row in &rows {
+        let (version, channel) = row.version.rsplit_once('-').unwrap();
+        assert!(matches!(channel, "lts" | "stable"));
+        let parts = flyenv_platform::discovery::version_components(version).unwrap();
+        assert_eq!(parts.len(), 4);
+        assert!(previous.is_none_or(|last| last >= parts));
+        previous = Some(parts);
+        let asset = if cfg!(target_arch = "aarch64") {
+            "clickhouse-macos-aarch64"
+        } else {
+            "clickhouse-macos"
+        };
+        assert_eq!(
+            row.url,
+            format!(
+                "https://github.com/ClickHouse/ClickHouse/releases/download/v{}/{asset}",
+                row.version
+            )
+        );
+        assert!(!row.managed && !row.installed);
+    }
+    println!(
+        "{} releases {} through {}",
+        rows.len(),
+        rows[0].version,
+        rows.last().unwrap().version
+    );
+    let cached = app.catalog().unwrap();
+    assert!(
+        rows.iter()
+            .map(|r| &r.version)
+            .eq(cached.iter().map(|r| &r.version))
+    );
+}

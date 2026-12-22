@@ -119,6 +119,52 @@ pub(super) struct Runtime {
 }
 
 impl ClickHouseModule {
+    // Called under the file lock, before stopping an old server and again
+    // before spawning. Keep identities for this module lifetime, never in a
+    // copied profile where a legitimate restore will have different inodes.
+    fn check_data(&self, contents: &str) -> Result<()> {
+        use std::os::unix::fs::MetadataExt;
+        let root = &self.owner.path;
+        let doc = super::document::parse_xml(contents)?;
+        let value = doc
+            .root_element()
+            .children()
+            .find(|n| n.has_tag_name("path"))
+            .and_then(|n| n.text())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| Error::new("config", "Specify a managed ClickHouse data path"))?;
+        let path = root.join(value);
+        let relative = path
+            .strip_prefix(root)
+            .map_err(|_| Error::new("outsideRoot", "Invalid ClickHouse data path"))?;
+        if relative.as_os_str().is_empty() {
+            return Err(Error::new(
+                "config",
+                "Choose a subdirectory for ClickHouse data",
+            ));
+        }
+        let mut known = lock(&self.data_dirs)?;
+        let changed = || {
+            Error::new(
+                "ownership",
+                "Restore the original ClickHouse data directory or select a new path in config.xml",
+            )
+        };
+        if !known.contains_key(&path) {
+            self.owner.create_subdirectory(relative)?;
+        }
+        let metadata = path.symlink_metadata().map_err(|_| changed())?;
+        let identity = (metadata.dev(), metadata.ino());
+        if !metadata.is_dir()
+            || path.canonicalize()? != path
+            || *known.entry(path).or_insert(identity) != identity
+        {
+            return Err(changed());
+        }
+        Ok(())
+    }
+
     fn users_revision(&self) -> Result<String> {
         let root = &self.owner.path;
         let users = files::read_config(
@@ -149,6 +195,7 @@ impl ClickHouseModule {
                     .map_err(|err| Error::new("port", format!("ClickHouse port {port}: {err}")))?;
             }
         }
+        self.check_data(&document.text)?;
         Ok(Plan {
             bin: bin.into(),
             config,
@@ -195,6 +242,7 @@ impl ClickHouseModule {
             ));
         }
         Ports::from_config(&config.text, root)?;
+        self.check_data(&config.text)?;
         self.verified_installation(&plan.bin)?;
         let home = self.owner.create_subdirectory(Path::new("home"))?;
         let runtime = self.owner.create_subdirectory(Path::new("runtime"))?;
@@ -380,5 +428,40 @@ fn changed_xml_after_planning_prevents_spawn() -> Result<()> {
         );
         assert!(db.status()?.pid.is_none());
     }
+    Ok(())
+}
+
+#[test]
+fn missing_or_replaced_data_is_not_recreated_by_config_reads() -> Result<()> {
+    use flyenv_module_api::module::ConfigProvider;
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let db = ClickHouseModule::new(
+        &root,
+        std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
+            root.clone(),
+        )),
+        Default::default(),
+    )?;
+    let text = db.read()?.text;
+    let data = db.owner.path.join("data");
+    let original = db.owner.path.join("original");
+    db.check_data(&text)?;
+    fs::rename(&data, &original)?;
+    assert_eq!(db.read()?.text, text);
+    assert!(!data.exists());
+    assert!(db.check_data(&text).is_err());
+    fs::create_dir(&data)?;
+    fs::write(data.join("marker"), "other")?;
+    assert!(db.check_data(&text).is_err());
+    db.check_data(&text.replace("/data/", "/other/"))?;
+    assert!(db.check_data(&text).is_err());
+    fs::rename(&data, db.owner.path.join("replacement"))?;
+    fs::rename(original, data)?;
+    db.check_data(&text)?;
+    assert_eq!(
+        fs::read_to_string(db.owner.path.join("replacement/marker"))?,
+        "other"
+    );
     Ok(())
 }

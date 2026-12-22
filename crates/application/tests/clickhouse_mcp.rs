@@ -209,3 +209,37 @@ fn lifecycle() {
     assert_eq!(c.selected("service_status")["running"], false);
     assert!(TcpStream::connect(a).is_err() && TcpStream::connect(b).is_err());
 }
+
+#[test]
+fn clickhouse_bridge_rejects_untrusted_targets_and_drains_on_shutdown() {
+    let temp = tempfile::tempdir().unwrap();
+    let app = AppContext::open(temp.path().canonicalize().unwrap()).unwrap();
+    let status = app.request("clickhouse.status", "{}").unwrap();
+    let snapshot: Value = serde_json::from_str(&status).unwrap();
+    assert_eq!(snapshot["state"], "stopped");
+    let old = app
+        .request("clickhouse.status", r#"{"generation":"legacy-client"}"#)
+        .unwrap();
+    assert_eq!(serde_json::from_str::<Value>(&old).unwrap(), snapshot);
+    assert!(
+        app.request("clickhouse.configRead", r#"{"target":"../users.xml"}"#)
+            .is_err()
+    );
+    assert!(app.request("clickhouse.ext.openPanel", "{}").is_err());
+    assert!(
+        app.request("clickhouse.ext.openPanel", r#"{"port":3488}"#)
+            .is_err()
+    );
+    let config = app
+        .request("clickhouse.configRead", r#"{"target":"config.xml"}"#)
+        .unwrap();
+    let config: Value = serde_json::from_str(&config).unwrap();
+    assert!(
+        config["text"]
+            .as_str()
+            .unwrap()
+            .contains("<tcp_port>9000</tcp_port>")
+    );
+    app.shutdown().unwrap();
+    assert!(app.request("clickhouse.status", "{}").is_err());
+}

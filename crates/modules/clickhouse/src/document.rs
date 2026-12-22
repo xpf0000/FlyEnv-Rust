@@ -195,9 +195,11 @@ pub(super) fn validate_locations(document: &roxmltree::Document<'_>, root: &Path
 
 impl ClickHouseModule {
     pub(super) fn initialize_files(&self) -> Result<()> {
-        for dir in ["data", "log"] {
-            self.owner.create_subdirectory(Path::new(dir))?;
+        // Opening the editor must not hide the loss of a previously used store.
+        if !lock(&self.data_dirs)?.contains_key(&self.owner.path.join("data")) {
+            self.owner.create_subdirectory(Path::new("data"))?;
         }
+        self.owner.create_subdirectory(Path::new("log"))?;
         let root = &self.owner.path;
         let config = config_default(root)?;
         for (name, text) in [(CONFIG, config.as_str()), (USERS, USERS_DEFAULT)] {

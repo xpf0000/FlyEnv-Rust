@@ -68,6 +68,16 @@ def exercise(base):
                 s.bind(("127.0.0.1", port))
         (owner / "preferences.json").write_text(json.dumps(dict(
             dirs=[str(lts.parent), str(stable.parent)], selected=str(base / "missing") if mode == "stale" else "", notes={})))
+    if mode == "invalid":
+        bad = base / "bad" / "clickhouse"
+        bad.parent.mkdir()
+        bad.write_text("#!/bin/sh\necho 'ClickHouse local version 28.1'\nexit 1\n")
+        bad.chmod(0o700)
+        (owner / "preferences.json").write_text(json.dumps(dict(
+            dirs=[str(stable.parent), str(bad.parent)], selected=str(stable), notes={})))
+    if mode == "long":
+        releases = [f"26.9.{n}.1-stable" for n in range(120,0,-1)]
+        (cache / "versions-mac-arm64.json").write_text(json.dumps(releases))
     if mode == "existing":
         # Build a real database without FlyEnv. The only app input is a copy.
         original = base / "foreign"
@@ -77,7 +87,7 @@ def exercise(base):
                        cwd=base, check=True, timeout=40, env={"HOME": str(base), "PATH": "/usr/bin:/bin"})
         subprocess.run(["cp", "-cR", original, owner / "data"], check=True)
     enter = press("nav-clickhouse") + wait("clickhouse-tabs")
-    with live_window("App.tsx", home, env=env, startup_timeout=900, background=mode not in ("group", "files"),
+    with live_window("App.tsx", home, env=env, startup_timeout=900, background=mode not in ("group", "files", "cancel"),
                      reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload")) as step:
         if mode == "remove":
             button = "package-26.3.77.6-lts"
@@ -106,9 +116,17 @@ def exercise(base):
             print("CH2 cancelled after leaving and returning", flush=True)
             # An ordinary return lets the host check its frozen build log.
             return
-        step(enter + wait(start) + no_service_footer("Stopped") + shot("first"))
+        step(enter + wait(start) + no_service_footer("Stopped") + (shot("first") if mode in ("direct","frame") else ""))
         if mode != "existing":
             assert not (owner / "data").exists()
+        if mode == "invalid":
+            suffix = quote(str(bad), safe="")
+            step(wait("open-invalid-" + suffix) + shot("invalid")
+                 + f'expect(app.count("id:service-start-{suffix}")).toBe(0)')
+        if mode == "long":
+            step(press("tab-versions") + wait("package-" + releases[0])
+                 + 'await app.scroll("id:static-catalog",9000)\n' + wait("package-" + releases[-1])
+                 + shot("last"))
         if mode == "stale":
             assert json.loads((owner / "preferences.json").read_text())["selected"] == str(stable)
             step(press("tab-config") + wait("clickhouse-config-editor") + press("tab-logs") + wait("log-panel"))
@@ -122,6 +140,14 @@ def exercise(base):
             storage = owner / "data"
             original = owner / "preserved"
             storage.rename(original)
+            step(press("tab-config") + wait("clickhouse-config-editor") + press("tab-service"))
+            assert not storage.exists()
+            storage.mkdir()
+            sentinel = storage / "precious"
+            sentinel.write_text("unchanged")
+            step(press(start) + top_error("Restore the original") + press("message-close"))
+            assert list(storage.iterdir()) == [sentinel] and sentinel.read_text() == "unchanged"
+            storage.rename(owner / "replacement")
             outside = base / "other"
             outside.mkdir()
             storage.symlink_to(outside)
@@ -234,10 +260,12 @@ def exercise(base):
             assert log.read_text() == "rotated-日志\n"
             step('app.onDialog(()=>"Confirm")\n' + press("log-clear") + 'await app.wait(600)')
             assert log.read_bytes() == b"" and old.read_bytes() == before
-        if mode == "files":
+        if mode in ("files", "cancel"):
+
             driver = base / "driver"
             swift = base / "panels.swift"
             swift.write_text(Path(__file__).with_name("packaged-application.swift").read_text()
+                             .replace('case "import-private-config" where', 'case "cancel-open-panel" where file.lastPathComponent == "Input.xml", "cancel-save-panel" where file.lastPathComponent == "Input.xml", "import-private-config" where')
                              .replace("qd-delta-", "ch-window-").replace("Input.yaml", "Input.xml")
                              .replace("Qdrant-Export", "ClickHouse-Export")
                              .replace("old copy/config/config.yaml", "profile/clickhouse/config.xml")
@@ -249,6 +277,15 @@ def exercise(base):
             cfg = owner / "config.xml"
             step(press("tab-config") + wait("clickhouse-config-editor") + 'await app.waitUntil(()=>app.enabled("id:config-default"))')
             original = cfg.read_text()
+            if mode == "cancel":
+                for action, panel in [("import", "open"), ("export", "save")]:
+                    for _ in range(2):
+                        step(press("config-" + action))
+                        subprocess.run(drive + ["cancel-" + panel + "-panel", base / "Input.xml"], timeout=55, check=True)
+                        step('await app.wait(500)')
+                        assert cfg.read_text() == original
+                print("native open/save cancel twice", flush=True)
+                return
             for file in (cfg, owner / "log/server.log"):
                 (file.parent / ("FlyEnv-Finder-Witness-" + base.name)).touch()
                 if file != cfg:
