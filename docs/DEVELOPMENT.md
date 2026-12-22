@@ -121,6 +121,8 @@ Cron 的系统调度回归使用 `cargo test --locked -p flyenv-cron --lib`。�
 
 ### 验证 Apache 普通用户服务
 
+[Apache 实窗、包来源与站点反代验证](v1/evidence/macos/apache-delta/README.md)按模式使用独立临时根。installed 和 removed 仅检查对应安装状态，真实系统包变更需另行授权。
+
 macOS 有两套实际 httpd 时，可运行 `python3 tests/ui/verify-apache.py --httpd /opt/homebrew/bin/httpd --httpd /usr/sbin/httpd`。两套引擎的配置、运行回执、网站和日志都放在临时应用根。对实际二进制、端口冲突和退出来一次后端验证可运行 `FLYENV_TEST_APACHE_BINS=/opt/homebrew/bin/httpd:/usr/sbin/httpd cargo test -p flyenv-application --test apache_service -- --ignored --nocapture`。
 
 ### 重现 A6 的 macOS Release 对照

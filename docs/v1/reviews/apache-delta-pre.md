@@ -7,3 +7,11 @@
 - C/E NEW Config.vue 五项与双日志。924d7d10 初始化 Timeout 120，缺项 UI 60。DocumentController 按 bin 保留草稿，修订冲突及失败不写，候选 -t 通过再原子保存，运行代次另行重启。沿用私有模板、高端口和按需模块，不能执行不受控 Include 或覆盖旧稿。原版 -V、MD5 主/默认与自定义指令兼容需单列。
 - D DELTA #959 3b57f05c 仅本次退出信息、96a8f0bf 权限、#504 fa912968 日志，沿用 OwnedService 同实例回执和端口预检，终态按代次通知。缓存与占用反例见 apache-service.md，变更实际配置后补验服务。
 - F/G 沿用 apache-host-sites.md 的 #700 站点身份、双日志、TLS/PHP，补查反代、模板、ba4cb5c2/03e31d89 MCP 和启动消费者。AI AH00072 禁止误杀其他监听者。Windows service、Linux envvars 和非 arm64 不在本轮。
+
+## 增量核实
+
+独立 /root/review 核实 apache.foreground-service、apache.entry、apache.packages、apache.config、apache.logs、apache.proxy、apache.consumers。Host.ts a46ac8a3 按数组顺序生成 ProxyPass 与 ProxyPassReverse。原版首个模板匹配仅覆盖一个 vhost，适配为 HTTP/HTTPS vhost 都生成，按需加载 proxy_http 和 headers，清除伪造 XFF 并保留 Host，HTTPS 上游验链。限绝对路径及无凭据 HTTP(S) 地址。错误在渲染或检查阶段失败，站点保存与运行配置应用沿用分步重试。
+
+旧主配置与默认副本通过选择器显式导入，拒绝块错配、续行、重复根设置。确认显示实际合并值，只取五项，保留当前 Listen 和 LogLevel，不载入 Include、模块或旧路径。异步回调核对版本、文档会话和输入变化。旧 API 不带 expectedId 仍兼容，正常日志页传物理身份，改名轮转拒绝错误对象。同 inode 续写不换代。
+
+#959 追加前审由 /root/review 确认。scripts/service-start-diagnostics-test.ts 要求静默失败仍有退出状态、本次多字节错误恰一次、无历史内容。复用文件身份验证，在 start_group 前取偏移，同一描述符取尾，读取失败不覆盖原错误。共享输出日志不声称仅含 stderr。

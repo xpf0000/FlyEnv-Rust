@@ -48,3 +48,11 @@ export const Setup = () => ({
 })
 export function AsyncComponentShow() { throw Error("Windows-only editor is outside this Unix capture") }
 export default {}
+
+export const AppServiceModule = {}
+export const AsideSetup = () => ({
+  showItem: ref(true), currentPage: ref("/apache"), serviceFetching: ref(false),
+  serviceDisabled: computed(() => !rows.length), serviceDisabledTooltip: ref(""),
+  serviceRunning: computed(() => rows.some(row => row.run)),
+  nav() {}, groupDo() {}, switchChange() {}, stopNav() {},
+})

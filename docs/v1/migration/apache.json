@@ -1,7 +1,8 @@
 [
   {
     "id": "apache.foreground-service",
-    "owner": "Apache module / private runtime configuration and HTTP process",
+    "queue": "DELTA",
+    "owner": "Apache OwnedService",
     "source": [
       "src/fork/module/Apache/index.ts",
       "src/render/components/Apache/Index.vue"
@@ -18,6 +19,66 @@
       "real HTTP readiness"
     ],
     "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/apache-delta-pre.md",
+      "post": "docs/v1/reviews/apache-delta-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/apache-delta/README.md",
+      "docs/v1/evidence/macos/apache-service.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_TEST_APACHE_BINS=/opt/homebrew/bin/httpd:/usr/sbin/httpd cargo test --locked -p flyenv-application --test apache_service two_servers -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/apache-delta/README.md"
+      }
+    },
+    "assertions": {
+      "S1": "PASSED",
+      "S2": "PASSED",
+      "A2": "PASSED",
+      "unexpected": "PASSED",
+      "service.transition": "PASSED",
+      "diagnostics.stderr": "PASSED"
+    }
+  },
+  {
+    "id": "apache.entry",
+    "queue": "DELTA",
+    "owner": "Apache installation table",
+    "source": [
+      "src/render/components/Apache/Index.vue",
+      "src/render/components/Apache/aside.vue",
+      "src/render/components/Apache/Module.ts"
+    ],
+    "implementation": [
+      "src/modules/Apache/Module.tsx",
+      "crates/modules/apache/src/discovery.rs"
+    ],
+    "acceptance": "docs/v1/modules/apache.md",
+    "depends": [
+      "verified binary and private app root",
+      "Apache installation table"
+    ],
+    "strategy": "ADAPT",
     "status": "IN_PROGRESS",
     "platforms": {
       "macos": "OS_VERIFIED",
@@ -25,18 +86,279 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/apache-service-pre.md",
-      "post": "docs/v1/reviews/apache-service-post.md"
+      "pre": "docs/v1/reviews/apache-delta-pre.md",
+      "post": "docs/v1/reviews/apache-delta-post.md"
     },
+    "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/apache-service.md"
+      "docs/v1/evidence/macos/apache-delta/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-apache.py --httpd /opt/homebrew/bin/httpd --httpd /usr/sbin/httpd --screenshots-dir OUTPUT",
+        "command": "python3 tests/ui/verify-apache-delta.py frames docs/v1/evidence/macos/apache-delta",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/apache-service.md"
+        "artifact": "docs/v1/evidence/macos/apache-delta/README.md"
       }
+    },
+    "assertions": {
+      "A1": "PASSED",
+      "A3": "PASSED",
+      "valid": "PASSED",
+      "commands": "PASSED",
+      "shared.probes": "PASSED",
+      "cache.restart": "PASSED",
+      "empty.disabled": "NOT_RUN",
+      "dark.ime": "NOT_RUN"
+    }
+  },
+  {
+    "id": "apache.packages",
+    "queue": "NEW",
+    "owner": "CatalogOperations and TerminalSessions",
+    "source": [
+      "src/render/components/Apache/Index.vue",
+      "src/fork/module/Apache/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Apache/Versions.tsx",
+      "crates/modules/apache/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/apache.md",
+    "depends": [
+      "verified binary and private app root",
+      "CatalogOperations and TerminalSessions"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/apache-delta-pre.md",
+      "post": "docs/v1/reviews/apache-delta-post.md"
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/apache-delta/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 cargo test --locked -p flyenv-application --test apache_packages apache_real_homebrew_catalog -- --ignored",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/apache-delta/README.md"
+      }
+    },
+    "assertions": {
+      "B1": "PASSED",
+      "B2": "PASSED",
+      "B3": "PASSED",
+      "versions": "PASSED",
+      "MacPorts.install": "PASSED",
+      "MacPorts.remove": "PASSED",
+      "packages.partial": "NOT_RUN",
+      "packages.trust": "NOT_RUN",
+      "upgrade.preview": "NOT_RUN",
+      "terminal.session": "NOT_RUN",
+      "versions.change": "NOT_RUN"
+    }
+  },
+  {
+    "id": "apache.config",
+    "queue": "NEW",
+    "owner": "VersionDocuments and Apache config provider",
+    "source": [
+      "src/render/components/Apache/Config.vue",
+      "src/fork/module/Apache/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Apache/Common.tsx",
+      "src/modules/Apache/Directives.ts",
+      "crates/modules/apache/src/document.rs",
+      "src/modules/Apache/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/apache.md",
+    "depends": [
+      "verified binary and private app root",
+      "VersionDocuments and Apache config provider"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/apache-delta-pre.md",
+      "post": "docs/v1/reviews/apache-delta-post.md"
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/apache-delta/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-apache-delta.py common docs/v1/evidence/macos/apache-delta",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/apache-delta/README.md"
+      }
+    },
+    "assertions": {
+      "C1": "PASSED",
+      "C2": "PASSED",
+      "C3": "PASSED",
+      "C4": "PASSED",
+      "cancel": "PASSED",
+      "files.collision": "NOT_RUN",
+      "finder": "NOT_RUN",
+      "full.template": "NOT_RUN",
+      "panels.import": "FAILED"
+    }
+  },
+  {
+    "id": "apache.logs",
+    "queue": "DELTA",
+    "owner": "Apache LogProvider",
+    "source": [
+      "src/render/components/Apache/Logs.vue",
+      "src/fork/module/Apache/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Apache/Module.tsx",
+      "crates/modules/apache/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/apache.md",
+    "depends": [
+      "verified binary and private app root",
+      "Apache LogProvider"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/apache-delta-pre.md",
+      "post": "docs/v1/reviews/apache-delta-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/apache-delta/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-apache-delta.py logs docs/v1/evidence/macos/apache-delta",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/apache-delta/README.md"
+      }
+    },
+    "assertions": {
+      "E1": "PASSED",
+      "E2": "PASSED"
+    }
+  },
+  {
+    "id": "apache.proxy",
+    "queue": "NEW",
+    "owner": "Host saved rules and Apache generation",
+    "source": [
+      "src/fork/module/Apache/Host.ts"
+    ],
+    "implementation": [
+      "crates/modules/hosts/src/apache.rs",
+      "crates/modules/apache/src/runtime.rs",
+      "crates/modules/apache/src/sites.rs",
+      "crates/application/src/composition.rs"
+    ],
+    "acceptance": "docs/v1/modules/apache.md",
+    "depends": [
+      "verified binary and private app root",
+      "Host saved rules and Apache generation"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/apache-delta-pre.md",
+      "post": "docs/v1/reviews/apache-delta-post.md"
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/apache-delta/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_TEST_APACHE_BINS=/opt/homebrew/bin/httpd:/usr/sbin/httpd cargo test --locked -p flyenv-application --test apache_service apache_site_proxy -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/apache-delta/README.md"
+      }
+    },
+    "assertions": {
+      "H1": "PASSED",
+      "https.upstream": "NOT_RUN"
+    }
+  },
+  {
+    "id": "apache.consumers",
+    "queue": "DELTA",
+    "owner": "MCP and startup group",
+    "source": [
+      "src/fork/module/Apache/index.ts",
+      "src/render/components/Apache/Module.ts"
+    ],
+    "implementation": [
+      "src/modules/Apache/Module.tsx",
+      "crates/modules/apache/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/apache.md",
+    "depends": [
+      "verified binary and private app root",
+      "MCP and startup group"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/apache-delta-pre.md",
+      "post": "docs/v1/reviews/apache-delta-post.md"
+    },
+    "findings": [],
+    "evidence": [
+      "docs/v1/evidence/macos/apache-delta/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_TEST_APACHE_BINS=/opt/homebrew/bin/httpd:/usr/sbin/httpd cargo test --locked -p flyenv-application --test apache_mcp -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/apache-delta/README.md"
+      }
+    },
+    "assertions": {
+      "M1": "PASSED",
+      "M2": "PASSED",
+      "AI.port": "NOT_RUN"
     }
   }
 ]

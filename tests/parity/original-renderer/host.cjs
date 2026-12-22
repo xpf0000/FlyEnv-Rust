@@ -30,6 +30,16 @@ app
       "/visual-fixture/common/logs/error.log": "error.log",
       "/visual-fixture/common/logs/access.log": "absent.log",
     }
+    if (process.env.FLYENV_CAPTURE_VIEWS === "apache") {
+      const { rows } = JSON.parse(fs.readFileSync(path.join(root, "apache-profiles.json"), "utf8"))
+      rows.forEach((row, i) => {
+        const key = require("node:crypto").createHash("md5").update(row.bin).digest("hex")
+        names["/apache-proof/common/conf/" + key + ".conf"] = "apache-" + i + ".conf"
+        names["/apache-proof/common/conf/" + key + ".default.conf"] = "apache-" + i + ".conf"
+      })
+      for (const kind of ["access", "error"])
+        names["/apache-proof/common/logs/" + kind + "_log"] = "apache-" + kind + ".log"
+    }
     if (process.env.FLYENV_CAPTURE_VIEWS === "frankenphp") {
       for (const version of ["1.10.1", "1.12.2"]) {
         for (const stream of ["out", "error"]) {

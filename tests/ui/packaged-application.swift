@@ -53,6 +53,12 @@ let qdrantFixture: URL? = {
     let file = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
     let base = file.deletingLastPathComponent()
     switch CommandLine.arguments[3] {
+    case "import-private-config" where file.lastPathComponent == "Legacy.conf":
+        return isPrivateFixture(base, prefix: "flyenv-apache-delta-") ? base : nil
+    case "export-private-config" where file.lastPathComponent == "Apache-Export":
+        return isPrivateFixture(base, prefix: "flyenv-apache-delta-") ? base : nil
+    case "cancel-open-panel", "cancel-save-panel":
+        return isPrivateFixture(file, prefix: "flyenv-apache-delta-") ? file : nil
     case "import-private-config" where file.lastPathComponent == "Input.yaml",
          "export-private-config" where file.lastPathComponent == "Qdrant-Export":
         return isPrivateFixture(base, prefix: "qd-delta-") ? base : nil
@@ -460,6 +466,14 @@ func confirmPanel(accepting titles: [String], matching destination: (AXUIElement
         return confirm != nil
     }
     guard ready, let confirm else { return false }
+    if action == "import-private-config", let root = qdrantFixture,
+       root.lastPathComponent.hasPrefix("flyenv-apache-delta-") {
+        // Signal the attached dialog responder only once the exact input was located.
+        guard FileManager.default.createFile(atPath: root.appendingPathComponent("panel-ready").path,
+                                             contents: Data()) else { return false }
+        Thread.sleep(forTimeInterval: 5)
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
+    }
     return AXUIElementPerformAction(confirm, "AXPress" as CFString) == .success
 }
 
@@ -553,7 +567,16 @@ func confirmConfigExport(in folder: URL) -> Int32 {
     return 0
 }
 
+// Activate only the verified development host after its own sheet is visible.
+func focusApachePanel(_ title: String) {
+    guard qdrantFixture?.lastPathComponent.hasPrefix("flyenv-apache-delta-") == true,
+          waitFor({ filePanel(accepting: [title]) != nil }) else { return }
+    let status = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+    print("Apache panel activation", status.rawValue)
+}
+
 func exportPrivateConfig() -> Int32 {
+    focusApachePanel("Save")
     let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
     guard qdrantFixture != nil || (isPrivateFixture(folder.deletingLastPathComponent())
            && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || base64Picker || jsonConverterPicker || imagePicker || qrPicker,
@@ -659,6 +682,7 @@ func decideConfigOverwrite() -> Int32 {
 }
 
 func openPrivateConfig() -> Int32 {
+    focusApachePanel("Open")
     let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let folder = file.deletingLastPathComponent()
     let fixture = folder.deletingLastPathComponent()
@@ -682,7 +706,7 @@ func openPrivateConfig() -> Int32 {
     guard navigation == 0 else { return navigation }
     let contents = ["AXChildren", "AXSheets", "AXContents", "AXRows", "AXColumns", "AXVisibleChildren"]
     guard confirmPanel(accepting: titles, matching: { panel in
-        panelShowsFolder(panel, folder) && findElement(in: [panel], children: contents) {
+        return panelShowsFolder(panel, folder) && findElement(in: [panel], children: contents) {
             matchesLabel($0, file.lastPathComponent)
         } != nil
     }) else {

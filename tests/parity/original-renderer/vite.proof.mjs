@@ -21,7 +21,7 @@ const rnacos = process.env.FLYENV_CAPTURE_VIEWS === "rnacos"
 const qdrant = process.env.FLYENV_CAPTURE_VIEWS === "qdrant"
 const languagePair = process.env.FLYENV_CAPTURE_VIEWS === "bun-deno"
 const serviceFixture = languagePair || franken || apache || etcd || consul || rnacos || qdrant
-const versionPage = qdrant ? "Qdrant" : rnacos ? "Rnacos" : consulSources ? "Consul" : null
+const versionPage = apache ? "Apache" : qdrant ? "Qdrant" : rnacos ? "Rnacos" : consulSources ? "Consul" : null
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
 const about = process.env.FLYENV_CAPTURE_VIEWS === "about"
@@ -142,7 +142,7 @@ await build({
       if ((from.includes("/ServiceManager/index.vue") && id === "./setup") ||
           (from.includes("/ServiceManager/EXT/index.vue") && id === "./store"))
         return resolve("service-adapters.mjs")
-      if ((from.includes("/Apache/Index.vue") || from.includes("/FrankenPHP/Index.vue") || from.includes("/Etcd/Index.vue") || from.includes("/Consul/Index.vue")) && id === "../VersionManager/index.vue")
+      if ((from.includes("/FrankenPHP/Index.vue") || from.includes("/Etcd/Index.vue") || from.includes("/Consul/Index.vue")) && id === "../VersionManager/index.vue")
         return "\0service-closed-versions"
     },
     load(id) {
@@ -206,6 +206,7 @@ await build({
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/(?:ServiceManager\/EXT\/store|Mysql\/Manage\/manage)|util\/AsyncComponent))$/,
         replacement: resolve("mysql-family-adapters.mjs"),
       }] : []),
+      ...(apache ? [{find: "@/core/ASide", replacement: resolve("service-adapters.mjs")}] : []),
       ...(apacheHosts ? [{
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Base|DataDirectoryStartup|VueExtend)|util\/(?:Host|Index|Element)|router(?:\/index)?|components\/(?:Setup|Host)\/store))$/,
         replacement: resolve("apache-hosts-adapters.mjs"),

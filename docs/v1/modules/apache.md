@@ -1,11 +1,23 @@
-# Apache 普通用户服务
+# Apache macOS V1 · NOW
 
-Web Server → Apache 提供已安装版本、私有主配置、错误日志和访问日志。每个版本选择绑定到已扫描的真实 httpd 或 apache2。模块共用公开的扫描缓存、版本偏好、服务表、文档与日志控件，以及普通用户进程监管。点启动前会调用选定二进制检查私有配置，并等待实际 PID 和专属 HTTP 回执。
+PARTIAL，module.apache，macOS arm64。原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，起点 df29e2b25d0481148e32dc099b4e7dd8e2011489。生产提交 319b3221 → aaed41f8 → 6dbbdd86 → 1bdcc116。验收使用 App.tsx 开发宿主和隔离根，按[实测记录](../evidence/macos/apache-delta/README.md)各段提交取证，尚无整体冻结通过产物。
 
-应用初始使用 127.0.0.1:18089。用户可在配置页编辑高端口 Listen 及 LogLevel。每个实际二进制有独立配置，访问/错误日志共用。保存后重启使用服务代次；新端口被占时原服务仍可访问。用户手动停止或退出时回收本实例和工作进程。[前置审查](../reviews/apache-service-pre.md) · [正常入口与真实 HTTP 验收](../evidence/macos/apache-service.md)
+Web Server → Apache 使用每个真实二进制的 SHA-256 私有配置、回环高端口 127.0.0.1:18089 和共用访问、错误日志。保存前检查修订与语法。服务监管按代次确认 PID 和 HTTP，切换失败保留或恢复原服务，退出回收。包任务由公共终端管理，离页保留会话，结束刷新。Host 按站点 ID 生成虚拟主机与反代。旧配置须明确选择并确认，仅合并根级五项，保留当前 Listen 和 LogLevel。
 
-## 后续范围
+[行为记录](../migration/apache.json)共 7 项，CLOSED 整项沿用 0，DELTA 4，NEW 3。沿用[原服务](../evidence/macos/apache-service.md)和[站点](../evidence/macos/apache-host-sites.md)中未变的局部证据。apache.foreground-service 和 apache.logs 已 VERIFIED，其余 5 项 IN_PROGRESS。41 条断言中 PASSED 28、FAILED 1、NOT_RUN 12。[前审](../reviews/apache-delta-pre.md) · [后审](../reviews/apache-delta-post.md) · [公共探针](../evidence/macos/module.apache-probes.json)
 
-原版 Unix 的 #resetConf 用选中 bin 的 -V 读取 SERVER_CONFIG_FILE，按其内容调整 ServerRoot、Timeout 120、Mutex posixsem、proxy/SSL/headers 与 IncludeOptional，并维护按命令路径 MD5 命名的实际配置和备份。原生首段在本应用根按规范二进制路径的 SHA-256 保留监听配置，生成本次启动专用 httpd.conf，按安装位置及 -l 解析必须的原生模块。配置页的默认模板来自版本化应用模板。既有第三方 httpd.conf、原版 MD5 主配置导入和任意 Apache 指令尚未迁移。
+## 未闭合工作
 
-原版 #handleListenPort 在没有站点时保留原有 Listen/User/Group；本段从私有回环监听开始。Host 的普通网站可配置独立 Apache HTTP/HTTPS 高端口、名称与别名、证书及所属 PHP-FPM。不同虚拟主机可共用一个监听，Nginx 拥有自己的端口。配置变更先检查语法、证书公钥配对及新的高端口。站点运行配置按代次保存于应用数据根，站点日志按稳定 ID 区分。详见[站点验收](../evidence/macos/apache-host-sites.md)。复杂 Linux wrapper、envvars、其他 MPM/安装布局、Linux 低端口授权、Windows service、来源管理及静态安装仍需各平台证据。
+以下工作均由主 Agent 负责。先运行 python3 scripts/check-migration.py --plan module.apache 查当前适用条件。已有通过项按影响复用。
+
+- apache.config 的 panels.import 失败。面板返回后对话框可能已自动确认，AX 也曾未定位临时文件。files.collision、finder 和 full.template 未验。补重名与 Finder 实窗，核对旧 MD5 主配置与默认副本的兼容边界，当前不执行第三方指令。
+- apache.entry 的 empty.disabled、dark.ime 未验。基于 tests/ui/verify-apache-delta.py 的 frames 增加空扫描和中文深色输入场景。
+- apache.packages 的 packages.partial、packages.trust、upgrade.preview、terminal.session、versions.change 未验齐。以 cargo test --locked -p flyenv-application --test apache_packages 为入口补失败分支。系统命令已装卸本次 MacPorts apache2，应用内变更仅验夹具。未获新的变更授权前不再操作系统包。
+- apache.proxy 的 https.upstream 只有渲染证据。为 apache_service 的 apache_site_proxy 增加真实上游证书正反例，再以 FLYENV_TEST_APACHE_BINS=/opt/homebrew/bin/httpd:/usr/sbin/httpd cargo test --locked -p flyenv-application --test apache_service apache_site_proxy -- --ignored --nocapture 取证。
+- apache.consumers 的 AI.port 未验。扩展 tests/ui/verify-apache-consumers.py 覆盖 AH00072 建议与取消，只使用受控监听者，不终止其他进程。
+
+严格目标门禁缺完整验收索引，库存保留 IN_PROGRESS。nsh check 仍报 Neo4j/Module.tsx:76，ohmyrust audit 报 387 项，含 Apache。未迁移其他目标。
+
+## 唯一集成下一步
+
+先给 panels 增加可观测的同步握手，确保取消响应器就绪后才允许选择器返回，分别断言取消与确认的草稿、源文件和保存文件字节。修改后仅运行 python3 tests/ui/verify-apache-delta.py panels "$(mktemp -d)"，不原样重试旧脚本。

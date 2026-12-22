@@ -260,6 +260,11 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
                 shutil.copyfile(apache_fixtures / name, tmp / name)
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", "/service-renderer.mjs"))
+            renderer = tmp / "service-renderer.mjs"
+            source = 'import ApacheAside from "./src/render/components/Apache/aside.vue"\n' + renderer.read_text()
+            renderer.write_text(source.replace('class: compact ? "aside fold" : "aside expanded" })',
+                'class: compact ? "aside fold" : "aside expanded" }, () => h("div", {class:"aside-inner"}, '
+                '[h("ul", {class:"menu top-menu"}, [h(ApacheAside)])]))'))
         elif views == "postgresql" and postgresql_extension:
             base = "/visual-fixture/postgresql"
             rows = []
