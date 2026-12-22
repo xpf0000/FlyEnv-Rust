@@ -1,9 +1,9 @@
 import { configColors, configSyntax } from "./Highlight"
-import { ConfigurationOverview, type OverviewScroll } from "./Overview"
+import { ConfigurationOverview, visibleRows, type OverviewScroll } from "./Overview"
 import { editorConfig } from "../../store/Preferences"
 import { visibleIni } from "../Log/VisibleIni"
 import { editorFamily, editorSize } from "../../store/Editor"
-import { cleanup, colorScheme, effect, keymap, openUrl, platform, signal, Text, View, type JSX } from "nsh"
+import { cleanup, colorScheme, computed, effect, keymap, openUrl, platform, signal, Text, View, type JSX } from "nsh"
 import { Editor, Tab, Tabs, type EditorFoldRange, type EditorRef } from "nsh/base"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
@@ -65,6 +65,14 @@ export function Configuration(p: {
   })
   const editorWidth = signal(0)
   const folds = signal<EditorFoldRange[]>([])
+  const editorHeight = signal(0)
+  // NSH anchors the horizontal bar to the content end, even for a short file.
+  // Fill only the unused viewport without adding editable rows or scroll range.
+  const editorStyles = computed(() => {
+    const rows = visibleRows(ini.lines().length, folds()).count
+    const paddingBottom = Math.max(0, editorHeight() - rows * editorSize().lineHeight)
+    return { content: { paddingBottom } }
+  })
   const updateScroll = (value: OverviewScroll) => {
     scroll.set(value)
     void ini.update()
@@ -187,7 +195,10 @@ export function Configuration(p: {
             </View>
           </If>
           <View class={"flex-1 min-h-0 flex-row" + (fileCard ? " m-2" : "")}
-            onLayout={({ bounds }) => editorWidth.set(bounds.size.width)}>
+            onLayout={({ bounds }) => {
+              editorWidth.set(bounds.size.width)
+              editorHeight.set(bounds.size.height)
+            }}>
             <Editor
               testID={p.editorId}
               ref={value => {
@@ -195,6 +206,7 @@ export function Configuration(p: {
                 folds.set([])
               }}
               {...editorLook}
+              styles={editorStyles()}
               fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
               value={display()}
               onChange={({ value }) => { if (config() && !p.commonPending?.()) draft.set(value) }}

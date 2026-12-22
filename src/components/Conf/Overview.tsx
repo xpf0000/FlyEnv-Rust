@@ -18,7 +18,7 @@ const gutter = 8
 const maxColumns = 120
 const limit = (value: number, end: number) => Math.max(0, Math.min(value, end))
 
-function visibleRows(lineCount: number, folds: EditorFoldRange[]) {
+export function visibleRows(lineCount: number, folds: EditorFoldRange[]) {
   const hidden: { first: number; end: number }[] = []
   // NSH reports folds by start line. The header stays visible, including for nested ranges.
   for (const fold of folds) {

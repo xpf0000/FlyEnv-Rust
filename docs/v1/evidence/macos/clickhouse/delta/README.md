@@ -80,3 +80,9 @@ python3 -B tests/ui/verify-clickhouse-delta.py "$LTS" "$STABLE" "$OUT" "$MODE"
 | CH2.tasks.partial | 2848245b | StaticController 发布后刷新失败仍保留 installed，重入不重放成功副作用，迟到取消不覆盖失败。 |
 | CH2.cache.restart | 4f9b427a | 三次独立进程重复枚举，软链去重，探测计数 [1,1,1]、[1,1,2]、[2,1,3]，仅替换项和失败项重试。 |
 | CH6.wire.contract | 65ba3fa6 | 旧 status 与标准结果一致，额外 port 返回 argument，停止态 openPanel 返回 service，拒绝越界配置，shutdown 后拒绝新请求。 |
+
+## 追加复验 · 配置横条
+
+用户截图暴露了 CH3 的布局漏项。独立前审 `/root/pre` 核对 c39c72df 的 ClickHouse/Config.vue、Conf/conf.vue 与 util/Editor.ts。配置主体应占满可用高度，保留底部工具区且不折行。NSH 外框已满高，短 XML 的横条仍紧跟第 18 行。共享 Configuration 依据容器高度、实际行高和折叠后行数补足内容底部空白，不改文件或允许越过末行滚动。
+
+macOS arm64 2×，`python3 -B tests/ui/verify-clickhouse-scrollbar.py` 用 ImageMagick 验证[修正后实窗](config-scrollbar.png)。1200×950 短文件、900×560 滚至末尾、还原并切换 XML 返回，横条底边均距窗口底部 100 pt，距编辑区底部 2 pt。独立后审 `/root/post` 对照修正前后实窗通过。另通过 nsh check、ConfigurationOverview 与 ConfigActionsReview 两套 macOS 测试和架构检查。折叠由缩略图组件测试覆盖，未实点 XML 折叠箭头。
