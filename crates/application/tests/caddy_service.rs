@@ -765,6 +765,12 @@ fn caddy_draft_file_boundary_without_panel() {
     assert_eq!(imported, draft);
     app.export_config_snapshot(&output, &imported).unwrap();
     assert_eq!(std::fs::read_to_string(output).unwrap(), draft);
+    let separate = base.join("other folder");
+    std::fs::create_dir(&separate).unwrap();
+    let copy = separate.join("Caddyfile-custom.conf");
+    app.export_config_snapshot(&copy, &imported).unwrap();
+    assert_eq!(std::fs::read(copy).unwrap(), draft.as_bytes());
+    assert_eq!(std::fs::read(&input).unwrap(), draft.as_bytes());
     std::fs::write(&input, vec![b'x'; 5 * 1024 * 1024 + 1]).unwrap();
     assert!(app.import_config_snapshot(&input).is_err());
     assert!(
