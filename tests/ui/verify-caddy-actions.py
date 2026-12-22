@@ -220,7 +220,7 @@ def brew(step):
 
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("mode", choices=["pair","commands","logs","reveal","files","brew","upgrade","port","dark"])
+parser.add_argument("mode", choices=["defaults","pair","commands","logs","reveal","files","brew","upgrade","port","dark"])
 parser.add_argument("shots",type=Path)
 args = parser.parse_args()
 shots = args.shots.resolve()
@@ -274,6 +274,11 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
         owner.mkdir()
         (owner/"initialized").touch()
         (owner/"preferences.json").write_text(json.dumps(dict(selected=str(base/"gone"),notes={},dirs=[str(binary.parent)])))
+    if args.mode == "defaults":
+        env["PATH"] = os.environ["PATH"]
+        visible = shutil.which("caddy")
+        assert visible
+        (owner / "Caddyfile").write_text("# retained on open\n")
     with live_window("App.tsx", home, env=env, startup_timeout=300, reject_log=frozen,
                      background=args.mode not in ("logs","files","reveal")) as step:
         if args.mode in ("logs","files","reveal"):
@@ -290,6 +295,17 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
             step('app.onDialog(()=>"Cancel")\n' + press("change-port-caddy") + 'await app.wait(700)')
             print(calls.read_text())
             assert "port install " not in calls.read_text()
+        elif args.mode == "defaults":
+            config = owner / "Caddyfile"
+            original = config.stat()
+            step(enter + wait("select-" + quote(str(Path(visible).resolve()), safe="")) + shot("host-path") +
+                 press("tab-config") + enabled("config-default") + press("config-save") + 'await app.wait(500)\n')
+            assert config.stat().st_mtime_ns == original.st_mtime_ns
+            step(press("config-default") + 'await app.wait(500)\n' + shot("default-draft"))
+            assert config.read_text() == "# retained on open\n"
+            step(press("config-save") + 'await app.waitUntil(()=>app.texts().some(v=>v.startsWith("Saved")))\n')
+            assert config.read_bytes() == (owner / "Caddyfile.default").read_bytes()
+            print("host PATH", visible, "unchanged save skipped, default persisted only on save")
         elif args.mode == "pair":
             (owner/"Caddyfile").write_text("http://127.0.0.1:18180 {\n    respond Caddy\n}\n")
             (owner/"caddy.log").write_text("Caddy access log\n")
