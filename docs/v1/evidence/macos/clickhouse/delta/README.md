@@ -90,3 +90,7 @@ macOS arm64 2×，`python3 -B tests/ui/verify-clickhouse-scrollbar.py` 用 Image
 ## 追加复验 · Static 单项圆角
 
 独立前审 `/root/pre` 对照 c39c72df 的 VersionManager/index.vue 和 Element Plus radio-button 单项规则。小号卡片分段控件仅有一项时去除右分隔线，选中背景四角 4 pt。多项保留原样。独立后审 `/root/post` 核对[实窗](static-corners.png)与用户原版图，字重沿用 NSH。macOS arm64 2× 下，取蓝色背景 R<100、B>175 的外沿，修复前首行左右分别内收 4、2 px，修复后四角从边缘向内七行均为 6、4、3、2、1、1、0 px，与原版一致。nsh check、StaticVersions 2/2、PackageCatalog 5/5、架构及 ClickHouse 目标门禁通过。
+
+## 追加复验 · 多来源圆角
+
+沿用前审的原版首左、末右各 4 pt 规则。前次只处理单项，多项末项右侧仍有额外分隔线。本次共享卡片小号分段控件仅在相邻项之间画线。macOS 2× 执行 `python3 -B tests/ui/verify-segment-corners.py`，以 ImageMagick 采样[六种实窗选中状态](segments.png)。旧版双项首按钮左角首行只收进 4 px。修正后外角首行内收 6–8 px，第二行均为 4 px，内部接缝均为 0。独立后审 `/root/post` 通过。nsh check、StaticVersions 2/2、PackageCatalog 5/5、架构与 ClickHouse 目标门禁通过。

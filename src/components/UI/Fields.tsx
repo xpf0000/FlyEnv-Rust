@@ -64,7 +64,12 @@ export function Segments(p: {
   id?: string
 }) {
   const small = () => p.joined === "small"
-  const single = () => small() && p.onCard && p.items.length === 1
+  const segmentEdges = (index: number) => {
+    if (!small() || !p.onCard) return ""
+    if (p.items.length === 1) return "rounded-[4px] "
+    if (index === p.items.length - 1) return "rounded-r-[4px] "
+    return (index === 0 ? "rounded-l-[4px] " : "") + "border-r border-input "
+  }
   return (
     <Tabs
       testID={p.id}
@@ -74,7 +79,7 @@ export function Segments(p: {
         : "self-start flex-row flex-wrap gap-0.5 rounded-lg border border-border bg-muted p-1"}
     >
       <Each of={p.items} key={(item) => item.value}>
-        {(item) => (
+        {(item, index) => (
           <Tab
             testID={"tab-" + item().value}
             accessibilityLabel={item().title}
@@ -85,7 +90,7 @@ export function Segments(p: {
             class={
               (item().disabled ? "opacity-40 " : "") +
               (small() ? "h-5 px-[11px] " : p.joined ? "h-[30px] border-r border-input px-[15px] " : "h-7 rounded-lg px-3 ") +
-              (single() ? "rounded-[4px] " : small() && p.onCard ? "border-r border-input " : "") +
+              segmentEdges(index()) +
               "justify-center active:opacity-75 focus-visible:ring-2 focus-visible:ring-ring " +
               (p.value === item().value ? "bg-primary hover:bg-primary" : "hover:bg-accent")
             }
