@@ -55,7 +55,7 @@ import { createMailpitModule } from "../modules/Mailpit/Module"
 import { createMemcachedModule } from "../modules/Memcached/Module"
 import { createSqlModules } from "../modules/MySQLFamily/Module"
 import { createFrankenPhpModule } from "../modules/FrankenPHP/Module"
-import { createCaddyModule } from "../modules/Caddy/Module"
+import { createCaddyModule, startFirstCaddySite } from "../modules/Caddy/Module"
 import { projectCreation } from "../modules/PHP/Create/Page"
 import { createHostsModule } from "../modules/Hosts/Module"
 import { createComposerTab } from "../modules/Composer/Module"
@@ -109,6 +109,10 @@ const siteVersions = async () => {
 }
 const hosts = createHostsModule(siteVersions, {
   running: engine => !!modules.get(engine)?.service?.running(),
+  firstCaddySite: async revision => {
+    const owner = modules.get("caddy")
+    if (owner && modules.isVisible("caddy")) await startFirstCaddySite(owner, revision)
+  },
   refresh: () => {
     for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
   },

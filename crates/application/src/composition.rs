@@ -500,7 +500,34 @@ pub(crate) fn register(
             registry.register(manifest, move || {
                 let native = match engine {
                     flyenv_hosts::CaddyEngine::Caddy => {
+                        let owners = modules.clone();
+                        let sites = store.clone();
+                        let data = root.clone();
                         flyenv_caddy::CaddyModule::new(&root, cache.clone(), environment.clone())?
+                            .with_first_site_check(Arc::new(move |revision| {
+                                let registry =
+                                    owners.get().and_then(Weak::upgrade).ok_or_else(|| {
+                                        Error::new("closing", "Module registry is closing")
+                                    })?;
+                                use flyenv_module_api::service::Phase;
+                                for id in ["nginx", "apache", "caddy", "frankenphp", "tomcat"] {
+                                    if let Some(module) = registry.loaded(id)
+                                        && let Some(service) = module.service()
+                                        && service.owned_statuses()?.iter().any(|status| {
+                                            status.pid.is_some()
+                                                || matches!(
+                                                    status.state,
+                                                    Phase::Starting
+                                                        | Phase::Running
+                                                        | Phase::Stopping
+                                                )
+                                        })
+                                    {
+                                        return Ok(false);
+                                    }
+                                }
+                                open_sites(&sites, &data)?.only_site_at(revision)
+                            }))
                     }
                     flyenv_hosts::CaddyEngine::FrankenPhp => {
                         flyenv_caddy::frankenphp::new(&root, cache.clone(), environment.clone())?

@@ -17,6 +17,7 @@ type Projects = { fromSite(): void; sitePicker(): JSX.Element; siteBusy(): boole
 export function createHostsModule(loadPhp: () => Promise<Installation[]>, server: {
   running(engine: "apache" | "nginx" | "caddy" | "frankenphp"): boolean
   refresh(): void
+  firstCaddySite?(revision: string): Promise<void>
 }, projects?: () => Projects) {
   let start: ((seed: Seed) => boolean) | undefined
   const seeded = signal(false)
@@ -141,6 +142,12 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       if (await workflow(() => client.specific("saveSite", { id: editing.id, revision: editing.revision, site }))) {
         dirty.set(false)
         draft.set(undefined)
+        const saved = snapshot()
+        if (!editing.id && saved?.items.length === 1 && !saved.applyError &&
+            ((site.caddyPort ?? 0) >= 1024 || (site.useSsl && (site.caddyHttpsPort ?? 0) >= 1024))) {
+          await server.firstCaddySite?.(saved.revision)
+          if (!current() || saved !== snapshot()) return
+        }
         if (seeded()) {
           seeded.set(false)
           await reportApplication()

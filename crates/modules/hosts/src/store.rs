@@ -580,6 +580,13 @@ impl Sites {
         crate::system_hosts::entries(&self.read()?.rows)
     }
 
+    /// Include read-only project rows when deciding whether this was the first site.
+    pub fn only_site_at(&self, revision: &str) -> Result<bool> {
+        let _guard = lock(&self.edit)?;
+        let doc = self.read_for_preview()?;
+        Ok(doc.revision() == Some(revision) && doc.rows.len() == 1 && is_web_site(&doc.rows[0]))
+    }
+
     pub fn list(&self) -> Result<SiteList> {
         let _guard = lock(&self.edit)?;
         Ok(self.read()?.list())

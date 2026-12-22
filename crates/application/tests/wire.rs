@@ -630,7 +630,16 @@ fn serialize_bridge_contracts() {
         let changed: bool =
             serde_json::from_str(&app.request("caddy.ext.reloadChanged", "{}").unwrap()).unwrap();
         assert!(!changed);
-        samples["modules"]["caddy"] = json!({"reloadChanged":{"args":{},"result":changed}});
+        let site = json!({"revision":"stale"});
+        let ready: bool = serde_json::from_str(
+            &app.request("caddy.ext.firstSiteReady", &site.to_string())
+                .unwrap(),
+        )
+        .unwrap();
+        assert!(!ready);
+        samples["modules"]["caddy"] = json!({"reloadChanged":{"args":{},"result":changed},
+            "firstSiteReady":{"args":site,"result":ready}});
+
         samples["modules"]["flutter"] = language_projects::samples(&app, root.path(), "flutter");
         samples["modules"]["roadrunner"] =
             language_projects::samples(&app, root.path(), "roadrunner");

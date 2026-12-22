@@ -1,7 +1,9 @@
 {
   "module": "caddy",
   "Empty": {},
+  "SavedSite": { "revision": "string" },
   "operations": {
+    "firstSiteReady": { "args": "SavedSite", "result": "boolean" },
     "reloadChanged": { "args": "Empty", "result": "boolean" }
   }
 }

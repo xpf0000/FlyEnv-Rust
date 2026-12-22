@@ -109,7 +109,10 @@ pub struct SiteConfiguration {
 
 pub type SiteSource = Arc<dyn Fn(&Path) -> Result<SiteConfiguration> + Send + Sync>;
 
+pub type FirstSiteCheck = Arc<dyn Fn(&str) -> Result<bool> + Send + Sync>;
+
 pub struct CaddyModule {
+    first_site: Option<FirstSiteCheck>,
     #[cfg(target_os = "macos")]
     packages: Packages<releases::CaddyRelease>,
     engine: Engine,
@@ -133,6 +136,10 @@ impl CaddyModule {
         environment: Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
         Self::for_engine(Engine::Caddy, root, cache, environment)
+    }
+    pub fn with_first_site_check(mut self, check: FirstSiteCheck) -> Self {
+        self.first_site = Some(check);
+        self
     }
     pub fn with_sites(mut self, source: SiteSource) -> Self {
         self.sites = Some(source);
@@ -173,6 +180,7 @@ impl CaddyModule {
             output: Default::default(),
             runtime: Default::default(),
             sites: None,
+            first_site: None,
         })
     }
 }
@@ -258,10 +266,20 @@ impl SoftwareModule for CaddyModule {
         #[derive(serde::Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Empty {}
-        vec![flyenv_module_api::module::ModuleOperation::new(
-            "reloadChanged",
-            |_: Empty| self.reload_changed(),
-        )]
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct SavedSite {
+            revision: String,
+        }
+        use flyenv_module_api::module::ModuleOperation;
+        vec![
+            ModuleOperation::new("reloadChanged", |_: Empty| self.reload_changed()),
+            ModuleOperation::new("firstSiteReady", |saved: SavedSite| {
+                self.first_site
+                    .as_ref()
+                    .map_or(Ok(false), |check| check(&saved.revision))
+            }),
+        ]
     }
     fn shutdown(&self) -> Result<()> {
         #[cfg(target_os = "macos")]

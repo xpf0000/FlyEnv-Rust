@@ -1,4 +1,5 @@
 import { platform, signal } from "nsh"
+import type { ModuleDefinition } from "../../core/AppModules"
 import type { Installation } from "../../bridge"
 import type { Operations } from "./Wire"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -26,6 +27,21 @@ registerMessages("caddy", {
   cleanup: ["Caddy was removed. Some files remain.", "已移除 Caddy，仍有部分文件需要清理。"],
   logChanged: ["Reload the Caddy log before clearing it.", "请重新加载 Caddy 日志后再清空。"],
 })
+
+// A successful first Site save is independent of this follow-up. Use the
+// ordinary service action so failed checks leave the saved site available.
+export async function startFirstCaddySite(owner: ModuleDefinition, revision: string) {
+  if (platform.os !== "macos" || owner.monitor?.()) return
+  try {
+    if (!await owner.initialize?.() || owner.service?.disabled() || owner.monitor?.()) return
+    const client = new ModuleClient<Installation, Operations>("caddy")
+    if (await client.specific("firstSiteReady", { revision }) && !owner.monitor?.()) {
+      await owner.groupControl?.("start", false)
+    }
+  } catch (error) {
+    messageError(error)
+  }
+}
 
 export function createCaddyModule(sessions: TerminalSessions) {
   return lazyService({
