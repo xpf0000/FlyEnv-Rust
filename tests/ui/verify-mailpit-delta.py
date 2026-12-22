@@ -374,6 +374,24 @@ def frames(step):
     print("800 scroll, details and back, 1440 fold", flush=True)
 
 
+def external(step):
+    key = quote(str(binary),safe="")
+    config = owner/"mailpit.conf"
+    before = config.read_bytes()
+    step(enter + press("service-start-"+key)+wait("mailpit-open-inbox"))
+    pid = listener(ports[0])
+    assert pid.isdecimal() and pid == listener(ports[1])
+    assert (base/"External data/capture.out").is_file()
+    assert (base/"External data/inbox").is_file()
+    step(no_service_footer("Stopped") + press("service-stop-"+key)
+         + wait("service-start-"+key)+press("tab-config")+enabled("config-default")
+         + press("config-default") + 'await app.wait(300)\n')
+    assert config.read_bytes()==before and not any(map(listener,ports))
+    step(press("config-save")+press("notice-close"))
+    assert config.read_bytes()==(owner/"mailpit.conf.default").read_bytes()
+    print("custom paths, stopped, restored draft then saved",pid,ports,flush=True)
+
+
 def handoff(step):
     key = quote(str(binary),safe="")
     config = owner/"mailpit.conf"
@@ -414,7 +432,7 @@ def common(step):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("mode", choices=["handoff","recovery","upgrade","exit","brew","logs","files","reveal","commands","group","tray","install", "frames", "common", "direct"])
+parser.add_argument("mode", choices=["external","handoff","recovery","upgrade","exit","brew","logs","files","reveal","commands","group","tray","install", "frames", "common", "direct"])
 parser.add_argument("shots",type=Path)
 parser.add_argument("--bin",type=Path)
 parser.add_argument("--version",default="1.35.1")
@@ -478,7 +496,7 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket
         owner.mkdir()
         (owner/"initialized").touch()
         (owner/"preferences.json").write_text(json.dumps(dict(selected=str(base/"gone"),notes={},dirs=[str(binary.parent)])))
-    if args.mode in ("direct","group","tray","exit","recovery"):
+    if args.mode in ("direct","group","tray","exit","recovery","external"):
         web.bind(("127.0.0.1",0))
         web.listen()
         with socket.socket() as smtp:
@@ -486,6 +504,12 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket
             ports = (web.getsockname()[1],smtp.getsockname()[1])
             (owner/"mailpit.conf").write_text(f"MP_UI_BIND_ADDR=127.0.0.1:{web.getsockname()[1]}\n"
                                               f"MP_SMTP_BIND_ADDR=127.0.0.1:{smtp.getsockname()[1]}\n")
+    if args.mode=="external":
+        web.close()
+        folder = base/"External data"
+        folder.mkdir()
+        with (owner/"mailpit.conf").open("a") as conf:
+            conf.write(f"MP_DATABASE={folder}/inbox\nMP_LOG_FILE={folder}/capture.out\n")
     if args.mode=="handoff":
         with socket.socket() as smtp:
             web.bind(("127.0.0.1",0))
@@ -512,4 +536,4 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket
         elif args.mode == "direct":
             direct(step,web)
         else:
-            {"handoff":handoff,"recovery":recovery,"install":install,"common":common,"frames":frames}[args.mode](step)
+            {"external":external,"handoff":handoff,"recovery":recovery,"install":install,"common":common,"frames":frames}[args.mode](step)
