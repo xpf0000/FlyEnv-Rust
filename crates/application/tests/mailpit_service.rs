@@ -597,3 +597,100 @@ fn private_tls_pop3_and_named_start() {
         json!(bins[0])
     );
 }
+
+#[test]
+#[ignore = "requires Mailpit, openssl and Python 3 on macOS"]
+fn authenticated_local_web_smtp_starttls_and_pop3s() {
+    let bin = env::split_paths(&env::var_os("FLYENV_TEST_MAILPIT_BINS").unwrap())
+        .next()
+        .unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let app = AppContext::open(root.clone()).unwrap();
+    let dirs = [bin.parent().unwrap()];
+    call(&app, "mailpit.scan", json!({"dirs":dirs}));
+    call(
+        &app,
+        "mailpitPreferences.save",
+        json!({"selected":bin,"dirs":dirs,"notes":{}}),
+    );
+    let inputs = root.join("mailpit/inputs");
+    assert!(
+        std::process::Command::new("/usr/bin/openssl")
+            .current_dir(&inputs)
+            .args([
+                "req",
+                "-x509",
+                "-newkey",
+                "rsa:2048",
+                "-nodes",
+                "-subj",
+                "/CN=localhost",
+                "-days",
+                "1",
+                "-keyout",
+                "key.pem",
+                "-out",
+                "cert.pem"
+            ])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    fs::write(inputs.join("auth"), "fixture:local-only\n").unwrap();
+    let sockets = [0; 3].map(|_| TcpListener::bind(("127.0.0.1", 0)).unwrap());
+    let mut text = String::from("MP_SMTP_REQUIRE_STARTTLS=true\nMP_LABEL=private=fixture\n");
+    let mut ports = vec![];
+    for (key, sock) in ["UI", "SMTP", "POP3"].into_iter().zip(sockets.iter()) {
+        let addr = sock.local_addr().unwrap();
+        ports.push(addr.port().to_string());
+        text += &format!(
+            "MP_{key}_BIND_ADDR={addr}\nMP_{key}_AUTH_FILE=inputs/auth\nMP_{key}_TLS_CERT=inputs/cert.pem\nMP_{key}_TLS_KEY=inputs/key.pem\n"
+        );
+    }
+    let revision = call(&app, "mailpit.configRead", json!({}))["revision"].clone();
+    call(
+        &app,
+        "mailpit.configSave",
+        json!({"revision":revision,"text":text}),
+    );
+    drop(sockets);
+    let state = call(&app, "mailpit.start", json!({"bin":bin}));
+    assert_eq!(state["state"], "running");
+    let result=std::process::Command::new("/usr/bin/python3").args(["-I","-c",r#"
+import sys,ssl,poplib,smtplib,base64,http.client,json
+host='127.0.0.1'
+web,smtp,pop=map(int,sys.argv[1:])
+ctx=ssl.create_default_context(cafile="cert.pem")
+def messages(auth):
+    conn=http.client.HTTPSConnection('localhost',web,context=ctx,timeout=4)
+    conn.request('GET','/api/v1/messages',headers=auth)
+    response=conn.getresponse()
+    data=response.read()
+    conn.close()
+    return response.status,data
+assert messages({})[0]==401
+with smtplib.SMTP(host,smtp,timeout=5) as client:
+    client.ehlo()
+    assert client.has_extn('starttls')
+    assert client.mail('from@fixture.invalid')[0]>=400
+with smtplib.SMTP('localhost',smtp,timeout=5) as client:
+    client.starttls(context=ctx)
+    client.login('fixture','local-only')
+    client.sendmail('from@fixture.invalid','to@fixture.invalid','Subject: TLS capture\r\n\r\nMailpit')
+status,data=messages({'Authorization':'Basic '+base64.b64encode(b'fixture:local-only').decode()})
+assert status==200 and json.loads(data)['messages'][0]['Subject']=='TLS capture'
+client=poplib.POP3_SSL('localhost',pop,context=ctx,timeout=4)
+client.user('fixture')
+client.pass_('local-only')
+assert client.stat()[0]==1
+client.quit()
+"#]).args(&ports).current_dir(&inputs).env_clear().env("HOME",&root).env("PATH","/usr/bin:/bin").status().unwrap();
+    call(&app, "mailpit.stop", json!({}));
+    assert!(result.success());
+    println!(
+        "HTTPS 401 and authenticated message, STARTTLS and POP3S {ports:?} PID {}",
+        state["pid"]
+    );
+}

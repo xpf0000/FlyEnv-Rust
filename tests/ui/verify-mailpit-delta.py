@@ -3,6 +3,11 @@ import argparse
 import json
 from pathlib import Path
 import socket
+import signal
+import shlex
+import os
+import shutil
+import subprocess
 import tempfile
 import time
 from urllib.parse import quote
@@ -55,6 +60,232 @@ def install(step):
     assert not package.exists()
 
 
+def host_pid():
+    processes = subprocess.check_output(["ps", "-axo", "pid=,ppid=,command="], text=True)
+    rows = [line.split(None, 2) for line in processes.splitlines() if len(line.split(None, 2)) == 3]
+    [runner] = [p for p, parent, cmd in rows if parent == str(os.getpid()) and "nsh run App.tsx" in cmd]
+    [host] = [p for p, parent, cmd in rows if parent == runner and "/nsh-app-flyenv-native-macos-host --dev-server " in cmd]
+    return host
+
+
+def tray_stop(step, base, ports, pid):
+    host = host_pid()
+    helper = base / "tray.swift"
+    helper.write_text(Path(__file__).with_name("mongodb-tray.swift").read_text()
+                      .replace("tray-service-mongodb", "tray-service-mailpit"))
+    step('const main=app.window("main")\nawait main.pressClose()\nawait app.waitUntil(()=>main.state()?.visible===false)')
+    subprocess.run(["swift", helper, host], check=True, timeout=40)
+    for _ in range(120):
+        if all(not listener(port) for port in ports):
+            print("tray stopped", pid, ports, flush=True)
+            return
+        time.sleep(.1)
+    raise AssertionError("Mailpit still listening after Tray stop")
+
+
+
+def listener(port):
+    result = subprocess.run(["/usr/sbin/lsof","-a","-tiTCP:"+str(port),"-sTCP:LISTEN"],text=True,capture_output=True)
+    return result.stdout.strip()
+
+
+def consumer(step, ports):
+    key = quote(str(binary), safe="")
+    step(enter + wait("service-start-"+key))
+    if args.mode == "group":
+        step('await app.scroll("id:sidebar",-5000)\nawait app.wait(350)\n'
+             + press("nav-startup-group") + press("group-add") + wait("group-name")
+             + 'await app.type("id:group-name","Mail")\n' + press("group-next") + press("group-module-mailpit")
+             + press("group-candidate-mailpit-" + key) + press("group-next") + press("group-save") + 'await app.wait(600)')
+        [group] = json.loads((home / "startup-group/flyenv-startup-groups.json").read_text())["groups"]
+        step(press("group-run-" + group["id"]) + 'await app.waitFor("text:Started",{timeout:20000})\n' + shot("group"))
+        step(enter + wait("mailpit-open-inbox"))
+    else:
+        step(press("switch-mailpit") + wait("mailpit-open-inbox"))
+    pid = listener(ports[0])
+    assert pid.isdecimal() and pid == listener(ports[1])
+    assert binary.name in subprocess.check_output(["ps","-p",pid,"-o","command="],text=True)
+    print(args.mode, pid, ports, flush=True)
+    if args.mode == "group":
+        step(press("switch-mailpit") + wait("service-start-"+key))
+        assert not any(map(listener,ports))
+    else:
+        tray_stop(step,base,ports,pid)
+
+
+def commands(step):
+    key=quote(str(binary),safe="")
+    step(enter+wait("select-"+key))
+    step(f'await app.hover("id:note-cell-{key}")\n' + press("note-" + key) + wait("edit-note-" + key)
+         + f'await app.type("id:edit-note-{key}","Local")\nawait app.keyboard.press("enter")\nawait app.wait(700)')
+    assert "Local" in (home / "mailpit/preferences.json").read_text()
+    step('app.onDialog(()=>"Confirm")\n' + press("environment-" + key) + 'await app.wait(1500)')
+    managed = home / "command-env"
+    assert (managed / "env/mailpit").resolve(strict=True) == binary.parent
+    step(f'await app.hover("id:details-{key}")\n' + wait("command-alias-" + key)
+         + f'expect(app.layout("id:command-path-{key}").y < app.layout("id:command-alias-{key}").y).toBe(true)\n'
+         + shot("menu") + press("command-alias-" + key) + press("alias-add")
+         + 'await app.type("id:alias-name","maillocal")\n' + press("alias-save")
+         + 'await app.waitUntil(()=>!app.count("id:alias-editor"))\n' + shot("alias"))
+    profiles = managed / "profiles"
+    assert "FlyEnv managed commands" in (profiles / ".zshrc").read_text()
+    result = subprocess.check_output(
+        ["/bin/zsh", "-lic", "whence -p mailpit; whence -p maillocal; maillocal version --no-release-check"],
+        cwd=home, env={"HOME": str(home), "ZDOTDIR": str(profiles),
+                       "PATH": "/usr/bin:/bin"}, text=True, timeout=25)
+    selected, alias, *banner = result.strip().splitlines()
+    assert Path(selected).resolve(strict=True) == binary
+    assert Path(alias) == managed / "alias/maillocal"
+    assert "v1.31.2" in " ".join(banner)
+    print("private login and alias returned", banner)
+
+
+def enabled(key):
+    return wait(key) + f'await app.waitUntil(()=>app.enabled("id:{key}"))\n'
+
+
+def files(step, base, instance, shot, mode):
+    step(enter + press("tab-config") + wait("mailpit-config-editor"))
+    config = instance / "mailpit.conf"
+    log = instance / "mailpit.log"
+    if mode == "logs":
+        log.write_text("old file\n")
+        step(press("tab-logs") + wait("mailpit-log") + 'await app.wait(500)')
+        old = log.with_suffix(".old")
+        log.rename(old)
+        log.write_text("rotated-日志\n")
+        step(press("log-refresh") + 'await app.wait(750)\n' + shot("rotated")
+             + 'app.onDialog(()=>"Cancel")\n' + press("log-clear") + 'await app.wait(500)')
+        assert log.read_text() == "rotated-日志\n"
+        step('app.onDialog(()=>"Confirm")\n' + press("log-clear") + 'await app.wait(600)')
+        assert log.read_bytes() == b"" and old.read_text() == "old file\n"
+        print("rotation, cancel and clear passed", flush=True)
+    driver = base / "driver"
+    swift = base / "panels.swift"
+    source = Path(__file__).with_name("packaged-application.swift").read_text()
+    source = (source.replace('case "import-private-config" where',
+                             'case "cancel-open-panel" where file.lastPathComponent == "Input.conf", '
+                             '"cancel-save-panel" where file.lastPathComponent == "Input.conf", "import-private-config" where')
+              .replace("qd-delta-", "mailpit-ui-").replace("Input.yaml", "Input.conf")
+              .replace("Qdrant-Export", "Mailpit-Export")
+              .replace("old copy/config/config.yaml", str(config.relative_to(base)))
+              .replace("app/qdrant/qdrant-1.18.3-start-out.log", str(log.relative_to(base))))
+    # Keep the verifier restricted to this process, directory and expected filenames.
+    anchor = 'guard AXUIElementPerformAction(cancel, "AXPress" as CFString)'
+    assert source.count(anchor) == 1
+    source = (source.replace('case "cancel-open-panel" where file.lastPathComponent == "Input.conf",',
+                             'case "cancel-open-panel" where file.lastPathComponent == "Input.conf", '
+                             '"export-mailpit-Cancel" where file.lastPathComponent == "Mailpit-Export", '
+                             '"export-mailpit-Replace" where file.lastPathComponent == "Mailpit-Export",')
+              .replace(anchor, """
+        if ProcessInfo.processInfo.environment["MAILPIT_CHECK_FOLDER"] == "1" {
+            let root = URL(fileURLWithPath: identifier).deletingLastPathComponent()
+            let folder = action == "cancel-save-panel" ? root.appendingPathComponent("Mailpit-Export") : root
+            guard waitFor({ panelShowsFolder(panel, folder) }) else { exit(42) }
+            print("Reopened in", folder.lastPathComponent)
+        }
+        """ + anchor)
+              .replace('let identifier = base64Picker ?', 'let identifier = action.hasPrefix("export-mailpit-") ? String(action.dropFirst("export-mailpit-".count)) : base64Picker ?')
+              .replace('"nginx-custom.conf"', '"mailpit-custom.conf"')
+              .replace('if action == "decide-config-overwrite"', """
+if action.hasPrefix("export-mailpit-") && qdrantFixture != nil {
+    let result = exportPrivateConfig()
+    if result == 0 { exit(decideConfigOverwrite()) }
+    exit(result)
+}
+if action == "decide-config-overwrite" """))
+    source = source.replace('let end = Date().addingTimeInterval(12)', 'let end = Date().addingTimeInterval(32)')
+    source = source.replace('input = findElement(in: windows, matching: isFocusedInput)', """
+        if let focused = attribute(app, "AXFocusedUIElement"), CFGetTypeID(focused) == AXUIElementGetTypeID() {
+            let direct = unsafeBitCast(focused, to: AXUIElement.self)
+            if isFocusedInput(direct) { input = direct; return true }
+        }
+        input = findElement(in: windows, matching: isFocusedInput)""")
+    # A single AX traversal of a Finder panel can take longer than the default six seconds.
+    source = source.replace("let deadline = Date().addingTimeInterval(6)", "let deadline = Date().addingTimeInterval(40)")
+    source = source.replace("let navigation = navigatePanel(to: file, accepting: titles)",
+                            "let navigation = navigatePanel(to: file, accepting: titles)\n    Thread.sleep(forTimeInterval: 1.2)")
+    swift.write_text(source)
+    subprocess.run(["swiftc", swift, "-o", driver], check=True)
+    drive = [driver, host_pid(), "nsh-app-flyenv-native-macos-host"]
+    if mode in ("logs", "reveal"):
+        path, tab = (log, "logs") if mode == "logs" else (config, "config")
+        (path.parent / ("FlyEnv-Finder-Witness-" + base.name)).touch()
+        step(press("tab-" + tab) + enabled("log-reveal" if tab == "logs" else "config-reveal"))
+        subprocess.run(drive + ["verify-finder-selection", path], check=True, timeout=75)
+        return
+    original = config.read_bytes()
+    incoming = base / "Input.conf"
+    incoming.write_bytes(b"# imported\n" + original)
+    dest = base / "Mailpit-Export"
+    dest.mkdir()
+    for action, panel, path in [("import", "open", incoming), ("export", "save", dest)]:
+        for _ in range(2):
+            step(press("config-" + action))
+            subprocess.run(drive + ["cancel-" + panel + "-panel", incoming], check=True, timeout=55)
+            step('await app.wait(500)')
+            assert config.read_bytes() == original and not list(dest.iterdir())
+        step(press("config-" + action))
+        subprocess.run(drive + [action + "-private-config", path], check=True, timeout=150)
+        step(enabled("config-save"))
+        step(press("config-" + action))
+        subprocess.run(drive + ["cancel-" + panel + "-panel", incoming], check=True, timeout=90,
+                       env=dict(os.environ, MAILPIT_CHECK_FOLDER="1"))
+        step('await app.wait(500)')
+    [exported] = dest.iterdir()
+    assert exported.read_bytes() == incoming.read_bytes() == b"# imported\n" + original
+    assert config.read_bytes() == original
+    assert exported.name == "mailpit-custom.conf"
+    exported.write_bytes(b"protected")
+    for decision in ("Cancel", "Replace"):
+        step(press("config-export"))
+        subprocess.run(drive + ["export-mailpit-" + decision, dest], check=True, timeout=90)
+        if decision == "Cancel":
+            subprocess.run(drive + ["cancel-save-panel", incoming], check=True, timeout=55)
+        step('await app.wait(500)')
+        assert exported.read_bytes() == (b"protected" if decision == "Cancel" else incoming.read_bytes())
+        assert config.read_bytes() == original
+    step(press("config-save") + 'await app.wait(750)')
+    assert config.read_bytes() == incoming.read_bytes()
+
+
+def brew(step):
+    target = "change-brew-mailpit"
+    marker = manager / "brew-mailpit"
+    calls = manager / "calls"
+    step(enter + press("tab-versions") + press("tab-brew") + wait(target)
+         + 'expect(app.count("id:tab-port")).toBe(0)\n' + shot("brew"))
+    assert "brew info --json --formula mailpit" in calls.read_text()
+    # Approval is never returned for a system executable.
+    for verb, after in [("install", "Uninstall"), ("uninstall","Install")]:
+        expected = str(manager / "brew") + " " + verb + " --formula --verbose homebrew/core/mailpit"
+        step('app.onDialog(d=>JSON.stringify(d).includes('+json.dumps(expected)+')?"Confirm":"Cancel")\n'
+             + press(target) + wait("terminal-hide") + press("terminal-hide")
+             + f'await app.waitUntil(()=>app.accessibility("id:{target}")?.label==="{after}",{{timeout:18000}})\n')
+        assert marker.exists() == (verb == "install")
+        assert f"brew {verb} --formula --verbose homebrew/core/mailpit" in calls.read_text()
+        print("fixture brew", verb, "PTY and refresh",flush=True)
+
+
+def unexpected(step, ports):
+    key = quote(str(binary),safe="")
+    start = "service-start-"+key
+    step(enter + press(start) + f'expect(app.enabled("id:{start}")).toBe(false)\n'
+         + shot("starting-service") + wait("mailpit-open-inbox"))
+    pid = listener(ports[0])
+    assert pid.isdecimal() and pid == listener(ports[1])
+    work = next((owner/"runtime").glob("inbox-*/launched.pid"))
+    assert work.read_text().strip() == pid
+    os.kill(int(pid),signal.SIGTERM)
+    step(top_error("Mailpit",window_width=1200) + shot("exited") + press("message-close")
+         + 'await app.wait(3000)\nexpect(app.count("id:message-error")).toBe(0)\n'
+         + press(start) + wait("mailpit-open-inbox"))
+    new = listener(ports[0])
+    assert new.isdecimal() and new != pid and new == listener(ports[1])
+    step(press("service-stop-"+key) + wait(start))
+    print("unexpected exit and restart",pid,new,flush=True)
+
+
 def direct(step, web):
     key = quote(str(binary),safe="")
     start, stop = "service-start-"+key, "service-stop-"+key
@@ -100,14 +331,14 @@ def common(step):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("mode", choices=["install", "frames", "common", "direct"])
+parser.add_argument("mode", choices=["exit","brew","logs","files","reveal","commands","group","tray","install", "frames", "common", "direct"])
 parser.add_argument("shots",type=Path)
 parser.add_argument("--bin",type=Path)
 parser.add_argument("--version",default="1.35.1")
 args = parser.parse_args()
 shots = args.shots.resolve()
 shots.mkdir(parents=True,exist_ok=True)
-with tempfile.TemporaryDirectory(prefix="mailpit-ui-") as tmp, socket.socket() as web:
+with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket.socket() as web:
     base = Path(tmp).resolve()
     home = base/"app"
     owner = home/"mailpit"
@@ -116,26 +347,63 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-") as tmp, socket.socket() a
     visibility = home/"module-visibility.json"
     flags = json.loads(visibility.read_text())
     flags["showItem"].update(mailpit=True,node=False)
+    flags["showItem"]["startup-group"] = True
+    if args.mode == "tray":
+        # Keep the target on the first page of the real tray, outside its overflow.
+        inventory = Path(__file__).resolve().parents[2]/"docs/v1/INVENTORY.json"
+        for item in json.loads(inventory.read_text())["entries"]:
+            if item["id"].startswith("module.") and item["id"] != "module.mailpit":
+                flags["showItem"][item["id"].split(".",1)[1]] = False
     visibility.write_text(json.dumps(flags))
     dark = args.mode in ("install","frames")
     (home/"settings.json").write_text(json.dumps(dict(locale="zh-CN" if dark else "en",
         theme="dark" if dark else "light",accent="#409eff")))
     env = application_environment(base,base/"fnm",base/"nvm")
     env.update(HOME=str(base),ZDOTDIR=str(base))
-    if args.mode != "install":
+    if args.mode == "brew":
+        manager = base/"managers"
+        manager.mkdir()
+        (manager/"isolated-test").touch()
+        (manager/"Cellar").mkdir()
+        program = manager / "brew"
+        fixture = Path(__file__).resolve().parents[1]/"fixtures/server-catalog/manager.py"
+        program.write_text(fixture.read_text().replace('formulae = {', 'formulae = {"mailpit":"1.31.2", '))
+        program.chmod(0o700)
+        env["PATH"] = str(manager) + os.pathsep + env["PATH"]
+        assert shutil.which("brew",path=env["PATH"])==str(program)
+    if args.mode not in ("install","brew"):
         binary = args.bin.resolve(strict=True)
+        if args.mode == "exit":
+            real = binary
+            binary = base/"delayed"/"mailpit"
+            binary.parent.mkdir()
+            binary.write_text('#!/bin/sh\nif [ "$1" != version ]; then sleep 2; fi\nexec '+shlex.quote(str(real))+' "$@"\n')
+            binary.chmod(0o700)
         owner.mkdir()
         (owner/"initialized").touch()
         (owner/"preferences.json").write_text(json.dumps(dict(selected=str(base/"gone"),notes={},dirs=[str(binary.parent)])))
-    if args.mode == "direct":
+    if args.mode in ("direct","group","tray","exit"):
         web.bind(("127.0.0.1",0))
         web.listen()
         with socket.socket() as smtp:
             smtp.bind(("127.0.0.1",0))
+            ports = (web.getsockname()[1],smtp.getsockname()[1])
             (owner/"mailpit.conf").write_text(f"MP_UI_BIND_ADDR=127.0.0.1:{web.getsockname()[1]}\n"
                                               f"MP_SMTP_BIND_ADDR=127.0.0.1:{smtp.getsockname()[1]}\n")
-    with live_window("App.tsx",home,env=env,startup_timeout=900,reject_log=frozen) as step:
-        if args.mode == "direct":
+    with live_window("App.tsx",home,env=env,startup_timeout=900,reject_log=frozen,background=args.mode not in ("tray","logs","files","reveal")) as step:
+        if args.mode == "exit":
+            web.close()
+            unexpected(step,ports)
+        elif args.mode in ("group","tray"):
+            web.close()
+            consumer(step,ports)
+        elif args.mode in ("logs","files","reveal"):
+            files(step,base,owner,shot,args.mode)
+        elif args.mode == "brew":
+            brew(step)
+        elif args.mode == "commands":
+            commands(step)
+        elif args.mode == "direct":
             direct(step,web)
         else:
             {"install":install,"common":common,"frames":frames}[args.mode](step)

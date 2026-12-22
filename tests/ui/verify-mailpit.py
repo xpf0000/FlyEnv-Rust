@@ -132,10 +132,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mailpit-window-") as temp:
         assert "Local Mailpit test message" in json.loads(get(ui, "api/v1/message/" + message))["Text"]
         steps('await app.press("id:tab-service")\n' + act(1,True)
               + 'await app.waitFor("id:mailpit-open-inbox")\nawait app.press("id:tab-logs")\n'
-                'await app.waitFor("id:mailpit-log")\nawait app.waitUntil(()=>app.enabled("id:log-tools"))\n'
-                'await app.press("id:log-tools")\nawait app.waitFor("id:log-search")\n'
+                'await app.waitFor("id:mailpit-log")\nawait app.waitUntil(()=>app.enabled("id:log-clear"))\n'
+                'await app.keyboard.press("mod+f")\nawait app.waitFor("id:log-search")\n'
               + f'await app.paste("id:log-search",{{text:"{ui}"}})\n'
-                'await app.press("text:Next match")\nawait app.press("id:log-tools")\n'
+                'await app.keyboard.press("enter")\nawait app.press("id:log-tools-close")\n'
               + f'await app.waitUntil(()=>app.texts().join("").includes("{ui}"))' + shot("mailpit-log.png"))
         b = pid(ui)
         assert b not in (a, restarted) and b == pid(smtp) and messages()[0]["ID"] == message

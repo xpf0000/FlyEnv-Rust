@@ -1,20 +1,39 @@
 import { createApp, h } from "vue"
-import ElementPlus from "element-plus"
+import ElementPlus, { ElAside, ElConfigProvider, ElContainer } from "element-plus"
 import "element-plus/dist/index.css"
+import "element-plus/theme-chalk/dark/css-vars.css"
 import "./src/render/index.scss"
 import "./src/render/style/index.scss"
+import "./src/render/style/dark.scss"
 import "./src/render/style/light.scss"
-import Page from "./src/render/components/MailPit/Index.vue"
+import ServicePage from "./src/render/components/MailPit/Index.vue"
 import Icon from "./src/render/components/VueSvgIcon/use.vue"
 import Symbols from "./src/render/components/VueSvgIcon/svg.vue"
 
-document.documentElement.className = "light"
-document.documentElement.lang = "en"
+const query = new URLSearchParams(location.search)
+document.documentElement.className = query.get("theme") || "light"
+document.documentElement.lang = query.get("lang") || "en"
 window.Server = {isWindows:false,isMacOS:true}
-const app = createApp({render: () => h("div", {id:"container",style:{display:"flex",height:"100vh"}}, [
-  h(Symbols),
-  h("div",{style:{marginLeft:"280px",width:"calc(100% - 280px)",height:"100%",padding:"18px 14px 0",display:"flex",flexDirection:"column"}},[h(Page)]),
-])})
-app.use(ElementPlus)
-app.component("YbIcon", Icon)
-app.mount("#app")
+const compact = innerWidth < 960
+// Match Main.vue's direct children so the original #container > .main-right-panel
+// styles apply. Leave the sidebar empty to isolate the module under test.
+const container = () => h(ElContainer, { id: "container", class: "overflow-hidden h-screen" }, () => [
+  h(ElAside, { width: "280px", class: compact ? "aside fold" : "aside expanded" }),
+  h(ServicePage),
+])
+
+function mount(locale) {
+  const app = createApp({
+    render: () => [
+      h(Symbols),
+      locale ? h(ElConfigProvider, { locale }, container) : container(),
+    ],
+  })
+  app.use(ElementPlus)
+  app.component("YbIcon", Icon)
+  app.mount("#app")
+}
+
+import("./src/lang/render")
+  .then(({ loadElementPlusLocale }) => loadElementPlusLocale(query.get("lang") ?? "en"))
+  .then(mount)

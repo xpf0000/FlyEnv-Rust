@@ -1,4 +1,4 @@
-import { openUrl, platform } from "nsh"
+import { openUrl, platform, signal } from "nsh"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import VersionManager from "../../components/VersionManager/Index"
@@ -22,6 +22,7 @@ import type { Installation } from "../../bridge"
 import type { Operations } from "./Wire"
 
 registerMessages("mailpit", { inbox: ["Open Mailpit inbox", "打开 Mailpit 收件箱"], log: ["Log", "日志"],
+  exited: ["Mailpit stopped unexpectedly", "Mailpit 意外退出"],
   cleanup: ["Mailpit was removed. Some files remain.", "已移除 Mailpit，仍有部分文件需要清理。"],
   logChanged: ["Reload the Mailpit log before clearing it.", "请重新加载 Mailpit 日志后再清空。"],
   stopped: ["Start Mailpit to open the inbox.", "请先启动 Mailpit 再打开收件箱。"] })
@@ -39,6 +40,28 @@ export function createMailpitModule(sessions: TerminalSessions) {
     })
     const { list, provider } = table
     provider.keepColumns = true
+    // A failed command is already reported by the table. Several monitors can
+    // await the same poll, so report an unexpected exit once per running PID.
+    const exited = signal<number | null>(null)
+    const refresh = list.refreshStatus
+    list.refreshStatus = async () => {
+      const before = list.service()
+      if (!await refresh() || !current()) return false
+      const after = list.service()
+      if (before?.state === "running" && after?.state === "error" && after.error &&
+          before.generation === after.generation && exited() !== after.generation && !list.serviceBusy()) {
+        exited.set(after.generation)
+        messageError(after.error, "mailpit.exited")
+      }
+      return true
+    }
+    if (provider.service) {
+      const status = provider.service.status
+      provider.service.status = () => {
+        const row = status()
+        return row?.state === "error" && list.service()?.generation === exited() ? { ...row, error: null } : row
+      }
+    }
     const navigation = versionTabs(true)
     const { source, removal } = managedArchiveSource("mailpit", "Mailpit", client, table, { current })
     const Removal = removal.view
