@@ -352,7 +352,7 @@ def release_workflow(base, env, output, version, archive):
                     occupied.bind((HOST, console))
                     occupied.listen()
                     step(press(start) + contains(f"RustFS cannot listen on {HOST}:{console}", 12000)
-                         + absent(WEB) + shot("port-conflict") + press("notice-close") + enabled(start))
+                         + absent(WEB) + shot("port-conflict") + press("message-close") + enabled(start))
                     assert not listen_owners(api), "A failed Console preflight left a RustFS API listener"
             step(press(start) + enabled(stop) + enabled(WEB) + shot("service-running"))
             pid = verify_running(binary, data, api, console, credentials)

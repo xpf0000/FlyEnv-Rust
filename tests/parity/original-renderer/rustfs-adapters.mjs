@@ -165,3 +165,12 @@ export default {
   },
   push: readonly, inspect: readonly, remove: readonly,
 }
+
+// Render the actual aside.vue against the same reactive installations as Index.vue.
+export const AppServiceModule = {}
+export const AsideSetup = () => ({
+  showItem: ref(true), currentPage: ref("/rustfs"), serviceFetching: ref(false),
+  serviceDisabled: computed(() => !installed.length), serviceDisabledTooltip: ref(""),
+  serviceRunning: computed(() => installed.some(row => row.run)),
+  nav() {}, groupDo() {}, switchChange() {}, stopNav() {},
+})

@@ -12,7 +12,7 @@ import { managedArchiveSource } from "../../components/VersionManager/ManagedArc
 import { versionTabs } from "../../components/VersionManager/Navigation"
 import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
-import { fail, notify } from "../../core/Notification"
+import { fail, messageError, notify } from "../../core/Notification"
 import { t } from "../../lang"
 import { createDataDirectory } from "./DataDirectory"
 import { createDocuments, homepage } from "./Documents"
@@ -28,10 +28,32 @@ export function createRustFSModule() {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("rustfs")
     const table = serviceInstallationTable("rustfs", "RustFS", client, current, {
-      switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
+      switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true, onError: messageError,
     })
     const { list, provider } = table
     provider.keepColumns = true
+    // A failed command is already reported by the table. Several monitors can
+    // await the same poll, so report an unexpected exit once per running PID.
+    const exited = signal<number | null>(null)
+    const refresh = list.refreshStatus
+    list.refreshStatus = async () => {
+      const before = list.service()
+      if (!await refresh() || !current()) return false
+      const after = list.service()
+      if (before?.state === "running" && after?.state === "error" && after.error &&
+          before.generation === after.generation && exited() !== after.generation && !list.serviceBusy()) {
+        exited.set(after.generation)
+        messageError(after.error, "rustfs.exited")
+      }
+      return true
+    }
+    if (provider.service) {
+      const status = provider.service.status
+      provider.service.status = () => {
+        const row = status()
+        return row?.state === "error" && list.service()?.generation === exited() ? { ...row, error: null } : row
+      }
+    }
     const navigation = versionTabs(true)
     const { source, removal } = managedArchiveSource("rustfs", "RustFS", client, table)
     const RemovalPrompt = removal.view

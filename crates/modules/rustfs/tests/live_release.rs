@@ -151,3 +151,50 @@ fn staged_binary_size(packages: &Path) -> io::Result<Option<u64>> {
     }
     Ok(None)
 }
+#[test]
+#[ignore = "live GitHub metadata and a deliberately invalid RustFS cache entry"]
+fn invalid_cache_cannot_publish_or_replace_a_sibling() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let module = RustFsModule::new(
+        &root,
+        Arc::new(VersionCache::new(root.join("version-cache"))),
+        Default::default(),
+    )
+    .unwrap();
+    let owner = root.join("rustfs");
+    let cache = owner.join("cache");
+    fs::create_dir(&cache).unwrap();
+    fs::write(
+        cache.join("versions-mac-arm64.json"),
+        r#"["1.0.7","1.1.0-preview.1"]"#,
+    )
+    .unwrap();
+    let broken = cache.join("rustfs-1.0.7.zip");
+    fs::write(&broken, b"bad zip").unwrap();
+    let peer = cache.join("rustfs-1.1.0-preview.1.zip");
+    fs::write(&peer, b"keep").unwrap();
+    module.catalog().unwrap();
+    module.install("1.0.7").unwrap();
+    assert!(module.install("1.0.7").is_err());
+    let until = Instant::now() + Duration::from_secs(120);
+    while broken.exists() {
+        let status = module.progress().unwrap();
+        assert!(
+            Instant::now() < until
+                && !matches!(
+                    status.state,
+                    TransferState::Installed | TransferState::Error
+                ),
+            "{status:?}"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+    module.cancel().unwrap();
+    while module.progress().unwrap().state != TransferState::Cancelled {
+        assert!(Instant::now() < until);
+        thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!owner.join("packages/rustfs-1.0.7").exists());
+    assert_eq!(fs::read(peer).unwrap(), b"keep");
+}

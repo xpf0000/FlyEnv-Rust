@@ -46,7 +46,7 @@ module.exports = async ({ root, w, js, until, wait }) => {
     console.log("RUSTFS_LAYOUT " + JSON.stringify({name, lang, theme, viewport, boxes}))
     fs.writeFileSync(path.join(root, "original-" + name + ".png"), png)
   }
-  for (const [width, lang, theme] of [[1200, "en", "light"], [900, "zh", "dark"]]) {
+  for (const [width, lang, theme] of [[800, "zh", "dark"], [1200, "en", "light"], [1440, "zh", "dark"], [900, "zh", "dark"]]) {
     w.setContentSize(width, 800)
     w.webContents.sendInputEvent({ type: "mouseMove", x: 2, y: 2 })
     const take = name => shot(lang + "-rustfs-" + name, width, lang, theme)
@@ -61,6 +61,18 @@ module.exports = async ({ root, w, js, until, wait }) => {
     assert.equal((await labels("th")).length, 7)
     assert.deepEqual(await labels(pathText), [folder])
     assert.ok(!await js(visible(web)))
+    await until("document.querySelector('.aside .icon-block svg')?.getBoundingClientRect().width > 0")
+    if (width === 800 || width === 1440) {
+      await take(width + "-service-stopped")
+      await click(tabs, 2)
+      await model("RustFS visual fixture")
+      await click(mode, 1)
+      await until(visible(controls))
+      await take(width + "-common")
+      await click(mode, 0)
+      await model("RUSTFS_ACCESS_KEY_FILE=")
+      continue
+    }
     await take("service-stopped")
     await click(pathText)
     await open(folder)

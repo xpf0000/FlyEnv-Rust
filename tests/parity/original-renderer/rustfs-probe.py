@@ -33,7 +33,7 @@ def main():
     spec.loader.exec_module(composer)
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-rustfs-capture-") as staging:
         base = Path(staging)
-        for name in ("vite.proof.mjs", "host.cjs", "preload.cjs", "service-renderer.mjs", "index.html",
+        for name in ("vite.proof.mjs", "host.cjs", "preload.cjs", "index.html",
                      "service-adapters.mjs", "fixture-adapters.mjs", "ruby-perl-adapters.mjs"):
             (base / name).symlink_to(resources / name)
         (base / "bun-deno-profiles.mjs").write_text(
@@ -43,6 +43,12 @@ def main():
         )
         for suffix in ("page.mjs", "adapters.mjs", "captures.cjs", "boundaries.mjs"):
             (base / f"composer-{suffix}").symlink_to(HERE / f"rustfs-{suffix}")
+        renderer = (resources / "service-renderer.mjs").read_text()
+        renderer = 'import RustfsAside from "./src/render/components/Rustfs/aside.vue"\n' + renderer
+        renderer = renderer.replace('class: compact ? "aside fold" : "aside expanded" })',
+            'class: compact ? "aside fold" : "aside expanded" }, () => h("div", {class:"aside-inner"}, '
+            '[h("ul", {class:"menu top-menu"}, [h(RustfsAside)])]))')
+        (base / "service-renderer.mjs").write_text(renderer)
         composer.RESOURCES = base
         output = args.screenshots_dir.resolve()
         composer.capture(args.original_checkout.resolve(), output, capture_module="rustfs")

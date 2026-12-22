@@ -3,6 +3,7 @@
   enforce: "pre",
   config() {
     return { resolve: { alias: [
+      { find: "@/core/ASide", replacement: installedAdapters },
       { find: "@/util/IPC", replacement: installedAdapters },
       { find: "@/components/ServiceManager/EXT/store", replacement: installedAdapters },
     ] } }
