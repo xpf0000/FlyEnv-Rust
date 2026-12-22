@@ -1,0 +1,341 @@
+{
+  "target": "module.minio",
+  "excluded": {
+    "tool": "原版 Minio/Module.ts 注册 objectStorage 服务，非工具箱卡片。",
+    "interaction": "Common 使用标准字段和下拉，未生成带嵌套编辑器的结果对象，分组交互归 config。",
+    "dynamic": "配置卡片按断点排列，没有由转换结果撑开的动态占位。",
+    "batch": "一次只安装一个版本或保存一份配置，没有多输入批量产出。",
+    "database": "对象目录不含 SQL 或数据库实例向导，既有单盘副本、格式和端口保护另在 core.failure 实测。",
+    "sql": "原版仅有 S3 和 Console，没有 SQL 档案、GTID 或恢复命令。",
+    "project": "独立服务不注册项目及其运行解释器。",
+    "dependency": "该页没有依赖选择页，etcd 为选填环境配置。",
+    "drawer": "管理操作使用独立浏览器，未注册管理抽屉。"
+  },
+  "checks": {
+    "core.entry": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.core.entry",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "9593d0b1",
+      "quote": "direct 使用失效偏好，首开不选行即显示服务，选中真实六月版并持久化；install 空根直达版本页。"
+    },
+    "core.failure": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.core.failure",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "反例含候选 exit 41，PID 41324 恢复为 41498；同 inode 写入错误格式、替换目录与锁冲突均拒启。"
+    },
+    "core.scope": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.core.scope",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "原版 c39c72df 四页，复用 Mailpit 的下载与包会话、RustFS 的原生目录选择契约，每个实窗独立 HOME 与应用数据。"
+    },
+    "ui.frame": {
+      "result": "PASSED",
+      "behavior": "minio.common",
+      "assertion": "MIO.ui.frame",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "英浅 800、1200、1500 全窗同配置对应 2、3、4 列，另在中文深色 800 点打开关闭详情，在 1440 点折叠还原侧栏。",
+      "observed": {
+        "widths": [
+          800,
+          1200,
+          1500
+        ],
+        "sameState": true,
+        "fullWindow": true
+      }
+    },
+    "ui.controls": {
+      "result": "PASSED",
+      "behavior": "minio.common",
+      "assertion": "MIO.ui.controls",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "六组复选、折叠和草稿联动；common 粘贴 :19017 后立即保存，切换原文核对，仅改 Console 键，再保存 mtime 未变。"
+    },
+    "ui.extras": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.ui.extras",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "服务、版本、配置、日志顺序一致，命令菜单 PATH 在 Alias 前，无 Port、专属右键或额外运行底栏。",
+      "observed": {
+        "expected": [
+          "service",
+          "versions",
+          "config",
+          "logs"
+        ],
+        "actual": [
+          "service",
+          "versions",
+          "config",
+          "logs"
+        ],
+        "extraEntrances": []
+      }
+    },
+    "files.write": {
+      "result": "PASSED",
+      "behavior": "minio.common",
+      "assertion": "MIO.files.write",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "实窗导入不同合成凭据，另存 minio-custom.conf 遮盖凭据，原件未改，明确保存后保留本机根凭据和新注释。",
+      "observed": {
+        "outputReadable": true,
+        "protectedUnchanged": true
+      }
+    },
+    "files.collision": {
+      "result": "PASSED",
+      "behavior": "minio.common",
+      "assertion": "MIO.files.collision",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "同名冲突取消后保留 protected 字节，Replace 后逐字等于脱敏文档，未覆盖源文件。"
+    },
+    "panels.native": {
+      "result": "PASSED",
+      "behavior": "minio.common",
+      "assertion": "MIO.panels.native",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "打开和另存各取消两次，再次打开定位原目录，Finder 验证 minio.conf 与指定发行日志。"
+    },
+    "service.direct": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.service.direct",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "正常行启动两版，四月 PID 44057→44134，六月 44571→44636，API 49651，Console 49652 仅首版启用；同桶对象各自重启读回。"
+    },
+    "service.transition": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.service.transition",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "exit 延迟两秒看到行按钮禁用，收据对应 PID 45027，意外退出提示一次，重启 PID 45150。"
+    },
+    "service.consumers": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.service.consumers",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "指定六月版组启动 PID 48263，回页 Console 恢复，侧栏停机；侧栏启动 PID 49209，托盘停止回收 50314 和 50315。MCP 另验八月版。"
+    },
+    "messages.error": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.messages.error",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "9593d0b1",
+      "quote": "direct 实占端口，单条英文消息包含端口，顶部 y=16 居中 x=600，无旧 notice 副本。",
+      "observed": {
+        "visible": 1,
+        "duplicates": 0,
+        "localized": true,
+        "positionChecked": true
+      }
+    },
+    "messages.lifetime": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.messages.lifetime",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "首次手动关，再次错误 6.5 秒自动关；exit 独立意外退出关闭后轮询三秒无重复。"
+    },
+    "installations.first": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.installations.first",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "first 两个真实目录，空偏好首选六月，有效偏好保持四月，两次都未点行，配置及相应 RELEASE 的日志标记可读。",
+      "observed": {
+        "preselected": false,
+        "clickedBeforeCheck": false
+      }
+    },
+    "installations.coexist": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.installations.coexist",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "两个完整 RELEASE 按时间降序，实际启动目标等于所选行。非零退出不作为有效 banner，无收据的受管程序不探测不删除。"
+    },
+    "installations.path": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.installations.path",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "commands 保存 Local 备注，私有 profiles 登录 zsh 的 minio 及 miolocal 都解析至相应受管路径，别名执行返回 RELEASE。"
+    },
+    "installations.rows": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.installations.rows",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "800 点横滚后 Alias 左移超过 20 点，操作与服务列各偏移小于 2 点，详情可返回。InstalledRows 另覆盖警告行。"
+    },
+    "versions.catalog": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.versions.catalog",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "9593d0b1",
+      "quote": "七项 arm64 PGSTY 目录，首行 20260804000000.0.0，末行 20260214120000.0.0；Homebrew 为单配方 minio。"
+    },
+    "versions.change": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.versions.change",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "实窗发布收据 a1965c422ec9ca80068bcd2c2c115655748283916256cebd75c171cc629ade6e，强删返回再取消保留，输入 Force Delete 后程序目录消失。"
+    },
+    "static.initial": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.static.initial",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "starting.png 的真实传输首帧显示下载中 0 B，轨道中央扫描线没有蓝色填充。",
+      "observed": {
+        "received": 0,
+        "fill": 0
+      }
+    },
+    "static.partial": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.static.partial",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "receiving.png 同一 2× 扫描线 y=470，轨道 412 px，蓝色连续 3 px，对应 1%，installed.png 完成后移除进度条。",
+      "observed": {
+        "percent": 1,
+        "fill": 1.5,
+        "width": 206
+      }
+    },
+    "static.cancel": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.static.cancel",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "实窗离开静态页返回取消，未发布，原位重试成功。Rust 实包测试另验证损坏缓存修复和拒删额外文件。"
+    },
+    "packages.partial": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.packages.partial",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "42 个 catalog Rust 用例通过，缺失项与未信任 tap 不丢独立 core 行，安装身份不明时 ManagerTable 禁用变更；目标自身仅有一个 core 配方。",
+      "observed": {
+        "usableRetained": true,
+        "unknownInstallEnabled": false,
+        "failedSeparated": true
+      }
+    },
+    "packages.trust": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.packages.trust",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "隔离 brew 实窗执行 homebrew/core/minio，切页重连终端，取消卸载无命令，确认后对同一配方卸载并刷新，无第三方 tap。"
+    },
+    "upgrade.preview": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.upgrade.preview",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "两个夹具 keg 1.30.0 和 1.31.2 指向 1.991.27，升级与清理预览均取消，零写入。公共 PHP 夹具位置失败另记。"
+    },
+    "config.persist": {
+      "result": "PASSED",
+      "behavior": "minio.common",
+      "assertion": "MIO.config.persist",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "保存前外部追加注释后尝试写旧草稿，磁盘字节及在线 PID 未变；无默认模板。测试文档模式重开与重复赋值保留。"
+    },
+    "config.effective": {
+      "result": "PASSED",
+      "behavior": "minio.common",
+      "assertion": "MIO.config.effective",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "隔离 Chrome 登录进入 /browser，Cmd+S 将 49799 换至 49800，PID 45265→45402，旧 Console 释放。另验临时证书、us-west-1 及请求上限。"
+    },
+    "logs.rotate": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.logs.rotate",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "实窗替换六月版 stderr，刷新后取消清空保留 rotated-日志，确认清空仅新文件归零，Finder 选中同一版本文件。"
+    },
+    "tasks.owner": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.tasks.owner",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "取消、发布及回收由 Packages 持有，真实传输中第二请求被拒，跨页返回仍可取消。MCP 对运行中删除核对确认及回收。"
+    },
+    "tasks.partial": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.tasks.partial",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "StaticController 与 Homebrew 独立 NSH 测试覆盖已完成副作用和后续刷新失败、重试与隐藏通知。"
+    },
+    "terminal.session": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.terminal.session",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "8467e2d6",
+      "quote": "pty 四测含同 key 不同 provider 的真实 shell、退出回收；TerminalProviders 同号句柄互不干扰，brew 内联会话重连成功。"
+    },
+    "cache.restart": {
+      "result": "PASSED",
+      "behavior": "minio.version-and-package-library",
+      "assertion": "MIO.cache.restart",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "9593d0b1",
+      "quote": "共享缓存三次独立进程累计探测 [1,1]→[1,1]→[2,1]，只重新执行变化文件。"
+    },
+    "wire.contract": {
+      "result": "PASSED",
+      "behavior": "minio.installed-object-store",
+      "assertion": "MIO.wire.contract",
+      "artifact": "docs/v1/evidence/macos/minio-delta.md",
+      "revision": "f39039a9",
+      "quote": "check-wire 实际往返 82 DTO/枚举和 603 方法，新增 cancelStorage，旧 setStorage 保持字段，专属凭据请求仍拒绝。"
+    }
+  },
+  "probes": "docs/v1/evidence/macos/module.minio-probes.json"
+}

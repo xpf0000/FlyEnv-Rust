@@ -1,7 +1,17 @@
-# MinIO 已安装对象存储
+# MinIO · macOS V1
 
-服务表从和实际文件相符的完整 RELEASE 选择安装。每份安装可指定不同私有存储目录。初始化、启动前确认和切换检查目录的设备、inode 与版本收据。既有对象随着自己的目录保留。保存与启动失败保留旧在线实例或恢复旧运行计划。
+COMPLETE · module.minio · macOS 15.0.1 arm64。对照 FlyEnv c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。起点 c17d4618fdc16627f43605d2d38b52edba7959d5，业务冻结 8467e2d67b0e950293e78ba143d932fc72fa561a。实窗使用 NSH 0.8.1 的 App.tsx 开发宿主。无活动工作包。到此停止。
 
-服务启动核对实际 API 与可选 Console、私有 S3 签名和真实页面。启用 Console 时，用户可打开本机端点并主动将当前代次的用户名或密码复制到剪贴板。原文配置和保存后的快照仍保留遮盖。日志按实际完整版本分开，替换或轮转日志后旧清空确认失效。
+## 行为与证据
 
-两个真实发行的正常窗口与正式后端已验证签名写读、重开、端口占用、启动失败恢复和回收。版本安装源、29 字段的常用配置、显式选择外部既有对象库、TLS、浏览器登录及跨平台待验。[原版前审](../reviews/minio-service-pre.md) · [实机证据](../evidence/macos/minio-service.md)
+[CLOSED 复用依据](../evidence/macos/minio-service.md) 为 507a0a34 的双发行私有分库、遮盖与旧游标保护。旧工作包仍有缺口，整条归入 DELTA。三条行为均 VERIFIED，目标断言 34/34，另有 [10 项公共探针](../evidence/macos/module.minio-probes.json) 和 9 类不适用。详见[清单](../migration/minio.json)、[目标门禁](../acceptance/module.minio.json)和[增量实测与复跑命令](../evidence/macos/minio-delta.md)。
+
+|分类及行为|负责人范围|验收|
+|---|---|---|
+|DELTA · minio.installed-object-store|MinIO 服务、凭据和存储|12 项。按完整 RELEASE 选择，私有卷或授权单盘、签名 S3、失败恢复、TLS、Console 登录与剪贴板、日志、组和托盘。|
+|NEW · minio.version-and-package-library|MinIO 版本库及程序身份|15 项。[来源](../evidence/macos/minio-sources.md)覆盖静态包、缓存、Homebrew、MCP。应用内包会话使用隔离提供者，真实配方独立安装再卸载，仅 minio。|
+|NEW · minio.common|MinIO 文档与分组设置|7 项。[配置](../evidence/macos/minio-form.md)覆盖 6 组 29 字段、即时草稿、保存重启、导入、脱敏导出与冲突。|
+
+[前审](../reviews/minio-service-pre.md)及[后审](../reviews/minio-service-post.md)通过。9593d0b1 接入功能，f39039a9 补上外部库启动复核、授权撤销和离线日志，8467e2d6 修复组启动后 Console 丢失。契约以 src/modules/Minio/contract.json 为准，新增 cancelStorage，原 setStorage 字段保留。
+
+仅验证本机回环与单盘副本。未测生产对象、外部 etcd 集群、系统信任变更、发行包、Windows 和 Linux。共享回归保留两处范围外失败，Neo4j 类型检查、PHP 多 keg 清理按钮位置。未修改这两处。目标检查命令为 `python3 scripts/check-migration.py --target module.minio --self-test`。

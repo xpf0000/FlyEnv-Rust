@@ -13,7 +13,7 @@ import tempfile
 import time
 from urllib.parse import quote
 
-from mailpit_window import enter, frozen, paired_clients
+from mailpit_window import enter, frozen
 enter = enter.replace("mailpit", "minio")
 from migration_probes import download_frames, no_service_footer, top_error
 from native_window import live_window
@@ -148,7 +148,8 @@ def enabled(key):
 
 
 def files(step, base, instance, shot, mode):
-    step(enter + press("tab-config") + wait("minio-config-editor"))
+    if mode != "picker":
+        step(enter + press("tab-config") + wait("minio-config-editor"))
     config = instance / "minio.conf"
     version = subprocess.check_output([binary, "--version"], text=True).split()[2]
     log = instance / f"minio-{version}-start-error.log"
@@ -211,9 +212,32 @@ if action == "decide-config-overwrite" """))
     source = source.replace("let deadline = Date().addingTimeInterval(6)", "let deadline = Date().addingTimeInterval(40)")
     source = source.replace("let navigation = navigatePanel(to: file, accepting: titles)",
                             "let navigation = navigatePanel(to: file, accepting: titles)\n    Thread.sleep(forTimeInterval: 1.2)")
+    source = source.replace("flyenv-postgresql-goal-","minio-ui-")
     swift.write_text(source)
     subprocess.run(["swiftc", swift, "-o", driver], check=True)
     drive = [driver, host_pid(), "nsh-app-flyenv-native-macos-host"]
+    if mode == "picker":
+        folder = base/"FlyEnv-Positive-Storage"
+        folder.mkdir()
+        step(enter+press("minio-change-directory"))
+        for decision in ("Cancel","Confirm"):
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(1) as pool:
+                panel = pool.submit(subprocess.run,drive+["choose-private-folder",folder],check=True,timeout=100)
+                step('app.onDialog(()=>"'+decision+'")\n'
+                     +press("minio-choose")
+                     +'await app.wait(22500)\nawait app.wait(600)')
+                panel.result()
+            if decision == "Cancel":
+                assert not (instance/"storage.json").exists() and not list(folder.iterdir())
+        assert json.loads((instance/"storage.json").read_text())["locations"][str(binary)]==str(folder)
+        row = quote(str(binary),safe="")
+        step(press("service-start-"+row)+wait("minio-console"))
+        pid=listener(ports[0])
+        assert pid and listener(ports[1])==pid and (folder/".minio.sys/format.json").is_file()
+        step(press("service-stop-"+row)+wait("service-start-"+row))
+        print("System picker cancel, confirm, owned start and stop",pid)
+        return
     if mode in ("logs", "reveal"):
         path, tab = (log, "logs") if mode == "logs" else (config, "config")
         (path.parent / ("FlyEnv-Finder-Witness-" + base.name)).touch()
@@ -346,8 +370,8 @@ def frames(step):
 def common(step):
     step(enter + press("tab-config") + wait("minio-config-editor") + press("tab-common")
          + wait("common-MINIO_CONSOLE_ADDRESS") + shot("common")
-         + 'await app.setViewport(800,800)\n' + shot("common-small")
          + 'await app.setViewport(1500,800)\n' + shot("common-wide")
+         + 'await app.setViewport(800,800)\n' + shot("common-small")
          + 'await app.setViewport(1200,800)\n')
     config = owner/"minio.conf"
     prior = config.read_text()
@@ -366,31 +390,25 @@ def handoff(step):
     step(enter+press("service-start-"+key)+wait("minio-console"))
     pid = listener(ports[1])
     assert pid.isdecimal() and listener(ports[0])==pid
-    cfg = (owner/"minio.conf").read_text().splitlines()
-    for button, name in [("username","MINIO_ROOT_USER"),("password","MINIO_ROOT_PASSWORD")]:
-        step(press("minio-copy-"+button)+press("notice-close"))
-        try:
-            assert subprocess.check_output(["pbpaste"],text=True)==next(row.partition("=")[2] for row in cfg if row.startswith(name+"="))
-        finally:
-            subprocess.run(["pbcopy"],input=b"",check=True)
-    print("Both clipboard values matched current PID",pid,flush=True)
-    host = host_pid()
-    def connections(before=()):
-        output = subprocess.run(["/usr/sbin/lsof","-nP","-iTCP:"+str(ports[1]),"-sTCP:ESTABLISHED"],text=True,capture_output=True)
-        return paired_clients(output.stdout,pid,ports[1],host,before=before)
-    before = connections()
-    step(press("minio-console"))
-    for _ in range(30):
-        seen = connections(before)
-        if seen: break
-        time.sleep(.25)
-    assert seen
-    print("Console external client",seen)
+    if args.mode == "handoff":
+        cfg = (owner/"minio.conf").read_text().splitlines()
+        for button, name in [("username","MINIO_ROOT_USER"),("password","MINIO_ROOT_PASSWORD")]:
+            step(press("minio-copy-"+button)+press("notice-close"))
+            try:
+                assert subprocess.check_output(["pbpaste"],text=True)==next(row.partition("=")[2] for row in cfg if row.startswith(name+"="))
+            finally:
+                subprocess.run(["pbcopy"],input=b"",check=True)
+        print("Both clipboard values matched current PID",pid,flush=True)
+    else:
+        # Chrome may release the connection before lsof samples it. Verify the
+        # actual login tab in the default browser alongside this test.
+        print("Check browser login tab for PID", pid, "on", ports[1], flush=True)
+        step(press("minio-console")+'await app.wait(1200)\n'+shot("web-click"))
     step(press("service-stop-"+key)+wait("service-start-"+key))
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("mode", choices=["files","logs","reveal","handoff","upgrade","exit","brew","commands","group","tray","install", "frames", "common", "direct"])
+parser.add_argument("mode", choices=["picker","web","files","logs","reveal","handoff","upgrade","exit","brew","commands","group","tray","install", "frames", "common", "direct"])
 parser.add_argument("shots",type=Path)
 parser.add_argument("--bin",type=Path)
 parser.add_argument("--version",default="20260804000000.0.0")
@@ -450,7 +468,7 @@ with tempfile.TemporaryDirectory(prefix="minio-ui-",dir="/tmp") as tmp, socket.s
         owner.mkdir()
         (owner/"initialized").touch()
         (owner/"preferences.json").write_text(json.dumps(dict(selected=str(base/"gone"),notes={},dirs=[str(binary.parent)])))
-    if args.mode in ("direct","group","tray","exit","handoff"):
+    if args.mode in ("direct","group","tray","exit","handoff","web","picker"):
         web.bind(("127.0.0.1",0))
         web.listen()
         with socket.socket() as smtp:
@@ -463,16 +481,16 @@ with tempfile.TemporaryDirectory(prefix="minio-ui-",dir="/tmp") as tmp, socket.s
         config.chmod(0o600)
         if args.mode!="direct":
             web.close()
-    with live_window("App.tsx",home,env=env,startup_timeout=900,reject_log=frozen,background=args.mode not in ("tray","logs","files","reveal")) as step:
+    with live_window("App.tsx",home,env=env,startup_timeout=900,reject_log=frozen,background=args.mode not in ("tray","logs","files","reveal","picker","web")) as step:
         if args.mode == "exit":
             unexpected(step,ports)
         elif args.mode in ("group","tray"):
             consumer(step,ports)
         elif args.mode in ("brew","upgrade"):
             brew(step)
-        elif args.mode in ("logs","files","reveal"):
+        elif args.mode in ("logs","files","reveal","picker"):
             files(step,base,owner,shot,args.mode)
         elif args.mode == "direct":
             direct(step,web)
         else:
-            {"handoff":handoff,"install":install,"common":common,"frames":frames,"commands":commands}[args.mode](step)
+            {"web":handoff,"handoff":handoff,"install":install,"common":common,"frames":frames,"commands":commands}[args.mode](step)

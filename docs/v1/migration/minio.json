@@ -20,14 +20,15 @@
       "owned installation and retained object data"
     ],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/minio-service-pre.md"
+      "pre": "docs/v1/reviews/minio-service-pre.md",
+      "post": "docs/v1/reviews/minio-service-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/minio-sources.md",
@@ -37,20 +38,46 @@
       "pre": {
         "reviewer": "/root/pre",
         "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
+        "result": "APPROVED"
       }
     },
     "findings": [
       {
         "stage": "pre",
         "resolution": "Include forced version navigation, save/restart separation and public controls in the acceptance scope."
+      },
+      {
+        "stage": "post",
+        "resolution": "区分真实配方与应用夹具，补足缓存和卸载实证。",
+        "status": "RESOLVED"
       }
     ],
     "platformRuns": {
       "macos": {
         "command": "NO_PROXY=api.one-env.com cargo test --locked --offline -p flyenv-minio --test releases install_scan -- --ignored --nocapture",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/minio-sources.md"
+        "artifact": "docs/v1/evidence/macos/minio-delta.md"
       }
+    },
+    "assertions": {
+      "MIO.installations.coexist": "PASSED",
+      "MIO.installations.path": "PASSED",
+      "MIO.installations.rows": "PASSED",
+      "MIO.versions.catalog": "PASSED",
+      "MIO.versions.change": "PASSED",
+      "MIO.static.initial": "PASSED",
+      "MIO.static.partial": "PASSED",
+      "MIO.static.cancel": "PASSED",
+      "MIO.packages.partial": "PASSED",
+      "MIO.packages.trust": "PASSED",
+      "MIO.upgrade.preview": "PASSED",
+      "MIO.tasks.owner": "PASSED",
+      "MIO.tasks.partial": "PASSED",
+      "MIO.terminal.session": "PASSED",
+      "MIO.cache.restart": "PASSED"
     }
   },
   {
@@ -74,14 +101,15 @@
       "conditional Console"
     ],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/minio-service-pre.md"
+      "pre": "docs/v1/reviews/minio-service-pre.md",
+      "post": "docs/v1/reviews/minio-service-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/minio-service.md",
@@ -91,12 +119,16 @@
       "macos": {
         "command": "python3 tests/ui/verify-minio.py --server OLD NEW --screenshots-dir OUTPUT",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/minio-service.md"
+        "artifact": "docs/v1/evidence/macos/minio-delta.md"
       }
     },
     "reviewDecisions": {
       "pre": {
         "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
         "result": "APPROVED"
       }
     },
@@ -104,8 +136,27 @@
       {
         "stage": "pre",
         "resolution": "Include forced version navigation, save/restart separation and public controls in the acceptance scope."
+      },
+      {
+        "stage": "post",
+        "resolution": "启动重验格式，撤销临时选择，离线日志及组启动后工具栏复测通过。",
+        "status": "RESOLVED"
       }
-    ]
+    ],
+    "assertions": {
+      "MIO.core.entry": "PASSED",
+      "MIO.core.failure": "PASSED",
+      "MIO.core.scope": "PASSED",
+      "MIO.ui.extras": "PASSED",
+      "MIO.service.direct": "PASSED",
+      "MIO.service.transition": "PASSED",
+      "MIO.service.consumers": "PASSED",
+      "MIO.messages.error": "PASSED",
+      "MIO.messages.lifetime": "PASSED",
+      "MIO.installations.first": "PASSED",
+      "MIO.logs.rotate": "PASSED",
+      "MIO.wire.contract": "PASSED"
+    }
   },
   {
     "id": "minio.common",
@@ -127,13 +178,18 @@
       "src/components/Conf/CommonFields.tsx",
       "crates/modules/minio/src/settings.rs"
     ],
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "reviews": {
-      "pre": "docs/v1/reviews/minio-service-pre.md"
+      "pre": "docs/v1/reviews/minio-service-pre.md",
+      "post": "docs/v1/reviews/minio-service-post.md"
     },
     "reviewDecisions": {
       "pre": {
         "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/review",
         "result": "APPROVED"
       }
     },
@@ -141,10 +197,15 @@
       {
         "stage": "pre",
         "resolution": "Include forced version navigation, save/restart separation and public controls in the acceptance scope."
+      },
+      {
+        "stage": "post",
+        "resolution": "导入遮盖保留本地凭据，补充展开侧栏对照。",
+        "status": "RESOLVED"
       }
     ],
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
@@ -156,8 +217,17 @@
       "macos": {
         "command": "node tests/parity/minio-form.mjs",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/minio-form.md"
+        "artifact": "docs/v1/evidence/macos/minio-delta.md"
       }
+    },
+    "assertions": {
+      "MIO.ui.frame": "PASSED",
+      "MIO.ui.controls": "PASSED",
+      "MIO.config.persist": "PASSED",
+      "MIO.config.effective": "PASSED",
+      "MIO.files.write": "PASSED",
+      "MIO.files.collision": "PASSED",
+      "MIO.panels.native": "PASSED"
     }
   }
 ]
