@@ -300,7 +300,12 @@ fn ordinary_row_can_switch_the_running_binary_after_preflight_without_changing_p
         &failing,
         r#"#!/bin/sh
 for arg in "$@"; do
-    [ "$arg" != FOREGROUND ] || exit 72
+    if [ "$arg" = FOREGROUND ]; then
+        if [ -f "${0%/bin/httpd}/silent" ]; then exit 73; fi
+        if [ -f "${0%/bin/httpd}/signal" ]; then kill -TERM $$; fi
+        echo "本次启动失败" >&2
+        exit 72
+    fi
 done
 exec "${0%/bin/httpd}/real-apache" "$@"
 "#,
@@ -367,12 +372,25 @@ exec "${0%/bin/httpd}/real-apache" "$@"
     assert_eq!(call(&app, "apache.status", json!({}))["pid"], a["pid"]);
     assert!(get(port_a, "").contains("FlyEnv Apache"));
     drop(busy);
+    let log = tmp.path().join("state/apache/common/logs/error_log");
+    fs::OpenOptions::new()
+        .append(true)
+        .open(log)
+        .unwrap()
+        .write_all("旧日志\n".as_bytes())
+        .unwrap();
+    let failure = app
+        .request("apache.start", &json!({"bin":failing}).to_string())
+        .unwrap_err();
+    assert_eq!(failure.code, "start");
+    assert!(failure.message.contains("72"), "{}", failure.message);
     assert_eq!(
-        app.request("apache.start", &json!({"bin":failing}).to_string())
-            .unwrap_err()
-            .code,
-        "start"
+        failure.message.matches("本次启动失败").count(),
+        1,
+        "{}",
+        failure.message
     );
+    assert!(!failure.message.contains("旧日志"));
     let restored = call(&app, "apache.status", json!({}));
     assert_eq!(restored["state"], "running");
     assert_eq!(restored["bin"], json!(bins[0]));
@@ -382,6 +400,22 @@ exec "${0%/bin/httpd}/real-apache" "$@"
         call(&app, "apachePreferences.get", json!({}))["selected"],
         json!(bins[0])
     );
+    // OwnedProcess::start_group forwards the shell wait status (128 + SIGTERM).
+    for (marker, expected) in [("silent", "73"), ("signal", "exit status: 143")] {
+        let path = fixture.join(marker);
+        fs::write(&path, "").unwrap();
+        let error = app
+            .request("apache.start", &json!({"bin":failing}).to_string())
+            .unwrap_err();
+        assert!(error.message.contains(expected), "{}", error.message);
+        assert!(!error.message.contains("本次启动失败") && !error.message.contains("旧日志"));
+        assert_eq!(
+            call(&app, "apache.status", json!({}))["bin"],
+            json!(bins[0])
+        );
+        assert!(get(port_a, "").contains("FlyEnv Apache"));
+        fs::remove_file(path).unwrap();
+    }
     let b = call(&app, "apache.start", json!({"bin":bins[1]}));
     assert_eq!(b["bin"], json!(bins[1]));
     assert_ne!(b["pid"], a["pid"]);
@@ -560,4 +594,57 @@ fn apache_log_rotation_rejects_stale_clear_and_preserves_sibling() {
         fs::read_to_string(home.join("apache/common/logs/error_log")).unwrap(),
         "error"
     );
+}
+
+#[test]
+fn apache_disk_cache_reuses_unchanged_peers_across_processes() {
+    use std::os::unix::fs::PermissionsExt;
+    if let Some(root) = env::var_os("FLYENV_APACHE_CACHE_CHILD") {
+        let root = PathBuf::from(root);
+        let app = AppContext::open(root.join("state")).unwrap();
+        let dirs = [root.join("a"), root.join("b")];
+        let result = call(
+            &app,
+            "application.installed",
+            json!({"mode":"refresh","targets":[{"module":"apache","dirs":dirs}]}),
+        );
+        for dir in dirs {
+            let expected = fs::read_to_string(dir.join("expected")).unwrap();
+            assert!(result[0]["items"].as_array().unwrap().iter().any(|row|row["bin"]==json!(dir.join("httpd")) && row["version"]==expected));
+        }
+        app.shutdown().unwrap();
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let base = tmp.path().canonicalize().unwrap();
+    let seed = |name: &str, version: &str| {
+        let dir = base.join(name);
+        fs::create_dir_all(&dir).unwrap();
+        let fresh = dir.join("new");
+        fs::write(&fresh,format!("#!/bin/sh\ntest \"$1\" = -v || exit 1\nprintf x >> \"${{0%/*}}/count\"\necho 'Server version: Apache/{version} (Unix)'\n")).unwrap();
+        fs::set_permissions(&fresh, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::rename(fresh, dir.join("httpd")).unwrap();
+        fs::write(dir.join("expected"), version).unwrap();
+    };
+    let scan = |a: &str, b: &str| {
+        assert!(
+            std::process::Command::new(env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "apache_disk_cache_reuses_unchanged_peers_across_processes"
+                ])
+                .env("FLYENV_APACHE_CACHE_CHILD", &base)
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert_eq!(fs::read_to_string(base.join("a/count")).unwrap(), a);
+        assert_eq!(fs::read_to_string(base.join("b/count")).unwrap(), b);
+    };
+    seed("a", "2.4.61");
+    seed("b", "2.4.62");
+    scan("x", "x");
+    scan("x", "x");
+    seed("a", "2.4.63");
+    scan("xx", "x");
 }

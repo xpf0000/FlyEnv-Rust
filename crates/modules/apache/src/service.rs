@@ -7,7 +7,7 @@ use std::{
     fs,
     io::{Read, Write},
     net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
-    os::unix::fs::OpenOptionsExt,
+    os::unix::fs::FileExt,
     thread,
     time::{Duration, Instant},
 };
@@ -52,20 +52,17 @@ impl ApacheModule {
         let receipt = runtime.directory.path().join("launched.pid");
         let pidfile = runtime.directory.path().join("httpd.pid");
         let log_path = self.log_path("error")?;
-        let stderr = fs::File::options()
-            .append(true)
-            .create(true)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-            .open(&log_path)?;
-        files::checked_private_file(&log_path, &self.owner.path)?;
+        document::initialize(&log_path, b"")?;
+        let log = files::append_log_handle(&log_path, &self.owner.path)?;
+        let from = log.metadata()?.len();
         let mut cmd = runtime.command();
         cmd.args(["-D", "FOREGROUND"]);
         {
             let mut owner = lock(&self.service)?;
             owner.require_intent(action)?;
             check_active()?;
-            let process = OwnedProcess::start_group(cmd, stderr.try_clone()?, stderr, &receipt)?;
+            let process =
+                OwnedProcess::start_group(cmd, log.try_clone()?, log.try_clone()?, &receipt)?;
             owner.starting(&runtime.bin);
             owner.attach(process);
             *lock(&self.runtime)? = Some(runtime);
@@ -75,8 +72,9 @@ impl ApacheModule {
             check_active()?;
             let state = self.status()?;
             if state.state != Phase::Starting {
-                return Err(Error::new(
-                    "start",
+                return Err(launch_error(
+                    &log,
+                    from,
                     state
                         .error
                         .unwrap_or_else(|| "Apache exited before serving HTTP".into()),
@@ -96,14 +94,38 @@ impl ApacheModule {
                 }
             }
             if Instant::now() >= until {
-                return Err(Error::new(
-                    "start",
-                    "Apache did not serve the private readiness document. See the error log.",
+                return Err(launch_error(
+                    &log,
+                    from,
+                    "Apache did not serve the private readiness document. See the error log."
+                        .into(),
                 ));
             }
             thread::sleep(Duration::from_millis(40));
         }
     }
+}
+
+// The launch descriptor survives rename. Never reopen the path after an
+// early exit, or append output belonging to a previous generation.
+fn launch_error(log: &fs::File, from: u64, mut message: String) -> Error {
+    let mut bytes = [0u8; 2048];
+    if let Ok(meta) = log.metadata() {
+        let offset = from.max(meta.len().saturating_sub(bytes.len() as u64));
+        if let Ok(n) = log.read_at(&mut bytes, offset) {
+            let skip = bytes[..n]
+                .iter()
+                .take(3)
+                .take_while(|b| **b & 0xc0 == 0x80)
+                .count();
+            let tail = String::from_utf8_lossy(&bytes[skip..n]);
+            if !tail.trim().is_empty() {
+                message.push('\n');
+                message.push_str(tail.trim());
+            }
+        }
+    }
+    Error::new("start", message)
 }
 
 fn responds(port: u16, token: &str) -> bool {
