@@ -180,11 +180,64 @@ def commands(step, home, binary, key, java, shot):
     print("private login and alias returned", banner)
 
 
-def frames(step, home, shot, binary):
+def red_channel(path, width, height, x, y):
+    rgb = subprocess.check_output(["magick", str(path), "-crop", f"{width}x{height}+{x}+{y}",
+                                   "+repage", "-depth", "8", "rgb:-"])
+    assert len(rgb) == width * height * 3, (path.name, "expected 2x capture")
+    return rgb[::3]
+
+
+def check_fixed_controls(path):
+    # 960 pt, expanded sidebar. Probe the play triangle's left stroke, then
+    # the gap before the three dots where Env used to bleed through on hover.
+    stroke = red_channel(path, 10, 32, 1486, 416)
+    assert sum(min(stroke[i:i+10]) < 200 for i in range(0, len(stroke), 10)) >= 27, "start obscured"
+    gap = red_channel(path, 36, 36, 1712, 414)
+    assert min(gap) > 225, "unexpected Env mark inside Action"
+    assert max(gap) < 255, "row was not hovered"
+
+
+def check_arrow(path, up, row=0):
+    # 1440x800 light window at 2x. The 134x24 trigger starts at (840, 204).
+    # Exclude the border, text and popup. Compare the tip with both wings.
+    red = red_channel(path, 32, 40, 1908, 412 + 106 * row)
+    ink = [(i % 32, i // 32) for i, value in enumerate(red) if value < 200]
+    assert ink, (path.name, row, "missing arrow")
+    left, right = min(x for x, y in ink), max(x for x, y in ink)
+    top, bottom = min(y for x, y in ink), max(y for x, y in ink)
+    assert abs((top + bottom) / 2 - 19.5) <= 2, (path.name, row, "off center", top, bottom)
+    assert 9 <= right - left <= 24, (path.name, row, left, right)
+    center = (left + right) / 2
+    tip = [y for x, y in ink if abs(x - center) <= 1]
+    assert tip, (path.name, row, "missing tip")
+    for edge in (left, right):
+        wing = [y for x, y in ink if abs(x - edge) <= 2]
+        delta = sum(tip) / len(tip) - sum(wing) / len(wing)
+        assert (delta < -2 if up else delta > 2), (path.name, row, "wrong direction", delta)
+
+
+def arrows(step, home, shots, shot, binary):
+    selector = "neo4j-java-" + quote(str(binary), safe="")
+    java = neo["requires_java"](home, binary, 21)["javaHome"]
+    choice = "neo4j-java-choice-" + quote(java, safe="")
+    check_arrow(shots / "rows-1440.png", False)
+    check_arrow(shots / "rows-1440.png", False, row=1)
+    # capture() already waits 250 ms. Let the 300 ms transition settle.
+    step(press(selector) + wait(choice) + 'await app.wait(150)\n' + shot("arrow-open")
+         + 'await app.keyboard.press("escape")\nawait app.wait(150)\n' + shot("arrow-escape"))
+    check_arrow(shots / "arrow-open.png", True)
+    check_arrow(shots / "arrow-escape.png", False)
+    step(press(selector) + wait(choice) + 'await app.wait(400)\n' + press(choice)
+         + 'await app.wait(150)\n' + shot("arrow-selected")
+         + 'await app.waitFor("text:Java arrow motion verified",{timeout:2000})\n')
+    check_arrow(shots / "arrow-selected.png", False)
+
+
+def frames(step, home, shots, shot, binary, arrow_only):
     step(enter + wait("select-" + quote(str(binary), safe="")) + neo["table_columns"]("en")
          + neo["contains"]("Unsupported Neo4j version", 15000) + neo["contains"]("Java 21", 15000))
     assert json.loads((home / "neo4j/preferences.json").read_text())["selected"] == str(binary)
-    for width in (1200, 800, 959, 960, 1440):
+    for width in ((1440,) if arrow_only else (1200, 800, 959, 960, 1440)):
         # Original Aside/Index.vue folds below 960 and allows manual expansion on return.
         if width == 960:
             step('await app.setViewport(960,800)\nawait app.wait(450)\n'
@@ -192,6 +245,13 @@ def frames(step, home, shot, binary):
         step(f'await app.setViewport({width},800)\nawait app.wait(450)\n'
              + f'expect(app.layout("id:sidebar").width).toBe({45 if width < 960 else 280})\n'
              + shot("rows-" + str(width)))
+        if width == 960:
+            key = quote(str(binary), safe="")
+            step(f'await app.hover("id:select-{key}")\n' + shot("fixed-hover"))
+            check_fixed_controls(shots / "fixed-hover.png")
+    arrows(step, home, shots, shot, binary)
+    if arrow_only:
+        return
     step(press("tab-versions") + wait("package-2026.11.0")
          + 'await app.scroll("id:static-catalog",9000)\n' + wait("package-5.23.0") + shot("last"))
 
@@ -212,7 +272,7 @@ def check(args, base):
         neo["set_preferences"](home, [binary.parent.parent])
         neo["appearance"](home, "en", "light")
         env["SDKMAN_DIR"] = str(base / "no-sdkman")
-    elif args.mode == "frames":
+    elif args.mode in ("frames", "arrow"):
         bins = [neo["version_fixture"](base / "fixtures", v) for v in ("2026.11.0", version, "5.22.0")]
         neo["set_preferences"](home, [b.parent.parent for b in bins])
         neo["json_file"](owner / "preferences.json", dict(selected=str(base / "missing"), notes={},
@@ -245,14 +305,17 @@ def check(args, base):
         cached = owner / "cache" / f"neo4j-{version}.tar.gz"
         cached.write_bytes(b"bad digest")
     env["ZDOTDIR"] = env["HOME"]
-    with live_window("App.tsx", home, env=env, startup_timeout=900, background=args.mode not in official_modes,
-                     reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload", "Rust code changed")) as step:
+    probe = args.mode in ("frames", "arrow")
+    entry = "tests/ui/Neo4jArrowProbe.tsx" if probe else "App.tsx"
+    with live_window(entry, home, env=env,
+                     startup_timeout=900, background=args.mode not in official_modes,
+                     reject_log=(f"rebuilt {entry}", "connected, build 2", "hot reload", "Rust code changed")) as step:
         if args.mode == "missing":
             button = "neo4j-install-java-" + quote(str(binary), safe="")
             step(enter + wait(button) + shot("missing") + press(button) + wait("java-tabs") + shot("java"))
             return
-        if args.mode == "frames":
-            return frames(step, home, shot, bins[0])
+        if probe:
+            return frames(step, home, shots, shot, bins[0], args.mode == "arrow")
         if args.mode not in official_modes:
             button = "package-" + version
             package = owner / "packages" / ("neo4j-" + version)
@@ -350,11 +413,17 @@ def check(args, base):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["cancel", "download", "recovery", *official_modes, "frames", "missing"])
-    parser.add_argument("shots", type=Path)
+    parser.add_argument("mode", choices=["cancel", "download", "recovery", *official_modes, "frames", "arrow", "missing"])
+    parser.add_argument("shots", type=Path, nargs="?")
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--jdk", type=Path)
     options = parser.parse_args()
     with TemporaryDirectory(prefix="neo-delta-", dir="/tmp") as directory:
-        check(options, Path(directory).resolve())
+        base = Path(directory).resolve()
+        if options.mode in ("frames", "arrow") and not options.jdk:
+            options.jdk = Path(subprocess.check_output(["/usr/libexec/java_home", "-v", "21"], text=True).strip())
+        if not options.shots and options.mode != "frames":
+            parser.error("provide a screenshot directory")
+        options.shots = options.shots or base / "shots"
+        check(options, base)
     print(options.mode, "passed")

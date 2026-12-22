@@ -87,6 +87,17 @@
       ],
       "sha256": "73aa1a8e76c56504ea84c93dd78667f9d59b3d923371041534c1e06b882da557",
       "exitCode": 0
+    },
+    "Neo4jControls": {
+      "command": [
+        "python3",
+        "-E",
+        "-B",
+        "tests/ui/verify-neo4j-delta.py",
+        "frames"
+      ],
+      "sha256": "75e0b818ef2a1d409a527ebe10c5de68502082b4e485ebe7b6355b8505bdac6d",
+      "exitCode": 0
     }
   }
 }

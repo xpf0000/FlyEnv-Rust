@@ -379,6 +379,33 @@ class AcceptanceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "unsuccessful"):
                     verify()
 
+    def test_neo4j_controls_are_required_only_for_neo4j(self):
+        from unittest.mock import patch
+        engine = gate.acceptance
+        catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
+        name = "Neo4jControls"
+        for target in ("module.neo4j", "module.clickhouse", "plugin.kafka", "tool.ImageCompress"):
+            plan = engine.plan(gate.ROOT, engine.target_entry(catalog, target))
+            self.assertEqual(name in plan["probes"], target == "module.neo4j", target)
+
+        path = self.proof.replace(".md", ".json")
+        entry = {"id": "module.neo4j"}
+        run = dict(command=engine.probe_command(name), exitCode=0, sha256=engine.probe_digest(gate.ROOT, name))
+
+        def verify(runs, fresh=False):
+            self.write(path, json.dumps(dict(target=entry["id"], platform="macos-arm64", runs=runs)))
+            engine.check_probes(self.root, entry, {"ui"}, {"probes": path}, gate.artifact, fresh=fresh)
+
+        verify({name: run})
+        with patch.object(engine, "probe_digest", return_value="0" * 64):
+            with self.assertRaisesRegex(ValueError, "probe changed"):
+                verify({name: run}, fresh=True)
+        with self.assertRaisesRegex(ValueError, "missing probe"):
+            verify({})
+        for bad in (dict(exitCode=1), dict(command=run["command"][:-1] + ["arrow"])):
+            with self.assertRaisesRegex(ValueError, "unsuccessful"):
+                verify({name: {**run, **bad}})
+
     def test_probe_failure_isolated_and_retryable(self):
         from unittest.mock import patch
         engine = gate.acceptance

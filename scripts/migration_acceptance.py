@@ -147,7 +147,7 @@ def required_groups(root, entry):
 
 def plan(root, entry, include=()):
     required = required_groups(root, entry) | set(include)
-    return {"target": entry["id"], "required": sorted(required), "probes": probe_names(required),
+    return {"target": entry["id"], "required": sorted(required), "probes": probe_names(required, entry["id"]),
             "checks": {f"{group}.{key}": text for group, cases in RULES.items() if group in required
                        for key, text in cases.items()},
             "conditional": {g: cases for g, cases in RULES.items() if g not in required}}
@@ -368,6 +368,10 @@ PROBES = {
 # Fixed shared controls, independent of the target's own business assertions.
 # Pin the visual driver, fixture and the code responsible for the geometry.
 VISUAL_PROBES = {
+    "Neo4jControls": ("tests/ui/verify-neo4j-delta.py", "tests/ui/Neo4jArrowProbe.tsx",
+                      "tests/ui/verify-neo4j.py", "src/modules/Neo4j/JavaColumn.tsx",
+                      "src/modules/Neo4j/Module.tsx", "src/components/ServiceManager/Index.tsx",
+                      "src/components/ServiceManager/CommandMenu.tsx", "assets/icons/element-plus/ArrowDown.svg"),
     "SegmentCorners": ("tests/ui/verify-segment-corners.py", "tests/ui/SegmentCornersProbe.tsx",
                        "src/components/UI/Fields.tsx"),
     "ConfigScrollbar": ("tests/ui/verify-clickhouse-scrollbar.py", "tests/ui/verify-clickhouse.py",
@@ -377,12 +381,16 @@ VISUAL_PROBES = {
 
 def probe_command(test):
     if test in VISUAL_PROBES:
-        return ["python3", "-E", "-B", VISUAL_PROBES[test][0]]
+        args = ["frames"] if test == "Neo4jControls" else []
+        return ["python3", "-E", "-B", VISUAL_PROBES[test][0], *args]
     return ["nsh", "test", f"tests/ui/{test}.test.tsx", "--target", "macos"]
 
 
-def probe_names(groups):
-    return sorted({test for group in groups for test in PROBES.get(group, [])})
+def probe_names(groups, target=None):
+    names = {test for group in groups for test in PROBES.get(group, [])}
+    if target == "module.neo4j":
+        names.add("Neo4jControls")
+    return sorted(names)
 
 
 def probe_digest(root, test):
@@ -406,7 +414,7 @@ def run_probes(root, entry, output, only, include=()):
     import tempfile
     if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
         raise ValueError("native acceptance probes require macOS arm64")
-    available = probe_names(required_groups(root, entry) | set(include))
+    available = probe_names(required_groups(root, entry) | set(include), entry["id"])
     if not available or not set(only) <= set(available):
         raise ValueError(f"applicable shared probes: {available}")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -438,7 +446,7 @@ def run_probes(root, entry, output, only, include=()):
 
 
 def check_probes(root, entry, groups, report, artifact, fresh):
-    tests = probe_names(groups)
+    tests = probe_names(groups, entry["id"])
     if not tests:
         return
     path = artifact(root, report["probes"], "docs/v1/evidence/macos", ".json")
