@@ -174,12 +174,14 @@ pub(super) fn stream_primary(config: &mut Value, primary: &Path) -> Result<Polic
     {
         // A shared file has one rollover policy. Inherit omitted options;
         // explicitly conflicting settings must not disappear on conversion.
-        let overrides = logger["writer"].as_object().expect("matched file writer");
+        let overrides = logger["writer"]
+            .as_object()
+            .ok_or_else(|| Error::new("config", "Expected file writer"))?;
         let mut merged = primary_writer.clone();
         if overrides.contains_key("roll_gzip") {
             merged
                 .as_object_mut()
-                .expect("validated primary file writer")
+                .ok_or_else(|| Error::new("config", "Expected primary file writer"))?
                 .remove("roll_compression");
         }
         for (option, value) in overrides {

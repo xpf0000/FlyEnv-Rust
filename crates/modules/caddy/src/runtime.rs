@@ -2,6 +2,7 @@ use super::*;
 use flyenv_platform::command::command_output;
 use flyenv_shared::Error;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
     fs,
@@ -12,6 +13,8 @@ use std::{
 };
 
 pub(super) struct Plan {
+    pub observed: [u8; 32],
+    pub pending: Option<[u8; 32]>,
     pub bin: PathBuf,
     pub directory: tempfile::TempDir,
     pub addresses: BTreeSet<SocketAddr>,
@@ -108,6 +111,8 @@ impl Plan {
             serde_json::to_vec(&adapted).map_err(|error| Error::new("config", error))?,
         )?;
         let plan = Self {
+            observed: Sha256::digest(text).into(),
+            pending: None,
             bin: bin.into(),
             directory,
             addresses,

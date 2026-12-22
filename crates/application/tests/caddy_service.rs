@@ -137,6 +137,10 @@ fn foreground_versions_keep_one_config_and_preserve_live_http_on_conflict() {
     assert_eq!(call(&context, "caddy.status", json!({})), running);
     assert!(http(port, "/").contains("FlyEnv Caddy"));
     drop(reserved);
+    for _ in 0..2 {
+        assert_eq!(call(&context, "caddy.ext.reloadChanged", json!({})), false);
+    }
+    assert_eq!(call(&context, "caddy.status", json!({})), running);
 
     let edited = contents.replace("\tfile_server", "\trespond \"Caddy saved configuration\"");
     call(
@@ -613,4 +617,57 @@ fn both_engines_rotate_the_owned_journal_and_continue_after_clear() {
             started["pid"]
         );
     }
+}
+
+#[test]
+#[ignore = "requires a real Caddy binary in FLYENV_TEST_CADDY_BINS"]
+fn watch_external_edits_without_adopting_an_invalid_or_transient_file() {
+    let bin = env::split_paths(&env::var_os("FLYENV_TEST_CADDY_BINS").unwrap())
+        .next()
+        .unwrap()
+        .canonicalize()
+        .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let app = AppContext::open(root.clone()).unwrap();
+    let dirs = [bin.parent().unwrap()];
+    call(&app, "caddy.scan", json!({"dirs":dirs}));
+    call(
+        &app,
+        "caddyPreferences.save",
+        json!({"selected":bin,"dirs":dirs,"notes":{}}),
+    );
+    let path = root.join("caddy/Caddyfile");
+    let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace(":8180", &format!(":{port}"));
+    std::fs::write(&path, &text).unwrap();
+    let old = call(&app, "caddy.start", json!({"bin":bin}));
+    let poll = || call(&app, "caddy.ext.reloadChanged", json!({}));
+    assert_eq!(poll(), false);
+    std::fs::write(&path, "broken {").unwrap();
+    assert_eq!(poll(), false);
+    assert!(app.request("caddy.ext.reloadChanged", "{}").is_err());
+    assert_eq!(poll(), false);
+    assert_eq!(call(&app, "caddy.status", json!({}))["pid"], old["pid"]);
+    assert!(http(port, "/").contains("FlyEnv Caddy"));
+    for body in ["intermediate", "final"] {
+        std::fs::write(
+            &path,
+            text.replace("file_server", &format!("respond {body}")),
+        )
+        .unwrap();
+        assert_eq!(poll(), false);
+    }
+    assert_eq!(poll(), true);
+    assert!(http(port, "/").ends_with("final"));
+    assert_eq!(poll(), false);
+    call(&app, "caddy.stop", json!({}));
+    assert_eq!(poll(), false);
+    assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err());
 }

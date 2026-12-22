@@ -1,5 +1,6 @@
 //! The module supplies a FlyEnv app name and the exact upstream macOS
 //! artifact. Only a matching tagged GitHub asset with a digest can be used.
+use super::managed_zip::ArchiveDigest;
 use super::{client, network, parse_sha256, read_bounded, request_io};
 use crate::files::{checked_private_file, import_config};
 use flyenv_platform::discovery::version_components;
@@ -242,10 +243,32 @@ impl Source {
         pins: &Pins,
         client: &Client,
         version: &str,
-        checksums: &'static str,
+        checksums: &str,
     ) -> Result<(u64, String)> {
-        self.verified_asset_from(pins, client, version, Some(checksums))
-            .await
+        self.verified_asset_from(
+            pins,
+            client,
+            version,
+            Some((checksums, ArchiveDigest::Sha256)),
+        )
+        .await
+    }
+
+    /// The publisher lists SHA-512 values, independently of GitHub's SHA-256 metadata.
+    pub async fn verified_asset_with_sha512(
+        &self,
+        pins: &Pins,
+        client: &Client,
+        version: &str,
+        checksums: &str,
+    ) -> Result<(u64, String)> {
+        self.verified_asset_from(
+            pins,
+            client,
+            version,
+            Some((checksums, ArchiveDigest::Sha512)),
+        )
+        .await
     }
 
     async fn verified_asset_from(
@@ -253,12 +276,16 @@ impl Source {
         pins: &Pins,
         client: &Client,
         version: &str,
-        checksums: Option<&str>,
+        checksums: Option<(&str, ArchiveDigest)>,
     ) -> Result<(u64, String)> {
         // A disk cache hit must not supply its own digest.
         let mut key = self.url(version);
-        if let Some(name) = checksums {
-            key.push('#');
+        if let Some((name, algorithm)) = checksums {
+            key.push_str(if algorithm == ArchiveDigest::Sha512 {
+                "#512:"
+            } else {
+                "#256:"
+            });
             key.push_str(name);
         }
         {
@@ -296,7 +323,7 @@ impl Source {
         client: &Client,
         version: &str,
         bytes: &[u8],
-        checksums: &str,
+        (checksums, algorithm): (&str, ArchiveDigest),
     ) -> Result<(u64, String)> {
         let release: Release =
             serde_json::from_slice(bytes).map_err(|e| Error::new("metadata", e))?;
@@ -322,6 +349,13 @@ impl Source {
                 "checksum",
                 "Release checksums do not match their asset digest",
             ));
+        }
+        if algorithm == ArchiveDigest::Sha512 {
+            let digest = listed_checksum(&body, &archive.name)?;
+            if digest.len() != 128 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(Error::new("checksum", "Expected SHA-512 archive checksum"));
+            }
+            return Ok((archive.id, digest.to_ascii_lowercase()));
         }
         let digest = checksum_entry(&body, &archive.name)?;
         if let Some(declared) = archive.digest.as_deref()
@@ -367,6 +401,11 @@ fn required_digest(asset: &Asset) -> Result<String> {
 }
 
 fn checksum_entry(body: &[u8], filename: &str) -> Result<String> {
+    let digest = listed_checksum(body, filename)?;
+    parse_sha256(&format!("sha256:{digest}"))
+}
+
+fn listed_checksum<'a>(body: &'a [u8], filename: &str) -> Result<&'a str> {
     let text = std::str::from_utf8(body).map_err(|e| Error::new("checksum", e))?;
     let mut matched = None;
     for line in text.lines().map(str::trim_start) {
@@ -380,12 +419,12 @@ fn checksum_entry(body: &[u8], filename: &str) -> Result<String> {
         if matched.is_some() {
             return Err(Error::new(
                 "checksum",
-                format!("Duplicate SHA-256 for {filename}"),
+                format!("Duplicate checksum for {filename}"),
             ));
         }
-        matched = Some(parse_sha256(&format!("sha256:{digest}"))?);
+        matched = Some(digest);
     }
-    matched.ok_or_else(|| Error::new("checksum", format!("Missing SHA-256 for {filename}")))
+    matched.ok_or_else(|| Error::new("checksum", format!("Missing checksum for {filename}")))
 }
 
 #[cfg(test)]

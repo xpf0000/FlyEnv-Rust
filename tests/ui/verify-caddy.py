@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-appkit-") as temp, ExitSta
     ports = [server.getsockname()[1] for server in sockets]
     for server in sockets:
         server.close()
-    with live_window("App.tsx", home, env=env, startup_timeout=300) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=300, reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload", "Rust code changed")) as steps:
         steps(enter)
         for i, release in enumerate(versions):
             row = quote(str(bins[i]), safe="")
@@ -101,10 +101,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-appkit-") as temp, ExitSta
             assert get(ports[i], request)[0] == 404
             assert request in (home / "caddy" / "caddy.log").read_text()
             steps('await app.press("id:tab-logs")\nawait app.waitFor("id:caddy-log")\n'
-                  'await app.waitUntil(()=>app.enabled("id:log-tools"))\n'
-                  'await app.press("id:log-tools")\nawait app.waitFor("id:log-search")\n'
+                  'await app.waitUntil(()=>app.enabled("id:log-clear"))\n'
+                  'await app.keyboard.press("mod+f")\nawait app.waitFor("id:log-search")\n'
                   + f'await app.paste("id:log-search",{{text:{json.dumps(request)}}})\n'
-                  'await app.press("text:Next match")\nawait app.press("id:log-tools")\n'
+                  'await app.keyboard.press("enter")\nawait app.press("id:log-tools-close")\n'
                   + f'await app.waitUntil(()=>app.texts().join("").includes("{request}"),{{timeout:15000}})'
                   + shot(f"caddy-{release}-log.png"))
             steps('await app.press("id:tab-config")\nawait app.waitFor("id:caddy-config-editor")\n'
@@ -124,7 +124,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-appkit-") as temp, ExitSta
             with socket.socket() as probe:
                 assert probe.connect_ex(("127.0.0.1", ports[i])) != 0
             print(f"Caddy {release} HTTP, saved restart, access log and stopped owner on port {ports[i]}", flush=True)
-    with live_window("App.tsx", home, env=env, startup_timeout=300) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=300, reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload", "Rust code changed")) as steps:
         row = quote(str(bins[-1]), safe="")
         steps(enter + f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n' + power(1, True))
         assert get(ports[1]) == (200, f"Configured Caddy {versions[1]}")

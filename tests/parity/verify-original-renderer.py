@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 RESOURCES = Path(__file__).with_name("original-renderer")
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--views", choices=("bun-deno", "qdrant", "rnacos", "consul", "consul-sources", "etcd", "etcd-sources", "nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "apache", "apache-hosts", "frankenphp", "tools", "about", "settings-ui"), default="nginx")
+parser.add_argument("--views", choices=("bun-deno", "qdrant", "rnacos", "consul", "consul-sources", "etcd", "etcd-sources", "nginx", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "caddy", "apache", "apache-hosts", "frankenphp", "tools", "about", "settings-ui"), default="nginx")
 parser.add_argument("--redis-fixtures", type=Path, help="Fixture output of verify-redis-major.py --original-fixtures")
 parser.add_argument("--startup-fixture", type=Path, help="Saved native group snapshot to open in the original editor")
 parser.add_argument("--node-fixtures", type=Path, help="Directory with wide.json and narrow.json project rows")
@@ -252,6 +252,22 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
                     shutil.copyfile(frankenphp_fixtures / name, tmp / name)
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", "/service-renderer.mjs"))
+        elif views == "caddy":
+            bins = sorted([Path("/opt/homebrew/bin/caddy").resolve(),
+                           Path.home() / "Library/PhpWebStudy/env/caddy/caddy"],
+                          key=lambda p: tuple(map(int, subprocess.check_output([p, "version"], text=True).split()[0][1:].split("."))), reverse=True)
+            rows = [dict(bin=str(p), path=str(p.parent), enable=True,
+                         version=subprocess.check_output([p, "version"], text=True).split()[0][1:]) for p in bins]
+            (tmp / "caddy-profiles.json").write_text(json.dumps(dict(module="caddy", rows=rows, path=[])))
+            (tmp / "Caddyfile").write_text("http://127.0.0.1:18180 {\n    respond Caddy\n}\n")
+            (tmp / "caddy.log").write_text("Caddy access log\n")
+            index = tmp / "index.html"
+            index.write_text(index.read_text().replace("/renderer.mjs", "/service-renderer.mjs"))
+            renderer = tmp / "service-renderer.mjs"
+            source = 'import CaddyAside from "./src/render/components/Caddy/aside.vue"\n' + renderer.read_text()
+            renderer.write_text(source.replace('class: compact ? "aside fold" : "aside expanded" })',
+                'class: compact ? "aside fold" : "aside expanded" }, () => h("div", {class:"aside-inner"}, '
+                '[h("ul", {class:"menu top-menu"}, [h(CaddyAside)])]))'))
         elif views == "apache":
             if apache_fixtures is None:
                 parser.error("--views apache requires --apache-fixtures")

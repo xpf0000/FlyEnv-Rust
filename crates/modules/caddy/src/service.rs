@@ -37,6 +37,48 @@ impl CaddyModule {
         }
     }
 
+    // Caddy runs from an isolated JSON snapshot. Watching that file would
+    // bypass validation of edits to the actual shared Caddyfile.
+    pub(super) fn reload_changed(&self) -> Result<bool> {
+        use sha2::{Digest, Sha256};
+        let state = self.status()?;
+        if state.state != Phase::Running {
+            return Ok(false);
+        }
+        let Some(bin) = state.bin else {
+            return Ok(false);
+        };
+        let expected = {
+            let _files = lock(&self.files)?;
+            let digest: [u8; 32] = Sha256::digest(self.config_file("Caddyfile")?.text).into();
+            let mut runtime = lock(&self.runtime)?;
+            let Some(plan) = runtime.as_mut().filter(|p| p.bin == bin) else {
+                return Ok(false);
+            };
+            if digest == plan.observed {
+                plan.pending = None;
+                return Ok(false);
+            }
+            // Let the editor's 800 ms save action win and avoid half-written files.
+            if plan.pending.replace(digest) != Some(digest) {
+                return Ok(false);
+            }
+            digest
+        };
+        match self.control_bound(
+            ServiceAction::RestartSaved {
+                generation: state.generation,
+            },
+            Some(&bin),
+            true,
+            Some(expected),
+        ) {
+            Ok(_) => Ok(true),
+            Err(error) if matches!(error.code, "busy" | "superseded") => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
     pub fn apply_sites(&self) -> Result<(Vec<String>, bool)> {
         let sites = self.registered_sites()?;
         let state = self.status()?;
@@ -60,6 +102,7 @@ impl CaddyModule {
                 },
                 Some(&bin),
                 true,
+                None,
             )?;
         }
         Ok((sites.warnings, false))
@@ -277,7 +320,7 @@ impl ServiceProvider for CaddyModule {
     }
 
     fn control(&self, action: ServiceAction, bin: Option<&Path>) -> Result<ServiceStatus> {
-        self.control_bound(action, bin, false)
+        self.control_bound(action, bin, false, None)
     }
 }
 
@@ -287,6 +330,7 @@ impl CaddyModule {
         action: ServiceAction,
         bin: Option<&Path>,
         use_current: bool,
+        watched: Option<[u8; 32]>,
     ) -> Result<ServiceStatus> {
         let _operation = OwnedService::operation(&self.service, &self.operation, action, bin)?;
         if action == ServiceAction::Stop {
@@ -327,7 +371,23 @@ impl CaddyModule {
         {
             return Ok(old);
         }
-        let plan = Plan::new(self, bin, &self.config_file("Caddyfile")?.text)?;
+        let file = self.config_file("Caddyfile")?;
+        if let Some(expected) = watched {
+            use sha2::{Digest, Sha256};
+            let mut runtime = lock(&self.runtime)?;
+            let active = runtime
+                .as_mut()
+                .ok_or_else(|| Error::new("superseded", "Caddy stopped"))?;
+            if active.pending != Some(expected)
+                || <[u8; 32]>::from(Sha256::digest(&file.text)) != expected
+            {
+                return Err(Error::new("superseded", "Caddyfile changed during reload"));
+            }
+            // Only consume a stable revision once the operation and generation are ours.
+            active.pending = None;
+            active.observed = expected;
+        }
+        let plan = Plan::new(self, bin, &file.text)?;
         let current = lock(&self.runtime)?
             .as_ref()
             .map(|plan| plan.addresses.clone())
@@ -380,7 +440,7 @@ impl CaddyModule {
             return Err(error);
         }
         if let Some(previous) = previous {
-            let previous_bin = previous.bin.clone();
+            let previous_bin = previous.bin.display().to_string();
             match self.start(previous, &mut intent) {
                 Ok(state) => {
                     return Err(Error::new(
@@ -388,7 +448,7 @@ impl CaddyModule {
                         format!(
                             "{}. Restored {} (PID {}).",
                             error.message,
-                            previous_bin.display(),
+                            previous_bin,
                             state.pid.unwrap_or_default()
                         ),
                     ));
@@ -402,9 +462,7 @@ impl CaddyModule {
                     }
                     let message = format!(
                         "{}. Restoring {} also failed: {}",
-                        error.message,
-                        previous_bin.display(),
-                        restore.message
+                        error.message, previous_bin, restore.message
                     );
                     lock(&self.service)?.failed(message.clone());
                     return Err(Error::new("recovery", message));

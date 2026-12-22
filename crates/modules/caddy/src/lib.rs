@@ -7,11 +7,26 @@ mod document;
 pub mod frankenphp;
 mod journal;
 mod output;
+#[cfg(target_os = "macos")]
+mod packages;
+#[cfg(target_os = "macos")]
+mod releases;
 mod runtime;
 mod service;
 mod tls;
 
+#[cfg(target_os = "macos")]
+use flyenv_core::download::{
+    Progress,
+    managed_zip::{Packages, Publisher},
+};
 use flyenv_core::{service::OwnedService, version_preferences};
+#[cfg(target_os = "macos")]
+use flyenv_module_api::{
+    download::ReleaseInfo,
+    module::VersionProvider,
+    service::{Phase, ServiceAction},
+};
 use flyenv_module_api::{
     module::{
         CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
@@ -25,6 +40,8 @@ use flyenv_platform::{
     scan::ScanControl,
     version_cache::{Fingerprint, VersionCache},
 };
+#[cfg(target_os = "macos")]
+use flyenv_shared::Error;
 use flyenv_shared::{Result, lock, managed::ManagedDirectory};
 use std::{
     collections::BTreeMap,
@@ -37,6 +54,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     capabilities: &[
         "installations",
         "packageCatalog",
+        "versions",
         "service",
         "check",
         "config",
@@ -92,6 +110,8 @@ pub struct SiteConfiguration {
 pub type SiteSource = Arc<dyn Fn(&Path) -> Result<SiteConfiguration> + Send + Sync>;
 
 pub struct CaddyModule {
+    #[cfg(target_os = "macos")]
+    packages: Packages<releases::CaddyRelease>,
     engine: Engine,
     owner: ManagedDirectory,
     environment: Arc<DiscoveryEnvironment>,
@@ -139,6 +159,8 @@ impl CaddyModule {
         document::initialize(&owner.path, engine)?;
         owner.mark_initialized()?;
         Ok(Self {
+            #[cfg(target_os = "macos")]
+            packages: Default::default(),
             engine,
             owner,
             environment,
@@ -199,6 +221,10 @@ impl SoftwareModule for CaddyModule {
     fn preferences(&self) -> Option<&dyn VersionPreferencesProvider> {
         Some(self)
     }
+    #[cfg(target_os = "macos")]
+    fn versions(&self) -> Option<&dyn VersionProvider> {
+        (self.engine == Engine::Caddy && cfg!(target_os = "macos")).then_some(self)
+    }
     fn package_catalog(&self) -> Option<CatalogSpec> {
         (self.engine == Engine::Caddy).then_some(CatalogSpec {
             package: "caddy",
@@ -207,7 +233,9 @@ impl SoftwareModule for CaddyModule {
             row_actions: true,
             official_brew: None,
             port_description: "Fast, multi-platform web server with automatic HTTPS",
-            port_version: None,
+            port_version: Some(|name, timeout| {
+                discovery::installed(Path::new("/opt/local/bin"), name, timeout)
+            }),
             port_companions: None,
         })
     }
@@ -223,10 +251,29 @@ impl SoftwareModule for CaddyModule {
     fn logs(&self) -> Option<&dyn LogProvider> {
         Some(self)
     }
+    fn operations(&self) -> Vec<flyenv_module_api::module::ModuleOperation<'_>> {
+        if self.engine != Engine::Caddy {
+            return vec![];
+        }
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Empty {}
+        vec![flyenv_module_api::module::ModuleOperation::new(
+            "reloadChanged",
+            |_: Empty| self.reload_changed(),
+        )]
+    }
     fn shutdown(&self) -> Result<()> {
+        #[cfg(target_os = "macos")]
+        let transfer = self
+            .packages
+            .transfer
+            .shutdown(std::time::Duration::from_secs(5));
+        #[cfg(not(target_os = "macos"))]
+        let transfer = Ok(());
         let _guard = lock(&self.operation)?;
         self.stop(flyenv_module_api::service::ServiceAction::Stop)
-            .map(|_| ())
+            .and(transfer)
     }
 }
 

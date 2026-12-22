@@ -121,13 +121,25 @@ impl ConfigProvider for CaddyModule {
                 "Configuration changed. Reload to see current content.",
             ));
         }
-        Plan::new(self, &self.selected()?, text)?;
-        files::save_private_config(
+        let bin = self.selected()?;
+        Plan::new(self, &bin, text)?;
+        let saved = files::save_private_config(
             &self.owner.path.join("Caddyfile"),
             &self.owner.path,
             text,
             revision,
-        )
+        )?;
+        // ConfigRestarts owns editor saves for the selected running binary.
+        // Don't replay a rejected edit after the previous plan is restored.
+        if self.engine == Engine::Caddy
+            && saved.revision != revision
+            && let Some(plan) = lock(&self.runtime)?.as_mut().filter(|plan| plan.bin == bin)
+        {
+            use sha2::{Digest, Sha256};
+            plan.observed = Sha256::digest(&saved.text).into();
+            plan.pending = None;
+        }
+        Ok(saved)
     }
 }
 
@@ -142,11 +154,45 @@ impl LogProvider for CaddyModule {
     }
 
     fn clear(&self, kind: &str) -> Result<LogChunk> {
+        self.clear_current(kind, None)
+    }
+    fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
+        self.clear_current(kind, Some(id))
+    }
+}
+
+impl CaddyModule {
+    fn clear_current(&self, kind: &str, id: Option<&str>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
         let path = self.log_path(kind)?;
         if let Some(output) = lock(&self.output)?.as_ref() {
-            return output.clear(kind);
+            return output.clear(kind, id);
         }
-        files::clear_log(&path, &self.owner.path, kind)
+        files::clear_module_log(&path, &self.owner.path, kind, id)
     }
+}
+
+#[test]
+fn clearing_a_replaced_journal_requires_a_new_confirmation() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().canonicalize()?;
+    let module = CaddyModule::new(
+        &root,
+        Arc::new(VersionCache::new(root.clone())),
+        Default::default(),
+    )?;
+    let file = module.log_path("error")?;
+    std::fs::write(&file, "original")?;
+    let id = module.read_log("error", None)?.cursor.unwrap().id;
+    std::fs::rename(&file, file.with_extension("old"))?;
+    std::fs::write(&file, "replacement")?;
+    assert_eq!(
+        module.clear_confirmed("error", &id).unwrap_err().code,
+        "conflict"
+    );
+    assert_eq!(std::fs::read_to_string(&file)?, "replacement");
+    let id = module.read_log("error", None)?.cursor.unwrap().id;
+    module.clear_confirmed("error", &id)?;
+    assert_eq!(file.metadata()?.len(), 0);
+    Ok(())
 }

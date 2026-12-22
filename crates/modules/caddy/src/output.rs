@@ -87,6 +87,7 @@ impl Sink {
         // Bound each turn to the bytes already queued. Continuous access logs
         // must not starve a concurrent clear or service shutdown.
         let mut available: libc::c_int = 0;
+        // SAFETY: the socket is borrowed for the call and FIONREAD writes one c_int.
         if unsafe { libc::ioctl(self.socket.as_raw_fd(), libc::FIONREAD, &mut available) } < 0 {
             return Err(io::Error::last_os_error().into());
         }
@@ -186,6 +187,7 @@ impl Output {
                                 revents: 0,
                             },
                         ];
+                        // SAFETY: both pollfd entries live in this mutable array through poll.
                         let ready = unsafe { libc::poll(descriptors.as_mut_ptr(), 2, -1) };
                         if ready < 0 {
                             let err = io::Error::last_os_error();
@@ -230,11 +232,11 @@ impl Output {
         lock(&self.sink)?.drain()?;
         Ok(())
     }
-    pub fn clear(&self, kind: &str) -> Result<LogChunk> {
+    pub fn clear(&self, kind: &str, id: Option<&str>) -> Result<LogChunk> {
         let mut sink = lock(&self.sink)?;
         sink.drain()?;
         sink.flush_pending()?;
-        files::clear_log(&sink.root.join("caddy.log"), &sink.root, kind)
+        files::clear_module_log(&sink.root.join("caddy.log"), &sink.root, kind, id)
     }
     pub fn finish(&mut self) -> Result<()> {
         let _ = self.wake.shutdown(std::net::Shutdown::Write);

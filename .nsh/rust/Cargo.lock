@@ -1767,6 +1767,8 @@ dependencies = [
  "flyenv-platform",
  "flyenv-shared",
  "libc",
+ "reqwest",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",

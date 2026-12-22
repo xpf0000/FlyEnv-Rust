@@ -51,7 +51,7 @@ export default {}
 
 export const AppServiceModule = {}
 export const AsideSetup = () => ({
-  showItem: ref(true), currentPage: ref("/apache"), serviceFetching: ref(false),
+  showItem: ref(true), currentPage: ref("/" + (profiles.module ?? "apache")), serviceFetching: ref(false),
   serviceDisabled: computed(() => !rows.length), serviceDisabledTooltip: ref(""),
   serviceRunning: computed(() => rows.some(row => row.run)),
   nav() {}, groupDo() {}, switchChange() {}, stopNav() {},

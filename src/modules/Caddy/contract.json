@@ -1,0 +1,7 @@
+{
+  "module": "caddy",
+  "Empty": {},
+  "operations": {
+    "reloadChanged": { "args": "Empty", "result": "boolean" }
+  }
+}
