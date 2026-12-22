@@ -26,6 +26,19 @@ impl Ports {
     fn from_config(contents: &str, root: &Path) -> Result<Self> {
         let doc = super::document::parse_xml(contents)?;
         super::document::validate_locations(&doc, root)?;
+        // The server merges fragments after reading config.xml. Do not stop a
+        // live instance based on settings that the replacement can override.
+        for name in ["config.d", "conf.d", "users.d"] {
+            let dir = root.join(name);
+            if dir.is_symlink() || (dir.try_exists()? && fs::read_dir(&dir)?.next().is_some()) {
+                return Err(Error::new(
+                    "config",
+                    format!(
+                        "Move ClickHouse {name} overrides into the managed XML files before starting"
+                    ),
+                ));
+            }
+        }
         let port = |key| {
             doc.root_element()
                 .children()
@@ -97,6 +110,7 @@ struct Plan {
     config: PathBuf,
     revision: String,
     ports: Ports,
+    users_revision: String,
 }
 
 pub(super) struct Runtime {
@@ -105,6 +119,16 @@ pub(super) struct Runtime {
 }
 
 impl ClickHouseModule {
+    fn users_revision(&self) -> Result<String> {
+        let root = &self.owner.path;
+        let users = files::read_config(
+            &files::checked_private_file(&root.join("users.xml"), root)?,
+            root,
+        )?;
+        super::document::validate_static_xml(&super::document::parse_xml(&users.text)?)?;
+        Ok(users.revision)
+    }
+
     fn plan(&self, bin: &Path, current: &ServiceStatus) -> Result<Plan> {
         self.verified_installation(bin)?;
         let _files = lock(&self.files)?;
@@ -129,6 +153,7 @@ impl ClickHouseModule {
             bin: bin.into(),
             config,
             revision: document.revision,
+            users_revision: self.users_revision()?,
             ports,
         })
     }
@@ -161,12 +186,15 @@ impl ClickHouseModule {
 
     fn start_server(&self, plan: Plan, mut action: ServiceAction) -> Result<ServiceStatus> {
         let _files = lock(&self.files)?;
-        if files::read_config(&plan.config, &self.owner.path)?.revision != plan.revision {
+        let root = &self.owner.path;
+        let config = files::read_config(&files::checked_private_file(&plan.config, root)?, root)?;
+        if config.revision != plan.revision || self.users_revision()? != plan.users_revision {
             return Err(Error::new(
                 "conflict",
                 "ClickHouse configuration changed before launch",
             ));
         }
+        Ports::from_config(&config.text, root)?;
         self.verified_installation(&plan.bin)?;
         let home = self.owner.create_subdirectory(Path::new("home"))?;
         let runtime = self.owner.create_subdirectory(Path::new("runtime"))?;
@@ -284,4 +312,37 @@ impl ServiceProvider for ClickHouseModule {
         }
         self.start_server(plan, action)
     }
+}
+
+#[test]
+fn reject_unverified_effective_settings() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    let config = "<clickhouse><http_port>8123</http_port></clickhouse>";
+    for extra in [
+        "<http_port>8181</http_port>",
+        "<path from_env='HOME'/>",
+        "<include from_zk='/extra'/>",
+    ] {
+        assert!(
+            Ports::from_config(
+                &config.replace("</clickhouse>", &format!("{extra}</clickhouse>")),
+                root
+            )
+            .is_err(),
+            "{extra}"
+        );
+    }
+    for name in ["config.d", "conf.d", "users.d"] {
+        let folder = root.join(name);
+        fs::create_dir(&folder)?;
+        Ports::from_config(config, root)?;
+        fs::write(
+            folder.join("override.xml"),
+            "<clickhouse><path replace='1'>/outside</path></clickhouse>",
+        )?;
+        assert!(Ports::from_config(config, root).is_err(), "{name}");
+        fs::remove_dir_all(folder)?;
+    }
+    Ok(())
 }

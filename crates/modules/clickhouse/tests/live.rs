@@ -211,6 +211,36 @@ fn two_clickhouses_share_private_documents_and_reopen() {
     assert_eq!(query(&first, tcp, "SELECT id FROM migration_probe"), "26\n");
     app.save(&desired, &wrong.revision).unwrap();
 
+    // Merged overrides must be rejected before stopping the first server.
+    let overrides = root.join("clickhouse/config.d");
+    fs::create_dir(&overrides).unwrap();
+    let fragment = overrides.join("local.xml");
+    fs::write(
+        &fragment,
+        "<clickhouse><http_port replace='1'>1</http_port></clickhouse>",
+    )
+    .unwrap();
+    assert!(app.control(ServiceAction::Start, Some(&second)).is_err());
+    assert_eq!(app.status().unwrap().pid, before.pid);
+    fs::remove_file(fragment).unwrap();
+
+    // Valid XML, rejected by the real engine after the switch has begun.
+    let version = app.read().unwrap();
+    let bad = app
+        .save(
+            &desired.replace(">information<", ">invalid_logging_level<"),
+            &version.revision,
+        )
+        .unwrap();
+    let failure = app
+        .control(ServiceAction::Start, Some(&second))
+        .unwrap_err();
+    println!("late failure: {failure:?}");
+    assert!(app.status().unwrap().pid.is_none());
+    for p in [http, tcp] {
+        assert!(std::net::TcpStream::connect((Ipv4Addr::LOCALHOST, p)).is_err());
+    }
+    app.save(&desired, &bad.revision).unwrap();
     let after = app.control(ServiceAction::Start, Some(&second)).unwrap();
     assert_eq!(after.state, Phase::Running);
     assert_ne!(after.pid, before.pid);

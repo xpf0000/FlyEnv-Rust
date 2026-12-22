@@ -134,10 +134,37 @@ fn managed_path(root: &Path, value: &str, setting: &str) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn validate_static_xml(document: &roxmltree::Document<'_>) -> Result<()> {
+    for node in document.descendants().filter(|n| n.is_element()) {
+        if node.has_tag_name("include")
+            || node
+                .attributes()
+                .any(|a| matches!(a.name(), "incl" | "from_env" | "from_zk"))
+        {
+            return Err(Error::new(
+                "config",
+                "ClickHouse dynamic XML overrides cannot be verified",
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn validate_locations(document: &roxmltree::Document<'_>, root: &Path) -> Result<()> {
+    validate_static_xml(document)?;
     let server = document.root_element();
+    let mut seen = std::collections::BTreeSet::new();
     for node in server.children().filter(|node| node.is_element()) {
         let name = node.tag_name().name();
+        if matches!(name, "http_port" | "tcp_port" | "path" | "users_config") && !seen.insert(name)
+        {
+            return Err(Error::new("config", format!("Duplicate ClickHouse {name}")));
+        }
+        if name == "users_config"
+            && root.join(node.text().unwrap_or_default().trim()) != root.join(USERS)
+        {
+            return Err(Error::new("config", "Use the managed ClickHouse users.xml"));
+        }
         if matches!(
             name,
             "path"
@@ -272,6 +299,8 @@ impl ConfigProvider for ClickHouseModule {
         let xml = parse_xml(text)?;
         if name == CONFIG {
             validate_locations(&xml, &self.owner.path)?;
+        } else {
+            validate_static_xml(&xml)?;
         }
         let _files = lock(&self.files)?;
         let path = self.owner.path.join(name);
@@ -327,5 +356,48 @@ fn managed_files_never_migrate_users_or_create_logs() -> Result<()> {
     for name in [CONFIG, "data", "log", "ch-ui/log", "users.xml.default"] {
         assert!(!dir.join(name).exists());
     }
+    Ok(())
+}
+
+#[test]
+fn legacy_templates_conflicts_and_rotated_log_identity() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let db = ClickHouseModule::new(
+        &root,
+        std::sync::Arc::new(flyenv_platform::version_cache::VersionCache::new(
+            root.clone(),
+        )),
+        Default::default(),
+    )?;
+    let dir = root.join("clickhouse");
+    for name in [USERS, "users.xml.default"] {
+        fs::write(dir.join(name), format!("\n{USERS_LEGACY} "))?;
+    }
+    let initial = db.read_target(USERS)?;
+    assert_eq!(initial.text, USERS_DEFAULT);
+    assert_eq!(
+        db.default_for_target(USERS)?.as_deref(),
+        Some(USERS_DEFAULT)
+    );
+    let custom = USERS_LEGACY.replace("<users>", "<users><!-- customized -->");
+    fs::write(&initial.path, &custom)?;
+    assert!(db.save(USERS_DEFAULT, &initial.revision).is_err());
+    assert_eq!(db.read_target(USERS)?.text, custom);
+    let missing = db.read_log("server", None)?;
+    assert!(!missing.exists);
+    fs::write(&missing.path, "启动\n")?;
+    let first = db.read_log("server", None)?.cursor.unwrap();
+    let rotated = dir.join("log/server.log.1");
+    fs::rename(&missing.path, &rotated)?;
+    fs::write(&missing.path, "新日志\n")?;
+    let next = db.read_log("server", Some(&first))?;
+    assert!(next.reset);
+    assert_eq!(next.text, "新日志\n");
+    assert!(db.clear_confirmed("server", &first.id).is_err());
+    assert_eq!(fs::read_to_string(&missing.path)?, "新日志\n");
+    db.clear_confirmed("server", &next.cursor.unwrap().id)?;
+    assert_eq!(fs::metadata(&missing.path)?.len(), 0);
+    assert_eq!(fs::read_to_string(rotated)?, "启动\n");
     Ok(())
 }

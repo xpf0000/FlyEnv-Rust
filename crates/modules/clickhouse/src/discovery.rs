@@ -76,7 +76,7 @@ impl InstallationProvider for ClickHouseModule {
                 .cache
                 .probe_with_fingerprint(
                     &candidate.bin,
-                    "clickhouse/version/1",
+                    "clickhouse/version/2",
                     || permit.check(),
                     |version: &String| version_components(version).is_some(),
                     |bin| {
@@ -142,7 +142,7 @@ pub(super) fn parse(output: Output) -> Result<String> {
         value
             .split_whitespace()
             .next()
-            .filter(|v| version_components(v).is_some_and(|parts| parts.len() == 4))
+            .filter(|v| version_components(v).is_some())
     });
     match (output.status.success(), version) {
         (true, Some(version)) => Ok(version.into()),
@@ -150,5 +150,22 @@ pub(super) fn parse(output: Output) -> Result<String> {
             "version",
             "Expected a ClickHouse version banner",
         )),
+    }
+}
+
+#[test]
+fn local_banners_accept_historical_widths_only_on_success() {
+    use std::os::unix::process::ExitStatusExt;
+    let banner = |version: &str, code| Output {
+        status: std::process::ExitStatus::from_raw(code << 8),
+        stdout: format!("ClickHouse local version {version} (official build).").into_bytes(),
+        stderr: vec![],
+    };
+    for version in ["22.8", "22.8.1", "26.3.77.6", "20.1.2.3.4"] {
+        assert_eq!(parse(banner(version, 0)).unwrap(), version);
+        assert!(parse(banner(version, 1)).is_err());
+    }
+    for invalid in ["22", "22.8.beta", "1.2.3.4.5.6"] {
+        assert!(parse(banner(invalid, 0)).is_err());
     }
 }
