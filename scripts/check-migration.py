@@ -7,6 +7,8 @@ import re
 import subprocess
 import sys
 
+import migration_acceptance as acceptance
+
 ROOT = Path(__file__).resolve().parents[1]
 RECORDS = ROOT / "docs/v1"
 BASELINE = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
@@ -203,7 +205,7 @@ def load_behaviors(root):
     return behaviors
 
 
-def check(original):
+def check(original, target=None):
     tree = subprocess.check_output(["git", "-C", original, "ls-tree", "-rzl", BASELINE])
     sources = set()
     for blob in tree.split(b"\0"):
@@ -218,16 +220,42 @@ def check(original):
     official = {"plugin." + p["id"] for p in registry["plugins"]}
     require(official == {e["id"] for e in catalog["entries"] if e["id"].startswith("plugin.")},
             "plugin inventory differs from original registry")
-    check_behaviors(load_behaviors(ROOT), sources, ROOT)
+    items = load_behaviors(ROOT)
+    check_behaviors(items, sources, ROOT)
+    acceptance.audit(ROOT, catalog, items, artifact, target)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original", type=Path, default=ROOT.parent / "FlyEnv")
     parser.add_argument("--self-test", action="store_true", help="also run gate regression tests")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--plan", help="print acceptance scenarios for one inventory ID without changing records")
+    mode.add_argument("--target", help="also require strict macOS closure for this inventory ID")
+    mode.add_argument("--probe", help="run isolated shared NSH probes for this target")
+    parser.add_argument("--output", type=Path, help="per-target JSON probe receipt")
+    parser.add_argument("--template", action="store_true", help="emit an unfilled JSON report with --plan")
+    parser.add_argument("--include", action="append", default=[], choices=sorted(acceptance.RULES),
+                        help="add a confirmed conditional group to --plan or --probe")
+    parser.add_argument("--only", action="append", default=[], help="rerun a named probe, repeatable")
     args = parser.parse_args()
+    if args.template and args.plan is None:
+        parser.error("--template requires --plan")
+    if args.include and args.plan is None and args.probe is None:
+        parser.error("--include applies to --plan or --probe")
+    if (args.probe is None and (args.only or args.output)) or (args.probe is not None and not args.output):
+        parser.error("--probe requires --output; --only and --output require --probe")
     try:
-        check(args.original)
+        if args.plan is not None or args.probe is not None:
+            catalog = json.loads((RECORDS / "INVENTORY.json").read_text())
+            entry = acceptance.target_entry(catalog, args.probe if args.plan is None else args.plan)
+            if args.probe is not None:
+                acceptance.run_probes(ROOT, entry, args.output, args.only, args.include)
+                sys.exit(0)
+            planned = acceptance.plan(ROOT, entry, args.include)
+            print(json.dumps(acceptance.template(planned) if args.template else planned, ensure_ascii=False, indent=2))
+            sys.exit(0)
+        check(args.original, args.target)
         if args.self_test:
             subprocess.run([sys.executable, "-B", str(ROOT / "scripts/test-check-migration.py")], check=True)
     except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:

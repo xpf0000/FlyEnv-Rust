@@ -31,3 +31,5 @@
 ## 独立迁移完整性审查
 
 公共行为与模块工作包使用[迁移 Skill](.agents/skills/flyenv-migration/SKILL.md)的前置与后置审查流程。实现前由独立 reviewer 在未知主清单时从固定原版提交提取行为，再核实双方差异的处置。实现后根据真实 diff、测试、系统结果和同状态截图复核。行为记录按工作包保存于[迁移清单目录](docs/v1/migration/README.md)，单文件最多 32 KiB，超过时按子功能拆分。开发提交前从仓库根运行 `python3 scripts/check-migration.py`，并将未验平台、未解决问题与下次可复现动作更新在 [V1 状态](docs/v1/STATUS.md)。
+
+单模块或工具迁移先按 [目标验收门禁](docs/v1/migration/README.md#单目标验收) 运行 `python3 scripts/check-migration.py --plan <库存ID>`。从正式入口独立推导适用条件，补齐公共探针和业务反例。关闭时同步 INVENTORY 目标状态和证据索引，运行 `python3 scripts/check-migration.py --target <库存ID> --self-test`。缺项或失败不得宣告 COMPLETE。复盘优先改公共断言和门禁负例，保留不能自动判断的独立后审。

@@ -170,5 +170,217 @@ class BehaviorGateTests(unittest.TestCase):
                 gate.check_inventory(dict(catalog, entries=changed), set(pinned.values()), self.root)
 
 
+class AcceptanceTests(unittest.TestCase):
+    """A synthetic target is closed through the same audit used by CI."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.target = dict(id="module.example", source="src/render/components/Example/Module.ts", status="VERIFIED")
+        self.proof = "docs/v1/evidence/macos/observations.md"
+        self.post = "docs/v1/reviews/example-post.md"
+        self.item = dict(id="example.main", acceptance="docs/v1/modules/example.md",
+                         source=[self.target["source"]], status="VERIFIED", platforms={"macos": "OS_VERIFIED"},
+                         evidence=[self.proof], reviews={"post": self.post}, assertions={"E1": "PASSED"})
+        plan = gate.acceptance.plan(self.root, self.target)
+        excluded = {k: "absent from original source" for k in plan["conditional"]}
+        checks = {key: dict(behavior=self.item["id"], assertion="E1", result="PASSED",
+                            artifact=self.proof, revision="ab123456", quote="observed " + key)
+                  for key in plan["checks"]}
+        checks["ui.frame"]["observed"] = dict(widths=[800, 1200, 1600], fullWindow=True, sameState=True)
+        checks["ui.extras"]["observed"] = dict(expected=["Start"], actual=["Start"], extraEntrances=[])
+        self.report = dict(target=self.target["id"], checks=checks, excluded=excluded)
+        self.write(self.proof, "ab123456\n" + "\n".join(c["quote"] for c in checks.values()))
+        self.write(self.post, "\n".join([k + " E1 reviewed actual output" for k in checks]
+                                        + [k + " N/A " + v for k, v in excluded.items()]))
+
+    def write(self, path, contents):
+        p = self.root / path
+        p.parent.mkdir(exist_ok=True, parents=True)
+        p.write_text(contents)
+
+    def audit(self, report, items=None, target=None):
+        if report is not None:
+            self.write(gate.acceptance.DIRECTORY / "module.example.json", json.dumps(report))
+        gate.acceptance.audit(self.root, {"entries": [self.target]},
+                              items if items is not None else [self.item], gate.artifact, target)
+
+    def test_automatic_gate_and_explicit_check(self):
+        with self.assertRaisesRegex(ValueError, "missing or empty"):
+            self.audit(None)
+        self.target["status"] = "IN_PROGRESS"
+        self.audit(None)
+        with self.assertRaisesRegex(ValueError, "missing or empty"):
+            self.audit(None, target="Example")
+        self.audit(self.report)
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            self.audit(self.report, target="")
+
+    def test_plan_inherits_earlier_lessons(self):
+        catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
+        for name, groups in [
+            ("zig", {"static", "project"}),
+            ("golang", {"static", "project"}),
+            ("nginx", {"static", "terminal", "packages"}),
+            ("mysql", {"sql", "drawer", "packages", "installations"}),
+            ("mariadb", {"upgrade", "database", "sql"}),
+            ("PostgreSQL", {"messages", "dependency", "config", "logs"}),
+            ("MongoDB", {"dependency", "packages", "tasks"}),
+            ("Qdrant", {"static", "database", "service", "messages"}),
+            ("tool.ImageCompress", {"dynamic", "batch", "panels", "interaction"}),
+            ("tool.base64-file-converter", {"files", "dynamic"}),
+            ("tool.EncryptDecryptText", {"tool", "ui"}),
+        ]:
+            entry = gate.acceptance.target_entry(catalog, name)
+            plan = gate.acceptance.plan(gate.ROOT, entry)
+            with self.subTest(name=name):
+                self.assertTrue(groups <= set(plan["required"]))
+                if name.startswith("tool."):
+                    self.assertNotIn("service.direct", plan["checks"])
+                    self.assertNotIn("ServiceTable", plan["probes"])
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            json.loads('{"failure":1,"failure":2}', object_pairs_hook=gate.acceptance.read_unique)
+
+    def test_omitted_unreviewed_or_unrelated(self):
+        self.audit(self.report)
+        for edits in [dict(result="FAILED"), dict(result="CLOSED", impact="unreviewed"),
+                      dict(artifact="../README.md"), dict(behavior="foreign"), dict(assertion="unknown"),
+                      dict(quote="observed ui.extras"), dict(quote="fabricated"), dict(revision="deadbeef")]:
+            report = copy.deepcopy(self.report)
+            report["checks"]["core.entry"].update(edits)
+            with self.subTest(edits=edits), self.assertRaises(ValueError):
+                self.audit(report)
+        with self.assertRaisesRegex(ValueError, "mandatory"):
+            self.audit(dict(self.report, excluded={"ui": "not applicable"}))
+        with self.assertRaisesRegex(ValueError, "reviewed reason"):
+            self.audit(dict(self.report, excluded=dict(self.report["excluded"], static="unknown")))
+        del self.report["checks"]["core.entry"]
+        with self.assertRaisesRegex(ValueError, "core.entry"):
+            self.audit(self.report)
+
+    def test_no_implicit_family_expansion_or_misspelled_binding(self):
+        sibling = dict(self.item, id="example-family.other", status="IN_PROGRESS",
+                       acceptance="docs/v1/modules/example-family.md", source=["src/render/components/Example/Config.vue"])
+        self.audit(self.report, [self.item, sibling])
+        sibling["acceptanceTarget"] = "module.exampel"
+        with self.assertRaisesRegex(ValueError, "unknown acceptanceTarget"):
+            self.audit(self.report, [self.item, sibling])
+        sibling["acceptanceTarget"] = self.target["id"]
+        with self.assertRaisesRegex(ValueError, "expected VERIFIED"):
+            self.audit(self.report, [self.item, sibling])
+
+    def test_behavior_scope_and_assertion_formats(self):
+        for field in ("result", "status"):
+            self.item["assertions"] = [{"id": "E1", field: "PASSED"}]
+            self.audit(self.report)
+        for bad in [None, [], {"E1": "FAILED"}, [{"id": "E1", "result": "PASSED", "status": "FAILED"}]]:
+            with self.assertRaises(ValueError):
+                self.audit(self.report, [dict(self.item, assertions=bad)])
+        with self.assertRaisesRegex(ValueError, "no behavior"):
+            self.audit(self.report, [])
+        with self.assertRaisesRegex(ValueError, "macOS"):
+            self.audit(self.report, [self.item, dict(self.item, id="extra", platforms={"macos":"FIXTURE_VERIFIED"})])
+        with self.assertRaisesRegex(ValueError, "macOS"):
+            self.audit(self.report, [self.item, dict(self.item, id="extra", status="IN_PROGRESS")])
+
+    def test_false_positive_observations(self):
+        check = gate.acceptance.check_observations
+        samples = [
+            ("ui.frame", dict(widths=[800, 1200, 1600], fullWindow=True, sameState=True),
+             [dict(widths=[800, 800, 1200]), dict(fullWindow=False)]),
+            ("ui.extras", dict(expected=["A", "B"], actual=["A", "B"], extraEntrances=[]),
+             [dict(actual=["B", "A"]), dict(extraEntrances=["footer"])]),
+            ("files.write", dict(outputReadable=True, protectedUnchanged=True), [dict(outputReadable=False)]),
+            ("dynamic.reflow", dict(overflowTriggered=True, nextAction=True, staleSpace=False),
+             [dict(overflowTriggered=False), dict(staleSpace=True)]),
+            ("packages.partial", dict(usableRetained=True, unknownInstallEnabled=False, failedSeparated=True),
+             [dict(usableRetained=False), dict(unknownInstallEnabled=True)]),
+            ("dependency.cold", dict(visitedFirst=False, connected=True), [dict(visitedFirst=True)]),
+            ("static.initial", dict(received=0, fill=0), [dict(fill=100)]),
+            ("static.partial", dict(percent=8, width=200, fill=16),
+             [dict(percent=0), dict(percent=100), dict(fill=200), dict(fill=90), dict(fill=0)]),
+            ("database.existing", dict(preparedByApp=False, marker="42", readBack="42"),
+             [dict(preparedByApp=True), dict(readBack="empty")]),
+            ("messages.error", dict(visible=1, duplicates=0, localized=True, positionChecked=True),
+             [dict(visible=2), dict(duplicates=1), dict(localized=False), dict(positionChecked=False)]),
+            ("installations.first", dict(preselected=False, clickedBeforeCheck=False),
+             [dict(preselected=True), dict(clickedBeforeCheck=True)]),
+            ("batch.mixed", dict(successes=2, failures=1, outputsChecked=True, protectedUnchanged=True),
+             [dict(successes=0), dict(failures=0), dict(protectedUnchanged=False)]),
+        ]
+        for key, data, failures in samples:
+            check(key, data)
+            for changes in failures:
+                with self.subTest(key=key, changes=changes), self.assertRaises(ValueError):
+                    check(key, dict(data, **changes))
+
+    def test_plan_template_cannot_be_used_as_proof(self):
+        engine = gate.acceptance
+        plan = engine.plan(self.root, self.target, ["dynamic"])
+        draft = engine.template(plan)
+        self.assertIn("dynamic.reflow", draft["checks"])
+        self.assertNotIn("dynamic", draft["excluded"])
+        self.assertEqual(draft["checks"]["dynamic.reflow"]["result"], "NOT_RUN")
+        with self.assertRaises(ValueError):
+            self.audit(draft)
+        self.write(self.post, "")
+        with self.assertRaises(ValueError):
+            self.audit(self.report)
+
+    def test_actual_file_and_cancellation_checks(self):
+        spec = importlib.util.spec_from_file_location("probes", gate.ROOT / "tests/ui/migration_probes.py")
+        probes = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(probes)
+        saved = {"input": b"original"}
+        output = {"output": b"converted"}
+        probes.check_batch(output, output, saved, saved)
+        probes.unchanged_on_cancel(saved, saved, created=[False])
+        for actual, protected in [({}, saved), ({"output": b""}, saved), (output, {})]:
+            with self.assertRaises(AssertionError):
+                probes.check_batch(output, actual, saved, protected)
+        for after, created in [({}, [False]), (saved, [True])]:
+            with self.assertRaises(AssertionError):
+                probes.unchanged_on_cancel(saved, after, created=created)
+
+    def test_reuse_requires_reviewed_impact_on_that_case(self):
+        case = self.report["checks"]["core.entry"]
+        case.update(result="CLOSED", impact="unchanged entry and fixture")
+        with self.assertRaises(ValueError):
+            self.audit(self.report)
+        with (self.root / self.post).open("a") as stream:
+            stream.write("\ncore.entry E1 unchanged entry and fixture\n")
+        self.audit(self.report)
+
+    def test_probe_failure_isolated_and_retryable(self):
+        from unittest.mock import patch
+        engine = gate.acceptance
+        output = self.root / self.proof.replace(".md", ".json")
+        suite = {"config", "logs"}
+        for name in engine.probe_names(suite):
+            self.write(f"tests/ui/{name}.test.tsx", "test")
+        receipt = {"probes": str(output.relative_to(self.root))}
+        def verify():
+            engine.check_probes(self.root, self.target, suite, receipt, gate.artifact, fresh=True)
+        with patch("platform.system", return_value="Darwin"), patch("platform.machine", return_value="arm64"), \
+             patch.object(engine, "required_groups", return_value=suite), patch("subprocess.run") as run, \
+             patch("builtins.print"):
+            run.side_effect = [type("Exit", (), {"returncode": code}) for code in (1, 0, 0)]
+            with self.assertRaisesRegex(ValueError, "ConfigActionsReview"):
+                engine.run_probes(self.root, self.target, output, [])
+            self.assertEqual(run.call_count, 2)
+            with self.assertRaisesRegex(ValueError, "unsuccessful"):
+                verify()
+            engine.run_probes(self.root, self.target, output, ["ConfigActionsReview"])
+            verify()
+            self.write("tests/ui/LogReader.test.tsx", 'open("./Entry.tsx")')
+            self.write("tests/ui/Entry.tsx", "first")
+            digest = engine.probe_digest(self.root, "LogReader")
+            self.write("tests/ui/Entry.tsx", "second")
+            self.assertNotEqual(digest, engine.probe_digest(self.root, "LogReader"))
+            with self.assertRaisesRegex(ValueError, "probe changed"):
+                verify()
+
+
 if __name__ == "__main__":
     unittest.main()

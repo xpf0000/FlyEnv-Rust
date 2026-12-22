@@ -6,3 +6,26 @@
 - 每个文件最多 32 KiB。新增独立子功能时优先保存为 `<工作包>/<子功能>.json`，例如 [工具箱时间戳](tools/timestamp.json)。同一工作包的记录沿用同一个验收文档。
 - 行为 ID 在所有工作包间保持唯一。保留原版路径、实现、平台状态、审查与验证证据。按 ID 查找可运行 `rg -n '"id": "CS01"' docs/v1/migration`。
 - 在仓库根运行 `python3 scripts/check-migration.py --self-test`。脚本自动发现分文件，检查文件大小、归属、跨文件重复 ID 与证据引用，并拒绝重新建立旧的总表。
+
+## 单目标验收
+
+由执行者从 INVENTORY 定位稳定 ID。先从固定原版独立调查，再按实际能力核对[项目复盘](../../../.agents/skills/flyenv-migration/references/migration-workflow.md)与[正式入口](../UI-BASELINE.md#从正式入口验收到内容区)。下面用 Qdrant 演示命令。草稿放在临时目录，已存在的记录只补差异。
+
+```sh
+id=module.qdrant
+python3 scripts/check-migration.py --plan "$id"
+work=$(mktemp -d)
+python3 scripts/check-migration.py --plan "$id" --template > "$work/report.json"
+python3 scripts/check-migration.py --probe "$id" --output "docs/v1/evidence/macos/$id-probes.json"
+# 关联实测、独立后审，复核草稿后保存为 docs/v1/acceptance/<完整ID>.json
+python3 scripts/check-migration.py --target "$id" --self-test
+```
+
+- `required` 从原版库存、原生声明和已确认的模块特性选取。首次接入后再看一次计划。逐组审查 `conditional`，例如涉及文件的工具按实际情况在计划、模板、探针命令上都加 `--include files --include panels`。有条件组命中时补入全部对应断言。没有公共套件时跳过探针命令，仍需真实业务测试。
+- `--probe` 只执行登记的隔离 NSH 测试。每套结果即时写入指定文件，失败后继续独立套件。保留原失败日志，可用 `--only StaticVersions` 等单独复测。关闭时重算测试与直接打开的 TSX 夹具摘要。生产实现、间接依赖和环境是否失效由后审核实。通用实窗断言见 [migration_probes.py](../../../tests/ui/migration_probes.py) 和 [direct、download 调用](../../../tests/ui/verify-qdrant-delta.py)。
+- 模块按照同名包、行为 ID 的模块前缀和原版注册路径归属，工具按原版组件目录归属。分散或共享记录可在行为对象中显式指定 `acceptanceTarget` 为完整库存 ID。检查关联行为的 macOS 实机记录及全部断言。支持 ID 对 PASSED 的字典和带 id、result 或 status 的数组。目标独有行为照常逐项验收。行为级 N/A 须为 NOT_APPLICABLE 并在 findings 写明依据。
+- 草稿的 `excluded` 只保留确实不适用的条件组，将值填为原版或平台依据。在关联独立后审中逐行写 `组名 N/A 同一依据`。必需组不能整体删掉。组内部分分支不适用时在该项审查说明具体边界，未运行和受阻不得当作不适用。
+- 每个 `checks` 项填 `behavior`、`assertion`、`artifact`、`revision`、`quote` 和 `result`。引用该行为已登记的 macos 文本证据、其中的 8 至 40 位代码提交号及至少 8 个字符的具体实测摘录。不同场景引用不同观察。实际通过填 PASSED。复用有效旧证据填 CLOSED 并补 `impact`，写明改动为何没有使这条证据失效。后审逐行写 `场景ID 断言ID 实测结论`，旧证据的同一行须包含 impact 原文。已有后审可由本轮独立复核补充增量。
+- `observed` 记录真实测量。进度用同一单位记录轨道宽度和填充宽度，首帧空条、部分进度和完成分开取证。整窗以不同逻辑宽度验证最小、常宽和宽屏。菜单数组保留顺序。旧库用已有业务标记和真实回读值。不得用凭据或用户私有数据。脚本校验观测关系、证据引用和审查对应，截图语义、实际前置步骤和未自动识别的能力由独立审查负责。
+
+目标关闭时把验收索引加入版本控制，更新 INVENTORY 对应目标为 VERIFIED。默认检查和既有 CI 自动检查新增 VERIFIED 目标以及已有验收索引。a84a6db8 时已在 INVENTORY 关闭的五项保留原历史结论，显式 `--target` 仍严格检查。独立的历史行为记录不触发整项目标关闭。仅改已有模块局部功能时按变更影响复验，历史结论不能替代新验收。
