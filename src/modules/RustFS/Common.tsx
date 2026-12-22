@@ -74,7 +74,8 @@ export function Common(p: { document: DocumentController }) {
                   const disabled = () => unavailable() || !enabled()
                   const tip = () => t("rustfs." + key)
                   return <View class={outline + " min-w-0 h-[135px] shadow-md"} style={{ width: cardWidth() }}>
-                    <View class="h-[61px] px-3 flex-row items-center justify-between gap-0.5 border-b border-border">
+                    <View class={"h-[61px] flex-row items-center justify-between border-b border-border " +
+                      (key.length >= 22 && cardWidth() < 270 ? "px-2 gap-1" : "px-3 gap-2")}>
                       <Check compact label={key} checked={enabled()} disabled={unavailable()}
                         onChange={on => toggle(key, on, value())} />
                       <View focusable accessibilityLabel={tip()} class="shrink-0 opacity-70" tooltip={<Tip text={tip()} fileTool />}>
