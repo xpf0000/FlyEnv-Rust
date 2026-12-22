@@ -5,6 +5,7 @@ import time
 import urllib.request
 from pathlib import Path
 import runpy
+import shlex
 import socket
 import subprocess
 import sys
@@ -57,17 +58,25 @@ def exercise(base):
     env = application_environment(base, base / "fnm", base / "nvm")
     env["HOME"] = str(base)
     env["ZDOTDIR"] = str(base)
-    key = quote(str(stable), safe="")
+    candidate = stable
+    if mode == "transition":
+        candidate = base / "delayed" / "clickhouse"
+        candidate.parent.mkdir()
+        candidate.write_text("#!/bin/sh\n" +
+                             f'if [ "$1" = server ]; then echo once >> {shlex.quote(str(base / "launched"))}; sleep 3; fi\n' +
+                             f'exec {shlex.quote(str(stable))} "$@"\n')
+        candidate.chmod(0o700)
+    key = quote(str(candidate), safe="")
     start, stop = "service-start-" + key, "service-stop-" + key
     if mode == "remove":
         subprocess.run(["cp","-c",lts.parent / "archive",cache / "clickhouse-26.3.77.6-lts.bin"], check=True)
     if not download and mode != "remove":
-        for port in [8123, 9000] if mode in ("group", "panel", "direct", "error", "logs", "existing", "unexpected") else []:
+        for port in [8123, 9000] if mode in ("group", "panel", "direct", "error", "logs", "existing", "unexpected", "transition") else []:
             with socket.socket() as s:
                 s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 s.bind(("127.0.0.1", port))
         (owner / "preferences.json").write_text(json.dumps(dict(
-            dirs=[str(lts.parent), str(stable.parent)], selected=str(base / "missing") if mode == "stale" else "", notes={})))
+            dirs=[str(lts.parent), str(candidate.parent)], selected=str(base / "missing") if mode == "stale" else "", notes={})))
     if mode == "invalid":
         bad = base / "bad" / "clickhouse"
         bad.parent.mkdir()
@@ -93,13 +102,17 @@ def exercise(base):
             button = "package-26.3.77.6-lts"
             package = owner / "packages/clickhouse-26.3.77.6-lts/clickhouse"
             step(enter + wait("tab-static") + press(button))
-            step('await app.waitFor("label:Uninstall ClickHouse-26.3.77.6-lts",{timeout:28000})\n' + shot("published"))
+            for _ in range(90):
+                if package.is_file():
+                    break
+                time.sleep(1)
+            step(shot("publication-state") + 'await app.waitFor("label:Uninstall ClickHouse-26.3.77.6-lts",{timeout:15000})\n' + shot("published"))
             assert package.is_file()
             step(press(button) + press("version-delete-force")
                  + 'expect(app.enabled("id:version-delete-confirm")).toBe(false)\n'
                  + press("version-delete-back") + press("version-delete-cancel") + 'await app.wait(500)')
             assert package.is_file()
-            step(press(button) + press("version-delete-force")
+            step(press(button) + press("version-delete-force") + wait("version-delete-input")
                  + 'await app.type("id:version-delete-input","Force Delete")\n'
                  + shot("confirmed") + press("version-delete-confirm")
                  + 'await app.waitFor("label:Install ClickHouse-26.3.77.6-lts",{timeout:15000})')
@@ -127,6 +140,15 @@ def exercise(base):
             step(press("tab-versions") + wait("package-" + releases[0])
                  + 'await app.scroll("id:static-catalog",9000)\n' + wait("package-" + releases[-1])
                  + shot("last"))
+        if mode == "transition":
+            step(press(start) + 'await app.waitFor("label:Loading…")\n'
+                 + f'expect(app.enabled("id:{start}")).toBe(false)\n'
+                 + f'expect(app.enabled("id:service-start-{quote(str(lts),safe="")}")).toBe(false)\n'
+                 + no_service_footer("Stopped") + shot("loading") + press("tab-logs") + press("tab-service")
+                 + wait(stop) + no_service_footer("Stopped"))
+            assert sql("SELECT version()") == "26.11.19.9"
+            assert (base / "launched").read_text().splitlines() == ["once"]
+            step(press(stop) + wait(start))
         if mode == "stale":
             assert json.loads((owner / "preferences.json").read_text())["selected"] == str(stable)
             step(press("tab-config") + wait("clickhouse-config-editor") + press("tab-logs") + wait("log-panel"))
@@ -278,6 +300,7 @@ def exercise(base):
             step(press("tab-config") + wait("clickhouse-config-editor") + 'await app.waitUntil(()=>app.enabled("id:config-default"))')
             original = cfg.read_text()
             if mode == "cancel":
+                (base / "Input.xml").write_text(original)
                 for action, panel in [("import", "open"), ("export", "save")]:
                     for _ in range(2):
                         step(press("config-" + action))
@@ -323,7 +346,7 @@ def exercise(base):
         if mode == "frame":
             for width in (800, 1440):
                 step(f"await app.setViewport({width},800)\n" + wait(start) + shot(str(width)))
-    if mode in ("group", "panel", "direct", "error", "logs", "existing", "unexpected"):
+    if mode in ("group", "panel", "direct", "error", "logs", "existing", "unexpected", "transition"):
         for port in (8123, 9000):
             for _ in range(100):
                 with socket.socket() as s:
