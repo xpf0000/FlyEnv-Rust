@@ -50,3 +50,7 @@
 固定 Vue 已在隔离 Electron 实拍 28 张图。当前 AppKit 是否同态及 Intel 官方目录是否运行仍须分别验证，独立原版前审不据此给通过结论。
 
 [原版双语截图与同态测量](../evidence/macos/original/rustfs/README.md) · [上游独立实机与资产校验](../evidence/macos/rustfs-upstream.md)
+
+## 2026-12-22 增量独立前审
+
+/root/pre 在未知主清单时从 c39c72df 独立提取注册、五页、Service 表和按 bin 选卷、20 项配置、日志、发布及消费行为。交换 RFS1–6 后认可主体范围，补入 89f834c4 空安装提示、第二安装树、内部目录、软链重定向、bin 替换和失败保留映射。原版 setup 与 d6feaa21 的末尾点参数继续保留，坏行不作首选。长任务仍由 Packages、InstalledController、OwnedService 和捕获的 bin 持有，取消未发布，已有服务在候选预检失败时保留，退出按实际 PID 回收。未增桥接路由。

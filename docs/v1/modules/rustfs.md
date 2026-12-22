@@ -1,4 +1,9 @@
 # RustFS
+
+**VERIFIED · module.rustfs · macOS arm64**。起点 c4e5cba7，生产代码 a1e579b2，冻结测试 8f4bc1c9。6 个 DELTA 行为全部关闭，30 个门禁断言与 2 个专属断言通过。无 NEW 行为、无活动 owner 和待办。CLOSED 复用旧版两包鉴权、配置重启、TLS、IPv6 和解包取消等有效子项。其他平台未验。全仓类型检查和审计的既有问题见证据，不属于本目标。到此停止。
+
+[本轮验证与重测原因](../evidence/macos/rustfs-delta.md) · [严格验收](../acceptance/module.rustfs.json) · [后审](../reviews/rustfs-post.md)。仅核验记录时运行 `python3 scripts/check-migration.py --target module.rustfs --self-test`。
+
 依据固定原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c` 的 macOS 实现。原版入口从 RustFS 的 Module、Index、Config、Logs、aside 和 setup 至 AppModuleSetup、ServiceManager、VersionManager、Config、LocalForage、fork、MCP、上游预编译。
 
 | 编号 | 产品行为和最小断言 |

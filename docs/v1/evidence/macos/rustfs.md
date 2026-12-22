@@ -1,5 +1,7 @@
 # RustFS macOS 正常入口验收
 
+以下是历史记录。2026-12-22 的[增量验证](rustfs-delta.md)已补冷安装、两版共卷、控制台、启动组、Tray 和 MCP，最新状态见[目标报告](../../modules/rustfs.md)。
+
 macOS arm64。英文浅色 1200×800，简体中文深色 900×800。两份官方 ZIP 均经过正常 Static 安装和确认卸载，独立后审核对原版五页和正式 AppKit 的实际控件。 [原版窗口](original/rustfs/README.md) · [命令结果](rustfs/appkit-results.txt) · [独立后审](../../reviews/rustfs-post.md)
 
 | 版本 | 官方缓存 SHA-256 | 英文启动 → 配置重启 → 中文重开 | API / Console |

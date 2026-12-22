@@ -14,7 +14,7 @@
     "acceptance": "docs/v1/modules/rustfs.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -30,7 +30,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rustfs_native_check",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -41,13 +41,14 @@
       },
       {
         "stage": "post",
-        "resolution": "原生双语正常入口覆盖五个标签、Static 默认页、服务空态、真实进程状态与宽形 SVG。"
+        "resolution": "原版与实窗三宽 Common 及有图标侧栏核对，长字段显示已修正。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/rustfs/README.md",
       "docs/v1/evidence/macos/rustfs-upstream.md",
-      "docs/v1/evidence/macos/rustfs.md"
+      "docs/v1/evidence/macos/rustfs.md",
+      "docs/v1/evidence/macos/rustfs-delta.md"
     ],
     "platformRuns": {
       "macos": {
@@ -55,6 +56,12 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/rustfs.md"
       }
+    },
+    "assertions": {
+      "RFS.core.entry": "PASSED",
+      "RFS.ui.frame": "PASSED",
+      "RFS.ui.controls": "PASSED",
+      "RFS.ui.extras": "PASSED"
     }
   },
   {
@@ -71,7 +78,7 @@
     "acceptance": "docs/v1/modules/rustfs.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -87,8 +94,8 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rustfs_backend_check",
-        "result": "RECHECK_PENDING"
+        "reviewer": "/root/post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -98,14 +105,15 @@
       },
       {
         "stage": "post",
-        "resolution": "官方 arm64 缓存的正常窗口安装、完整版本、截断解包取消和缓存重试通过。生产后端实跑稳定版冷目录、下载、摘要及精确卸载。AppKit 冷装与 Intel 运行继续验收。"
+        "resolution": "官方冷装、取消重试、坏包保护、双版本首选、登录别名与缓存均验证。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/rustfs/README.md",
       "docs/v1/evidence/macos/rustfs-upstream.md",
       "docs/v1/evidence/macos/rustfs.md",
-      "docs/v1/evidence/macos/rustfs/cold-stable-arm64.txt"
+      "docs/v1/evidence/macos/rustfs/cold-stable-arm64.txt",
+      "docs/v1/evidence/macos/rustfs-delta.md"
     ],
     "platformRuns": {
       "macos": {
@@ -113,6 +121,20 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/rustfs.md"
       }
+    },
+    "assertions": {
+      "RFS.installations.first": "PASSED",
+      "RFS.installations.coexist": "PASSED",
+      "RFS.installations.path": "PASSED",
+      "RFS.installations.rows": "PASSED",
+      "RFS.versions.catalog": "PASSED",
+      "RFS.versions.change": "PASSED",
+      "RFS.static.initial": "PASSED",
+      "RFS.static.partial": "PASSED",
+      "RFS.static.cancel": "PASSED",
+      "RFS.tasks.owner": "PASSED",
+      "RFS.tasks.partial": "PASSED",
+      "RFS.cache.restart": "PASSED"
     }
   },
   {
@@ -131,7 +153,7 @@
     "acceptance": "docs/v1/modules/rustfs.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -147,7 +169,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rustfs_native_check",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -158,13 +180,14 @@
       },
       {
         "stage": "post",
-        "resolution": "真实应用验证 20 项 Common、两模式同草稿、末次修改立即写入、未知等号和注释保留以及重开仍选 Common。"
+        "resolution": "重读冲突、跳写、取消、导出、原件保护与 Finder 已验证。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/rustfs/README.md",
       "docs/v1/evidence/macos/rustfs-upstream.md",
-      "docs/v1/evidence/macos/rustfs.md"
+      "docs/v1/evidence/macos/rustfs.md",
+      "docs/v1/evidence/macos/rustfs-delta.md"
     ],
     "platformRuns": {
       "macos": {
@@ -172,6 +195,11 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/rustfs.md"
       }
+    },
+    "assertions": {
+      "RFS.config.persist": "PASSED",
+      "RFS.files.write": "PASSED",
+      "RFS.files.collision": "PASSED"
     }
   },
   {
@@ -192,7 +220,7 @@
     "acceptance": "docs/v1/modules/rustfs.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -208,7 +236,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rustfs_picker",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -219,14 +247,15 @@
       },
       {
         "stage": "post",
-        "resolution": "私有自选卷和默认卷的 cwd、相对凭据、无效路径、跨重开映射和真实对象已验证。解包后真实系统目录面板独立复跑两次，分别持久化两个安装所选设置，三次取消保持原配置。"
+        "resolution": "旧映射校验升级，拒绝已登记卷被替换；面板选择、实盘对象交接通过。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/rustfs/README.md",
       "docs/v1/evidence/macos/rustfs-upstream.md",
       "docs/v1/evidence/macos/rustfs.md",
-      "docs/v1/evidence/macos/release-preflight-c1132eb.md"
+      "docs/v1/evidence/macos/release-preflight-c1132eb.md",
+      "docs/v1/evidence/macos/rustfs-delta.md"
     ],
     "platformRuns": {
       "macos": {
@@ -234,6 +263,11 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/release-preflight-c1132eb.md"
       }
+    },
+    "assertions": {
+      "RFS.core.failure": "PASSED",
+      "RFS.panels.native": "PASSED",
+      "RFS.volume.object": "PASSED"
     }
   },
   {
@@ -252,7 +286,7 @@
     "acceptance": "docs/v1/modules/rustfs.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -268,7 +302,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rustfs_backend_check",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -279,13 +313,14 @@
       },
       {
         "stage": "post",
-        "resolution": "两版实际鉴权、对象写读、日志、TLS readiness、动态 IPv6 和合法热重启通过；系统浏览器标签和 mTLS 独立待验。"
+        "resolution": "两版服务、运行切换、消息、退出和 Console 登录页通过，TLS、IPv6 复用前次结果。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/rustfs/README.md",
       "docs/v1/evidence/macos/rustfs-upstream.md",
-      "docs/v1/evidence/macos/rustfs.md"
+      "docs/v1/evidence/macos/rustfs.md",
+      "docs/v1/evidence/macos/rustfs-delta.md"
     ],
     "platformRuns": {
       "macos": {
@@ -293,6 +328,15 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/rustfs.md"
       }
+    },
+    "assertions": {
+      "RFS.service.direct": "PASSED",
+      "RFS.service.transition": "PASSED",
+      "RFS.messages.error": "PASSED",
+      "RFS.messages.lifetime": "PASSED",
+      "RFS.config.effective": "PASSED",
+      "RFS.logs.rotate": "PASSED",
+      "RFS.console.browser": "PASSED"
     }
   },
   {
@@ -312,7 +356,7 @@
     "acceptance": "docs/v1/modules/rustfs.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -328,8 +372,8 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rustfs_backend_check",
-        "result": "RECHECK_PENDING"
+        "reviewer": "/root/post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -339,13 +383,14 @@
       },
       {
         "stage": "post",
-        "resolution": "两版本正常窗口活卸载保留原卷、配置及日志；实际托盘、共享 MCP 和旧资料未联验。"
+        "resolution": "真实托盘、指定启动组、MCP 安装及启停、运行卸载保留数据均经复核。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/rustfs/README.md",
       "docs/v1/evidence/macos/rustfs-upstream.md",
-      "docs/v1/evidence/macos/rustfs.md"
+      "docs/v1/evidence/macos/rustfs.md",
+      "docs/v1/evidence/macos/rustfs-delta.md"
     ],
     "platformRuns": {
       "macos": {
@@ -353,6 +398,11 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/rustfs.md"
       }
+    },
+    "assertions": {
+      "RFS.core.scope": "PASSED",
+      "RFS.service.consumers": "PASSED",
+      "RFS.wire.contract": "PASSED"
     }
   }
 ]
