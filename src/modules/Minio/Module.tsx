@@ -29,7 +29,7 @@ registerMessages("minio", {
   web: ["Open MinIO Console", "打开 MinIO 控制台"],
   copyUsername: ["Copy username", "复制用户名"],
   copyPassword: ["Copy password", "复制密码"],
-  folder: ["Object data directory", "对象存储目录"],
+  folder: ["Data Directory:", "数据目录："],
   openFolder: ["Open object data directory", "打开对象存储目录"],
   change: ["Change directory", "更改目录"],
   choose: ["Choose folder", "选择文件夹"],
@@ -42,8 +42,8 @@ registerMessages("minio", {
   log: ["Log", "日志"],
   changed: ["Reload the MinIO log before clearing it.", "请重新加载 MinIO 日志后再清空。"],
   credentials: [
-    "Keep <stored-credential> to retain each credential. To rotate it, replace its marker and save.",
-    "保留 <stored-credential> 即可沿用该凭证。要更换凭证，请替换标记并保存。",
+    "Import keeps local root credentials. Replace <stored-credential> and save to change them.",
+    "导入保留本机根凭证。更换时请替换 <stored-credential> 并保存。",
   ],
 })
 type Client = ModuleClient<Installation, Operations>
@@ -95,7 +95,12 @@ function Selected(p: { client: Client; bin: string; logs?: boolean }) {
   const pick = async () => {
     try {
       const dir = await FlyEnv.chooseServiceDataDirectory("minio", p.bin)
-      if (alive && dir) draft.set(dir)
+      if (!dir) return
+      try {
+        if (alive) await change(dir)
+      } finally {
+        await p.client.specific("cancelStorage", {bin: p.bin, path: dir})
+      }
     } catch (e) {
       if (alive) error.set(String(e))
     }
@@ -110,11 +115,7 @@ function Selected(p: { client: Client; bin: string; logs?: boolean }) {
             <View class="flex-row gap-2">
               <Action label={t("retry")} onPress={() => void load()} />
               <If when={!p.logs && !!error()}>
-                <Action label={t("minio.choose")} disabled={pending()} onPress={async () => {
-                  draft.set("")
-                  await pick()
-                  if (alive && draft()) await change(draft())
-                }} />
+                <Action label={t("minio.choose")} disabled={pending()} onPress={() => void pick()} />
               </If>
             </View>
           }
@@ -155,17 +156,17 @@ function Selected(p: { client: Client; bin: string; logs?: boolean }) {
           </View>
         }
       >
-        <View class="px-3 py-2 gap-1">
+        <View class="min-w-0 flex-1 gap-1 px-2">
           <View class="flex-row items-center gap-2">
-            <Text class="shrink-0 text-xs text-muted-foreground">{t("minio.folder")}</Text>
+            <Text class="shrink-0 text-sm text-foreground">{t("minio.folder")}</Text>
             <Button
               testID="minio-directory"
               accessibilityLabel={`${t("minio.openFolder")} · ${target()?.path ?? ""}`}
               tooltip={<Tip text={target()?.path ?? ""} />}
-              class={button + " min-w-0 shrink h-8 px-3 border border-border bg-card"}
+              class={button + " min-w-0 shrink h-8"}
               onPress={() => void FlyEnv.openServiceDataDirectory("minio", p.bin).catch(fail)}
             >
-              <Text class="text-xs text-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis-middle" }}>
+              <Text class="text-sm text-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis-middle" }}>
                 {target()?.path ?? ""}
               </Text>
             </Button>
@@ -300,7 +301,10 @@ export function createMinioModule(sessions: TerminalSessions) {
         ...client.configTools,
         importFile: async () => {
           const raw = await client.configTools.importFile()
-          return raw === null ? null : mask(raw)
+          if (raw === null) return null
+          const imported = mask(raw)
+          if (current() && raw !== imported) notify("minio.credentials")
+          return imported
         },
         exportFile: (name: string, text: string) => client.configTools.exportFile(name, mask(text)),
       }
@@ -343,32 +347,34 @@ export function createMinioModule(sessions: TerminalSessions) {
           title: () => t("service"),
           page: () => (
             <View class="flex-1">
-              {selected()}
               <ServiceManager
                 provider={provider} onNavigate={navigation.choose} showServiceStatus={false}
                 tools={() => (
-                  <If when={!!web()}>
-                    <View class="flex-row items-center gap-1">
+                  <View class="flex-1 min-w-0 flex-row items-center">
+                    <If when={!!web()}>
                       <IconButton
                         success size={20} id="minio-console"
                         name="http"
                         label={t("minio.web")}
                         onPress={() => void openConsole()}
                       />
-                      <Action
-                        id="minio-copy-username"
+                    </If>
+                    {selected()}
+                    <If when={!!web()}>
+                      <IconButton
+                        name="Document" id="minio-copy-username"
                         label={t("minio.copyUsername")}
                         disabled={copying() || list.serviceBusy()}
                         onPress={() => void copyConsoleCredential(false)}
                       />
-                      <Action
-                        id="minio-copy-password"
+                      <IconButton
+                        name="lock" id="minio-copy-password"
                         label={t("minio.copyPassword")}
                         disabled={copying() || list.serviceBusy()}
                         onPress={() => void copyConsoleCredential(true)}
                       />
-                    </View>
-                  </If>
+                    </If>
+                  </View>
                 )}
               />
             </View>
@@ -381,7 +387,6 @@ export function createMinioModule(sessions: TerminalSessions) {
           title: () => t("config"),
           page: () => (
             <>
-              <Text class="px-3 py-1 text-xs text-muted-foreground">{t("minio.credentials")}</Text>
               <Configuration
                 editorId="minio-config-editor"
                 language="conf"

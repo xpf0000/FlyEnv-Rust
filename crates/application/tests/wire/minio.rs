@@ -24,10 +24,10 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         .unwrap();
         json!({"args":args,"result":result})
     };
-    json!({"consoleUrl":read("consoleUrl",json!({})),"storage":read("storage",json!({"bin":bin})),"setStorage":read("setStorage",json!({"bin":bin,"path":"wire-objects"}))})
+    json!({"cancelStorage":read("cancelStorage",json!({"bin":bin,"path":"wire-objects"})),"consoleUrl":read("consoleUrl",json!({})),"storage":read("storage",json!({"bin":bin})),"setStorage":read("setStorage",json!({"bin":bin,"path":"wire-objects"}))})
 }
 #[cfg(not(unix))]
 pub(super) fn samples(_: &AppContext, _: &Path) -> Value {
     let t = json!({"root":"volumes","path":"data","stdoutKind":"out","stderrKind":"err"});
-    json!({"consoleUrl":{"args":{},"result":null},"storage":{"args":{"bin":"minio"},"result":t},"setStorage":{"args":{"bin":"minio","path":"wire-objects"},"result":t}})
+    json!({"cancelStorage":{"args":{"bin":"minio","path":"wire-objects"},"result":false},"consoleUrl":{"args":{},"result":null},"storage":{"args":{"bin":"minio"},"result":t},"setStorage":{"args":{"bin":"minio","path":"wire-objects"},"result":t}})
 }

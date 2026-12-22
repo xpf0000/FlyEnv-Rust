@@ -141,7 +141,15 @@ fn tls_config(dir: &Path) -> Result<Option<Arc<rustls::ClientConfig>>> {
     if roots.is_empty() {
         return Err(invalid());
     }
-    let tls = ClientConfig::builder()
+    // Keep the workspace's ring provider for this loopback-only client.
+    #[expect(
+        deprecated,
+        reason = "rustls 0.23.49 marks ring as non-PQ; this client uses the existing local TLS stack"
+    )]
+    let provider = rustls::crypto::ring::default_provider();
+    let tls = ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_safe_default_protocol_versions()
+        .map_err(|_| invalid())?
         .with_root_certificates(roots)
         .with_no_client_auth();
     Ok(Some(Arc::new(tls)))

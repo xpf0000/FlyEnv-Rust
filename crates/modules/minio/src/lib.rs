@@ -214,7 +214,8 @@ impl SoftwareModule for MinioModule {
         self.pick_storage(bin, path)
     }
     fn service_data_directory(&self, bin: &Path) -> Result<PathBuf> {
-        Ok(self.storage(bin)?.path)
+        let _guard = lock(&self.files)?;
+        self.selected_path(bin)
     }
     fn console_credential(&self, generation: u64, secret: bool) -> Result<String> {
         self.with_console(Some(generation), |_, settings| {
@@ -244,6 +245,9 @@ impl SoftwareModule for MinioModule {
         vec![
             ModuleOperation::new("storage", |p: Selected| self.storage(&p.bin)),
             ModuleOperation::new("setStorage", |p: Picked| self.set_storage(&p.bin, &p.path)),
+            ModuleOperation::new("cancelStorage", |p: Picked| {
+                self.cancel_storage(&p.bin, &p.path)
+            }),
             ModuleOperation::new("consoleUrl", |_: Empty| self.web_url()),
         ]
     }

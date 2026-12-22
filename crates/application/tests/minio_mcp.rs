@@ -147,6 +147,10 @@ fn lifecycle() {
     let bin = owner.join("packages/minio-20260804000000.0.0/minio");
     let rows = c.call("list_online_versions", json!({"flag":"minio"}), false);
     assert_eq!(rows[0]["installed"], false);
+    c.api(
+        "mcp.ext.setToolsEnabled",
+        json!({"names":["install_service"],"enabled":true}),
+    );
     let install = c.call(
         "install_service",
         json!({"flag":"minio","version":"20260804000000.0.0"}),

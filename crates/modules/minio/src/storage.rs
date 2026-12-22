@@ -68,6 +68,11 @@ impl MinioModule {
         });
         Ok(path.into())
     }
+    pub(super) fn cancel_storage(&self, bin: &Path, path: &Path) -> Result<bool> {
+        Ok(lock(&self.picked)?
+            .take_if(|g| g.bin == bin && g.path == path)
+            .is_some())
+    }
     fn external(&self, bin: &Path, path: &Path, release: &str, db: &mut Database) -> Result<()> {
         let grant = lock(&self.picked)?
             .take()
@@ -94,25 +99,7 @@ impl MinioModule {
         if db.receipts.contains_key(path) {
             return self.check_storage(path, release, false);
         }
-        inspect_tree(path)?;
-        if fs::read_dir(path)?.next().is_some() {
-            let file = path.join(".minio.sys/format.json");
-            if !file.is_file() || file.metadata()?.len() > 1048576 {
-                return Err(Error::new(
-                    "ownership",
-                    "Select an empty directory or a single-drive MinIO store",
-                ));
-            }
-            let format: serde_json::Value = serde_json::from_slice(&fs::read(file)?)
-                .map_err(|_| Error::new("ownership", "Invalid MinIO format"))?;
-            let drive = &format["xl"]["this"];
-            if !matches!(format["format"].as_str(), Some("xl-single" | "xl"))
-                || drive.as_str().is_none_or(str::is_empty)
-                || format["xl"]["sets"] != serde_json::json!([[drive]])
-            {
-                return Err(Error::new("ownership", "Select a single-drive MinIO store"));
-            }
-        }
+        inspect_external(path)?;
         db.receipts.insert(
             path.into(),
             Receipt {
@@ -200,7 +187,8 @@ impl MinioModule {
             .get(bin)
             .cloned()
             .unwrap_or_else(|| self.owner.path.join("data"));
-        let path = self.private_directory(&path)?;
+        // Resolve log identities even when a removable drive is offline.
+        // Opening and starting use selected_path, which verifies the receipt.
         let identity = self.document_target(bin, &release)?;
         Ok(Storage {
             root: self.owner.path.join("volumes"),
@@ -214,7 +202,7 @@ impl MinioModule {
         self.target(bin)
     }
     pub(super) fn selected_path(&self, bin: &Path) -> Result<PathBuf> {
-        Ok(self.target(bin)?.path)
+        self.private_directory(&self.target(bin)?.path)
     }
     pub(super) fn set_storage(&self, bin: &Path, path: &Path) -> Result<Storage> {
         let _guard = lock(&self.files)?;
@@ -250,7 +238,11 @@ impl MinioModule {
                 ));
             }
             if record.release == release {
-                return inspect_tree(&path);
+                return if path.starts_with(&self.owner.path) {
+                    inspect_tree(&path)
+                } else {
+                    inspect_external(&path)
+                };
             }
             if !empty {
                 return Err(Error::new(
@@ -292,6 +284,29 @@ fn inspect_tree(path: &Path) -> Result<()> {
                     "Object store contains a linked or unsupported entry",
                 ));
             }
+        }
+    }
+    Ok(())
+}
+
+fn inspect_external(path: &Path) -> Result<()> {
+    inspect_tree(path)?;
+    if fs::read_dir(path)?.next().is_some() {
+        let file = path.join(".minio.sys/format.json");
+        if !file.is_file() || file.metadata()?.len() > 1048576 {
+            return Err(Error::new(
+                "ownership",
+                "Select an empty directory or a single-drive MinIO store",
+            ));
+        }
+        let format: serde_json::Value = serde_json::from_slice(&fs::read(file)?)
+            .map_err(|_| Error::new("ownership", "Invalid MinIO format"))?;
+        let drive = &format["xl"]["this"];
+        if !matches!(format["format"].as_str(), Some("xl-single" | "xl"))
+            || drive.as_str().is_none_or(str::is_empty)
+            || format["xl"]["sets"] != serde_json::json!([[drive]])
+        {
+            return Err(Error::new("ownership", "Select a single-drive MinIO store"));
         }
     }
     Ok(())

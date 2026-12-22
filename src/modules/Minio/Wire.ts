@@ -16,5 +16,6 @@ export interface Picked {
 export interface Operations {
   storage: { args: Selected; result: Storage }
   setStorage: { args: Picked; result: Storage }
+  cancelStorage: { args: Picked; result: boolean }
   consoleUrl: { args: Empty; result: string | null }
 }

@@ -221,7 +221,9 @@ if action == "decide-config-overwrite" """))
         return
     original = config.read_bytes()
     incoming = base / "Input.conf"
-    incoming.write_bytes(b"# imported\n" + original)
+    imported = re.sub(rb"(?m)^(MINIO_ROOT_(?:USER|PASSWORD)=).*$", rb"\1other-test-value", original)
+    assert imported != original
+    incoming.write_bytes(b"# imported\n" + imported)
     dest = base / "Minio-Export"
     dest.mkdir()
     for action, panel, path in [("import", "open", incoming), ("export", "save", dest)]:
@@ -240,7 +242,7 @@ if action == "decide-config-overwrite" """))
     [exported] = dest.iterdir()
     redacted = re.sub(rb"(?m)^(MINIO_ROOT_(?:USER|PASSWORD)=).*$", rb"\1<stored-credential>", incoming.read_bytes())
     assert exported.read_bytes() == redacted != incoming.read_bytes()
-    assert incoming.read_bytes() == b"# imported\n" + original
+    assert incoming.read_bytes() == b"# imported\n" + imported
     assert config.read_bytes() == original
     assert exported.name == "minio-custom.conf"
     exported.write_bytes(b"protected")
@@ -253,7 +255,7 @@ if action == "decide-config-overwrite" """))
         assert exported.read_bytes() == (b"protected" if decision == "Cancel" else redacted)
         assert config.read_bytes() == original
     step(press("config-save") + 'await app.wait(750)')
-    assert config.read_bytes() == incoming.read_bytes()
+    assert config.read_bytes() == b"# imported\n" + original
 
 
 def brew(step):

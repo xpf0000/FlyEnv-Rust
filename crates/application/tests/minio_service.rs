@@ -352,6 +352,7 @@ fn signed_objects_survive_stops_and_isolated_release_switches() {
         b"release A"
     );
     call(&app, "minio.stop", json!({}));
+    choose(&app, &bins[0], &dirs);
     // The private fixture is our own synthetic store. Only attach a copy.
     let external = base.join("external copy");
     let data = call(&app, "minio.ext.storage", json!({"bin":bins[0]}));
@@ -380,6 +381,13 @@ fn signed_objects_survive_stops_and_isolated_release_switches() {
     );
     app.picked_service_data_directory("minio", &bins[0], &external)
         .unwrap();
+    assert_eq!(call(&app, "minio.ext.cancelStorage", attach.clone()), true);
+    assert!(
+        app.request("minio.ext.setStorage", &attach.to_string())
+            .is_err()
+    );
+    app.picked_service_data_directory("minio", &bins[0], &external)
+        .unwrap();
     call(&app, "minio.ext.setStorage", attach);
     let busy = fs::File::open(&external).unwrap();
     busy.try_lock().unwrap();
@@ -394,6 +402,15 @@ fn signed_objects_survive_stops_and_isolated_release_switches() {
         b"release A"
     );
     call(&app, "minio.stop", json!({}));
+    let format = external.join(".minio.sys/format.json");
+    let original_format = fs::read(&format).unwrap();
+    fs::write(&format, b"{}").unwrap();
+    assert!(
+        app.request("minio.start", &json!({"bin":bins[0]}).to_string())
+            .is_err()
+    );
+    assert_eq!(fs::read(&format).unwrap(), b"{}");
+    fs::write(&format, original_format).unwrap();
     fs::rename(&external, base.join("intact")).unwrap();
     fs::create_dir(&external).unwrap();
     assert!(
@@ -401,6 +418,9 @@ fn signed_objects_survive_stops_and_isolated_release_switches() {
             .is_err()
     );
     assert_eq!(fs::read_dir(&external).unwrap().count(), 0);
+    assert!(app.service_data_directory("minio", &bins[0]).is_err());
+    let target = call(&app, "minio.ext.storage", json!({"bin":bins[0]}));
+    call(&app, "minio.logs", json!({"kind":target["stderrKind"]}));
     call(
         &app,
         "minio.ext.setStorage",
