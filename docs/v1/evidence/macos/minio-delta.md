@@ -65,3 +65,7 @@
 - MIO.files.write · 8467e2d6 · 实窗导入不同合成凭据，另存 minio-custom.conf 遮盖凭据，原件未改，明确保存后保留本机根凭据和新注释。
 - MIO.files.collision · 8467e2d6 · 同名冲突取消后保留 protected 字节，Replace 后逐字等于脱敏文档，未覆盖源文件。
 - MIO.panels.native · 8467e2d6 · 打开和另存各取消两次，再次打开定位原目录，Finder 验证 minio.conf 与指定发行日志。
+
+## 侧栏字标修正
+
+原版 c39c72df 的 Minio/aside.vue 以 30×30、零内边距显示完整字标。此前只验证导航，漏看了默认 18 点图框对宽标的裁切。实窗尝试调整 viewBox 和展开路径均无效，已还原原始 SVG，与原仓 cmp 一致。沿用现有 asideIcon，指定 30 点和 contain。macOS arm64 以 verify-minio-first.py 的空偏好双发行场景单独启动 App.tsx，中文浅色 1450×948，选中 MinIO 后截取[完整窗口](minio/sidebar-wordmark.png)。NSH attach 51143 通过，2× 图上五个字母全部可见，宽 60 像素。此图取代此前截图中的侧栏字标观测。

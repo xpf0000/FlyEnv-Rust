@@ -222,6 +222,7 @@ export function createMinioModule(sessions: TerminalSessions) {
       moduleType: "objectStorage",
       label: { en: "MinIO", zh: "MinIO" },
       icon: "minio",
+      asideIcon: { size: 30, contain: true },
       asideIndex: 4,
       isService: true,
       isTray: true,
