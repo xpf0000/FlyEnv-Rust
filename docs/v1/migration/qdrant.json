@@ -17,7 +17,9 @@
       "crates/modules/qdrant/src/settings.rs",
       "crates/modules/qdrant/src/plan.rs",
       "crates/modules/qdrant/src/web_ui.rs",
-      "src/modules/Qdrant/Module.tsx"
+      "src/modules/Qdrant/Module.tsx",
+      "crates/modules/qdrant/src/document.rs",
+      "src/modules/Qdrant/contract.json"
     ],
     "acceptance": "docs/v1/modules/qdrant.md",
     "depends": [
@@ -25,23 +27,23 @@
       "private installation directory"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/qdrant-pre.md",
-      "post": "docs/v1/reviews/qdrant-post.md"
+      "pre": "docs/v1/reviews/qdrant-delta-pre.md",
+      "post": "docs/v1/reviews/qdrant-delta-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "qdrant_pre",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rnacos_post",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -53,11 +55,18 @@
       {
         "stage": "post",
         "resolution": "修正首次监听失败后新库无法重试、大小写配置覆盖和换地址预检，仪表盘复核当前 PID 与世代。"
+      },
+      {
+        "stage": "post",
+        "resolution": "拒绝可覆盖 storage 的点分配置键，验证预览和启动双路径；窄窗沿用横滚与右固定列。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/qdrant-backend.md",
-      "docs/v1/evidence/macos/qdrant-window.md"
+      "docs/v1/evidence/macos/qdrant-window.md",
+      "docs/v1/evidence/macos/qdrant-delta.md",
+      "docs/v1/evidence/macos/qdrant-mcp.md",
+      "docs/v1/evidence/macos/original/qdrant/README.md"
     ],
     "platformRuns": {
       "macos": {
@@ -65,6 +74,30 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/qdrant-window.md"
       }
+    },
+    "assertions": {
+      "Q1.sidebar": "PASSED",
+      "Q1.group": "PASSED",
+      "Q1.tray": "PASSED",
+      "Q1.narrow": "PASSED",
+      "Q2.scan": "PASSED",
+      "Q2.note": "PASSED",
+      "Q2.path": "PASSED",
+      "Q2.alias": "PASSED",
+      "Q4.repair": "PASSED",
+      "Q5.missing": "PASSED",
+      "Q5.save": "PASSED",
+      "Q5.panels": "PASSED",
+      "Q5.finder": "PASSED",
+      "Q6.switch": "PASSED",
+      "Q6.register": "PASSED",
+      "Q6.guard": "PASSED",
+      "Q6.reopen": "PASSED",
+      "Q7.web": "PASSED",
+      "Q7.logs": "PASSED",
+      "Q7.finder": "PASSED",
+      "Q8.lifecycle": "PASSED",
+      "Q8.files": "PASSED"
     }
   },
   {
@@ -88,23 +121,23 @@
       "qdrant.server-lifecycle"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/qdrant-pre.md",
-      "post": "docs/v1/reviews/qdrant-post.md"
+      "pre": "docs/v1/reviews/qdrant-delta-pre.md",
+      "post": "docs/v1/reviews/qdrant-delta-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "qdrant_pre",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rnacos_post",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -120,7 +153,10 @@
     ],
     "evidence": [
       "docs/v1/evidence/macos/qdrant-static.md",
-      "docs/v1/evidence/macos/qdrant-window.md"
+      "docs/v1/evidence/macos/qdrant-window.md",
+      "docs/v1/evidence/macos/qdrant-delta.md",
+      "docs/v1/evidence/macos/qdrant-download.md",
+      "docs/v1/evidence/macos/qdrant-mcp.md"
     ],
     "platformRuns": {
       "macos": {
@@ -128,6 +164,16 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/qdrant-window.md"
       }
+    },
+    "assertions": {
+      "Q3.catalog": "PASSED",
+      "Q3.cancel": "PASSED",
+      "Q3.digest": "PASSED",
+      "Q3.archive": "PASSED",
+      "Q3.remove": "PASSED",
+      "qdrant.sources.download-retry": "PASSED",
+      "qdrant.sources.download-live": "PASSED",
+      "Q8.install": "PASSED"
     }
   }
 ]
