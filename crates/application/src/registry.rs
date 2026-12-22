@@ -105,7 +105,7 @@ impl ModuleRegistry {
         self.entries.values().map(|entry| entry.manifest).collect()
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     pub(crate) fn loaded(&self, id: &str) -> Option<Module> {
         self.entries.get(id)?.instance.lock().ok()?.clone()
     }

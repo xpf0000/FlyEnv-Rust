@@ -68,6 +68,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
     base = Path(temp).resolve()
     home = base / "app"
     home.mkdir()
+    # Exercise manual starts with an existing read-only project. The first-site
+    # auto-start path is exercised separately in verify-caddy-first-site.py.
+    (home / "hosts").mkdir()
+    (home / "hosts/host.json").write_text(json.dumps([dict(id="other", type="node")]))
     show_node_navigation(home)
     flags_path = home / "module-visibility.json"
     flags = json.loads(flags_path.read_text())
@@ -102,6 +106,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
     stored_suffix = "_ssl" if args.https else ""
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(
+            wait("sidebar") + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' +
             wait("nav-hosts") + click("nav-hosts") + wait("site-add") + click("site-add") +
             wait("site-name") + fill("site-name", "chosen.test") + fill("site-root", project) +
             fill("site-http-port", nginx) + enable_scheme + reveal_tls +
@@ -111,7 +116,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
             shot("caddy-frankenphp-site-edit.png") + click("site-save") +
             'await app.waitFor("text:chosen.test")\n'
         )
-        saved = json.loads((home / "hosts" / "host.json").read_text())[0]
+        [saved] = [row for row in json.loads((home / "hosts" / "host.json").read_text()) if row["id"] != "other"]
         identity = saved["id"]
         assert saved["port"]["caddy" + stored_suffix] == caddy
         assert saved["port"]["frankenphp" + stored_suffix] == frankenphp
@@ -153,7 +158,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
         assert response(frankenphp, "/example.php", "frankenphp") == (200, "frankenphp")
         steps(click("site-refresh") +
               f'await app.waitUntil(()=>!app.enabled("id:{caddy_link}") && app.enabled("id:{franken_link}"))\n')
-        assert json.loads((home / "hosts" / "host.json").read_text())[0]["port"]["caddy" + stored_suffix] == foreign_port
+        [updated] = [row for row in json.loads((home / "hosts" / "host.json").read_text()) if row["id"] == identity]
+        assert updated["port"]["caddy" + stored_suffix] == foreign_port
 
         steps('app.onDialog(()=>"Confirm")\n' + click("sidebar-exit"), expect_exit=True)
     for port in [caddy, frankenphp, caddy_home, franken_home]:
@@ -162,7 +168,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
     print(f"Normal Site {scheme.upper()} registered Caddy {caddy} and FrankenPHP {frankenphp}, and quit reclaimed both owners.")
 
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
-        steps(wait("nav-hosts") + click("nav-hosts") + wait(caddy_link) +
+        steps(wait("sidebar") + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' +
+            wait("nav-hosts") + click("nav-hosts") + wait(caddy_link) +
               f'expect(app.enabled("id:{caddy_link}")).toBe(false)\n' +
               f'expect(app.enabled("id:{franken_link}")).toBe(false)\n')
     try:

@@ -85,9 +85,16 @@ def files(step, base, instance, shot, mode):
     driver = base / "driver"
     swift = base / "panels.swift"
     source = Path(__file__).with_name("packaged-application.swift").read_text()
-    source = (source.replace('case "import-private-config" where',
-                             'case "cancel-open-panel" where file.lastPathComponent == "Input.conf", '
-                             '"cancel-save-panel" where file.lastPathComponent == "Input.conf", "import-private-config" where')
+    # Bind the fixture before the shared driver's broader Apache cancel case.
+    marker = '\n    case "cancel-open-panel", "cancel-save-panel":'
+    assert source.count(marker) == 1
+    source = (source.replace(marker, """
+    case "cancel-open-panel" where file.lastPathComponent == "Input.conf",
+         "cancel-save-panel" where file.lastPathComponent == "Input.conf",
+         "export-caddy-Cancel" where file.lastPathComponent == "Caddy-Export",
+         "export-caddy-Replace" where file.lastPathComponent == "Caddy-Export":
+        return isPrivateFixture(base, prefix: "caddy-ui-") ? base : nil
+""" + marker)
               .replace("qd-delta-", "caddy-ui-").replace("Input.yaml", "Input.conf")
               .replace("Qdrant-Export", "Caddy-Export")
               .replace("old copy/config/config.yaml", str(config.relative_to(base)))
@@ -95,11 +102,7 @@ def files(step, base, instance, shot, mode):
     # Keep the verifier restricted to this process, directory and expected filenames.
     anchor = 'guard AXUIElementPerformAction(cancel, "AXPress" as CFString)'
     assert source.count(anchor) == 1
-    source = (source.replace('case "cancel-open-panel" where file.lastPathComponent == "Input.conf",',
-                             'case "cancel-open-panel" where file.lastPathComponent == "Input.conf", '
-                             '"export-caddy-Cancel" where file.lastPathComponent == "Caddy-Export", '
-                             '"export-caddy-Replace" where file.lastPathComponent == "Caddy-Export",')
-              .replace(anchor, """
+    source = (source.replace(anchor, """
         if ProcessInfo.processInfo.environment["CADDY_CHECK_FOLDER"] == "1" {
             let root = URL(fileURLWithPath: identifier).deletingLastPathComponent()
             let folder = action == "cancel-save-panel" ? root.appendingPathComponent("Caddy-Export") : root
@@ -127,6 +130,17 @@ if action == "decide-config-overwrite" """))
     source = source.replace("let deadline = Date().addingTimeInterval(6)", "let deadline = Date().addingTimeInterval(40)")
     source = source.replace("let navigation = navigatePanel(to: file, accepting: titles)",
                             "let navigation = navigatePanel(to: file, accepting: titles)\n    Thread.sleep(forTimeInterval: 1.2)")
+    source = source.replace("AXUIElementSetMessagingTimeout(app, 0.7)", "AXUIElementSetMessagingTimeout(app, 5)")
+    if mode == "files":
+        subprocess.run(["swift", "-e", """
+            import CoreGraphics
+            import Foundation
+            let session = CGSessionCopyCurrentDictionary() as? [String:Any]
+            if session?["CGSSessionScreenIsLocked"] as? Bool == true {
+                print("Native panels require an unlocked macOS session")
+                exit(2)
+            }
+        """], check=True)
     swift.write_text(source)
     subprocess.run(["swiftc", swift, "-o", driver], check=True)
     drive = [driver, host_pid(), "nsh-app-flyenv-native-macos-host"]
@@ -143,14 +157,14 @@ if action == "decide-config-overwrite" """))
     dest.mkdir()
     for action, panel, path in [("import", "open", incoming), ("export", "save", dest)]:
         for _ in range(2):
-            step(press("config-" + action))
+            step(enabled("config-" + action) + press("config-" + action))
             subprocess.run(drive + ["cancel-" + panel + "-panel", incoming], check=True, timeout=55)
             step('await app.wait(500)')
             assert config.read_bytes() == original and not list(dest.iterdir())
-        step(press("config-" + action))
+        step(enabled("config-" + action) + press("config-" + action))
         subprocess.run(drive + [action + "-private-config", path], check=True, timeout=150)
         step(enabled("config-save"))
-        step(press("config-" + action))
+        step(enabled("config-" + action) + press("config-" + action))
         subprocess.run(drive + ["cancel-" + panel + "-panel", incoming], check=True, timeout=90,
                        env=dict(os.environ, CADDY_CHECK_FOLDER="1"))
         step('await app.wait(500)')
@@ -206,7 +220,7 @@ def brew(step):
 
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("mode", choices=["pair","commands","logs","reveal","files","brew","upgrade","dark"])
+parser.add_argument("mode", choices=["pair","commands","logs","reveal","files","brew","upgrade","port","dark"])
 parser.add_argument("shots",type=Path)
 args = parser.parse_args()
 shots = args.shots.resolve()
@@ -223,17 +237,26 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
     visibility.write_text(json.dumps(flags))
     dark = args.mode == "dark"
     (home/"settings.json").write_text(json.dumps(dict(locale="zh-CN" if dark else "en",
-        theme="dark" if dark else "light",accent="#409eff")))
+        theme="dark" if dark else "light",accent="#409eff",
+        editorConfig=dict(theme="vs-dark", fontSize=16, lineHeight=2))))
     env = application_environment(base,base/"fnm",base/"nvm")
     env.update(HOME=str(base),ZDOTDIR=str(base))
-    if args.mode in ("brew","upgrade"):
+    if args.mode in ("brew","upgrade","port"):
         manager = base/"managers"
         manager.mkdir()
         (manager/"isolated-test").touch()
         (manager/"Cellar").mkdir()
-        program = manager / "brew"
+        program = manager / ("port" if args.mode == "port" else "brew")
         fixture = Path(__file__).resolve().parents[1]/"fixtures/server-catalog/manager.py"
-        if args.mode == "brew":
+        if args.mode == "port":
+            description = "Fast, multi-platform web server with automatic HTTPS"
+            rows = {"caddy": ("2.991.27", description), "caddy9": ("9.0", description),
+                    "caddy8": ("8.0", "unrelated package")}
+            program.write_text(fixture.read_text()
+                               .replace("ports = {", "ports = {**" + repr(rows) + ", ")
+                               .replace('version, "server", description',
+                                        'version, "server" if name == "caddy9" else "www", description'))
+        elif args.mode == "brew":
             (manager/"pause").touch()
             program.write_text(fixture.read_text().replace('formulae = {', 'formulae = {"caddy":"1.991.27", '))
         else:
@@ -245,7 +268,7 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
             program.write_text(fixture.with_name("upgrade.py").read_text().replace("composer","caddy").replace("2.8.7","1.991.27"))
         program.chmod(0o700)
         env["PATH"] = str(manager) + os.pathsep + env["PATH"]
-        assert shutil.which("brew",path=env["PATH"])==str(program)
+        assert shutil.which(program.name,path=env["PATH"])==str(program)
     else:
         binary = (Path.home() / "Library/PhpWebStudy/env/caddy/caddy").resolve(strict=True)
         owner.mkdir()
@@ -257,6 +280,16 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
             files(step,base,owner,shot,args.mode)
         elif args.mode in ("brew","upgrade"):
             brew(step)
+        elif args.mode == "port":
+            step(enter + press("tab-versions") + press("tab-port") + wait("change-port-caddy")
+                 + 'expect(app.texts().includes("2.991.27")).toBe(true)\n'
+                 + 'expect(app.count("id:change-port-caddy9")).toBe(0)\n'
+                 + 'expect(app.count("id:change-port-caddy8")).toBe(0)\n' + shot("port"))
+            calls = manager / "calls"
+            assert "port search" in calls.read_text() and "port installed" not in calls.read_text()
+            step('app.onDialog(()=>"Cancel")\n' + press("change-port-caddy") + 'await app.wait(700)')
+            print(calls.read_text())
+            assert "port install " not in calls.read_text()
         elif args.mode == "pair":
             (owner/"Caddyfile").write_text("http://127.0.0.1:18180 {\n    respond Caddy\n}\n")
             (owner/"caddy.log").write_text("Caddy access log\n")

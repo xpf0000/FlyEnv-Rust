@@ -236,7 +236,10 @@ impl SoftwareModule for CaddyModule {
     fn package_catalog(&self) -> Option<CatalogSpec> {
         (self.engine == Engine::Caddy).then_some(CatalogSpec {
             package: "caddy",
-            port_package: None,
+            port_package: Some(flyenv_module_api::package_catalog::PortQuery {
+                category: "www",
+                .."caddy".into()
+            }),
             brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
             row_actions: true,
             official_brew: None,
@@ -337,5 +340,30 @@ fn managed_files_caddy_and_frankenphp_have_distinct_log_rules() -> Result<()> {
             ),
         ]
     );
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn caddy_retired_ids_do_not_remove_a_reused_hostname() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().canonicalize()?;
+    let caddy = CaddyModule::new(
+        &root,
+        Arc::new(VersionCache::new(root.clone())),
+        Arc::default(),
+    )?;
+    let logs = root.join("caddy/logs");
+    std::fs::create_dir_all(&logs)?;
+    for name in ["first.log", "second.log", "same.test.log"] {
+        std::fs::write(logs.join(name), name)?;
+    }
+    let retired = ["first".to_owned()].into_iter().collect();
+    caddy.remove_retired_site_logs(&retired)?;
+    caddy.remove_retired_site_logs(&retired)?;
+    assert!(!logs.join("first.log").exists());
+    for name in ["second.log", "same.test.log"] {
+        assert_eq!(std::fs::read_to_string(logs.join(name))?, name);
+    }
     Ok(())
 }

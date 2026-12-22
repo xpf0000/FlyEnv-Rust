@@ -671,3 +671,105 @@ fn watch_external_edits_without_adopting_an_invalid_or_transient_file() {
     assert_eq!(poll(), false);
     assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err());
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "downloads the official macOS Caddy release into a temporary application root"]
+fn corrupt_static_cache_and_running_removal() {
+    let version = "2.11.9";
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap().join("private");
+    let app = AppContext::open(root.clone()).unwrap();
+    let catalog = || {
+        call(&app, "caddy.catalog", json!({}))
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["version"] == version)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(catalog()["installed"], false);
+    let cache = root.join(format!("caddy/cache/caddy-{version}.tar.gz"));
+    std::fs::create_dir_all(cache.parent().unwrap()).unwrap();
+    std::fs::write(&cache, b"truncated archive").unwrap();
+    let package = root.join(format!("caddy/packages/caddy-{version}"));
+    let bin = package.join("caddy");
+    let deadline = std::time::Instant::now() + Duration::from_secs(150);
+    call(&app, "caddy.download", json!({"version":version}));
+    loop {
+        let progress = call(&app, "caddy.downloadStatus", json!({}));
+        if progress["state"] == "installed" {
+            break;
+        }
+        assert!(
+            progress["state"] != "error" && std::time::Instant::now() < deadline,
+            "{progress}"
+        );
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    assert!(cache.metadata().unwrap().len() > 1000000);
+    let identity = catalog()["removalIdentity"].clone();
+    assert!(identity.is_string());
+    call(&app, "caddy.scan", json!({"dirs":[]}));
+    call(
+        &app,
+        "caddyPreferences.save",
+        json!({"selected":bin,"dirs":[],"notes":{}}),
+    );
+    let original = call(&app, "caddy.configRead", json!({}));
+    let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let config = original["text"]
+        .as_str()
+        .unwrap()
+        .replace(":8180", &format!(":{port}"));
+    call(
+        &app,
+        "caddy.configSave",
+        json!({"text":config,"revision":original["revision"]}),
+    );
+    let running = call(&app, "caddy.start", json!({"bin":bin}));
+    assert!(http(port, "/").contains("FlyEnv Caddy"));
+    let mut request = json!({"version":version,"confirmed":true,"confirmation":"Force Delete","removalIdentity":"stale"});
+    assert!(
+        app.request("caddy.uninstall", &request.to_string())
+            .is_err()
+    );
+    assert_eq!(call(&app, "caddy.status", json!({})), running);
+    request["removalIdentity"] = identity;
+    call(&app, "caddy.uninstall", request);
+    assert!(!package.exists());
+    assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err());
+    assert_eq!(call(&app, "caddy.configRead", json!({}))["text"], config);
+    println!(
+        "Cache repaired, stale identity retained PID {}, confirmed removal released {port}",
+        running["pid"]
+    );
+}
+
+#[test]
+fn caddy_draft_file_boundary_without_panel() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path().canonicalize().unwrap();
+    let app = AppContext::open(base.join("app")).unwrap();
+    let original = call(&app, "caddy.configRead", json!({}));
+    let input = base.join("source.conf");
+    let output = base.join("Caddyfile-custom.conf");
+    let draft = format!("# 外部配置\n{}", original["text"].as_str().unwrap());
+    std::fs::write(&input, &draft).unwrap();
+    let imported = app.import_config_snapshot(&input).unwrap();
+    assert_eq!(imported, draft);
+    app.export_config_snapshot(&output, &imported).unwrap();
+    assert_eq!(std::fs::read_to_string(output).unwrap(), draft);
+    std::fs::write(&input, vec![b'x'; 5 * 1024 * 1024 + 1]).unwrap();
+    assert!(app.import_config_snapshot(&input).is_err());
+    assert!(
+        app.export_config_snapshot(&base.join("app/caddy/Caddyfile"), &draft)
+            .is_err()
+    );
+    assert_eq!(call(&app, "caddy.configRead", json!({})), original);
+}

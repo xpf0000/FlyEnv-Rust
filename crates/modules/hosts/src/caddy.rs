@@ -220,3 +220,43 @@ pub fn render_caddy(
     }
     Ok(out)
 }
+
+#[cfg(test)]
+#[test]
+fn caddy_first_site_includes_non_web_projects_and_uses_stable_ids() -> Result<()> {
+    let home = tempfile::tempdir()?;
+    let root = home.path().canonicalize()?;
+    let sites = crate::Sites::open(&root)?;
+    let initial = sites.list()?;
+    let draft = serde_json::from_value(serde_json::json!({
+        "name":"same.test","alias":"","root":root,"httpPort":19009,"httpsPort":0,
+        "caddyPort":19010,"useSsl":false,"cert":"","key":"","phpBin":null
+    }))
+    .unwrap();
+    let mut list = sites.save(&initial.revision, None, draft)?;
+    assert!(sites.only_site_at(&list.revision)?);
+    assert!(!sites.only_site_at(&initial.revision)?);
+    let id = list.items[0].id.clone();
+    let render =
+        |rows: &SiteList| render_caddy(rows, CaddyEngine::Caddy, &root, |_| unreachable!());
+    let before = render(&list)?;
+    list.items[0].draft.name = "renamed.test".into();
+    let renamed = render(&list)?;
+    for snapshot in [before, renamed] {
+        assert!(snapshot.content.contains(&format!("/{id}.log")));
+    }
+    list.items[0].id = "second".into();
+    list.items[0].draft.name = "same.test".into();
+    let next = render(&list)?;
+    assert!(next.content.contains("/second.log"));
+    assert!(!next.content.contains(&format!("/{id}.log")));
+    let path = root.join("hosts/host.json");
+    let mut rows: Vec<serde_json::Value> = serde_json::from_slice(&std::fs::read(&path)?).unwrap();
+    rows.push(serde_json::json!({"type":"node","id":"other"}));
+    std::fs::write(path, serde_json::to_vec(&rows).unwrap())?;
+    let current = sites.list()?;
+    assert_eq!(current.items.len(), 1);
+    assert!(!sites.only_site_at(&current.revision)?);
+    assert!(!sites.only_site_at(&list.revision)?);
+    Ok(())
+}
