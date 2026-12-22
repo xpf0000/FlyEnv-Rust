@@ -400,7 +400,8 @@ def release_workflow(base, env, output, version, archive):
                 contents = log.read_bytes()
                 assert not any(secret.encode() in contents for secret in credentials)
     if version.endswith("preview.1"):
-        assert json.loads((owner / "storage.json").read_text()) == {str(binary): str(data)}
+        assert json.loads((owner / "storage.json").read_text()) == {
+            str(binary): dict(path=str(data), dev=data.stat().st_dev, inode=data.stat().st_ino)}
 
 
 def main():

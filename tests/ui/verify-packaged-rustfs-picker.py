@@ -78,6 +78,10 @@ def verify(program, archive, base, helper_source):
         drive(pid, "enabled", "rustfs-edit-dir")
         drive(pid, "wait-label", path)
 
+    def pinned(path):
+        stat = path.stat()
+        return dict(path=str(path), dev=stat.st_dev, inode=stat.st_ino)
+
     def choose(pid, directory, expected):
         drive(pid, "press", "rustfs-edit-dir")
         drive(pid, "choose-private-folder", directory)
@@ -100,11 +104,11 @@ def verify(program, archive, base, helper_source):
         drive(pid, "press", "tab-service")
         select(pid, first, default)
         cancel(pid, default)
-        expected = {str(first): str(destinations[0])}
+        expected = {str(first): pinned(destinations[0])}
         choose(pid, destinations[0], expected)
         cancel(pid, destinations[0])
         select(pid, second, default)
-        expected[str(second)] = str(destinations[1])
+        expected[str(second)] = pinned(destinations[1])
         choose(pid, destinations[1], expected)
         select(pid, first, destinations[0])
         print(f"Private app PID {pid}: actual native choose, two Cancel actions and distinct same-version folders.",

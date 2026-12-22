@@ -135,6 +135,13 @@ impl RustFsModule {
         let chosen = self.read_storage(bin)?;
         let data = self.prepare_storage(bin, &chosen)?;
         let directory_id = directory_id(&data)?;
+        // Check the persisted identity again after capturing the launch snapshot.
+        if self.read_storage(bin)? != data {
+            return Err(Error::new(
+                "ownership",
+                "The RustFS volume selection changed",
+            ));
+        }
         Ok(Plan {
             bin: bin.into(),
             install,

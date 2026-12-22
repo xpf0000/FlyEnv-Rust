@@ -95,7 +95,8 @@ export function createRustFSModule() {
       service: {
         running: list.running,
         disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
-        disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
+        disabledReason: () => list.serviceBusy() ? "busy" : !list.installations().length ? "rustfs.installVersion"
+          : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
         toggle: list.toggleService,
       },
       groupControl: list.groupControl,

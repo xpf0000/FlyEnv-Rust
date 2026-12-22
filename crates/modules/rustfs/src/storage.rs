@@ -1,14 +1,37 @@
 //! Directory assignments use the exact, currently verified RustFS binary as their key.
-use super::{RustFsModule, releases::RustFsRelease};
-use flyenv_core::download::managed_zip::Publisher;
+use super::RustFsModule;
 use flyenv_shared::{Error, Result, lock, preferences};
+use serde::{Deserialize, Serialize};
+use std::os::unix::fs::MetadataExt;
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
 };
 
 const FILE: &str = "storage.json";
-type Choices = BTreeMap<PathBuf, PathBuf>;
+type Choices = BTreeMap<PathBuf, Choice>;
+
+#[derive(Deserialize, Serialize, PartialEq)]
+#[serde(untagged)]
+enum Choice {
+    Legacy(PathBuf),
+    Pinned { path: PathBuf, dev: u64, inode: u64 },
+}
+
+fn pin(path: &Path) -> Result<Choice> {
+    let meta = path.symlink_metadata()?;
+    if !meta.is_dir() || path.canonicalize()? != path {
+        return Err(Error::new(
+            "ownership",
+            "Select the original RustFS directory again",
+        ));
+    }
+    Ok(Choice::Pinned {
+        path: path.into(),
+        dev: meta.dev(),
+        inode: meta.ino(),
+    })
+}
 
 impl RustFsModule {
     pub(super) fn storage_directory(&self, bin: &Path) -> Result<PathBuf> {
@@ -18,12 +41,31 @@ impl RustFsModule {
     }
 
     pub(super) fn read_storage(&self, bin: &Path) -> Result<PathBuf> {
-        let values: Choices = preferences::read(&self.owner.path, FILE)
+        let mut values: Choices = preferences::read(&self.owner.path, FILE)
             .map_err(|error| Error::new("preferences", error))?;
-        let Some(path) = values.get(bin) else {
+        let Some(choice) = values.get(bin) else {
             return Ok(self.owner.path.join("data"));
         };
-        self.verify_storage(bin, path)
+        let path = match choice {
+            Choice::Legacy(path) | Choice::Pinned { path, .. } => self.verify_storage(bin, path)?,
+        };
+        let current = pin(&path)?;
+        match choice {
+            Choice::Legacy(_) => {
+                // Bind an existing path-only preference on its first validated read.
+                values.insert(bin.into(), current);
+                preferences::write(&self.owner.path, FILE, values)
+                    .map_err(|error| Error::new("preferences", error))?;
+            }
+            saved if *saved == current => {}
+            _ => {
+                return Err(Error::new(
+                    "ownership",
+                    "The RustFS directory changed. Select it again.",
+                ));
+            }
+        }
+        Ok(path)
     }
 
     pub(super) fn prepare_storage(&self, bin: &Path, path: &Path) -> Result<PathBuf> {
@@ -39,7 +81,7 @@ impl RustFsModule {
         let path = self.verify_storage(bin, path)?;
         let mut choices: Choices = preferences::read(&self.owner.path, FILE)
             .map_err(|error| Error::new("preferences", error))?;
-        choices.insert(bin.to_owned(), path.clone());
+        choices.insert(bin.to_owned(), pin(&path)?);
         preferences::write(&self.owner.path, FILE, &choices)
             .map_err(|error| Error::new("preferences", error))?;
         Ok(path)
@@ -53,11 +95,18 @@ impl RustFsModule {
             ));
         }
         let path = value.canonicalize()?;
-        let packages = self.owner.path.join(RustFsRelease::DIRECTORY);
-        if !path.is_dir()
-            || path.starts_with(&packages)
+        if path != value
+            || !path.is_dir()
+            || (path.starts_with(&self.owner.path) && path != self.owner.path.join("data"))
             || self.owner.path.starts_with(&path)
-            || bin.parent().is_some_and(|parent| path.starts_with(parent))
+            || lock(&self.verified)?
+                .keys()
+                .map(PathBuf::as_path)
+                .chain(std::iter::once(bin))
+                .any(|exe| {
+                    exe.starts_with(&path)
+                        || exe.parent().is_some_and(|parent| path.starts_with(parent))
+                })
         {
             return Err(Error::new(
                 "ownership",

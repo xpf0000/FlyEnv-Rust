@@ -2,6 +2,7 @@ import { registerMessages } from "../../lang"
 
 registerMessages("rustfs", {
   cleanup: ["RustFS was removed. Some files remain.", "已移除 RustFS，仍有部分文件需要清理。"],
+  installVersion: ["No usable version found. Open the Version tab to download a version or check your installed versions.", "未找到可用版本。请前往版本管理下载安装，或检查已安装的版本。"],
   empty: ["No Data", "暂无数据"],
   openWeb: ["Open RustFS Console", "打开 RustFS 控制台"],
   consoleDisabled: ["RustFS Console is disabled.", "RustFS 控制台已禁用。"],
