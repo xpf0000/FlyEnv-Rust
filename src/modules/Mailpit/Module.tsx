@@ -67,7 +67,7 @@ export function createMailpitModule(sessions: TerminalSessions) {
     const Removal = removal.view
     const catalogs = new PackageSources(platform.os, platform.os === "macos", client, ["brew"])
     const operations = new CatalogOperations(sessions, catalogs, {
-      module: "mailpit", label: "Mailpit", installed: list.refreshAfterChange,
+      module: "mailpit", label: "Mailpit", inlineBrew: true, installed: list.refreshAfterChange,
     })
     const versions = {
       catalogs, operations, static: platform.os === "macos" ? source : undefined,

@@ -255,16 +255,32 @@ def brew(step):
     calls = manager / "calls"
     step(enter + press("tab-versions") + press("tab-brew") + wait(target)
          + 'expect(app.count("id:tab-port")).toBe(0)\n' + shot("brew"))
+    if args.mode == "upgrade":
+        assert "info --json --formula mailpit" in calls.read_text()
+        step(press("upgrade-brew-mailpit") + wait("brew-upgrade-confirm") + shot("preview")
+             + press("brew-upgrade-cancel") + wait("cleanup-brew-mailpit")
+             + press("cleanup-brew-mailpit") + wait("brew-cleanup-confirm") + press("brew-cleanup-cancel"))
+        assert not (manager/"mutations").exists()
+        print("upgrade and cleanup cancelled, zero mutations",flush=True)
+        return
     assert "brew info --json --formula mailpit" in calls.read_text()
-    # Approval is never returned for a system executable.
-    for verb, after in [("install", "Uninstall"), ("uninstall","Install")]:
-        expected = str(manager / "brew") + " " + verb + " --formula --verbose homebrew/core/mailpit"
-        step('app.onDialog(d=>JSON.stringify(d).includes('+json.dumps(expected)+')?"Confirm":"Cancel")\n'
-             + press(target) + wait("terminal-hide") + press("terminal-hide")
-             + f'await app.waitUntil(()=>app.accessibility("id:{target}")?.label==="{after}",{{timeout:18000}})\n')
-        assert marker.exists() == (verb == "install")
-        assert f"brew {verb} --formula --verbose homebrew/core/mailpit" in calls.read_text()
-        print("fixture brew", verb, "PTY and refresh",flush=True)
+    # The inline install does not ask again. Require the isolated provider's
+    # synthetic release on this row before touching any install control.
+    done = 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:18000})\n'
+    step('expect(app.texts().includes("1.991.27")).toBe(true)\n' + press(target) + wait("brew-task-terminal")
+         + press("tab-service") + press("tab-versions") + wait("brew-task-terminal") + shot("brew-reattached"))
+    (manager/"pause").unlink()
+    step(done + press("brew-task-end") + wait(target))
+    assert marker.exists()
+    assert "brew install --formula --verbose homebrew/core/mailpit" in calls.read_text()
+    step('app.onDialog(()=>"Cancel")\n' + press(target) + 'await app.wait(500)\n')
+    assert marker.exists() and "brew uninstall" not in calls.read_text()
+    expected = str(manager / "brew") + " uninstall --formula --verbose homebrew/core/mailpit"
+    step('app.onDialog(d=>JSON.stringify(d).includes('+json.dumps(expected)+')?"Confirm":"Cancel")\n'
+         + press(target) + done + press("brew-task-end") + wait(target))
+    assert not marker.exists()
+    assert "brew uninstall --formula --verbose homebrew/core/mailpit" in calls.read_text()
+    print("fixture brew install, reattach, cancel removal, uninstall, refresh",flush=True)
 
 
 def unexpected(step, ports):
@@ -331,7 +347,7 @@ def common(step):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("mode", choices=["exit","brew","logs","files","reveal","commands","group","tray","install", "frames", "common", "direct"])
+parser.add_argument("mode", choices=["upgrade","exit","brew","logs","files","reveal","commands","group","tray","install", "frames", "common", "direct"])
 parser.add_argument("shots",type=Path)
 parser.add_argument("--bin",type=Path)
 parser.add_argument("--version",default="1.35.1")
@@ -360,18 +376,27 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket
         theme="dark" if dark else "light",accent="#409eff")))
     env = application_environment(base,base/"fnm",base/"nvm")
     env.update(HOME=str(base),ZDOTDIR=str(base))
-    if args.mode == "brew":
+    if args.mode in ("brew","upgrade"):
         manager = base/"managers"
         manager.mkdir()
         (manager/"isolated-test").touch()
         (manager/"Cellar").mkdir()
         program = manager / "brew"
         fixture = Path(__file__).resolve().parents[1]/"fixtures/server-catalog/manager.py"
-        program.write_text(fixture.read_text().replace('formulae = {', 'formulae = {"mailpit":"1.31.2", '))
+        if args.mode == "brew":
+            (manager/"pause").touch()
+            program.write_text(fixture.read_text().replace('formulae = {', 'formulae = {"mailpit":"1.991.27", '))
+        else:
+            (manager/"upgrade-test").write_text("fail")
+            for version in ["1.30.0","1.31.2"]:
+                keg=manager/"Cellar/mailpit"/version
+                keg.mkdir(parents=True)
+                (keg/"INSTALL_RECEIPT.json").write_text(json.dumps(dict(source=dict(tap="homebrew/core"))))
+            program.write_text(fixture.with_name("upgrade.py").read_text().replace("composer","mailpit").replace("2.8.7","1.991.27"))
         program.chmod(0o700)
         env["PATH"] = str(manager) + os.pathsep + env["PATH"]
         assert shutil.which("brew",path=env["PATH"])==str(program)
-    if args.mode not in ("install","brew"):
+    if args.mode not in ("install","brew","upgrade"):
         binary = args.bin.resolve(strict=True)
         if args.mode == "exit":
             real = binary
@@ -399,7 +424,7 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket
             consumer(step,ports)
         elif args.mode in ("logs","files","reveal"):
             files(step,base,owner,shot,args.mode)
-        elif args.mode == "brew":
+        elif args.mode in ("brew","upgrade"):
             brew(step)
         elif args.mode == "commands":
             commands(step)
