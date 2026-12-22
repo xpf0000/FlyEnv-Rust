@@ -1,5 +1,8 @@
 """Mailpit AppKit cold install, direct row control, error and common settings."""
 import argparse
+import hashlib
+import smtplib
+import sqlite3
 import json
 from pathlib import Path
 import socket
@@ -58,6 +61,45 @@ def install(step):
          + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
          + press("version-delete-confirm") + shot("removed"))
     assert not package.exists()
+
+
+def recovery(step):
+    version = "mailpit-" + args.version
+    archive = owner/"cache"/(version+".tar.gz")
+    package = owner/"packages"/version
+    receipt = package/".flyenv-install.json"
+    button = "package-"+args.version
+    step(enter + press(button))
+    deadline = time.monotonic()+120
+    while not receipt.exists() and time.monotonic()<deadline:
+        time.sleep(.25)
+    assert hashlib.sha256(archive.read_bytes()).hexdigest()==json.loads(receipt.read_text())["sha256"]
+    print("cache repaired",archive.stat().st_size,flush=True)
+    key = "poc-"+args.version
+    step(press("tab-service")+press("service-start-"+key)+wait("mailpit-open-inbox"))
+    pid = listener(ports[0])
+    assert pid.isdecimal() and pid==listener(ports[1])
+    print("running",pid,ports,flush=True)
+    step(press("mailpit-open-inbox"))
+    for _ in range(30):
+        clients = subprocess.run(["/usr/sbin/lsof","-nP","-iTCP:"+str(ports[0]),"-sTCP:ESTABLISHED"],
+                                 text=True,capture_output=True).stdout
+        if pid in clients and "->127.0.0.1:"+str(ports[0]) in clients:
+            break
+        time.sleep(.4)
+    print("browser", clients,flush=True)
+    with smtplib.SMTP("127.0.0.1",ports[1],timeout=6) as smtp:
+        smtp.sendmail("a@example.invalid","b@example.invalid","Subject: preserve-on-remove\r\n\r\nhello")
+    step(press("tab-versions")+press(button)+press("version-delete-cancel"))
+    assert receipt.exists() and listener(ports[0])==pid==listener(ports[1])
+    step(press(button)+press("version-delete-force")+wait("version-delete-input")
+         + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
+         + press("version-delete-confirm") + 'await app.wait(1500)\n'+shot("running-removal"))
+    assert not package.exists() and not any(map(listener,ports))
+    with sqlite3.connect((owner/"data/inbox.sqlite").as_uri()+"?mode=ro",uri=True) as db:
+        assert db.execute("select count(*) from mailbox").fetchone()==(1,)
+    print("cancel kept PID, removal retained message",flush=True)
+    assert pid in clients and "->127.0.0.1:"+str(ports[0]) in clients
 
 
 def host_pid():
@@ -347,7 +389,7 @@ def common(step):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("mode", choices=["upgrade","exit","brew","logs","files","reveal","commands","group","tray","install", "frames", "common", "direct"])
+parser.add_argument("mode", choices=["recovery","upgrade","exit","brew","logs","files","reveal","commands","group","tray","install", "frames", "common", "direct"])
 parser.add_argument("shots",type=Path)
 parser.add_argument("--bin",type=Path)
 parser.add_argument("--version",default="1.35.1")
@@ -396,7 +438,11 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket
         program.chmod(0o700)
         env["PATH"] = str(manager) + os.pathsep + env["PATH"]
         assert shutil.which("brew",path=env["PATH"])==str(program)
-    if args.mode not in ("install","brew","upgrade"):
+    if args.mode == "recovery":
+        (owner/"cache").mkdir(parents=True)
+        (owner/"initialized").touch()
+        (owner/"cache"/("mailpit-"+args.version+".tar.gz")).write_bytes(b"broken")
+    elif args.mode not in ("install","brew","upgrade"):
         binary = args.bin.resolve(strict=True)
         if args.mode == "exit":
             real = binary
@@ -407,7 +453,7 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket
         owner.mkdir()
         (owner/"initialized").touch()
         (owner/"preferences.json").write_text(json.dumps(dict(selected=str(base/"gone"),notes={},dirs=[str(binary.parent)])))
-    if args.mode in ("direct","group","tray","exit"):
+    if args.mode in ("direct","group","tray","exit","recovery"):
         web.bind(("127.0.0.1",0))
         web.listen()
         with socket.socket() as smtp:
@@ -415,6 +461,10 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket
             ports = (web.getsockname()[1],smtp.getsockname()[1])
             (owner/"mailpit.conf").write_text(f"MP_UI_BIND_ADDR=127.0.0.1:{web.getsockname()[1]}\n"
                                               f"MP_SMTP_BIND_ADDR=127.0.0.1:{smtp.getsockname()[1]}\n")
+    if args.mode=="recovery":
+        web.close()
+        with (owner/"mailpit.conf").open("a") as conf:
+            conf.write("MP_DATABASE=data/inbox.sqlite\n")
     with live_window("App.tsx",home,env=env,startup_timeout=900,reject_log=frozen,background=args.mode not in ("tray","logs","files","reveal")) as step:
         if args.mode == "exit":
             web.close()
@@ -431,4 +481,4 @@ with tempfile.TemporaryDirectory(prefix="mailpit-ui-",dir="/tmp") as tmp, socket
         elif args.mode == "direct":
             direct(step,web)
         else:
-            {"install":install,"common":common,"frames":frames}[args.mode](step)
+            {"recovery":recovery,"install":install,"common":common,"frames":frames}[args.mode](step)
