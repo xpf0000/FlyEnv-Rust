@@ -91,3 +91,7 @@ python3 scripts/check-architecture.py
 - NEO2.tasks.partial · 72a217ea StaticController 在卸载视图后保留任务，发布成功后刷新失败单独报告，重试刷新不重复发布。
 - NEO2.cache.restart · a22d786d 同根三次独立进程探针累计 [1,1,1]、[1,1,2]、[2,1,3]，只替换首个成功程序，失败项每次重试。
 - NEO3.wire.contract · a22d786d 真实序列化 javaBindings、setJavaBinding、webUrl 参数和结果通过，未知 bin 与额外 port 拒绝，重渲染 Wire.ts 无差异。
+
+### NEO1.ui.controls · Java 箭头补验
+
+用户反馈下拉箭头偏低。Neo4j/JavaColumn.tsx 将依赖字体基线的 ⌄ 换成已有 Element Plus ArrowDown.svg，12×12 点图标与文字按行居中。基于 d5f85d23 的 AppKit 隔离副本按 frames 方式设置中文浅色 1451×948，使用三条版本夹具 2026.11.0、2026.07.1 和 2026.06.0。检查[三行实拍](java-arrow-zh.png)，点首行展开并等待 Java 21 候选，按 Esc 关闭，两个步骤通过。仅复验触发器外观和交互。

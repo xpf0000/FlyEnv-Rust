@@ -1,5 +1,6 @@
-import { computed, OffscreenCanvas, signal, Text, View } from "nsh"
+import { computed, Image, OffscreenCanvas, signal, Text, View } from "nsh"
 import { Button, Select } from "nsh/base"
+import arrowDown from "../../../assets/icons/element-plus/ArrowDown.svg"
 import type { Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { fail } from "../../core/Notification"
@@ -135,7 +136,7 @@ export function createJavaColumn(client: ModuleClient<Installation, Operations>,
                 style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>
                 {choices().find(choice => choice.value === value())?.title ?? placeholder}
               </Text>
-              <Text class="text-xs text-muted-foreground">⌄</Text>
+              <Image src={arrowDown} class="size-3 tint-muted-foreground" />
             </View>} />
         </If>
       </If>
