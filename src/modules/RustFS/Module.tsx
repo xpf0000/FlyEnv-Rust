@@ -1,12 +1,10 @@
-import { Image, openUrl, signal, Text, View } from "nsh"
-import { Button } from "nsh/base"
+import { openUrl, signal, Text, View } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { button, Tip } from "../../components/UI"
-import { icon } from "../../components/UI/icons"
+import { IconButton } from "../../components/UI"
 import VersionManager from "../../components/VersionManager/Index"
 import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
 import { versionTabs } from "../../components/VersionManager/Navigation"
@@ -92,11 +90,8 @@ export function createRustFSModule() {
           </View>}
           tools={() => <>
             <If when={hasRunningRow()}>
-              <Button testID="rustfs-web" class={button + " ml-1 h-[26px] w-9 shrink-0"}
-                accessibilityLabel={t("rustfs.openWeb")} disabled={opening()} onPress={() => void openWeb()}
-                tooltip={<Tip text={t("rustfs.openWeb")} />}>
-                <Image src={icon("http")} class="ml-[10px] size-5 tint-[#01cc74]" />
-              </Button>
+              <IconButton id="rustfs-web" name="http" size={20} success
+                label={t("rustfs.openWeb")} disabled={opening()} onPress={() => void openWeb()} />
             </If>
             <DataDirectory />
           </>} /> },

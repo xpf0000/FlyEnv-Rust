@@ -70,3 +70,14 @@ python3 scripts/check-migration.py --probe module.rustfs --output docs/v1/eviden
 - RFS1 补原版侧栏时 SVG 的 offsetWidth 无值，改读实际矩形，跨宽度前切回 Code 避免继承 Common。1440 从窄窗放大保留折叠，另从常宽进入展开状态。后审发现字段名截断，仅缩 gap 仍截断，改为宽度小于 270 点且键长至少 22 时减内边距。[修前](rustfs/delta/before-label.png) · [修后](rustfs/delta/widecommon.png) · [原版](rustfs/delta/original-zh-rustfs-1440-common.png)。800、1200 针对受影响卡片复测。
 - RFS2/6 首轮 GitHub 返回 403 且剩余额度 0，待响应头指定重置后恢复。MCP 用例最初把盘标记误写为 .rustfs，实盘及旧实测均为 .rustfs.sys，修正后核对卸载保留。坏缓存重取验证到取消，正常冷装和历史缓存重试分别证实成功路径。
 - 公共探针首轮七套误用 MacPorts rustc 1.86；仅选择 stable 仍被 PATH 首命中覆盖，测试进程前置 rustup 后通过。[八套结果](module.rustfs-probes.json)。RustFS 与应用新增测试 Clippy --no-deps -D warnings 通过。ohmyrust doctor 无 blocking，deps 列 32 个重复版本组。audit 改前和改后均报全仓 386 个错误，RustFS 只有 settings.rs 和 releases.rs 原有 RAW_BOOL_PARAM 警告。nsh check 两次均在起点已有 Neo4j/Module.tsx:76 ProcessStatus.generation 报 TS2339，未修改该模块。以临时 tsconfig 继承根 .nsh/tsconfig.json，include 仅 src/modules/RustFS 下 ts 和 tsx，使用相邻锁定的 TypeScript tsc -p 检查及实窗开发构建通过。
+
+### 服务和版本栏地球按钮
+
+macOS arm64，RustFS 1.0.7，中文浅色 Retina，ImageMagick。运行 `python3 -B tests/ui/verify-rustfs-delta.py icons "$assets" "$shots"`，其中二进制在 `$assets/1.0.7/rustfs`。启动服务后分两档悬停，再停止服务。原服务按钮实测 36×26，图标偏右。改用公共 32×32 按钮后，两个 20 点图标墨迹中心与悬停背景中心在两轴偏差均不超过 1 物理像素。
+
+| 窗宽 | 服务控制台 | 版本主页 |
+| --- | --- | --- |
+| 1451 | [服务](rustfs/delta/rustfs-web-1451.png) | [版本](rustfs/delta/catalog-homepage-1451.png) |
+| 800 | [服务](rustfs/delta/rustfs-web-800.png) | [版本](rustfs/delta/catalog-homepage-800.png) |
+
+共享版本栏移除来源标签旁的 24 点宽度覆盖，影响复用此入口的模块。verify-shared-tables.py 仅跑布局及滚动部分，跳过写系统剪贴板，英文浅色 800/960 与中文深色 960 通过。RustFS 范围 tsc 和架构检查通过。全局 nsh check 仍报 Neo4j/Module.tsx:76 的 ProcessStatus.generation 类型错误，本次未改动该模块。

@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import time
 from urllib.parse import quote
 
+from mailpit_window import enter
 from native_window import live_window, root
 from node_window import application_environment
 
@@ -42,6 +43,7 @@ expect(action.x).toBeGreaterThan(columns[3]!.x)
 expect(action.x + action.width).toBeLessThan(columns[3]!.x + columns[3]!.width)
 const source = app.layout("id:tab-static")!
 const globe = app.layout("id:catalog-homepage")!
+expect([globe.width, globe.height]).toEqual([32, 32])
 expect(Math.abs(source.y + source.height / 2 - globe.y - globe.height / 2)).toBeLessThan(2)
 """
 
@@ -96,7 +98,7 @@ def verify(base, output):
     ):
         zinc["appearance"](home, locale, theme)
         with live_window("App.tsx", home, env=env, startup_timeout=1200) as steps:
-            steps(zinc["ENTER"])
+            steps(enter.replace("mailpit", "zincsearch"))
             for width in widths:
                 steps(geometry(width, folded=width < 960) + capture(output, f"{lang}-{width}-static"))
                 if lang == "en" and width == 800:

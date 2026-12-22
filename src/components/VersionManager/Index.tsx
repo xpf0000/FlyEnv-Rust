@@ -96,7 +96,6 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
             id="catalog-homepage"
             name="http"
             size={20}
-            toolWidth={showSources() ? 24 : undefined}
             label={p.provider.homepage!.label}
             onPress={() => void openUrl(p.provider.homepage!.url).catch(fail)}
           />

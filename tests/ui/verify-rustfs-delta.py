@@ -34,6 +34,23 @@ def shot(name):
     return f"await app.wait(350)\nawait app.screenshot({json.dumps(str(shots / (name + '.png')))})\n"
 
 
+def check_globe(path, width):
+    # Retina light theme. Locate the hover fill in the toolbar, then measure its ink.
+    left = 100 if width == 800 else 570
+    rgb = subprocess.check_output([
+        "magick", str(path), "-crop", f"450x90+{left}+170", "-depth", "8", "rgb:-",
+    ])
+    pixels = {(i % 450, i // 450): color for i, color in enumerate(zip(rgb[::3], rgb[1::3], rgb[2::3]))}
+    fill = [point for point, color in pixels.items() if color == (234, 243, 255)]
+    xs, ys = zip(*fill)
+    x, y = min(xs), min(ys)
+    assert (max(xs) - x, max(ys) - y) == (63, 63), path
+    ink = [(i, j) for i in range(64) for j in range(64) if pixels[x + i, y + j][0] < 100]
+    assert ink, path
+    for axis in zip(*ink, strict=True):
+        assert abs(min(axis) + max(axis) - 63) <= 2, (path, min(axis), max(axis))
+
+
 def selected(name):
     return f'await app.waitUntil(()=>app.accessibility("id:tab-{name}")?.selected===true)\n'
 
@@ -579,6 +596,7 @@ parser.add_argument(
         "widecommon",
         "invalid",
         "web",
+        "icons",
         "live",
     ],
 )
@@ -605,14 +623,14 @@ with tempfile.TemporaryDirectory(prefix="rustfs-ui-", dir="/tmp") as tmp, socket
     dark = args.mode in ("install", "frames", "zhcommon", "widecommon")
     (home / "settings.json").write_text(
         json.dumps(
-            {"locale": "zh-CN" if dark else "en", "theme": "dark" if dark else "light", "accent": "#409eff"}
+            {"locale": "zh-CN" if dark or args.mode == "icons" else "en", "theme": "dark" if dark else "light", "accent": "#409eff"}
         )
     )
     env = application_environment(base, base / "fnm", base / "nvm")
     env.update(HOME=str(base), ZDOTDIR=str(base))
     if args.mode != "install":
         binary = (args.assets / args.version / "rustfs").resolve(strict=True)
-        other = (args.assets / "1.1.0-preview.1" / "rustfs").resolve(strict=True)
+        other = (args.assets / "1.1.0-preview.1" / "rustfs").resolve(strict=args.mode != "icons")
         dirs = [str(binary.parent)]
         if args.mode == "invalid":
             bad = base / "invalid" / "rustfs"
@@ -672,6 +690,20 @@ with tempfile.TemporaryDirectory(prefix="rustfs-ui-", dir="/tmp") as tmp, socket
                     {"common": "common-1200", "zhcommon": "common-800", "widecommon": "widecommon"}[args.mode]
                 )
             )
+        elif args.mode == "icons":
+            key = quote(str(binary), safe="")
+            step(enter + press("service-start-" + key) + wait("rustfs-web"))
+            for width in (1451, 800):
+                for tab, target in (("service", "rustfs-web"), ("versions", "catalog-homepage")):
+                    step(
+                        rfs["viewport"](width) + press("tab-" + tab) + enabled(target)
+                        + f'await app.hover("id:{target}")\n'
+                        + shot(f"{target}-{width}")
+                        + f'const rect = app.layout("id:{target}")!\n'
+                        + 'expect([rect.width, rect.height]).toEqual([32, 32])\n'
+                    )
+                    check_globe(shots / f"{target}-{width}.png", width)
+            step(press("tab-service") + press("service-stop-" + key) + wait("service-start-" + key))
         elif args.mode == "web":
             key = quote(str(binary), safe="")
             step(enter + press("service-start-" + key) + wait("rustfs-web"))
