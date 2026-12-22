@@ -21,6 +21,7 @@ registerMessages("clickhouse", {
   openPanel: ["Open CH-UI", "打开 CH-UI"],
   logs: ["Log", "日志"],
   portUnavailable: ["{name} cannot use port {port}", "{name} 无法使用端口 {port}"],
+  exited: ["ClickHouse stopped unexpectedly", "ClickHouse 意外退出"],
   empty: ["No Data", "暂无数据"],
 })
 
@@ -45,6 +46,26 @@ export function createClickHouseModule() {
     })
     const { list, provider } = table
     provider.keepColumns = true
+    // Only a running generation can exit unexpectedly. Command failures
+    // already went through onError, including failed replacement launches.
+    const reportedExit = signal<number | null>(null)
+    const status = provider.service?.status
+    if (provider.service && status) provider.service.status = () => {
+      const row = status()
+      return row?.state === "error" && reportedExit() === list.service()?.generation
+        ? { ...row, error: null } : row
+    }
+    const refresh = async () => {
+      const previous = list.service()
+      if (!await list.refreshStatus() || !current()) return false
+      const state = list.service()
+      if (previous?.state === "running" && state?.state === "error" && state.error &&
+        previous.generation === state.generation && state.generation !== reportedExit() && !list.serviceBusy()) {
+        reportedExit.set(state.generation)
+        messageError(state.error, "clickhouse.exited")
+      }
+      return true
+    }
     const navigation = versionTabs(true)
     const { source, removal } = managedArchiveSource("clickhouse", "ClickHouse", client, table)
     const RemovalPrompt = removal.view
@@ -61,7 +82,7 @@ export function createClickHouseModule() {
       opening.set(true)
       try {
         const url = await client.specific("openPanel", {})
-        if (!current() || !(await list.refreshStatus())) return
+        if (!current() || !(await refresh())) return
         const after = list.service()
         if (current() && after?.state === "running" && after.pid === before.pid &&
           after.generation === before.generation) await openUrl(url)
@@ -105,7 +126,7 @@ export function createClickHouseModule() {
       },
       groupControl: list.groupControl, startupTargets: serviceTargets(list, scan),
       initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
-      monitor: list.serviceInUse, tick: () => { void list.refreshStatus() },
+      monitor: list.serviceInUse, tick: () => { void refresh() },
       inUse: () => list.serviceInUse() || files.busy() || opening() || source.busy() || source.active(),
       dirty: files.dirty,
       refreshInstalled: () => { void list.refreshAfterChange() },
