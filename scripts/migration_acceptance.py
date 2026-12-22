@@ -357,11 +357,28 @@ def audit(root, catalog, items, artifact, target=None):
 PROBES = {
     "installations": ["ServiceTable", "InstalledRows", "InstalledAlias"],
     "static": ["StaticVersions"],
-    "config": ["ConfigActionsReview"],
+    "config": ["ConfigActionsReview", "ConfigScrollbar"],
+    "versions": ["SegmentCorners"],
     "logs": ["LogReader"],
     "packages": ["PackageCatalog"],
     "terminal": ["TerminalProviders"],
 }
+
+
+# Fixed shared controls, independent of the target's own business assertions.
+# Pin the visual driver, fixture and the code responsible for the geometry.
+VISUAL_PROBES = {
+    "SegmentCorners": ("tests/ui/verify-segment-corners.py", "tests/ui/SegmentCornersProbe.tsx",
+                       "src/components/UI/Fields.tsx"),
+    "ConfigScrollbar": ("tests/ui/verify-clickhouse-scrollbar.py", "tests/ui/verify-clickhouse.py",
+                        "src/components/Conf/index.tsx", "src/components/Conf/Overview.tsx"),
+}
+
+
+def probe_command(test):
+    if test in VISUAL_PROBES:
+        return ["python3", "-E", "-B", VISUAL_PROBES[test][0]]
+    return ["nsh", "test", f"tests/ui/{test}.test.tsx", "--target", "macos"]
 
 
 def probe_names(groups):
@@ -369,6 +386,11 @@ def probe_names(groups):
 
 
 def probe_digest(root, test):
+    if test in VISUAL_PROBES:
+        digest = hashlib.sha256()
+        for file in (*VISUAL_PROBES[test], "tests/ui/native_window.py"):
+            digest.update(file.encode() + b"\0" + (root / file).read_bytes())
+        return digest.hexdigest()
     # Include every NSH entry actually opened, including multiple fixtures in one suite.
     path = root / f"tests/ui/{test}.test.tsx"
     digest = hashlib.sha256(path.read_bytes())
@@ -398,8 +420,7 @@ def run_probes(root, entry, output, only, include=()):
         report["runs"] = previous["runs"]
     failed = []
     for test in sorted(set(only or available)):
-        path = f"tests/ui/{test}.test.tsx"
-        cmd = ["nsh", "test", path, "--target", "macos"]
+        cmd = probe_command(test)
         record = {"command": cmd, "sha256": probe_digest(root, test), "exitCode": None}
         report["runs"][test] = record
         output.write_text(json.dumps(report, indent=2) + "\n")
@@ -425,10 +446,12 @@ def check_probes(root, entry, groups, report, artifact, fresh):
     if data["target"] != entry["id"] or data["platform"] != "macos-arm64":
         raise ValueError(f"{path}: wrong target or platform")
     for test in tests:
-        run = data["runs"][test]
+        run = data["runs"].get(test)
+        if not isinstance(run, dict):
+            raise ValueError(f"{test}: missing probe; rerun with --only {test}")
         if fresh and run["sha256"] != probe_digest(root, test):
             raise ValueError(f"{test}: probe changed; rerun with --only {test}")
         if (type(run["exitCode"]) is not int or run["exitCode"] != 0
-                or run["command"] != ["nsh", "test", f"tests/ui/{test}.test.tsx", "--target", "macos"]
+                or run["command"] != probe_command(test)
                 or not re.fullmatch("[0-9a-f]{64}", run["sha256"])):
             raise ValueError(f"{test}: missing or unsuccessful component run")

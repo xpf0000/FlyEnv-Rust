@@ -25,13 +25,22 @@ def corners(path):
 with tempfile.TemporaryDirectory() as directory:
     base = Path(directory)
     shots = {}
-    steps = []
+    steps = ['const width = (name) => app.layout("id:tab-" + name).width']
     for count in (1, 2, 3):
         steps.append(f'await app.press("id:tab-{count}")')
+        # When a final tab becomes internal, it must gain exactly one divider.
+        if count == 1:
+            steps.append('const single = width("Static")')
+        elif count == 2:
+            steps.append('expect(width("Static")).toBe(single + 1)')
+            steps.append('const last = width("Homebrew")')
+        else:
+            steps.append('expect(width("Homebrew")).toBe(last + 1)')
         for i, title in enumerate(["Static", "Homebrew", "MacPorts"][:count]):
             path = base / f"{count}-{title}.png"
             shots[path] = (i == 0, i == count - 1)
             steps.extend([f'await app.press("id:tab-{title}")', 'await app.wait(200)',
+                          f'expect(app.accessibility("id:tab-{title}").selected).toBe(true)',
                           f'await app.screenshot({json.dumps(str(path))})'])
     with live_window("tests/ui/SegmentCornersProbe.tsx", base) as step:
         step("\n".join(steps))

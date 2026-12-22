@@ -67,6 +67,26 @@
       ],
       "sha256": "73aa1a8e76c56504ea84c93dd78667f9d59b3d923371041534c1e06b882da557",
       "exitCode": 0
+    },
+    "ConfigScrollbar": {
+      "command": [
+        "python3",
+        "-E",
+        "-B",
+        "tests/ui/verify-clickhouse-scrollbar.py"
+      ],
+      "sha256": "5e4c437e3942b87b55bc139b871e6803ea140d6b2d68bea0c45f059ce3527764",
+      "exitCode": 0
+    },
+    "SegmentCorners": {
+      "command": [
+        "python3",
+        "-E",
+        "-B",
+        "tests/ui/verify-segment-corners.py"
+      ],
+      "sha256": "59c14a965ecc0a83e2e3359a3e42231915fd3ed5f0853247e8551a40817f14a8",
+      "exitCode": 0
     }
   }
 }

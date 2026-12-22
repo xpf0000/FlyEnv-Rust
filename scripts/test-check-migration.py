@@ -352,11 +352,40 @@ class AcceptanceTests(unittest.TestCase):
             stream.write("\ncore.entry E1 unchanged entry and fixture\n")
         self.audit(self.report)
 
+    def test_visual_probe_selection_and_receipts(self):
+        engine = gate.acceptance
+        catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
+        for name in ("module.clickhouse", "module.nginx", "tool.ImageCompress"):
+            probes = engine.plan(gate.ROOT, engine.target_entry(catalog, name))["probes"]
+            for key in ("ConfigScrollbar", "SegmentCorners"):
+                self.assertEqual(key in probes, name.startswith("module."), (name, key))
+        self.assertNotIn("ConfigScrollbar", engine.probe_names({"versions"}))
+        self.assertNotIn("SegmentCorners", engine.probe_names({"config"}))
+        path = self.proof.replace(".md", ".json")
+        for name, group in (("ConfigScrollbar", "config"), ("SegmentCorners", "versions")):
+            runs = {}
+            for key in engine.probe_names({group}):
+                runs[key] = dict(command=engine.probe_command(key), exitCode=0,
+                                 sha256=engine.probe_digest(gate.ROOT, key))
+            def verify():
+                self.write(path, json.dumps(dict(target=self.target["id"], platform="macos-arm64", runs=runs)))
+                engine.check_probes(self.root, self.target, {group}, {"probes": path}, gate.artifact, fresh=False)
+            verify()
+            saved = runs.pop(name)
+            with self.assertRaisesRegex(ValueError, "missing probe"):
+                verify()
+            for invalid in (dict(exitCode=1), dict(command=engine.probe_command("StaticVersions"))):
+                runs[name] = {**saved, **invalid}
+                with self.assertRaisesRegex(ValueError, "unsuccessful"):
+                    verify()
+
     def test_probe_failure_isolated_and_retryable(self):
         from unittest.mock import patch
         engine = gate.acceptance
         output = self.root / self.proof.replace(".md", ".json")
         suite = {"config", "logs"}
+        for file in (*engine.VISUAL_PROBES["ConfigScrollbar"], "tests/ui/native_window.py"):
+            self.write(file, "fixture")
         for name in engine.probe_names(suite):
             self.write(f"tests/ui/{name}.test.tsx", "test")
         receipt = {"probes": str(output.relative_to(self.root))}
@@ -365,14 +394,19 @@ class AcceptanceTests(unittest.TestCase):
         with patch("platform.system", return_value="Darwin"), patch("platform.machine", return_value="arm64"), \
              patch.object(engine, "required_groups", return_value=suite), patch("subprocess.run") as run, \
              patch("builtins.print"):
-            run.side_effect = [type("Exit", (), {"returncode": code}) for code in (1, 0, 0)]
+            run.side_effect = [type("Exit", (), {"returncode": code}) for code in (1, 0, 0, 0)]
             with self.assertRaisesRegex(ValueError, "ConfigActionsReview"):
                 engine.run_probes(self.root, self.target, output, [])
-            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_count, 3)
             with self.assertRaisesRegex(ValueError, "unsuccessful"):
                 verify()
             engine.run_probes(self.root, self.target, output, ["ConfigActionsReview"])
             verify()
+            control = "src/components/Conf/index.tsx"
+            self.write(control, "changed styling")
+            with self.assertRaisesRegex(ValueError, "ConfigScrollbar: probe changed"):
+                verify()
+            self.write(control, "fixture")
             self.write("tests/ui/LogReader.test.tsx", 'open("./Entry.tsx")')
             self.write("tests/ui/Entry.tsx", "first")
             digest = engine.probe_digest(self.root, "LogReader")

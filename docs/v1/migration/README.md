@@ -22,7 +22,8 @@ python3 scripts/check-migration.py --target "$id" --self-test
 ```
 
 - `required` 从原版库存、原生声明和已确认的模块特性选取。首次接入后再看一次计划。逐组审查 `conditional`，例如涉及文件的工具按实际情况在计划、模板、探针命令上都加 `--include files --include panels`。有条件组命中时补入全部对应断言。没有公共套件时跳过探针命令，仍需真实业务测试。
-- `--probe` 只执行登记的隔离 NSH 测试。每套结果即时写入指定文件，失败后继续独立套件。保留原失败日志，可用 `--only StaticVersions` 等单独复测。关闭时重算测试与直接打开的 TSX 夹具摘要。生产实现、间接依赖和环境是否失效由后审核实。通用实窗断言见 [migration_probes.py](../../../tests/ui/migration_probes.py) 和 [direct、download 调用](../../../tests/ui/verify-qdrant-delta.py)。
+- `--probe` 只执行登记的隔离 NSH 测试和实窗脚本。每套结果即时写入指定文件，失败后继续独立套件。保留原失败日志，可用 `--only StaticVersions` 等单独复测。关闭时重算测试与直接打开的 TSX 夹具摘要。生产实现、间接依赖和环境是否失效由后审核实。通用实窗断言见 [migration_probes.py](../../../tests/ui/migration_probes.py) 和 [direct、download 调用](../../../tests/ui/verify-qdrant-delta.py)。
+- `config` 选取 `ConfigScrollbar`，用隔离 ClickHouse 配置页作为共享编辑器样本，比较短而宽的文件、缩窗滚到底、切文件返回时的横条位置。`versions` 选取 `SegmentCorners`，在同一控件动态切换单、双、三项，验证选中态、首尾圆角、内部分隔线。两项使用 macOS arm64、2× 和 ImageMagick 7 的 `magick`。可用 `--only` 分别复测，严格门禁重算实窗驱动、夹具及对应组件摘要。后审仍须从目标自己的入口核对实际使用的尺寸、主题、内容和显隐，不能用公共样本代替目标截图。见[漏验反例](../reviews/clickhouse-retrospective.md)。
 - 模块按照同名包、行为 ID 的模块前缀和原版注册路径归属，工具按原版组件目录归属。分散或共享记录可在行为对象中显式指定 `acceptanceTarget` 为完整库存 ID。检查关联行为的 macOS 实机记录及全部断言。支持 ID 对 PASSED 的字典和带 id、result 或 status 的数组。目标独有行为照常逐项验收。行为级 N/A 须为 NOT_APPLICABLE 并在 findings 写明依据。
 - 草稿的 `excluded` 只保留确实不适用的条件组，将值填为原版或平台依据。在关联独立后审中逐行写 `组名 N/A 同一依据`。必需组不能整体删掉。组内部分分支不适用时在该项审查说明具体边界，未运行和受阻不得当作不适用。
 - 每个 `checks` 项填 `behavior`、`assertion`、`artifact`、`revision`、`quote` 和 `result`。引用该行为已登记的 macos 文本证据、其中的 8 至 40 位代码提交号及至少 8 个字符的具体实测摘录。不同场景引用不同观察。实际通过填 PASSED。复用有效旧证据填 CLOSED 并补 `impact`，写明改动为何没有使这条证据失效。后审逐行写 `场景ID 断言ID 实测结论`，旧证据的同一行须包含 impact 原文。已有后审可由本轮独立复核补充增量。
