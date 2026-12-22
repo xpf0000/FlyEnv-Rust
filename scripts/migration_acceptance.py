@@ -108,9 +108,9 @@ def required_groups(root, entry):
         }.get(key, set()))
     if kind != "module":
         return groups
-    # Mailpit exposes config import/export and an inline Brew PTY through
-    # shared views, without a standalone terminal capability in the manifest.
-    if key == "mailpit":
+    # Both use file panels, terminal sessions and a version cache through
+    # shared controllers that are not separate manifest capabilities.
+    if key in {"mailpit", "apache"}:
         groups.update({"interaction", "files", "panels", "terminal", "cache", "wire"})
     if key in {"mysql", "mariadb", "mongodb", "postgresql"}:
         groups.add("dependency")
@@ -372,6 +372,14 @@ PROBES = {
 # Fixed shared controls, independent of the target's own business assertions.
 # Pin the visual driver, fixture and the code responsible for the geometry.
 VISUAL_PROBES = {
+    "ApacheDefaults": ("tests/ui/verify-apache-delta.py", "tests/parity/apache-default.cjs",
+                       "tests/ui/mailpit_window.py", "tests/ui/node_window.py", "tests/ui/migration_probes.py",
+                       "src/modules/Apache/Module.tsx", "src/modules/Apache/Directives.ts",
+                       "src/modules/Apache/Common.tsx", "src/components/Conf/index.tsx",
+                       "src/components/ModulePage/VersionDocuments.tsx", "src/core/Module/DocumentController.ts",
+                       "crates/modules/apache/src/discovery.rs", "crates/modules/apache/src/document.rs",
+                       "crates/modules/apache/src/template.rs", "crates/modules/apache/src/service.rs",
+                       "crates/modules/apache/src/runtime.rs"),
     "RustFSControls": ("tests/ui/verify-rustfs-delta.py", "tests/ui/RustFSControlsProbe.tsx",
                        "tests/ui/verify-rustfs.py", "tests/ui/mailpit_window.py", "tests/ui/node_window.py",
                        "src/modules/RustFS/Module.tsx", "src/components/VersionManager/Index.tsx",
@@ -393,13 +401,15 @@ VISUAL_PROBES = {
 
 def probe_command(test):
     if test in VISUAL_PROBES:
-        args = {"Neo4jControls": ["frames"], "RustFSControls": ["controls"]}.get(test, [])
+        args = {"ApacheDefaults": ["defaults"], "Neo4jControls": ["frames"], "RustFSControls": ["controls"]}.get(test, [])
         return ["python3", "-E", "-B", VISUAL_PROBES[test][0], *args]
     return ["nsh", "test", f"tests/ui/{test}.test.tsx", "--target", "macos"]
 
 
 def probe_names(groups, target=None):
     names = {test for group in groups for test in PROBES.get(group, [])}
+    if target == "module.apache":
+        names.add("ApacheDefaults")
     if target == "module.rustfs":
         names.add("RustFSControls")
     if target == "module.neo4j":

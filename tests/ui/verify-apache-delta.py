@@ -1,4 +1,4 @@
-"""Apache AppKit checks with a fresh state root and real Homebrew and Apple httpd."""
+"""Apache AppKit checks. The defaults probe uses a private distribution fixture."""
 import argparse
 import hashlib
 import json
@@ -18,16 +18,22 @@ from native_window import live_window
 from node_window import application_environment
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("mode", choices=["export", "packages", "installed", "removed", "transition", "commands", "panels", "cancel", "logs", "frames", "direct", "common", "versions", "unexpected", "invalid", "valid"])
-parser.add_argument("shots", type=Path)
+parser.add_argument("mode", choices=["defaults", "export", "packages", "installed", "removed", "transition", "commands", "panels", "cancel", "logs", "frames", "direct", "common", "versions", "unexpected", "invalid", "valid"])
+parser.add_argument("shots", type=Path, nargs="?")
 parser.add_argument("--mirror", type=Path)
 args = parser.parse_args()
-shots = args.shots.resolve()
-shots.mkdir(exist_ok=True, parents=True)
+if args.mode == "defaults" and args.mirror:
+    parser.error("the isolated fixture is not renderer evidence")
+if not args.shots and args.mode != "defaults":
+    parser.error("a screenshot directory is required")
+shots = args.shots.resolve() if args.shots else None
+if shots:
+    shots.mkdir(exist_ok=True, parents=True)
 enter = enter.replace("mailpit", "apache")
-bins = [Path(f).resolve(strict=True) for f in ("/opt/homebrew/bin/httpd", "/usr/sbin/httpd")]
+bins = [] if args.mode == "defaults" else [Path(f).resolve(strict=True) for f in ("/opt/homebrew/bin/httpd", "/usr/sbin/httpd")]
 keys = [quote(str(b), safe="") for b in bins]
-start, stop = ("service-" + action + "-" + keys[0] for action in ("start", "stop"))
+if bins:
+    start, stop = ("service-" + action + "-" + keys[0] for action in ("start", "stop"))
 
 
 def wait(widget):
@@ -39,6 +45,8 @@ def press(widget):
 
 
 def shot(name):
+    if not shots:
+        return ""
     return f'await app.wait(350)\nawait app.screenshot({json.dumps(str(shots / (name + ".png")))})\n'
 
 
@@ -190,6 +198,60 @@ def frames(step):
     print("1200, 1440, folded, 800, fixed columns, details and return", flush=True)
 
 
+def default_fixture():
+    # No installed binary, package manager, system config or listening socket is
+    # needed. Fail once at -t, after first-start file creation but before binding.
+    prefix = base / "Apache installation"
+    binary = prefix / "bin/httpd"
+    binary.parent.mkdir(parents=True)
+    binary.write_text("""#!/bin/sh
+case "$1" in
+    -v) echo 'Server version: Apache/2.4.999 (Unix)' ;;
+    -V) echo ' -D SERVER_CONFIG_FILE="conf/distribution.conf"' ;;
+    -l) echo 'event.c
+mod_authz_core.c
+mod_unixd.c
+mod_log_config.c
+mod_dir.c' ;;
+    -d) for arg do
+            if [ "$arg" = -t ]; then
+                [ -f "${0%/*}/save-enabled" ] && exit 0
+                echo 'isolated configuration check' >&2
+                exit 1
+            fi
+        done
+        exit 70 ;;
+    *) exit 71 ;;
+esac
+""")
+    binary.chmod(0o700)
+    (owner / "initialized").touch()
+    (owner / "preferences.json").write_text(json.dumps(dict(selected=str(binary), notes={}, dirs=[str(binary.parent)])))
+    return binary
+
+
+def fixture_start(step, row, path):
+    # The first failure must not publish an invented fallback or even a
+    # differently named file. Then retry with the previously missing source.
+    start_row = press("service-start-" + row)
+    step(start_row + top_error(None) + press("message-close"))
+    assert not list(path.parent.iterdir()), "missing distribution must not create a configuration"
+    source = bins[0].parent.parent / "conf/distribution.conf"
+    source.parent.mkdir()
+    data = (f"# untouched {base.name} = 甲乙\n"
+            '# LoadModule rewrite_module modules/rewrite.so\n#ServerName www.example.test\n'
+            'Listen 8080\nUser _www\nGroup _www\nDocumentRoot "/vendor root"\n'
+            'ErrorLog "vendor/error"\nCustomLog "vendor/access" common\n'
+            'CustomLog "vendor/other" combined\n<Directory "/vendor root">\n'
+            '    Timeout 7\n    Require all denied\n</Directory>\nInclude conf/extra.conf\n').encode()
+    source.write_bytes(data)
+    step(start_row + top_error("isolated configuration check") + press("message-close"))
+    assert source.read_bytes() == data, "installation changed before the original comparison"
+    assert {p.name for p in path.parent.iterdir()} == {path.name, path.with_suffix(".default.conf").name}
+    (bins[0].parent / "save-enabled").touch()
+    return source, data
+
+
 def config(step, index):
     path = owner / "common/conf" / (hashlib.md5(os.fsencode(bins[index])).hexdigest() + ".conf")
     step(press("tab-config") + wait("apache-config-editor")
@@ -198,9 +260,33 @@ def config(step, index):
          + 'expect(app.enabled("id:config-save")).toBe(false)\n' + shot("before-start"))
     assert not path.exists() and not path.with_suffix(".default.conf").exists()
     row = keys[index]
-    step(press("tab-service") + press("service-start-" + row) + wait("service-stop-" + row)
-         + press("service-stop-" + row) + wait("service-start-" + row))
-    subprocess.run(["node", Path(__file__).parents[1] / "parity/apache-default.cjs", home, bins[index]], check=True)
+    if args.mode == "defaults":
+        assert not list(path.parent.iterdir()), "opening the page created files before first start"
+        step(press("tab-service"))
+        source, data = fixture_start(step, row, path)
+    else:
+        step(press("tab-service") + press("service-start-" + row) + wait("service-stop-" + row)
+             + press("service-stop-" + row) + wait("service-start-" + row))
+    compare = ["node", Path(__file__).parents[1] / "parity/apache-default.cjs", home, bins[index]]
+    subprocess.run(compare, check=True)
+    if args.mode == "defaults":
+        # Both copies can agree yet be wrong. Change only an untouched comment,
+        # keeping all directives valid and both file sizes identical.
+        backup = path.with_suffix(".default.conf")
+        original = path.read_bytes()
+        changed = original.replace(b"# untouched ", b"# rewritten ", 1)
+        assert changed != original and len(changed) == len(original)
+        try:
+            for file in (backup, path):
+                file.write_bytes(changed)
+                result = subprocess.run(compare, env=dict(os.environ, NODE_OPTIONS="--unhandled-rejections=warn"),
+                                        text=True, capture_output=True)
+                assert result.returncode == 1 and "AssertionError" in result.stderr and str(file) in result.stderr, result
+                print("rejected modified", file.name, flush=True)
+        finally:
+            path.write_bytes(original)
+            backup.write_bytes(original)
+        assert source.read_bytes() == data
     step(press("tab-config") + wait("apache-config-editor")
          + 'await app.waitUntil(()=>app.texts().includes("Timeout 120") && app.enabled("id:config-default"))\n')
     return path
@@ -241,6 +327,7 @@ def common(step):
     # Confirm the button reads the current disk copy, not the text cached at mount.
     default.write_text(before.replace("Timeout 120", "Timeout 123"))
     step(press("config-default") + 'await app.waitUntil(()=>app.texts().includes("Timeout 123"))\n')
+    assert path.read_text() == before.replace("Timeout 120", "Timeout 137"), "restore must only change the draft"
     default.write_text(before)
     step(press("config-default") + 'await app.waitUntil(()=>app.texts().includes("Timeout 120"))\n' + shot("restored"))
     assert path.read_text() == before.replace("Timeout 120", "Timeout 137")
@@ -296,6 +383,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-delta-", dir="/tmp" if ar
     (home / "settings.json").write_text(json.dumps({"locale": "en", "theme": "light", "accent": "#409eff"}))
     env = application_environment(base, base / "fnm", base / "nvm")
     env.update(HOME=str(base), ZDOTDIR=str(base))
+    if args.mode == "defaults":
+        bins.append(default_fixture())
+        keys.append(quote(str(bins[0]), safe=""))
     if args.mode == "packages":
         import shutil
         manager = base / "private managers"
@@ -343,7 +433,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-delta-", dir="/tmp" if ar
             stopped(pid)
             print("delayed launch once, HTTP 200, port and PID released", pid)
             raise SystemExit(0)
-        first(step, index)
+        if args.mode == "defaults":
+            step(enter + wait("service-start-" + keys[0])
+                 + f'await app.waitUntil(()=>app.accessibility("id:select-{keys[0]}")?.selected===true)\n')
+        else:
+            first(step, index)
         if args.mode == "packages":
             target = "change-brew-httpd"
             step(press("tab-versions") + wait(target))
@@ -413,7 +507,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-apache-delta-", dir="/tmp" if ar
                 panels(step)
         elif args.mode == "frames":
             frames(step)
-        elif args.mode == "common":
+        elif args.mode in ("common", "defaults"):
             common(step)
         elif args.mode == "versions":
             step(press("tab-versions") + wait("tab-brew") + wait("tab-port")

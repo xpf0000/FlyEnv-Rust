@@ -31,4 +31,8 @@ new AsyncFunction(...Object.keys(args),"return (async()=>{" + stripTypeScriptTyp
     assert(fs.readFileSync(file).equals(Buffer.from(text)), file)
     console.log("original byte match", path.basename(file), Buffer.byteLength(text))
   }
+}).catch(error => {
+  // A rejected comparison must fail even under --unhandled-rejections=warn.
+  console.error(error)
+  process.exitCode = 1
 })

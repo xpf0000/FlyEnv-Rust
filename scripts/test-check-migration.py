@@ -220,6 +220,7 @@ class AcceptanceTests(unittest.TestCase):
     def test_plan_inherits_earlier_lessons(self):
         catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
         for name, groups in [
+            ("apache", {"config", "files", "panels", "terminal", "cache", "wire", "interaction"}),
             ("mailpit", {"files", "panels", "terminal", "interaction", "cache", "wire"}),
             ("zig", {"static", "project"}),
             ("golang", {"static", "project"}),
@@ -237,6 +238,9 @@ class AcceptanceTests(unittest.TestCase):
             plan = gate.acceptance.plan(gate.ROOT, entry)
             with self.subTest(name=name):
                 self.assertTrue(groups <= set(plan["required"]))
+                if name == "apache":
+                    self.assertIn("TerminalProviders", plan["probes"])
+                    self.assertNotIn("static", plan["required"])
                 if name == "mailpit":
                     self.assertIn("TerminalProviders", plan["probes"])
                     self.assertNotIn("database", plan["required"])
@@ -419,6 +423,11 @@ class AcceptanceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "unsuccessful"):
                     verify()
 
+    def test_apache_defaults_require_an_independent_startup_probe(self):
+        self.check_visual_probe("module.apache", "ApacheDefaults")
+        self.assertEqual(gate.acceptance.probe_command("ApacheDefaults"),
+                         ["python3", "-E", "-B", "tests/ui/verify-apache-delta.py", "defaults"])
+
     def test_rustfs_controls_are_required_only_for_rustfs(self):
         self.check_visual_probe("module.rustfs", "RustFSControls")
         self.assertEqual(gate.acceptance.probe_command("RustFSControls"),
@@ -434,7 +443,7 @@ class AcceptanceTests(unittest.TestCase):
         from unittest.mock import patch
         engine = gate.acceptance
         catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
-        for target in ("module.neo4j", "module.minio", "module.rustfs", "module.clickhouse", "plugin.kafka", "tool.ImageCompress"):
+        for target in ("module.apache", "module.nginx", "module.mailpit", "module.neo4j", "module.minio", "module.rustfs", "module.clickhouse", "plugin.kafka", "tool.ImageCompress"):
             plan = engine.plan(gate.ROOT, engine.target_entry(catalog, target))
             self.assertEqual(name in plan["probes"], target == owner, target)
 
