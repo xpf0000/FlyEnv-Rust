@@ -54,6 +54,9 @@ function bytes(n: number) {
 function TransferStatus(p: { data: Transfer }) {
   const state = () => p.data.state
   const phase = () => ["downloading", "verifying", "installing"].includes(state())
+  const extent = () => p.data.percent == null
+    ? bytes(p.data.bytes)
+    : Math.round(p.data.percent) + "%"
   const detail = () =>
     p.data.error ||
     t("downloadSize", {
@@ -67,7 +70,7 @@ function TransferStatus(p: { data: Transfer }) {
         style={{ numberOfLines: 1 }}
       >
         {t(state()) +
-          (phase() && p.data.percent != null ? " " + Math.round(p.data.percent) + "%" : "")}
+          (phase() ? " " + extent() : "")}
       </Text>
       <If when={phase()}>
         <Progress
@@ -75,7 +78,8 @@ function TransferStatus(p: { data: Transfer }) {
           indeterminate={p.data.percent == null}
           accessibilityLabel={t(state()) + " " + detail()}
           trackClass="h-1.5 rounded-full bg-muted"
-          indicatorClass="h-full rounded-full bg-primary"
+          // NSH stretches an indeterminate indicator unless its width is explicit.
+          indicatorClass={p.data.percent == null ? "w-0" : "h-full rounded-full bg-primary"}
         />
       </If>
     </View>

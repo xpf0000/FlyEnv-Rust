@@ -28,3 +28,10 @@ python3 -B tests/ui/verify-qdrant-delta.py /tmp/flyenv-qd-check /tmp/flyenv-qd-c
 - 176da696642dcef62636309a95032d437a32445c，nsh check 通过。keepColumns 改变服务表布局，freeze 用同一版宿主检查受影响的行按钮和 Web 入口，运行时拒绝 rebuilt App.tsx。1200×800 英文浅色，[停止](qdrant/registered-candidate.png)后明确登记，[行启动](qdrant/running.png) PID 3910，49590 端口收到默认浏览器请求 200，Chrome 独立渲染，重开读取点 42，退出 0。未重跑下载与 MCP。新登记操作是原生安全差异，原版无此按钮；组件沿用 IconButton 和系统确认框的焦点、悬停、取消和禁用行为。
 - Q5.finder、Q7.finder，8988492e 的 panels 通过系统 AX 证实 Finder 分别选中 config.yaml 和 qdrant-1.18.3-start-out.log，使用私有目录见证文件，两次都关闭本次新开的窗口。此轮后续打开面板超时，开发窗口出现重建，未作为冻结验收。采样定位到辅助进程遍历文件面板。改为面板打开后启动限定 PID、文件名与目录的驱动并增加等待时间。files 首次确认了打开和保存位置，但脚本误查 config.yaml。依据 ext/flyenv-native/src/lib.rs 的 export_config，macOS 给文件名附加 -custom 后由面板补扩展名。
 - Q5.panels，176da696，files 仅补验文件面板和默认配置，退出 0。打开 Input.yaml，另存 config-custom.yaml，导出结果和输入逐字节一致，原配置仍未改变。随后在停服状态加载默认值并保存，磁盘内容等于原版模板，全程未启动该配置。Finder 和打开、保存均使用真实系统面板和 AX，未改系统设置。
+
+## 74d85565 后的界面回归
+
+macOS arm64，NSH 0.8.1，1200×800 中文浅色。独立前审对照原版 c39c72df 的 ServiceManager 和 ElProgress。独立后审复核 Module.tsx（28ed70ea）与 StaticTable.tsx（3f293ca8）、真实窗口及系统结果，要求下载断言排除 0%，加强后复核通过。
+
+- Q3.cancel，未知总量时原生不定进度指示填满轨道。共享 Static 表改为空条并显示已收字节。运行 `python3 -B tests/ui/verify-qdrant-delta.py "$Q" "$Q/shots" download`，1.19.2 从 [0 B](qdrant/starting.png) 到 [8%](qdrant/receiving.png)，断言 1–99%，取消后未发布安装。另跑 `nsh test tests/ui/StaticVersions.test.tsx --target macos` 两项通过。
+- Q1.sidebar、Q6.register、Q6.guard，同命令末参改为 direct。[停止时无常规底栏](qdrant/no-footer.png)。隔离副本 1.18.3 点启动后取消，61 个文件及登记状态不变。确认登记后[继续启动](qdrant/direct.png)，PID 8649，端口 50469，读回点 42。停止后替换快照目录，拒绝启动，仅出现[顶部中文公共错误提示](qdrant/toast.png)。未修改用户数据库。此轮仅实测 macOS arm64。

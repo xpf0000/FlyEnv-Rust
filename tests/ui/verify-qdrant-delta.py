@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="qd-delta-", dir="/tmp") as tmp:
     cfg = directory / "config/config.yaml"
     cfg.write_text(config)
     pid_file = owner / "qdrant.pid"
-    if mode in ("all", "register", "dark", "freeze"):
+    if mode in ("all", "register", "dark", "freeze", "direct"):
         proc = subprocess.Popen([binary], cwd=directory, env={"HOME": str(base), "PATH": "/usr/bin:/bin"},
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
@@ -131,11 +131,49 @@ with tempfile.TemporaryDirectory(prefix="qd-delta-", dir="/tmp") as tmp:
             proc.send_signal(signal.SIGINT)
             proc.wait(timeout=10)
         before = snapshot()
-    if mode == "dark":
-        (home / "settings.json").write_text(json.dumps(dict(locale="zh-CN", theme="dark", accent="#409eff")))
+    if mode in ("dark", "direct", "download"):
+        (home / "settings.json").write_text(json.dumps(dict(locale="zh-CN", theme="dark" if mode == "dark" else "light", accent="#409eff")))
     enter = press("nav-qdrant") + press("tab-service") + wait("select-" + key)
     with live_window("App.tsx", home, env=env, background=False, startup_timeout=900, reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload")) as step:
         step(enter)
+        if mode == "download":
+            step(press("tab-versions") + press("package-1.19.2")
+                 + 'await app.waitUntil(()=>app.texts().some(s=>s === "下载中 0 B"))\n'
+                 + f'await app.screenshot({json.dumps(str(shots / "starting.png"))})\n'
+                 + 'await app.waitUntil(()=>app.texts().some(s=>/^下载中 [1-9][0-9]?%$/.test(s)),{timeout:40000})\n'
+                 + f'await app.screenshot({json.dumps(str(shots / "receiving.png"))})\n'
+                 + press("package-1.19.2") + 'await app.waitUntil(()=>app.texts().includes("已取消"),{timeout:15000})')
+            assert not (owner / "packages/qdrant-1.19.2").exists()
+            print("Q3.progress and cancel", flush=True)
+            sys.exit(0)
+        if mode == "direct":
+            start = "service-start-" + key
+            stop = "service-stop-" + key
+            step(wait("qdrant-register") + 'expect(app.texts().includes("已停止")).toBe(false)\n'
+                 + shot("no-footer") + 'app.onDialog(()=>"取消")\n' + press(start)
+                 + 'await app.waitUntil(()=>JSON.stringify(app.dialogs()).includes("登记并启动"))\n'
+                 + wait("qdrant-register") + 'expect(app.count("id:message-error")).toBe(0)')
+            assert not pid_file.exists() and not list(owner.glob("storage-*.json")) and before == snapshot()
+            print("Q6.direct cancel", flush=True)
+            step('app.onDialog(()=>"确定")\n' + press(start) + wait(stop) + wait("qdrant-web")
+                 + 'expect(app.texts().some(s=>s.startsWith("PID "))).toBe(false)\n' + shot("direct"))
+            point(http)
+            assert len(list(owner.glob("storage-*.json"))) == 1
+            print("Q6.direct", pid_file.read_text().strip(), http, "point 42", flush=True)
+            step(press(stop) + wait(start))
+            assert not pid_file.exists()
+            # A substituted store must still fail, without a second registration prompt.
+            snapshots = directory / "snapshots"
+            snapshots.rename(directory / "original")
+            snapshots.mkdir()
+            step(press(start) + wait("message-error") + 'expect(app.count("id:message-error")).toBe(1)\n'
+                 + 'expect(app.count("id:notice-close")).toBe(0)\n'
+                 + 'expect(app.accessibility("id:message-error").label).toContain("无法核实")\n'
+                 + 'expect(Math.abs(app.layout("id:message-error").y-16)<1).toBe(true)\n'
+                 + shot("toast") + press("message-close"))
+            assert not pid_file.exists()
+            print("Q6.toast protected store", flush=True)
+            sys.exit(0)
         if mode in ("panels", "finder", "files"):
             driver = base / "driver"
             subprocess.run(["swiftc", Path(__file__).with_name("packaged-application.swift"), "-o", driver], check=True)

@@ -27,7 +27,7 @@ function Probe() {
   const source: StaticSource = {
     catalog,
     transfer,
-    active: () => transfer()?.state === "verifying",
+    active: () => transfer()?.state === "verifying" || transfer()?.state === "downloading",
     busy: () => false,
     loading: () => false,
     error: catalogError,
@@ -80,6 +80,12 @@ function Probe() {
           catalog.set([])
         }}
       />
+      <Action id="unknown" label="Unknown" onPress={() =>
+        transfer.set({ ...transfer()!, state: "downloading", bytes: 0, total: null, percent: null })} />
+      <Action id="received" label="Received" onPress={() =>
+        transfer.set({ ...transfer()!, bytes: 1024 })} />
+      <Action id="known" label="Known" onPress={() =>
+        transfer.set({ ...transfer()!, bytes: 1024, total: 4096, percent: 25 })} />
       <Action id="publish" label="Publish" onPress={publish} />
       <Text>{message()}</Text>
     </View>

@@ -11,13 +11,16 @@ import { managedArchiveSource } from "../../components/VersionManager/ManagedArc
 import { versionTabs } from "../../components/VersionManager/Navigation"
 import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
-import { fail, notify } from "../../core/Notification"
+import { messageError, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import type { Operations } from "./Wire"
 
 registerMessages("qdrant", {
   register: ["Register existing Qdrant data", "登记已有 Qdrant 数据"],
   registered: ["Data registered. Start Qdrant when ready.", "已登记数据，可手动启动 Qdrant。"],
+  startExisting: ["Register and start Qdrant?", "登记并启动 Qdrant？"],
+  unavailable: ["Cannot verify this Qdrant installation. Check its original storage and snapshots before starting.", "无法核实此安装的数据库。请检查原来的 storage 和 snapshots 目录是否完整。"],
+  occupied: ["Close the previous Qdrant instance before registering its data.", "请先关闭原 Qdrant 实例，再登记其数据。"],
   backup: ["Stop the previous server and back up this installation first. Confirm to register its local storage and snapshots with FlyEnv.", "请先停止原服务并备份此安装目录。确认后，FlyEnv 将登记其中的本地数据库和快照。"],
   out: ["Log", "日志"],
   error: ["Error Log", "错误日志"],
@@ -26,7 +29,29 @@ registerMessages("qdrant", {
   cleanup: ["Qdrant was removed. Some files remain.", "已移除 Qdrant，仍有部分文件需要清理。"],
 })
 
-function ExistingStorage(p: { client: ModuleClient<Installation, Operations>; bin: string }) {
+const cancelled = Symbol("Qdrant registration cancelled")
+
+function report(error: unknown) {
+  if (error === cancelled) return
+  if (error instanceof BackendError) {
+    if (error.code === "ownership" && error.message.startsWith("Cannot confirm Qdrant storage"))
+      return messageError(t("qdrant.unavailable"))
+    if (error.code === "inUse" && error.message.startsWith("Close the previous Qdrant instance"))
+      return messageError(t("qdrant.occupied"))
+  }
+  messageError(error)
+}
+
+type Client = ModuleClient<Installation, Operations>
+
+async function registerData(client: Client, bin: string, revision: string, active: () => boolean, start: boolean) {
+  const title = t(start ? "qdrant.startExisting" : "qdrant.register")
+  if (!active() || !await confirm(title, t("qdrant.backup") + "\n" + bin) || !active()) return false
+  await client.specific("registerStorage", { bin, revision })
+  return active()
+}
+
+function ExistingStorage(p: { client: Client; bin: string }) {
   const revision = signal<string | null>(null)
   const busy = signal(false)
   const bin = p.bin
@@ -36,19 +61,18 @@ function ExistingStorage(p: { client: ModuleClient<Installation, Operations>; bi
     const id = await p.client.specific("storagePreview", { bin })
     if (active) revision.set(id)
   }
-  void inspect().catch(error => { if (active) fail(error) })
+  void inspect().catch(error => { if (active) report(error) })
   const register = async () => {
     const id = revision()
     if (!id || busy()) return
     busy.set(true)
     try {
-      if (!await confirm(t("qdrant.register"), t("qdrant.backup") + "\n" + bin) || !active) return
-      await p.client.specific("registerStorage", { bin, revision: id })
+      if (!await registerData(p.client, bin, id, () => active, false)) return
       if (active) revision.set(null)
       notify("qdrant.registered")
     } catch (error) {
       if (active) {
-        fail(error)
+        report(error)
         revision.set(null)
         await inspect()
       }
@@ -58,7 +82,7 @@ function ExistingStorage(p: { client: ModuleClient<Installation, Operations>; bi
   }
   return <If when={!!revision()}>
     <IconButton id="qdrant-register" name="folder" label={t("qdrant.register")}
-      disabled={busy()} onPress={() => void register().catch(fail)} />
+      disabled={busy()} onPress={() => void register().catch(report)} />
   </If>
 }
 
@@ -69,7 +93,17 @@ export function createQdrantModule() {
     capabilities: ["installations", "service", "config", "logs", "versions"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("qdrant")
-    const table = serviceInstallationTable("qdrant", "Qdrant", client, current, {
+    // The table commits the selected row before control. Named startup targets
+    // use startVersion directly and cannot silently take ownership of a store.
+    const control: Client["control"] = async (action, bin) => {
+      if (action === "start") {
+        const revision = await client.specific("storagePreview", { bin })
+        if (!current() || (revision && !await registerData(client, bin, revision, current, true))) throw cancelled
+      }
+      return client.control(action, bin)
+    }
+    const table = serviceInstallationTable("qdrant", "Qdrant", { ...client, control }, current, {
+      onError: report,
       switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
     })
     const { list, provider } = table
@@ -111,14 +145,14 @@ export function createQdrantModule() {
     }
     const tabs = [
       {id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} onNavigate={navigation.choose}
+        <ServiceManager showServiceStatus={false} provider={provider} onNavigate={navigation.choose}
           tools={() => <>
             <Each of={list.current() && list.service() && !list.serviceInUse() ? [list.selected()] : []} key={bin => bin}>
               {bin => <ExistingStorage client={client} bin={bin()} />}
             </Each>
             <If when={!!member()}>
               <IconButton id="qdrant-web" name="http" success size={20} label={t("qdrant.dashboard")}
-                onPress={() => void dashboard().catch(fail)} />
+                onPress={() => void dashboard().catch(report)} />
           </If></>} />},
       {id: "versions", title: () => t("versions"), page: () =>
         <><VersionManager provider={versions} /><RemovalPrompt /></>},
