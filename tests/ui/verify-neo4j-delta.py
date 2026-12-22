@@ -19,6 +19,9 @@ neo = runpy.run_path(str(Path(__file__).with_name("verify-neo4j.py")))
 press, wait, enter, version = (neo[k] for k in ("press", "wait", "ENTER", "VERSION"))
 
 
+official_modes = ("service", "files", "logs", "reveal", "overlap", "commands")
+
+
 def host_pid():
     processes = subprocess.check_output(["ps", "-axo", "pid=,ppid=,command="], text=True)
     rows = [line.split(None, 2) for line in processes.splitlines() if len(line.split(None, 2)) == 3]
@@ -37,20 +40,21 @@ def tray_stop(step, base, ports, pid):
     neo["wait_stopped"](ports, [pid])
 
 
-def files(step, base, instance, shot):
+def files(step, base, instance, shot, mode):
     config = instance / "conf/neo4j.conf"
     log = instance / "logs/neo4j.log"
-    log.write_text("old file\n")
-    step(press("tab-logs") + wait("neo4j-log-editor") + neo["selected"]("neo4j.log") + 'await app.wait(500)')
-    old = log.with_suffix(".old")
-    log.rename(old)
-    log.write_text("rotated-日志\n")
-    step(press("log-refresh") + 'await app.wait(750)\n' + shot("rotated")
-         + 'app.onDialog(()=>"Cancel")\n' + press("log-clear") + 'await app.wait(500)')
-    assert log.read_text() == "rotated-日志\n"
-    step('app.onDialog(()=>"Confirm")\n' + press("log-clear") + 'await app.wait(600)')
-    assert log.read_bytes() == b"" and old.read_text() == "old file\n"
-    print("rotation, cancel and clear passed", flush=True)
+    if mode == "logs":
+        log.write_text("old file\n")
+        step(press("tab-logs") + wait("neo4j-log-editor") + neo["selected"]("neo4j.log") + 'await app.wait(500)')
+        old = log.with_suffix(".old")
+        log.rename(old)
+        log.write_text("rotated-日志\n")
+        step(press("log-refresh") + 'await app.wait(750)\n' + shot("rotated")
+             + 'app.onDialog(()=>"Cancel")\n' + press("log-clear") + 'await app.wait(500)')
+        assert log.read_text() == "rotated-日志\n"
+        step('app.onDialog(()=>"Confirm")\n' + press("log-clear") + 'await app.wait(600)')
+        assert log.read_bytes() == b"" and old.read_text() == "old file\n"
+        print("rotation, cancel and clear passed", flush=True)
     driver = base / "driver"
     swift = base / "panels.swift"
     source = Path(__file__).with_name("packaged-application.swift").read_text()
@@ -63,13 +67,50 @@ def files(step, base, instance, shot):
               .replace("app/qdrant/qdrant-1.18.3-start-out.log", str(log.relative_to(base)))
               .replace("let root = base.deletingLastPathComponent().deletingLastPathComponent()",
                        "let root = base" + ".deletingLastPathComponent()" * 5))
+    # Keep the verifier restricted to this process, directory and expected filenames.
+    anchor = 'guard AXUIElementPerformAction(cancel, "AXPress" as CFString)'
+    assert source.count(anchor) == 1
+    source = (source.replace('case "cancel-open-panel" where file.lastPathComponent == "Input.conf",',
+                             'case "cancel-open-panel" where file.lastPathComponent == "Input.conf", '
+                             '"export-neo-Cancel" where file.lastPathComponent == "Neo4j-Export", '
+                             '"export-neo-Replace" where file.lastPathComponent == "Neo4j-Export",')
+              .replace(anchor, """
+        if ProcessInfo.processInfo.environment["NEO_CHECK_FOLDER"] == "1" {
+            let root = URL(fileURLWithPath: identifier).deletingLastPathComponent()
+            let folder = action == "cancel-save-panel" ? root.appendingPathComponent("Neo4j-Export") : root
+            guard waitFor({ panelShowsFolder(panel, folder) }) else { exit(42) }
+            print("Reopened in", folder.lastPathComponent)
+        }
+        """ + anchor)
+              .replace('let identifier = base64Picker ?', 'let identifier = action.hasPrefix("export-neo-") ? String(action.dropFirst("export-neo-".count)) : base64Picker ?')
+              .replace('"nginx-custom.conf"', '"neo4j-custom.conf"')
+              .replace('if action == "decide-config-overwrite"', """
+if action.hasPrefix("export-neo-") && qdrantFixture != nil {
+    let result = exportPrivateConfig()
+    if result == 0 { exit(decideConfigOverwrite()) }
+    exit(result)
+}
+if action == "decide-config-overwrite" """))
+    source = source.replace('let end = Date().addingTimeInterval(12)', 'let end = Date().addingTimeInterval(32)')
+    source = source.replace('input = findElement(in: windows, matching: isFocusedInput)', """
+        if let focused = attribute(app, "AXFocusedUIElement"), CFGetTypeID(focused) == AXUIElementGetTypeID() {
+            let direct = unsafeBitCast(focused, to: AXUIElement.self)
+            if isFocusedInput(direct) { input = direct; return true }
+        }
+        input = findElement(in: windows, matching: isFocusedInput)""")
+    # A single AX traversal of a Finder panel can take longer than the default six seconds.
+    source = source.replace("let deadline = Date().addingTimeInterval(6)", "let deadline = Date().addingTimeInterval(40)")
+    source = source.replace("let navigation = navigatePanel(to: file, accepting: titles)",
+                            "let navigation = navigatePanel(to: file, accepting: titles)\n    Thread.sleep(forTimeInterval: 1.2)")
     swift.write_text(source)
     subprocess.run(["swiftc", swift, "-o", driver], check=True)
     drive = [driver, host_pid(), "nsh-app-flyenv-native-macos-host"]
-    for path, tab in [(log, "logs"), (config, "config")]:
+    if mode in ("logs", "reveal"):
+        path, tab = (log, "logs") if mode == "logs" else (config, "config")
         (path.parent / ("FlyEnv-Finder-Witness-" + base.name)).touch()
         step(press("tab-" + tab) + neo["enabled"]("log-reveal" if tab == "logs" else "config-reveal"))
         subprocess.run(drive + ["verify-finder-selection", path], check=True, timeout=75)
+        return
     original = config.read_bytes()
     incoming = base / "Input.conf"
     incoming.write_bytes(b"# imported\n" + original)
@@ -84,9 +125,23 @@ def files(step, base, instance, shot):
         step(press("config-" + action))
         subprocess.run(drive + [action + "-private-config", path], check=True, timeout=150)
         step(neo["enabled"]("config-save"))
+        step(press("config-" + action))
+        subprocess.run(drive + ["cancel-" + panel + "-panel", incoming], check=True, timeout=90,
+                       env=dict(os.environ, NEO_CHECK_FOLDER="1"))
+        step('await app.wait(500)')
     [exported] = dest.iterdir()
     assert exported.read_bytes() == incoming.read_bytes() == b"# imported\n" + original
     assert config.read_bytes() == original
+    assert exported.name == "neo4j-custom.conf"
+    exported.write_bytes(b"protected")
+    for decision in ("Cancel", "Replace"):
+        step(press("config-export"))
+        subprocess.run(drive + ["export-neo-" + decision, dest], check=True, timeout=90)
+        if decision == "Cancel":
+            subprocess.run(drive + ["cancel-save-panel", incoming], check=True, timeout=55)
+        step('await app.wait(500)')
+        assert exported.read_bytes() == (b"protected" if decision == "Cancel" else incoming.read_bytes())
+        assert config.read_bytes() == original
     step(press("config-save") + 'await app.wait(750)')
     assert config.read_bytes() == incoming.read_bytes()
 
@@ -100,6 +155,47 @@ def run_group(step, home, key, shot):
          + shot("group") + 'if (!app.count("id:nav-neo4j")) {await app.scroll("id:sidebar",850);await app.wait(350)}\n' + enter + wait("neo4j-web"))
 
 
+def commands(step, home, binary, key, java, shot):
+    step(f'await app.hover("id:note-cell-{key}")\n' + press("note-" + key) + wait("edit-note-" + key)
+         + f'await app.type("id:edit-note-{key}","Local")\nawait app.keyboard.press("enter")\nawait app.wait(700)')
+    assert "Local" in (home / "neo4j/preferences.json").read_text()
+    step('app.onDialog(()=>"Confirm")\n' + press("environment-" + key) + 'await app.wait(1500)')
+    managed = home / "command-env"
+    assert (managed / "env/neo4j").resolve(strict=True) == binary.parent.parent
+    step(f'await app.hover("id:details-{key}")\n' + wait("command-alias-" + key)
+         + f'expect(app.layout("id:command-path-{key}").y < app.layout("id:command-alias-{key}").y).toBe(true)\n'
+         + shot("menu") + press("command-alias-" + key) + press("alias-add")
+         + 'await app.type("id:alias-name","graphlocal")\n' + press("alias-save")
+         + 'await app.waitUntil(()=>!app.count("id:alias-editor"))\n' + shot("alias"))
+    profiles = managed / "profiles"
+    assert "FlyEnv managed commands" in (profiles / ".zshrc").read_text()
+    result = subprocess.check_output(
+        ["/bin/zsh", "-lic", "whence -p neo4j; whence -p graphlocal; graphlocal version"],
+        cwd=home, env={"HOME": str(home), "ZDOTDIR": str(profiles), "JAVA_HOME": str(java),
+                       "PATH": "/usr/bin:/bin"}, text=True, timeout=25)
+    selected, alias, *banner = result.strip().splitlines()
+    assert Path(selected).resolve(strict=True) == binary
+    assert Path(alias) == managed / "alias/graphlocal"
+    assert version in " ".join(banner)
+    print("private login and alias returned", banner)
+
+
+def frames(step, home, shot, binary):
+    step(enter + wait("select-" + quote(str(binary), safe="")) + neo["table_columns"]("en")
+         + neo["contains"]("Unsupported Neo4j version", 15000) + neo["contains"]("Java 21", 15000))
+    assert json.loads((home / "neo4j/preferences.json").read_text())["selected"] == str(binary)
+    for width in (1200, 800, 959, 960, 1440):
+        # Original Aside/Index.vue folds below 960 and allows manual expansion on return.
+        if width == 960:
+            step('await app.setViewport(960,800)\nawait app.wait(450)\n'
+                 + 'expect(app.layout("id:sidebar").width).toBe(45)\n' + press("sidebar-fold"))
+        step(f'await app.setViewport({width},800)\nawait app.wait(450)\n'
+             + f'expect(app.layout("id:sidebar").width).toBe({45 if width < 960 else 280})\n'
+             + shot("rows-" + str(width)))
+    step(press("tab-versions") + wait("package-2026.11.0")
+         + 'await app.scroll("id:static-catalog",9000)\n' + wait("package-5.23.0") + shot("last"))
+
+
 def check(args, base):
     home = base / "app"
     env = application_environment(base, base / "fnm", base / "nvm")
@@ -111,7 +207,21 @@ def check(args, base):
     def shot(name):
         return neo["capture"](shots, name)
 
-    if args.mode in ("service", "files"):
+    if args.mode == "missing":
+        binary = neo["version_fixture"](base / "fixtures", version)
+        neo["set_preferences"](home, [binary.parent.parent])
+        neo["appearance"](home, "en", "light")
+        env["SDKMAN_DIR"] = str(base / "no-sdkman")
+    elif args.mode == "frames":
+        bins = [neo["version_fixture"](base / "fixtures", v) for v in ("2026.11.0", version, "5.22.0")]
+        neo["set_preferences"](home, [b.parent.parent for b in bins])
+        neo["json_file"](owner / "preferences.json", dict(selected=str(base / "missing"), notes={},
+                         dirs=[str(b.parent.parent) for b in bins]))
+        neo["json_file"](owner / "cache/versions-mac-arm64.json", ["2026.11.0"] +
+                         [f"5.26.{i}" for i in range(35, -1, -1)] + ["5.23.0"])
+        neo["appearance"](home, "en", "light")
+        neo["setup_sdkman"](base, env, {21: neo["checked_java"](args.jdk, 21)})
+    elif args.mode in official_modes:
         with args.archive.open("rb") as stream:
             assert hashlib.file_digest(stream, "sha256").hexdigest() == neo["DIGEST"]
         subprocess.run(["tar", "-xzf", args.archive, "-C", base], check=True)
@@ -129,9 +239,16 @@ def check(args, base):
     else:
         neo["set_preferences"](home)
         neo["appearance"](home, "zh-CN", "dark")
-    with live_window("App.tsx", home, env=env, startup_timeout=900, background=args.mode not in ("service", "files"),
-                     reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload")) as step:
-        if args.mode not in ("service", "files"):
+    env["ZDOTDIR"] = env["HOME"]
+    with live_window("App.tsx", home, env=env, startup_timeout=900, background=args.mode not in official_modes,
+                     reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload", "Rust code changed")) as step:
+        if args.mode == "missing":
+            button = "neo4j-install-java-" + quote(str(binary), safe="")
+            step(enter + wait(button) + shot("missing") + press(button) + wait("java-tabs") + shot("java"))
+            return
+        if args.mode == "frames":
+            return frames(step, home, shot, bins[0])
+        if args.mode not in official_modes:
             button = "package-" + version
             package = owner / "packages" / ("neo4j-" + version)
             step(enter + wait("tab-static") + neo["selected"]("versions") + neo["no_sources"]()
@@ -152,10 +269,12 @@ def check(args, base):
         step(enter + wait(start) + neo["selected"]("service") + no_service_footer("Stopped") + shot("first"))
         assert json.loads((owner / "preferences.json").read_text())["selected"] == str(binary)
         java = Path(neo["requires_java"](home, binary, 21)["javaHome"])
+        if args.mode == "commands":
+            return commands(step, home, binary, key, java, shot)
         instance = owner / "instances" / hashlib.sha256(str(install).encode()).hexdigest()[:16]
-        if args.mode == "files":
+        if args.mode in ("files", "logs", "reveal"):
             step(press("tab-config") + wait("neo4j-config-editor") + neo["enabled"]("config-reveal"))
-            return files(step, base, instance, shot)
+            return files(step, base, instance, shot, args.mode)
         step('await app.setViewport(800,800)\n' + wait("service-table-scroll") + shot("compact")
              + 'const x = id => app.layout("id:service-" + id + "-heading").x\n'
              + 'const a = x("actions"), c = x("controls"), offset = x("alias")\n'
@@ -168,6 +287,19 @@ def check(args, base):
              + shot("wide") + press("sidebar-fold") + shot("folded") + press("sidebar-fold"))
         http, bolt = neo["new_ports"]()
         neo["configure_instance"](step, base, instance, http, bolt, shots)
+        if args.mode == "overlap":
+            with socket.socket() as occupant:
+                occupant.bind(("127.0.0.1", bolt))
+                occupant.listen()
+                step('await app.setViewport(960,800)\nawait app.wait(450)\n'
+                     + 'expect(app.layout("id:sidebar").width).toBe(280)\n'
+                     + press("tab-service") + wait(start) + shot("before-click")
+                     + press(start) + top_error(f"Neo4j cannot use port {bolt}", window_width=960)
+                     + shot("after-click") + press("message-close"))
+                step('await app.scroll("id:service-table-scroll",350)\nawait app.wait(500)\n'
+                     + press("neo4j-java-" + key) + wait("neo4j-java-choice-" + quote(str(java), safe=""))
+                     + shot("popup") + 'await app.keyboard.press("escape")\n')
+            return
         password = "Private-" + secrets.token_hex(12)
         client = neo["client_environment"](base, install, instance, java)
         neo["run"]([install / "bin/neo4j-admin", "dbms", "set-initial-password", password], root=install, env=client)
@@ -194,7 +326,7 @@ def check(args, base):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["cancel", "download", "service", "files"])
+    parser.add_argument("mode", choices=["cancel", "download", *official_modes, "frames", "missing"])
     parser.add_argument("shots", type=Path)
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--jdk", type=Path)

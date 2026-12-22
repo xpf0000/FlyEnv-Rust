@@ -84,7 +84,7 @@ export function createNeo4jModule(openJava: () => void) {
     provider.keepColumns = true
     provider.issueVersion = unsupportedVersion
     provider.rowColumn = {
-      label: "Java", width: 160, content: java.content,
+      label: "Java", width: 160, clipTrigger: true, content: java.content,
       issueContent: issue => unsupportedVersion(issue) ? <UnsupportedVersion /> : null,
     }
     provider.scan = async () => {

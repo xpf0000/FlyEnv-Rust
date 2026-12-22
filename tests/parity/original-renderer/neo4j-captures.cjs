@@ -36,7 +36,10 @@ module.exports = async ({ root, w, js, until, wait }) => {
     console.log("NEO4J_LAYOUT " + JSON.stringify({ name, lang, theme, viewport, boxes }))
     fs.writeFileSync(path.join(root, "original-" + name + ".png"), png)
   }
-  for (const [width, lang, theme] of [[1200, "en", "light"], [900, "zh", "dark"]]) {
+  const widths = process.env.FLYENV_CAPTURE_MODE === "service-widths"
+  const cases = widths ? [800, 959, 960, 1440].map(w => [w, "en", "light"]) :
+    [[1200, "en", "light"], [900, "zh", "dark"]]
+  for (const [width, lang, theme] of cases) {
     const capture = name => shot(lang + "-neo4j-" + name, width, lang, theme)
     w.setContentSize(width, 800)
     w.webContents.sendInputEvent({ type: "mouseMove", x: 2, y: 2 })
@@ -54,6 +57,10 @@ module.exports = async ({ root, w, js, until, wait }) => {
     assert.ok(await js(repeat(first) + ".innerText.includes('Java 21')"))
     assert.ok(await js("document.querySelector('.el-table__row:last-child').innerText.includes('Unsupported Neo4j version')"))
     assert.equal(await js("document.querySelectorAll(" + JSON.stringify(browser) + ").length"), 0)
+    if (widths) {
+      await capture("service-" + width)
+      continue
+    }
     await capture("service-stopped")
 
     await click(select)

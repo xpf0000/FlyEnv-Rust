@@ -37,7 +37,7 @@ export function createDocuments(client: ModuleClient<Installation, Operations>,
       return <Configuration editorId="neo4j-config-editor" fileCard language="ini"
         documentation="https://neo4j.com/docs/operations-manual/current/configuration/"
         document={document} missingFile={key() ? undefined : t("neo4j.configNotFound")}
-        tools={client.configTools} />
+        tools={client.configToolsFor("config")} />
     }}</Each>
   }
   function LogFiles(p: { available: boolean }) {

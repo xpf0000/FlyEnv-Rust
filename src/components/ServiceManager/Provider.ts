@@ -72,6 +72,7 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   rowColumn?: {
     label: string
     width: number
+    clipTrigger?: boolean
     content(item: Item): JSX.Element
     issueContent?(issue: InstallationIssue): JSX.Element | null
   }

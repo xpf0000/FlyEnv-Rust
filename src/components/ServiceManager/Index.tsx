@@ -165,6 +165,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const gridWidth = () => Math.max(width() - 2, versionStyle().width + 80 + (rowColumn?.width ?? 0) + optionalWidth() +
     (p.provider.service ? serviceWidth() : 0) + actionsWidth())
   const fixedOffset = () => Math.min(0, width() - 2 + scrollX() - gridWidth())
+  // Native select triggers can draw above the translated control cells.
+  const visibleColumn = (length: number) =>
+    Math.max(0, Math.min(length, length + optionalWidth() - noteWidth() + fixedOffset()))
   const fixed = (length: number): ViewStyle => fixedColumns ? {
     width: length,
     zIndex: 1,
@@ -396,9 +399,19 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         <Note bin={item().bin} notes={p.provider.notes!} />
                       </TableCell>
                     </If>
-                    {rowColumn && <TableCell style={{ width: rowColumn.width }} class="items-center">
-                      {rowColumn.content(item())}
-                    </TableCell>}
+                    {rowColumn && (rowColumn.clipTrigger ? (
+                      <TableCell style={{ width: rowColumn.width }} class="px-0 items-start">
+                        <View class="overflow-hidden" style={{ width: visibleColumn(rowColumn.width) }}>
+                          <View class="items-center" style={{ width: rowColumn.width }}>
+                            {rowColumn.content(item())}
+                          </View>
+                        </View>
+                      </TableCell>
+                    ) : (
+                      <TableCell style={{ width: rowColumn.width }} class="items-center">
+                        {rowColumn.content(item())}
+                      </TableCell>
+                    ))}
                     <If when={showComponents()}>
                       <Each of={p.provider.componentColumns ?? []}>
                         {(column) => (

@@ -12,6 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=Path("../FlyEnv"))
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--service-widths", action="store_true", help="Capture the stopped table at 800, 959, 960 and 1440 pt")
     parser.add_argument("--static-dimensions", action="store_true",
                         help="Measure the original Static table at supported narrow widths")
     args = parser.parse_args()
@@ -35,7 +36,8 @@ def main():
             (base / f"composer-{suffix}").symlink_to(HERE / fixture)
         composer.RESOURCES = base
         output = args.screenshots_dir.resolve()
-        composer.capture(args.original_checkout.resolve(), output, capture_module="neo4j")
+        composer.capture(args.original_checkout.resolve(), output, capture_module="neo4j",
+                         capture_mode="service-widths" if args.service_widths else None)
         transcript = output / "neo4j-renderer.log"
         (output / "composer-renderer.log").rename(transcript)
         lines = transcript.read_text().splitlines(keepends=True)
