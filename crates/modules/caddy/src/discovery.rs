@@ -87,7 +87,8 @@ impl InstallationProvider for CaddyModule {
                     &candidate.bin,
                     match self.engine {
                         Engine::Caddy => "caddy/version/2",
-                        Engine::FrankenPhp => "frankenphp/components/1",
+                        // The first rule could cache a partial Caddy version at a stream boundary.
+                        Engine::FrankenPhp => "frankenphp/components/2",
                     },
                     || permit.check(),
                     |value: &String| match self.engine {
@@ -103,8 +104,9 @@ impl InstallationProvider for CaddyModule {
                             Duration::from_secs(5),
                         )?;
                         if self.engine == Engine::FrankenPhp {
+                            // Legacy binVersionRaw concatenates stdout and stderr verbatim.
                             let banner = format!(
-                                "{} {}",
+                                "{}{}",
                                 String::from_utf8_lossy(&result.stdout),
                                 String::from_utf8_lossy(&result.stderr)
                             );
