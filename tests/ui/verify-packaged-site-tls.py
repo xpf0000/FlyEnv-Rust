@@ -75,11 +75,11 @@ def verify(app, nginx, caddy, base):
 
     with ExitStack() as sockets:
         ports = []
-        for _ in range(5):
+        for _ in range(4):
             reserved = sockets.enter_context(socket.socket())
             reserved.bind(('127.0.0.1', 0))
             ports.append(reserved.getsockname()[1])
-    nginx_http, nginx_https, caddy_http, caddy_https, nginx_base = ports
+    nginx_http, nginx_https, caddy_http, caddy_https = ports
     settings = home / 'hosts/host.json'
     assert json.loads(settings.read_text()) == []
     host = 'certificate.test'
@@ -115,12 +115,8 @@ def verify(app, nginx, caddy, base):
             assert secret.stat().st_mode & 0o777 == 0o600
         root_bytes, leaf_bytes = root.read_bytes(), leaf.read_bytes()
         leaf_der = ssl.PEM_cert_to_DER_cert(leaf_bytes.decode())
-        for conf, before, port in [
-            (home / 'nginx/common/conf/nginx.conf', '127.0.0.1:18088', nginx_base),
-        ]:
-            text = conf.read_text()
-            assert text.count(before) == 1
-            conf.write_text(text.replace(before, f'127.0.0.1:{port}', 1))
+        conf = home / 'nginx/common/conf/nginx.conf'
+        assert '127.0.0.1:18088' not in conf.read_text()
         for module, row in rows.items():
             drive(pid, 'press', 'nav-' + module)
             drive(pid, 'press', 'tab-service')

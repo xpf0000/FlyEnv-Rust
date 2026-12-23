@@ -8,7 +8,13 @@ mod download;
 mod module;
 pub use module::MANIFEST;
 mod files;
+#[cfg(target_os = "macos")]
+const FACTORY: &str = include_str!("macos/nginx.conf");
+#[cfg(not(target_os = "macos"))]
+const FACTORY: &str = include_str!("nginx.conf");
 mod preferences;
+#[cfg(target_os = "macos")]
+mod prepare;
 mod scan;
 mod service;
 mod sites;
@@ -70,9 +76,7 @@ impl NginxModule {
         if !owned.initialized()? {
             let conf = root.join("common/conf/nginx.conf");
             if !conf.try_exists()? {
-                let mut tmp = tempfile::NamedTempFile::new_in(root.join("common/conf"))?;
-                tmp.write_all(include_bytes!("nginx.conf"))?;
-                tmp.persist_noclobber(conf).map_err(|e| e.error)?;
+                files::install_factory(&conf)?;
             }
             owned.mark_initialized()?;
         }

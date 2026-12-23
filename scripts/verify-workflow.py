@@ -42,11 +42,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-") as directory:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    template = (root / "crates/modules/nginx/src/nginx.conf").read_text()
-    draft = "# UI verification\n" + template.replace(":18088", f":{port}")
+    sample = (root / "crates/modules/nginx/src/nginx.conf").read_text()
+    template = (root / "crates/modules/nginx/src/macos/nginx.conf").read_text()
+    draft = "# UI verification\n" + sample.replace(":18088", f":{port}")
     env = dict(os.environ, FLYENV_POC_HOME=str(home))
     run_steps((evidence / "common-fields.steps").read_text(), env, "Nginx common configuration")
-    assert config.read_text() == template.replace("keepalive_timeout 60;", "keepalive_timeout 137;"), (
+    assert config.read_text() == template.replace("keepalive_timeout 120;", "keepalive_timeout 137;"), (
         "Editing one common field must save exactly that directive"
     )
     print("Verified the common field and all surrounding file contents on disk.", flush=True)
@@ -54,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-") as directory:
 await app.waitFor("id:common-keepalive_timeout")
 expect(app.value("id:common-keepalive_timeout")).toBe("137")
 await app.press("id:config-default")
-await app.waitUntil(() => app.value("id:common-keepalive_timeout") === "60")
+await app.waitUntil(() => app.value("id:common-keepalive_timeout") === "120")
 await app.press("id:config-save")
 await app.waitUntil(() => app.texts().some(v => v.startsWith("Saved")))
 await app.press("id:notice-close")
@@ -64,7 +65,7 @@ await app.waitFor("id:config-overview")''', env, "restore common view and save t
     assert config.read_text() == template, "Default template was not persisted"
     if args.common_fields_only:
         # Values visible in the supplied Common screenshot, isolated from application defaults.
-        fixture = template.replace("    keepalive_timeout 60;", "\n".join([
+        fixture = sample.replace("    keepalive_timeout 60;", "\n".join([
             "    keepalive_timeout 600;", "    gzip on;", "    client_max_body_size 500m;",
             "    server_names_hash_bucket_size 128;", "    server_names_hash_max_size 512;",
         ]))

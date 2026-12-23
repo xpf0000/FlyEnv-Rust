@@ -190,8 +190,9 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         port = hold.getsockname()[1]
     prefix = home / 'nginx/common'
     conf = prefix / 'conf/nginx.conf'
-    template = (ROOT / 'crates/modules/nginx/src/nginx.conf').read_text()
-    draft = template.replace(':18088', f':{port}').replace('FlyEnv Native PoC', 'FlyEnv release proof')
+    sample = (ROOT / 'crates/modules/nginx/src/nginx.conf').read_text()
+    template = (ROOT / 'crates/modules/nginx/src/macos/nginx.conf').read_text()
+    draft = sample.replace(':18088', f':{port}').replace('FlyEnv Native PoC', 'FlyEnv release proof')
     if check_live_log_clear or check_log_rotation:
         empty = base / 'empty-site'
         empty.mkdir()

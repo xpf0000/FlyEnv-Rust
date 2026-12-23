@@ -17,6 +17,20 @@ fn call(app: &AppContext, route: &str, args: Value) -> Value {
     )
     .unwrap()
 }
+// Keep the extra, non-site listener explicit on macOS.
+fn with_base_listener(text: &str, port: u16) -> String {
+    if cfg!(target_os = "macos") {
+        assert!(!text.contains("127.0.0.1:18088"));
+        text.replacen(
+            "http {",
+            &format!("http {{\n    server {{\n        listen 127.0.0.1:{port};\n        return 200;\n    }}"),
+            1,
+        )
+    } else {
+        text.replace("127.0.0.1:18088", &format!("127.0.0.1:{port}"))
+    }
+}
+
 fn port() -> u16 {
     TcpListener::bind(("127.0.0.1", 0))
         .unwrap()
@@ -173,7 +187,7 @@ fn native_sites_stage_static_tls_and_active_php_by_id_and_keep_other_sites_on_co
     call(
         &app,
         "nginx.configSave",
-        json!({"revision":config["revision"],"text":text.replace("18088",&p[3].to_string())}),
+        json!({"revision":config["revision"],"text":with_base_listener(text, p[3])}),
     );
     let initial = call(&app, "nginx.startVersion", json!({"bin":nginx}));
     assert_eq!(initial["state"], "running");
@@ -507,7 +521,7 @@ fn apache_and_nginx_named_sites_share_roots_with_owned_tls_and_fastcgi() {
     call(
         &app,
         "nginx.configSave",
-        json!({"revision":cfg["revision"],"text":cfg["text"].as_str().unwrap().replace("127.0.0.1:18088",&format!("127.0.0.1:{}",ports[1]))}),
+        json!({"revision":cfg["revision"],"text":with_base_listener(cfg["text"].as_str().unwrap(), ports[1])}),
     );
     let alpha_id = alpha["items"][0]["id"].as_str().unwrap().to_owned();
     let beta = save(&alpha["revision"], None, payload("beta.test", &b));
@@ -1176,7 +1190,7 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
         "nginx.configSave",
         json!({
             "revision":config["revision"],
-            "text":config["text"].as_str().unwrap().replace("18088", &base_port.to_string())
+            "text":with_base_listener(config["text"].as_str().unwrap(), base_port)
         }),
     );
     assert_eq!(
@@ -1192,6 +1206,21 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
         .request("/")
     };
     assert_eq!(fetch("one.private.test"), "certificate fixture");
+    #[cfg(target_os = "macos")]
+    {
+        let before = call(&app, "nginx.configRead", json!({}));
+        let backup = Path::new(before["path"].as_str().unwrap()).with_file_name("nginx.conf.default");
+        let bytes = fs::read(&backup).unwrap();
+        let draft = call(&app, "nginx.configDefault", json!({}));
+        assert_eq!(call(&app, "nginx.configRead", json!({})), before);
+        let retry = call(&app, "nginx.configDefault", json!({}));
+        assert_eq!(draft, retry);
+        assert_eq!(draft.as_str().unwrap().matches("include flyenv-sites.conf;").count(), 1);
+        call(&app, "nginx.configSave", json!({"revision":before["revision"], "text":retry}));
+        assert_eq!(call(&app, "nginx.restart", json!({"bin":nginx}))["state"], "running");
+        assert_eq!(fetch("one.private.test"), "certificate fixture");
+        assert_eq!(fs::read(&backup).unwrap(), bytes);
+    }
     let updated = call(
         &app,
         "hosts.ext.saveSite",
@@ -1345,7 +1374,7 @@ fn php_create_rewrite_reaches_front_controller_only_for_its_site() {
         &app,
         "nginx.configSave",
         json!({"revision":config["revision"],
-        "text":config["text"].as_str().unwrap().replace("18088",&other.to_string())}),
+        "text":with_base_listener(config["text"].as_str().unwrap(), other)}),
     );
     assert_eq!(
         call(&app, "nginx.startVersion", json!({"bin":nginx}))["state"],

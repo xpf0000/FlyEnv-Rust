@@ -35,3 +35,58 @@ impl NginxModule {
         )
     }
 }
+
+// Publish the main document last. A partial first launch may already have
+// installed some of the support files. Never replace those on retry.
+pub(super) fn install_factory(main: &Path) -> Result<()> {
+    fn publish(path: &Path, bytes: &[u8]) -> Result<()> {
+        let mut tmp = tempfile::NamedTempFile::new_in(
+            path.parent()
+                .ok_or_else(|| Error::new("path", "Missing configuration directory"))?,
+        )?;
+        tmp.write_all(bytes)?;
+        tmp.persist_noclobber(path).map_err(|error| error.error)?;
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let support = |name: &str, bytes: &[u8]| -> Result<()> {
+            let path = main.with_file_name(name);
+            if path.is_symlink() || path.try_exists()? {
+                flyenv_core::files::checked_private_file(
+                    &path,
+                    main.parent()
+                        .ok_or_else(|| Error::new("path", "Missing configuration directory"))?,
+                )?;
+                return Ok(());
+            }
+            publish(&path, bytes)
+        };
+        // static/zip/macOS/nginx-common.zip contains identical .default copies.
+        macro_rules! asset {
+            ($name:literal) => {
+                ($name, include_bytes!(concat!("macos/", $name)).as_slice())
+            };
+        }
+        for (name, bytes) in [
+            asset!("fastcgi.conf"),
+            asset!("fastcgi_params"),
+            asset!("mime.types"),
+            asset!("scgi_params"),
+            asset!("uwsgi_params"),
+        ] {
+            support(name, bytes)?;
+            support(&format!("{name}.default"), bytes)?;
+        }
+        for (name, bytes) in [
+            asset!("koi-utf"),
+            asset!("koi-win"),
+            asset!("win-utf"),
+            asset!("pathinfo.conf"),
+        ] {
+            support(name, bytes)?;
+        }
+        support("nginx.conf.default", FACTORY.as_bytes())?;
+    }
+    publish(main, FACTORY.as_bytes())
+}

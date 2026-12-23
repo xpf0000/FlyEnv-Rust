@@ -9,6 +9,10 @@ use std::{io::ErrorKind, process::Command, time::Duration};
 const SITE_INCLUDE: &str = "include flyenv-sites.conf;";
 const DEFAULT: &str = include_str!("nginx.conf");
 
+pub(super) fn with_site_include(text: &str) -> String {
+    text.replacen("http {\n", &format!("http {{\n    {SITE_INCLUDE}\n"), 1)
+}
+
 pub struct SiteConfiguration {
     pub content: String,
     pub warnings: Vec<String>,
@@ -86,10 +90,10 @@ impl NginxModule {
                 && words.next().is_none()
         });
         let can_upgrade = !includes_exist
-            && config.text == DEFAULT
+            && (config.text == FACTORY || config.text == DEFAULT)
             && !sites.content.is_empty()
             && fs::read(files::checked_private_file(&self.config(), &self.root)?)?
-                == DEFAULT.as_bytes();
+                == config.text.as_bytes();
         if !uses_sites && !can_upgrade {
             return if required && !sites.content.is_empty() {
                 Err(Error::new(
@@ -141,10 +145,7 @@ impl NginxModule {
                 .map_err(|error| error.error)?;
         }
         if can_upgrade {
-            let modified =
-                config
-                    .text
-                    .replacen("http {\n", &format!("http {{\n    {SITE_INCLUDE}\n"), 1);
+            let modified = with_site_include(&config.text);
             if let Err(error) =
                 files::save_private_config(&self.config(), &self.root, &modified, &config.revision)
             {

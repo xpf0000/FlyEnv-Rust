@@ -45,9 +45,7 @@ fn saved_restarts_preserve_the_owned_master_boundary_on_stop_failure_and_shutdow
     let upstream = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     upstream.set_nonblocking(true).unwrap();
     let original = call(&app, "nginx.configRead", json!({}));
-    let text = original["text"]
-        .as_str()
-        .unwrap()
+    let text = include_str!("../../modules/nginx/src/nginx.conf")
         .replace(":18088", &format!(":{port}"))
         .replace(
             "location / {",

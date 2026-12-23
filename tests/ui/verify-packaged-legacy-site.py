@@ -29,12 +29,6 @@ def request(name, port, path, *, status_only=False):
     ], text=True)
 
 
-def local_port(path, original, port):
-    text = path.read_text()
-    assert text.count(original) == 1, path
-    path.write_text(text.replace(original, f'127.0.0.1:{port}', 1))
-
-
 def verify(app, nginx, caddy, fpm, replacement, base):
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     program = app / 'Contents/MacOS' / info['CFBundleExecutable']
@@ -100,11 +94,11 @@ def verify(app, nginx, caddy, fpm, replacement, base):
 
     with ExitStack() as sockets:
         ports = []
-        for _ in range(5):
+        for _ in range(4):
             reserved = sockets.enter_context(socket.socket())
             reserved.bind(('127.0.0.1', 0))
             ports.append(reserved.getsockname()[1])
-    nginx_site, caddy_site, nginx_static, caddy_static, nginx_base = ports
+    nginx_site, caddy_site, nginx_static, caddy_static = ports
 
     file = home / 'hosts/host.json'
     assert json.loads(file.read_text()) == []
@@ -136,7 +130,7 @@ def verify(app, nginx, caddy, fpm, replacement, base):
         assert file.read_bytes() == original
         drive(child, 'press', 'site-apply')
         await_result(lambda: 'include flyenv-sites.conf;' in nginx_conf.read_text(), 'Nginx did not stage the site include')
-        local_port(nginx_conf, '127.0.0.1:18088', nginx_base)
+        assert '127.0.0.1:18088' not in nginx_conf.read_text()
         for module in ('nginx', 'caddy'):
             start(child, module)
 

@@ -77,8 +77,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         subprocess.run([args.openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                         "-subj", "/CN=first.test", "-addext", "subjectAltName=DNS:first.test,DNS:renamed.test,DNS:alias.test",
                         "-keyout", key, "-out", crt], env=env, check=True, capture_output=True)
-    first, second, secure, base_port, apache_http, apache_tls, apache_base = (port() for _ in range(7))
-    assert len({first, second, secure, base_port, apache_http, apache_tls, apache_base}) == 7
+    first, second, secure, apache_http, apache_tls, apache_base = (port() for _ in range(6))
+    assert len({first, second, secure, apache_http, apache_tls, apache_base}) == 6
 
     def request(name, number, certificate=None):
         scheme = "https" if certificate else "http"
@@ -131,7 +131,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
             assert key.stat().st_mode & 0o077 == 0
         nginx_conf = state / "nginx/common/conf/nginx.conf"
         assert "include flyenv-sites.conf;" in nginx_conf.read_text()
-        nginx_conf.write_text(nginx_conf.read_text().replace("127.0.0.1:18088", f"127.0.0.1:{base_port}"))
+        assert "127.0.0.1:18088" not in nginx_conf.read_text()
         steps(wait("nav-nginx") + click("nav-nginx") + wait("nginx-tabs") + click("tab-service")
               + wait("select-" + target) + click("select-" + target)
               + wait("service-start-" + target) + click("service-start-" + target) + wait("service-stop-" + target))

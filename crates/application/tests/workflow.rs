@@ -43,7 +43,7 @@ fn with_port(b: &TestClient, port: u16) -> Value {
     call(
         b,
         "configSave",
-        json!({"text":c["text"].as_str().unwrap().replace("127.0.0.1:18088",&format!("127.0.0.1:{port}")),"revision":c["revision"]}),
+        json!({"text":include_str!("../../modules/nginx/src/nginx.conf").replace("127.0.0.1:18088",&format!("127.0.0.1:{port}")),"revision":c["revision"]}),
     )
 }
 fn request(port: u16) -> String {
@@ -653,4 +653,62 @@ fn existing_unowned_directories_are_preserved() {
     assert!(opened.is_err());
     assert_eq!(fs::read_to_string(path).unwrap(), "preserve\n");
     assert!(!root.path().join("nginx/instance.lock").exists());
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires a locally installed nginx"]
+fn macos_factory_and_legacy_startup() {
+    let root = tempdir().unwrap();
+    let b = TestClient::open(root.path().into()).unwrap();
+    let bin = call(&b, "scan", Value::Null)[0]["bin"].clone();
+    let args = json!({"bin":bin});
+    let original = call(&b, "configRead", json!({}));
+    let template = original["text"].as_str().unwrap();
+    assert_eq!(call(&b, "configDefault", json!({})), template);
+    let running = call(&b, "start", args.clone());
+    assert_eq!(running["state"], "running");
+    let sockets = std::process::Command::new("/usr/sbin/lsof")
+        .args([
+            "-a",
+            "-p",
+            &running["pid"].to_string(),
+            "-iTCP",
+            "-sTCP:LISTEN",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(sockets.status.code(), Some(1));
+    assert!(sockets.stdout.is_empty() && sockets.stderr.is_empty());
+    call(&b, "stop", args.clone());
+    assert_eq!(call(&b, "configRead", json!({})), original);
+    let old = template.replace("    proxy_temp_path run/proxy_temp;\n", "");
+    let saved = call(
+        &b,
+        "configSave",
+        json!({"revision":original["revision"],"text":old}),
+    );
+    call(&b, "check", args.clone());
+    assert_eq!(
+        call(&b, "configRead", json!({}))["revision"],
+        saved["revision"]
+    );
+    assert_eq!(call(&b, "start", args.clone())["state"], "running");
+    call(&b, "stop", args);
+    let repaired = call(&b, "configRead", json!({}));
+    assert_eq!(
+        repaired["text"]
+            .as_str()
+            .unwrap()
+            .matches("proxy_temp_path run/proxy_temp;")
+            .count(),
+        1
+    );
+    assert_eq!(
+        repaired["text"]
+            .as_str()
+            .unwrap()
+            .replace("    proxy_temp_path run/proxy_temp;\n", ""),
+        old
+    );
 }

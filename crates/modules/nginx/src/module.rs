@@ -69,7 +69,18 @@ impl CheckProvider for NginxModule {
 
 impl ConfigProvider for NginxModule {
     fn default_text(&self) -> Result<Option<String>> {
-        Ok(Some(include_str!("nginx.conf").to_owned()))
+        #[cfg(target_os = "macos")]
+        {
+            let path = self.config().with_file_name("nginx.conf.default");
+            if !path.is_symlink() && !path.try_exists()? {
+                return Ok(None);
+            }
+            let file = flyenv_core::files::checked_private_file(&path, &self.root)?;
+            let text = flyenv_core::files::read_config(&file, &self.root)?.text;
+            self.restore_template(text).map(Some)
+        }
+        #[cfg(not(target_os = "macos"))]
+        Ok(Some(crate::FACTORY.to_owned()))
     }
     fn read(&self) -> Result<ConfigFile> {
         self.read_config()
@@ -199,5 +210,44 @@ fn managed_files_nginx_does_not_recreate_missing_documents() -> Result<()> {
     );
     assert!(!config.exists());
     assert_eq!(std::fs::read_dir(module.prefix().join("logs"))?.count(), 0);
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_factory_and_restore_are_private_and_preserve_edits() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let module = NginxModule::open(temp.path().into())?;
+    let main = module.config();
+    let default = main.with_file_name("nginx.conf.default");
+    let text = std::fs::read_to_string(&main)?;
+    assert!(text.contains("keepalive_timeout 120;"));
+    assert!(
+        !text
+            .lines()
+            .any(|line| line.trim_start().starts_with("listen "))
+    );
+    assert_eq!(std::fs::read_to_string(&default)?, text);
+    assert_eq!(
+        std::fs::metadata(main.with_file_name("mime.types"))?.len(),
+        5231
+    );
+    assert!(main.with_file_name("fastcgi_params").is_file());
+    let staged = crate::sites::with_site_include(&text);
+    std::fs::write(&main, &staged)?;
+    assert_eq!(module.default_text()?, Some(staged));
+    std::fs::write(&main, "# custom")?;
+    std::fs::write(&default, "# custom default")?;
+    drop(module);
+    let reopened = NginxModule::open(temp.path().into())?;
+    assert_eq!(
+        reopened.default_text()?.as_deref(),
+        Some("# custom default")
+    );
+    assert_eq!(std::fs::read_to_string(&main)?, "# custom");
+    std::fs::remove_file(&default)?;
+    assert_eq!(reopened.default_text()?, None);
+    std::os::unix::fs::symlink(&main, &default)?;
+    assert!(reopened.default_text().is_err());
     Ok(())
 }

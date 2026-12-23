@@ -103,6 +103,8 @@ impl NginxModule {
         }
         let executable = executable.ok_or_else(|| Error::new("argument", "bin"))?;
         let bin = self.selected(executable)?;
+        #[cfg(target_os = "macos")]
+        self.prepare_temp_paths()?;
         // Check before stopping a running service on restart.
         let (_, site_ports) = self.validate(&bin).inspect_err(|e| {
             if let Ok(mut s) = self.service.lock()
