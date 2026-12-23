@@ -1,0 +1,9 @@
+{
+  "target": "module.nginx",
+  "behavior": "nginx.goal.log-prepare",
+  "scope": "NG09 用户明确移除 Nginx 启动与重启的日志目录预扫和 root 日志备份，保留关键文件保护并提示实际失败原因",
+  "approvedBy": "user",
+  "source": "2026-12-23 Nginx 单目标任务，用户对临时 root 日志样本授权请求的直接答复",
+  "decision": "REMOVE",
+  "statement": "原版启动时会备份当前用户无法写入的 root 日志。这个去掉吧. 不需要这个逻辑了. 启动失败就给出失败原因提示."
+}

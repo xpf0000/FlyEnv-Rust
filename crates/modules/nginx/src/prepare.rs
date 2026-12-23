@@ -207,3 +207,29 @@ fn restore_finds_only_direct_site_includes() {
         assert!(!inspect(text).is_some_and(|http| http.sites));
     }
 }
+
+impl NginxModule {
+    pub(super) fn prepare_php(&self, versions: &[u32]) -> Result<()> {
+        let mut seen = BTreeSet::new();
+        let dir = self.prefix().join("conf");
+        for &version in versions {
+            if version == 0 || !seen.insert(version) {
+                continue;
+            }
+            let target = dir.join(format!("enable-php-{version}.conf"));
+            if target.is_symlink() || target.try_exists()? {
+                continue;
+            }
+            if dir.canonicalize()? != dir {
+                return Err(Error::new("ownership", dir.display()));
+            }
+            // Legacy user includes only. Managed sites use the PHP owner's socket.
+            let content =
+                include_str!("macos/enable-php.conf").replace("##VERSION##", &version.to_string());
+            let mut file = tempfile::NamedTempFile::new_in(&dir)?;
+            file.write_all(content.as_bytes())?;
+            file.persist_noclobber(target).map_err(|err| err.error)?;
+        }
+        Ok(())
+    }
+}

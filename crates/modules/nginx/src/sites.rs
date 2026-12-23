@@ -13,8 +13,15 @@ pub(super) fn with_site_include(text: &str) -> String {
     text.replacen("http {\n", &format!("http {{\n    {SITE_INCLUDE}\n"), 1)
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum SiteAction {
+    Apply,
+    Check,
+    Start,
+}
+
 pub struct SiteConfiguration {
-    pub content: String,
+    pub content: flyenv_module_api::sites::NginxSiteText,
     pub warnings: Vec<String>,
     pub ports: BTreeSet<u16>,
 }
@@ -60,11 +67,21 @@ impl NginxModule {
         self
     }
 
-    pub(crate) fn prepare_sites(&self, required: bool) -> Result<PreparedSites> {
-        let Some(source) = &self.sites else {
-            return Ok(PreparedSites::default());
-        };
-        let Some(sites) = source()? else {
+    pub(super) fn prepare_sites(&self, action: SiteAction) -> Result<PreparedSites> {
+        let sites = self
+            .sites
+            .as_ref()
+            .map(|source| source())
+            .transpose()?
+            .flatten();
+        #[cfg(target_os = "macos")]
+        if action == SiteAction::Start {
+            if let Some(sites) = &sites {
+                self.prepare_php(&sites.content.php_versions)?;
+            }
+            self.prepare_temp_paths()?;
+        }
+        let Some(sites) = sites else {
             return Ok(PreparedSites::default());
         };
         let _write = lock(&self.file_write)?;
@@ -91,11 +108,11 @@ impl NginxModule {
         });
         let can_upgrade = !includes_exist
             && (config.text == FACTORY || config.text == DEFAULT)
-            && !sites.content.is_empty()
+            && !sites.content.include.is_empty()
             && fs::read(files::checked_private_file(&self.config(), &self.root)?)?
                 == config.text.as_bytes();
         if !uses_sites && !can_upgrade {
-            return if required && !sites.content.is_empty() {
+            return if action == SiteAction::Apply && !sites.content.include.is_empty() {
                 Err(Error::new(
                     "siteInclude",
                     "Add include flyenv-sites.conf; inside the http block to load managed sites",
@@ -129,17 +146,17 @@ impl NginxModule {
         if includes_exist {
             let owned = files::checked_private_file(&include, &self.root)?;
             let previous = files::read_config(&owned, &self.root)?;
-            if previous.text != sites.content {
+            if previous.text != sites.content.include {
                 files::save_private_config(
                     &include,
                     &self.root,
-                    &sites.content,
+                    &sites.content.include,
                     &previous.revision,
                 )?;
             }
         } else {
             let mut file = tempfile::NamedTempFile::new_in(include.parent().unwrap_or(&self.root))?;
-            file.write_all(sites.content.as_bytes())?;
+            file.write_all(sites.content.include.as_bytes())?;
             file.as_file().sync_all()?;
             file.persist_noclobber(&include)
                 .map_err(|error| error.error)?;
@@ -150,9 +167,11 @@ impl NginxModule {
                 files::save_private_config(&self.config(), &self.root, &modified, &config.revision)
             {
                 if let Ok(owned) = files::checked_private_file(&include, &self.root)
-                    && fs::read(&owned).is_ok_and(|content| content == sites.content.as_bytes())
+                    && fs::read(&owned)
+                        .is_ok_and(|content| content == sites.content.include.as_bytes())
+                    && let Err(cleanup) = fs::remove_file(owned)
                 {
-                    let _ = fs::remove_file(owned);
+                    tracing::warn!("Could not remove staged Nginx include: {cleanup}");
                 }
                 return Err(error);
             }
@@ -165,7 +184,7 @@ impl NginxModule {
 
     pub fn apply_sites(&self) -> Result<(Vec<String>, bool)> {
         let state = self.status()?;
-        let prepared = self.prepare_sites(true)?;
+        let prepared = self.prepare_sites(SiteAction::Apply)?;
         let staged = state.state != Phase::Running && !prepared.ports.is_empty();
         if state.state == Phase::Running {
             let bin = state

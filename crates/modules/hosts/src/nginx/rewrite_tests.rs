@@ -22,7 +22,7 @@ fn render(list: &SiteList) -> String {
         ))
     });
     assert!(sites.warnings.is_empty(), "{:?}", sites.warnings);
-    sites.text
+    sites.text.include
 }
 
 #[test]

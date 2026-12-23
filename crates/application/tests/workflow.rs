@@ -794,3 +794,121 @@ fn factory_mime_types_are_effective() {
     }
     call(&b, "stop", json!({"bin":bin}));
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires an installed nginx"]
+fn startup_prepares_only_legacy_php_sites_and_preserves_local_logs() {
+    let temp = tempdir().unwrap();
+    let b = TestClient::open(temp.path().into()).unwrap();
+    let bin = call(&b, "scan", Value::Null)[0]["bin"].clone();
+    let args = json!({"bin":bin});
+    let hosts = temp.path().join("hosts/host.json");
+    b.route("hosts.ext.sites", json!({})).unwrap();
+    let rows = json!([
+        {"id":1,"phpVersion":83,"type":"php"},
+        {"id":2,"phpVersion":83},
+        {"id":3,"phpVersion":82},
+        {"id":4,"phpVersion":81,"type":"node"},
+        {"id":5,"phpVersion":80,"legacyReview":true},
+        {"id":6,"phpVersion":0},
+        {"id":7,"phpVersion":"79"},
+        {"id":8},
+        {"id":9,"phpVersion":78}
+    ]);
+    fs::write(&hosts, rows.to_string()).unwrap();
+    let prefix = temp.path().join("nginx/common");
+    let include = |minor| prefix.join(format!("conf/enable-php-{minor}.conf"));
+    let outside = temp.path().join("unmanaged");
+    std::os::unix::fs::symlink(&outside, include(78)).unwrap();
+    fs::write(include(82), "# preserve").unwrap();
+    let log = prefix.join("logs/custom.log");
+    use std::os::unix::fs::PermissionsExt;
+    fs::write(&log, "old").unwrap();
+    fs::set_permissions(&log, fs::Permissions::from_mode(0o400)).unwrap();
+    call(&b, "check", args.clone());
+    assert!(!include(83).exists());
+    let access = prefix.join("logs/access.log");
+    fs::write(&access, "existing log").unwrap();
+    fs::set_permissions(&access, fs::Permissions::from_mode(0o400)).unwrap();
+    let failure = b.dispatch("start", args.clone()).unwrap_err();
+    assert_eq!(failure.code, "permission", "{failure:?}");
+    assert!(
+        failure.message.contains("access.log") && failure.message.contains("Permission denied"),
+        "{failure:?}"
+    );
+    assert_eq!(fs::read_to_string(&access).unwrap(), "existing log");
+    assert!(fs::read_dir(prefix.join("logs")).unwrap().all(|e| {
+        !e.unwrap()
+            .file_name()
+            .to_string_lossy()
+            .contains(".previous-")
+    }));
+    fs::set_permissions(&access, fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(fs::read_to_string(&log).unwrap(), "old");
+    assert_eq!(fs::read_to_string(include(82)).unwrap(), "# preserve");
+    let snippet = fs::read_to_string(include(83)).unwrap();
+    assert!(snippet.contains("phpwebstudy-php-cgi-83.sock"));
+    assert!(!snippet.contains("##VERSION##"));
+    for other in [81, 80, 79, 0] {
+        assert!(!include(other).exists());
+    }
+
+    let write_only = prefix.join("logs/write-only");
+    fs::write(&write_only, "preserve").unwrap();
+    fs::set_permissions(&write_only, fs::Permissions::from_mode(0o200)).unwrap();
+
+    let conf = prefix.join("conf/nginx.conf");
+    let mixed = fs::read_to_string(&conf)
+        .unwrap()
+        .replacen("http {\n", "http {\r\n", 1)
+        .replace("    proxy_temp_path run/proxy_temp;\n", "");
+    fs::write(&conf, &mixed).unwrap();
+    fs::write(include(83), "# custom").unwrap();
+    let running = call(&b, "start", args.clone());
+    assert_eq!(running["state"], "running");
+    fs::set_permissions(&access, fs::Permissions::from_mode(0o400)).unwrap();
+    let failure = b.dispatch("restart", args.clone()).unwrap_err();
+    assert_eq!(failure.code, "permission");
+    assert!(failure.message.contains("access.log"));
+    let current = call(&b, "status", Value::Null);
+    assert_eq!(current["state"], "running");
+    assert_eq!(current["pid"], running["pid"]);
+    assert_eq!(fs::read_to_string(&access).unwrap(), "existing log");
+    fs::set_permissions(&access, fs::Permissions::from_mode(0o600)).unwrap();
+    call(&b, "stop", args);
+    assert!(include(78).is_symlink() && !outside.exists());
+    fs::set_permissions(&write_only, fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(fs::read_to_string(write_only).unwrap(), "preserve");
+    assert_eq!(fs::read_to_string(log).unwrap(), "old");
+    assert_eq!(fs::read_to_string(conf).unwrap(), mixed);
+    assert_eq!(fs::read_to_string(include(83)).unwrap(), "# custom");
+    assert_eq!(fs::read_to_string(hosts).unwrap(), rows.to_string());
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires an installed nginx"]
+fn startup_protects_live_pid_and_refuses_redirected_log() {
+    let temp = tempdir().unwrap();
+    let b = TestClient::open(temp.path().into()).unwrap();
+    let bin = call(&b, "scan", Value::Null)[0]["bin"].clone();
+    let args = json!({"bin":bin});
+    let logs = temp.path().join("nginx/common/logs");
+    let pidfile = logs.join("nginx.pid");
+    let owner = std::process::id().to_string();
+    fs::write(&pidfile, &owner).unwrap();
+    let err = b.dispatch("start", args.clone()).unwrap_err();
+    assert_eq!(err.code, "inUse", "{err:?}");
+    assert_eq!(fs::read_to_string(&pidfile).unwrap(), owner);
+    let log = logs.join("access.log");
+    fs::remove_file(&log).unwrap();
+    let outside = temp.path().join("outside");
+    fs::write(&outside, "unmanaged").unwrap();
+    std::os::unix::fs::symlink(&outside, &log).unwrap();
+    let err = b.dispatch("start", args).unwrap_err();
+    assert_eq!(err.code, "outsideRoot", "{err:?}");
+    assert!(log.is_symlink());
+    assert_eq!(fs::read_to_string(&outside).unwrap(), "unmanaged");
+    assert_eq!(fs::read_to_string(pidfile).unwrap(), owner);
+}

@@ -31,7 +31,7 @@ pub(super) fn preset(value: &str) -> Option<&'static str> {
 }
 
 pub struct VirtualHosts {
-    pub text: String,
+    pub text: flyenv_module_api::sites::NginxSiteText,
     pub warnings: Vec<String>,
     pub ports: BTreeSet<u16>,
 }
@@ -122,18 +122,22 @@ pub fn render_nginx(
     socket_for: impl Fn(crate::SitePhp<'_>) -> Result<PathBuf>,
 ) -> VirtualHosts {
     let mut hosts = VirtualHosts {
-        text: String::new(),
+        text: Default::default(),
         warnings: Vec::new(),
         ports: BTreeSet::new(),
     };
     for site in list.items.iter().filter(|site| !site.legacy_review) {
+        #[cfg(target_os = "macos")]
+        if let Some(version) = site.draft.php_version {
+            hosts.text.php_versions.push(version);
+        }
         let rendered = (|| {
             let socket = site.draft.php_runtime().map(&socket_for).transpose()?;
             site_config(site, socket.as_deref())
         })();
         match rendered {
             Ok(config) => {
-                hosts.text.push_str(&config);
+                hosts.text.include.push_str(&config);
                 hosts.ports.insert(site.draft.http_port);
                 if site.draft.use_ssl && site.draft.https_port != 0 {
                     hosts.ports.insert(site.draft.https_port);

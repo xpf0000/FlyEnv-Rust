@@ -1,3 +1,4 @@
+use super::sites::SiteAction;
 use super::*;
 use std::{
     io::{Read, Seek, SeekFrom},
@@ -50,8 +51,8 @@ impl NginxModule {
             "pid logs/nginx.pid; error_log logs/error.log; daemon off;".into(),
         ]
     }
-    fn validate(&self, bin: &Path) -> Result<(String, BTreeSet<u16>)> {
-        let sites = self.prepare_sites(false)?;
+    fn validate(&self, bin: &Path, action: SiteAction) -> Result<(String, BTreeSet<u16>)> {
+        let sites = self.prepare_sites(action)?;
         for warning in sites.warnings {
             tracing::warn!("Managed site: {warning}");
         }
@@ -83,7 +84,7 @@ impl NginxModule {
     pub(crate) fn check_config(&self, executable: &Path) -> Result<String> {
         let _operation = self.service_operation()?;
         self.status()?;
-        self.validate(&self.selected(executable)?)
+        self.validate(&self.selected(executable)?, SiteAction::Check)
             .map(|(notice, _)| notice)
     }
     fn service_operation(&self) -> Result<std::sync::MutexGuard<'_, ()>> {
@@ -103,10 +104,8 @@ impl NginxModule {
         }
         let executable = executable.ok_or_else(|| Error::new("argument", "bin"))?;
         let bin = self.selected(executable)?;
-        #[cfg(target_os = "macos")]
-        self.prepare_temp_paths()?;
         // Check before stopping a running service on restart.
-        let (_, site_ports) = self.validate(&bin).inspect_err(|e| {
+        let (_, site_ports) = self.validate(&bin, SiteAction::Start).inspect_err(|e| {
             if let Ok(mut s) = self.service.lock()
                 && !s.has_child()
             {
