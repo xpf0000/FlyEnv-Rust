@@ -79,7 +79,7 @@ export function createCaddyModule(sessions: TerminalSessions) {
       }
     }
     const navigation = versionTabs(true)
-    const { source, removal } = managedArchiveSource("caddy", "Caddy", client, table, { current })
+    const { source, removal } = managedArchiveSource("caddy", "Caddy", client, table, { current, onError: messageError })
     const Removal = removal.view
     const catalogs = new PackageSources(platform.os, platform.os === "macos", client)
     const operations = new CatalogOperations(sessions, catalogs, {

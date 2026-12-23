@@ -14,6 +14,7 @@ export function managedArchiveSource(name: string, label: string, client: Client
     prefix?: string
     executable?: string
     current?(): boolean
+    onError?: StaticOperations["fail"]
     matches?(directory: string, bin: string, version: string): boolean
     refreshStatus?(): Promise<unknown>
   }) {
@@ -57,7 +58,8 @@ export function managedArchiveSource(name: string, label: string, client: Client
     },
     refreshInstalled: list.refreshAfterChange,
     installedWarning: message => notify("installed", message),
-    partial: version => notify("refreshIncomplete", undefined, true, { version }), fail,
+    partial: version => notify("refreshIncomplete", undefined, true, { version }),
+    fail: layout?.onError ?? fail,
   }
   return { source: new StaticController(operations), removal, operations }
 }
