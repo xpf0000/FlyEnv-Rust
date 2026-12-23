@@ -11,7 +11,7 @@ pub(crate) use flyenv_core::service::OwnedService as Service;
 use flyenv_core::service::{Phase, ServiceStatus};
 use flyenv_module_api::service::ServiceAction;
 use flyenv_platform::process::{OwnedProcess, StopSignal};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 use std::process::Stdio;
 
 fn service_error(message: impl Into<String>) -> Error {
@@ -104,6 +104,12 @@ impl NginxModule {
         }
         let executable = executable.ok_or_else(|| Error::new("argument", "bin"))?;
         let bin = self.selected(executable)?;
+        // An Electron master may still own this prefix. Do not repair its
+        // configuration or create logs before discovering that it is live.
+        #[cfg(target_os = "macos")]
+        if !lock(&self.service)?.has_child() {
+            self.stale_pidfile()?;
+        }
         // Check before stopping a running service on restart.
         let (_, site_ports) = self.validate(&bin, SiteAction::Start).inspect_err(|e| {
             if let Ok(mut s) = self.service.lock()
@@ -133,12 +139,23 @@ impl NginxModule {
         *lock(&self.live_site_ports)? = site_ports;
         self.status()
     }
-    fn spawn(&self, bin: &Path, action: ServiceAction) -> Result<()> {
+    fn stale_pidfile(&self) -> Result<Option<PathBuf>> {
         let pidfile = self.prefix().join("logs/nginx.pid");
         // A live, untracked master can be left briefly after a host crash.
         if pidfile.try_exists()? {
-            let pid_text = fs::read_to_string(&pidfile)?;
-            #[cfg(unix)]
+            let pid_text = fs::read_to_string(self.checked_log(&pidfile)?)?;
+            #[cfg(target_os = "macos")]
+            if let Ok(pid) = pid_text.trim().parse::<i32>()
+                && pid > 1
+                && nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), None)
+                    != Err(nix::errno::Errno::ESRCH)
+            {
+                return Err(Error::new(
+                    "inUse",
+                    "Existing prefix PID is live or inaccessible",
+                ));
+            }
+            #[cfg(all(unix, not(target_os = "macos")))]
             if let Ok(pid) = pid_text.trim().parse::<u32>()
                 && pid > 1
                 && Command::new("/bin/kill")
@@ -160,7 +177,14 @@ impl NginxModule {
                     "Inspect the existing prefix PID before starting",
                 ));
             }
-            fs::remove_file(&pidfile)?;
+            return Ok(Some(pidfile));
+        }
+        Ok(None)
+    }
+    fn spawn(&self, bin: &Path, action: ServiceAction) -> Result<()> {
+        let pidfile = self.prefix().join("logs/nginx.pid");
+        if let Some(stale) = self.stale_pidfile()? {
+            fs::remove_file(stale)?;
         }
         let error_log = self.prefix().join("logs/error.log");
         let mut opts = File::options();

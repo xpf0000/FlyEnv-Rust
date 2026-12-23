@@ -17,6 +17,7 @@ export interface VersionProfile {
 }
 export interface Operations {
   versionProfile: { args: PrefixArgs; result: VersionProfile }
+  packageRoot: { args: PrefixArgs; result: string }
   prefix: { args: PrefixArgs; result: string }
   logPath: { args: LogPathArgs; result: string }
 }

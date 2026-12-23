@@ -139,15 +139,12 @@ fn trusted_system_path(real: &Path) -> bool {
     })
 }
 
+#[cfg(not(target_os = "macos"))]
 fn legacy_roots() -> Vec<PathBuf> {
     let mut roots: Vec<_> = env::var_os("FLYENV_DATA_ROOT")
         .map(PathBuf::from)
         .into_iter()
         .collect();
-    #[cfg(target_os = "macos")]
-    if let Some(home) = env::var_os("HOME").map(PathBuf::from) {
-        roots.extend(["Library/PhpWebStudy", "Library/FlyEnv"].map(|sub| home.join(sub)));
-    }
     #[cfg(target_os = "linux")]
     if let Some(config) = env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -349,6 +346,12 @@ fn discover_candidates(
         bins: BTreeMap::new(),
         permit,
     };
+    #[cfg(target_os = "macos")]
+    let roots: Vec<_> = crate::paths::ServerPaths::current()
+        .into_iter()
+        .map(|paths| paths.run.clone())
+        .collect();
+    #[cfg(not(target_os = "macos"))]
     let roots = legacy_roots();
     if let Some(packages) = managed
         && let Some(entries) = listing(batch, packages, permit)?

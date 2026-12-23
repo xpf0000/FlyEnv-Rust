@@ -262,8 +262,23 @@ fn config_preserves_encoding_permissions_and_detects_external_edits() {
         assert_eq!(fs::read_to_string(outside).unwrap(), "preserve");
     }
     fs::remove_file(path).unwrap();
+    assert_eq!(
+        b.dispatch("configRead", Value::Null).unwrap_err().code,
+        "missing"
+    );
     drop(b);
     let reopened = TestClient::open(temp.path().into()).unwrap();
+    #[cfg(target_os = "macos")]
+    {
+        let restored = call(&reopened, "configRead", Value::Null);
+        assert_eq!(
+            restored["text"],
+            call(&reopened, "configDefault", json!({}))
+        );
+        assert!(!path.is_symlink());
+        assert!(path.with_file_name("local.conf").exists());
+    }
+    #[cfg(not(target_os = "macos"))]
     assert_eq!(
         reopened
             .dispatch("configRead", Value::Null)
@@ -959,11 +974,15 @@ fn startup_protects_live_pid_and_refuses_redirected_log() {
     let pidfile = logs.join("nginx.pid");
     let owner = std::process::id().to_string();
     fs::write(&pidfile, &owner).unwrap();
+    let main = temp.path().join("nginx/common/conf/nginx.conf");
+    let before = fs::read(&main).unwrap();
     let err = b.dispatch("start", args.clone()).unwrap_err();
     assert_eq!(err.code, "inUse", "{err:?}");
     assert_eq!(fs::read_to_string(&pidfile).unwrap(), owner);
+    assert_eq!(fs::read(&main).unwrap(), before);
     let log = logs.join("access.log");
-    fs::remove_file(&log).unwrap();
+    assert!(!log.exists());
+    fs::remove_file(&pidfile).unwrap();
     let outside = temp.path().join("outside");
     fs::write(&outside, "unmanaged").unwrap();
     std::os::unix::fs::symlink(&outside, &log).unwrap();
@@ -971,5 +990,5 @@ fn startup_protects_live_pid_and_refuses_redirected_log() {
     assert_eq!(err.code, "outsideRoot", "{err:?}");
     assert!(log.is_symlink());
     assert_eq!(fs::read_to_string(&outside).unwrap(), "unmanaged");
-    assert_eq!(fs::read_to_string(pidfile).unwrap(), owner);
+    assert!(!pidfile.exists());
 }

@@ -14,6 +14,10 @@ struct Http<'a> {
 }
 
 fn inspect(text: &str) -> Option<Http<'_>> {
+    inspect_with(text, None)
+}
+
+fn inspect_with<'a>(text: &'a str, vhost: Option<&str>) -> Option<Http<'a>> {
     // Quotes and escapes can hide block delimiters, comments or semicolons.
     let mut quote = None;
     let mut escaped = false;
@@ -110,6 +114,7 @@ fn inspect(text: &str) -> Option<Http<'_>> {
                             | "\"flyenv-sites.conf\""
                             | "'flyenv-sites.conf'" => block.sites = true,
                             "mime.types" => (),
+                            path if Some(path) == vhost => (),
                             _ => block.other_include = true,
                         }
                     }
@@ -142,27 +147,53 @@ fn account() -> Option<String> {
     .then_some(user)
 }
 
-fn repaired(text: &str) -> Option<String> {
-    repair_with(text, account)
+const ORIGINAL_USER: &str = "user root owner;\n";
+
+// Electron substituted the paths literally, including for older roots with spaces.
+// Only the complete original document may inherit a managed site include.
+fn original_factory(root: &Path) -> Option<String> {
+    let vhost = root.parent()?.join("vhost/nginx");
+    Some(
+        include_str!("macos/nginx.conf.in")
+            .replace("#PREFIX#", root.to_str()?)
+            .replace("#VHostPath#", vhost.to_str()?),
+    )
+}
+
+fn repaired(text: &str, pattern: &str) -> Option<String> {
+    repair_with(
+        text.strip_prefix(ORIGINAL_USER).unwrap_or(text),
+        Some(pattern),
+        account,
+    )
 }
 
 // Only exact factory output may be upgraded to a managed site include.
 // Older private installations already have all paths but no user directive.
-pub(super) fn started_factory(text: &str) -> bool {
-    legacy_factory(text) || repaired(FACTORY).as_deref() == Some(text)
+pub(super) fn started_factory(root: &Path, text: &str) -> Result<bool> {
+    let factory = crate::files::factory_text(root)?;
+    Ok(legacy_factory(text)
+        || text == factory
+        || original_factory(root).as_deref() == Some(text)
+        || repaired(FACTORY, "").as_deref() == Some(text)
+        || repaired(&factory, &crate::files::vhost_pattern(root)?).as_deref() == Some(text))
 }
 
 fn legacy_factory(text: &str) -> bool {
-    repair_with(FACTORY, || None).as_deref() == Some(text)
+    repair_with(FACTORY, None, || None).as_deref() == Some(text)
 }
 
-fn repair_with(text: &str, account: impl FnOnce() -> Option<String>) -> Option<String> {
+fn repair_with(
+    text: &str,
+    pattern: Option<&str>,
+    account: impl FnOnce() -> Option<String>,
+) -> Option<String> {
     // The shared writer preserves a single line-ending convention. Avoid
     // normalizing unrelated user edits when the old file mixes both.
     if text.contains("\r\n") && text.replace("\r\n", "").contains('\n') {
         return None;
     }
-    let http = inspect(text)?;
+    let http = inspect_with(text, pattern)?;
     if http.offset == 0 || http.other_include {
         return None;
     }
@@ -200,14 +231,17 @@ impl NginxModule {
         .create_subdirectory(Path::new("common/run"))?;
         let _write = lock(&self.file_write)?;
         let config = self.read_config()?;
-        if let Some(text) = repaired(&config.text) {
+        if let Some(text) = repaired(&config.text, &crate::files::vhost_pattern(&self.root)?) {
             files::save_private_config(&self.config(), &self.root, &text, &config.revision)?;
         }
         Ok(())
     }
 
     pub(super) fn restore_template(&self, text: String) -> Result<String> {
-        if (text == FACTORY || legacy_factory(&text))
+        if (text == FACTORY
+            || original_factory(&self.root).as_deref() == Some(&text)
+            || text == crate::files::factory_text(&self.root)?
+            || legacy_factory(&text))
             && inspect(&self.read_config()?.text).is_some_and(|http| http.sites)
         {
             return Ok(sites::with_site_include(&text));
@@ -219,11 +253,11 @@ impl NginxModule {
 #[test]
 fn legacy_paths_preserve_user_values_and_skip_ambiguous_configs() {
     let original = "# http {\r\nhttp { # old\r\n  proxy_temp_path custom;\r\n  server {\r\n    fastcgi_temp_path local;\r\n  }\r\n}\r\n";
-    let result = repaired(original).expect("missing paths");
+    let result = repaired(original, "").expect("missing paths");
     assert!(result.ends_with(&original[original.find("  proxy").unwrap()..]));
     assert_eq!(result.matches("_temp_path run/").count(), 4);
     assert_eq!(result.matches('\n').count(), result.matches("\r\n").count());
-    assert_eq!(repaired(&result), None);
+    assert_eq!(repaired(&result, ""), None);
     for complex in [
         "http {\r\n}\n",
         "http {\n",
@@ -231,7 +265,7 @@ fn legacy_paths_preserve_user_values_and_skip_ambiguous_configs() {
         "http {\n include custom.conf;\n}",
         "http { proxy_temp_path p; }",
     ] {
-        assert_eq!(repaired(complex), None);
+        assert_eq!(repaired(complex, ""), None);
     }
 }
 
@@ -284,24 +318,27 @@ impl NginxModule {
 
 #[test]
 fn only_exact_factory_text_is_auto_upgraded() {
-    assert!(started_factory(&repaired(FACTORY).unwrap()));
-    assert!(started_factory(&repair_with(FACTORY, || None).unwrap()));
-    assert!(!started_factory(&format!(
-        "{}# custom",
-        repaired(FACTORY).unwrap()
-    )));
+    let root = Path::new("/tmp/old profile/server/nginx");
+    let old = original_factory(root).unwrap();
+    assert!(started_factory(root, &old).unwrap());
+    assert!(!started_factory(root, &format!("{old}# edited")).unwrap());
+    let factory = crate::files::factory_text(root).unwrap();
+    let started = repaired(&factory, &crate::files::vhost_pattern(root).unwrap()).unwrap();
+    assert!(started_factory(root, &started).unwrap());
+    assert!(started_factory(root, &repair_with(FACTORY, None, || None).unwrap()).unwrap());
+    assert!(!started_factory(root, &format!("{started}# custom")).unwrap());
     let custom = "user own staff;\nhttp {\n}\n";
-    let fixed = repair_with(custom, || panic!("explicit user must be preserved")).unwrap();
+    let fixed = repair_with(custom, None, || panic!("explicit user must be preserved")).unwrap();
     assert!(fixed.starts_with("user own staff;\n"));
     assert_eq!(fixed.matches("_temp_path run/").count(), 5);
-    assert!(repair_with(&fixed, || panic!("must not rewrite")).is_none());
+    assert!(repair_with(&fixed, None, || panic!("must not rewrite")).is_none());
 }
 
 #[test]
 fn restore_legacy_default_keeps_live_sites_but_does_not_rewrite_user_copies() -> Result<()> {
     let root = tempfile::tempdir()?;
     let module = NginxModule::open(root.path().into())?;
-    let legacy = repair_with(FACTORY, || None).unwrap();
+    let legacy = repair_with(FACTORY, None, || None).unwrap();
     let main = module.config();
     let backup = main.with_file_name("nginx.conf.default");
     fs::write(&main, sites::with_site_include(&legacy))?;
@@ -315,6 +352,19 @@ fn restore_legacy_default_keeps_live_sites_but_does_not_rewrite_user_copies() ->
     let custom = format!("{legacy}# edited\n");
     fs::write(&backup, &custom)?;
     assert_eq!(module.default_text()?, Some(custom));
+    let original = format!(
+        "{ORIGINAL_USER}{}",
+        crate::files::factory_text(&module.root)?
+    );
+    fs::write(&backup, &original)?;
+    assert_eq!(
+        module.default_text()?,
+        Some(sites::with_site_include(&original))
+    );
+    assert_eq!(fs::read_to_string(&backup)?, original);
+    let edited = format!("{original}# user setting\n");
+    fs::write(&backup, &edited)?;
+    assert_eq!(module.default_text()?, Some(edited));
     fs::write(main, &legacy)?;
     fs::write(backup, &legacy)?;
     assert_eq!(module.default_text()?, Some(legacy));

@@ -33,7 +33,7 @@ impl NginxModule {
         let candidates = discover(
             "nginx",
             HOMEBREW_FORMULA,
-            Some(&self.packages()),
+            Some(&self.state.join("packages")),
             directories,
             &permit,
             &self.environment,
@@ -43,6 +43,18 @@ impl NginxModule {
         for candidate in candidates {
             permit.check()?;
             let bin = candidate.bin;
+            // A quarantined package remains available for recovery, never for launch.
+            if bin
+                .strip_prefix(&self.packages)
+                .ok()
+                .and_then(|p| p.iter().next())
+                .is_some_and(|name| {
+                    let name = name.to_string_lossy();
+                    name.starts_with(".removal-") || name.starts_with(".transfer-")
+                })
+            {
+                continue;
+            }
             let version = self.cache.version(
                 &bin,
                 "nginx/-v/1",

@@ -11,12 +11,15 @@ with tempfile.TemporaryDirectory(prefix="flyenv-nginx-logs-") as tmp:
         step('await app.waitFor("id:tab-accessLog")')
         logs = home / "nginx/common/logs"
         access, errors = logs / "access.log", logs / "error.log"
+        step('''await app.press("id:tab-accessLog")
+await app.waitUntil(()=>app.texts().some(t=>t==="No Logs"))
+for (const id of ["log-clear","log-reveal","log-refresh"]) expect(app.enabled("id:"+id)).toBe(false)''')
+        assert not access.exists()
         access.write_text("keep-this-access\n")
         errors.write_text("separate-error\n")
         inode = access.stat().st_ino
         access.chmod(0o400)
-        step('''await app.press("id:tab-accessLog")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("keep-this-access")))
+        step('''await app.waitUntil(()=>app.texts().some(t=>t.includes("keep-this-access")))
 await app.paste("id:nginx-access-log", {text:"forbidden"})
 expect(app.texts().some(t=>t.includes("forbidden"))).toBe(false)
 app.onDialog(() => "Confirm")

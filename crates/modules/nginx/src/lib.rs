@@ -36,6 +36,10 @@ pub struct NginxModule {
     environment: std::sync::Arc<DiscoveryEnvironment>,
     scans: flyenv_platform::scan::ScanControl,
     root: PathBuf,
+    state: PathBuf,
+    packages: PathBuf,
+    #[cfg(target_os = "macos")]
+    package_dir: Arc<File>,
     instance: Arc<File>,
     versions: Mutex<BTreeMap<PathBuf, flyenv_module_api::service::Installation>>,
     catalog: Mutex<Vec<download::Release>>,
@@ -62,27 +66,38 @@ impl NginxModule {
         cache: std::sync::Arc<VersionCache>,
         environment: std::sync::Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
+        let shared = flyenv_platform::paths::ServerPaths::for_profile(&root)?;
         let owned = ManagedDirectory::open(&root, "nginx")?;
-        let root = owned.path.clone();
-        for sub in [
-            "common",
-            "common/conf",
-            "common/logs",
-            "common/run",
-            "packages",
-        ] {
-            owned.create_subdirectory(Path::new(sub))?;
+        let state = owned.path.clone();
+        let private_packages = owned.create_subdirectory(Path::new("packages"))?;
+        let (root, packages) = if let Some(paths) = shared {
+            fs::create_dir_all(&paths.run)?;
+            let run = ManagedDirectory {
+                path: paths.run.canonicalize()?,
+                lease: owned.lease.clone(),
+            };
+            (
+                run.create_subdirectory(Path::new("server/nginx"))?,
+                run.create_subdirectory(Path::new("app"))?,
+            )
+        } else {
+            (state.clone(), private_packages.clone())
+        };
+        let runtime = ManagedDirectory {
+            path: root.clone(),
+            lease: owned.lease.clone(),
+        };
+        for sub in ["common/conf", "common/logs", "common/run"] {
+            runtime.create_subdirectory(Path::new(sub))?;
         }
-        if !owned.initialized()? {
-            let conf = root.join("common/conf/nginx.conf");
-            if !conf.try_exists()? {
-                files::install_factory(&conf)?;
-            }
-            owned.mark_initialized()?;
+        let conf = root.join("common/conf/nginx.conf");
+        if (cfg!(target_os = "macos") || !owned.initialized()?) && !conf.try_exists()? {
+            files::install_factory(&conf, &root)?;
         }
+        owned.mark_initialized()?;
         // Staging directories are private to this exclusively locked prefix.
         // After a crash an interrupted install has no published package.
-        for entry in fs::read_dir(root.join("packages"))? {
+        for entry in fs::read_dir(private_packages)? {
             let entry = entry?;
             let name = entry.file_name();
             let name = name.to_string_lossy();
@@ -98,6 +113,10 @@ impl NginxModule {
             environment,
             scans: Default::default(),
             root,
+            state,
+            #[cfg(target_os = "macos")]
+            package_dir: Arc::new(File::open(&packages)?),
+            packages,
             instance: owned.lease,
             versions: Mutex::default(),
             catalog: Mutex::default(),
@@ -116,7 +135,7 @@ impl NginxModule {
         self.prefix().join("conf/nginx.conf")
     }
     fn packages(&self) -> PathBuf {
-        self.root.join("packages")
+        self.packages.clone()
     }
     fn checked_file(&self, path: &Path) -> Result<PathBuf> {
         flyenv_core::files::checked_file(path, &self.root)

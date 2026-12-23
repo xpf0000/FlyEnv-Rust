@@ -26,7 +26,7 @@ pub(super) struct Profile {
 
 impl NginxModule {
     fn preference_root(&self) -> Result<&Path> {
-        self.root
+        self.state
             .parent()
             .ok_or_else(|| Error::new("preferences", "Missing application root"))
     }

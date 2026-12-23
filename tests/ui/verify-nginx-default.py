@@ -15,7 +15,7 @@ await app.waitFor("id:nginx-config-editor")
 await app.waitUntil(() => app.enabled("id:config-default"))''')
         factory = conf.read_bytes()
         assert default.read_bytes() == factory
-        changed = factory.replace(b"keepalive_timeout 120;", b"keepalive_timeout 173;")
+        changed = factory.replace(b"keepalive_timeout  120;", b"keepalive_timeout 173;")
         assert changed != factory
         default.write_bytes(changed)
         restore = '''await app.press("id:config-default")
@@ -24,7 +24,7 @@ await app.waitUntil(() => app.texts().some(t => t.trim() === "keepalive_timeout 
         assert conf.read_bytes() == factory
         steps('''app.onDialog(() => "Confirm")
 await app.press("id:config-reload")
-await app.waitUntil(() => app.texts().some(t => t.trim() === "keepalive_timeout 120;"))''')
+await app.waitUntil(() => app.texts().some(t => t.trim() === "keepalive_timeout  120;"))''')
         assert conf.read_bytes() == factory
         steps(restore + '''
 await app.press("id:config-save")

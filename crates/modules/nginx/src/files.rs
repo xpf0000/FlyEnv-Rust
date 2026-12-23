@@ -38,7 +38,8 @@ impl NginxModule {
 
 // Publish the main document last. A partial first launch may already have
 // installed some of the support files. Never replace those on retry.
-pub(super) fn install_factory(main: &Path) -> Result<()> {
+pub(super) fn install_factory(main: &Path, root: &Path) -> Result<()> {
+    let factory = factory_text(root)?;
     fn publish(path: &Path, bytes: &[u8]) -> Result<()> {
         let mut tmp = tempfile::NamedTempFile::new_in(
             path.parent()
@@ -86,7 +87,49 @@ pub(super) fn install_factory(main: &Path) -> Result<()> {
         ] {
             support(name, bytes)?;
         }
-        support("nginx.conf.default", FACTORY.as_bytes())?;
+        support("nginx.conf.default", factory.as_bytes())?;
     }
-    publish(main, FACTORY.as_bytes())
+    publish(main, factory.as_bytes())
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn vhost_pattern(root: &Path) -> Result<String> {
+    let server = root
+        .parent()
+        .ok_or_else(|| Error::new("path", "Missing server directory"))?;
+    directive_path(&server.join("vhost/nginx/*.conf"))
+}
+
+#[cfg(target_os = "macos")]
+fn directive_path(path: &Path) -> Result<String> {
+    let path = path
+        .to_str()
+        .ok_or_else(|| Error::new("path", path.display()))?;
+    if path.contains(['$', '\n', '\r']) {
+        return Err(Error::new("path", path));
+    }
+    if path.contains(char::is_whitespace) || path.contains(['#', ';', '{', '}', '"', '\'', '\\']) {
+        return Ok(format!(
+            "\"{}\"",
+            path.replace('\\', "\\\\").replace('"', "\\\"")
+        ));
+    }
+    Ok(path.to_owned())
+}
+
+pub(super) fn factory_text(root: &Path) -> Result<String> {
+    #[cfg(target_os = "macos")]
+    {
+        let access = directive_path(&root.join("common/logs/access.log"))?;
+        // A newly created configuration must not run workers as root.
+        Ok(include_str!("macos/nginx.conf.in")
+            .trim_start_matches("user root owner;\n")
+            .replace("#PREFIX#/common/logs/access.log", &access)
+            .replace("#VHostPath#/*.conf", &vhost_pattern(root)?))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = root;
+        Ok(FACTORY.to_owned())
+    }
 }

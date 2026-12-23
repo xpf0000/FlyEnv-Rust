@@ -24,9 +24,8 @@ await app.waitUntil(() => app.enabled("id:config-default"))''')
             assert len(assets) == 14
             expected = (original.read("common/conf/nginx.conf")
                         .replace(b"user root owner;\n", b"")
-                        .replace(b"#PREFIX#/common/logs/access.log", b"logs/access.log")
-                        .replace(b"keepalive_timeout  120;", b"keepalive_timeout 120;")
-                        .replace(b"    include #VHostPath#/*.conf;\n", b""))
+                        .replace(b"#PREFIX#", bytes(home / "nginx"))
+                        .replace(b"#VHostPath#", bytes(home / "vhost/nginx")))
             for name in assets:
                 assert (conf / Path(name).name).read_bytes() == original.read(name), name
         main = conf / "nginx.conf"
@@ -34,13 +33,13 @@ await app.waitUntil(() => app.enabled("id:config-default"))''')
         initial = main.read_bytes()
         assert initial == default.read_bytes() == expected
         outside = home / "outside"
-        outside.write_bytes(initial.replace(b"keepalive_timeout 120;", b"keepalive_timeout 177;"))
+        outside.write_bytes(initial.replace(b"keepalive_timeout  120;", b"keepalive_timeout 177;"))
         assert outside.read_bytes() != initial
         default.unlink()
         default.symlink_to(outside)
         steps('''await app.press("id:config-default")
 await app.waitUntil(() => app.texts().some(t => t.includes("nginx.conf.default")))
-expect(app.texts().some(t => t.trim() === "keepalive_timeout 120;")).toBe(true)
+expect(app.texts().some(t => t.trim() === "keepalive_timeout  120;")).toBe(true)
 expect(app.texts().some(t => t.includes("keepalive_timeout 177;"))).toBe(false)''')
         assert default.is_symlink() and main.read_bytes() == initial
         print("14 original support files matched. Redirected default rejected without changing the draft.")

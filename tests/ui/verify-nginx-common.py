@@ -34,11 +34,11 @@ await app.clear("id:common-keepalive_timeout")
 expect(app.enabled("id:config-save")).toBe(false)
 await app.type("id:common-keepalive_timeout","144")
 await app.press("id:tab-code")
-await app.waitUntil(() => app.texts().some(t => t.trim() === "keepalive_timeout 144;"))
+await app.waitUntil(() => app.texts().some(t => t.trim() === "keepalive_timeout  144;"))
 expect(app.texts().some(t => t.trim() === "gzip on;")).toBe(true)''')
         assert main.read_text() == before
         steps('''await app.press("id:config-save")
 await app.waitUntil(() => app.texts().some(t => t.startsWith("Saved")))''')
-        expected = before.replace("http {", "http {\n    gzip on;", 1).replace("keepalive_timeout 120;", "keepalive_timeout 144;")
+        expected = before.replace("http {", "http {\n    gzip on;", 1).replace("keepalive_timeout  120;", "keepalive_timeout  144;")
         assert main.read_text() == expected
         print("Nine initial states, gzip toggle memory, invalid save, draft and exact saved bytes verified.")

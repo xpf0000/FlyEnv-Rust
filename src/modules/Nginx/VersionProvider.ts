@@ -3,7 +3,7 @@ import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
 import { FlyEnv } from "flyenv-native"
-import { nginx, nginxPaths } from "./Api"
+import { nginx } from "./Api"
 import { StaticController } from "../../core/Module/ModuleStaticItem"
 import { t } from "../../lang/index"
 import { fail, notify } from "../../core/Notification"
@@ -26,8 +26,8 @@ export function createVersionProvider(sessions: TerminalSessions, brew?: Version
     },
     confirmUninstall: async (version, identity) => {
       if (platform.os !== "macos") return confirm(t("uninstall"), t("confirmRemove", { version }))
-      const prefix = await nginxPaths.prefix()
-      const installDir = prefix.slice(0, prefix.lastIndexOf("/")) + "/packages/nginx-" + version
+      const packages = await nginx.specific("packageRoot", {})
+      const installDir = packages + "/nginx-" + version
       const item = { installDir, bin: installDir + "/sbin/nginx" }
       return removal.ask(item, profile().notes[item.bin] || "", async () => !!identity)
     },

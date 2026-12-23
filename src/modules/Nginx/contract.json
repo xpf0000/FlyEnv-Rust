@@ -5,5 +5,5 @@
   "LogPathArgs": {"kind":"LogKind"},
   "SelectedIdentity": {"bin":"string","installDir":"string","version":"string"},
   "VersionProfile": {"dirs":"string[]","notes":"Record<string,string>","selected":"string","identity?":"SelectedIdentity"},
-  "operations": {"versionProfile":{"args":"PrefixArgs","result":"VersionProfile"},"prefix":{"args":"PrefixArgs","result":"string"},"logPath":{"args":"LogPathArgs","result":"string"}}
+  "operations": {"versionProfile":{"args":"PrefixArgs","result":"VersionProfile"},"packageRoot":{"args":"PrefixArgs","result":"string"},"prefix":{"args":"PrefixArgs","result":"string"},"logPath":{"args":"LogPathArgs","result":"string"}}
 }

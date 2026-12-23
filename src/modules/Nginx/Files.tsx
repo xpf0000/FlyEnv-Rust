@@ -18,6 +18,7 @@ const document = new DocumentController({
 export const dirty = document.dirty
 
 export function Configuration() {
+  if (document.file() && !document.dirty()) void document.load()
   return (
     <ConfigEditor
       document={document}

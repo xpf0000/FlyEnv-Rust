@@ -33,7 +33,7 @@ python3 scripts/archive-macos.py
 
 ## 使用
 
-启动后进入 Nginx 服务标签。扫描结果列出从磁盘找到的二进制。版本页从 FlyEnv 数据源获取安装包；下载后在 PoC 专属目录核验并安装。配置页读取独立 nginx.conf，可编辑、保存、运行配置检查。服务页可选择二进制并启动、停止和重启。macOS 新数据根默认不监听端口。配置站点或在 http 块中添加 server 后，监听地址由该配置决定。日志页按增量读取 error.log 和 access.log。
+启动后进入 Nginx 服务标签。扫描结果列出从磁盘找到的二进制。版本页从 FlyEnv 数据源获取安装包。配置页读取当前数据目录的 nginx.conf，可编辑、保存、运行配置检查。服务页可选择二进制并启动、停止和重启。macOS 空数据根默认不监听端口。配置站点或在 http 块中添加 server 后，监听地址由该配置决定。日志页按增量读取 error.log 和 access.log。
 
 Homebrew 的版本检测运行 brew --version。版本库还会读取配方、已安装版本及更新状态，预览更新时检查依赖与受管服务。安装、卸载、更新和清理旧版本会修改 Homebrew 环境，确认后在内嵌 PTY 中运行。终端面板可返回现有会话，结束按钮关闭所属会话。尚未迁移的模块通过导航入口显示迁移状态。
 
@@ -41,11 +41,12 @@ Homebrew 的版本检测运行 brew --version。版本库还会读取配方、�
 
 ## 数据与隔离
 
-可设置绝对路径 FLYENV_POC_HOME，便于隔离实机测试。默认根在 macOS 的 ~/Library/Application Support/FlyEnv-Native-PoC、Windows 的 %LOCALAPPDATA%/FlyEnv-Native-PoC，Linux 的 XDG_DATA_HOME/FlyEnv-Native-PoC（默认 ~/.local/share/FlyEnv-Native-PoC）。
+可设置绝对路径 FLYENV_POC_HOME，便于隔离实机测试。Rust 偏好和运行状态的默认根在 macOS 的 ~/Library/Application Support/FlyEnv-Native-PoC、Windows 的 %LOCALAPPDATA%/FlyEnv-Native-PoC，Linux 的 XDG_DATA_HOME/FlyEnv-Native-PoC（默认 ~/.local/share/FlyEnv-Native-PoC）。
 
 - settings.json 存储语言、外观和主题色。nginx-preferences.json 存储扫描目录、备注与选中路径。
-- nginx/common/conf、logs、run 分别存放工作配置、日志/PID 与临时目录。nginx/packages 属于 PoC 的下载和版本安装管理。
-- 可以扫描并使用已有 Nginx 的可执行文件。PoC 服务使用自己的前缀、配置和进程，原 FlyEnv 的安装、许可证、服务和配置保持独立。
+- macOS 正常启动沿用原版全局数据根。优先使用非空的 `FLYENV_DATA_ROOT`，否则已有 `~/Library/PhpWebStudy` 时选它，其余情况使用 `~/Library/FlyEnv`。公共安装扫描从该根下的 `app` 发现已下载版本。
+- Nginx 使用该根下的 `server/nginx/common`。保存配置、恢复后保存及清空日志会直接影响原版文件。两端不要同时运行同一前缀。静态包安装到 `app/nginx-版本`，缓存位于 `server/cache`。无受管凭据的旧安装可运行，不能通过新版直接删除。
+- 显式设置 `FLYENV_POC_HOME` 时，Nginx 的配置、日志和安装写入继续使用隔离的 `nginx/common` 和 `nginx/packages`。隔离扫描时另设临时 `FLYENV_DATA_ROOT`。旧 PoC 的偏好、包和配置不会被搬移或覆盖。
 - 使用其他监听地址或自定义配置时，按实际错误处理端口或文件权限。应用不会自动申请 root 权限。
 
 已安装官方 llama.cpp 插件时，可从插件设置页导入旧版模型、受管运行时和配置。macOS ZIP 附带的 `Migration Tools/llama.cpp` 提供副本导出工具和步骤。[旧版 llama.cpp 迁移说明](scripts/legacy-llama/README.md)

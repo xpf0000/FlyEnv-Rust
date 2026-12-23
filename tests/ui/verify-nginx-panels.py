@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-nginx-panel-", dir="/tmp") as tm
               'await app.waitUntil(()=>app.enabled("id:config-import"))')
         main = home/"nginx/common/conf/nginx.conf"
         before = main.read_bytes()
-        content = before.replace(b"keepalive_timeout 120;", b"keepalive_timeout 173;")
+        content = before.replace(b"keepalive_timeout  120;", b"keepalive_timeout 173;")
         assert content != before
         source.write_bytes(content)
 

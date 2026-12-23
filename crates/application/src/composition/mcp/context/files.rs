@@ -115,7 +115,13 @@ impl Groups {
                 )));
                 pid = Some(dir.join("redis.pid"));
             }
-            "nginx" => pid = Some(dir.join("common/logs/nginx.pid")),
+            "nginx" => {
+                pid = row
+                    .paths
+                    .get("errorLog")
+                    .map(|path| path.with_file_name("nginx.pid"))
+                    .or_else(|| Some(dir.join("common/logs/nginx.pid")));
+            }
             "php" => {
                 pid = self
                     .log
@@ -150,7 +156,11 @@ impl Groups {
         add(&mut files.env, ".env", env);
         // Nginx renders all managed sites into one include. The other web
         // engines materialise transient configs from the registered sites.
-        let include = root.join("nginx/common/conf/flyenv-sites.conf");
+        let server = flyenv_platform::paths::ServerPaths::for_profile(root)
+            .ok()
+            .flatten()
+            .map_or(root, |paths| paths.server.as_path());
+        let include = server.join("nginx/common/conf/flyenv-sites.conf");
         add(&mut files.config, "nginx-vhost", &include);
         let source = root.join("hosts/host.json");
         for name in ["apache-vhost", "caddy-vhost", "frankenphp-vhost"] {
@@ -164,7 +174,7 @@ impl Groups {
             add(
                 &mut files.log,
                 &format!("nginx-{kind}"),
-                root.join(format!("nginx/common/logs/{kind}.log")),
+                server.join(format!("nginx/common/logs/{kind}.log")),
             );
         }
         for kind in ["access", "error"] {

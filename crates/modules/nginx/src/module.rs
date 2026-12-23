@@ -150,6 +150,7 @@ impl SoftwareModule for NginxModule {
         use flyenv_module_api::module::ModuleOperation;
         vec![
             ModuleOperation::new("versionProfile", |_: NoArgs| self.version_profile()),
+            ModuleOperation::new("packageRoot", |_: NoArgs| Ok(self.packages())),
             ModuleOperation::new("prefix", |_: NoArgs| Ok(self.prefix())),
             ModuleOperation::new("logPath", |args: LogPathArgs| self.log_path(&args.kind)),
         ]
@@ -247,7 +248,7 @@ fn macos_factory_and_restore_are_private_and_preserve_edits() -> Result<()> {
     let main = module.config();
     let default = main.with_file_name("nginx.conf.default");
     let text = std::fs::read_to_string(&main)?;
-    assert!(text.contains("keepalive_timeout 120;"));
+    assert!(text.contains("keepalive_timeout  120;"));
     assert!(
         !text
             .lines()

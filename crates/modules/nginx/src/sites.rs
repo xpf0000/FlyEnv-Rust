@@ -108,7 +108,7 @@ impl NginxModule {
         });
         let factory = config.text == FACTORY || config.text == DEFAULT;
         #[cfg(target_os = "macos")]
-        let factory = factory || crate::prepare::started_factory(&config.text);
+        let factory = factory || crate::prepare::started_factory(&self.root, &config.text)?;
         let can_upgrade = !includes_exist
             && factory
             && !sites.content.include.is_empty()

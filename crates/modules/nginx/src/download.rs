@@ -53,7 +53,7 @@ fn owned_package(dir: &Path) -> bool {
             .is_ok_and(|m| m.is_file())
 }
 
-fn package_executable(dir: &Path) -> bool {
+fn package_present(dir: &Path) -> bool {
     if !dir.symlink_metadata().is_ok_and(|m| m.is_dir()) {
         return false;
     }
@@ -70,12 +70,12 @@ fn package_executable(dir: &Path) -> bool {
     let Ok(metadata) = bin.symlink_metadata() else {
         return false;
     };
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         use std::os::unix::fs::PermissionsExt;
-        metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
+        return metadata.is_file() && metadata.permissions().mode() & 0o111 != 0;
     }
-    #[cfg(not(unix))]
+    #[cfg(any(not(unix), target_os = "macos"))]
     {
         metadata.is_file()
     }
@@ -129,7 +129,7 @@ fn catalog_rows(packages: &Path, releases: &[Release]) -> Result<Vec<ReleaseInfo
         result.push(ReleaseInfo {
             version: r.version.clone(),
             url: r.url.clone(),
-            installed: package_executable(&dir),
+            installed: package_present(&dir),
             managed,
             #[cfg(target_os = "macos")]
             removal_identity: if managed {
@@ -205,12 +205,19 @@ impl VersionProvider for NginxModule {
             .cloned()
             .ok_or_else(|| Error::new("catalog", "Refresh versions before installing"))?;
         let folder = self.packages();
+        #[cfg(target_os = "macos")]
+        let directory = self.package_dir.clone();
         let install = folder.join(format!("nginx-{version}"));
         let instance = Arc::clone(&self.instance);
         let revision = self.installed_revision.clone();
         self.transfer.start(version, &install, move |context| {
             let _instance = instance;
-            install_release(&release, context)?;
+            install_release(
+                &release,
+                context,
+                #[cfg(target_os = "macos")]
+                &directory,
+            )?;
             revision.fetch_add(1, std::sync::atomic::Ordering::Release);
             Ok(())
         })
@@ -338,7 +345,15 @@ fn cached_release(
         .ancestors()
         .nth(2)
         .ok_or_else(|| Error::new("ownership", context.destination().display()))?;
-    let dir = root.join("cache");
+    let dir = if context.destination().parent() == Some(root.join("app").as_path()) {
+        let server = root.join("server");
+        if server.canonicalize()? != server {
+            return Err(Error::new("ownership", server.display()));
+        }
+        server.join("cache")
+    } else {
+        root.join("cache")
+    };
     if !dir.is_symlink() && !dir.try_exists()? {
         fs::create_dir(&dir)?;
     }
@@ -379,7 +394,25 @@ fn cached_release(
     extract()
 }
 
-fn install_release(release: &Release, context: &InstallContext) -> Result<()> {
+#[cfg(target_os = "macos")]
+fn verify_package_dir(destination: &Path, directory: &File) -> Result<()> {
+    use flyenv_core::download::managed_zip::directory_entry_matches;
+    let parent = destination
+        .parent()
+        .ok_or_else(|| Error::new("path", destination.display()))?;
+    if parent.canonicalize()? != parent || !directory_entry_matches(parent, directory)? {
+        return Err(Error::new("ownership", parent.display()));
+    }
+    Ok(())
+}
+
+fn install_release(
+    release: &Release,
+    context: &InstallContext,
+    #[cfg(target_os = "macos")] directory: &File,
+) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    verify_package_dir(context.destination(), directory)?;
     let url = descriptor(release)?;
     let staging = context.staging()?;
     let archive = staging.path().join("download");
@@ -411,6 +444,8 @@ fn install_release(release: &Release, context: &InstallContext) -> Result<()> {
         extract()?
     };
     context.ensure_active()?;
+    #[cfg(target_os = "macos")]
+    verify_package_dir(context.destination(), directory)?;
     let root = if format == Format::Zip {
         tree.path().join(format!("nginx-{}", release.version))
     } else {
@@ -434,6 +469,8 @@ fn install_release(release: &Release, context: &InstallContext) -> Result<()> {
         })
         .map_err(|e| Error::new("receipt", e))?,
     )?;
+    #[cfg(target_os = "macos")]
+    verify_package_dir(context.destination(), directory)?;
     context.publish(staging, &root)
 }
 
@@ -458,7 +495,7 @@ mod static_catalog_tests {
         fs::write(root.join(".flyenv-install.json"), "{}").unwrap();
         assert!(rows()[0].managed);
         assert!(!rows()[0].installed);
-        assert!(!package_executable(root));
+        assert!(!package_present(root));
         let bin = if cfg!(windows) {
             root.join("nginx.exe")
         } else {
@@ -470,7 +507,7 @@ mod static_catalog_tests {
         {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&bin, fs::Permissions::from_mode(0o644)).unwrap();
-            assert!(!package_executable(root));
+            assert_eq!(package_present(root), cfg!(target_os = "macos"));
             fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
         }
         assert!(rows()[0].installed);
