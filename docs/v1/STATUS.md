@@ -1,5 +1,7 @@
 # IN_PROGRESS
 
+2026-12-23 macOS arm64 已验。[MacPorts 版本页](evidence/macos/module.nginx/port-notice.md)隐藏索引超过两周的提醒，保留其他诊断。
+
 2026-12-23 [Nginx Homebrew 版本页](evidence/macos/module.nginx/brew-footer.md)移除旧常驻底栏。macOS arm64 目录行和安装引导已验，其他平台未验。
 
 2026-12-23 [Nginx 公共顶部提示动画](evidence/macos/module.nginx/toast-motion.md)已在 macOS arm64 调试窗口验证。可用 `python3 -B tests/ui/verify-nginx-log-errors.py --motion` 复测四次进出过渡。减少动态效果分支未切换系统设置实测，Windows 和 Linux 未测。

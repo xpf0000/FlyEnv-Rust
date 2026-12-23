@@ -179,7 +179,7 @@ post-nginx-independent 复核 89344096 后的 module.rs 增量。生产入口仍
 
 核对 [886cb971 双向证据](../evidence/macos/module.nginx/port.md)，上述查询与文件判断通过。
 
-PARITY module.nginx nginx.goal.port post-nginx-independent APPROVED c695101e4011db39621020d986f8891e8102c60ccb096f4665ad67c0718f0e20
+PARITY module.nginx nginx.goal.port post-nginx-independent APPROVED aedba49afe2269248cd7d0e4873b7a6fd0d51f50ed3d7b2c319beadb50812eec
 
 复核 cdfda5eb 后 download.rs 仅为 macOS 测试引入 cache_failures，生产下载、命中和卸载均未变，cache-hit 与 cache-retain 旧证据有效。
 
@@ -206,3 +206,5 @@ logs.rotate nginx.goal.read-log.forward 双日志轮转与清空失败均已核�
 32d035eb 的全局目录、配置、日志及安装边界见[增量后审](module.nginx-final-post.md#旧版数据目录增量)。
 
 4d7cf37f 至 c69c75e1。核对[公共提示动画](../evidence/macos/module.nginx/toast-motion.md)。mm2 采到清空错误和成功进出时的透明度与位移中间值，lg、permam 验证正式页双日志与启动失败。退出不再拦截操作。减少动态效果仅核代码。
+
+8fd61559 [MacPorts 复核](../evidence/macos/module.nginx/port-notice.md)。过期提醒已隐藏，1.28.0 可安装，混合诊断、空表和失败重试通过。

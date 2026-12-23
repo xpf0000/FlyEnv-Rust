@@ -691,7 +691,8 @@
       "post": "docs/v1/reviews/module.nginx-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/port.md"
+      "docs/v1/evidence/macos/module.nginx/port.md",
+      "docs/v1/evidence/macos/module.nginx/port-notice.md"
     ],
     "assertions": {
       "nginx.goal.port.forward": "PASSED",

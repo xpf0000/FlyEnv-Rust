@@ -242,11 +242,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/review",
+        "reviewer": "pre-mysql-port-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/review",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -288,13 +288,34 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/mysql/README.md"
+      "docs/v1/evidence/macos/mysql/README.md",
+      "docs/v1/evidence/macos/module.nginx/port-notice.md"
     ],
     "platformRuns": {
       "macos": {
         "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-final --scenario packages",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "MacPorts 成功查询显示 MySQL 包行和安装状态，表头不显示索引超过两周及 port selfupdate 的提醒，Homebrew 与其他诊断不变",
+      "open": [],
+      "proof": {
+        "P3": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/port-notice.md",
+          "revision": "8fd615599593583dab3dda898d998154ca359857",
+          "quote": "从 Homebrew 切至 MacPorts 后表头直接接版本行，未显示索引过期提醒。",
+          "result": "PASSED"
+        },
+        "P1": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/port-notice.md",
+          "revision": "8fd615599593583dab3dda898d998154ca359857",
+          "quote": "mysql57 的 5.7.44 行保持已安装和卸载操作，Homebrew 仍有四条预期公式及更新入口。",
+          "result": "PASSED"
+        }
       }
     }
   },

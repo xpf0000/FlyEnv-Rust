@@ -124,3 +124,13 @@ Reviewer /root/review。对照固定原版 c39c72df、前审、5259fc88 后工�
 - 动画时间过程以共享 ToastMotion 的 mm2 探针为据。每 32 ms 读取原生值，在同一错误和成功通道分别验证进场和退场的中间值、时长、目标与完成状态。MySQL 实窗验证承载位置、关闭及失败恢复。pg2 另验处理中消息与错误并存。堆叠移动和减少动态效果仅代码复核。未重打发行包。
 
 PARITY module.mysql mysql.entry /root/post APPROVED e0ce55593311b926baa0f4a1dc5378109ff2af80922e72c1083f12d33d68eb7c
+
+## MacPorts 成功查询的提醒增量
+
+/root/post。对照 7dd3aa51 至 8fd61559、独立前审及[共享表格实测](../evidence/macos/module.nginx/port-notice.md)。固定原版 c39c72df 的 Mysql.portinfo 调用 portSearch 解析标准输出，port/index.vue 直接展示目录。按用户决定，本节取代旧 P3 中过期提醒可见的结论。
+
+- P3。portmy 经正式版本页从 Homebrew 切至 MacPorts，截图中表头下直接显示六个包行。未见索引超过两周或 port selfupdate 提醒。
+- P1。mysql57 5.7.44 保留已安装标记和卸载入口，核对对应 mysqld_safe 存在。Brew 仍按序显示 mysql、mysql@9.7、mysql@8.4、mysql@8.0 和更新入口。
+- 复核 ManagerTable 仅对 MacPorts 成功结果筛除完整匹配行，空表文案按剩余警告判定。Nginx 共用表格的 portred 复现原警告，portgreen 仍展示其他诊断、正常空表和非零退出错误，刷新可恢复。未执行 selfupdate，未变更查询或安装逻辑，未重打发行包。
+
+PARITY module.mysql mysql.packages /root/post APPROVED 711031959642d4d95d7e57be7d02b83e1974b9fe2b200e127a781ffd1f8277b2
