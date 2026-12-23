@@ -236,3 +236,44 @@ fn log_preparation_limits_legacy_writes_to_the_assigned_suffix() {
     }
     assert_eq!(fs::read_dir(logs).unwrap().count(), 3);
 }
+
+#[test]
+fn export_frankenphp_drafts_preserves_sources_and_cleans_failed_destinations() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path().canonicalize().unwrap();
+    let app = AppContext::open(base.join("app")).unwrap();
+    app.request("frankenphp.configRead", "{}").unwrap();
+    let main = base.join("app/frankenphp/Caddyfile");
+    let backup = main.with_extension("default");
+    let before = fs::read_to_string(&main).unwrap();
+    let source = base.join("Input.conf");
+    let draft = format!("# 站点\n{before}");
+    fs::write(&source, &draft).unwrap();
+    let imported = app.import_config_snapshot(&source).unwrap();
+    assert_eq!(draft, imported);
+    let separate = base.join("另存目录");
+    fs::create_dir(&separate).unwrap();
+    for dir in [&base, &separate] {
+        let dest = dir.join("Caddyfile-custom.conf");
+        app.export_config_snapshot(&dest, &imported).unwrap();
+        assert_eq!(fs::read_to_string(&dest).unwrap(), draft);
+        let changed = format!("# next\n{draft}");
+        app.export_config_snapshot(&dest, &changed).unwrap();
+        assert_eq!(fs::read_to_string(&dest).unwrap(), changed);
+        let linked = dir.join("linked.conf");
+        std::os::unix::fs::symlink(&source, &linked).unwrap();
+        let entries = || fs::read_dir(dir).unwrap().count();
+        let n = entries();
+        assert!(app.export_config_snapshot(&linked, &changed).is_err());
+        assert!(
+            app.export_config_snapshot(&dir.join("x".repeat(260)), &changed)
+                .is_err()
+        );
+        assert_eq!(entries(), n);
+    }
+    for path in [&main, &backup] {
+        assert!(app.export_config_snapshot(path, &draft).is_err());
+        assert_eq!(fs::read_to_string(path).unwrap(), before);
+    }
+    assert_eq!(fs::read_to_string(source).unwrap(), draft);
+}

@@ -195,10 +195,11 @@ def brew(step):
     step(enter + press("tab-versions") + press("tab-brew") + wait(target)
          + f'expect(app.count("id:tab-port")).toBe({0 if args.frankenphp else 1})\n' + shot("brew"))
     if args.mode == "upgrade":
-        assert "info --json --formula caddy" in calls.read_text()
-        step(press("upgrade-brew-caddy") + wait("brew-upgrade-confirm") + shot("preview")
-             + press("brew-upgrade-cancel") + wait("cleanup-brew-caddy")
-             + press("cleanup-brew-caddy") + wait("brew-cleanup-confirm") + press("brew-cleanup-cancel"))
+        assert "info --json --formula " + engine in calls.read_text()
+        key = target.removeprefix("change-brew-")
+        step(press("upgrade-brew-" + key) + wait("brew-upgrade-confirm") + shot("preview")
+             + press("brew-upgrade-cancel") + wait("cleanup-brew-" + key)
+             + press("cleanup-brew-" + key) + wait("brew-cleanup-confirm") + press("brew-cleanup-cancel"))
         assert not (manager/"mutations").exists()
         print("upgrade and cleanup cancelled, zero mutations",flush=True)
         return
@@ -229,7 +230,7 @@ parser.add_argument("--frankenphp", type=Path, help="Run shared Caddyfile, Homeb
 args = parser.parse_args()
 engine = "frankenphp" if args.frankenphp else "caddy"
 if args.frankenphp:
-    if args.mode not in ("files", "reveal", "commands", "dark", "brew"):
+    if args.mode not in ("files", "reveal", "commands", "dark", "brew", "upgrade"):
         parser.error("Unsupported FrankenPHP mode")
     enter = enter.replace("caddy", engine)
 shots = args.shots.resolve()
@@ -274,11 +275,17 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
                 program.write_text(fixture.read_text().replace('formulae = {', 'formulae = {"caddy":"1.991.27", '))
         else:
             (manager/"upgrade-test").write_text("fail")
-            for version in ["2.8.4","2.11.2"]:
-                keg=manager/"Cellar/caddy"/version
+            tap = "dunglas/frankenphp" if args.frankenphp else "homebrew/core"
+            for version in (["1.9.1", "1.10.1"] if args.frankenphp else ["2.8.4","2.11.2"]):
+                keg=manager/"Cellar"/engine/version
                 keg.mkdir(parents=True)
-                (keg/"INSTALL_RECEIPT.json").write_text(json.dumps(dict(source=dict(tap="homebrew/core"))))
-            program.write_text(fixture.with_name("upgrade.py").read_text().replace("composer","caddy").replace("2.8.7","1.991.27"))
+                (keg/"INSTALL_RECEIPT.json").write_text(json.dumps(dict(source=dict(tap=tap))))
+            source = fixture.with_name("upgrade.py").read_text().replace("composer", engine).replace("2.8.7", "1.991.27")
+            if args.frankenphp:
+                source = source.replace("homebrew/core/frankenphp", tap + "/" + engine)
+                source = source.replace('full_name="frankenphp", tap="homebrew/core"', f'full_name=name, tap="{tap}"')
+                source = source.replace('elif args == ["--prefix"]:', 'elif args == ["tap"]:\n    print("dunglas/frankenphp")\nelif args == ["--prefix"]:')
+            program.write_text(source)
         program.chmod(0o700)
         env["PATH"] = str(manager) + os.pathsep + env["PATH"]
         assert shutil.which(program.name,path=env["PATH"])==str(program)
